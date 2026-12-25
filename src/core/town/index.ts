@@ -97,7 +97,7 @@ export class Town implements TownApi {
 
   /** Lives up to minute `to`, or through `steps` wake-ups, whichever is sooner. True once it has arrived. */
   advance(to: number, steps = Infinity): boolean {
-    const s = this.s, D = s.diary; if (!(to > s.now)) return true; to = Math.floor(to);
+    const s = this.s, D = s.diary; if (!(to >= s.now)) return true; to = Math.floor(to);
     let i = D.next(to); if (i) this.look.stamp++;
     while (i) { if (steps-- <= 0) return false; wake(s, i); i = D.next(to); }
     if (to > s.now) { s.now = to; this.look.stamp++; } return true;

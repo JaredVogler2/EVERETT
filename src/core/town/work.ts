@@ -162,6 +162,8 @@ const ROLES = new RegExp(`^(apprentice .*|${[...Object.values(TRADE_ROLE), ...Ob
 function toOwners(s: State, owner: Owner, who: readonly number[], cents: number): void {
   if (!who.length) s.account[owner === 'astley' ? FIRM.astley : OUTSIDE] += cents; who.forEach((p, i) => reaches(s, p, Math.floor(cents / who.length) + (i < cents % who.length ? 1 : 0)));
 }
+/** Who that was in the end: whoever is still alive, and for the others whoever they left it to. */
+const got = (s: State, who: readonly number[]): number[] => [...new Set(who.map(p => s.people.fate[p] === DEAD ? heirs(s, p)[0] ?? 0 : p).filter(p => p))].slice(0, 8);
 /** Head office takes a little of every bill, and says nothing about it. It is in the books. */
 const quietly = (s: State): number => { const m = s.works.books().moved; return m.wages + m.returned + m.owners - m.lent + s.account[THE_WORKS]; };
 export function worksNews(s: State, list: readonly WorksNews[]): void {
@@ -170,8 +172,8 @@ export function worksNews(s: State, list: readonly WorksNews[]): void {
     if (n.kind === 'paid') { const o = n.to ?? OWNERS[s.owned]; s.account[THE_WORKS] -= n.cents!; toOwners(s, o, whose(s, o), n.cents!); continue; }
     if (n.kind === 'reopened') s.owned = OWNERS.indexOf(n.note as Owner);
     // Whoever had it until now is paid by whoever has it next.
-    if (n.kind === 'sold' && n.note !== 'jig') { const had = OWNERS[s.owned], who = whose(s, had); s.owned = OWNERS.indexOf(n.note as Owner); if (n.cents) { s.account[n.note === 'astley' ? FIRM.astley : OUTSIDE] -= n.cents; toOwners(s, had, who, n.cents); if (who.length) s.tell(KIND.gave, who.slice(0, 8), { spot: AT.office, n: n.cents, say: 'for the works', why: [s.worksWhy] }); } continue; }
-    if (n.kind === 'closed') { const o = n.to ?? OWNERS[s.owned], who = whose(s, o); s.owned = OWNERS.indexOf('nobody'); shutWorks(s, n.why ?? ''); if (n.cents) { s.account[THE_WORKS] -= n.cents; toOwners(s, o, who, n.cents); if (who.length) s.tell(KIND.gave, who.slice(0, 8), { spot: AT.office, n: n.cents, say: 'what was left when the works shut', why: [s.worksWhy] }); } continue; }
+    if (n.kind === 'sold' && n.note !== 'jig') { const had = OWNERS[s.owned], who = whose(s, had); s.owned = OWNERS.indexOf(n.note as Owner); if (n.cents) { s.account[n.note === 'astley' ? FIRM.astley : OUTSIDE] -= n.cents; toOwners(s, had, who, n.cents); { const names = got(s, who); if (names.length) s.tell(KIND.gave, names, { spot: AT.office, n: n.cents, say: 'for the works', why: [s.worksWhy] }); } } continue; }
+    if (n.kind === 'closed') { const o = n.to ?? OWNERS[s.owned], who = whose(s, o); s.owned = OWNERS.indexOf('nobody'); shutWorks(s, n.why ?? ''); if (n.cents) { s.account[THE_WORKS] -= n.cents; toOwners(s, o, who, n.cents); { const names = got(s, who); if (names.length) s.tell(KIND.gave, names, { spot: AT.office, n: n.cents, say: 'what was left when the works shut', why: [s.worksWhy] }); } } continue; }
     if (n.kind === 'shortpay') { const hands = roster(s).map(h => h.pid), e = s.tell(KIND.works, hands.slice(0, 8), { spot: AT.office, n: n.cents, say: 'wages paid short', why: [s.worksWhy] }); s.worksWhy = e; for (const p of hands) { P_strain(s, p); s.people.why[p] = e; } }
     else if (n.kind === 'breakdown' || n.kind === 'mended') s.tell(KIND.works, [], { spot: AT.floor, n: n.cents, say: n.kind === 'mended' ? 'the big machine is mended' : n.why === 'run down' ? 'the big machine has given out' : 'the big machine is down' });
     else if (n.kind === 'policy' && !n.pid) s.tell(KIND.policy, [], { spot: AT.office, say: spoken(n.note ?? ''), why: [s.worksWhy] });
@@ -179,7 +181,7 @@ export function worksNews(s: State, list: readonly WorksNews[]): void {
     else if (n.kind === 'sold' && !n.pid && n.note === 'jig') s.tell(KIND.works, [], { spot: AT.floor, n: n.cents, say: 'the big machine is sold', why: [s.worksWhy] });
   }
 }
-const P_strain = (s: State, p: number): void => { const [gus] = owners(); if (gus !== p) feel(s, p, gus, -5, -4, 6); };
+const P_strain = (s: State, p: number): void => { const [gus, linus] = owners(), o = s.works.policy.owner, to = o === 'partners' ? gus : o === 'linus' ? linus : s.chief[FIRM.works]; if (to && to !== p && s.here(to)) feel(s, p, to, -5, -4, 6); };
 /** The doors shut, and everybody who was inside is told. */
 function shutWorks(s: State, why: string): void {
   if (!s.worksOpen) return; s.worksOpen = 0; s.talked = 0; if (why === 'worth more empty') s.shutBy |= 1; if (why === 'head office') s.shutBy |= 2; const J = s.posts, say = { wages: 'the works cannot meet the wages', bills: 'the works is shut for its debts', careful: 'the works is shut, with everyone paid', 'worth more empty': 'the works is shut, and the building to let', 'head office': 'head office has shut the works', decided: 'the owners shut the works' }[why] ?? 'the works is shut';
@@ -232,7 +234,7 @@ export function ownerGone(s: State, p: number, why: number): void {
 }
 function hand(s: State, to: 'linus' | 'cooperative' | 'astley' | 'outside' | 'nobody', by: number, why: number): boolean {
   if (!s.works.set(s.now, { owner: to }, by).ok) return false;
-  s.worksWhy = s.tell(KIND.works, by ? [by] : [], { spot: AT.office, say: HAS_IT[to], why: [why, s.worksWhy] }); return true;
+  s.worksWhy = s.tell(KIND.works, by && s.here(by) ? [by] : [], { spot: AT.office, say: HAS_IT[to], why: [why, s.worksWhy] }); return true;
 }
 /** The wake-up: a shut works, and somebody who would like it open. */
 export function reopen(s: State): void {

@@ -239,7 +239,7 @@ export class Scene {
   /** Somebody else makes up their mind. Not shown, but it can be asked about later and it can be changed. A name with a scene in it is one that scene would have settled, had anybody been playing them. */
   mind(name: string, who: Pid, options: { id: string; say: string; off?: string }[], self: () => string, o: { knew?: string[]; touches?: string[]; /** When, if this is only being told now. */ t?: number } = {}): string {
     const key = name.includes('/') ? name : `${this.tag}/${name}`, free = options.filter(x => !x.off), changed = this.world.changes[key];
-    let pick = changed ?? self(); if (!free.some(x => x.id === pick)) pick = free[0].id;
+    let pick = changed !== undefined && free.some(x => x.id === changed) ? changed : self(); if (!free.some(x => x.id === pick)) pick = free[0].id;
     this.world.decisions.push({ key, ask: key, scene: this.tag, who, t: o.t ?? this.world.t, chosen: pick, options: options.map(x => clean({ ...x })), knew: o.knew ?? [], touches: o.touches ?? [], by: 'self' });
     return pick;
   }

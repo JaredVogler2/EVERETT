@@ -48,7 +48,7 @@ test('the small ones are taken to school and fetched, and the journal, the paren
     const x = town(seed, 3); for (const e of x.events({ kinds: ['late'] })) {
       if (!/fetch them|collect them/.test(e.note ?? '')) continue; const kid = e.who.at(-1)!, cause = x.event(e.why[0])!, came = e.who.length > 2 ? e.who[1] : e.who[0]; if (e.who.length > 2) others++; left++;
       assert.equal(cause.kind, 'missed'); assert.equal(cause.who[0], e.who[0]); assert.ok(cause.t < e.t); assert.equal(e.spot, 'hall'); assert.notEqual(cause.spot, 'hall', 'a boat missed in one place is felt in another');
-      const w = x.whereabouts(kid, e.t - 1); assert.equal(w.spot, 'hall'); assert.equal(w.doing, 'waiting'); assert.equal(w.note, 'nobody has come yet'); assert.equal(x.whereabouts(came, e.t - 1).spot, 'hall', 'and there they are at last'); assert.ok(weekday(e.t) < 5); assert.ok(x.person(kid)!.born > e.t - 10 * YEAR);
+      const w = x.whereabouts(kid, e.t - 1); assert.equal(w.spot, 'hall'); assert.equal(w.doing, 'waiting'); assert.equal(w.note, 'nobody has come yet'); if (e.t % DAY === 20 * 60 + 30 && x.whereabouts(came, e.t - 1).spot !== 'hall') { assert.equal(e.note, 'nobody to collect them'); assert.equal(x.whereabouts(kid, e.t + 40).spot, x.person(kid)!.home!.spot, 'somebody walks them home at half past eight'); } else assert.equal(x.whereabouts(came, e.t - 1).spot, 'hall', 'and there they are at last'); assert.ok(weekday(e.t) < 5); assert.ok(x.person(kid)!.born > e.t - 10 * YEAR);
     }
   }
   assert.ok(left > 8, `${left} children were left waiting, ${others} fetched by somebody else`);

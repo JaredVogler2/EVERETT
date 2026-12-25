@@ -27,7 +27,7 @@ export interface Wish {
 export interface Change { key: string; ask: string; who: number; t: number; from: string; to: string }
 export interface Finding { changes: Change[]; facts: Record<string, boolean>; lost: string[]; gained: string[]; imagined: Imagined }
 export interface Progress { depth: number; checked: number; /** in this layer */ of: number; best: Finding | null }
-export type Why = 'already' | 'found' | 'none' | 'budget';
+export type Why = 'already' | 'found' | 'none' | 'budget' | 'unsettled' | 'stale';
 export interface Verdict {
   finding: Finding | null; why: Why;
   /** Fewest changes, when that has been proved. */
@@ -61,7 +61,9 @@ export function* smallest(game: Game, goals: readonly Goal[], wish: Wish, onto: 
   const base = game.lived(id), was = factsOf(goals, base), until = (w: World) => goals.every(g => !g.settled(base) || g.settled(w));
   const good = (f: Record<string, boolean>) => needs.every(g => f[g.id]), most = wish.most ?? Infinity, runs = wish.runs ?? Infinity, layers = [1]; let checked = 1;
   const early = new Set(goals.filter(g => needs.includes(g)).flatMap(g => g.touches)), done = (v: Omit<Verdict, 'layers' | 'checked'>): Verdict => ({ ...v, layers, checked });
+  if (needs.some(g => !g.settled(base))) return done({ finding: null, why: 'unsettled', changes: null, ties: [], exact: false, needed: [] });
   if (good(was)) return done({ finding: null, why: 'already', changes: 0, ties: [], exact: true, needed: [] });
+  const long = () => game.list().find(b => b.id === id)?.length, had = long();
 
   // Whatever anybody decided after all of that was settled cannot have had anything to do with it.
   let front: Node[] = [{ changes: [], imagined: null, decisions: (yield* game.imagine({}, until, { id })).world.decisions, last: -1 }];
@@ -72,6 +74,7 @@ export function* smallest(game: Game, goals: readonly Goal[], wish: Wish, onto: 
     if (Number.isFinite(runs)) tries.sort((a, b) => likely(b.d, early) - likely(a.d, early));
     const wins: Finding[] = [], next: Node[] = []; layers.push(0);
     for (const [n, x] of tries.entries()) {
+      if (long() !== had) return done({ finding: null, why: 'stale', changes: null, ties: [], exact: false, needed: [] });
       if (checked >= runs || wish.halt?.()) { const best = wins.sort(better)[0] ?? null; return done({ finding: best, why: 'budget', changes: null, ties: wins.slice(1), exact: false, needed: best ? yield* necessary(game, goals, needs, best, id, until) : [] }); }
       const change: Change = { key: x.d.key, ask: x.d.ask, who: x.d.who, t: x.d.t, from: x.d.chosen, to: x.to }, all = [...x.node.changes, change];
       const imagined = yield* game.imagine({ [change.key]: change.to }, until, { id, ...(x.node.imagined ? { after: x.node.imagined } : {}) }); checked++; layers[depth]++;

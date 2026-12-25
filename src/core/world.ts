@@ -8,7 +8,7 @@ import type { Decision } from './scene.ts';
 import type { Census, PersonView, Sailing, Belief, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './town/types.ts';
 import type { EveningChoices, EveningFacts } from './evening.ts';
 
-export const RULES = '1';
+export const RULES = '2';
 
 /** A thing that keeps its identity while it goes from hand to hand. */
 export interface Keepsake { id: string; name: string; holder: Pid | SpotId; trail: { t: number; to: Pid | SpotId; from: Pid | SpotId; how: string }[]; note?: string }
@@ -53,16 +53,20 @@ class TownBox implements TownApi {
   private inner: TownApi | null;
   private make: () => TownApi;
   private own: boolean;
-  constructor(make: () => TownApi, inner: TownApi | null = null, own = true) { this.make = make; this.inner = inner; this.own = own; }
+  /** Whether anything has ever happened in it. Being looked at is not something that happens to a town. */
+  lived: boolean;
+  constructor(make: () => TownApi, inner: TownApi | null = null, own = true, lived = inner !== null) { this.make = make; this.inner = inner; this.own = own; this.lived = lived; }
   private get read() { return this.inner ??= (this.own = true, this.make()); }
-  private get write() { const r = this.read; if (!this.own) { this.inner = r.clone(); this.own = true; } return this.inner!; }
+  private get write() { this.lived = true; const r = this.read; if (!this.own) { this.inner = r.clone(); this.own = true; } return this.inner!; }
   /** Both copies stop owning the shared one. */
-  share(): TownBox { if (this.inner) this.own = false; return new TownBox(this.make, this.inner, false); }
+  share(): TownBox { if (this.inner) this.own = false; return new TownBox(this.make, this.inner, false, this.lived); }
   get built() { return this.inner !== null; }
   get raw(): TownApi { return this.read; }
   get seed() { return this.read.seed; }
   get now() { return this.inner ? this.inner.now : START; }
-  advance(to: number, steps?: number) { return to <= this.now ? true : this.write.advance(to, steps); }
+  advance(to: number, steps?: number) { return to < this.now || to === this.now && !this.due ? true : (this.due = !this.write.advance(to, steps), !this.due); }
+  /** Stopped half way through a minute, with some of it still to come. */
+  private due = false;
   clone(): TownApi { return this.share(); }
   person(id: Pid): PersonView | undefined { return this.read.person(id); }
   living() { return this.read.living(); }
@@ -91,13 +95,13 @@ class TheWorld implements World {
   private box: TownBox;
   constructor(seed: number, box: TownBox, t = START, story = newStory(), decisions: Decision[] = [], changes: Record<string, string> = {}) { this.seed = seed; this.box = box; this.t = t; this.story = story; this.decisions = decisions; this.changes = changes; }
   get town(): TownApi { return this.box; }
-  get townBuilt() { return this.box.built; }
+  get townBuilt() { return this.box.lived; }
   clone(): World { return new TheWorld(this.seed, this.box.share(), this.t, structuredClone(this.story), this.decisions.slice(), { ...this.changes }); }
   /** Rules and history only. Real elapsed time and hesitation do not count as the world. */
   digest(): string {
     const { trace, ...story } = this.story;
     const d = new Digest().text(RULES).int(this.seed).int(this.t).data(story).data(trace.map(x => [x.key, x.a, x.t])).data(this.decisions.map(x => [x.key, x.chosen, x.t, x.who]));
-    if (this.box.built) d.text(this.box.digest());
+    if (this.box.lived) d.text(this.box.digest());
     return d.done();
   }
 }

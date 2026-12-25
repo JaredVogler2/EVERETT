@@ -24,7 +24,15 @@ const whole = (n: number): boolean => Number.isInteger(n);
 const POLICY = new Set(['bays', 'first', 'night', 'owner', 'push', 'ride', 'training', 'upkeep']);
 const cents = (n: number): string => `$${Math.floor(Math.abs(n) / 100)}`;
 
+/** What has no business getting as far as the town: numbers it cannot keep, and things that are not words where words should be. */
+function nonsense(c: TownCommand): string {
+  const l = Object.entries((c ?? {}) as object); if (typeof c?.k !== 'string') return 'That is not something that can be done to a town.';
+  for (const [k, v] of l) { if (typeof v === 'number' && !(Math.abs(v) <= 2147483647) && !(k === 'cents' && (v < 0 || c.k === 'loan'))) return 'Nobody here can count that far.'; if (WORDS_IN.has(k) && v !== undefined && typeof v !== 'string') return 'Nothing was said.'; }
+  return (c.k === 'cash' || c.k === 'remember') && typeof c.note !== 'string' || (c.k === 'promise' || c.k === 'fact') && typeof c.what !== 'string' ? 'Nothing was said.' : c.k === 'fact' && !Array.isArray(c.seenBy) ? 'Somebody has to have seen it.' : '';
+}
+const WORDS_IN = new Set(['what', 'note', 'why', 'role']);
 export function tell(s: State, c: TownCommand): TownReply {
+  const odd = nonsense(c); if (odd) return no(odd);
   const P = s.people, H = s.houses, known = (p: number): boolean => whole(p) && p > 0 && p <= P.n && P.fate[p] < 3, name = (p: number): string => FIRST[P.first[p]];
   const about = (...l: number[]): string => { for (const p of l) if (!known(p)) return 'Nobody here goes by that number.'; return ''; };
   const live = (...l: number[]): string => { const a = about(...l); if (a) return a; for (const p of l) if (P.fate[p] !== HERE) return P.fate[p] === 1 ? `${name(p)} has died.` : `${name(p)} has left Bellwether.`; return ''; };
@@ -73,6 +81,7 @@ export function tell(s: State, c: TownCommand): TownReply {
     }
     case 'stay': { const bad = live(c.who); if (bad) return no(bad); if (!whole(c.until) || c.until <= s.now) return no('That is already past.'); P.stay[c.who] = Math.min(c.until, 2147483647); return yes(s.tell(KIND.met, [c.who], { spot: homeSpot(s, P.house[c.who]), n: P.stay[c.who], say: 'means to stay' })); }
     case 'remember': { const bad = live(c.who) || about(c.with); if (bad) return no(bad); if (!(c.tone >= -100 && c.tone <= 100)) return no('Nothing is that good, or that bad.'); const e = s.tell(KIND.met, [c.who, c.with], { spot: homeSpot(s, P.house[c.who]), say: c.note.trim().slice(0, 120) }); remember(s, c.who, e, Math.round(c.tone), c.with); return yes(e); }
+    default: return no('That is not something that can be done to a town.');
   }
 }
 const lastEvent = (s: State, p: number): number => s.cast.get(s.people.tale[p], 1);

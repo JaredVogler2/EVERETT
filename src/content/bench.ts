@@ -72,8 +72,9 @@ interface Table {
   want: string[]; keep: string[]; out: Set<Pid>; late: boolean;
   /** Whoever it was going to have to be, and who else was going to feel it. */ guess?: Pid | 0; touch?: string;
   draft: Record<string, string>; found: Finding | null; verdict: Verdict | null; tie: number; /** The one being looked at is one of theirs. */ other?: string;
-  pair: Pair | null; halt: () => boolean; turned: Set<string>;
+  pair: Pair | null; halt: () => boolean; turned: Set<string>; /** How many histories to look at before saying how it is going. */ runs: number;
 }
+const RUNS = 600;
 /** Somewhere to be. Each one says where to go from there. */
 type Room = (s: Scene, t: Table) => Part<Room | Leave>;
 
@@ -191,11 +192,11 @@ function* through<T>(g: Generator<Work, T, void>, say = ''): Part<T> { for (;;) 
 /** Anything nobody had thought to put on the table gets a place there once it has turned up. */
 const note = (t: Table, f: Finding) => { for (const id of [...f.lost, ...f.gained]) if (id[0] !== '!' && loud(ask(id))) t.turned.add(id); };
 const find: Room = function* (s, t) {
-  void s; t.draft = {}; const v = yield* through(smallest(t.game, goals(t), { want: t.want, keep: t.keep, fixed: d => t.out.has(d.who), halt: t.halt, runs: t.made.length > 8 ? 600 : Infinity }, undefined, t.id)); t.verdict = v; t.tie = 0; t.other = undefined; t.found = v.finding; if (!v.finding) return none; note(t, v.finding); return watch(0);
+  void s; t.draft = {}; const v = yield* through(smallest(t.game, goals(t), { want: t.want, keep: t.keep, fixed: d => t.out.has(d.who), halt: t.halt, runs: t.made.length > 8 ? t.runs : Infinity }, undefined, t.id)); t.verdict = v; t.tie = 0; t.other = undefined; t.found = v.finding; if (!v.finding) return none; note(t, v.finding); return watch(0);
 };
 const ways = (t: Table): Finding[] => t.verdict?.finding ? [t.verdict.finding, ...t.verdict.ties] : t.found ? [t.found] : [];
 const none: Room = function* (s, t) {
-  lay(s, t); const v = t.verdict!, over = v.why === 'budget', shut = t.keep.length > 0 || t.out.size > 0 || t.want.length > 1;
+  lay(s, t); const v = t.verdict!, over = v.why !== 'none', shut = t.keep.length > 0 || t.out.size > 0 || t.want.length > 1;
   s.note([...wanting(t), over ? { k: 'proof', text: `${cap(count(v.checked))} histories so far, and none of them does it. There are more.` } : { k: 'proof', text: `No. There are ${count(v.checked)} ways it could have gone${t.out.size ? ` with ${listed([...t.out].map(p => s.name(p)))} left out of it` : ''}, and it isn’t in any of them.` }, ...(t.guess === 0 && !over ? [{ k: 'guess', text: 'Nobody could have.' } as Row] : [])]);
   const { a } = yield* s.ask('none', [
     ...(over ? [{ id: 'more', say: 'Keep looking', on: 'under.desk.river', how: 'turn' } as Act] : []),
@@ -203,7 +204,7 @@ const none: Room = function* (s, t) {
     ...t.want.map((x): Act => ({ id: 'thread.' + x, say: t.want.length > 1 ? `Why? ${THING[bare(x)]}` : 'Why not?', on: `under.desk.${bare(x)}`, how: 'pull' })),
     { id: 'table', say: 'Something else, then', on: 'me', how: 'look' }, UP,
   ], { self: 'table' });
-  if (a === 'up') return { k: 'up' }; if (a === 'more') return find; if (a === 'table') { t.want = []; return table; } const [k, x] = [a.slice(0, a.indexOf('.')), a.slice(a.indexOf('.') + 1)];
+  if (a === 'up') return { k: 'up' }; if (a === 'more') { t.runs *= 3; return find; } t.runs = RUNS; if (a === 'table') { t.want = []; return table; } const [k, x] = [a.slice(0, a.indexOf('.')), a.slice(a.indexOf('.') + 1)];
   if (k === 'thread') return thread(bare(x), 0); if (k === 'keep') t.keep = t.keep.filter(y => y !== x); if (k === 'out') t.out.delete(Number(x)); if (k === 'want') t.want = t.want.filter(y => y !== x); return find;
 };
 
@@ -304,18 +305,21 @@ export class Desk {
   /** Somebody has had enough of looking. */ halted = false;
   constructor(game: Game, laid: Laid = {}) {
     this.game = game; this.laid = laid; const w = game.lived(); this.s = new Scene('bench', w.clone());
-    this.t = { game, id: game.here, w, made: [], want: [...(laid.want ?? [])], keep: [...(laid.keep ?? [])], out: new Set(laid.out), late: false, draft: {}, found: null, verdict: null, tie: 0, pair: null, halt: () => this.halted, turned: new Set() };
+    this.t = { game, id: game.here, w, made: [], want: [...(laid.want ?? [])], keep: [...(laid.keep ?? [])], out: new Set(laid.out), late: false, draft: {}, found: null, verdict: null, tie: 0, pair: null, halt: () => this.halted, turned: new Set(), runs: RUNS };
   }
   /** Whether there is anything on the table yet. */
   static ready(w: World): boolean { return OUTCOMES.some(q => q.settled(w)); }
   *open(): Generator<Work, View, void> {
     const t = this.t, { at } = this.laid, over = OUTCOMES.filter(q => q.settled(t.w)); if (!over.length) throw new RangeError('Nothing has come of it yet'); t.late = over.some(shift);
     t.made = (yield* this.game.imagine({}, w => over.every(q => q.settled(w)), { id: t.id })).world.decisions;
-    const s = this.s; let room: Room | Leave = at && over.some(q => q.id === at) ? thing(at) : table; s.see('A table on the bed of the river, with the chart of the Cut on it. Whatever got across is standing on the town side. Whatever didn’t is still on the yard side, with a lamp let down over it.');
-    this.going = (function* (): Part<Leave> { while (typeof room === 'function') room = yield* room(s, t); return room; })(); const v = yield* this.run(this.going.next()); if ('k' in v) throw new Error('Nobody sat down'); return v;
+    const s = this.s, room: Room = at && over.some(q => q.id === at) ? thing(at) : table; s.see('A table on the bed of the river, with the chart of the Cut on it. Whatever got across is standing on the town side. Whatever didn’t is still on the yard side, with a lamp let down over it.');
+    this.sit(room as Room); const v = yield* this.run(this.going.next()); if ('k' in v) throw new Error('Nobody sat down'); return v;
   }
+  private sit(first: Room): void { const s = this.s, t = this.t; let room: Room | Leave = first; this.going = (function* (): Part<Leave> { while (typeof room === 'function') room = yield* room(s, t); return room; })(); }
   *answer(a: string): Generator<Work, View | Leave, void> {
-    const act = this.waiting?.acts.find(x => x.id === a); if (!act) throw new RangeError(`There is no "${a}" here`); if (act.off) throw new RangeError(act.off); this.halted = false; return yield* this.run(this.going.next({ a }));
+    const act = this.waiting?.acts.find(x => x.id === a); if (!act) throw new RangeError(`There is no "${a}" here`); if (act.off) throw new RangeError(act.off); this.halted = false; 
+    // Whatever goes wrong while it looks, the table is still there afterwards.
+    try { return yield* this.run(this.going.next({ a })); } catch (x) { this.t.pair = null; this.sit(table); yield* this.run(this.going.next()); throw x; }
   }
   private *run(r: IteratorResult<Ask | Work, Leave>): Generator<Work, View | Leave, void> {
     for (;;) { if (r.done) return r.value; if (r.value.k === 'work') { yield r.value; r = this.going.next(); continue; } this.waiting = r.value; return this.view = this.shown(r.value); }

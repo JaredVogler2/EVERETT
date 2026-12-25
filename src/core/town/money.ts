@@ -3,7 +3,7 @@
 // coming; anything that might go wrong happens at its own minute.
 import { DAY, dayOf } from '../clock.ts';
 import { chance, roll, word } from '../dice.ts';
-import { FIRM, FIRMS, HERE, hm, KIND, MONEY, TALK, TIE, WAKE, WANT, weekday } from './codes.ts';
+import { DEAD, FIRM, FIRMS, HERE, hm, KIND, MONEY, TALK, TIE, WAKE, WANT, weekday } from './codes.ts';
 import { OWNED } from './firms.ts';
 import { FIRST } from './names.ts';
 import { adults, cot, findHome, homeSpot, jobsOf, joinHouse, moveTo, rentOf } from './roof.ts';
@@ -97,7 +97,7 @@ export function paysBack(s: State, v: number): string {
 export function repay(s: State, v: number): void {
   const V = s.vows, P = s.people, H = s.houses; if (V.state[v]) return; const a = V.from[v], b = V.to[v], g = P.house[a], h = P.house[b], c = V.cents[v];
   // Gone, or under one roof by now. Nobody asks.
-  if (!s.here(b) || s.here(a) && g === h) { V.state[v] = 3; return; }
+  if (!s.here(b) || !s.here(a) && s.people.fate[a] === DEAD || s.here(a) && g === h) { V.state[v] = 3; return; }
   if (s.here(a) && g && h && H.cash[g] >= c + FOOD) { H.cash[g] -= c; H.cash[h] += c; settle(s, v, true); return; }
   // Patient people say next month will do. Once.
   const k = slot(s, b, a); if (s.here(a) && V.due[v] - V.made[v] < 300 * DAY && (s.temperOf(b, 0) > 3 || k >= 0 && P.tKind[k] <= TIE.sibling)) { V.due[v] += 120 * DAY; s.diary.add(V.due[v], TALK, WAKE.vow, v, 0, 0, v); return; }

@@ -6,7 +6,7 @@ import { DAY, dayOf, YEAR } from '../clock.ts';
 import { bits, chance, roll, word } from '../dice.ts';
 import { AT, BOAT, FIRM, HEART, HERE, hm, KIND, WAKE, weekday } from './codes.ts';
 import { NEAR_WORK } from './life.ts';
-import { Day, fetched, holiday, KEPT, NO_SEAT, T_MISSED, T_NEED, T_RUN1, T_RUN2, T_THERE, T_WAY, T_WHO, T_WHY, term, waiting, WIDE } from './day.ts';
+import { Day, dayOn, fetched, holiday, KEPT, NO_SEAT, T_MISSED, T_NEED, T_RUN1, T_RUN2, T_THERE, T_WAY, T_WHO, T_WHY, term, waiting, WIDE } from './day.ts';
 import { addGap, HELD, R_CARE, replan, rowAt, SCHOOL_OUT, tonight } from './plan.ts';
 import { homeSpot } from './roof.ts';
 import { COUNTED, OUTSIDE } from './state.ts';
@@ -22,7 +22,7 @@ export const clockShort = (m: number): string => `${Math.floor(m / 60) % 12 || 1
 const CLUB_SHUT = hm(18, 45);
 /** The day as it was worked out this morning. Worked out again after a copy, to the same answer. */
 const kept = new WeakMap<State, Day>();
-export function dayFor(s: State, d: number): Day { const k = kept.get(s); if (k && k.d === d) return k; const made = new Day(s, d); kept.set(s, made); return made; }
+export function dayFor(s: State, d: number): Day { const k = kept.get(s); if (k && k.d === d) return k; const made = dayOn(s, d); kept.set(s, made); return made; }
 
 /** Four in the morning on a day somebody is going to count. */
 export function count(s: State): void {
@@ -68,7 +68,7 @@ export function late(s: State, p: number, e: number, i: number): void {
   if (there < 0) { const left = f && !f.who ? kid : 0, l = s.tell(KIND.late, left ? [p, left] : mate ? [p, mate] : [p], { spot: YARD_SIDE[J.spot[j] || 0] ? AT.office : AT.shelter, say: 'did not get home', why: [e] }); if (left) remember(s, left, l, -44, p); if (mate) feel(s, mate, p, -2, -2, 7); return; }
   if (!f || !f.lost || f.leave <= CLUB_SHUT) return; const n = f.leave - hm(18, 30);
   // Whoever else could go has gone. That is an evening they had other ideas about.
-  if (f.who !== p) { const l = s.tell(KIND.late, [p, f.who, kid], { spot: AT.hall, n, say: 'somebody else had to fetch them', why: [e] }); feel(s, f.who, p, -1, -1, 5); remember(s, kid, l, -14, p); return; }
+  if (f.who && f.who !== p) { const l = s.tell(KIND.late, [p, f.who, kid], { spot: AT.hall, n, say: 'somebody else had to fetch them', why: [e] }); feel(s, f.who, p, -1, -1, 5); remember(s, kid, l, -14, p); return; }
   const l = s.tell(KIND.late, [p, kid], { spot: AT.hall, n, say: 'nobody to collect them', why: [e] }); remember(s, kid, l, -34, p); remember(s, p, l, -30, kid); feel(s, kid, p, -4, -1, 4);
 }
 

@@ -33,10 +33,10 @@ export function both(s: State, p: number, q: number, kind: number, trust: number
 }
 const BOTH = word('both sides');
 /** p's opinion of q moves. Strangers become acquaintances if it moves enough to notice. */
-export function feel(s: State, p: number, q: number, trust: number, warm: number, strain = 0): void {
+export function feel(s: State, p: number, q: number, trust: number, warm: number, strain = 0, met = true): void {
   if (!p || !q || p === q) return;
   let i = slot(s, p, q); if (i < 0) { if (Math.abs(trust) + Math.abs(warm) + strain < 8) return; i = tie(s, p, q, TIE.acquaintance, 40, 25); if (i < 0) return; }
-  const P = s.people; P.tTrust[i] = clamp(P.tTrust[i] + trust, 0, 100); P.tWarm[i] = clamp(P.tWarm[i] + warm, 0, 100); P.tStrain[i] = clamp(P.tStrain[i] + strain, 0, 100); P.tMet[i] = Math.max(P.tMet[i], s.now);
+  const P = s.people; P.tTrust[i] = clamp(P.tTrust[i] + trust, 0, 100); P.tWarm[i] = clamp(P.tWarm[i] + warm, 0, 100); P.tStrain[i] = clamp(P.tStrain[i] + strain, 0, 100); if (met) P.tMet[i] = Math.max(P.tMet[i], s.now);
 }
 export function forget(s: State, i: number): void { const P = s.people; P.tTo[i] = 0; P.tKind[i] = 0; P.tTrust[i] = 0; P.tWarm[i] = 0; P.tStrain[i] = 0; P.tMet[i] = 0; }
 /** Every kind of kin, worked out from who their parents are. */
