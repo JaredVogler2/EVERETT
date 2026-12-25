@@ -143,7 +143,7 @@ export class Scene {
   }
   get t() { return this.world.t; }
   get you(): Pid { return this.stage.you.pid; }
-  name(pid: Pid): string { return principal(pid)?.first ?? this.world.town.person(pid)?.first ?? 'someone'; }
+  name(pid: Pid): string { return principal(pid)?.first ?? this.world.town.person(pid)?.first ?? 'somebody'; }
   push(b: Beat): this { this.beats.push(clean(b)); return this; }
 
   // ---- staging
@@ -182,7 +182,8 @@ export class Scene {
   looks(who: Pid, at: Handle | null): this { const p = this.stage.cast[who]; if (p) p.gaze = at; return this.push({ b: 'be', who, gaze: at }); }
   feels(who: Pid, ease: number, joy: number): this { const p = this.stage.cast[who]; if (p) p.mood = [ease, joy]; return this.push({ b: 'be', who, mood: [ease, joy] }); }
   me(o: { mark?: Handle; look?: Handle; stance?: Stance; act?: Gesture; at?: Handle; s?: number }): this {
-    if (o.mark) this.stage.you.mark = o.mark; if (o.look) this.stage.you.look = o.look; if (o.stance) this.stage.you.stance = o.stance;
+    // Nobody walks across a room sitting down.
+    if (o.mark && o.mark !== this.stage.you.mark) { this.stage.you.mark = o.mark; this.stage.you.stance = 'stand'; } if (o.look) this.stage.you.look = o.look; if (o.stance) this.stage.you.stance = o.stance;
     return this.push({ b: 'me', ...o });
   }
   thing(id: string, at: Handle | null, state?: string | number, text?: string): this { this.stage.things[id] = clean({ at, state }); return this.push({ b: 'thing', id, at, state, text }); }
@@ -221,11 +222,11 @@ export class Scene {
     if (act.cost) this.pass(act.cost);
     return r;
   }
-  /** Somebody else makes up their mind. Not shown, but it can be asked about later and it can be changed. */
-  mind(name: string, who: Pid, options: { id: string; say: string; off?: string }[], self: () => string, o: { knew?: string[]; touches?: string[] } = {}): string {
-    const key = `${this.tag}/${name}`, free = options.filter(x => !x.off), changed = this.world.changes[key];
+  /** Somebody else makes up their mind. Not shown, but it can be asked about later and it can be changed. A name with a scene in it is one that scene would have settled, had anybody been playing them. */
+  mind(name: string, who: Pid, options: { id: string; say: string; off?: string }[], self: () => string, o: { knew?: string[]; touches?: string[]; /** When, if this is only being told now. */ t?: number } = {}): string {
+    const key = name.includes('/') ? name : `${this.tag}/${name}`, free = options.filter(x => !x.off), changed = this.world.changes[key];
     let pick = changed ?? self(); if (!free.some(x => x.id === pick)) pick = free[0].id;
-    this.world.decisions.push({ key, ask: key, scene: this.tag, who, t: this.world.t, chosen: pick, options: options.map(x => clean({ ...x })), knew: o.knew ?? [], touches: o.touches ?? [], by: 'self' });
+    this.world.decisions.push({ key, ask: key, scene: this.tag, who, t: o.t ?? this.world.t, chosen: pick, options: options.map(x => clean({ ...x })), knew: o.knew ?? [], touches: o.touches ?? [], by: 'self' });
     return pick;
   }
   /** Let the town live until t. Yields so that a long stretch can be watched, or called off. */

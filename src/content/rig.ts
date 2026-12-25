@@ -4,6 +4,7 @@ import { castId, type CastKey } from '../core/cast.ts';
 import { at } from '../core/clock.ts';
 import type { TownApi } from '../core/town/types.ts';
 import { CONTENT, SCENES } from './index.ts';
+import { pastOf } from './overlap.ts';
 
 const missing = (): never => { throw new Error('The town has not been built yet'); };
 let make: (seed: number) => TownApi = missing, open: (packed: object) => TownApi = missing;
@@ -19,4 +20,4 @@ const WAITED: readonly [until: number, who: readonly CastKey[]][] = [
 /** The population is large, so it is handed in rather than imported here. */
 export const settleTown = (m: typeof make, o: typeof open): void => { make = m; open = o; };
 const settled = (seed: number): TownApi => { const t = make(seed); for (const [until, who] of WAITED) for (const k of who) t.tell({ k: 'stay', who: castId(k), until }); return t; };
-export const rig = (): Rig => ({ scenes: SCENES, town: settled, open: p => open(p), content: CONTENT });
+export const rig = (): Rig => ({ scenes: SCENES, town: settled, open: p => open(p), content: CONTENT, doors: { beside: w => ({ past: pastOf(w) }) } });

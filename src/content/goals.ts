@@ -1,6 +1,6 @@
 // Things that came about or did not, and could be asked about afterwards. Each
 // has something you can put your finger on, a way to tell, and a thread back.
-import { ARI, HOLLIS, JO, KIT, NELL, RUTH, SIX_PM, WREN } from '../core/evening.ts';
+import { ARI, DELL, HOLLIS, JO, KIT, NELL, RUTH, SIX_PM, went, WREN } from '../core/evening.ts';
 import type { Goal } from '../core/butterfly.ts';
 import type { Pid } from '../core/cast.ts';
 import { clockText } from '../core/clock.ts';
@@ -17,6 +17,8 @@ export interface Question extends Goal {
   /** As a question. */
   ask: string;
   yes: string; no: string;
+  /** What to say instead when the plain no isn't quite what happened. */
+  but?: (w: World) => string | undefined;
   /** Kept out of the reckoning unless somebody pins it. */
   quiet?: boolean;
   thread: (w: World) => Link[];
@@ -26,10 +28,11 @@ const night = (w: World) => ev(w) !== null, shifted = (w: World) => f(w, 'w18.do
 
 // ---- the old evening
 const bell = (w: World): Link => ({ who: NELL, t: ev(w).ferryLeft, key: 'nell/bell', kind: 'record', say: ev(w).late ? `Nell held the boat until ${six(ev(w).ferryLeft)} for two people behind a train.` : `Nell rang off at ${six(ev(w).ferryLeft)}, on time.` });
-const token = (w: World): Link => ({ who: KIT, t: SIX_PM + 14, key: 'kit/token', kind: 'record', say: ev(w).crossed === KIT ? 'Kit had one token between two people, and used it.' : 'Kit had one token between two people, and put it in Jo’s hand.' });
+const off = (w: World) => ev(w).stayed[0] === DELL;
+const token = (w: World): Link => off(w) ? { who: DELL, t: SIX_PM + 14, key: 'beside/seat', kind: 'record', say: 'Kit had one token between two people. Dell Quarles had a seat he’d already paid for, and he got off.' } : ({ who: KIT, t: SIX_PM + 14, key: 'kit/token', kind: 'record', say: ev(w).crossed === KIT ? 'Kit had one token between two people, and used it.' : 'Kit had one token between two people, and put it in Jo’s hand.' });
 const gate = (w: World): Link => ({ who: RUTH, t: SIX_PM + 18, key: 'ruth/gate', kind: 'record', say: ev(w).busLeft > SIX_PM + 20 ? `At 6:18 Ruth told the station ${six(ev(w).busLeft)}, and held the bus.` : `At 6:18 Ruth told the station ${six(ev(w).busLeft)}, and after that the bus had to go.` });
 const homeward = (who: Pid, place: string) => (w: World): Link[] => {
-  const e = ev(w), over = e.crossed === who, name = who === KIT ? 'Kit' : 'Jo', out: Link[] = [];
+  const e = ev(w), over = went(e, who), name = who === KIT ? 'Kit' : 'Jo', out: Link[] = [];
   if (over) out.push({ who, t: e.crossedAt, kind: 'record', say: `${name} came up the ramp at ${six(e.crossedAt)}. ${place} is two minutes from the ramp, and it was all over at 6:25.` }, { who, t: e.crossedAt, kind: 'rule', say: e.ride === 'ferry' ? 'The ferry takes nine minutes.' : 'By then there was only the launch, and the launch takes sixteen.' });
   else out.push({ who, t: SIX_PM + 14, kind: 'record', say: `${name} was still on the yard side.` }, { who, t: SIX_PM + 14, kind: 'rule', say: 'There was one place left on the boat, and one token between them.' });
   out.push(token(w), bell(w)); return out;
@@ -39,9 +42,9 @@ const EVENING: Question[] = [
   { id: 'robotics', sign: 'collar', ask: 'Could Jo have been there when it started?', yes: 'Jo was standing where Pim could see her.', no: 'Pim looked for Jo, and then she started anyway.', touches: ['club'], settled: night, met: w => ev(w).club, thread: homeward(JO, 'The hall') },
   { id: 'ari', sign: 'sock', ask: 'Could Ari have made his first night?', yes: 'Ari got to work in one good sock.', no: 'Ari was two minutes behind the bus.', touches: ['ari', 'bus'], settled: night, met: w => ev(w).ari, thread: w => [{ who: ARI, t: SIX_PM + 22, kind: 'record', say: 'Ari ran out into the square at 6:22 in one boot.' }, gate(w)] },
   { id: 'train', sign: 'strip', ask: 'Could all three have caught the train?', yes: 'Three people caught the 6:31.', no: 'Three people stood on the platform and looked at where the 6:31 had been.', touches: ['train', 'bus'], settled: night, met: w => ev(w).three === 3, thread: w => [{ who: RUTH, t: ev(w).stationAt, kind: 'record', say: `The bus got to the station at ${six(ev(w).stationAt)}. The train went at 6:31.` }, { who: RUTH, t: ev(w).busLeft, kind: 'rule', say: 'It’s ten minutes to the station, and trains don’t wait.' }, gate(w)] },
-  { id: 'bus', sign: 'timetable', ask: 'Could all six have caught the bus?', yes: 'Six people off the ferry caught the bus.', no: 'Six people came up the ramp and there wasn’t a bus.', touches: ['bus', 'ferry'], settled: night, met: w => ev(w).six === 6, thread: w => [{ who: RUTH, t: ev(w).busLeft, kind: 'record', say: `The Soonest touched at ${six(ev(w).ferryIn)}. The bus went at ${six(ev(w).busLeft)}.` }, bell(w), gate(w)] },
-  { id: 'kitHome', quiet: true, sign: 'heron', ask: 'Could Kit have slept at home?', yes: 'Kit slept in his own bed.', no: 'Kit slept at the yard under other people’s coats.', touches: ['home'], settled: night, met: w => ev(w).crossed === KIT, thread: w => [token(w)] },
-  { id: 'joHome', quiet: true, sign: 'collar', ask: 'Could Jo have slept at home?', yes: 'Jo slept in her own bed.', no: 'Jo slept at the yard under other people’s coats.', touches: ['club'], settled: night, met: w => ev(w).crossed === JO, thread: w => [token(w)] },
+  { id: 'bus', sign: 'timetable', ask: 'Could all six have caught the bus?', yes: 'Six people off the ferry caught the bus.', no: 'Six people came up the ramp and there wasn’t a bus.', but: w => off(w) ? ev(w).six ? 'Five of them caught it. Dell was on the other side of the river.' : 'Five people came up the ramp and there wasn’t a bus.' : undefined, touches: ['bus', 'ferry'], settled: night, met: w => ev(w).six === 6, thread: w => [{ who: RUTH, t: ev(w).busLeft, kind: 'record', say: `The Soonest touched at ${six(ev(w).ferryIn)}. The bus went at ${six(ev(w).busLeft)}.` }, bell(w), gate(w)] },
+  { id: 'kitHome', quiet: true, sign: 'heron', ask: 'Could Kit have slept at home?', yes: 'Kit slept in his own bed.', no: 'Kit slept at the yard under other people’s coats.', touches: ['home'], settled: night, met: w => went(ev(w), KIT), thread: w => [token(w)] },
+  { id: 'joHome', quiet: true, sign: 'collar', ask: 'Could Jo have slept at home?', yes: 'Jo slept in her own bed.', no: 'Jo slept at the yard under other people’s coats.', touches: ['club'], settled: night, met: w => went(ev(w), JO), thread: w => [token(w)] },
 ];
 
 // ---- the first shift
@@ -67,7 +70,7 @@ const lateness = (id: Job, due: number | null) => (w: World): Link[] => {
   if (me) out.push(order(w)); out.push(help(w)); for (let i = me; i >= 0; i--) out.push(...inherited(w, s.jobs[i].id)); return once(out);
 };
 const once = (l: Link[]): Link[] => l.filter((x, i) => l.findIndex(y => y.say === x.say) === i);
-const boat = (w: World): Link[] => { const van = handedFrom(w).van; return [{ who: WREN, t: THREE_PM + afternoon(w).leaveBy, kind: 'rule', say: van ? 'The six have a boat of their own. It goes at twenty-five to.' : 'After the twenty past five there’s nothing until ten past six.' }, { who: NELL, t: ev(w).busLeft, kind: 'record', say: van ? 'It’s Dell and Mags and Osric and Lottie and Emmett and Priya. Once they all caught the same bus, and got talking.' : 'Six people once missed the same bus. They walked home in six directions.' }, bell(w), gate(w)]; };
+const boat = (w: World): Link[] => { const van = handedFrom(w).van; return [{ who: WREN, t: THREE_PM + afternoon(w).leaveBy, kind: 'rule', say: van ? 'The six have a boat of their own. It goes at twenty-five to.' : 'After the twenty past five there’s nothing until ten past six.' }, { who: NELL, t: ev(w).busLeft, kind: 'record', say: van ? 'It’s Dell and Mags and Osric and Lottie and Emmett and Priya. Once they all caught the same bus, and got talking.' : off(w) && ev(w).six ? 'Five of the six caught the same bus once. The other one was drumming on a pier.' : 'Six people once missed the same bus. They walked home in six directions.' }, bell(w), gate(w)]; };
 const HANGAR: Question[] = [
   { id: 'freight', sign: 'label', ask: 'Could the island plane have gone at five?', yes: 'The island plane went at five.', no: 'The island plane was still here in the morning.', touches: ['floor'], settled: shifted, met: w => f(w, 'w18.freight'), thread: lateness('freight', SHIFT.freightDue) },
   { id: 'show', sign: 'propeller', ask: 'Could the yellow one have been ready at quarter past?', yes: 'The yellow one went at quarter past.', no: 'The man who came for the yellow one went home on the bus.', touches: ['floor'], settled: shifted, met: w => f(w, 'w18.show'), thread: lateness('show', SHIFT.showDue) },
@@ -79,7 +82,15 @@ const HANGAR: Question[] = [
 ];
 /** In the study's own order, which is also how ties are listed. */
 export const QUESTIONS: readonly Question[] = ['freight', 'show', 'apprentice', 'child', 'story', 'robotics', 'ari', 'train', 'bus', 'freightReady', 'showReady', 'workshop', 'kitHome', 'joHome'].map(id => { const q = [...HANGAR, ...EVENING].find(x => x.id === id)!; return { ...q, thread: (w: World) => once(q.thread(w)) }; });
-export const question = (id: string): Question | undefined => QUESTIONS.find(q => q.id === id);
+/** Things nobody in the study ever thought to ask about. */
+const OTHERS: Question[] = [
+  { id: 'band', quiet: true, sign: 'sticks', ask: 'Could Dell have played at seven?', yes: 'Dell played at seven.', no: 'They used the machine.', but: w => off(w) && (w.story.arg.seven as unknown[] | undefined)?.length ? 'They used the machine. Dell played at seven, on a pier.' : undefined, touches: ['band', 'bus', 'ferry'], settled: night, met: w => ev(w).six > 0 && !off(w), thread: w => off(w) ? [{ who: DELL, t: SIX_PM + 60, kind: 'record', say: 'At seven he was on the wrong side of the river.' }, token(w), bell(w)] : [{ who: DELL, t: ev(w).ferryIn, kind: 'record', say: `The Soonest touched at ${six(ev(w).ferryIn)}. The bus went at ${six(ev(w).busLeft)}, and he was ${ev(w).six ? 'on it' : 'on the ramp'}.` }, bell(w), gate(w)] },
+];
+/** Everything that can be asked about, and so everything that can be lost by asking. */
+export const OUTCOMES: readonly Question[] = [...QUESTIONS, ...OTHERS.map(q => ({ ...q, thread: (w: World) => once(q.thread(w)) }))];
+/** What did come of it, in one line. */
+export const outcome = (q: Question, w: World): string => q.met(w) ? q.yes : q.but?.(w) ?? q.no;
+export const question = (id: string): Question | undefined => OUTCOMES.find(q => q.id === id);
 /** Old commitments, for anyone who wants the evening left as it was. */
 export const OLD_EVENING = ['nell/bell', 'kit/token', 'ruth/gate'];
 /** Slightly different evenings and afternoons, to see whether a thing only worked by a minute. */

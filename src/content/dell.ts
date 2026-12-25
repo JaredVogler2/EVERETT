@@ -47,10 +47,10 @@ export const dell1: Script = function* (s) {
     if (fast) {
       s.until(SUNDAY + 18 * 60 + 5).see('The clock says nine minutes past. You run.').hear('stepRun', undefined, { beats: [0, 32, 64, 96, 128, 160] });
       s.cut('ferry', DELL, 'ferry.gang', { t: SUNDAY + 18 * 60 + 7, look: `p:${TOLLY}`, on: 'ferry' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' }).put(NELL, 'ferry.nell', { stance: 'helm' });
-      s.say(TOLLY, 'You’re early.', { to: DELL }).say(DELL, 'It’s ten past.').say(TOLLY, 'It’s seven past.').say(DELL, 'That *clock*.').say(TOLLY, 'Nobody knows why.');
+      s.say(TOLLY, 'You’re early.', { to: DELL }).say(DELL, 'It’s ten past.').say(TOLLY, 'It’s seven past.').say(DELL, 'That *clock*.').say(TOLLY, 'Nobody knows why.'); onePaid(s);
     } else {
       s.until(SUNDAY + 18 * 60 + 8).see('It’s eight minutes past. You run.').hear('stepRun', undefined, { beats: [0, 32, 64, 96, 128, 160] });
-      s.cut('ferry', DELL, 'ferry.stern', { t: SUNDAY + 18 * 60 + 10, look: `p:${TOLLY}`, on: 'ferry' }).put(TOLLY, 'ferry.tolly', { act: 'haul', at: 'ferry.line' }).put(NELL, 'ferry.nell', { stance: 'helm' }).hear('splash').see('There’s a yard of water between the boat and the pier when you jump it.').say(TOLLY, 'We’d have *waited*.', { to: DELL }).say(DELL, 'You would not.');
+      s.cut('ferry', DELL, 'ferry.stern', { t: SUNDAY + 18 * 60 + 10, look: `p:${TOLLY}`, on: 'ferry' }).put(TOLLY, 'ferry.tolly', { act: 'haul', at: 'ferry.line' }).put(NELL, 'ferry.nell', { stance: 'helm' }).hear('splash').see('There’s a yard of water between the boat and the pier when you jump it.').say(TOLLY, 'We’d have *waited*.', { to: DELL }).say(DELL, 'You would not.'); onePaid(s);
     }
     s.ride('ferry', SUNDAY + 18 * 60 + 10, SUNDAY + 18 * 60 + 19, 'west').until(SUNDAY + 18 * 60 + 14).me({ mark: 'ferry.beside', look: 'ferry.ahead' });
     s.say(NELL, 'You’ve got a light up.', { to: DELL }).say(DELL, 'I can’t have. Mom’s on nights.').say(NELL, 'Well, somebody’s put you one up.');
@@ -134,6 +134,8 @@ export const dell1: Script = function* (s) {
   s.fade('black', 2); w.story.next = 'dell2';
 };
 
+/** Every night since. */
+const onePaid = (s: Scene) => { if (s.world.story.choices.seat) s.say(TOLLY, 'One paid.').say(DELL, 'It’s been four *years*, Tolly.'); };
 /** Nobody else at that gate has asked her a question all morning. It makes him nine minutes late. */
 function asks(s: Scene, mine: boolean) {
   used(s, 'ask', true, 9);
@@ -153,7 +155,7 @@ export const dell2: Script = function* (s) {
   s.say(JUNE, 'Again, but as if you like us.', { to: DELL });
   const call = w.story.arg.song as number[] | undefined, { p } = yield* s.ask('count', [{ id: 'play', say: 'Count them in', on: 'bay4.drum', how: 'drum', play: 'drum', with: { kit: kitName, ...(call ? { call } : {}) } }], { self: 'play' });
   const song = strikes(p, call ?? [0, 34, 52, 104, 138]); w.story.arg.song = song;
-  s.hear('drum', undefined, { at: 'bay4.drum', beats: song }).music('band', 5).rest(3).see('They come in on top of it, one at a time, and it’s a tune.').say(BIX, 'What’s the hole for?', { to: DELL }).say(DELL, 'It isn’t a hole. It’s a wait.').say(OSRIC, 'I like the wait. I get to breathe.');
+  s.hear('drum', undefined, { at: 'bay4.drum', beats: song }).music('band', 5).rest(3).see('They come in on top of it, one at a time, and it’s a tune.').say(BIX, 'What’s the hole for?', { to: DELL }).say(DELL, 'It isn’t a hole. It’s a wait.'); if (w.story.flags['b.wait']) s.say(BIX, 'Where’d you get it?').say(DELL, 'Off a bird.'); s.say(OSRIC, 'I like the wait. I get to breathe.');
   const back = inclined(s, 'answer', { id: 'back', say: 'Knock back', on: 'bay4.drum', how: 'answer', cost: 1 }); let polite = false;
   s.music(null).hear('knock', back.length ? 'Somebody knocks on the big door.' : 'Somebody knocks on the big door, and then comes in without waiting, because he’s got a key too.', { at: 'floor.door', beats: [0, 40] });
   if (back.length && (yield* s.ask('door', [...back, { id: 'let', say: 'Let whoever it is come in', on: 'bay4.drum', how: 'wait' }], { self: 'let' })).a === 'back') {

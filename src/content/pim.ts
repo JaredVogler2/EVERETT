@@ -4,7 +4,7 @@
 import type { Pid } from '../core/cast.ts';
 import { at, clockText } from '../core/clock.ts';
 import { pick } from '../core/dice.ts';
-import { DELL, HOLLIS, JO, KIT, NELL, PIM, TOLLY } from '../core/evening.ts';
+import { DELL, HOLLIS, JO, KIT, NELL, PIM, TOLLY, went } from '../core/evening.ts';
 import { KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
@@ -100,7 +100,8 @@ export const pim1: Script = function* (s) {
   ], { self: 'first' });
   put(s, 'boatTalk', talk);
   if (talk === 'first') {
-    if (e?.late) s.say(KIT, 'Once, nearly. There were two of us running and one token, and Nell Tarrant held the boat.', { to: PIM }).say(PIM, 'What did she get for it?').say(KIT, 'Four minutes late. I never went and thanked her. I thought she knew.');
+    if (e?.stayed[0] === DELL) s.say(KIT, 'Once, nearly. There were two of us and one place, and Dell Quarles got off.', { to: PIM }).say(PIM, 'Why?').say(KIT, 'He said there was a machine that could do it.').rest(1).say(KIT, 'He’d been going to play the drums.').say(PIM, 'Did he mind?').rest(1).say(KIT, 'I’ve never asked him.');
+    else if (e?.late) s.say(KIT, 'Once, nearly. There were two of us running and one token, and Nell Tarrant held the boat.', { to: PIM }).say(PIM, 'What did she get for it?').say(KIT, 'Four minutes late. I never went and thanked her. I thought she knew.');
     else if (e?.crossed === KIT) s.say(KIT, 'Twenty years ago. There were two of us and one token. Jo made me take it.', { to: PIM }).say(PIM, 'What happened to her?').say(KIT, 'She slept across three chairs. She says she had a lovely time.').rest(1).say(KIT, 'She says it every year.');
     else s.say(KIT, 'Twenty years ago. There were two of us and one token. I gave it to Jo.', { to: PIM }).say(PIM, 'What did you do?').say(KIT, 'I made a book out of my own hands. On the office copier.').say(PIM, 'Was it any good?').say(KIT, 'It’s the best thing I’ve ever made.');
   } else if (talk === 'bird') s.thing('heron', `p:${KIT}`).hear('peck', undefined, { at: `p:${KIT}`, beats: [...KNOCK] }).see('He gets it out of his shirt pocket. A little red wind-up heron. It pecks twice, hangs there, and pecks again.').say(KIT, 'That’s number forty-one. It’s never worked.', { to: PIM }).say(PIM, 'It looks as if it’s working.').say(KIT, 'It’s meant to do *four*.');
@@ -293,7 +294,7 @@ function* crabs(s: Scene, yes: Set<Yes>, terms: Set<string>): Part {
   const w = s.world, e = w.story.evening, left = e?.stayed[0] ?? JO;
   s.cut('rise', PIM, 'nell.in', { look: `p:${NELL}`, stance: 'sit' }).put(NELL, 'nell.chair', { stance: 'sit', gaze: `p:${PIM}` }).say(NELL, 'I’m not saying anything.', { to: PIM }).say(PIM, 'I’ve come about the crabs.').rest(1.4);
   s.thing('chart', 'nell.table', 'open').see('She gets the chart down off the wall and unrolls it, and puts a sock on each corner.').say(NELL, 'Everybody I went without. Thirty-four years. I used to do it on the way over so that I’d have something to look at.').say(PIM, 'How many?').say(NELL, 'I’ve never added it up. I didn’t want to know.'); if (p(w, 'counted')) s.rest(1.2).say(PIM, `${Up(many(Number(p(w, 'counted'))))}. Under the line.`).rest(1.6).say(NELL, 'I’d got on quite well without that.', { to: PIM });
-  s.see('On the back there’s another list. That one’s times. 6:14. 6:13. 6:16.').say(PIM, 'What’s this side?').say(NELL, 'That’s when I waited.');
+  s.see('On the back there’s another list. That one’s times. 6:14. 6:13. 6:16.').say(PIM, 'What’s this side?').say(NELL, 'That’s when I waited.'); if (w.story.flags['b.back']) s.say(PIM, 'Who said you had to write *that* down?').say(NELL, 'Dell Quarles. I told him to get on with his tapping.');
   const { a } = yield* s.ask('crabs', [
     { id: 'both', say: 'Ask for both sides', on: 'nell.table', how: 'take', weigh: true, aside: 'It’s every time she was ever late.' },
     { id: 'front', say: 'Ask for the front', on: 'nell.table', how: 'read', weigh: true, aside: 'Nobody’d have to know there’s a back.' },
@@ -302,7 +303,7 @@ function* crabs(s: Scene, yes: Set<Yes>, terms: Set<string>): Part {
   if (a === 'both') { s.say(NELL, 'A hundred and four times, I was late.').rest(.8).say(NELL, 'I’d do ninety of them again.'); agree(s, yes, NELL, 'You’ll want somebody to stand up next to it. I’ll put my cap on.'); }
   else { s.say(PIM, 'I could just copy out the front.').rest(1).say(NELL, 'You could do that.').see('She lets you. She goes and stands in the kitchen till you’ve finished.'); }
   w.town.tell({ k: 'evidence', crossing: 'left behind', n: 58, by: PIM });
-  if (here(w, left)) { s.say(NELL, `There’s one of them you should ask. ${left === KIT ? 'Kit Hallow' : 'Jo Amadi'}. Only you’d have to ask nicely. I never have.`); terms.add('witness'); put(s, 'witness', left); }
+  if (here(w, left)) { s.say(NELL, left === DELL ? 'There’s one of them you should ask. Dell Quarles. I didn’t go without him. He got *off*.' : `There’s one of them you should ask. ${left === KIT ? 'Kit Hallow' : 'Jo Amadi'}. Only you’d have to ask nicely. I never have.`); terms.add('witness'); put(s, 'witness', left); }
 }
 function* astley(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
   s.me({ mark: 'square.c2', look: `p:${CORVIN}` }).put(CORVIN, 'square.bench', { stance: 'sit', gaze: `p:${PIM}` }).see('Corvin Astley’s on the bench in the square, in a good coat, feeding a gull he’s pretending not to feed.').say(CORVIN, p(s.world, 'woke') ? 'I’ll pay for it. On condition that it’s *quiet*.' : 'I’ll pay for it.', { to: PIM }).say(PIM, 'For what?').say(CORVIN, 'Whatever it is. I’m seventy-six, and I’ve got a hundred and nine front doors, and I’ve never once made anything that *goes* anywhere.');
@@ -527,9 +528,9 @@ function* nellsNight(s: Scene): Part {
   const gave = String(p(w, 'terms') ?? '').split(' ').includes('both'), calm = inclined(s, 'quiet', { id: 'wait', say: 'Let the quiet go on a bit longer', on: `p:${NELL}`, how: 'wait', cost: 10 });
   if (!gave) { if (!calm.length || (yield* s.ask('bench', [...calm, { id: 'up', say: 'Get up', on: 'landing.root', how: 'walk' }], { self: 'up' })).a !== 'wait') return; used(s, 'quiet', true, 10); }
   s.rest(3).looks(NELL, 'landing.water');
-  const jo = e.crossed === JO, rows = p(w, 'way') === 'call' || p(w, 'way') === 'none';
+  const jo = went(e, JO), rows = p(w, 'way') === 'call' || p(w, 'way') === 'none';
   if (e.late) {
-    s.say(NELL, 'I held it four minutes, once. For two of them, running.', { to: PIM }).rest(.8).say(NELL, jo ? 'I never found out what it was *for*.' : 'Only one of them got on.').say(PIM, 'What night?').say(NELL, 'It was a Friday. October. There was a sock on my radio.').rest(2.6);
+    s.say(NELL, 'I held it four minutes, once. For two of them, running.', { to: PIM }).rest(.8).say(NELL, e.stayed[0] === DELL ? 'And then somebody else got *off*. I never found out what it was all for.' : jo ? 'I never found out what it was *for*.' : 'Only one of them got on.').say(PIM, 'What night?').say(NELL, 'It was a Friday. October. There was a sock on my radio.').rest(2.6);
     if (jo) s.say(PIM, 'I think it was for me.').rest(2).looks(NELL, `p:${PIM}`).rest(2);
     else s.say(PIM, 'I was waiting for the other one.').looks(NELL, `p:${PIM}`).rest(1.6).say(NELL, 'I’d have gone *back*.').say(PIM, rows ? 'It’s all right. Somebody does now.' : 'It’s all right.');
   } else {

@@ -116,9 +116,9 @@ export function ferryHouse(): Mesh {
   for (const [x, z] of [[-4.7, 0.62], [-4.95, 1.75]] as const) { k.paint(P.cream).tube([[x, R + 0.05, z], [x, R + 0.85, z], [x + 0.08, R + 1.02, z], [x + 0.28, R + 1.08, z]], 0.13, 10, false); k.paint(P.oxblood).push().move(x + 0.3, R + 1.08, z).turn(Math.PI / 2).torus(0.15, 0.035, 0, 0, 0, 12, 6).pop(); }
   // Lifebelts, hung where you'd want one.
   for (const [x, z, y] of [[-5.2, -hz - 0.1, D + 0.46], [2.9, hz + 0.1, D + 0.46]] as const) { k.push().move(x, y, z).paint(P.white).torus(0.27, 0.075, 0, 0, 0, 20, 8); k.paint({ c: 0xb4452b, m: 5 }); for (let i = 0; i < 4; i++) k.push().roll(i * Math.PI / 2 + 0.4).move(0.27, 0, 0).box(0.17, 0.15, 0.165, 0, -0.075, 0).pop(); k.pop(); }
-  // A locker by the stern rail. It has the best sound on the boat.
-  k.ground(R, 0.5, 0.75).paint(P.white).soft(0.44, 0.41, 1.36, -6.95, R + 0.07, 0.12, 0.015); k.paint(P.oxblood).soft(0.49, 0.045, 1.42, -6.95, R + 0.48, 0.12, 0.012); k.paint({ ...P.oxblood, vary: 0 }).push().move(-6.728, R + 0.26, 0.12).turn(Math.PI / 2).letters('LIFE JACKETS', 0.085, 0, 0, 0, { weight: 0.014 }).pop(); k.paint(P.brass).box(0.012, 0.05, 0.05, -6.72, R + 0.43, 0.12);
-  k.solid(0.44, 1.36, -6.95, 0.12, R, 0.4);
+  // A locker in the lee of the wheelhouse, close enough to put your hands on her window ledge.
+  k.ground(R, 0.5, 0.75).paint(P.white).soft(0.42, 0.46, 1.3, -0.5, R + 0.07, -0.24, 0.015); k.paint(P.oxblood).soft(0.47, 0.045, 1.36, -0.5, R + 0.53, -0.24, 0.012); k.paint({ ...P.oxblood, vary: 0 }).push().move(-0.712, R + 0.29, -0.24).turn(-Math.PI / 2).letters('LIFE JACKETS', 0.08, 0, 0, 0, { weight: 0.014 }).pop(); k.paint(P.brass).box(0.012, 0.05, 0.05, -0.735, R + 0.48, -0.24);
+  k.solid(0.42, 1.3, -0.5, -0.24, R, 0.45);
   // Mast with a working lamp and a long thin pennant, stepped on the wheelhouse roof.
   const MX = 1.05;
   k.paint(P.timber).lathe([[0.075, 0], [0.045, 1.55]], 8, MX, R + 2.42, 0); k.paint(P.iron).lathe([[0.16, 0], [0.13, 0.05], [0.085, 0.07]], 10, MX, R + 2.4, 0); k.paint(P.timber); k.beam([MX, R + 3.35, -0.62], [MX, R + 3.35, 0.62], 0.05); k.paint(P.lamp).ball(0.09, 0.11, 0.09, MX, R + 4.05, 0, 8, 6); k.anchor('mastLamp', MX, R + 4.05, 0);
@@ -139,11 +139,11 @@ export function ferryHouse(): Mesh {
   k.solid(long - 1.9, 1.0, mid, 0, D, 0.9).solid(2.6, 1.6, -2.6, FZ, R, 2.9).solid(bl, 0.5, bx, bz - 0.06, R, 0.95).solid(0.3, 0.3, -4.7, 0.62, R, 1.1).solid(0.3, 0.3, -4.95, 1.75, R, 1.1);
   k.solid(x1 - x0, 0.1, (x0 + x1) / 2, ez, R, 1).solid(1.32 - x0, 0.1, (1.32 + x0) / 2, -ez, R, 1).solid(x1 - 2.52, 0.1, (x1 + 2.52) / 2, -ez, R, 1).solid(0.1, H0 + ez, x0, (H0 - ez) / 2, R, 1).solid(0.1, ez - H1, x0, (H1 + ez) / 2, R, 1).solid(HX - x0, 0.06, (HX + x0) / 2, H0, R, 1).solid(HX - x0, 0.06, (HX + x0) / 2, H1, R, 1).solid(0.1, ez * 2, x1, 0, R, 1).solid(1.3, 0.1, 1.92, -ez - 0.92, R, 1).solid(0.1, 0.9, 1.32, -ez - 0.45, R, 1).solid(0.1, 0.9, 2.52, -ez - 0.45, R, 1);
   k.zone('saloon', long, 2.3, S.w, mid, D, 0, 0.35, 'wood');
-  k.mark('ferry.tolly', -0.62, D + 0.05, -2.62, Math.PI - 0.5).mark('ferry.dell', -6.84, R + 0.07, -0.02, half, 'sit', 0.47).mark('ferry.wing', 1.92, R + 0.07, -ez - 0.48, -half - 0.12).mark('ferry.steps', -0.35, R + 0.07, -0.55, -half - 0.5).mark('ferry.stern', -8.4, 1.62, -0.4, -half);
+  k.mark('ferry.tolly', -0.62, D + 0.05, -2.62, Math.PI - 0.5).mark('ferry.dell', -0.46, R + 0.07, -0.42, half, 'sit', 0.52).mark('ferry.wing', 1.92, R + 0.07, -ez - 0.48, -half - 0.12).mark('ferry.steps', -0.5, R + 0.07, -1.3, -half - 0.5).mark('ferry.next', -0.46, R + 0.07, 0.12, half, 'sit', 0.52).mark('ferry.stern', -8.4, 1.62, -0.4, -half);
   B.forEach((x, i) => k.mark('ferry.seat' + i, x, R + 0.07, bz + 0.03, 0, 'sit', 0.44));
   k.mark('ferry.in0', -4.9, D, 0.32, 0, 'sit', 0.45).mark('ferry.in1', -3.4, D, 0.32, 0, 'sit', 0.45).mark('ferry.in2', -1.9, D, 0.32, 0, 'sit', 0.45).mark('ferry.in3', -4.2, D, -0.32, Math.PI, 'sit', 0.45).mark('ferry.in4', -2.6, D, -0.32, Math.PI, 'sit', 0.45).mark('ferry.in5', 1.4, D, 0.32, 0, 'sit', 0.45).mark('ferry.in6', 2.7, D, -0.32, Math.PI, 'sit', 0.45);
   k.mark('ferry.rail1', -6.9, R + 0.07, -1.5, -half - 0.4, 'lean').mark('ferry.rail2', 4.9, R + 0.07, 1.4, half, 'lean').mark('ferry.rail3', 4.9, R + 0.07, -1.0, half, 'lean').mark('ferry.gang', -0.6, D + 0.05, -2.75, 0);
-  k.anchor('ferry.dellRail', -6.72, R + 0.55, 0.36).anchor('ferry.line', -0.9, D + 0.95, -3.0).anchor('ferry.mooring', -8.2, 1.9, -1.5).anchor('ferry.mast', 1.05, R + 4.05, 0).anchor('ferry.deck', bx, R + 1, bz + 0.6).anchor('ferry.tuba', B[3] + 0.02, R + 0.07, bz + 0.62);
+  k.anchor('ferry.dellRail', 0.44, R + 1.1, -0.36).anchor('ferry.line', -0.9, D + 0.95, -3.0).anchor('ferry.mooring', -8.2, 1.9, -1.5).anchor('ferry.mast', 1.05, R + 4.05, 0).anchor('ferry.deck', bx, R + 1, bz + 0.6).anchor('ferry.tuba', B[3] + 0.02, R + 0.07, bz + 0.62);
   void W;
   return k.build();
 }
@@ -217,6 +217,8 @@ export function wheelhouse(): Mesh {
   // What her eyes and hands go to.
   k.anchor('ferry.cord', FERRY.cord[0], FERRY.cord[1], FERRY.cord[2]).anchor('ferry.bell', cx, by + 0.2, cz).anchor('ferry.radio', x1 - 0.42, y + 1.1, 1.08).anchor('ferry.chart', 2.4, y + 0.98, 1.22).anchor('ferry.port', 1.92, y + 1.02, -hz - 0.75).anchor('ferry.wheel', x1 - 0.72, y + 0.98, 0).anchor('ferry.ahead', x1 + 8, y + 1.2, 0).anchor('ferry.first', -14, y + 0.72, -2.3).anchor('ferry.door', 1.92, y + 1.4, -hz);
   k.mark('ferry.nell', FERRY.eye[0], y + 0.02, FERRY.eye[2], Math.PI / 2).mark('ferry.nellAft', FERRY.eye[0], y + 0.02, FERRY.eye[2], -Math.PI / 2 - 0.2).mark('ferry.beside', 1.55, y + 0.02, -0.75, Math.PI / 2);
+  // Where she stands to do each of the things there are to do in here.
+  k.mark('ferry.sill', 1.92, y + 0.02, -1.24, -Math.PI / 2 - 0.5).mark('ferry.shelf', 1.12, y + 0.02, -0.04, -Math.PI / 2).mark('ferry.chartSide', 2.35, y + 0.02, 0.6, 0).mark('ferry.radioSide', 3.27, y + 0.02, 0.96, Math.PI / 2);
   k.floor(long - 0.12, W.w - 0.12, mid, y + 0.02, 0);
   k.solid(long, 0.1, mid, hz, y, 2.2).solid(0.1, W.w, x1, 0, y, 2.2).solid(0.1, W.w, x0, 0, y, 2.2).solid(1.9, 0.1, x1 - 0.95, -hz, y, 2.2).solid(0.95, 0.1, x0 + 0.47, -hz, y, 2.2).solid(0.5, 2.9, x1 - 0.3, 0, y, 1).solid(1.25, 0.58, 2.35, 1.2, y, 1).solid(0.5, 0.75, x1 - 0.75, 0, y, 1.4);
   k.zone('wheelhouse', long, 2.3, W.w, mid, y, 0, 0.45, 'wood');

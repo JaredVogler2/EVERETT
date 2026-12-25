@@ -3,6 +3,7 @@
 // what they are like from outside, and what that turns out to be from inside.
 import { castId, principal, type Pid } from '../core/cast.ts';
 import { pick, roll } from '../core/dice.ts';
+import { DELL } from '../core/evening.ts';
 import type { PersonView, Tie } from '../core/town/types.ts';
 import type { World } from '../core/world.ts';
 import { say } from './tell.ts';
@@ -118,7 +119,7 @@ export function legends(w: World): string[] {
   if (f['g.flour'] === 'tin') out.push('You know the tin on the yard gate? It’s never been empty. They say the money’s from an insurance job.');
   if (f['d.done']) out.push(`There was a man who drummed standing on the river. *On* it.${horse} My cousin saw him.`, 'You weren’t here for the band. It was the whole town and a tuba, and nobody drowned.');
   if (f['p.done']) out.push(f['p.way'] === 'bridge' ? 'The bridge? A little girl asked for it. She came into the hall and knocked on the floor three times.' : `It’s that woman on the boat. She used to be mute. Then she hit a table and it all came out.${horse}`);
-  if (e) out.push(e.late ? 'They held the ferry once, for a man with a bird in his shirt. That’s why it’s always late.' : 'Somebody froze to death on that pier once, waiting. Or they were very cold.');
+  if (e) out.push(e.stayed[0] === DELL ? 'There’s a ghost on the yard pier. It only does Fridays. My aunt’s heard it. It’s got sticks.' : e.late ? 'They held the ferry once, for a man with a bird in his shirt. That’s why it’s always late.' : 'Somebody froze to death on that pier once, waiting. Or they were very cold.');
   if (f['g.clock']) out.push('That works clock’s four minutes fast because it was struck by lightning.');
   return out;
 }

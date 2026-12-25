@@ -16,11 +16,11 @@ export interface HabitKind {
 }
 const did = (w: World, ...keys: string[]) => w.story.trace.find(t => keys.some(k => `${t.key.split('#')[0]}:${t.a}` === k)), MOST = 2;
 export const HABITS: readonly HabitKind[] = [
-  { id: 'listen', say: 'Listen for somebody running', sign: 'boots', from: w => did(w, 'nell/look:quay') ? 'You leaned out, and there were two people behind a train.' : null },
+  { id: 'listen', say: 'Listen for somebody running', sign: 'boots', from: w => did(w, 'nell/look:quay') ? 'You leaned out, and there were two people behind a train.' : did(w, 'beside/now:pier') ? 'You looked back, and there were two people behind a train.' : null },
   { id: 'ask', say: 'Ask who else is waiting', sign: 'timetable', from: w => did(w, 'nell/look:dell') ? 'You asked him what he was tapping for.' : did(w, 'ruth/gate:mirror') ? 'You asked him who the other half was for.' : null },
-  { id: 'quiet', say: 'Let the quiet go on a bit longer', sign: 'glass', from: w => did(w, 'ruth/why:quiet') ? 'Nobody asked, and you didn’t say.' : did(w, 'wren18/lesson:wait') ? 'You let her find out.' : did(w, 'kit/breath:wait') ? 'You stood there and just breathed.' : null },
-  { id: 'answer', say: 'Answer a knock', sign: 'knocker', from: w => did(w, 'wren/knock:knock') ? 'Somebody knocked, and you knocked back.' : did(w, 'wren18/crate:knock') ? 'There was only a spring in there, and you knocked back.' : null },
-  { id: 'tally', say: 'Count who gets left', sign: 'pencil', from: w => did(w, 'nell/look:chart') ? 'There was a second list, down the margin, in pencil.' : null },
+  { id: 'quiet', say: 'Let the quiet go on a bit longer', sign: 'glass', from: w => did(w, 'ruth/why:quiet') ? 'Nobody asked, and you didn’t say.' : did(w, 'wren18/lesson:wait') ? 'You let her find out.' : did(w, 'kit/breath:wait') ? 'You stood there and just breathed.' : did(w, 'beside/over:quiet') ? 'You sat behind her the whole way over, and neither of you said anything.' : null },
+  { id: 'answer', say: 'Answer a knock', sign: 'knocker', from: w => did(w, 'wren/knock:knock') ? 'Somebody knocked, and you knocked back.' : did(w, 'wren18/crate:knock') ? 'There was only a spring in there, and you knocked back.' : did(w, 'wren/seven:knock') ? 'Somebody was playing on the other side, and you did it back with a lamp.' : null },
+  { id: 'tally', say: 'Count who gets left', sign: 'pencil', from: w => did(w, 'nell/look:chart') ? 'There was a second list, down the margin, in pencil.' : did(w, 'beside/over:count') ? 'You asked her what the pencil was for.' : null },
   { id: 'hands', say: 'Find the one job only one person can do', sign: 'ring', from: w => did(w, 'wren18/before:rings') ? 'You asked about the pencil rings.' : null },
 ];
 export const habitKind = (id: string): HabitKind => HABITS.find(h => h.id === id)!;

@@ -3,10 +3,13 @@
 // worked out again.
 import type { TownApi } from './town/types.ts';
 import { Scene, type Ask, type Beat, type Decision, type Reply, type Script, type View, type Work } from './scene.ts';
-import { newWorld, packWorld, RULES, unpackWorld, type PackedWorld, type World } from './world.ts';
+import { newStory, newWorld, packWorld, RULES, unpackWorld, type PackedWorld, type World } from './world.ts';
+import { START } from './clock.ts';
 
 export interface Cmd { k: string; a: string; p?: unknown; w?: number; /** Nobody was playing them. They did it themselves. */ s?: 1 }
-export interface Branch { id: string; name: string; from?: { id: string; at: number }; log: Cmd[]; /** Things other people did differently here, by decision. */ fixed?: Record<string, string> }
+/** Where a history that does not open with the first scene opens instead, and what that scene has to be told. */
+export interface Opening { scene: string; arg: Record<string, unknown> }
+export interface Branch { id: string; name: string; from?: { id: string; at: number }; log: Cmd[]; /** Things other people did differently here, by decision. */ fixed?: Record<string, string>; start?: Opening }
 /** A history nobody has walked into yet. */
 export interface Imagined { world: World; changes: Record<string, string>; log: Cmd[]; stops: Stop[]; from: string }
 const clean = <T extends object>(o: T): T => { for (const k of Object.keys(o) as (keyof T)[]) if (o[k] === undefined) delete o[k]; return o; };
@@ -18,6 +21,8 @@ export interface Rig {
   town: (seed: number) => TownApi;
   open: (packed: object) => TownApi;
   content: string;
+  /** Scenes that can also open a history of their own, and what each has to be told about the one it is leaving. */
+  doors?: Record<string, (w: World) => Record<string, unknown>>;
 }
 export interface GameDoc { rules: string; content: string; seed: number; here: string; count: number; branches: Branch[] }
 /** A scene boundary put away for later, so that opening a save does not mean living it all again. */
@@ -85,6 +90,9 @@ class Run {
   }
 }
 const finish = <T>(g: Generator<Work, T, void>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+/** The first minute of a town, with nothing told yet. */
+const dawn = (w: World, o?: Opening): Stop => { const world = w.clone(), scene = o?.scene ?? 'nell'; world.t = START; world.decisions = []; world.changes = {}; world.story = { ...newStory(), next: scene, arg: structuredClone(o?.arg ?? {}) }; return { at: 0, scene, tag: scene, world }; };
+const opens = (b: Branch) => b.start ? { start: structuredClone(b.start) } : {};
 
 export class Game {
   readonly rig: Rig; readonly seed: number;
@@ -98,7 +106,7 @@ export class Game {
   /** `prime` is for tests: something to have happened already. */
   static *start(rig: Rig, seed: number, scene = 'nell', prime?: (w: World) => void): Generator<Work, Game, void> {
     const g = new Game(rig, seed), w = newWorld(seed, rig.town); w.story.next = scene; prime?.(w);
-    g.branches.set('a', { id: 'a', name: '', log: [] }); g.count = 1; g.stops.set('a', [{ at: 0, scene, tag: scene, world: w }]);
+    g.branches.set('a', { id: 'a', name: '', log: [], ...(scene === 'nell' ? {} : { start: { scene, arg: {} } }) }); g.count = 1; g.stops.set('a', [{ at: 0, scene, tag: scene, world: w }]);
     yield* g.wake('a'); return g;
   }
   static create(rig: Rig, seed: number, scene?: string, prime?: (w: World) => void): Game { return finish(Game.start(rig, seed, scene, prime)); }
@@ -118,7 +126,7 @@ export class Game {
   /** What this person would do here if nobody were playing them. */
   suggest(): string { return this.run.ask!.self; }
   get log(): readonly Cmd[] { return this.branches.get(this.here)!.log; }
-  list(): { id: string; name: string; from?: { id: string; at: number }; length: number }[] { return [...this.branches.values()].map(b => ({ id: b.id, name: b.name, ...(b.from ? { from: b.from } : {}), length: b.log.length })); }
+  list(): { id: string; name: string; from?: { id: string; at: number }; /** The scene it opens with, when that is not the first. */ opens?: string; length: number }[] { return [...this.branches.values()].map(b => ({ id: b.id, name: b.name, ...(b.from ? { from: b.from } : {}), ...(b.start ? { opens: b.start.scene } : {}), length: b.log.length })); }
   digest(id = this.here): string { return finish(this.wake(id)).world.digest(); }
 
   *step(a: string, p?: unknown, w?: number): Generator<Work, View, void> {
@@ -136,8 +144,24 @@ export class Game {
     const b = this.branches.get(from); if (!b) throw new RangeError('No such history');
     if (!Number.isInteger(at) || at < 0 || at > b.log.length) throw new RangeError('That moment is not in this history');
     const id = this.fresh(), stops = this.stops.get(from)!.filter(s => s.at <= at);
-    this.branches.set(id, { id, name, from: { id: from, at }, log: b.log.slice(0, at).map(c => ({ ...c })), ...(b.fixed ? { fixed: { ...b.fixed } } : {}) }); this.stops.set(id, stops.slice());
+    this.branches.set(id, { id, name, from: { id: from, at }, log: b.log.slice(0, at).map(c => ({ ...c })), ...(b.fixed ? { fixed: { ...b.fixed } } : {}), ...opens(b) }); this.stops.set(id, stops.slice());
     yield* this.wake(id); this.here = id; return id;
+  }
+  /**
+   * Somebody who is only looking on gets up. The same evening begins again from
+   * its first minute as a history of its own, opens where they were sitting, goes
+   * as it went for as long as they only looked, and carries on from this. Nothing
+   * is taken along but what the door says, and the history it came from is left
+   * exactly where it was.
+   */
+  *enter(a: string, p?: unknown, w?: number): Generator<Work, View, void> {
+    const from = this.here, was = this.run, act = was.view.acts.find(x => x.id === a), scene = act?.meta === 'fork' ? String(act.with?.door ?? '') : '', make = this.rig.doors?.[scene];
+    if (!act || !make) throw new RangeError(`"${a}" is not a way into anywhere`); if (act.off) throw new RangeError(act.off);
+    const stops = this.stops.get(from)!, stop = stops[stops.length - 1], start: Opening = { scene, arg: structuredClone(make(was.world)) }, root = [...this.branches.values()].find(b => !b.start);
+    const id = this.fresh(), log = this.branches.get(from)!.log.slice(stop.at).map(c => ({ ...c, k: scene + c.k.slice(c.k.indexOf('/')) }));
+    this.branches.set(id, { id, name: '', from: { id: from, at: 0 }, log, start }); this.stops.set(id, [dawn(root ? this.stops.get(root.id)![0].world : newWorld(this.seed, this.rig.town), start)]);
+    try { yield* this.wake(id); this.here = id; return yield* this.step(a, p, w); }
+    catch (e) { this.here = from; this.branches.delete(id); this.stops.delete(id); this.runs.delete(id); throw e; }
   }
   private fresh(): string { let n = this.count++, s = ''; do { s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0); return s; }
   *visit(id: string): Generator<Work, View, void> { if (!this.branches.has(id)) throw new RangeError('No such history'); const r = yield* this.wake(id); this.here = id; return r.view; }
@@ -177,7 +201,7 @@ export class Game {
   /** Go and live there. The history it grew from is left alone. */
   *adopt(x: Imagined, name = ''): Generator<Work, string, void> {
     const from = this.branches.get(x.from); if (!from) throw new RangeError('No such history'); let at = 0; while (at < x.log.length && at < from.log.length && x.log[at].k === from.log[at].k && x.log[at].a === from.log[at].a) at++;
-    const id = this.fresh(); this.branches.set(id, { id, name, from: { id: x.from, at }, log: x.log.map(c => ({ ...c })) });
+    const id = this.fresh(); this.branches.set(id, { id, name, from: { id: x.from, at }, log: x.log.map(c => ({ ...c })), ...opens(from) });
     // What was fixed in advance while imagining is, from here on, simply what happened.
     this.stops.set(id, x.stops.filter(s => s.at <= at).map(s => { if (!Object.keys(s.world.changes).length) return s; const world = s.world.clone(); world.changes = {}; return { ...s, world }; }));
     const minds = x.world.decisions.filter(d => d.by === 'self' && d.key in x.changes && !x.log.some(c => c.k === d.ask)); if (minds.length) this.branches.get(id)!.fixed = Object.fromEntries(minds.map(d => [d.key, x.changes[d.key]]));
@@ -191,7 +215,7 @@ export class Game {
   }
 
   // ---- putting it away
-  save(): GameDoc { return { rules: RULES, content: this.rig.content, seed: this.seed, here: this.here, count: this.count, branches: [...this.branches.values()].map(b => ({ ...b, log: b.log.map(c => ({ ...c })) })) }; }
+  save(): GameDoc { return { rules: RULES, content: this.rig.content, seed: this.seed, here: this.here, count: this.count, branches: [...this.branches.values()].map(b => ({ ...b, log: b.log.map(c => ({ ...c })), ...opens(b) })) }; }
   shelves(): Record<string, PackedStop> {
     const out: Record<string, PackedStop> = {};
     for (const [id, list] of this.stops) { const s = list[list.length - 1]; if (s.at > 0) out[id] = { branch: id, at: s.at, scene: s.scene, world: packWorld(s.world) }; }
@@ -201,8 +225,9 @@ export class Game {
     const g = new Game(rig, doc.seed), first = newWorld(doc.seed, rig.town);
     g.count = doc.count; g.here = doc.here;
     for (const b of doc.branches) {
-      g.branches.set(b.id, { ...b, log: b.log.map(c => ({ ...c })) });
-      const stops: Stop[] = [{ at: 0, scene: 'nell', tag: 'nell', world: first.clone() }], s = shelves[b.id];
+      if (b.start && !rig.scenes[b.start.scene]) throw new RangeError('This save opens with a scene that is not here');
+      g.branches.set(b.id, { ...b, log: b.log.map(c => ({ ...c })), ...opens(b) });
+      const stops: Stop[] = [dawn(first, b.start)], s = shelves[b.id];
       if (s && s.at <= b.log.length) { const world = unpackWorld(s.world, rig.town, rig.open); stops.push({ at: s.at, scene: s.scene, tag: tagOf(world, s.scene), world }); }
       g.stops.set(b.id, stops);
     }
