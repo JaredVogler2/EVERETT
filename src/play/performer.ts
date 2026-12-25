@@ -55,10 +55,10 @@ export class Performer {
   async open(v: View, people: Record<number, Person>) {
     this.stop(); const mine = ++this.cut, c = this.c, s = v.stage; c.actors.people = { ...c.actors.people, ...people }; this.started = true; this.enter(s.you.pid, s.place, v.scene); this.t = v.t; this.limit = v.t + .85; this.weather = s.weather; this.signs(v);
     await Promise.all([c.set.scene(s.place, yearOf(v.t), Object.entries(s.sets)), c.actors.ready(Object.keys(s.cast).map(Number))]); if (mine !== this.cut) return; void c.set.soon(s.place);
-    for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, this.t, 0, c.eye.at, c.eye.ahead);
+    light.uMemory.value = s.sets.memory?.on ? 1 : 0; for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, this.t, 0, c.eye.at, c.eye.ahead);
     c.actors.only(new Set(Object.keys(s.cast).map(Number))); for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p);
     c.things.clear(new Set(Object.keys(s.things))); for (const [id, x] of Object.entries(s.things)) void c.things.put(id, x.at, x.state);
-    const w = c.set.where(s.you.mark), deep = s.place === 'under'; c.eye.settle(w, s.you.stance, deep ? c.set.deep.where('under.ahead') : s.you.look ? this.point(s.you.look) : undefined); if (s.you.look && !deep) c.eye.attend(() => this.point(s.you.look!), { force: true });
+    const w = c.set.where(s.you.mark), deep = s.place === 'under'; c.eye.settle(w, s.you.stance === 'stand' && w.pose === 'sit' ? 'sit' : s.you.stance, deep ? c.set.deep.where('under.ahead') : s.you.look ? this.point(s.you.look) : undefined); if (s.you.look && !deep) c.eye.attend(() => this.point(s.you.look!), { force: true });
     this.lastMark = s.you.mark; c.sound.theme((s.music?.theme ?? null) as never, { voices: s.music?.voices }); this.last = v;
   }
   private stand(pid: number, mark: Handle, p: Tableau['cast'][string]) { if (this.c.actors.people[pid]) this.c.actors.put(pid, mark, p); }
@@ -90,23 +90,23 @@ export class Performer {
     const c = this.c;
     switch (x.b) {
       case 'say': return this.speak(x, gone);
-      case 'think': { const s = c.captions.show({ kind: 'think', text: x.text }); return c.pulse.wait(s + .25); }
-      case 'see': { const s = c.captions.show({ kind: 'see', text: x.text }); return s ? c.pulse.wait(s) : c.pulse.wait(.35); }
+      case 'think': { const s = c.captions.show({ kind: 'think', text: x.text }); return c.captions.read(c.pulse, s + .25); }
+      case 'see': { const s = c.captions.show({ kind: 'see', text: x.text }); return c.captions.read(c.pulse, s || .35); }
       case 'hear': return this.hear(x);
       case 'go': {
         if (x.who === this.you) return this.walk(x.to, x.gait === 'run' ? 3.6 : 1.9);
-        const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return x.meanwhile ? undefined : Promise.race([p, c.pulse.wait(9)]).then(() => {});
+        const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return x.meanwhile ? c.captions.read(c.pulse, 0) : Promise.race([p, c.pulse.wait(9)]).then(() => c.captions.read(c.pulse, 0));
       }
-      case 'do': { if (x.who === this.you) { if (x.at) await this.reach(x.act as Gesture, x.at, .9); return; } const s = c.actors.act(x.who, x.act, x.at, x.loop, x.s, x.hand); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return x.loop ? undefined : c.pulse.wait(Math.min(s * .5, .8)); }
+      case 'do': { if (x.who === this.you) { if (x.at) await this.reach(x.act as Gesture, x.at, .9); return; } const s = c.actors.act(x.who, x.act, x.at, x.loop, x.s, x.hand); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return c.pulse.wait(x.loop ? 0 : Math.min(s * .5, .8)).then(() => c.captions.read(c.pulse, 0)); }
       case 'be': {
         if (x.out) { c.actors.out(x.who); return; } if (x.who === this.you) return; const a = c.actors.cast.get(x.who);
         if (x.mark && (!a || a.mark !== x.mark)) this.stand(x.who, x.mark, x as never); else if (x.stance && a && a.stance !== x.stance && !a.busy) c.actors.stance(x.who, x.stance);
         if (x.gaze !== undefined) c.actors.gaze(x.who, x.gaze === `p:${this.you}` ? 'me' : x.gaze); if (x.mood) c.actors.mood(x.who, x.mood); return;
       }
       case 'me': return this.me(x);
-      case 'thing': { const s = x.text ? c.captions.show({ kind: 'see', text: x.text }) : 0; await c.things.put(x.id, x.at, x.state); return s ? c.pulse.wait(s) : undefined; }
+      case 'thing': { const s = x.text ? c.captions.show({ kind: 'see', text: x.text }) : 0; await c.things.put(x.id, x.at, x.state); if (x.id === 'yardLamp' && x.state === 'mad') void this.rave('officeLamp'); return c.captions.read(c.pulse, s); }
       case 'ride': { const r = { leaves: x.leaves, arrives: x.arrives, from: x.from }; if (x.leaves <= this.t + .01) await Promise.race([c.actors.aboard(x.id), c.pulse.wait(6, false)]); c.set.trips[x.id] = r; return; }
-      case 'set': return void c.set.change(x.piece, x.opt);
+      case 'set': if (x.piece === 'memory') { void this.remember(!!x.opt.on, 1.9); return c.pulse.wait(x.opt.on ? 0 : .5); } return void c.set.change(x.piece, x.opt);
       case 'clock': return this.pass(x.t);
       case 'sky': this.weather = x.weather; return;
       case 'rest': return c.pulse.wait(x.s);
@@ -124,22 +124,26 @@ export class Performer {
       // Heads turn to people near enough to talk to. A shout from the deck below does not need a face.
       const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (off > wide && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7 });
     } else { c.captions.from(0); if (mine && x.to) { const t = c.actors.cast.get(x.to); if (t) { c.actors.gaze(x.to, 'me'); const p = () => this.point(`p:${x.to}`); if (c.eye.off(p()) > .5) c.eye.attend(p, { rate: 1.9 }); } } }
-    c.sound.hush?.(1, .25); await c.pulse.wait(s); if (!gone()) await c.pulse.wait(.14); c.sound.hush?.(0, 1.1);
+    c.sound.hush?.(1, .25); await c.captions.read(c.pulse, s); if (!gone()) await c.pulse.wait(.14); c.sound.hush?.(0, 1.1);
   }
   private side(p: Vector3): -1 | 1 | 2 { const e = this.c.eye, d = turnBy(e.yaw, e.toward(p).yaw); return Math.abs(d) > 2.4 ? 2 : d > 0 ? -1 : 1; }
   private async hear(x: Of<'hear'>) {
     const c = this.c, at = x.at ? this.xyz(x.at) : undefined, s = x.text ? c.captions.show({ kind: 'hear', text: x.text }) : 0, own = this.rung && x.cue === 'bell'; let span = 0;
     if (x.beats) {
       span = (x.beats[x.beats.length - 1] ?? 0) / 100;
-      if (!own) { c.sound.rhythm(x.cue as Cue, x.beats.map(b => b / 100), { at, gain: x.gain, force: x.force }); x.beats.forEach(b => { void c.pulse.wait(b / 100, false).then(() => { if (x.cue === 'bell') { c.set.swing = 1; } if (x.at) c.ring(this.point(x.at), x.gain ?? 1); if (x.at === 'office.window') this.blink('officeLamp'); if (x.at === 'wren.lamp') this.blink('wrenLamp'); }); }); }
+      if (!own) { c.sound.rhythm(x.cue as Cue, x.beats.map(b => b / 100), { at, gain: x.gain, force: x.force }); x.beats.forEach(b => { void c.pulse.wait(b / 100, false).then(() => { if (x.cue === 'bell') { c.set.swing = 1; } if (x.at) c.ring(this.point(x.at), x.gain ?? 1); if (x.at === 'office.window') this.blink('officeLamp'); if (x.at === 'wren.lamp') this.blink('wrenLamp'); if (x.at === 'hall.switch') this.blink('hall'); }); }); }
     } else c.sound.play(x.cue as Cue, { at, gain: x.gain, force: x.force });
     if (x.cue === 'peck' && x.beats) { const beats = x.beats.map(b => b / 100); if (x.at === 'fair.stand') void c.pulse.tween(span + .7, k => { const s = k * (span + .7); c.set.moving.beak = pecking(s, beats) / PECK; }, false).then(() => { c.set.moving.beak = null; }); else c.things.peck(x.at, beats); }
     if (own) { this.rung = false; return c.pulse.wait(.3); }
-    await c.pulse.wait(Math.max(s, x.beats ? Math.min(span + .5, 3.4) : .12));
+    await c.captions.read(c.pulse, Math.max(s, x.beats ? Math.min(span + .5, 3.4) : .12));
   }
   /** The bell has already sounded under the player's own hand. */
   private rung = false;
-  private blink(lamp: string) { this.c.things.lit[lamp] = 0; void this.c.pulse.wait(.16, false).then(() => { this.c.things.lit[lamp] = 1; }); }
+  /** One strike on a switch: the other way, and back. Forty bulbs take a little longer over it than one. */
+  private blink(lamp: string) { const { lit } = this.c.things, mine = this.struck[lamp] = (this.struck[lamp] ?? 0) + 1; lit[lamp] = 1 - this.c.set.resting(lamp); void this.c.pulse.wait(lamp === 'hall' ? .22 : .16, false).then(() => { if (this.struck[lamp] === mine) delete lit[lamp]; }); }
+  private struck: Record<string, number> = {};
+  /** No rhythm in it at all. */
+  private async rave(lamp: string) { const cut = this.cut, { lit } = this.c.things; if (this.c.motion()) for (let i = 0; i < 9 && cut === this.cut; i++) { lit[lamp] = 0; await this.c.pulse.wait(.08 + .05 * (i * 7 % 3), false); delete lit[lamp]; await this.c.pulse.wait(.1 + .07 * (i * 5 % 4), false); } delete lit[lamp]; }
 
   private async me(x: Of<'me'>) {
     const c = this.c; const legs: Promise<unknown>[] = [];
@@ -147,7 +151,7 @@ export class Performer {
     else if (x.stance) c.eye.pose(x.stance);
     if (x.stance === 'lean' && x.at) c.eye.leanOut(c.set.where(x.at)); else if (x.stance || x.mark) c.eye.leanOut(null);
     if (x.look) { const l = x.look; this.lookedAt = l; c.eye.attend(() => this.point(l), { force: true, rate: x.mark ? 1.6 : 2.6 }); legs.push(c.pulse.wait(.7)); }
-    if (x.act && x.at && !this.holding) legs.push(this.reach(x.act, x.at, x.s ?? 1.1)); else if (x.act === 'signal') legs.push(this.signal());
+    if (x.act && x.at && !this.holding) legs.push(this.reach(x.act, x.at, x.s ?? 1.1)); else if (x.act && !x.at) legs.push(this.manner(x.act));
     await Promise.all(legs);
   }
   private lookedAt = '';
@@ -172,7 +176,30 @@ export class Performer {
     const { p, near } = this.within(at), side = this.handFor(at), grip = near ? GRIP[how] ?? 'rest' : 'open'; await Promise.race([h.reach(side, p, grip, { seconds: .42, on: near ? this.on(at) : c.eye.body.group }), c.pulse.wait(.7, false)]); await c.pulse.wait(s * .5); void h.leave(side, .5);
   }
   private handFor(at: Handle): 'L' | 'R' { const free = this.c.things.mine; if (free.R && !free.L) return 'L'; if (free.L && !free.R) return 'R'; const d = turnBy(this.c.eye.yaw, this.c.eye.toward(this.point(at)).yaw); return d > .12 ? 'L' : 'R'; }
-  private async signal() { const h = this.c.hands; if (!h || !this.c.motion()) return this.c.pulse.wait(.5); const p = this.c.eye.at.clone().addScaledVector(this.c.eye.ahead, .52).addScaledVector(UPWARD, -.06); await Promise.race([h.reach('L', p, 'open', { seconds: .34, on: this.c.eye.body.group }), this.c.pulse.wait(.6, false)]); await this.c.pulse.wait(.8); void h.leave('L', .5); }
+  /**
+   * What you do with yourself when you are paying attention in a particular way.
+   * Nobody else in the game does any of these, and you do them whoever you are.
+   */
+  private async manner(how: string): Promise<void> {
+    const c = this.c, e = c.eye, h = c.motion() ? c.hands : null, on = e.body.group, right = this.sides(), to = (x: number, y: number, z: number) => e.at.clone().addScaledVector(right, x).addScaledVector(UPWARD, y).addScaledVector(e.ahead, z);
+    const go = async (side: 'L' | 'R', p: Vector3, grip: Grip, s: number) => { if (h) await Promise.race([h.reach(side, p, grip, { seconds: s, on }), c.pulse.wait(s + .25, false)]); }, down = (s: number, side?: 'L' | 'R') => void h?.leave(side, s);
+    switch (how) {
+      case 'signal': await go('L', to(0, -.06, .52), 'open', .34); await c.pulse.wait(.8); return down(.5, 'L');
+      // Everything that keeps on going steps back, and a hand comes up behind your ear.
+      case 'listen': c.sound.hush?.(1, .5); e.focus(.35); await go('L', to(-.25, .02, .33), 'open', .5); await c.pulse.wait(1.5); down(.7, 'L'); e.focus(0); c.sound.hush?.(0, 1.6); return;
+      // Both hands come to rest, and stay there for longer than is comfortable.
+      case 'wait': c.sound.hush?.(.8, .9); await Promise.all([go('L', to(-.12, -.2, .44), 'rest', .7), go('R', to(.12, -.2, .44), 'rest', .8)]); await c.pulse.wait(1.8); down(.9); c.sound.hush?.(0, 1.6); return;
+      // A finger goes along whatever it is.
+      case 'count': { e.focus(.3); const turn = (k: number) => to(-.12 + k * .06, .0 + (k % 2 ? .012 : 0), .54); for (let k = 0; k < 5; k++) { await go('R', turn(k).addScaledVector(UPWARD, .02), 'point', k ? .14 : .42); await go('R', turn(k), 'point', .07); c.sound.play('tick', { gain: .22 }); await c.pulse.wait(.1); } down(.6, 'R'); e.focus(0); return; }
+      // Three with the knuckles, on nothing. The sound is the script's, and comes when it comes.
+      case 'answer': await go('R', to(.12, -.12, .4), 'fist', .3); for (const s of [.09, .1, .3]) { await go('R', to(.1, -.13, .5), 'fist', .06); await go('R', to(.12, -.11, .42), 'fist', s); } return down(.5, 'R');
+      // In toward whoever it is, with a hand out flat, asking.
+      case 'lean': e.focus(.5); await go('R', to(.1, -.22, .5), 'palm', .5); await c.pulse.wait(.9); down(.6, 'R'); e.focus(0); return;
+      // Both of your own hands, turned over.
+      case 'look': { const was = { yaw: e.yaw, pitch: e.pitch }, at = to(0, -.42, .42); e.attend(() => at, { force: true, rate: 3 }); await Promise.all([go('L', to(-.1, -.3, .38), 'palm', .55), go('R', to(.1, -.3, .38), 'palm', .65)]); await c.pulse.wait(1.2); down(.7); if (e.idle > 1.2) { const f = e.at.clone().add(new Vector3(Math.sin(was.yaw + e.body.deck.ry), Math.tan(clamp(was.pitch, -1, 1)), Math.cos(was.yaw + e.body.deck.ry))); e.attend(() => f, { force: true, rate: 2.4 }); } return; }
+      default: await c.pulse.wait(.2);
+    }
+  }
 
   /** Take hold of something you might not go through with. */
   async take(a: Act) {
@@ -225,7 +252,7 @@ export class Performer {
       still: !c.motion(), play: (cue, o = {}) => { const { where, ...rest } = o; c.sound.play(cue, { ...rest, at: this.xyz(spot(where)) }); }, ring: (k, w) => c.ring(this.point(spot(w)), k),
       show: (what, v, w = 0) => {
         switch (what) {
-          case 'strike': if (a.play === 'bell') { c.set.swing = w ? 1 : .6; if (w) this.tug = 1; this.rung = true; } else if (here === 'wren.lamp') this.blink('wrenLamp'); else if (a.play === 'drum') this.beat_(v); else this.rap(here); return;
+          case 'strike': if (a.play === 'bell') { c.set.swing = w ? 1 : .6; if (w) this.tug = 1; this.rung = true; } else if (here === 'wren.lamp') this.blink('wrenLamp'); else if (here === 'hall.switch') this.blink('hall'); else if (a.play === 'drum') this.beat_(v); else this.rap(here); return;
           case 'note': this.key_(here, v); return;
           case 'glass': c.things.water = { a: v, hz: w }; return;
           case 'pin': this.pin(v); return;
@@ -250,6 +277,8 @@ export class Performer {
   private tug = 0;
 
   // ---- time and light
+  /** This has happened before, or it hasn't. */
+  private async remember(on: boolean, s: number) { const from = light.uMemory.value, to = on ? 1 : 0; if (from !== to) await this.c.pulse.tween(s, k => { light.uMemory.value = from + (to - from) * smooth(k); }); }
   private passing = false;
   /** Minutes go by. The river, the sky and the hands of the clock all show it. */
   private async pass(to: number) {
@@ -263,6 +292,7 @@ export class Performer {
     c.captions.clear(); if (!near && !first && !this.washed) await c.curtain.fade(1, .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
     const here = new Set<number>([x.who]); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
     await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])])]); if (gone()) return;
+    { const m = said.filter(([p]) => p === 'memory').pop(); if (!near) light.uMemory.value = m?.[1].on ? 1 : 0; else void this.remember(!!m?.[1].on, 2.4); }
     for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
     this.enter(x.who, x.place, v.scene); if (into) this.signs(v); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
     if (near) {
@@ -333,8 +363,10 @@ export class Performer {
     // Between questions the world drifts on, but never as far as the next minute.
     if (!this.passing && this.t < this.limit) this.t = Math.min(this.limit, this.t + dt / 60 * (this.holding ? .35 : 1));
     this.tug *= Math.exp(-dt * 7); this.c.set.pull += (this.tug - this.c.set.pull) * ease(24, dt); this.toy?.tick(performance.now(), dt);
-    const day = Math.floor(this.t / DAY); setLight(this.t - day * DAY, day % 365, this.weather);
+    const day = Math.floor(this.t / DAY); setLight(this.t - day * DAY, day % 365, this.weather); this.soak(dt);
   }
+  /** Rain takes a few seconds to darken a street and most of a minute to leave it. Behind the curtain nobody sees which. */
+  private soak(dt: number) { const w = light.uWet, to = this.weather === 'storm' ? 1 : this.weather === 'rain' ? .85 : 0; w.value = light.uFade.value > .95 || Math.abs(to - w.value) < .004 ? to : w.value + (to - w.value) * ease(to > w.value ? .8 : .055, dt); }
 }
 const UPWARD = new Vector3(0, 1, 0);
 const ALONG = new Vector3(0, 0, 1), UPRIGHT = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(0, 0, -1), new Vector3(1, 0, 0))), num = (v: unknown, d: number) => typeof v === 'number' ? v : d;

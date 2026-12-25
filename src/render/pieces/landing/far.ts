@@ -4,7 +4,7 @@ import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
 import { P } from '../palette.ts';
 import { bleed, finish, HALF, SOFT, tint } from './bits.ts';
 import { DAMP, drift, GRASS, lay, PATCH, path, QUAY, SHELL, top, WALL, WEED } from './ground.ts';
-import { BAIT as B, HALL as H, SITE as S, type Use } from './plan.ts';
+import { BAIT as B, BLINDS, HALL as H, RIVEREND, SITE as S, type Use } from './plan.ts';
 import { oak, palmFar } from './trees.ts';
 
 const Y = S.y, UP = S.up, wash = (c: number, vary = 0.05): Paint => ({ c, m: M.paint, vary }), tin = (c: number): Paint => ({ c, m: M.corrugated, vary: 0.08 });
@@ -73,14 +73,29 @@ function bait(k: Kit, wren: boolean) {
   const F = tint(P.white, 0xb9c4c0); k.paint(F); south(k, -18, x1, 235, Y, 4.3); north(k, -26, x1, 235, Y, 4.3); k.quad([235, Y, -18], [235, Y, -26], [235, 4.3, -26], [235, 4.3, -18]).tri([x1, 4.3, -18], [235, 4.3, -18], [x1, 5.02, -18]); roof(k, T, U, [235.32, 4.3, -17.75], [235.32, 4.3, -26.2], [x1, 5.14, -26.2], [x1, 5.14, -17.75]);
 }
 
+/** The inside of the hall for anybody who is not in it: cream above, green below, and the lamps on. The same from the square and from the other side of the river. */
+const inner = (glow: number): [wall: Paint, dado: Paint] => [{ c: 0xd9a560, m: M.paint, glow: 0.085 * glow, vary: 0.01 }, { c: 0x8a7a4c, m: M.paint, glow: 0.05 * glow, vary: 0.01 }], DADO = 3.62;
+function within(k: Kit, lit: boolean, x: number, z: number) {
+  const glow = lit ? 1 : 0, [wall, dado] = inner(glow), cloth = (c: number): Paint => ({ c, m: M.cloth, glow: BLINDS.glow * glow, vary: 0.02 }); k.openSky(0.05);
+  for (const [i, o] of H.west.entries()) { const t = o.head - BLINDS.west[i][0]; k.paint(dado); west(k, x, o.z0, o.z1, H.sill, DADO); k.paint(wall); west(k, x, o.z0, o.z1, DADO, t); k.paint(cloth(BLINDS.west[i][1])); west(k, x, o.z0, o.z1, t, o.head); }
+  for (const [i, o] of H.north.entries()) { const t = H.head - BLINDS.north[i][0]; k.paint(dado); north(k, z, o.x0, o.x1, H.sill, DADO); k.paint(wall); north(k, z, o.x0, o.x1, DADO, t); k.paint(cloth(BLINDS.north[i][1])); north(k, z, o.x0, o.x1, t, H.head); }
+  k.paint(dado); north(k, z, H.door.x0, H.door.x1, H.floor, DADO); k.paint(wall); north(k, z, H.door.x0, H.door.x1, DADO, H.door.top); k.openSky(1);
+}
+/** The first meter and a half of the near hall, for its windows and its open door, while the rest of it is not worth drawing. No nearer than that: people sit on the sills and stand in the door. */
+export function hallPanes(opt: { use?: Use; live?: number } = {}): Mesh {
+  const k = new Kit(2141), glow = opt.use !== 'dark' || opt.live ? 1 : 0, [wall, dado] = inner(glow), n = H.z0 + 1.6, w = H.x0 + 1.6, { floor: f } = H, top = 7.4, x0 = H.x0 + 0.2, x1 = H.x1 - 0.2, z0 = H.z0 + 0.2, z1 = H.z1 - 0.2;
+  k.openSky(0.05).paint(dado); north(k, n, x0, x1, f, DADO); west(k, w, z0, z1, f, DADO); k.paint(wall); north(k, n, x0, x1, DADO, top); west(k, w, z0, z1, DADO, top);
+  k.paint({ c: 0x8a5430, m: M.wood, glow: 0.035 * glow, vary: 0.02 }); lay(k, x0, z0, x1, n, f); lay(k, x0, n, w, z1, f); return finish(k);
+}
+
 function club(k: Kit, lit: boolean) {
-  const OX = tint(P.oxblood, 0x5d423b), CR = tint(P.cream, 0xd6c8a6), SL = tint(P.shingle, 0x5c5f64), U = tint(P.timber, 0x6d5a48), WIN = lit ? P.window : P.windowDark, DIM = lit ? P.windowDim : P.windowDark, { x0, x1, z0, z1, z2, mid } = H, dado = 3.1;
-  k.paint(tint(P.concrete, 0x7d766b)); west(k, x0 - 0.02, z0, z2, Y, H.floor); north(k, z0 - 0.02, x0, x1, Y, H.floor); k.paint(OX); west(k, x0, z0, z1, H.floor, dado); north(k, z0, x0, x1, H.floor, dado); k.paint(tint(OX, 0x5f443d)); west(k, x0, z0, z1, dado, H.eave); north(k, z0, x0, x1, dado, H.eave); k.tri([x0, H.eave, z0], [x0, H.eave, z1], [x0, H.ridge, mid]).tri([x1, H.eave, z1], [x1, H.eave, z0], [x1, H.ridge, mid]); k.quad([x1, H.floor, z2], [x1, H.floor, z0], [x1, H.eave, z0], [x1, H.eave, z1]);
+  const OX = tint(P.oxblood, 0x5d423b), CR = tint(P.cream, 0xd6c8a6), SL = tint(P.shingle, 0x5c5f64), U = tint(P.timber, 0x6d5a48), WEST = tint(P.oxblood, RIVEREND), { x0, x1, z0, z1, z2, mid } = H, dado = 3.1;
+  k.paint(tint(P.concrete, 0x7d766b)); west(k, x0 - 0.02, z0, z2, Y, H.floor); north(k, z0 - 0.02, x0, x1, Y, H.floor); k.paint(WEST); west(k, x0, z0, z1, H.floor, H.eave); k.tri([x0, H.eave, z0], [x0, H.eave, z1], [x0, H.ridge, mid]); k.paint(OX); north(k, z0, x0, x1, H.floor, dado); k.paint(tint(OX, 0x5f443d)); north(k, z0, x0, x1, dado, H.eave); k.tri([x1, H.eave, z1], [x1, H.eave, z0], [x1, H.ridge, mid]); k.quad([x1, H.floor, z2], [x1, H.floor, z0], [x1, H.eave, z0], [x1, H.eave, z1]);
   k.paint(tint(P.white, 0xc4baa2)); west(k, x0 - 0.01, z1, z2, H.floor, H.low); south(k, z2, x0, x1, H.floor, H.low); k.tri([x0 - 0.01, H.low, z1], [x0 - 0.01, H.low, z2], [x0 - 0.01, H.lean, z1]);
   k.push().move(x0 - 0.35, 0, mid).turn(-HALF).paint(CR).letters('BELLWETHER', 0.4, 0, 8.14, 0, { weight: 0.07, track: 0.16 }).letters('HALL', 0.66, 0, 7.22, 0, { weight: 0.12, track: 0.42 }).pop();
-  for (const o of H.west) { k.paint(P.white); west(k, x0 - 0.25, o.z0 - 0.14, o.z1 + 0.14, H.sill - 0.18, o.head + 0.16); k.paint(DIM); west(k, x0 - 0.5, o.z0, o.z1, H.sill, o.head - 0.5); k.paint(WIN); west(k, x0 - 0.5, o.z0, o.z1, o.head - 0.5, o.head); } k.paint(P.white); for (const z of [30.4, 31.1]) k.box(0.05, H.west[1].head - H.sill, 0.07, x0 - 0.75, H.sill, z); k.box(0.05, 0.07, 5.1, x0 - 0.75, 5.0, mid);
-  for (const o of H.north) { k.paint(P.white); north(k, z0 - 0.03, o.x0 - 0.13, o.x1 + 0.13, H.sill - 0.16, H.head + 0.14); k.paint(DIM); north(k, z0 - 0.05, o.x0, o.x1, H.sill, H.head - 0.6); k.paint(WIN); north(k, z0 - 0.05, o.x0, o.x1, H.head - 0.6, H.head); k.paint(P.white).box(0.07, H.head - H.sill, 0.05, (o.x0 + o.x1) / 2, H.sill, z0 - 0.06); }
-  k.paint(P.white); north(k, z0 - 0.03, H.door.x0 - 0.15, H.door.x1 + 0.15, H.floor, H.door.top + 0.15); k.paint(lit ? P.window : tint(P.riverDark, 0x2f5148)); north(k, z0 - 0.05, H.door.x0, H.door.x1, H.floor, H.door.top); k.paint(SL).quad([H.door.x1 + 0.7, 5.05, z0 - 1.35], [H.door.x0 - 0.7, 5.05, z0 - 1.35], [H.door.x0 - 0.7, 5.7, z0], [H.door.x1 + 0.7, 5.7, z0]); k.paint(CR); for (const x of [H.door.x0 - 0.5, H.door.x1 + 0.5]) k.box(0.13, 2.9, 0.13, x, Y, z0 - 1.2, { bottom: true });
+  for (const o of H.west) { k.paint(P.white); west(k, x0 - 0.25, o.z0 - 0.14, o.z1 + 0.14, H.sill - 0.18, o.head + 0.16); } k.paint(P.white); for (const z of [30.4, 31.1]) k.box(0.05, H.west[1].head - H.sill, 0.07, x0 - 0.75, H.sill, z); k.box(0.05, 0.07, 5.1, x0 - 0.75, 5.0, mid);
+  for (const o of H.north) { k.paint(P.white); north(k, z0 - 0.03, o.x0 - 0.13, o.x1 + 0.13, H.sill - 0.16, H.head + 0.14); k.paint(P.white).box(0.07, H.head - H.sill, 0.05, (o.x0 + o.x1) / 2, H.sill, z0 - 0.06); }
+  k.paint(P.white); north(k, z0 - 0.03, H.door.x0 - 0.15, H.door.x1 + 0.15, H.floor, H.door.top + 0.15); within(k, lit, x0 - 0.5, z0 - 0.05); k.paint(SL).quad([H.door.x1 + 0.7, 5.05, z0 - 1.35], [H.door.x0 - 0.7, 5.05, z0 - 1.35], [H.door.x0 - 0.7, 5.7, z0], [H.door.x1 + 0.7, 5.7, z0]); k.paint(CR); for (const x of [H.door.x0 - 0.5, H.door.x1 + 0.5]) k.box(0.13, 2.9, 0.13, x, Y, z0 - 1.2, { bottom: true });
   const o = 0.5, p = (H.ridge - H.eave) / (mid - z0), lo = H.eave + 0.13 - o * p, sag = (x: number) => H.ridge + 0.13 - 0.17 * Math.sin((x - x0) / (x1 - x0) * Math.PI), n = 6; for (let i = 0; i < n; i++) { const a = x0 - o + (x1 - x0 + 2 * o) * i / n, b = x0 - o + (x1 - x0 + 2 * o) * (i + 1) / n, c = i === 2 ? tint(SL, 0x6f6a66) : SL; roof(k, c, U, [b, lo, z0 - o], [a, lo, z0 - o], [a, sag(a), mid], [b, sag(b), mid]); roof(k, c, U, [a, H.eave + 0.13, z1], [b, H.eave + 0.13, z1], [b, sag(b), mid], [a, sag(a), mid]); }
   roof(k, tin(0x6f7a78), U, [x0 - 0.3, H.low + 0.05, z2 + 0.4], [x1 + 0.3, H.low + 0.05, z2 + 0.4], [x1 + 0.3, H.lean + 0.1, z1], [x0 - 0.3, H.lean + 0.1, z1]); k.paint(OX); south(k, z1 + 0.01, x0, x1, H.lean + 0.1, H.eave); k.paint(CR); for (const s of [-1, 1]) k.beam([x0 - o, s < 0 ? lo - 0.08 : H.eave + 0.05, s < 0 ? z0 - o : z1], [x0 - o, sag(x0 - o) - 0.08, mid], 0.06, 0.22);
   k.paint(P.windowDim); south(k, z2 + 0.02, x0 + 8.5, x0 + 9.6, 3.5, 4.35);

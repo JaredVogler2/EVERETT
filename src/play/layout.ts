@@ -5,7 +5,7 @@ import type { Options } from '../render/pieces/index.ts';
 import { FERRY } from '../render/pieces/ferry.ts';
 import { deck, outward, type Deck } from './ground.ts';
 
-export type Area = 'yard' | 'works' | 'landing' | 'hall' | 'wren' | 'rise' | 'shops' | 'river' | 'ferry' | 'launch' | 'bus' | 'freight' | 'under' | 'fair' | 'home' | 'room' | 'spit' | 'row' | 'bridge';
+export type Area = 'yard' | 'works' | 'landing' | 'hall' | 'wren' | 'rise' | 'shops' | 'river' | 'ferry' | 'launch' | 'bus' | 'freight' | 'under' | 'fair' | 'home' | 'room' | 'spit' | 'row' | 'bridge' | 'station';
 /** What the scenery needs to know about the moment. */
 export interface Now { place: string; area: Area | null; year: number; /** How the river is crossed: boats, bridge, call or none. */ way: string; /** The river has gone out far enough to stand on. */ low: boolean }
 export interface Entry {
@@ -20,12 +20,12 @@ export const LAYOUT: Entry[] = [
   { piece: 'hull', area: 'ferry' }, { piece: 'house', area: 'ferry' }, { piece: 'wheelhouse', area: 'ferry' }, { piece: 'launchBoat', area: 'launch' }, { piece: 'bus', area: 'bus', opt: { tyres: false } }, { piece: 'rowboat', area: 'row', opt: { oars: 'none' } }, { piece: 'boatLamp', area: 'row' },
   { piece: 'yardPier', area: 'yard' }, { piece: 'yardGround', area: 'yard' }, { piece: 'yardGate', area: 'yard' }, { piece: 'hangar', area: 'yard' }, { piece: 'scrapBins', area: 'yard' }, { piece: 'kitchen', area: 'yard' }, { piece: 'lastPost', id: 'lastPost.west', area: 'yard', opt: { side: 'west', knockers: 0 } },
   ...['hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk', 'craft.yellow', 'craft.island', 'craft.mail', 'craft.four', 'fixture', 'pegboard'].map((piece): Entry => ({ piece, area: 'works', inside: piece === 'hangarInside' || piece.startsWith('craft') ? 96 : 44 })),   // the doors are ten meters wide, so the big things show from the pier
-  { piece: 'landingGround', area: 'landing' }, { piece: 'landingGreen', area: 'landing' }, { piece: 'townPier', area: 'landing' }, { piece: 'lanternRail', area: 'landing' }, { piece: 'shelter', area: 'landing' }, { piece: 'fishTables', area: 'landing' }, { piece: 'baitShop', area: 'landing' }, { piece: 'hall', area: 'landing' }, { piece: 'lastPost', id: 'lastPost.east', area: 'landing', opt: { side: 'east', knockers: 0 } }, { piece: 'callBoats', area: 'landing', when: rowed },
-  { piece: 'wrenRoom', area: 'wren', inside: 22 }, { piece: 'hallInside', area: 'hall', inside: 26 }, { piece: 'fair', area: 'fair', opt: { moving: false }, when: here('fair') },
+  { piece: 'landingGround', area: 'landing' }, { piece: 'landingGreen', area: 'landing' }, { piece: 'townPier', area: 'landing' }, { piece: 'lanternRail', area: 'landing' }, { piece: 'shelter', area: 'landing' }, { piece: 'fishTables', area: 'landing' }, { piece: 'baitShop', area: 'landing' }, { piece: 'hall', area: 'landing' }, { piece: 'hallPanes', area: 'landing', noShade: true }, { piece: 'lastPost', id: 'lastPost.east', area: 'landing', opt: { side: 'east', knockers: 0 } }, { piece: 'callBoats', area: 'landing', when: rowed },
+  { piece: 'wrenRoom', area: 'wren', opt: { door: false }, inside: 22 }, { piece: 'wrenDoor', area: 'landing', at: [224.07, 5.5, -24.63], ry: -Math.PI / 2, noShade: true }, { piece: 'hallInside', area: 'hall', inside: 26 }, { piece: 'fair', area: 'fair', opt: { moving: false }, when: here('fair') },
   { piece: 'frontStreet.road', area: 'rise' }, { piece: 'frontStreet.north', area: 'rise' }, { piece: 'frontStreet.south', area: 'rise' }, { piece: 'rise.street', area: 'rise' }, { piece: 'rise.gardens', area: 'rise' }, { piece: 'rise.hill', area: 'rise' },
   { piece: 'nellHouse', area: 'rise' }, { piece: 'pumpHouse', area: 'rise' }, { piece: 'gusHouse', area: 'rise' }, { piece: 'dellHouse', area: 'rise' }, { piece: 'lampTower', area: 'rise' }, { piece: 'lowWater', area: 'rise', when: n => n.low && n.area === 'spit' },
   { piece: 'grocerInside', area: 'shops', inside: 22 }, { piece: 'repairInside', area: 'shops', inside: 22 }, { piece: 'clubInside', area: 'shops', inside: 22 },
-  { piece: 'home', area: 'home', at: [288, 13, -30], when: here('home') }, { piece: 'room', area: 'room', at: [300, 15, 40], when: here('room') }, { piece: 'spit', area: 'spit', when: n => n.area === 'spit' || n.low }, { piece: 'crossingBridge', area: 'bridge', when: n => n.area === 'bridge' || late(n) && n.way === 'bridge' }, { piece: 'under', area: 'under' },
+  { piece: 'home', area: 'home', at: [288, 13, -30], when: here('home') }, { piece: 'room', area: 'room', at: [300, 15, 40], when: here('room') }, { piece: 'spit', area: 'spit', when: n => n.area === 'spit' || n.low }, { piece: 'crossingBridge', area: 'bridge', when: n => n.area === 'bridge' || late(n) && n.way === 'bridge' }, { piece: 'station', area: 'station', at: [1180, 6, 900], when: here('station') }, { piece: 'under', area: 'under' },
 ];
 /** What has to be standing before the curtain goes up, and what can follow while people talk. The outline of the far bank always comes too. */
 const inYard: [Area[], Area[]] = [['yard', 'ferry', 'launch'], ['works', 'freight', 'landing']], inWorks: [Area[], Area[]] = [['yard', 'works'], ['ferry', 'launch', 'freight']], onRise: [Area[], Area[]] = [['rise', 'shops'], ['landing', 'ferry']];
@@ -33,15 +33,17 @@ export const PLACES: Record<string, { area: Area; needs: [Area[], Area[]] }> = {
   ferry: { area: 'ferry', needs: [['ferry', 'yard'], ['launch', 'freight', 'landing', 'wren', 'bus']] }, launch: { area: 'launch', needs: [['launch', 'yard'], ['landing', 'ferry']] }, yardPier: { area: 'yard', needs: [['yard', 'ferry', 'launch', 'freight'], ['landing', 'wren', 'bus']] }, pier: { area: 'yard', needs: inYard }, yard: { area: 'yard', needs: inYard }, kitchen: { area: 'yard', needs: inYard }, works: { area: 'works', needs: inWorks },
   landing: { area: 'landing', needs: [['landing', 'ferry', 'bus'], ['rise', 'launch', 'yard', 'wren']] }, shelter: { area: 'landing', needs: [['landing', 'bus'], ['rise', 'ferry', 'launch']] }, bus: { area: 'bus', needs: [['bus', 'landing', 'rise'], ['ferry', 'yard', 'launch']] }, wrenRoom: { area: 'wren', needs: [['landing', 'wren'], ['bus', 'ferry', 'launch', 'rise', 'yard']] }, hall: { area: 'hall', needs: [['landing', 'hall'], ['ferry', 'rise']] }, fair: { area: 'fair', needs: [['landing', 'fair'], ['bus', 'ferry', 'rise']] },
   front: { area: 'rise', needs: onRise }, rise: { area: 'rise', needs: onRise }, gusHouse: { area: 'rise', needs: onRise }, home: { area: 'home', needs: [['home'], ['rise', 'landing', 'ferry']] }, room: { area: 'room', needs: [['room'], ['rise', 'landing']] },
-  spit: { area: 'spit', needs: [['spit', 'ferry'], ['landing', 'yard', 'rise']] }, row: { area: 'row', needs: [['row', 'ferry', 'landing', 'yard'], []] }, bridge: { area: 'bridge', needs: [['bridge', 'yard', 'landing'], ['ferry', 'rise']] }, under: { area: 'under', needs: [['under'], []] },
+  spit: { area: 'spit', needs: [['spit', 'ferry'], ['landing', 'yard', 'rise']] }, row: { area: 'row', needs: [['row', 'ferry', 'landing', 'yard'], []] }, bridge: { area: 'bridge', needs: [['bridge', 'yard', 'landing'], ['ferry', 'rise']] }, under: { area: 'under', needs: [['under'], []] }, station: { area: 'station', needs: [['station'], []] },
 };
 /** One word in a script, and all the pieces that have to hear about it. */
 const WORKS = ['hangar', 'hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk', 'craft.yellow', 'craft.island', 'craft.mail', 'craft.four'];
 const flat = (o: Options, ...keys: string[]): Options => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
 export function meaning(piece: string, o: Options): [string, Options][] {
   switch (piece) {
-    case 'hangarInside': return WORKS.map(id => [id, flat(o, 'year', 'bays', 'four', 'lamps')]);
-    case 'hall': return [['hall', flat(o, 'use', 'kept')], ['hallInside', flat(o, 'use', 'kept')]];
+    case 'hangarInside': return WORKS.map(id => [id, flat(o, 'year', 'bays', 'four', 'lamps')] as [string, Options]).concat([['pegboard', flat(o, 'note')]]);
+    // Dark is only the switch. The bulbs are still in, for anybody who goes and puts them on.
+    case 'hall': { const all: Options = { ...flat(o, 'use', 'kept'), ...(o.use === undefined ? {} : { live: o.use === 'dark' ? 1 : 0 }) }; return [['hall', all], ['hallInside', all], ['hallPanes', all]]; }
+    case 'landing': return [['landingGreen', flat(o, 'plate')]];
     case 'lanternRail': return [['lanternRail', o]];
     case 'home': { const n = Number(o.n ?? 0), bank = String(o.bank ?? 'riseMid'); return [['home', { rooms: 2, kids: 0, ...o, n: ((n % 8) + 8) % 8, bank }]]; }
     default: return LAYOUT.some(e => idOf(e) === piece) ? [[piece, o]] : [];
@@ -56,7 +58,7 @@ export const HELM: V3 = [FERRY.wheel.x1 - .72, y + .98, 0], CORD: V3 = [FERRY.co
 /** Clock faces that need hands: the anchor, the piece it is on, which way it looks from there, and how big. */
 export const CLOCKS: { on: string; piece: string; ry: number; r: number; ink?: number }[] = [
   { on: 'ferry.clock', piece: 'wheelhouse', ry: Math.PI / 2, r: .127 }, { on: 'square.clock', piece: 'landingGround', ry: -Math.PI / 2, r: .335 }, { on: 'square.clockEast', piece: 'landingGround', ry: Math.PI / 2, r: .335 }, { on: 'floor.clock', piece: 'hangarInside.stores', ry: Math.PI / 2, r: .33 },
-  { on: 'hall.clock', piece: 'hallInside', ry: -Math.PI / 2, r: .3 }, { on: 'home.clock', piece: 'home', ry: 0, r: .135 }, { on: 'room.clock', piece: 'room', ry: Math.PI, r: .165 }, { on: 'gus.clock', piece: 'gusHouse', ry: -Math.PI / 2, r: .075 }, { on: 'bus.clock', piece: 'bus', ry: -Math.PI / 2, r: .076 }, { on: 'fair.clock', piece: 'fair', ry: .12, r: .1 },
+  { on: 'hall.clock', piece: 'hallInside', ry: -Math.PI / 2, r: .3 }, { on: 'home.clock', piece: 'home', ry: 0, r: .135 }, { on: 'room.clock', piece: 'room', ry: Math.PI, r: .165 }, { on: 'gus.clock', piece: 'gusHouse', ry: -Math.PI / 2, r: .075 }, { on: 'bus.clock', piece: 'bus', ry: -Math.PI / 2, r: .076 }, { on: 'fair.clock', piece: 'fair', ry: .12, r: .1 }, { on: 'station.clock', piece: 'station', ry: 0, r: .27 },
 ];
 
 /** Put the floors, walls and names of some pieces onto the deck that carries them. */
@@ -80,6 +82,8 @@ export const ALIAS: Record<string, string> = {
   'rail.1': 'lantern13', 'rail.2': 'lantern3', 'rail.3': 'lantern8', 'rail.4': 'lantern0', 'rail.5': 'lantern6', 'rail.6': 'lantern2', 'rail.7': 'lantern7', 'rise.head': 'rise.c5', 'bay4.view': 'bay4.craft',
   'landing.bridge': 'landing.head',
 };
+/** On a night with a band nobody sits in rows. Whoever you came with is on their feet, between you and the stage. */
+export const BAND: Record<string, string> = { 'hall.row3': 'hall.aisle' };
 interface Note { at: V3; face?: number; pose?: Mark['pose']; h?: number }
 /** Places to stand that no piece of scenery thought of. A piece's own marks win. */
 export const NOTES: Record<string, Note> = {
@@ -89,7 +93,7 @@ export const NOTES: Record<string, Note> = {
   'landing.crabber': { at: [215.25, 2.1, -18.3], face: -1.57 }, 'landing.tables': { at: [216.7, 2.1, -17.5], face: -2.2 },
   'pier.end': { at: [-189.7, 1.9, .5], face: 1.57 }, 'pier.boat': { at: [-186.35, .5, -.2], face: -1.57 }, 'rise.gate': { at: [287.6, 7.25, -2.0], face: -1.6 }, 'rise.path': { at: [289.6, 7.55, -3.4], face: -1.3 }, 'gus.foot': { at: [282.98, 7.3, -9.5], face: -2.24 },
   'square.sun': { at: [227.1, 2.2, 1.5], face: .4 }, 'square.bench1': { at: [229.34, 2.2, 3.98], face: -Math.PI / 2, pose: 'sit', h: .45 }, 'landing.fishing1': { at: [188.7, 1.9, -.1], face: -1.57 },
-  'floor.crate': { at: [-276.3, 2.1, -12.4], face: 1.2 }, 'floor.mate': { at: [-280.7, 2.1, -.1], face: 2.2 }, 'bay4.visitor': { at: [-298.7, 2.1, -17.7], face: 2.8 }, 'yard.thea': { at: [-259.9, 2.1, -.9], face: 1.35 },
+  'floor.crate': { at: [-276.3, 2.1, -12.4], face: 1.2 }, 'floor.aisle': { at: [-293.3, 2.1, -.45], face: 0 }, 'floor.mate': { at: [-280.7, 2.1, -.1], face: 2.2 }, 'bay4.visitor': { at: [-298.7, 2.1, -17.7], face: 2.8 }, 'yard.thea': { at: [-259.9, 2.1, -.9], face: 1.35 },
   'scrap.gus': { at: [-266.2, 2.1, 9.6], face: -.9 }, 'scrap.hand': { at: [-266.9, 2.1, 12.3], face: -2.3 }, 'front.step': { at: [252.5, 2.2, -33.6], face: 1.57 }, 'front.door': { at: [253.9, 2.35, -33.6], face: -1.57 },
 };
 /** Where to look for something that has no anchor of its own. */
@@ -97,7 +101,7 @@ export const POINTS: Record<string, V3> = {
   'gus.post': [282.36, 8.54, -10.13], 'spit.lamp0': [1.9, .4, 47.1], 'spit.lamp1': [8.1, .4, 31.9], 'spit.lamp2': [4.1, .4, 32.6],
   'landing.water': [120, 2.2, -2], 'crossing.train': [LAND.track, 3.3, 0], 'ferry.shore': [-233.2, .55, -30.5], 'gate': [LAND.gate, 3.2, 0], 'hall.cards': [238.05, 4.22, 27.7], 'hall.lectern': [238.1, 4.2, 27.7], 'hall.crowd': [229.8, 3.5, 29.6], 'hall.robot': [239.9, 3.1, 31.4], 'hall.switch': [223.05, 3.7, 25.32], 'hall.table': [235.1, 3.14, 28.3],
   'hall.roof': [243, 9.5, 36], 'hall.door': [224.5, 3.4, 25.1], 'hall.piano': [235.3, 3.3, 34.1], 'prep.top': [-292.15, 3.04, 2.2], 'prep.bolts': [-295.4, 3.1, 1.95], 'prep.rubber': [-291.75, 3.03, 2.35],
-  'landing.pots': [213.6, .5, -18.4], 'pier.post': [-188.75, 2.95, .35], 'landing.boat': [192.6, .8, -4.2], 'scrap.rim': [-268, 3.15, 11], 'scrap.bin': [-268, 2.6, 11], 'front.door': [254.2, 3.5, -33.6],
+  'office.window': [-271.9, 6.4, .6], 'landing.pots': [213.6, .5, -18.4], 'pier.post': [-188.75, 2.95, .35], 'landing.boat': [192.6, .8, -4.2], 'scrap.rim': [-268, 3.15, 11], 'scrap.bin': [-268, 2.6, 11], 'front.door': [254.2, 3.5, -33.6],
 };
 /** People sit at a table and things lie on it, and a script calls both of them the table. These are for the things. */
 export const TOPS: Record<string, string | V3> = { 'home.table': 'home.letter', 'hall.table': [235.1, 3.14, 28.3], 'hall.piano': [234.05, 3.8, 36.05], 'wren.pillow': 'wren.page', 'gus.chair': 'gus.arm', 'room.bed': 'room.thing' };
@@ -113,6 +117,8 @@ export const ROOMS: Record<string, { area: Area; names: Record<string, string> }
   dock: { area: 'landing', names: { me: 'landing.root', them: 'landing.step', thing: 'fish.scale', c0: 'fish.0', c1: 'fish.1', door: 'square.c0', window: 'landing.water' } },
   ticket: { area: 'landing', names: { me: 'landing.gangway', them: 'landing.root', thing: 'townTimetable', c0: 'landing.pierRail', c1: 'landing.step', door: 'landing.head', window: 'landing.water' } },
 };
+/** Lamps somebody can put out: what they are called, the middle of everything that glows because of them, and how far that goes either way. */
+export const SWITCHED: [lamp: string, at: V3, by: V3][] = [['wrenLamp', [224.02, 6.5, -20.75], [.92, .72, 1.3]], ['officeLamp', [-271.9, 6.4, .6], [.6, 2.7, 4.2]], ['officeLamp', [-301.84, 6.87, 2.76], [.5, .5, .5]], ['hall', [231.5, 4.5, 30.8], [12.2, 4.2, 6.3]]];
 /** What a name starts with says roughly where it is, if all else fails. */
 export const NEAR: Record<string, SpotId> = {
   ferry: 'ferry', pier: 'yardPierHead', crossing: 'crossing', launch: 'launch', landing: 'landing', square: 'square', shelter: 'shelter', fish: 'fishTables', bait: 'bait', stair: 'stair', bus: 'bus', wren: 'wrenRoom', hall: 'hall', fair: 'square', lantern: 'lanterns',

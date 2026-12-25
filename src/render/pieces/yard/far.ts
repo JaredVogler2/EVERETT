@@ -26,13 +26,14 @@ export function yardFar(o?: Options): Mesh {
   return k.build();
 }
 
-/** The office, late. A window's worth of light, and what it does to the iron round it. Put it with yardFar and switch it by hand. */
+/** The office, late. A window's worth of light, and what it does to the iron round it. Put it with yardFar and switch it by hand. Only ever seen across four hundred yards of water, where a light in the dark looks a good deal bigger than the window it is in. */
 export function yardLamp(): Mesh {
-  const k = new Kit(5), h = OFFICE_PANE, x = H.x1 + 0.06, w = (h.b - h.a) / 4, t = (h.y1 - h.y0) / 3;
+  const k = new Kit(5), h = OFFICE_PANE, x = H.x1 + 0.06, w = (h.b - h.a) / 4, t = (h.y1 - h.y0) / 3, y = (h.y0 + h.y1) / 2, z = (h.a + h.b) / 2;
+  k.push().move(x, y, z).size(1, 2.3, 2.3).move(-x, -y, -z);
   for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) k.paint({ c: mix(0xd98a3c, 0xf0b862, hash(i, j)), m: M.lamp, glow: 0.55 + hash(j, i) * 0.25, vary: 0 }), east(k, x, h.a + w * i + 0.035, h.a + w * (i + 1) - 0.035, h.y0 + t * j + 0.035, h.y0 + t * (j + 1) - 0.035);
   k.paint({ ...P.white, c: 0x4a3f33 }); for (let i = 1; i < 4; i++) east(k, x + 0.005, h.a + w * i - 0.035, h.a + w * i + 0.035, h.y0, h.y1); for (let j = 1; j < 3; j++) east(k, x + 0.005, h.a, h.b, h.y0 + t * j - 0.035, h.y0 + t * j + 0.035);
   // Somebody is standing in it. Just the one.
-  k.paint({ c: 0x2c211b, m: M.paint, vary: 0 }); k.push().move(x + 0.01, h.y0, h.a + 1.1).turn(PI / 2); plate(k, [[-0.26, 0], [0.26, 0], [0.25, 0.42], [0.1, 0.56], [-0.1, 0.56], [-0.25, 0.42]]); plate(k, Array.from({ length: 8 }, (_, i): V2 => [Math.cos(i * PI / 4) * 0.11, 0.7 + Math.sin(i * PI / 4) * 0.14])); k.pop();
+  k.paint({ c: 0x2c211b, m: M.paint, vary: 0 }); k.push().move(x + 0.01, h.y0, h.a + 1.1).turn(PI / 2); plate(k, [[-0.26, 0], [0.26, 0], [0.25, 0.42], [0.1, 0.56], [-0.1, 0.56], [-0.25, 0.42]]); plate(k, Array.from({ length: 8 }, (_, i): V2 => [Math.cos(i * PI / 4) * 0.11, 0.7 + Math.sin(i * PI / 4) * 0.14])); k.pop().pop();
   k.light(x + 0.5, (h.y0 + h.y1) / 2, (h.a + h.b) / 2, { r: 14, p: 2.2, name: 'officeLamp', c: 0xffc06a }); k.anchor('office.far', x, (h.y0 + h.y1) / 2, (h.a + h.b) / 2);
   return k.build();
 }

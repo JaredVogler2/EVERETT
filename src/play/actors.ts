@@ -73,9 +73,9 @@ export class Actors {
 
   private tmp = new Vector3(); private round = 0;
   update(dt: number, eye: Vector3) {
-    this.round++;
+    this.round++; this.set.ajar = false;
     for (const a of this.cast.values()) {
-      const far = a.fig.root.getWorldPosition(this.tmp).distanceTo(eye); a.fig.root.visible = a.pid !== this.you && far < 170; if (!a.fig.root.visible) continue;
+      const far = a.fig.root.getWorldPosition(this.tmp).distanceTo(eye); if (a.pid !== this.you && this.set.threshold(this.tmp)) this.set.ajar = true; a.fig.root.visible = a.pid !== this.you && far < 170; if (!a.fig.root.visible) continue;
       if (a.gaze && (a.gaze.startsWith('p:') || a.gaze === 'me')) a.fig.gaze(this.look(a.gaze));
       if ((this.round + a.pid) % 14 === 0) this.shade(a);
       a.fig.update(far > 60 ? dt : dt);

@@ -3,7 +3,7 @@
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { P } from '../palette.ts';
 import { bars, bicycle, blind, blade, bucket, clad, crate, finish, frame, gooseneck, HALF, type Hole, reveal, slope, stroke, tint, trim, upright, weed } from './bits.ts';
-import { block, flat, HALL as H, ramp, SITE, type Use } from './plan.ts';
+import { BLINDS, block, flat, HALL as H, ramp, RIVEREND, SITE, type Use } from './plan.ts';
 
 const Y = SITE.y, F = H.floor, W = H.wall, SLATE = tint(P.shingle, 0x5c5f64, { vary: 0.1 }), LEAD = tint(P.steel, 0x787b7d);
 /** Openings in the frame of the wall they are cut in, walking with the outside on the right. */
@@ -13,16 +13,18 @@ export const GABLE: Hole[] = H.west.map(o => ({ x: o.z0 - H.z0, y: H.sill - 0.05
 /** Roof surface over the main room. The ridge has sat down in the middle. */
 const pitch = (H.ridge - H.eave) / (H.mid - H.z0), sit = (x: number) => 0.17 * Math.sin((x - H.x0) / (H.x1 - H.x0) * Math.PI);
 
-export function hall(opt: { use?: Use; kept?: number } = {}): Mesh {
-  const k = new Kit(1931), kept = opt.kept ?? 0.6, dark = opt.use === 'dark', worn = 1 - kept;
+/** `live` leaves the blinds ready to light up when it is dark. */
+export function hall(opt: { use?: Use; kept?: number; live?: number } = {}): Mesh {
+  const k = new Kit(1931), kept = opt.kept ?? 0.6, dark = opt.use === 'dark', worn = 1 - kept, glow = dark && !opt.live ? 0 : BLINDS.glow;
   const OX = tint(P.oxblood, kept > 0.3 ? 0x5d423b : 0x6a4a44, { vary: 0.045 }), BARE = tint(P.oxblood, kept > 0.75 ? 0x5c332e : 0x76564d, { vary: 0.05 }), CREAM = tint(P.cream, kept > 0.3 ? 0xd6c8a6 : 0xb9ad90, { vary: 0.035 }), DOORS = tint(P.riverDark, kept > 0.3 ? 0x2f5148 : 0x4a5a52);
   const L = H.x1 - H.x0, D = H.z1 - H.z0, g = { at: D / 2, peak: H.ridge }, odds = 0.05 + worn * 0.42, side = { row: 0.235, run: 5.2, odd: BARE, odds };
   // Stone to the sill, then boards.
   k.ground(Y, 0.9, 0.55); const foot = tint(P.stone, 0x8b8378, { vary: 0.12 }); k.paint(foot);
   const plinth = (ax: number, az: number, bx: number, bz: number, gap?: [number, number]) => frame(k, ax, az, bx, bz, 0, (k, l) => { k.paint(tint(foot, 0x4a463f)).quad([-0.038, Y - 0.05, 0.038], [l + 0.038, Y - 0.05, 0.038], [l + 0.038, F - 0.03, 0.038], [-0.038, F - 0.03, 0.038]); for (let x = 0; x < l;) { const e = Math.min(l, x + 0.8 + k.rand() * 0.9); if (!gap || x < gap[0] || e > gap[1]) k.paint(k.rand() > 0.85 ? tint(foot, 0x9b9285) : foot).quad([x ? x + 0.006 : -0.05, Y - 0.05, 0.05], [e < l ? e - 0.006 : l + 0.05, Y - 0.05, 0.05], [e < l ? e - 0.006 : l + 0.05, F - 0.04, 0.05], [x ? x + 0.006 : -0.05, F - 0.04, 0.05]).quad([x || -0.05, F - 0.04, 0.05], [e < l ? e : l + 0.05, F - 0.04, 0.05], [e, F, 0], [x, F, 0], true); x = e; } });
   plinth(H.x1, H.z0, H.x0, H.z0, [DOOR.x - 0.1, DOOR.x + DOOR.w + 0.1]); plinth(H.x0, H.z0, H.x0, H.z2); plinth(H.x0, H.z2, H.x1, H.z2); plinth(H.x1, H.z2, H.x1, H.z0);
-  frame(k, H.x1, H.z0, H.x0, H.z0, 0, k => { clad(k, OX, L, F, H.eave - 0.12, [...NORTH, DOOR], side); front(k, CREAM, DOORS, kept, opt.use ?? 'club'); });
-  frame(k, H.x0, H.z0, H.x0, H.z1, 0, k => { clad(k, OX, D, F, H.eave - 0.12, GABLE, { ...side, gable: g }); river(k, CREAM, kept, dark); });
+  frame(k, H.x1, H.z0, H.x0, H.z0, 0, k => { clad(k, OX, L, F, H.eave - 0.12, [...NORTH, DOOR], side); front(k, CREAM, DOORS, kept, opt.use ?? 'club', glow); });
+  // Eighty years of evenings have gone into this end. It is the color of the pier now.
+  frame(k, H.x0, H.z0, H.x0, H.z1, 0, k => { clad(k, tint(OX, kept > 0.3 ? RIVEREND : 0x655a52), D, F, H.eave - 0.12, GABLE, { ...side, gable: g, odd: tint(OX, 0x6f625a) }); river(k, CREAM, kept, glow); });
   frame(k, H.x1, H.z1, H.x1, H.z0, 0, k => { clad(k, OX, D, F, H.eave - 0.12, [], { ...side, gable: g, run: 5 }); });
   // The lean-to: later, lower, and whitewashed because a health inspector was expected.
   const LIME = tint(P.white, 0xc4baa2, { vary: 0.05 }), l = H.z2 - H.z1, back: Hole[] = [{ x: 4.6, y: F, w: 0.9, h: 2.0 }, { x: 7.4, y: 3.5, w: 1.1, h: 0.85 }, { x: 14.8, y: 3.6, w: 0.8, h: 0.7 }];
@@ -38,10 +40,10 @@ export function hall(opt: { use?: Use; kept?: number } = {}): Mesh {
 function casement(k: Kit, w: number, h: number, paint: Paint) {
   k.paint(paint).box(0.05, h, 0.035, 0.025, 0, 0).box(0.05, h, 0.035, w - 0.025, 0, 0); for (const y of [0, h - 0.055]) k.box(w - 0.1, y ? 0.055 : 0.075, 0.035, w / 2, y, 0); for (const y of [0.25, 0.5, 0.75]) k.box(w - 0.1, 0.022, 0.026, w / 2, h * y, 0);
 }
-function front(k: Kit, CREAM: Paint, DOORS: Paint, kept: number, use: Use) {
+function front(k: Kit, CREAM: Paint, DOORS: Paint, kept: number, use: Use, glow: number) {
   const shut = use === 'dark';
   for (const [i, o] of NORTH.entries()) {
-    blind(k, { ...o, x: o.x + 0.03, w: o.w - 0.06 }, [0.9, 0.42, 0.66, 0.5][i], -W - 0.02, [0xe0a254, 0xd6964c, 0xe3a85c, 0xc98a45][i], shut ? 0 : 0.2, i === 2 ? 0.16 : 0.012);
+    blind(k, { ...o, x: o.x + 0.03, w: o.w - 0.06 }, BLINDS.north[i][0], -W - 0.02, BLINDS.north[i][1], glow, i === 2 ? 0.16 : 0.012);
     reveal(k, CREAM, o, W, false); trim(k, CREAM, o, { w: 0.13, d: 0.045, sill: 0.13, head: 0.1 }); k.paint(CREAM).box(o.w - 0.02, 0.05, 0.045, o.x + o.w / 2, o.y + o.h - 0.62, -0.03); bars(k, CREAM, { ...o, y: o.y + o.h - 0.6, h: 0.6 }, 4, 1, -0.03, 0.04);
     // Opened as far as each will go. The last one goes as far as the hammer someone left in it.
     const h = o.h - 0.64, w = o.w / 2 - 0.01, SASH = tint(CREAM, i === 2 ? 0xc2b894 : 0xd6c8a6), a = shut ? [0, 0] : [[1.9, 1.55], [2.35, 2.05], [1.15, 2.2], [0.35, 0.22]][3 - i]; k.push().move(o.x, o.y + 0.01, 0.0).turn(-a[0]); casement(k, w, h, SASH); k.pop().push().move(o.x + o.w, o.y + 0.01, 0.0).turn(Math.PI + a[1]); casement(k, w, h, SASH); k.pop();
@@ -66,9 +68,9 @@ export function bill(k: Kit, x: number, y: number, z: number, w: number, h: numb
   k.push().move(x, y, z).roll(tilt); k.paint(tint(P.paper, paper, { vary: 0.02 })).quad([-w / 2, -h / 2, 0], [w / 2, -h / 2, 0.004], [w / 2, h / 2, 0], [-w / 2, h / 2, 0.003]); const n = lines.length; k.paint({ c: ink, m: M.paint, vary: 0.03 }); for (const [i, t] of lines.entries()) { const s = Math.min(h / n * 0.62, w * 1.16 / Math.max(3, t.length)); k.letters(t, s, 0, h / 2 - (i + 0.86) * h / (n + 0.25), 0.007, { weight: s * (i === 1 ? 0.2 : 0.15), hand: 0.06 }); }
   k.paint(P.brass); for (const s of [-1, 1]) k.box(0.012, 0.012, 0.006, s * (w / 2 - 0.02), h / 2 - 0.022, 0.004); k.pop();
 }
-function river(k: Kit, CREAM: Paint, kept: number, dark: boolean) {
+function river(k: Kit, CREAM: Paint, kept: number, glow: number) {
   // Three lights to the river, so the stage can see who is coming.
-  for (const [i, o] of GABLE.entries()) { reveal(k, CREAM, o, W); trim(k, CREAM, o, { w: 0.14, d: 0.05, sill: 0.14, head: 0.12 }); bars(k, CREAM, o, i === 1 ? 4 : 2, i === 1 ? 5 : 4, -0.05, 0.06, 0.03); blind(k, o, [0.62, 0.3, 0.44][i], -W - 0.02, [0xd99a4e, 0xe3a85c, 0xcf9048][i], dark ? 0 : 0.2, i ? 0.01 : 0.07); }
+  for (const [i, o] of GABLE.entries()) { reveal(k, CREAM, o, W); trim(k, CREAM, o, { w: 0.14, d: 0.05, sill: 0.14, head: 0.12 }); bars(k, CREAM, o, i === 1 ? 4 : 2, i === 1 ? 5 : 4, -0.05, 0.06, 0.03); blind(k, o, BLINDS.west[i][0], -W - 0.02, BLINDS.west[i][1], glow, i ? 0.01 : 0.07); }
   if (kept < 0.7) { const o = GABLE[2]; k.paint(tint(P.paper, 0xa88658)).quad([o.x + 0.06, o.y + 0.08, -0.03], [o.x + o.w / 2, o.y + 0.08, -0.03], [o.x + o.w / 2, o.y + o.h / 4, -0.03], [o.x + 0.06, o.y + o.h / 4, -0.03]); k.paint(tint(P.paper, 0xc9b98f)); stroke(k, [[o.x + 0.02, o.y + 0.1], [o.x + o.w / 2 + 0.04, o.y + o.h / 4 - 0.02]], 0.035, -0.024); }
   const m = (H.z1 - H.z0) / 2; k.paint(tint(CREAM, 0xc9bb98)).letters('BELLWETHER', 0.4, m, 8.14, 0.035, { weight: 0.062, track: 0.16 }).letters('HALL', 0.66, m, 7.22, 0.035, { weight: 0.105, track: 0.42 });
   k.paint(tint(P.dark, 0x2f2622)); k.push().move(m, 9.12, 0.035).pitch(HALF).lathe([[0.2, 0], [0.001, 0.0004]], 14, 0, 0, 0, { caps: false }).pop(); k.paint(CREAM).push().move(m, 9.12, 0.03).torus(0.225, 0.035, 0, 0, 0, 16, 4).pop();

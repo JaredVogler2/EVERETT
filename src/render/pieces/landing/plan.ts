@@ -52,6 +52,8 @@ export const HALL = {
   stage: { x: 237, y: 3.1, z0: 26.7, z1: 35.0 },
   piano: { x: 234.75, z: 35.9 },
 } as const;
+/** What is pulled down over the hall's windows: how far, and what color. And the boards on the river end, which have had the paint blown off them. */
+export const BLINDS = { north: [[0.9, 0xe0a254], [0.42, 0xd6964c], [0.66, 0xe3a85c], [0.5, 0xc98a45]], west: [[0.62, 0xd99a4e], [0.3, 0xe3a85c], [0.44, 0xcf9048]], glow: 0.2 } as const, RIVEREND = 0x5b4d45;
 export type Use = 'club' | 'meeting' | 'gig' | 'empty' | 'dark';
 
 /** A stair, ramp or gangplank to walk on, from a to b, `wide` across. */

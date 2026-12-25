@@ -18,10 +18,11 @@ const ROWS = [231.3, 230.22, 229.14, 228.06], SEATS = [27.05, 27.77, 28.49, 29.2
 /** Three thin panels that were a chair a minute ago. Leans against whatever is behind. */
 function folded(k: Kit, seat: Paint) { k.paint(P.iron); for (const x of [-0.19, 0.19]) k.box(0.022, 0.92, 0.03, x, 0, 0, { bottom: true }); k.paint(seat).box(0.38, 0.36, 0.02, 0, 0.12, 0.02).box(0.4, 0.2, 0.018, 0, 0.66, 0); }
 
-export function hallInside(opt: { use?: Use; kept?: number } = {}): Mesh {
-  const k = new Kit(77), use = opt.use ?? 'club', kept = opt.kept ?? 0.6, lit = use !== 'dark', full = use === 'club' || use === 'meeting' || use === 'gig';
+/** `live` leaves the bulbs in when it is dark, for somebody to put on. */
+export function hallInside(opt: { use?: Use; kept?: number; live?: number } = {}): Mesh {
+  const k = new Kit(77), use = opt.use ?? 'club', kept = opt.kept ?? 0.6, lit = use !== 'dark' || !!opt.live, full = use === 'club' || use === 'meeting' || use === 'gig';
   k.openSky(0.42).ground(F, 0.9, 0.6);
-  shell(k, kept, lit); trusses(k, use, kept); stage(k, use, kept); seating(k, full, kept); piano(k, kept, lit); tape(k, use); hatch(k, use, lit); entrance(k, use, kept); wallThings(k, kept); lights(k, use, kept); body(k, full); wings(k, lit);
+  shell(k, kept, lit); trusses(k, use, kept); stage(k, use, kept); seating(k, full, kept); piano(k, kept, lit); tape(k, use); hatch(k, use, lit); entrance(k, use, kept); wallThings(k, kept); lights(k, use, kept, lit); body(k, full); wings(k, lit);
   // Four windows to the landing and three to the river. The back of the room gets what is left.
   // Who can see what. Nobody gets behind the piano, and the kitchen and the cupboard are only ever looked into.
   const pane: V3 = [X0 - 0.35, F, Z0 - 0.35], low: V3 = [X0 + 0.12, F + 0.45, Z0 + 0.12], sun = F + 0.3, hall: View['eyes'] = [[low, [S.x, F + 1.68, Z1]], [[S.x - 1, F + 0.45, Z0 + 0.12], [X1, S.y + 1.68, Z1]]], O = H.hatch;
@@ -214,9 +215,9 @@ function wallThings(k: Kit, kept: number) {
   k.push().move(229.85, F, Z0 + 0.12); k.paint(tint(P.steel, 0x8f9084)); k.push().size(1, 1, 1.4); for (let i = 0; i < 9; i++) k.lathe([[0.051, 0.12], [0.051, 0.62], [0.018, 0.67]], 6, -0.44 + i * 0.11, 0, 0, { caps: false }); k.pop().beam([-0.5, 0.18, 0], [0.5, 0.18, 0], 0.075, 0.09).beam([-0.5, 0.57, 0], [0.5, 0.57, 0], 0.075, 0.09); k.paint(P.iron).beam([-0.52, 0.14, 0], [-0.52, 0, 0], 0.03).beam([0.52, 0.14, 0], [0.52, 0, 0], 0.03); k.paint(cloth(0x7a5a64)).soft(0.1, 0.03, 0.17, 0.12, 0.66, 0.0, 0.012).soft(0.1, 0.03, 0.17, 0.26, 0.66, 0.02, 0.012).pop(); k.solid(1.1, 0.2, 229.85, Z0 + 0.12, F, 0.7);
 }
 
-function lights(k: Kit, use: Use, kept: number) {
-  const lamps: [number, number, number][] = [[224.3, 28.7, 1], [230.0, 27.9, 1], [230.0, 33.3, 1], [235.0, 29.0, 1], [234.7, 33.6, 1], [224.3, 33.4, 1]]; for (const [i, [x, z]] of lamps.entries()) { const on = use !== 'dark' && !(use === 'empty' && i % 3) && !(kept < 0.35 && i % 4 === 1); pendant(k, x, 5.0, z, 1.35, wash(i === 5 ? 0x7a6a4a : 0x4d6058), 0.24); if (!on) k.paint(tint(P.steel, 0x7a7870)).lathe([[0.02, -0.06], [0.05, -0.02], [0.03, 0.05]], 7, x, 5.0, z); else if (i < 5) k.light(x, 4.82, z, { r: 8.5, p: use === 'gig' ? 0.45 : 0.85, name: 'hall.lamp' + i }); }
-  if (use === 'club' || use === 'meeting' || use === 'gig') { k.light(237.9, 3.75, 30.85, { r: use === 'gig' ? 8.5 : 7, p: use === 'gig' ? 1.9 : 0.75, c: 0xffc88a, name: 'hall.stageLight' }); for (let i = 0; i < 7; i++) if (i !== 4) bulb(k, S.x + 0.19, S.y + 0.07, S.z0 + 0.7 + i * 1.15, 0.036); }
+function lights(k: Kit, use: Use, kept: number, lit: boolean) {
+  const lamps: [number, number, number][] = [[224.3, 28.7, 1], [230.0, 27.9, 1], [230.0, 33.3, 1], [235.0, 29.0, 1], [234.7, 33.6, 1], [224.3, 33.4, 1]]; for (const [i, [x, z]] of lamps.entries()) { const on = lit && !(use === 'empty' && i % 3) && !(kept < 0.35 && i % 4 === 1); pendant(k, x, 5.0, z, 1.35, wash(i === 5 ? 0x7a6a4a : 0x4d6058), 0.24); if (!on) k.paint(tint(P.steel, 0x7a7870)).lathe([[0.02, -0.06], [0.05, -0.02], [0.03, 0.05]], 7, x, 5.0, z); else if (i < 5) k.light(x, 4.82, z, { r: 8.5, p: use === 'gig' ? 0.45 : 0.85, name: 'hall.lamp' + i }); }
+  if (lit && use !== 'empty') { k.light(237.9, 3.75, 30.85, { r: use === 'gig' ? 8.5 : 7, p: use === 'gig' ? 1.9 : 0.75, c: 0xffc88a, name: 'hall.stageLight' }); for (let i = 0; i < 7; i++) if (i !== 4) bulb(k, S.x + 0.19, S.y + 0.07, S.z0 + 0.7 + i * 1.15, 0.036); }
 }
 
 function body(k: Kit, full: boolean) {

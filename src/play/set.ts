@@ -5,12 +5,13 @@ import type { SpotId } from '../core/places.ts';
 import { SPOTS } from '../core/places.ts';
 import { Kit, type Mark, type Mesh as Cut, type V3, type Zone } from '../render/kit.ts';
 import { chooseLamps, placeLight, type PlacedLight } from '../render/lamps.ts';
+import { look } from '../render/look.ts';
 import { paintMaterial, toGeometry } from '../render/paint.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
 import { deck, Ground, type Deck } from './ground.ts';
-import { aged, ALIAS, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, TOPS, type Area, type Entry, type Now } from './layout.ts';
+import { aged, ALIAS, BAND, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, SWITCHED, TOPS, type Area, type Entry, type Now } from './layout.ts';
 import { Moving } from './moving.ts';
 import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank } from './ride.ts';
 import type { Shop } from './shopfront.ts';
@@ -104,14 +105,18 @@ export class TownSet {
   }
   /** Both banks and the woods behind them, for looking at from the other one. */
   async outline(): Promise<void> { await Promise.all([this.need('river'), ...(['yard', 'landing', 'rise'] as const).map(a => this.once(FAR[a]!, async () => { const c = await this.shop.cut(FAR[a]!, a === 'landing' ? { lanterns: this.lanterns } : undefined); if (!c) return; const m = new Mesh(toGeometry(c), this.paint); m.name = FAR[a]!; m.matrixAutoUpdate = false; this.stage.scene.add(m); this.far.set(a, m); }))]); }
+  /** The one window in the works that anybody ever answers. Only there once a script has said something about it. */
+  private pane: Mesh | null = null;
+  watched(): Promise<void> { return this.once('yardLamp', async () => { const c = await this.shop.cut('yardLamp'); if (!c) return; const m = new Mesh(toGeometry(c), this.paint); m.matrixAutoUpdate = false; m.visible = false; this.stage.scene.add(m); this.pane = m; }); }
   piece(c: Cut): Mesh { const m = new Mesh(toGeometry(c), this.paint); m.castShadow = m.receiveShadow = true; return m; }
   private once(k: string, f: () => Promise<void>): Promise<void> { let p = this.asked.get(k); if (!p) this.asked.set(k, p = f()); return p; }
 
   /** What a script says about the scenery: a padlock, a year, a number of lanterns. Anything already standing is built again. */
   change(piece: string, opt: Options): Promise<void> { if (!this.say(piece, opt)) return Promise.resolve(); return this.catchUp(); }
   private say(piece: string, opt: Options): boolean {
+    if (piece === 'under') { this.lines = Number(opt.lines ?? this.lines); return false; }
     if (piece === 'floor.clock') { this.fast = Number(opt.fast) || 0; return false; } if (piece === 'town') { this.now = { ...this.now, year: Number(opt.year ?? this.now.year), way: String(opt.way ?? this.now.way) }; return this.put(aged(this.now.year, this.now.way)); }
-    if (piece === 'spit') { this.now = { ...this.now, low: !!opt.height }; } if (piece === 'lanternRail') this.lanterns = Number(opt.lit ?? opt.lanterns ?? this.lanterns); if (piece === 'home') this.seat.set('home', homeAt(String(opt.bank ?? 'riseMid'))); if (piece === 'room') this.room = String(opt.kind ?? '');
+    if (piece === 'spit') { this.now = { ...this.now, low: !!opt.height }; } if (piece === 'lanternRail') this.lanterns = Number(opt.lit ?? opt.lanterns ?? this.lanterns); if (piece === 'home') this.seat.set('home', homeAt(String(opt.bank ?? 'riseMid'))); if (piece === 'room') this.room = String(opt.kind ?? ''); if (piece === 'hall') this.side = String(opt.side ?? '');
     return this.put(meaning(piece, opt));
   }
   private put(list: [string, Options][]): boolean { let any = false; for (const [id, o] of list) { const e = LAYOUT.find(e => idOf(e) === id); if (!e) continue; const was = this.options(e), next = { ...was, ...o }; if (JSON.stringify(next) === JSON.stringify(was)) continue; this.wish.set(id, next); any = true; } return any; }
@@ -126,7 +131,7 @@ export class TownSet {
   ready(area: Area): boolean { return LAYOUT.filter(e => e.area === area && !e.when).every(e => this.standing.has(idOf(e))); }
 
   // ---- finding things
-  private real(name: string): string { if (name.startsWith('room.') && ROOMS[this.room]) return ROOMS[this.room].names[name.slice(5)] ?? ROOMS[this.room].names.me; return name; }
+  private real(name: string): string { if (name.startsWith('room.') && ROOMS[this.room]) return ROOMS[this.room].names[name.slice(5)] ?? ROOMS[this.room].names.me; return name in BAND && this.wish.get('hallInside')?.use === 'gig' ? BAND[name] : name; }
   /** Where a name is right now, in the world. */
   where(said: string): Where {
     this.refresh(); if (said.startsWith('under.') && said !== 'under.eye') return { at: this.deep.where(said), face: 0, pose: 'stand', h: 0, body: this.bodies.under, stand: false };
@@ -154,29 +159,32 @@ export class TownSet {
   /** The share of the hands with something to do, and whether the machine is one of them. */
   busy = .6;
   update(dt: number, t: number, time: number, eye: Vector3, ahead: Vector3) {
-    this.refresh(); this.t = t; this.tellTime(t); const sway = this.still ? 0 : 1, w = this.stage.water, deep = this.now.place === 'under'; let slot: 0 | 1 = 0;
+    this.refresh(); this.t = t; this.tellTime(t); const sway = this.still ? 0 : 1, w = this.stage.water, deep = this.now.place === 'under', inland = this.now.area === 'station'; let slot: 0 | 1 = 0;
     for (const id of BOATS) {
       const b = this.bodies[id], p = { ...boatAt(id, this.trips[id], t) }, small = id === 'launch' ? 2.4 : id === 'rowboat' ? 2.9 : 1, f = b.phase;
       const heave = (Math.sin(time * .83 + f) * .022 + Math.sin(time * 1.37 + f * 2) * .012) * small * sway, roll = (Math.sin(time * .61 + f) * .0052 + Math.sin(time * 1.13 + f) * .0024) * small * sway, pitch = (Math.sin(time * .71 + f + 1) * .0024 + p.speed * .0009) * small * sway;
       const a = this.adrift[id]; if (a) { const c = Math.cos(p.ry), q = Math.sin(p.ry); p.x += c * a.on - q * a.side; p.z += -q * a.on - c * a.side; p.ry += a.yaw; if (!a.held) { const k = Math.exp(-dt * .9); a.yaw *= k; a.side *= k; a.on *= k; if (Math.abs(a.yaw) + Math.abs(a.side) + Math.abs(a.on) < .002) delete this.adrift[id]; } }
       this.place(b, p.x, w.level + heave, p.z, p.ry, pitch, roll); b.speed = p.speed; b.under = p.under; b.deck.off = !b.parts.size || (id === 'ferry' && !this.ferry);
-      b.group.visible = !deep && b.parts.size > 0 && (id !== 'ferry' || this.ferry) && (id !== 'rowboat' || this.now.area === 'row' || this.now.place === 'pier' || this.trips.rowboat !== undefined);
+      b.group.visible = !deep && !inland && b.parts.size > 0 && (id !== 'ferry' || this.ferry) && (id !== 'rowboat' || this.now.area === 'row' || this.now.place === 'pier' || this.trips.rowboat !== undefined);
       if (id !== 'rowboat' || this.now.area === 'row') { w.setWake(slot, { x: p.x, z: p.z, heading: -p.ry, speed: b.group.visible ? Math.min(1, p.speed / 1.6) : 0, length: id === 'ferry' ? 20 : id === 'launch' ? 6 : 3.6 }); slot = 1; }
     }
-    const bus = this.bodies.bus, q = busAt(this.trips.bus, t); this.place(bus, q.x, 2.1, q.z, q.ry, 0, bus.under && !this.still ? Math.sin(time * 9) * .0011 : 0); bus.speed = q.speed; bus.under = q.under; bus.group.visible = !q.away && !deep; bus.deck.off = q.away || !bus.parts.size;
+    const bus = this.bodies.bus, q = busAt(this.trips.bus, t); this.place(bus, q.x, 2.1, q.z, q.ry, 0, bus.under && !this.still ? Math.sin(time * 9) * .0011 : 0); bus.speed = q.speed; bus.under = q.under; bus.group.visible = !q.away && !deep && !inland; bus.deck.off = q.away || !bus.parts.size;
     { const u = this.bodies.under; this.place(u, 120 + Math.sin(time * .05) * .3 * sway, -Undertow.DEEP - 1.5 + Math.sin(time * .19) * .09 * sway, -30 + Math.cos(time * .043) * .3 * sway, Math.sin(time * .037) * .06 * sway, 0, 0); u.deck.off = !deep; u.group.visible = deep; }
     // Gangways sit on the boat while she is alongside and lift clear when she goes.
     const f = this.trips.ferry, home = this.bodies.ferry; for (const [g, side] of [[this.gangW, 'west'], [this.gangE, 'east']] as const) {
-      const p = boatAt('ferry', f, t), at = !p.under && this.ferry && (side === 'west') === (p.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep; this.planks[side].off = !at || deep;
+      const p = boatAt('ferry', f, t), at = !p.under && this.ferry && (side === 'west') === (p.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep && !inland; this.planks[side].off = !at || deep;
     }
     this.wheel.rotation.x = this.helm; this.cord.position.y = CORD[1] - this.pull * .17; this.cord.rotation.x = this.swing * .16; this.cord.rotation.z = this.swing * .05; this.swing *= Math.exp(-dt * .9);
     this.trainSpeed = freightAt(this.trips.freight, t, this.carList);
-    this.cars.forEach((m, i) => { const c = this.carList[i], g = c && this.carParts.get(c.kind); m.visible = !!g && !deep; if (!g) return; if (m.geometry !== g) m.geometry = g; m.position.set(-249.5, 2.1, c.z); m.rotation.y = -Math.PI / 2; });
-    this.land.group.visible = this.air.visible = !deep; this.stage.deep = deep; if (deep) { if (!this.deep.group.visible) this.deep.enter(this.bodies.under.group.position, this.lines); this.deep.still = this.still; this.deep.update(dt, time, eye); } else if (this.deep.group.visible) this.deep.leave();
+    this.cars.forEach((m, i) => { const c = this.carList[i], g = c && this.carParts.get(c.kind); m.visible = !!g && !deep && !inland; if (!g) return; if (m.geometry !== g) m.geometry = g; m.position.set(-249.5, 2.1, c.z); m.rotation.y = -Math.PI / 2; });
+    this.land.group.visible = !deep; this.air.visible = !deep && !inland; this.stage.deep = deep; if (deep) { if (!this.deep.group.visible) this.deep.enter(this.bodies.under.group.position, this.lines); this.deep.still = this.still; this.deep.update(dt, time, eye); } else if (this.deep.group.visible) this.deep.leave();
     // Both banks in outline from the middle of the river, only the near one in full, and no rooms nobody could see into.
     const near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };
-    for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); }
-    for (const a of ['yard', 'landing', 'rise'] as const) { const m = this.far.get(a); if (m) m.visible = !deep && (!near[a] || !full[a]); }
+    for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (!inland || a === 'station') && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); }
+    for (const a of ['yard', 'landing', 'rise'] as const) { const m = this.far.get(a); if (m) m.visible = !deep && !inland && (!near[a] || !full[a]); }
+    if (this.pane) this.pane.visible = this.far.get('yard')?.visible ?? false;
+    { const p = this.land.parts.get('hallPanes'), r = this.land.parts.get('hallInside'); if (p && r?.mesh.visible) p.mesh.visible = false; }
+    this.hinge(dt, eye); this.switches(dt);
     this.moving.update(dt, t, time, eye, this.still);
     if ((this.lampAge += dt) > .2) {
       this.lampAge = 0; this.lamps.length = 0;
@@ -185,14 +193,35 @@ export class TownSet {
     }
     chooseLamps(this.lamps, eye, ahead);
   }
+  /** Somebody is standing at Wren's front door, or on the stair outside it. */
+  ajar = false; private swung = 0;
+  threshold(p: Vector3, up = 0): boolean { return Math.hypot(p.x - THRESHOLD[0], p.z - THRESHOLD[2]) < 1.4 && Math.abs(p.y - up - THRESHOLD[1]) < 1; }
+  private hinge(dt: number, eye: Vector3) {
+    const d = this.land.parts.get('wrenDoor'); if (!d) return; const to = this.ajar || this.threshold(eye, 1.4) ? 1 : 0, was = this.swung;
+    this.swung += (to - was) * Math.min(1, dt * (to ? 5 : 2.4)); if (Math.abs(to - this.swung) < .002) this.swung = to; if (this.swung === was && d.mesh.rotation.y === HUNG + was * 2.62) return; d.mesh.rotation.y = HUNG + this.swung * 2.62; d.mesh.updateMatrix(); d.mesh.updateMatrixWorld(true);
+  }
+  /** Lamps that can be put out: 1 is lit and 0 is not. What a hand is doing to one of them this second, and how it was left. */
+  readonly lit: Record<string, number> = {}; readonly rest: Record<string, number> = {}; private readonly out = SWITCHED.map(() => 0);
+  resting(lamp: string): number { return this.rest[lamp] ?? (lamp === 'hall' && this.wish.get('hallInside')?.use === 'dark' ? 0 : 1); }
+  /** A filament takes a moment either way. With motion turned down it takes longer, and never goes the whole way there and back. */
+  private switches(dt: number) {
+    for (let i = 0; i < SWITCHED.length; i++) {
+      const [lamp, at, by] = SWITCHED[i], left = 1 - this.resting(lamp), now = this.lit[lamp], to = now === undefined ? left : left + (1 - now - left) * (this.still ? .45 : 1), e = Math.min(1, dt * (this.still ? 5 : 26));
+      this.out[i] += (to - this.out[i]) * (dt ? e : 1); if (Math.abs(to - this.out[i]) < .004) this.out[i] = to; look.uOutAt.value[i].set(at[0], at[1], at[2], this.out[i]); look.uOutBy.value[i].set(by[0], by[1], by[2]);
+    }
+  }
   /** The nearest car of the freight, while it is going by. */
   train(from: Vector3): V3 | null { let best: V3 | null = null, d = 320; if (this.trainSpeed > .3) for (const c of this.carList) { const l = Math.hypot(from.x + 249.5, from.z - c.z); if (l < d) { d = l; best = [-249.5, 3.3, c.z]; } } return best; }
   /** People, and how many, when there are enough of them to be a noise. */
   company: { at: V3; many: number } | null = null;
+  /** Which side of the hall people have been asked to stand on, once it comes to a vote. */
+  side = '';
   /** How many lamps are out up there, for somebody underneath. */
   lines = 14;
   /** Lamps somebody is carrying, or that a script has lit. */
   extra: (out: PlacedLight[]) => void = () => {};
 }
+/** The way in to Wren's, and which way her door hangs when it is shut. */
+const THRESHOLD: V3 = [224.5, 5.5, -24.2], HUNG = -Math.PI / 2;
 /** Pieces that come and go inside an area that is always there. Built with the rest, shown when it is their turn. */
 const APPEARS = new Set<Area>(['fair', 'home', 'room', 'spit', 'bridge', 'under']);

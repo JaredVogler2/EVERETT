@@ -46,6 +46,14 @@ export interface Reply { a: string; p?: unknown; w?: number; s?: 1 }
 /** How the words arrive. */
 export type Via = 'far' | 'radio' | 'phone' | 'page' | 'wall' | 'low';
 /**
+ * A line on the plate that comes up when somebody asks how a thing came about.
+ * What kind of knowing it is matters as much as what it says: something that
+ * happened, something a person thought, or the way a thing works.
+ */
+export interface Row { k: 'ask' | 'keep' | 'record' | 'belief' | 'rule' | 'had' | 'hadnt' | 'changed' | 'gain' | 'loss' | 'took' | 'same' | 'guess' | 'proof'; text: string; t?: number }
+/** The same minute from the same spot in another history, and what there is to say about each. */
+export interface Pair { k: Row['k']; t: number; stage: Tableau; was: string; now: string; names: [string, string] }
+/**
  * One thing that happens. `see` is for people who are reading and for screen
  * readers: whatever it says must also be staged. `think` is the person's own
  * words and is shown to everybody, so it is rationed.
@@ -68,7 +76,8 @@ export type Beat =
   | { b: 'rest'; s: number }
   | { b: 'card'; title: string; sub?: string }
   | { b: 'music'; theme: string | null; voices?: number }
-  | { b: 'fade'; to: 'black' | 'under' | 'clear'; s: number };
+  | { b: 'fade'; to: 'black' | 'under' | 'clear'; s: number }
+  | { b: 'note'; rows: Row[] };
 
 export interface Placed { mark: Handle; stance?: Stance; act?: string; at?: Handle; gaze?: Handle | null; mood?: [number, number] }
 /** Where everything has got to. Enough to open the curtain in the middle of a scene. */
@@ -80,6 +89,7 @@ export interface Tableau {
   rides: Record<string, { leaves: number; arrives: number; from: string }>;
   sets: Record<string, Record<string, string | number | boolean>>;
   music?: { theme: string; voices?: number };
+  note?: Row[];
 }
 export interface View {
   scene: string;
@@ -91,6 +101,8 @@ export interface View {
   acts: Act[];
   /** The scene has nothing more to ask. */
   over?: boolean;
+  /** Two histories at once. */
+  pair?: Pair;
 }
 
 /** A commitment somebody made, with what they could see and what else they could have done. */
@@ -196,6 +208,8 @@ export class Scene {
   card(title: string, sub?: string): this { return this.push({ b: 'card', title, sub }); }
   music(theme: string | null, voices?: number): this { if (theme) this.stage.music = clean({ theme, voices }); else delete this.stage.music; return this.push({ b: 'music', theme, voices }); }
   fade(to: 'black' | 'under' | 'clear', s = 1): this { return this.push({ b: 'fade', to, s }); }
+  /** Stays up until something else is said there, or the place changes. */
+  note(rows: Row[]): this { if (rows.length) this.stage.note = rows; else delete this.stage.note; return this.push({ b: 'note', rows }); }
   /** Minutes go by. */
   pass(minutes: number): this { return minutes > 0 ? this.until(this.world.t + minutes) : this; }
   until(t: number): this { if (t > this.world.t) { this.world.t = t; this.stage.t = t; this.push({ b: 'clock', t }); } return this; }

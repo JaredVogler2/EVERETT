@@ -34,7 +34,7 @@ const KINDS: Record<string, Kind> = {
 const WORN = new Set(['coat', 'hat']);
 const LAMPS = /^(lantern|lamp)\d*$/, FLAME = new Color(0xffcf9a);
 interface Joint { name: string; axis: [number, number, number]; obj: Object3D }
-interface Thing { id: string; kind: Kind; at: Handle | null; state: State; obj: Group; parts: Map<string, Object3D>; joints: Joint[]; key: string; page: boolean }
+interface Thing { id: string; kind: Kind; at: Handle | null; state: State; obj: Group; parts: Map<string, Object3D>; joints: Joint[]; key: string; page: boolean; /** In somebody's hand, too far off to be worth the detail. */ over?: boolean }
 /** Any rhythm he hasn't got a cam for: down on the beat, up again as far as there's time for. */
 export function pecking(s: number, beats: readonly number[]): number {
   let last = -9, next = 99; for (const b of beats) if (b <= s) last = b; else { next = b; break; }
@@ -47,19 +47,19 @@ export class Things {
   private all = new Map<string, Thing>(); private set: TownSet; private shop: Shop; private actors: Actors; private paint: ShaderMaterial; hands: OwnHands | null = null;
   /** What is in the player's own hands: thing id by hand. */
   readonly mine: { L: string | null; R: string | null } = { L: null, R: null };
-  /** Lamps and windows that can be put out. */
-  readonly lit: Record<string, number> = {};
-  constructor(set: TownSet, shop: Shop, actors: Actors) { this.set = set; this.shop = shop; this.actors = actors; this.paint = set.paint; }
+  /** Lamps and windows that can be put out. The town owns the bulbs. */
+  readonly lit: Record<string, number>;
+  constructor(set: TownSet, shop: Shop, actors: Actors) { this.set = set; this.lit = set.lit; this.shop = shop; this.actors = actors; this.paint = set.paint; }
   get(id: string): Object3D | null { return this.all.get(id)?.obj ?? null; }
   part(id: string, name: string): Object3D | undefined { return this.all.get(id)?.parts.get(name); }
   state(id: string): State { return this.all.get(id)?.state; }
 
   async put(id: string, at: Handle | null, state?: State): Promise<void> {
     if (id === 'board') { if (at && typeof state === 'string') { this.plan ??= new Plan(this.shop, this.set); await this.plan.show(state); } return; }
-    if (id === 'lamp' || id === 'yardLamp') { this.lit[id === 'lamp' ? 'wrenLamp' : 'officeLamp'] = state === 'off' ? 0 : 1; return; }
+    if (id === 'lamp' || id === 'yardLamp') { const k = id === 'lamp' ? 'wrenLamp' : 'officeLamp'; if (state !== 'blink') this.set.rest[k] = state === 'off' ? 0 : 1; delete this.lit[k]; this.switched.add(id); if (id === 'yardLamp') await this.set.watched(); return; }
     let t = this.all.get(id); if (!t) { t = { id, kind: KINDS[id] ?? {}, at: null, state: undefined, obj: new Group(), parts: new Map(), joints: [], key: '', page: false }; this.all.set(id, t); }
     t.at = at; t.state = state; const want = staged(id, at, id === 'hammer' && state === 'on' ? undefined : state); if (!want) { this.seat(t); return; }
-    const rig = RIGS[want.piece] && !/^phone/.test(want.piece) ? RIGS[id === 'heron' && state === 'old' ? 'heronOld' : want.piece] : undefined, opt: Options = rig ? { ...want.opt, whole: 0 } : want.opt, key = want.piece + JSON.stringify(opt);
+    const over = t.over = this.across(t), rig = !over && RIGS[want.piece] && !/^phone/.test(want.piece) ? RIGS[id === 'heron' && state === 'old' ? 'heronOld' : want.piece] : undefined, opt: Options = over ? { ...want.opt, far: 1 } : rig ? { ...want.opt, whole: 0 } : want.opt, key = want.piece + JSON.stringify(opt);
     if (t.key !== key) {
       const [cut, ...limbs] = await Promise.all([this.shop.cut(want.piece, opt, true), ...(rig?.parts ?? []).map(p => this.shop.cut(p.piece, state === undefined ? {} : { state }, true))]); if (t.at !== at || t.state !== state) return; t.key = key; t.obj.clear(); t.parts.clear(); t.joints = []; t.page = !!want.opt.down && !want.opt.turn;
       if (cut) {
@@ -96,7 +96,11 @@ export class Things {
   raise(h: 'L' | 'R') { const id = this.mine[h], t = id ? this.all.get(id) : undefined; if (t) this.show(t, h, true); }
   /** Someone has just appeared: give them back what they were carrying. */
   reseat() { for (const t of this.all.values()) if (t.at) this.seat(t); }
-  clear(keep: Set<string> = new Set()) { for (const [id, t] of [...this.all]) if (!keep.has(id)) { t.at = null; this.seat(t); this.all.delete(id); } }
+  private switched = new Set<string>();
+  clear(keep: Set<string> = new Set()) { for (const id of this.switched) if (!keep.has(id)) { const k = id === 'lamp' ? 'wrenLamp' : 'officeLamp'; delete this.set.rest[k]; delete this.lit[k]; this.switched.delete(id); } for (const [id, t] of [...this.all]) if (!keep.has(id)) { t.at = null; this.seat(t); this.all.delete(id); } }
+  /** Nobody can count the spoons from over there. */
+  private across(t: Thing): boolean { const p = /^p:(\d+)$/.exec(t.at ?? ''), a = p && Number(p[1]) !== this.actors.you ? this.actors.cast.get(Number(p[1])) : undefined; if (!a) return false; const e = this.actors.me(), f = a.fig.root.getWorldPosition(this.away), m = this.there.copy(e.feet).applyMatrix4(e.body.group.matrixWorld); return f.distanceTo(m) > (t.over ? 13 : 14); }
+  private away = new Vector3(); private there = new Vector3(); private since = 0;
   point(id: string, out = new Vector3()): Vector3 | null { const t = this.all.get(id); if (!t || !t.obj.parent) return null; t.obj.updateWorldMatrix(true, false); return t.obj.getWorldPosition(out); }
 
   /** Lanterns are only any use if they light something. */
@@ -116,6 +120,7 @@ export class Things {
     return false;
   }
   update(dt: number) {
+    if ((this.since += dt) > .6) { this.since = 0; for (const t of this.all.values()) if (t.key && t.at && t.over !== undefined && this.across(t) !== t.over) void this.put(t.id, t.at, t.state); }
     this.plan?.update(dt); const g = this.all.get('glass'); if (g && g.at && g.parts.has('water')) { this.rings ??= new Ripples(this.paint, this.shop); const w = this.water ?? (g.state === 'ripple' ? { a: .55 + .45 * Math.sin(this.rings.time * .9), hz: 2.4 } : null); this.rings.update(dt, g.parts.get('water')!, w); } else this.rings?.root.removeFromParent();
     const p = this.spring, t = p && this.all.get(p.id); if (!p || !t || !t.joints.length) { this.spring = null; return; } p.s += dt; const k = p.own ? p.beats[0] : 1, s = p.s / k, end = p.own ? 4.1 : p.beats[p.beats.length - 1] + .6;
     for (const j of t.joints) { const a = s > end ? 0 : j.name === 'neck' ? p.own ? heronPose(s) : pecking(s, p.beats) : j.name === 'cam' ? heronCamTurn(s) : j.name === 'key' ? heronKeyTurn(s) : 0; j.obj.rotation.set(j.axis[0] * a, j.axis[1] * a, j.axis[2] * a); } if (s > end) this.spring = null;

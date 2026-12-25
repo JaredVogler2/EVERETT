@@ -34,7 +34,7 @@ const KEYS: Key[] = [
   { at: 1440, zenith: 0x05080f, high: 0x0a1120, sunside: 0x142033, farside: 0x101a2b, sun: 0x9db4dd, sunPower: .10, shade: 0x24334f, shadePower: .42, bounce: 0x0b1118, cloudLit: 0x26334a, cloudShade: 0x0c1220, sea: 0x04090d, lamps: 1.0, haze: 620, exposure: 1.36 },
 ];
 
-const LAMPS = 8;
+const LAMPS = 8, OUTS = 4;
 
 /** Uniform objects, shared by reference with every material. */
 export const look = {
@@ -52,6 +52,9 @@ export const look = {
   uNight: { value: 0 },            // stars
   uDisc: { value: 1 },             // sun disc visibility
   uRain: { value: 0 },
+  uWet: { value: 0 },              // how much of the rain is still lying about
+  uOutAt: { value: Array.from({ length: OUTS }, () => new Vector4(0, -999, 0, 0)) },      // lamps that have been put out: the middle, and how far gone
+  uOutBy: { value: Array.from({ length: OUTS }, () => new Vector3()) },                    // and how far either way
   uWind: { value: new Vector3(1, 0, 0.4) },
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4(0, -999, 0, 1)) },    // xyz, radius
   uLampTint: { value: Array.from({ length: LAMPS }, () => new Color(0, 0, 0)) },
@@ -60,7 +63,7 @@ export const look = {
   uStill: { value: 0 },            // 1 when motion should rest
   uMemory: { value: 0 },           // 1 when this has already happened
 };
-export const LAMP_COUNT = LAMPS;
+export const LAMP_COUNT = LAMPS, OUT_COUNT = OUTS;
 
 const tmpA = new Color(), tmpB = new Color();
 const mixTo = (out: Color, a: number, b: number, t: number) => out.copy(tmpA.setHex(a)).lerp(tmpB.setHex(b), t);
@@ -117,9 +120,9 @@ export function setLight(minute: number, dayOfYear = 286, weather: Weather = 'fa
   };
   look.uRain.value = 0;
   if (weather === 'haze') { haze *= .62; cloud = .42; wash(0xcfc4b4, .22, .82); }
-  else if (weather === 'rain') { haze *= .42; cloud = .92; wash(0x8b98a3, .72, .16); look.uRain.value = .6; look.uLamps.value = Math.max(look.uLamps.value, .5); }
-  else if (weather === 'storm') { haze *= .34; cloud = 1; wash(0x5c6672, .86, .06); look.uRain.value = 1; look.uLamps.value = Math.max(look.uLamps.value, .75); look.uExposure.value *= 1.06; }
-  else if (weather === 'fog') { haze *= .16; cloud = .75; wash(0xc3c9cb, .74, .26); look.uLamps.value = Math.max(look.uLamps.value, .45); }
+  else if (weather === 'rain') { haze *= .42; cloud = .92; wash(0x8b98a3, .72, .16); look.uRain.value = .6; look.uNight.value *= .06; look.uLamps.value = Math.max(look.uLamps.value, .5); }
+  else if (weather === 'storm') { haze *= .34; cloud = 1; wash(0x5c6672, .86, .06); look.uRain.value = 1; look.uNight.value = 0; look.uLamps.value = Math.max(look.uLamps.value, .75); look.uExposure.value *= 1.06; }
+  else if (weather === 'fog') { haze *= .16; cloud = .75; wash(0xc3c9cb, .74, .26); look.uNight.value *= .1; look.uLamps.value = Math.max(look.uLamps.value, .45); }
   look.uHaze.value = 1 / haze;
   look.uCloud.value = cloud;
 }

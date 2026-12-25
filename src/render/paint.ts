@@ -3,7 +3,7 @@
 // houses is a single draw call and nothing needs a texture.
 import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from 'three';
 import { COMMON, CLOUDS } from './glsl.ts';
-import { look, LAMP_COUNT } from './look.ts';
+import { look, LAMP_COUNT, OUT_COUNT } from './look.ts';
 import type { Mesh } from './kit.ts';
 
 const VERT = /* glsl */`
@@ -63,7 +63,7 @@ const FRAG = /* glsl */`
 ${COMMON}
 ${CLOUDS}
 uniform vec4 uLampAt[${LAMP_COUNT}]; uniform vec3 uLampTint[${LAMP_COUNT}];
-uniform float uIndoor, uGlow, uWet, uClipY, uLift; uniform vec4 uAccent;
+uniform float uIndoor, uGlow, uWet, uClipY, uLift; uniform vec4 uAccent, uOutAt[${OUT_COUNT}]; uniform vec3 uOutBy[${OUT_COUNT}];
 varying vec4 vPaint; varying vec3 vAt; varying vec3 vN; varying vec4 vSurf; varying vec2 vGrain;
 // An even nine-tap tent. No noise in the penumbra, and it lets go softly at the edge of the box.
 float castShade(){
@@ -112,16 +112,16 @@ void main(){
     float cell=hash12(floor(vec2(b.x,row))+3.); float mortar=max(line(b.x+.5,.032),line(b.y+.5,.075));
     albedo*=mix(1.,.76+.46*cell,mid); albedo=mix(albedo,vec3(.36,.33,.30),mortar*.62*near); tone*=mix(1.,.92+.16*vnoise(g*36.),near);
   } else if(m==9){ // corrugated iron
-    float w=g.x*TAU/.115; float c=cos(w)*mix(0.,1.,1.-smoothstep(16.,60.,dist));
+    float w=g.x*TAU/.115, ribs=1.-smoothstep(.16,.44,fwidth(g.x)/.115); float c=cos(w)*ribs;                 // gone before there are too few pixels to a rib
     vec3 side=normalize(cross(vec3(0.,1.,0.),n)+1e-4); n=normalize(n+side*c*.62); shine=.22; rough=.55;
-    float rust=smoothstep(.54,.80,vnoise3(vAt*vec3(.9,.42,.9))*.7+vnoise(vec2(g.x*9.,g.y*.8))*.4); albedo=mix(albedo,vec3(.20,.083,.036),rust*.62);
+    float rust=smoothstep(.54,.80,vnoise3(vAt*vec3(.9,.42,.9))*.7+mix(.5,vnoise(vec2(g.x*9.,g.y*.8)),ribs)*.4); albedo=mix(albedo,vec3(.20,.083,.036),rust*.62);
   } else if(m==10){ // shingles
     vec2 b=vec2(g.x/.31,g.y/.21); float row=floor(b.y); b.x+=.5*mod(row,2.)+.13*hash12(vec2(row,2.));
     float cell=hash12(floor(vec2(b.x,row))+11.); albedo*=mix(1.,.70+.56*cell,mid); albedo*=1.-.45*line(b.y,.07)*near-.25*line(b.x,.03)*near;
   } else if(m==11){ // yard, road and shore
     float a=vnoise(vAt.xz*1.7)*.5+vnoise(vAt.xz*6.3)*.3+vnoise(vAt.xz*27.)*.2; tone*=mix(1.,.66+.68*a,mid);
     float grit=smoothstep(.80,.97,vnoise(vAt.xz*64.)); albedo=mix(albedo,albedo*1.9+.02,grit*.3*near);
-    float puddle=smoothstep(.60,.70,vnoise(vAt.xz*.34+4.)*.75+vnoise(vAt.xz*1.3)*.25)*uWet; if(n.y>.8&&puddle>.01){ shine=mix(shine,1.,puddle); rough=mix(rough,.05,puddle); albedo*=1.-.55*puddle; }
+    float puddle=smoothstep(.60,.70,vnoise(vAt.xz*.34+4.)*.75+vnoise(vAt.xz*1.3)*.25)*uWet*smoothstep(.42,.86,vSurf.w); if(n.y>.8&&puddle>.01){ shine=mix(shine,1.,puddle); rough=mix(rough,.05,puddle); albedo*=1.-.55*puddle; }
   } else if(m==12){ tone*=mix(1.,.72+.42*abs(sin((g.x*62.+g.y*30.))),near);
   } else if(m==13){ soft=.3; thin=.35; tone=1.;
   } else if(m==14){ shine=1.; rough=.24; metal=1.; tone*=.9+.2*vnoise3(vAt*21.);
@@ -131,6 +131,13 @@ void main(){
   albedo=mix(albedo,uAccent.rgb,uAccent.a);
 
   float sky=vSurf.w*uIndoor;
+  // Rain, on whatever has nothing over it. It all goes darker, and what lies flat has the sky in it, and every lamp standing on its head.
+  float sheen=0.; vec3 mir=vec3(0.,1.,0.);
+  if(uWet>.004&&m!=3&&m!=6&&m!=7){
+    float wet=uWet*smoothstep(.42,.86,sky), flatly=smoothstep(.55,.96,n.y), pool=smoothstep(.34,.62,vnoise(vAt.xz*.55+3.)*.65+vnoise(vAt.xz*2.1)*.35);
+    albedo*=1.-(m==2||m==4||m==9||m==14?.22:.54)*wet*mix(.5,1.,smoothstep(-.2,.5,n.y));
+    if(flatly>0.&&m!=5&&m!=12&&m!=13){ sheen=wet*flatly*(m==11?mix(.07,.9,pool*pool):mix(.30,1.,pool)); vec2 q=vAt.xz*5.+uTime*.9*(1.-uStill); mir=reflect(-V,normalize(n+vec3(vnoise(q)-.5,0.,vnoise(q.yx+9.)-.5)*.09*mid)); }
+  }
   float occl=vPaint.a;
   float facing=dot(n,uSun);
   float shadow=1.;
@@ -144,10 +151,11 @@ void main(){
   // The bright side of the sky leaks around corners.
   vec2 sz=normalize(uSun.xz+1e-5); open+=uSunside*.13*clamp(dot(n.xz,sz)*.5+.5,0.,1.);
   light+=open*mix(.12,1.,sky)*mix(.42,1.,occl);
-  vec3 warm=vec3(0.);
+  vec3 warm=vec3(0.), gleam=vec3(0.);
   for(int i=0;i<${LAMP_COUNT};i++){
     vec3 l=uLampAt[i].xyz-vAt; float r=uLampAt[i].w, d2=dot(l,l);
     if(d2<r*r){ float d=sqrt(d2); float f=1.-d/r; warm+=uLampTint[i]*f*f/(1.+d2*.16)*clamp((dot(n,l/max(d,.01))+.35)/1.35,0.,1.); }
+    if(sheen>.01&&d2<r*r*9.){ vec3 L=l/max(sqrt(d2),.01); float q=1.-d2/(r*r*9.), e=mir.y-L.y; gleam+=uLampTint[i]*q*q*smoothstep(0.,.05,L.y)*exp(170.*dot(normalize(mir.xz+1e-4),normalize(L.xz+1e-4))-170.-e*e*11.); }
   }
   light+=warm*mix(.55,1.,occl);
   vec3 c=albedo*light*mix(1.,.93,occl);
@@ -162,11 +170,13 @@ void main(){
       c=mix(c*.55,a,(.16+.66*f)*mix(.22,1.,sky));
     } else c+=airColor(vec3(r.x,abs(r.y),r.z))*F*shine*(1.-rough)*mix(.15,.8,sky)*occl;
   }
+  if(sheen>.01) c+=sheen*(gleam*.34+airColor(vec3(mir.x,abs(mir.y)+.04,mir.z))*(.05+.44*pow(1.-max(dot(n,V),0.),3.))*occl);
   float rimlight=pow(1.-max(dot(n,V),0.),3.);
   c+=(uShade*.16+uSunside*.09)*rimlight*soft*mix(.2,1.,sky);
   float glow=vSurf.y;
   if(glow>.003){
     float on=mix(clamp(uLamps*1.25-.04,0.,1.),1.,uGlow);
+    for(int i=0;i<${OUT_COUNT};i++){ vec3 q=abs(vAt-uOutAt[i].xyz)-uOutBy[i]; if(max(q.x,max(q.y,q.z))<0.) on*=1.-uOutAt[i].w; }
     float flick=.96+.04*sin(uTime*2.3+vAt.x*3.1+vAt.z*5.7)*(1.-uStill);
     c+=albedo*glow*on*(m==3?1.35:5.2)*flick;
   }
@@ -185,7 +195,7 @@ export function paintMaterial(opt: PaintOptions = {}): ShaderMaterial {
     vertexShader: VERT, fragmentShader: FRAG, lights: true, side: opt.double ? DoubleSide : FrontSide,
     uniforms: {
       ...UniformsUtils.clone(UniformsLib.lights), ...look,
-      uIndoor: { value: opt.indoor ?? 1 }, uGlow: { value: 0 }, uWet: { value: 0 }, uClipY: shared.uClipY,
+      uIndoor: { value: opt.indoor ?? 1 }, uGlow: { value: 0 }, uClipY: shared.uClipY,
       uAccent: { value: new Vector4(0, 0, 0, 0) }, uLift: { value: 0 },
     },
   });

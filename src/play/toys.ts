@@ -146,7 +146,7 @@ class Cranking implements Toy {
 export function toyFor(a: Act, b: Bench, done: Done): Toy | null {
   switch (a.play) {
     case 'bell': return new Struck(a, 'bell', b, done);
-    case 'knock': return new Struck(a, a.on === 'wren.lamp' ? 'lamp' : 'knock', b, done);
+    case 'knock': return new Struck(a, a.on === 'wren.lamp' || a.on === 'hall.switch' ? 'lamp' : 'knock', b, done);
     case 'drum': return new Struck(a, 'drum', b, done);
     case 'left': return new LeftHand(a, b, done);
     case 'tune': return new Tuning(a, b, done);

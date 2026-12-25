@@ -10,6 +10,9 @@ import type { World } from '../core/world.ts';
 import { Town } from '../core/town/index.ts';
 import type { Whereabouts } from '../core/town/types.ts';
 import { rig, settleTown } from '../content/rig.ts';
+import { carrying } from '../content/habits.ts';
+import { aboutOf, keptIn, type About, type Kept } from './pause/facts.ts';
+import { Later, Vault, type KeepAsk, type Keeps } from './pause/vault.ts';
 
 settleTown(seed => Town.create(seed), p => Town.unpack(p));
 
@@ -18,20 +21,27 @@ export interface Known { first: string; last: string; age: number; pron: Pronoun
 export interface History { id: string; name: string; from?: { id: string; at: number }; length: number; here: boolean }
 export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number }
 export type Request =
-  | { k: 'start'; seed: number; scene?: string }
+  | { k: 'start'; seed: number; scene?: string; /** For looking at one moment: what they already have in their pockets. */ carry?: string[] }
   | { k: 'open'; doc: GameDoc; shelves?: Record<string, PackedStop> }
   | { k: 'act'; a: string; p?: unknown; w?: number }
   /** From just before one answer: its place in the log, or the name of the decision. */
   | { k: 'fork'; at: number | string; name?: string; from?: string }
+  /** Go through a door: the same place and minute in a history of its own, with this as the first thing done in it. */
+  | { k: 'enter'; a: string; p?: unknown; w?: number }
   | { k: 'visit'; id: string } | { k: 'rename'; id: string; name: string } | { k: 'drop'; id: string }
   | { k: 'histories' } | { k: 'save' } | { k: 'digest' }
   /** What this person would do if nobody were being them. */
   | { k: 'habit' }
-  | { k: 'crowd'; spots: SpotId[]; t: number; most: number };
+  | { k: 'crowd'; spots: SpotId[]; t: number; most: number }
+  /** In words: whose life a history has come to, and what was first done differently in it. */
+  | { k: 'about'; id: string }
+  | { k: 'keepsakes' }
+  /** Putting the town away and getting it back. */
+  | { k: 'keep'; ask: KeepAsk };
 export interface Crowd { people: Record<Pid, Known>; at: Record<string, Whereabouts[]> }
 export interface Saved { doc: GameDoc; shelves: Record<string, PackedStop> }
 /** What comes back, by what was asked. */
-export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; visit: Frame; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd; habit: string }
+export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; enter: Frame; visit: Frame; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd; habit: string; about: About; keepsakes: Kept[]; keep: Keeps[keyof Keeps] }
 export type Answer<R extends Request> = Answers[R['k']];
 export type Step = (done: number, of: number) => void;
 
@@ -51,9 +61,9 @@ export class Host {
   private peek: { t: number; world: World; key: string } | null = null;
   constructor(pause: () => Promise<void> = () => new Promise(r => { setTimeout(r, 0); })) { this.pause = pause; }
 
-  /** One at a time, in the order they were asked. */
+  /** One at a time, in the order they were asked. An answer that is on its way to a disk does not hold up the next one. */
   ask<R extends Request>(r: R, id = 0, step?: Step): Promise<Answer<R>> {
-    const run = this.queue.then(() => this.answer(r, id, step)); this.queue = run.catch(() => {}); return run as Promise<Answer<R>>;
+    const run = this.queue.then(() => this.answer(r, id, step)); this.queue = run.catch(() => {}); return run.then(x => x instanceof Later ? x.rest : x) as Promise<Answer<R>>;
   }
   stop(id: number) { this.stopped.add(id); }
 
@@ -65,12 +75,13 @@ export class Host {
     }
   }
   private get g(): TheGame { if (!this.game) throw new Error('Nothing has been started'); return this.game; }
-  private async answer(r: Request, id: number, step?: Step): Promise<Answers[keyof Answers]> {
+  private async answer(r: Request, id: number, step?: Step): Promise<Answers[keyof Answers] | Later> {
     switch (r.k) {
-      case 'start': this.game = await this.slice(Game.start(rig(), r.seed, r.scene), id, step); this.peek = null; return this.frame();
+      case 'start': this.game = await this.slice(Game.start(rig(), r.seed, r.scene, r.carry && carrying(r.carry)), id, step); this.peek = null; return this.frame();
       case 'open': this.game = await this.slice(Game.open(rig(), r.doc, r.shelves), id, step); this.peek = null; return this.frame();
       case 'act': await this.slice(this.g.step(r.a, r.p, r.w), id, step); return this.frame();
       case 'fork': { const from = r.from ?? this.g.here, at = typeof r.at === 'number' ? r.at : this.g.find(r.at, from); if (at < 0) throw new RangeError('That never came up'); await this.slice(this.g.fork(at, r.name ?? '', from), id, step); this.peek = null; return this.frame(); }
+      case 'enter': await this.slice(this.g.enter(r.a, r.p, r.w), id, step); this.peek = null; return this.frame();
       case 'visit': await this.slice(this.g.visit(r.id), id, step); this.peek = null; return this.frame();
       case 'rename': this.g.rename(r.id, r.name); return this.histories();
       case 'drop': this.g.drop(r.id); return this.histories();
@@ -79,8 +90,12 @@ export class Host {
       case 'digest': return this.g.digest();
       case 'habit': return this.g.suggest();
       case 'crowd': return this.crowd(r.spots, r.t, r.most);
+      case 'about': return this.slice(aboutOf(this.g, r.id, (w, p) => this.known(w, p)), id, step);
+      case 'keepsakes': return keptIn(this.g.world, (w, p) => this.known(w, p));
+      case 'keep': return this.vault.do(r.ask);
     }
   }
+  private vault = new Vault({ now: () => ({ doc: this.g.save(), shelves: this.g.shelves() }), raise: (doc, shelves) => this.slice(Game.open(rig(), doc, shelves), 0), seat: g => { this.game = g; this.peek = null; return this.frame(); } });
   private known(w: World, pid: Pid): Known {
     const p = principal(pid), year = yearOf(w.t); if (p) return { first: p.first, last: p.last, pron: p.pron, age: p.age + year };
     const q = w.town.person(pid); return q ? { first: q.first, last: q.last, pron: q.pron, age: q.age } : { first: 'Somebody', last: '', pron: 'they', age: 40 };
