@@ -5,10 +5,10 @@ import { START } from './clock.ts';
 import { Digest } from './dice.ts';
 import type { SpotId } from './places.ts';
 import type { Decision } from './scene.ts';
-import type { Census, PersonView, Sailing, Belief, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './town/types.ts';
+import type { Because, Census, Chosen, Fabric, Frame, History, Led, PersonView, PlaceView, Sailing, Belief, Stood, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './town/types.ts';
 import type { EveningChoices, EveningFacts } from './evening.ts';
 
-export const RULES = '3';
+export const RULES = '4';
 
 /** A thing that keeps its identity while it goes from hand to hand. */
 export interface Keepsake { id: string; name: string; holder: Pid | SpotId; trail: { t: number; to: Pid | SpotId; from: Pid | SpotId; how: string }[]; note?: string }
@@ -86,6 +86,18 @@ class TownBox implements TownApi {
   homes(q?: { vacant?: boolean }) { return this.read.homes?.(q) ?? []; }
   day(id: Pid, t: number) { return this.read.day?.(id, t) ?? []; }
   plate(id: Pid) { return this.read.plate?.(id); }
+  // What the walls remember (town/fabric.ts), and why anything is the way it is (town/trace.ts).
+  fabric(t?: number): Fabric { return this.read.fabric!(t); }
+  place(id: string, t?: number): PlaceView | undefined { return this.read.place?.(id, t); }
+  street(spot: SpotId, t?: number, most?: number): PlaceView[] { return this.read.street?.(spot, t, most) ?? []; }
+  because(what: number | string, o?: { to?: string; most?: number; t?: number }): Because { return this.read.because!(what, o); }
+  led(from: number | string, most?: number): Led | undefined { return this.read.led?.(from, most); }
+  history(id: string, o?: { since?: number; until?: number; most?: number }): History | undefined { return this.read.history?.(id, o); }
+  reel(id: string, o?: { from?: number; to?: number; step?: number; most?: number; pages?: number }): Frame[] { return this.read.reel?.(id, o) ?? []; }
+  chosen(): Chosen[] { return this.read.chosen?.() ?? []; }
+  stood(who: Pid, t?: number): Stood | undefined { return this.read.stood?.(who, t); }
+  lot(who: Pid): number { return this.read.lot?.(who) ?? 0; }
+  whose(lot: number): Pid | 0 { return this.read.whose?.(lot) ?? 0; }
 }
 
 export const newStory = (): Story => ({ next: 'nell', arg: {}, lives: [], choices: {}, evening: null, bell: [], answer: [], trace: [], keepsakes: {}, habits: [], active: [], flags: {}, seen: [] });

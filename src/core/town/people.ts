@@ -25,9 +25,9 @@ export function temperament(s: State, p: number, a = 0, b = 0): number {
   let t = 0; for (let i = 0; i < 5; i++) { let v = roll(5, s.seed, TEMPER, s.lot(p), i) + roll(6, s.seed, TEMPER, s.lot(p), i, 1); if (a) { const from = s.temperOf(b && chance(50, 100, s.seed, TEMPER, s.lot(p), i, 2) ? b : a, i); v = Math.floor((v + from * 2) / 3 + roll(2, s.seed, TEMPER, s.lot(p), i, 3)); } t |= nib(v) << i * 4; }
   return t;
 }
-export interface Birth { born: number; pron: number; first: number; last: number; mother?: number; father?: number; temper?: number; skills?: number; limit?: number; /** What their luck goes by, unless they were always here. */ lot?: number }
+export interface Birth { born: number; pron: number; first: number; last: number; mother?: number; father?: number; temper?: number; skills?: number; limit?: number; /** What their luck goes by, unless they were always here. */ lot?: number; /** A number that was put by for them. */ id?: number }
 export function make(s: State, o: Birth): number {
-  const P = s.people, p = P.add(); P.lot[p] = o.lot ?? 0; P.born[p] = o.born; P.pron[p] = o.pron; P.first[p] = o.first; P.last[p] = o.last; take(s, o.first, o.last); P.mother[p] = o.mother ?? 0; P.father[p] = o.father ?? 0; P.fate[p] = HERE;
+  const P = s.people, p = o.id ?? P.add(); P.lot[p] = o.lot ?? 0; P.born[p] = o.born; P.pron[p] = o.pron; P.first[p] = o.first; P.last[p] = o.last; take(s, o.first, o.last); P.mother[p] = o.mother ?? 0; P.father[p] = o.father ?? 0; P.fate[p] = HERE;
   P.temper[p] = o.temper ?? temperament(s, p, o.mother, o.father); P.skills[p] = o.skills ?? 0; P.limit[p] = o.limit ?? 0; const a = Math.floor((s.now - o.born) / YEAR); P.health[p] = Math.max(20, 97 - Math.max(0, a - 30) * 2 / 3 - roll(12, s.seed, MIND, s.lot(p)) - (o.limit ?? 0) * 12 | 0); return p;
 }
 /** What grown people around here can do. Weights out of 1000. */
@@ -47,4 +47,6 @@ function wish(s: State, p: number): number {
   for (const [skill, v] of likes) { w -= v; if (w < 0) return skill + 1; }
   return SKILL.office + 1;
 }
+/** The same person under another first name. Nobody was asked. */
+export function rename(s: State, p: number, first: number): void { const P = s.people, b = bit(P.first[p], P.last[p]); s.names[b >> 3] &= ~(1 << (b & 7)); P.first[p] = first; take(s, first, P.last[p]); }
 export const DAY_MINUTES = DAY;

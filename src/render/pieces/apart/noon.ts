@@ -28,7 +28,7 @@ const sand = (x: number, z: number): number => { const v = Math.min(1, Math.max(
 const LAY = 15.1, BAY = .92, BOW = 3.45, BAYS = 10, WOOD: Paint = { c: 0xa58a62, m: M.wood, vary: .1 }, MUD: Paint = { c: 0x51473a, m: M.ground, vary: .05 }, LINE: Paint = { c: 0xb7a274, m: M.rope, vary: .05 };
 /** Somewhere for people to stand in her wheelhouse so that whoever's steering can see their faces. Nothing to look at: it's only floor. */
 function aboard(): Mesh {
-  const k = new Kit(5612), y = FERRY.roof + .08, [x, , z] = FERRY.eye; for (const [n, a, c] of [['radio', 3.25, .9], ['left', 1.62, .88], ['right', 1.98, -1.2], ['back', -.35, -1.1]] as const) k.mark('ferry.' + n + 'Side2', a, y, c, Math.atan2(x - a, z - c)); return k.build();
+  const k = new Kit(5612), y = FERRY.roof + .08, [x, , z] = FERRY.eye; for (const [n, a, c] of [['radio', 3.25, .9], ['left', 1.48, .9], ['right', 1.98, -1.2], ['back', -.35, -1.1]] as const) k.mark('ferry.' + n + 'Side2', a, y, c, Math.atan2(x - a, z - c)); return k.build();
 }
 /** `gone` in lengths wound, `water` in hundredths of the way up to her engine, `planks` down in front of her, `bogged`, and whether the `sign` is still up. */
 export function aground(o?: Opt): Mesh {

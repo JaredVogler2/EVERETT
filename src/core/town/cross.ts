@@ -9,11 +9,13 @@ import { NEAR_WORK } from './life.ts';
 import { Day, dayOn, fetched, holiday, KEPT, NO_SEAT, T_MISSED, T_NEED, T_RUN1, T_RUN2, T_THERE, T_WAY, T_WHO, T_WHY, term, waiting, WIDE } from './day.ts';
 import { addGap, gapAt, HELD, R_CARE, replan, rowAt, SCHOOL_OUT, tonight } from './plan.ts';
 import { homeSpot } from './roof.ts';
+import { worn } from './orders.ts';
 import { COUNTED, OUTSIDE } from './state.ts';
 import type { State } from './state.ts';
 import { news } from './talk.ts';
 import { among, feel, remember } from './ties.ts';
 import { ALL_RUNNING, BACK, BOAT as BY_BOAT, BOATS, boardOf, BRIDGE, BUS_SEATS, CALL, CALLS, DOWN, FIRST_OVER, FROM_YARD, LAUNCH, LAUNCH_OVER, NOTHING, RUNS, STOP_FROM, trip, wayOver, YARD_SIDE } from './travel.ts';
+import { crossings } from './walls.ts';
 import { declines, fit, leaveJob, openUp, started, take } from './work.ts';
 
 const BUDGET = word('county budget'), CUT = word('cut'), STUCK = word('stranded'), RELIEF = word('relief'), ROTA = word('who answers'), SENIOR = word('who was first');
@@ -24,6 +26,8 @@ const CLUB_SHUT = hm(18, 45);
 const kept = new WeakMap<State, Day>();
 export function dayFor(s: State, d: number): Day { const k = kept.get(s); if (k && k.d === d) return k; const made = dayOn(s, d); kept.set(s, made); return made; }
 
+/** Something about today has changed. */
+export const again = (s: State): void => { kept.delete(s); };
 /** Four in the morning on a day somebody is going to count. */
 export function count(s: State): void {
   const d = dayOf(s.now), day = dayFor(s, d), n = s.tally[COUNTED]++ % 12, J = s.posts, P = s.people, lost = new Int32Array(7), hands = new Int32Array(7);
@@ -44,11 +48,15 @@ export function faces(s: State): void {
   for (let q = 1; q <= P.n; q++) { if (P.fate[q] !== HERE || s.age(q) < 3 || s.age(q) > 9) continue; const r = rowAt(s, q, s.now), p = r ? s.days.get(r, R_CARE) : 0; if (!p || asked.has(p)) continue; asked.add(p); if (!waiting(s, p, d)) continue; const f = fetched(s, day, p); if (f.who && f.leave === SCHOOL_OUT + 4 && there(q, SCHOOL_OUT) && there(f.who, SCHOOL_OUT)) gate.push(f.who); }
   among(s, gate.sort((a, b) => a - b), d, RUNS);
 }
+/** Whoever is newest on that boat, by the job they took or the street they moved to. Before them there was a seat. */
+function newest(s: State, day: Day, run: number): number {
+  const R = day.rec, P = s.people; let e = 0; for (let i = 0; i < day.n; i++) { const o = i * WIDE, p = R[o + T_WHO]; if (R[o + T_RUN1] === run + 1 || R[o + T_RUN2] === run + 1) e = Math.max(e, P.got[p], s.houses.why[P.house[p]]); } return s.lately(e, 400);
+}
 /** The wake-up: it has gone without them. */
 export function missed(s: State, p: number, i: number): void {
   const d = dayOf(s.now), day = dayFor(s, d), R = day.rec, o = i * WIDE, P = s.people; if (R[o + T_WHO] !== p || P.fate[p] !== HERE) return;
   const run = day.byId[R[o + T_MISSED] - 1]!, why = R[o + T_WHY], j = P.post[p], what = run.id >= CALLS ? 'the small boat' : run.hop > DOWN ? 'the bus round' : `the ${clockShort(run.at)}${run.hop > BACK ? ' bus' : ''}`, there = R[o + T_THERE], need = R[o + T_NEED];
-  const e = s.tell(KIND.missed, [p], { spot: STOP_FROM[run.hop], n: run.at, say: why === NO_SEAT ? `${what}, no room` : why === KEPT ? `${what}, kept late` : what, why: [why === NO_SEAT ? s.boatWhy : 0] });
+  const e = s.tell(KIND.missed, [p], { spot: STOP_FROM[run.hop], n: run.at, say: why === NO_SEAT ? `${what}, no room` : why === KEPT ? `${what}, kept late` : what, why: [why === NO_SEAT ? newest(s, day, run.id) : 0, why === NO_SEAT ? s.boatWhy : 0, j ? P.got[p] : 0] });
   // Left standing by a full boat often enough, people live nearer or work somewhere else. There is only one bus round, so they do it sooner.
   if (why === NO_SEAT && j) { const r = roll(100, s.seed, STUCK, s.lot(p), d, 1), once = run.hop > DOWN; if (r < (once ? 25 : 7)) s.diary.add(s.saturday((d + 7) * DAY, s.lot(p)), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); else if (r < (once ? 60 : 11) && s.posts.wage[j] > 0 && s.chief[s.posts.firm[j]] !== p) { P.why[p] = e; leaveJob(s, p, 'quit', [e], once ? 'no seat on the bus round' : 'no room on the boat home'); return; } }
   if ((why !== NO_SEAT || run.id >= CALLS) && P.early[p] < 2 && chance(60, 100, s.seed, STUCK, s.lot(p), d)) { P.early[p]++; replan(s, P.house[p], tonight(s.now)); }
@@ -63,7 +71,7 @@ export function late(s: State, p: number, e: number, i: number): void {
     if (!j || s.posts.start[j] !== need) return; const boss = s.chief[J.firm[j]], n = there < 0 ? 0 : there - need;
     let q = 0; for (let k = 1, at = roll(J.n, s.seed, RELIEF, s.lot(p), d); k <= J.n && !q; k++) { const x = 1 + (at + k) % J.n; if (x !== j && J.firm[x] === J.firm[j] && J.skill[x] === J.skill[j] && J.end[x] % 1440 === J.start[j] % 1440 && started(s, x) && !P.ill[J.who[x]]) q = J.who[x]; }
     const l = s.tell(KIND.late, q ? [p, q] : boss && boss !== p ? [p, boss] : [p], { spot: J.spot[j], n, say: there < 0 ? 'never got there' : q ? 'and nobody to take over' : s.words.list[J.name[j]], why: [e] }); if (boss !== p) feel(s, boss, p, -3, 0, 3);
-    if (q) { feel(s, q, p, -4, -3, 8); remember(s, q, l, -26, p); addGap(s, q, s.now + 1, s.now + 6 + (there < 0 ? 90 : 0), HELD, J.spot[j], l, p); } return;
+    if (q) { feel(s, q, p, -4, -3, 8); remember(s, q, l, -26, p); addGap(s, q, s.now + 1, s.now + 6 + (there < 0 ? 90 : 0), HELD, J.spot[j], l, p); if (there < 0 || n > 39) worn(s, q, p, l, there < 0 ? 90 : n); } return;
   }
   const small = waiting(s, p, d), kid = small && s.here(small) ? small : 0, f = kid ? fetched(s, day, p) : null, m = P.partner[p], mate = m && P.house[m] === P.house[p] ? m : 0;
   if (there < 0) { const left = f && !f.who ? kid : 0, l = s.tell(KIND.late, left ? [p, left] : mate ? [p, mate] : [p], { spot: YARD_SIDE[J.spot[j] || 0] ? AT.office : AT.shelter, say: 'did not get home', why: [e] }); if (left) remember(s, left, l, -44, p); if (mate) feel(s, mate, p, -2, -2, 7); return; }
@@ -86,6 +94,10 @@ export const hearing = (year: number): number => { let d = year * 365 + 304; whi
 const crush = (s: State, mask: number): number => { let d = dayOf(s.now); while (weekday(d) > 4 || holiday(d)) d++; const day = new Day(s, d, mask); let n = 0; for (let r = 0; r < 16; r++) n += day.left[r]; return n; };
 /** Brought back in the last eight years. Nobody wants that meeting again. */
 const lately = (s: State, i: number): boolean => { const B = s.boats; for (let b = B.n; b > 0 && s.now - B.get(b, 0) < 8 * YEAR; b--) if (B.get(b, 1) >> i & 1 && !((b > 1 ? B.get(b - 1, 1) : ALL_RUNNING) >> i & 1)) return true; return false; };
+/** What people brought to the table is half forgotten by next year, and wholly after three. */
+function forget(s: State): void {
+  const A = s.asking, l: number[] = []; for (let k = 0; k < 4; k++) A[k] >>= 1; for (let k = 4; k < 24; k++) { if (A[k] && s.events.get(A[k], 0) > s.now - 3 * YEAR && A[0] + A[1] + A[2] + A[3]) l.push(A[k]); A[k] = 0; } l.slice(-6).forEach((e, i) => { A[4 + i] = e; });
+}
 export function november(s: State): void {
   const y = Math.floor(s.now / YEAR); s.diary.add(hearing(y + 1), BOAT, WAKE.november, 0); const need = s.budget = 13 + roll(15, s.seed, BUDGET, y), proof = s.asking, events: number[] = []; for (let k = 4; k < 24; k++) if (proof[k]) events.push(proof[k]);
   const way = wayOver(s.mask); if (way === BRIDGE || way === CALL) { s.asking.fill(0); return; }
@@ -101,7 +113,7 @@ export function november(s: State): void {
     else if (s.packed(4) > 5 && chance(60, 100, s.seed, CUT, y, 2)) e = s.tell(KIND.review, who, { spot: AT.hall, n: s.packed(4) + 3, say: `the ${clockShort(FROM_YARD[4])}: ${s.packed(4) + 3} left on the pier most nights, and no money for another boat`, why });
     else { const at = low ?? list[0]; e = s.tell(KIND.review, who, { spot: AT.hall, n: at ? carried(s, at.i) : 0, say: at ? say(at.i, carried(s, at.i), !low && poor.length ? 'it stays, the others are full' : 'it stays') : 'nothing to change', why }); }
   }
-  s.asking.fill(0); if (i < 0) return; s.petition = 0; let on = (y + 1) * 365 + 2; while (weekday(on) !== 0) on++; s.diary.add(on * DAY, BOAT, WAKE.timetable, e, i * 2 + (mask >> i & 1), 0, i);
+  forget(s); if (i < 0) return; s.petition = 0; let on = (y + 1) * 365 + 2; while (weekday(on) !== 0) on++; s.diary.add(on * DAY, BOAT, WAKE.timetable, e, i * 2 + (mask >> i & 1), 0, i);
 }
 /** The wake-up, or a scene: the board on the pier is changed. `arg` is a sailing, twice over, and one more if it is to run. */
 export function timetable(s: State, arg: number, why: number, by = 0): number {
@@ -126,7 +138,7 @@ function without(s: State, y: number, need: number, weigh: number, since: number
   const P = s.people, J = s.posts; let n = 0; for (let p = 1; p <= P.n; p++) { const h = P.house[p], j = P.post[p]; if (P.fate[p] !== HERE || !h) continue; const spot = homeSpot(s, h); if (!j) { if (P.seek[p] && YARD_SIDE[spot]) n++; continue; } if (YARD_SIDE[spot] !== YARD_SIDE[J.spot[j]] && trip(spot, J.spot[j], J.start[j], J.end[j], false, SOME).ok) n++; }
   for (let j = 1; j <= J.n; j++) if (!J.shut[j] && !J.who[j] && YARD_SIDE[J.spot[j]]) n++;
   // A ferry has to be bought and a crew found, so it takes more than being needed. Everything anybody has brought to the table helps.
-  const odds = Math.min(80, Math.floor((n - need) / 5) + weigh - s.petition + Math.floor(s.petition / 5)), yes = since > YEAR * 3 / 4 && chance(Math.max(3, odds), 100, s.seed, FOUND, y), e = s.tell(KIND.review, who, { spot: AT.hall, n, say: yes ? `a ferry again, five times a day: ${n} people would use it` : `still no boat. ${n} people would use one`, why }); s.asking.fill(0);
+  const odds = Math.min(80, Math.floor((n - need) / 5) + weigh - s.petition + Math.floor(s.petition / 5)), yes = since > YEAR * 3 / 4 && chance(Math.max(3, odds), 100, s.seed, FOUND, y), e = s.tell(KIND.review, who, { spot: AT.hall, n, say: yes ? `a ferry again, five times a day: ${n} people would use it` : `still no boat. ${n} people would use one`, why }); forget(s);
   if (!yes) return; s.petition = 0; let on = (y + 1) * 365 + 2; while (weekday(on) !== 0) on++; s.diary.add(on * DAY, BOAT, WAKE.timetable, e, NEW_BOARD + SOME, 0, 0);
 }
 /** The nights somebody has promised to answer. The first ones to be covered stay covered. */
@@ -138,7 +150,7 @@ export function crossing(s: State, way: number, nights: number, by: number, why:
   const was = s.mask, old = wayOver(was), H = s.houses, row = s.boats.add(), mask = way === BOATS ? sailings : boardOf(way, nightsFor(s, nights));
   const say = way === BOATS ? 'the ferry runs again' : way === BRIDGE ? 'a footbridge at the spit' : way === NOTHING ? 'no boats now. One bus a day goes round by the rail bridge' : `a small boat for whoever knocks${nights === 7 ? ', any hour' : nights ? `, and after dark ${nights === 1 ? 'one night' : `${nights} nights`} a week` : ', until dark'}`;
   const e = s.tell(KIND.timetable, by ? [by] : [], { spot: AT.landing, n: way === CALL ? nights : 0, say, why: [s.boatWhy, ...why] }); s.boats.set(row, 0, s.now); s.boats.set(row, 1, mask); s.boats.set(row, 2, e); s.mask = mask; s.boatWhy = e; s.cutAt = s.now; s.petition = 0;
-  if (old === BOATS && way !== BOATS) paidOff(s, e); hours(s); for (let h = 1; h <= H.n; h++) if (H.home[h] && H.size[h]) replan(s, h, s.now);
+  if (old !== way) crossings(s, e); if (old === BOATS && way !== BOATS) paidOff(s, e); hours(s); for (let h = 1; h <= H.n; h++) if (H.home[h] && H.size[h]) replan(s, h, s.now);
   if (way === BOATS && old !== BOATS) signOn(s, e, was); if (by) news(s, e, by, way === BOATS ? 'the ferry is back' : 'the ferry has stopped', 10, [by]); strand(s, was, e);
   schooling(s);
   return e;

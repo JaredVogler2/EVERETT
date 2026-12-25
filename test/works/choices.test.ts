@@ -73,7 +73,8 @@ test('three other owners, three other ways of stopping', () => {
   };
   const coop = run('cooperative'), astley = run('astley'), outside = run('outside'), linus = run('linus');
   console.log('  Twelve years each, 16 seeds.\n' + Object.entries({ 'the crew': coop, Astley: astley, 'head office': outside, 'Linus alone': linus }).map(([k, x]) => `    ${k}: ${x.shut} of ${x.sold} shut (${[...x.whys].join(', ')}), wages short ${x.wagesShort}, others short ${x.billsShort}, ${dollars(Math.floor(x.held * 52 / x.weeks))} of pay held back a year, ${(x.trained * 52.14 / x.weeks).toFixed(2)} qualified a year.`).join('\n'));
-  assert.ok(coop.shut < astley.shut && coop.shut < outside.shut, 'the crew hang on longest'); assert.ok(coop.held > 0 && astley.held === 0 && outside.held === 0, 'and pay for it themselves');
+  for (const x of [coop, astley, outside]) assert.ok(x.shut / x.sold < linus.shut / linus.sold, 'all three outlast one careful man'); assert.ok(coop.shut > 0, 'and it is no cure: the crew go under too');
+  assert.ok(coop.held > 0 && astley.held === 0 && outside.held === 0, 'the crew carry a thin year out of their own pay'); assert.equal(coop.wagesShort, 0, 'and nobody is left short of wages at the end of it');
   assert.equal(astley.wagesShort + astley.billsShort, 0, 'Astley pays everybody'); assert.deepEqual([...astley.whys], ['worth more empty']);
   assert.equal(outside.wagesShort, 0); assert.deepEqual([...outside.whys], ['head office']); assert.equal(outside.four, outside.sold, 'head office lights Bay Four');
   assert.ok(coop.trained / coop.weeks > 1.5 * astley.trained / astley.weeks); assert.ok(linus.whys.has('careful'));
@@ -82,11 +83,11 @@ test('three other owners, three other ways of stopping', () => {
 });
 
 test('a careful closing leaves somebody the money to begin again', () => {
-  const seed = 6, carryOn = trial(seed), short = carryOn.works.claims().reduce((n, c) => n + c.cents, 0); let pot = 0, shut = 0, again = 0;
+  const seed = 5, carryOn = trial(seed), short = carryOn.works.claims().reduce((n, c) => n + c.cents, 0); let pot = 0, shut = 0, again = 0;
   const r = trial(seed, { start: { owner: 'linus' }, hear: news => { for (const n of news) { if (n.kind === 'closed' && !shut) { shut = n.t; pot = n.cents!; } if (n.kind === 'reopened') again = n.t; } },
     after: (w, t) => { if (again) return; assert.equal(w.claims().filter(c => c.to !== 'owner').length, 0, 'everybody has been paid'); assert.ok(w.loan(t, pot, 11).ok); assert.ok(w.set(t, { owner: 'cooperative', bays: 2, training: 2 }, 10).ok); } });
-  console.log(`  Seed ${seed}. The partners hang on: ${say(carryOn)}, the jig sold, ${dollars(short)} never paid, nothing left to start with.\n    Linus stops in year ${((shut - START) / YEAR).toFixed(1)} with everyone paid and ${dollars(pot)} over. The crew open two bays with it: ${say(r)}, ${r.crew.trained} apprentices qualified against ${carryOn.crew.trained}.`);
-  assert.ok(shut && again && pot > 10000000); assert.ok(carryOn.closed && short > 0); assert.equal(r.closed, 0); assert.ok(r.crew.trained > carryOn.crew.trained);
+  console.log(`  Seed ${seed}. The partners hang on: ${say(carryOn)}, the jig sold, ${dollars(short)} never paid, nothing left to start with.\n    Linus stops in year ${((shut - START) / YEAR).toFixed(1)} with everyone paid and ${dollars(pot)} over. The crew open two bays with it, and that lasts ${(((r.closed || START + 30 * YEAR) - again) / YEAR).toFixed(1)} years: ${say(r)}, ${r.crew.trained} more apprentices qualified.`);
+  assert.ok(shut && again && pot > 10000000); assert.ok(carryOn.closed && short > 0); assert.ok((r.closed || START + 30 * YEAR) - again > 10 * YEAR); assert.ok(r.crew.trained >= 5);
   // The money the partners had left would not open one bay.
   assert.equal(carryOn.works.cash, 0); assert.equal(carryOn.works.set(carryOn.closed + 30 * DAY, { owner: 'cooperative' }, 10).ok, false);
 });

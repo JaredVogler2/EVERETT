@@ -46,9 +46,10 @@ export interface WorksOrder {
   /** Absolute minute it was taken away unfinished. */
   gone?: number;
 }
-export type WorksNewsKind = 'order' | 'finished' | 'late' | 'cancelled' | 'part' | 'breakdown' | 'mended' | 'shortpay' | 'paid' | 'loan' | 'hiring' | 'notice' | 'closed' | 'reopened' | 'sold' | 'policy' | 'claim' | 'ride';
+export type WorksNewsKind = 'order' | 'finished' | 'late' | 'cancelled' | 'part' | 'breakdown' | 'mended' | 'shortpay' | 'paid' | 'loan' | 'hiring' | 'notice' | 'closed' | 'reopened' | 'sold' | 'policy' | 'claim' | 'ride' | 'held' | 'offer' | 'voted';
 /** `paid` with a pid is money that has just left the works for that person outside a payday: last wages, a loan coming back.
  *  `paid` with no pid, and whatever `closed` had left over, belongs to the owners. `to` says which owners, because by then they may have gone. */
+/** `held`: some of everybody's pay was kept back this month, `cents` in all, and `note` is how many months running. `offer`: somebody from outside would give `cents` for a works that belongs to its hands. `voted`: and what they said. */
 export interface WorksNews { t: number; kind: WorksNewsKind; order?: number; pid?: Pid; cents?: number; note?: string; why?: string; to?: Owner }
 export interface Opening { trade: Trade; shift: Shift; apprentice: boolean; /** positive: places to fill. negative: people to let go. */ change: number; wage: number }
 

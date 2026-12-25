@@ -2,14 +2,15 @@
 // before it starts and get home after it ends, or the place stays empty and
 // the reason is written down.
 import { castId } from '../cast.ts';
-import { DAY, dayOf, YEAR } from '../clock.ts';
+import { DAY, dayOf, monthOf, YEAR } from '../clock.ts';
 import { bits, chance, roll, still, word } from '../dice.ts';
 import type { Hand, Owner, Trade, WorksNews } from '../works/types.ts';
 import { TRADES } from '../works/types.ts';
+import { storm, weekNo } from '../works/outside.ts';
 import { AT, BODY, DEAD, FIRM, FIRMS, HERE, hm, JOB, KIND, SKILL, TIE, WAKE, WANT, WEEKDAYS_ONLY, weekday } from './codes.ts';
-import { DAY_SHIFT, LEARN_SHIFT, NIGHT_SHIFT, OWNED, TRADE_ROLE, TRADE_SKILL, TRADE_SPOT, WORKS_TRADE } from './firms.ts';
+import { DAY_SHIFT, LEARN_SHIFT, NIGHT_SHIFT, OWNED, TRADE_FOUND, TRADE_ROLE, TRADE_SKILL, TRADE_SPOT, WORKS_TRADE } from './firms.ts';
 import { COURSE_IN, COURSE_OUT, gapAt, LEARNS, replan, tonight } from './plan.ts';
-import { homeSpot } from './roof.ts';
+import { homeSpot, some } from './roof.ts';
 import { OUTSIDE, THE_WORKS, TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
 import { news as tellTown } from './talk.ts';
@@ -17,9 +18,13 @@ import { both, feel, heirs, remember } from './ties.ts';
 import { BRIDGE, NOTHING, trip, wayOver, why as half, YARD_SIDE } from './travel.ts';
 import { IF_IDLE, newcomer } from './life.ts';
 import { clear } from './money.ts';
+import { keeps, used, yard } from './walls.ts';
+import { LOT, USE } from './lots.ts';
 import { holiday } from './day.ts';
+import { machine, mail, noted, order, troubles, unpaid } from './trouble.ts';
+import { keptBack, offered } from './hands.ts';
 
-const SOON = word('hire soon'), NOISE = word('hire noise'), WHO_ELSE = word('who else'), REFUSE = word('refuse'), FIRST_BACK = word('first to go'), TEND = word('tide'), LEVEL = word('level'), COAST = word('up the coast'), TEMPLATE = word('new place'), LEARN = word('learners'), ANSWER = word('answer'), COURSE = word('course'), CO_OP = word('open it again');
+const SCARCE = word('hard to find'), DAYS_OFF = word('days off'), SOON = word('hire soon'), NOISE = word('hire noise'), WHO_ELSE = word('who else'), REFUSE = word('refuse'), FIRST_BACK = word('first to go'), TEND = word('tide'), LEVEL = word('level'), COAST = word('up the coast'), TEMPLATE = word('new place'), LEARN = word('learners'), ANSWER = word('answer'), COURSE = word('course'), CO_OP = word('open it again');
 /** Some days from now, on a day people work, while there is somebody in the office. */
 export function morning(s: State, days: number, key = 0): number { let d = dayOf(s.now) + days; while (weekday(d) > 4 || holiday(d)) d++; return s.office(d, key); }
 const heavy = (s: State, j: number): boolean => s.posts.trade[j] > 0 || s.posts.firm[j] === FIRM.crab;
@@ -34,9 +39,11 @@ export function suits(s: State, p: number, j: number, key: number): number {
   const h = P.house[p]; if (!h) return UNFIT; const spot = homeSpot(s, h), t = trip(spot, J.spot[j], J.start[j], J.end[j], false, s.mask);
   if (!t.ok) { if (!s.houses.car[h] || !trip(spot, J.spot[j], J.start[j], J.end[j], true, s.mask).ok) return UNREACHED; }
   const way = t.ok ? J.start[j] - t.leave + (t.idle >> 2) + Math.min(45, 4 * (s.packed(t.out) + s.packed(t.back))) : 70; if (way > 130) return UNREACHED;
-  let friend = 0; for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const q = P.tTo[i]; if (q && P.tWarm[i] > 48 && P.post[q] && J.firm[P.post[q]] === J.firm[j]) { friend = 9; break; } }
+  const friend = inThere(s, p, J.firm[j]) < 0 ? 0 : 9;
   return Math.max(0, 56 - Math.floor(way / 3) + (need >= 0 && able ? 22 : 0) - P.late[p] * 5 + friend - (a > 58 ? 12 : 0) + (P.seek[p] ? Math.min(12, Math.floor((s.now - P.seek[p]) / (30 * DAY))) : 0) - (J.learner[j] ? Math.max(0, a - 20) * 3 : 0) + roll(24, s.seed, NOISE, s.lot(p), j, key));
 }
+/** Where p keeps somebody they like who works there already, and would say a word for them. Or -1. */
+function inThere(s: State, p: number, f: number): number { const P = s.people, J = s.posts; for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const q = P.tTo[i]; if (q && P.tWarm[i] > 48 && P.post[q] && J.firm[P.post[q]] === f) return i; } return -1; }
 /** Somebody is needed at place j. A place to learn anywhere but the works was made for one person, and goes when they do. */
 export function openUp(s: State, j: number, why = 0, soon = 3 + roll(16, s.seed, SOON, j, s.posts.rev[j])): void {
   const J = s.posts; J.who[j] = 0; J.open[j] = s.now; J.tries[j] = 0; J.given[j] = 0; J.why[j] = why; J.rev[j]++; if (J.learner[j] && !J.trade[j]) J.shut[j] = 1; if (!J.shut[j]) s.diary.add(morning(s, soon, j), JOB, WAKE.hire, j, 0, J.rev[j]);
@@ -45,22 +52,28 @@ export function openUp(s: State, j: number, why = 0, soon = 3 + roll(16, s.seed,
 export function recruit(s: State, j: number): void {
   const P = s.people, J = s.posts; if (J.shut[j] || J.who[j]) return;
   if (J.learner[j]) { learners(s, j); return; }
-  const n = J.tries[j]++, key = J.rev[j] * 16 + n; let best = 0, top = 34 - n * 3, stuck = 0, stuckTop = 40;
-  const see = (p: number, extra: number): void => { if (P.coming[p] || p === best) return; const v = suits(s, p, j, key); if (v === UNREACHED) { if (roll(100, s.seed, REFUSE, s.lot(p), j) > stuckTop) { stuckTop = roll(100, s.seed, REFUSE, s.lot(p), j); stuck = p; } return; } if (v < 0) return; if (v + extra > top) { top = v + extra; best = p; } };
+  const n = J.tries[j]++, key = J.rev[j] * 16 + n; let best = 0, top = 34 - n * 3, next = 0, second = top, stuck = 0, stuckTop = 40;
+  const see = (p: number, extra: number): void => { if (P.coming[p] || p === best) return; const v = suits(s, p, j, key); if (v === UNREACHED) { if (roll(100, s.seed, REFUSE, s.lot(p), j) > stuckTop) { stuckTop = roll(100, s.seed, REFUSE, s.lot(p), j); stuck = p; } return; } if (v < 0) return; const w = v + extra; if (w > top) { next = best; second = top; top = w; best = p; } else if (w > second) { second = w; next = p; } };
   const L = s.seekers, all = L.length <= 40; for (const p of L) if (all || roll(L.length, s.seed, WHO_ELSE, j, key, s.lot(p)) < 40) see(p, 0);
   // People with a job who would rather have this one.
   for (let i = 0; i < 14; i++) { const o = 1 + still(J.n, s.seed, WHO_ELSE, j, key, i + 60), p = J.who[o]; if (!p || !started(s, o) || o === j || s.now - J.since[o] < 300 * DAY || !J.wage[o] || s.chief[J.firm[o]] === p) continue; const rise = J.wage[j] - J.wage[o]; if (rise < J.wage[o] / 9 && P.want[p] !== WANT.better) continue; see(p, Math.min(26, Math.floor(rise / 5000)) - 14 + (P.want[p] === WANT.better ? 16 : 0)); }
-  if (best) { take(s, j, best, J.why[j] ? [J.why[j]] : []); return; }
+  // Somebody who would have had it, if they had not just found something else.
+  const had: [number, number][] = []; for (let i = 1, R = s.taken; i < R.length; i += 2) { const p = R[i]; if (!p || p === best || !s.here(p) || J.who[j] === p || !s.lately(R[i + 1], 60)) continue; const v = suits(s, p, j, key); if (v > top) had.push([v, R[i + 1]]); } const gone = some(had);
+  if (best) { const e = take(s, j, best, [J.why[j], ...gone]); if (next) P.lost[next] = e; return; }
   // A place nobody can get to. Written down once, against the person who would have had it.
   if (stuck && n === 0) { const e = s.tell(KIND.refused, [stuck], { spot: J.spot[j], say: `${s.words.list[J.name[j]]}: no way there ${half(homeSpot(s, P.house[stuck]), J.spot[j], J.start[j], s.mask) === 'there' ? 'before it starts' : 'home after it ends'}`, why: [s.boatWhy, J.why[j]] }); remember(s, stuck, e, -30, 0); P.want[stuck] = WANT.move; }
-  if (n >= 1 && J.firm[j] !== FIRM.works || n >= 2) { const p = newcomer(s, j); if (p) { take(s, j, p, J.why[j] ? [J.why[j]] : []); return; } }
+  // Then somebody new to the town, if there is such a person. A works can be a year without an inspector.
+  if (n >= 1 && J.firm[j] !== FIRM.works || n >= 2 && (!J.trade[j] || chance(TRADE_FOUND[TRADES[J.trade[j] - 1]], 100, s.seed, SCARCE, j, key))) { const p = newcomer(s, j); if (p) { take(s, j, p, [J.why[j], ...gone]); return; } }
   if (n >= 9 && J.firm[j] !== FIRM.works && !(OWNED.has(J.firm[j]) && !s.chief[J.firm[j]])) { J.shut[j] = 1; J.rev[j]++; return; }
   s.diary.add(morning(s, 16 + roll(18, s.seed, SOON, j, key, 5), j), JOB, WAKE.hire, j, 0, J.rev[j]);
 }
+/** What has somebody looking for work. Not everything that happens to people does. */
+const LOOKS = new Set<number>([KIND.letgo, KIND.quit, KIND.retired, KIND.qualified, KIND.parted, KIND.moved, KIND.arrived, KIND.refused, KIND.well, KIND.evicted, KIND.rentshort, KIND.died]);
+export const looking = (s: State, p: number): number => { const e = s.people.why[p]; return s.people.seek[p] && LOOKS.has(s.kindOf(e)) ? e : 0; };
 /** Yes from both sides. They start on a Monday. */
 export function take(s: State, j: number, p: number, why: number[], when = 0): number {
   const P = s.people, J = s.posts, had = P.post[p]; if (P.coming[p]) declines(s, p); J.who[j] = p; P.coming[p] = j; J.rev[j]++;
-  const e = s.tell(KIND.hired, [p], { spot: J.spot[j], n: J.wage[j], say: s.words.list[J.name[j]], why }); J.why[j] = e; remember(s, p, e, 40, s.chief[J.firm[j]]);
+  const k = inThere(s, p, J.firm[j]), e = s.tell(KIND.hired, [p], { spot: J.spot[j], n: J.wage[j], say: s.words.list[J.name[j]], why: [...why, looking(s, p), s.lately(P.lost[p], 400), k < 0 ? 0 : P.got[P.tTo[k]], k < 0 ? 0 : P.tWhy[k], P.got[p]] }); J.why[j] = e; P.lost[p] = 0; if (P.seek[p]) s.latest(s.taken, p, e); remember(s, p, e, 40, s.chief[J.firm[j]]);
   let t = when; if (!t) { let d = dayOf(s.now) + (had ? 14 : 5); while (weekday(d) !== 0 || holiday(d)) d++; t = d * DAY; } if (!had) s.look(p, false);
   s.diary.add(t, FIRST_STEP, WAKE.start, p, j, 0, p); return e;
 }
@@ -70,8 +83,8 @@ export function begin(s: State, p: number, j: number): void {
   const P = s.people, J = s.posts; if (P.coming[p] !== j || J.who[j] !== p) return; P.coming[p] = 0;
   if (!s.here(p) || J.shut[j]) { if (!J.shut[j]) openUp(s, j, J.why[j]); if (s.here(p) && !P.post[p]) s.look(p, true); return; }
   const why = J.why[j]; if (P.post[p]) leaveJob(s, p, 'quit', [why], 'for a better place', true, false);
-  P.post[p] = j; P.rWork[p]++; J.since[j] = s.now; J.open[j] = 0; P.retired[p] = 0; P.own[p] = 0; s.look(p, false); P.early[p] = 0; if (J.learner[j]) P.course[p] = 0; if (P.want[p] === WANT.work || P.want[p] === WANT.better || P.want[p] === WANT.train) P.want[p] = J.learner[j] ? WANT.train : WANT.rest;
-  if (!s.chief[J.firm[j]] || !s.here(s.chief[J.firm[j]]) || J.role[j] && J.wage[j] > 0 && ['depot manager', 'head teacher', 'county manager', 'dock manager', 'bus foreman'].includes(s.words.list[J.name[j]])) setChief(s, J.firm[j], p);
+  P.post[p] = j; P.got[p] = why; P.rWork[p]++; J.since[j] = s.now; J.open[j] = 0; P.retired[p] = 0; P.own[p] = 0; s.look(p, false); P.early[p] = 0; if (J.learner[j]) P.course[p] = 0; if (P.want[p] === WANT.work || P.want[p] === WANT.better || P.want[p] === WANT.train) P.want[p] = J.learner[j] ? WANT.train : WANT.rest;
+  if (!s.chief[J.firm[j]] || !s.here(s.chief[J.firm[j]]) || J.role[j] && J.wage[j] > 0 && ['depot manager', 'head teacher', 'county manager', 'dock manager', 'bus foreman'].includes(s.words.list[J.name[j]])) setChief(s, J.firm[j], p, why);
   if (s.chief[J.firm[j]] !== p) both(s, p, s.chief[J.firm[j]], TIE.colleague, 45, 34); replan(s, P.house[p], s.now);
 }
 /** Rings up and says they have changed their mind. */
@@ -89,7 +102,7 @@ const ONE_WHEEL = 'there is one wheel, and somebody else has it now';
 export function place(s: State, p: number, firm: number, role: string, spot: number, start: number, end: number, wage: number, learner: boolean, when: number): { e: number; j: number } {
   const P = s.people, J = s.posts, name = s.words.id(role), trade = firm === FIRM.works ? tradeFor(s, p, role, learner) : 0, night = trade && start >= hm(12) ? 1 : 0, like = (k: number): boolean => J.firm[k] === firm && (trade ? J.trade[k] === trade : J.name[k] === name);
   const said = P.coming[p] ? declines(s, p) : 0, set = (k: number): void => { J.start[k] = start; J.end[k] = end; J.moved[k] = J.cut[k] = 0; J.spot[k] = spot; J.wage[k] = wage; }; let j = P.post[p];
-  if (j && like(j) && !J.learner[j] === !learner) { set(j); replan(s, P.house[p], tonight(s.now)); return { e: said || s.tell(KIND.hired, [p], { spot, n: wage, say: role }), j }; }
+  if (j && like(j) && !J.learner[j] === !learner) { set(j); replan(s, P.house[p], tonight(s.now)); return { e: said || s.tell(KIND.hired, [p], { spot, n: wage, say: role, why: [P.got[p]] }), j }; }
   let gap = 1e9, kind = 0; j = 0; for (let k = 1; k <= J.n; k++) { if (!like(k)) continue; kind ||= k; if (J.shut[k] || J.who[k] || !J.learner[k] !== !learner || J.night[k] !== night || J.days[k] !== WEEKDAYS_ONLY) continue; const d = Math.abs(J.start[k] - start) + Math.abs(J.end[k] - end); if (d < gap) { gap = d; j = k; } }
   let had = 0; if (!j && (spot === AT.wheelhouse || spot === AT.launch)) for (let k = 1; k <= J.n && !j; k++) if (like(k) && !J.shut[k] && J.who[k] && J.days[k] === WEEKDAYS_ONLY && J.start[k] < end && J.end[k] > start) { j = k; had = J.who[k]; }
   if (!j) { j = J.add(); J.firm[j] = firm; J.days[j] = WEEKDAYS_ONLY; J.open[j] = s.now; J.learner[j] = learner ? 1 : 0; J.trade[j] = trade; J.night[j] = night; J.role[j] = trade ? learner ? 0 : 1 : J.role[kind]; J.skill[j] = trade ? TRADE_SKILL[TRADES[trade - 1]] + 1 : J.skill[kind]; }
@@ -102,21 +115,21 @@ export function leaveJob(s: State, p: number, how: 'quit' | 'letgo' | 'retired' 
   const P = s.people, J = s.posts, j = P.post[p], c = P.coming[p]; if (c && (how === 'silent' || how === 'retired')) { P.coming[p] = 0; openUp(s, c, why[0] ?? 0); } if (!j) return 0;
   if (!J.wage[j]) reopen = false;                                          // nobody is taken on to own half of a place
   const f = J.firm[j], boss = s.chief[f], theirs = J.who[j] === p; if (theirs) J.who[j] = 0; P.post[p] = 0; P.rWork[p]++; let e = 0;
-  if (how !== 'silent') { e = s.tell(KIND[how], how === 'letgo' && boss && boss !== p ? [p, boss] : [p], { spot: J.spot[j], say: say || s.words.list[J.name[j]], why }); P.why[p] = e; remember(s, p, e, how === 'letgo' ? -55 : how === 'retired' ? 30 : 5, boss); }
+  if (how !== 'silent') { e = s.tell(KIND[how], how === 'letgo' && boss && boss !== p ? [p, boss] : [p], { spot: J.spot[j], say: say || s.words.list[J.name[j]], why: [...why, P.got[p]] }); P.why[p] = e; remember(s, p, e, how === 'letgo' ? -55 : how === 'retired' ? 30 : 5, boss); }
   if (how === 'letgo') { if (boss) feel(s, p, boss, -10, -8, 12); if (!why[0] || s.kindOf(why[0]) !== KIND.closed) tellTown(s, e, p, 'was let go', 5, boss ? [p, boss] : [p]); }
   if (how === 'retired') P.retired[p] = 1; else if (how !== 'silent' && s.age(p) < 68 && P.limit[p] < 3 && !P.coming[p]) { s.look(p, true); P.want[p] = WANT.work; }
   if (theirs) if (reopen && !J.shut[j]) openUp(s, j, e || why[0] || 0); else if (!reopen) J.shut[j] = 1;
-  if (boss === p) { s.chief[f] = 0; nextChief(s, f); } if (plan && P.house[p]) replan(s, P.house[p], tonight(s.now)); return e;
+  P.got[p] = 0; if (boss === p) { s.chief[f] = 0; nextChief(s, f, e || why[0] || 0, p); } if (plan && P.house[p]) replan(s, P.house[p], tonight(s.now)); return e;
 }
-function setChief(s: State, f: number, p: number): void {
-  if (s.chief[f] === p) return; s.chief[f] = p; const J = s.posts, P = s.people, done = new Set<number>();
+function setChief(s: State, f: number, p: number, e: number, was = s.chief[f]): void {
+  if (s.chief[f] === p) return; s.chief[f] = p; keeps(s, f, was, p, e); const J = s.posts, P = s.people, done = new Set<number>();
   for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && started(s, j)) { const h = P.house[J.who[j]]; if (h && !done.has(h)) { done.add(h); replan(s, h, tonight(s.now)); } }
   if (f === FIRM.school) for (let h = 1; h <= s.houses.n; h++) if (s.houses.home[h] && !done.has(h) && s.members(h).some(q => { const a = s.age(q); return a >= 3 && a < 19; })) replan(s, h, tonight(s.now));
 }
 /** Whoever has been there longest among those paid the most. */
-function nextChief(s: State, f: number): void {
+function nextChief(s: State, f: number, e: number, was: number): void {
   const J = s.posts; let best = 0, top = -1; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && started(s, j) && !J.learner[j]) { const v = J.wage[j] * 1000 + Math.min(999, Math.floor((s.now - J.since[j]) / (YEAR / 12))); if (v > top || v === top && bits(s.seed, FIRST_BACK, s.lot(J.who[j])) > bits(s.seed, FIRST_BACK, s.lot(best))) { top = v; best = J.who[j]; } }
-  if (best) setChief(s, f, best);
+  if (best) setChief(s, f, best, e, was); else keeps(s, f, was, 0, e);
 }
 
 // ---- the works, seen from the town
@@ -132,7 +145,9 @@ export function worksWeek(s: State): void {
     if (!J.trade[j] || !started(s, j)) continue; const p = J.who[j], k = J.trade[j] - 1, lost = Math.min(300, s.slack[k]);
     for (let d = s.worked + 1; d <= last; d++) if (weekday(d) < 5 && !holiday(d) && d * DAY >= J.since[j] && !gapAt(s, p, d * DAY + J.start[j])) minutes[TRADES[k]] += 540 - lost;
   }
-  s.worked = last; worksNews(s, s.works.week(s.now, roster(s), minutes)); if (s.works.open) staff(s);
+  // What nobody writes down: a week at the shore in August, a child sent home from school, the tide over the road.
+  const w = weekNo(last), off = (storm(s.seed, w) ? 60 : 0) + (monthOf(last * DAY) === 7 ? 90 : 0) + (last % 365 > 355 ? 400 : 0); TRADES.forEach((k, i) => { minutes[k] -= Math.floor(minutes[k] * (off + 15 + roll(51, s.seed, DAYS_OFF, i, w)) / 1000); });
+  s.worked = last; worksNews(s, s.works.week(s.now, roster(s), minutes)); if (s.works.open) staff(s); yard(s, s.worksWhy);
 }
 export function payday(s: State): void {
   if (!s.works.open) return; const far = s.works.policy.owner === 'outside', hands = roster(s), r = s.works.payday(s.now, hands), P = s.people;
@@ -174,10 +189,12 @@ export function worksNews(s: State, list: readonly WorksNews[]): void {
     // Whoever had it until now is paid by whoever has it next.
     if (n.kind === 'sold' && n.note !== 'jig') { const had = OWNERS[s.owned], who = whose(s, had); s.owned = OWNERS.indexOf(n.note as Owner); if (n.cents) { s.account[n.note === 'astley' ? FIRM.astley : OUTSIDE] -= n.cents; toOwners(s, had, who, n.cents); { const names = got(s, who); if (names.length) s.tell(KIND.gave, names, { spot: AT.office, n: n.cents, say: 'for the works', why: [s.worksWhy] }); } } continue; }
     if (n.kind === 'closed') { const o = n.to ?? OWNERS[s.owned], who = whose(s, o); s.owned = OWNERS.indexOf('nobody'); shutWorks(s, n.why ?? ''); if (n.cents) { s.account[THE_WORKS] -= n.cents; toOwners(s, o, who, n.cents); { const names = got(s, who); if (names.length) s.tell(KIND.gave, names, { spot: AT.office, n: n.cents, say: 'what was left when the works shut', why: [s.worksWhy] }); } } continue; }
-    if (n.kind === 'shortpay') { const hands = roster(s).map(h => h.pid), e = s.tell(KIND.works, hands.slice(0, 8), { spot: AT.office, n: n.cents, say: 'wages paid short', why: [s.worksWhy] }); s.worksWhy = e; for (const p of hands) { P_strain(s, p); s.people.why[p] = e; } }
-    else if (n.kind === 'breakdown' || n.kind === 'mended') s.tell(KIND.works, [], { spot: AT.floor, n: n.cents, say: n.kind === 'mended' ? 'the big machine is mended' : n.why === 'run down' ? 'the big machine has given out' : 'the big machine is down' });
-    else if (n.kind === 'policy' && !n.pid) s.tell(KIND.policy, [], { spot: AT.office, say: spoken(n.note ?? ''), why: [s.worksWhy] });
-    else if (n.kind === 'notice' && !n.pid) { s.worksWhy = s.tell(KIND.works, [], { spot: AT.gate, say: n.note === 'closing' ? NOTICE : n.note === 'suppliers' ? 'the suppliers want paying first' : n.note ?? '', why: [s.worksWhy] }); }
+    if (n.kind === 'shortpay') { const hands = roster(s).map(h => h.pid), e = s.tell(KIND.works, hands.slice(0, 8), { spot: AT.office, n: n.cents, say: 'wages paid short', why: [s.worksWhy, ...troubles(s, 400)] }); s.worksWhy = e; for (const p of hands) { P_strain(s, p); s.people.why[p] = e; } }
+    else if (n.kind === 'held') keptBack(s, n); else if (n.kind === 'offer') offered(s, n);
+    else if (n.kind === 'breakdown' || n.kind === 'mended') machine(s, n);
+    else if (n.kind === 'late' || n.kind === 'cancelled') order(s, n);
+    else if (n.kind === 'policy' && !n.pid) noted(s, n.note ?? '', s.tell(KIND.policy, [], { spot: AT.office, say: spoken(n.note ?? ''), why: [s.worksWhy, ...(n.why === 'money' || n.why === 'waiting' ? troubles(s, 300, 3) : [])] }));
+    else if (n.kind === 'notice' && !n.pid) { s.worksWhy = s.tell(KIND.works, [], { spot: AT.gate, say: n.note === 'closing' ? NOTICE : n.note === 'suppliers' ? 'the suppliers want paying first' : `the ${n.note}`, why: [s.worksWhy, ...(n.note === 'mail contract lost' ? mail(s) : n.note === 'mail contract kept' ? [] : troubles(s, 700))] }); if (n.note === 'suppliers') unpaid(s, s.worksWhy); }
     else if (n.kind === 'sold' && !n.pid && n.note === 'jig') s.tell(KIND.works, [], { spot: AT.floor, n: n.cents, say: 'the big machine is sold', why: [s.worksWhy] });
   }
 }
@@ -185,10 +202,10 @@ const P_strain = (s: State, p: number): void => { const [gus, linus] = owners(),
 /** The doors shut, and everybody who was inside is told. */
 function shutWorks(s: State, why: string): void {
   if (!s.worksOpen) return; s.worksOpen = 0; s.talked = 0; if (why === 'worth more empty') s.shutBy |= 1; if (why === 'head office') s.shutBy |= 2; const J = s.posts, say = { wages: 'the works cannot meet the wages', bills: 'the works is shut for its debts', careful: 'the works is shut, with everyone paid', 'worth more empty': 'the works is shut, and the building to let', 'head office': 'head office has shut the works', decided: 'the owners shut the works' }[why] ?? 'the works is shut';
-  const hands = roster(s).map(h => h.pid), e = s.tell(KIND.closed, hands.slice(0, 8), { spot: AT.gate, say, why: [s.worksWhy] }); s.worksWhy = e; tellTown(s, e, hands[0] ?? 0, 'the works is shut', 10, hands.slice(0, 5));
+  const hands = roster(s).map(h => h.pid), e = s.tell(KIND.closed, hands.slice(0, 8), { spot: AT.gate, say, why: [s.worksWhy, ...troubles(s, 700)] }); s.worksWhy = e; tellTown(s, e, hands[0] ?? 0, 'the works is shut', 10, hands.slice(0, 5));
   for (let j = 1; j <= J.n; j++) if (J.trade[j] && !J.shut[j]) { J.shut[j] = 1; if (J.who[j]) { const p = J.who[j]; if (s.people.coming[p] === j) { s.people.coming[p] = 0; J.who[j] = 0; s.look(p, true); } else leaveJob(s, p, 'letgo', [e], '', false); } J.rev[j]++; }
   for (const p of owners()) if (s.here(p) && s.people.post[p]) leaveJob(s, p, 'retired', [e], '', false);
-  s.diary.add(morning(s, 60 + roll(110, s.seed, CO_OP, s.worksRev)), JOB, WAKE.reopen, 0, 0, ++s.worksRev);
+  s.diary.add(morning(s, 60 + roll(110, s.seed, CO_OP, s.worksRev)), JOB, WAKE.reopen, 0, 0, ++s.worksRev); yard(s, e);
 }
 /** While one bus a day is all there is, a day's work on the yard side has to fit between its coming and its going. */
 export function fit(s: State, j: number): void {
@@ -226,6 +243,8 @@ const LEAN = new Set<Owner>(['linus', 'astley', 'outside']);
 function without(s: State, trade: number, night: number): boolean {
   const J = s.posts; for (let j = J.n; j > 0; j--) if (J.trade[j] === trade && J.night[j] === night && J.shut[j] && !J.learner[j] && s.kindOf(J.why[j]) === KIND.letgo && s.now - s.events.get(J.why[j], 0) < 180 * DAY) return true; return false;
 }
+/** The bank is waiting because of these two. Neither of them walks away from that. */
+export const onTheDeed = (s: State, p: number): boolean => { const o = s.works.policy.owner, [gus, linus] = owners(); return s.works.waits(dayOf(s.now)) && (o === 'partners' && (p === gus || p === linus) || o === 'linus' && p === linus); };
 /** Whoever is left of the owners decides what comes after them. */
 export function ownerGone(s: State, p: number, why: number): void {
   const [gus, linus] = owners(), o = s.works.policy.owner; if (!s.works.open || p !== gus && p !== linus || o !== 'partners' && o !== 'linus') return;
@@ -233,8 +252,11 @@ export function ownerGone(s: State, p: number, why: number): void {
   const by = s.chief[FIRM.works] || gus; for (const to of chance(60, 100, s.seed, CO_OP, s.lot(p)) ? ['cooperative', 'astley', 'outside', 'nobody'] as const : ['astley', 'cooperative', 'outside', 'nobody'] as const) if (hand(s, to, to === 'cooperative' ? by : to === 'astley' ? castId('corvin') : by, why)) return;
 }
 function hand(s: State, to: 'linus' | 'cooperative' | 'astley' | 'outside' | 'nobody', by: number, why: number): boolean {
-  if (!s.works.set(s.now, { owner: to }, by).ok) return false;
-  s.worksWhy = s.tell(KIND.works, by && s.here(by) ? [by] : [], { spot: AT.office, say: HAS_IT[to], why: [why, s.worksWhy] }); return true;
+  if (!s.works.set(s.now, { owner: to }, by).ok) return false; goesTo(s, to, by, why); return true;
+}
+/** It is somebody else's now, and everybody hears whose. */
+export function goesTo(s: State, to: Owner, by: number, why: number): void {
+  s.worksWhy = s.tell(KIND.works, by && s.here(by) ? [by] : [], { spot: AT.office, say: HAS_IT[to], why: [why, s.worksWhy] }); if (to === 'outside') noted(s, 'bays', s.worksWhy); yard(s, s.worksWhy);
 }
 /** The wake-up: a shut works, and somebody who would like it open. */
 export function reopen(s: State): void {
@@ -257,7 +279,7 @@ export function reopen(s: State): void {
     to = x; by = [x === 'astley' ? castId('corvin') : lead]; r = s.works.set(s.now, { owner: x, bays: list.length > 26 ? 4 : list.length > 15 ? 3 : 2 }, by[0]);
   }
   if (!r.ok) { const say = s.words.id(`they talked about opening the works again. ${r.why.replace(/ There is \$.*/, '')}`); if (say !== s.talked) s.tell(KIND.works, [lead], { spot: AT.hall, say: s.words.list[say], why: [s.worksWhy] }); s.talked = say; return; }
-  s.worksOpen = 1; s.worksWhy = s.tell(KIND.opened, by, { spot: AT.gate, say: to === 'cooperative' ? 'the works is open again, and the hands own it' : to === 'astley' ? 'Astley has opened the works' : 'the works is open again under new people', why: [s.worksWhy] }); s.worked = dayOf(s.now) - 1; staff(s); muster(s, list);
+  s.worksOpen = 1; s.worksWhy = s.tell(KIND.opened, by, { spot: AT.gate, say: to === 'cooperative' ? 'the works is open again, and the hands own it' : to === 'astley' ? 'Astley has opened the works' : 'the works is open again under new people', why: [s.worksWhy] }); noted(s, 'bays', s.worksWhy); s.worked = dayOf(s.now) - 1; yard(s, s.worksWhy); staff(s); muster(s, list);
 }
 /** Everybody within reach who knows one of the trades and has nothing better, and some who have. */
 export function mates(s: State, key: number): number[] {
@@ -276,7 +298,7 @@ const WORKS_SKILLS = 1 << SKILL.airframe | 1 << SKILL.engine | 1 << SKILL.electr
 // ---- learning a trade
 /** Every place to learn is asked for in writing. Every no has its reason. */
 export function ask(s: State, p: number, firm: number, skill: number, why: number[] = []): number {
-  const A = s.asks, a = A.add(); A.who[a] = p; A.firm[a] = firm; A.skill[a] = skill + 1; A.t[a] = s.now; A.event[a] = s.tell(KIND.applied, [p], { spot: firm === FIRM.works ? AT.office : AT.station, n: a, say: LEARNS[skill] ?? '', why }); return a;
+  const A = s.asks, a = A.add(); A.who[a] = p; A.firm[a] = firm; A.skill[a] = skill + 1; A.t[a] = s.now; A.event[a] = s.tell(KIND.applied, [p], { spot: firm === FIRM.works ? AT.office : AT.station, n: a, say: LEARNS[skill] ?? '', why: [...why, s.people.hope[p], looking(s, p), s.lately(s.people.lost[p], 400)] }); return a;
 }
 export function answer(s: State, a: number, yes: boolean, say: string, why: number[]): number {
   const A = s.asks, p = A.who[a]; A.state[a] = yes ? 1 : 2; A.decided[a] = s.now; A.say[a] = s.words.id(say); A.because[a] = why.find(w => w > 0) ?? 0;
@@ -301,19 +323,19 @@ export function choose(s: State, j: number): void {
   if (!j) { admit(s); return; } const J = s.posts, A = s.asks, skill = J.skill[j] - 1, list = waiting(s, FIRM.works).filter(a => A.skill[a] === skill + 1);
   if (J.shut[j] || J.who[j]) { for (const a of list) answer(s, a, false, s.works.open ? 'no place after all' : 'the works is shut', [s.worksWhy]); return; }
   let best = 0, top = 0; const v = new Map<number, number>(); for (const a of list) { const p = A.who[a], x = s.here(p) ? suits(s, p, j, a) : UNFIT, w = x < 0 ? x : x + s.temperOf(p, 4) * 3 + s.temperOf(p, 0); v.set(a, w); if (w > top) { top = w; best = a; } }
-  for (const a of list.sort((x, y) => x - y)) { if (a === best) continue; const w = v.get(a)!; if (w === UNREACHED) answer(s, a, false, 'no boat gets them there in time', [s.boatWhy]); else if (w === UNFIT) answer(s, a, false, 'not work they are able to do', []); else answer(s, a, false, s.people.late[A.who[a]] > 2 ? 'late too often this year' : 'the place went to somebody else', []); }
+  const won = best ? answer(s, best, true, 'taken on to learn', []) : 0; for (const a of list.sort((x, y) => x - y)) { if (a === best) continue; const w = v.get(a)!; if (w === UNREACHED) answer(s, a, false, 'no boat gets them there in time', [s.boatWhy]); else if (w === UNFIT) answer(s, a, false, 'not work they are able to do', []); else answer(s, a, false, s.people.late[A.who[a]] > 2 ? 'late too often this year' : 'the place went to somebody else', [won]); }
   if (!best) { s.diary.add(morning(s, 40, j), JOB, WAKE.hire, j, 0, J.rev[j]); return; }
-  const p = A.who[best]; if (s.people.post[p]) leaveJob(s, p, 'quit', [], 'for the apprenticeship', true, false); answer(s, best, true, 'taken on to learn', []); take(s, j, p, [A.answer[best]]); s.diary.add(s.now + 3 * YEAR - 20 * DAY + roll(40 * DAY, s.seed, LEARN, s.lot(p), j), JOB, WAKE.qualify, p, j, 0, p);
+  const p = A.who[best]; if (s.people.post[p]) leaveJob(s, p, 'quit', [won], 'for the apprenticeship', true, false); take(s, j, p, [won]); s.diary.add(s.now + 3 * YEAR - 20 * DAY + roll(40 * DAY, s.seed, LEARN, s.lot(p), j), JOB, WAKE.qualify, p, j, 0, p);
 }
 /** The wake-up: an apprentice of three years, or a course at its end. */
 export function qualify(s: State, p: number, j: number): void {
   const P = s.people, J = s.posts; if (!s.here(p)) return;
   if (j) {
-    if (J.who[j] !== p || !started(s, j) || !J.learner[j]) return; const skill = J.skill[j] - 1, t = J.trade[j] - 1, now = t < 0 ? s.words.list[J.name[j]].replace(/^apprentice /, '') : TRADE_ROLE[TRADES[t]]; if (skill >= 0) P.skills[p] |= 1 << skill; P.aim[p] = 0; P.want[p] = WANT.rest; const e = s.tell(KIND.qualified, [p], { spot: J.spot[j], say: now }); remember(s, p, e, 80, s.chief[J.firm[j]]); P.why[p] = e; J.learner[j] = 0; J.name[j] = s.words.id(now);
+    if (J.who[j] !== p || !started(s, j) || !J.learner[j]) return; const skill = J.skill[j] - 1, t = J.trade[j] - 1, now = t < 0 ? s.words.list[J.name[j]].replace(/^apprentice /, '') : TRADE_ROLE[TRADES[t]]; if (skill >= 0) P.skills[p] |= 1 << skill; P.aim[p] = 0; P.want[p] = WANT.rest; const e = s.tell(KIND.qualified, [p], { spot: J.spot[j], say: now, why: [P.got[p]] }); remember(s, p, e, 80, s.chief[J.firm[j]]); P.why[p] = e; J.learner[j] = 0; J.name[j] = s.words.id(now);
     if (t >= 0) { J.role[j] = 1; J.wage[j] = s.works.openings(s.now, []).find(o => !o.apprentice && o.trade === TRADES[t])?.wage ?? 330000; if (J.start[j] === LEARN_SHIFT[0] && J.end[j] === LEARN_SHIFT[1]) { J.end[j] = DAY_SHIFT[1]; if (wayOver(s.mask) === NOTHING) fit(s, j); } } replan(s, P.house[p]); return;
   }
   if (!P.course[p]) return; P.course[p] = 0; replan(s, P.house[p]);
-  const skill = P.aim[p] - 1; if (skill < 0) return; P.skills[p] |= 1 << skill; P.aim[p] = 0; const e = s.tell(KIND.qualified, [p], { spot: AT.station, say: LEARNS[skill] }); remember(s, p, e, 60, 0); if (!P.post[p] && !P.retired[p]) { s.look(p, true); P.want[p] = WANT.work; replan(s, P.house[p]); } else if (P.want[p] === WANT.train) P.want[p] = WANT.better;
+  const skill = P.aim[p] - 1; if (skill < 0) return; P.skills[p] |= 1 << skill; P.aim[p] = 0; const e = s.tell(KIND.qualified, [p], { spot: AT.station, say: LEARNS[skill], why: [s.last(p, KIND.accepted), P.hope[p]] }); remember(s, p, e, 60, 0); if (!P.post[p] && !P.retired[p]) { s.look(p, true); P.want[p] = WANT.work; replan(s, P.house[p]); } else if (P.want[p] === WANT.train) P.want[p] = WANT.better;
 }
 /** Late August. The county runs a few courses, and the forms come in over a fortnight, whenever people get round to it. */
 export function courses(s: State): void {
@@ -327,11 +349,11 @@ export function applies(s: State, p: number, how: number): void { if (!s.here(p)
 function admit(s: State): void {
   const P = s.people, A = s.asks, y = Math.floor(dayOf(s.now) / 365), by = new Map<number, number[]>(); for (const a of waiting(s, FIRM.county)) by.set(A.skill[a], [...by.get(A.skill[a]) ?? [], a]);
   for (const [aim, l] of [...by].sort((a, b) => a[0] - b[0])) {
-    const seats = 2 + roll(4, s.seed, COURSE, aim, y, 1); let k = 0;
+    const seats = 2 + roll(4, s.seed, COURSE, aim, y, 1); let k = 0, won = 0;
     for (const x of l.map(a => ({ a, p: A.who[a], v: s.temperOf(A.who[a], 4) * 4 + roll(40, s.seed, COURSE, s.lot(A.who[a]), y, 2) - P.late[A.who[a]] * 6 })).sort((a, b) => b.v - a.v || a.a - b.a)) {
       const spot = homeSpot(s, P.house[x.p]), ok = P.post[x.p] ? !YARD_SIDE[spot] || wayOver(s.mask) === BRIDGE : trip(spot, AT.station, COURSE_IN, COURSE_OUT, s.houses.car[P.house[x.p]] > 0, s.mask).ok;
-      if (!ok) answer(s, x.a, false, 'no boat gets them there in time', [s.boatWhy]); else if (k++ >= seats) answer(s, x.a, false, 'no places left', []);
-      else { answer(s, x.a, true, P.post[x.p] ? 'a place on the course, two evenings a week' : 'a place on the course', []); P.want[x.p] = WANT.train; let d = dayOf(s.now) + 5; while (weekday(d) !== 0) d++; s.diary.add(d * DAY, FIRST_STEP, WAKE.enrol, x.p, 0, 0, x.p); }
+      if (!ok) answer(s, x.a, false, 'no boat gets them there in time', [s.boatWhy]); else if (k++ >= seats) answer(s, x.a, false, 'no places left', [won]);
+      else { won = answer(s, x.a, true, P.post[x.p] ? 'a place on the course, two evenings a week' : 'a place on the course', []); P.want[x.p] = WANT.train; let d = dayOf(s.now) + 5; while (weekday(d) !== 0) d++; s.diary.add(d * DAY, FIRST_STEP, WAKE.enrol, x.p, 0, 0, x.p); }
     }
   }
 }
@@ -360,11 +382,18 @@ export function levels(s: State): void {
 }
 /** Four times a year each firm looks at its books and its people, some morning early in the month. */
 export function quarter(s: State, m: number): void { for (let f = 0; f < FIRMS.length; f++) if (f !== FIRM.works) s.diary.add(morning(s, roll(9, s.seed, TEMPLATE, f, m, 9), f + 1), JOB, WAKE.books, f, m); }
-/** The wake-up: too many hands, or too few. */
+/** The wake-up: too many hands, or too few. A place with nobody left in it starts again from the jobs it had. */
 export function books(s: State, f: number): void {
+  if (f === FIRM.kitchen && !s.worksOpen && kitchenShut(s)) return;
   const J = s.posts, open: number[] = []; let count = 0; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && !J.shut[j]) { count++; if (!J.who[j]) open.push(j); }
   const want = Math.max(1, Math.round(s.aimed[f] * Math.min(1200, Math.max(400, s.level[f])) / 1000)), over = count - want, slack = Math.max(1, Math.floor(want / 40));
-  if (over > slack) { let k = Math.min(over, Math.max(1, Math.floor(want / 25))); for (const j of open) if (k > 0) { J.shut[j] = 1; J.rev[j]++; k--; } if (k > 0) { const l: number[] = []; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && started(s, j) && J.who[j] !== s.chief[f]) l.push(j); l.sort((a, b) => J.since[b] - J.since[a] || bits(s.seed, FIRST_BACK, s.lot(J.who[a])) - bits(s.seed, FIRST_BACK, s.lot(J.who[b]))); const e = l.length ? s.tell(KIND.policy, s.chief[f] ? [s.chief[f]] : [], { spot: J.spot[l[0]], n: k, say: `fewer hands at the ${NAMES[f]}` }) : 0; for (const j of l.slice(0, k)) leaveJob(s, J.who[j], 'letgo', [e], '', false); } }
-  else if (over < -slack) for (let k = 0; k < Math.min(-over, 3); k++) { const from: number[] = []; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && !J.trade[j] && J.wage[j] && J.who[j] !== s.chief[f]) from.push(j); if (!from.length) break; const o = from[roll(from.length, s.seed, TEMPLATE, f, Math.floor(s.now / DAY), k)], j = J.add(); for (const c of ['firm', 'role', 'name', 'spot', 'start', 'end', 'moved', 'cut', 'days', 'wage', 'skill'] as const) J[c][j] = J[c][o]; openUp(s, j); }
+  if (over > slack) { let k = Math.min(over, Math.max(1, Math.floor(want / 25))); for (const j of open) if (k > 0) { J.shut[j] = 1; J.rev[j]++; k--; } if (k > 0) { const l: number[] = []; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && started(s, j) && J.who[j] !== s.chief[f]) l.push(j); l.sort((a, b) => J.since[b] - J.since[a] || bits(s.seed, FIRST_BACK, s.lot(J.who[a])) - bits(s.seed, FIRST_BACK, s.lot(J.who[b]))); const e = l.length ? s.tell(KIND.policy, s.chief[f] ? [s.chief[f]] : [], { spot: J.spot[l[0]], n: k, say: `fewer hands at the ${NAMES[f]}`, why: [!s.worksOpen && (f === FIRM.kitchen || f === FIRM.scrap) ? s.worksWhy : 0] }) : 0; for (const j of l.slice(0, k)) leaveJob(s, J.who[j], 'letgo', [e], '', false); } }
+  else if (over < -slack) for (let k = 0; k < Math.min(-over, 3); k++) { const from: number[] = []; for (const all of [false, true]) if (!from.length) for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && !J.trade[j] && J.wage[j] && (all || J.who[j] !== s.chief[f])) from.push(j); if (!from.length) break; const o = from[roll(from.length, s.seed, TEMPLATE, f, Math.floor(s.now / DAY), k)], j = J.add(); for (const c of ['firm', 'role', 'name', 'spot', 'start', 'end', 'moved', 'cut', 'days', 'wage', 'skill'] as const) J[c][j] = J[c][o]; openUp(s, j, s.worksOpen && (f === FIRM.kitchen || f === FIRM.scrap) ? s.worksWhy : 0); }
+}
+/** Nobody comes over the yard at noon any more. It keeps going for a year and a half on whoever is left, and then it does not. */
+function kitchenShut(s: State): boolean {
+  let shut = 0; for (let e = s.worksWhy, n = 0; e && n < 9 && !shut; n++) { if (s.kindOf(e) === KIND.closed) shut = e; e = s.events.get(e, 1) >>> 24 ? s.causes.get(s.events.get(e, 5), 0) : 0; } if (!shut || s.now - s.events.get(shut, 0) < 540 * DAY) return false;
+  const J = s.posts, l: number[] = []; for (let j = 1; j <= J.n; j++) if (J.firm[j] === FIRM.kitchen && !J.shut[j]) l.push(j); if (!l.length) return true; const c = s.chief[FIRM.kitchen], e = s.tell(KIND.shut, c ? [c] : [], { spot: AT.kitchen, n: -LOT.kitchen, say: 'the union kitchen, after eleven dinners in a week', why: [shut] }); used(s, LOT.kitchen, USE.empty, e);
+  for (const j of l) { const p = J.who[j]; if (p && s.people.post[p] === j) leaveJob(s, p, s.age(p) > 66 ? 'retired' : 'letgo', [e], '', false); else if (p) { s.people.coming[p] = 0; J.who[j] = 0; if (s.here(p) && !s.people.post[p]) s.look(p, true); } J.shut[j] = 1; J.why[j] = e; J.rev[j]++; } return true;
 }
 export const NAMES = FIRMS.map(f => ({ works: 'works', crossing: 'crossing', buses: 'bus garage', parcels: 'parcel depot', bait: 'bait shop', grocer: 'grocer', hall: 'hall', school: 'school', clinic: 'clinic', repair: 'repair shop', club: 'lifting club', kitchen: 'union kitchen', scrap: 'scrap yard', astley: 'Astley office', crab: 'crab dock', county: 'county office' })[f]);

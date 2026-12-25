@@ -58,7 +58,7 @@ test('nobody dies of a bad knee, learns the same thing twice for no reason, or h
   const t = town(7, 12); let ill = 0, courses = 0; for (const e of t.events({ kinds: ['died'], limit: Infinity })) for (const w of e.why.map(x => t.event(x)!)) if (w.kind === 'ill') { ill++; assert.doesNotMatch(w.note!, /\b(knee|wrist|ankle|arm|back|tonsils|ear|burn|cut|fever)\b/); assert.ok(e.note, 'and it is said of what'); }
   assert.ok(ill > 60, `${ill} died of something they had`);
   const given = new Map<string, number>(); for (const a of t.applications({}).filter(x => x.state === 'accepted').sort((x, y) => x.id - y.id)) {
-    courses++; const k = `${a.who} ${a.trade}`, was = given.get(k); if (was) assert.ok(t.events({ who: a.who, since: was, until: a.t, kinds: ['left'] }).length, `${a.who} was taught ${a.trade} twice without going away in between`); given.set(k, a.t);
+    courses++; const k = `${a.who} ${a.trade}`, was = given.get(k); if (was) { const between = (kinds: TownEventKind[]): number => t.events({ who: a.who, since: was, until: a.t, kinds }).length; assert.ok(between(['left']) || between(['letgo', 'quit']) && !between(['qualified']), `${a.who} was taught ${a.trade} twice without going away in between, or losing the place before the end`); } given.set(k, a.t);
   }
   assert.ok(courses > 100, `${courses} places`); let friends = 0; for (const p of t.living()) { const v = t.person(p)!; if (v.age < 25) continue; for (const x of v.ties) if (x.kind === 'friend') { const o = t.person(x.to)!; friends++; assert.ok(o.age > 13 || o.died !== undefined || o.left !== undefined, `${v.first}, ${v.age}, and ${o.first}, ${o.age}`); } } assert.ok(friends > 1000);
 });

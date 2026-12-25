@@ -8,9 +8,9 @@ import { chance, roll, word } from '../dice.ts';
 import { Works } from '../works/index.ts';
 import { TRADES } from '../works/types.ts';
 import { AT, BODY, DEAD, FIRM, FIRMS, HE, HERE, hm, JOB, NOBODY, PRONOUNS, SHE, SKILL, TIE, WAKE, WANT, WEEKDAYS_ONLY } from './codes.ts';
-import { firstNo, lastNo } from './names.ts';
-import { family, firstName, hopesFor, make, NAMES_BYTES, pronounFor, skillsFor } from './people.ts';
-import { replan } from './plan.ts';
+import { firstNo, lastNo, wellKnown } from './names.ts';
+import { family, firstName, hopesFor, make, NAMES_BYTES, nameTaken, pronounFor, rename, skillsFor } from './people.ts';
+import { addGap, HELD, replan } from './plan.ts';
 import { needs, steady } from './money.ts';
 import { fits, openHouse, rentOf } from './roof.ts';
 import { BOOKS, DAY_SHIFT, LEARN_SHIFT, NIGHT_SHIFT, PAY, TRADE_ROLE, TRADE_SKILL, TRADE_SPOT, WORKS_TRADE, MON_SAT, SUN_THU } from './firms.ts';
@@ -190,6 +190,12 @@ export function create(seed: number, target: number): State {
   for (const p of pool) if (!taken[p]) { if (chance(74, 100, seed, WORKERS, p, 6)) { s.look(p, true); P.seek[p] = START - roll(220 * DAY, seed, WORKERS, p, 7); } else if (s.age(p) > 55) P.retired[p] = 1; else if (P.partner[p] && s.members(P.house[p]).some(q => s.age(q) < 12)) P.want[p] = WANT.care; else P.own[p] = 2 + roll(2, seed, WORKERS, p, 8); }
   for (let j = 1; j <= J.n; j++) { const f = J.firm[j]; s.aimed[f]++; s.account[f] += J.trade[j] ? 0 : J.wage[j] * 3; }
   FIRMS.forEach((_, f) => { s.level[f] = 1000; });
+
+  // One of the nurses has been on since five this morning, because somebody rang in with a temperature. The story calls him Anders.
+  const anders = firstNo('Anders'); for (let j = 1; j <= J.n; j++) {
+    const p = J.who[j]; if (J.firm[j] !== FIRM.clinic || J.end[j] !== hm(15) || J.skill[j] !== SKILL.care + 1 || J.spot[j] !== AT.station || p < 64 || P.pron[p] !== HE || s.age(p) > 55 || B.spot[H.home[P.house[p]]] !== AT.station || wellKnown(anders, P.last[p]) || nameTaken(s, anders, P.last[p])) continue;
+    rename(s, p, anders); addGap(s, p, START + hm(5), START + hm(19), HELD, AT.station, 0); break;
+  }
 
   // Whoever has been getting by on too little has had help with it for a while.
   for (let h = 1; h <= H.n; h++) if (needs(s, h) + rentOf(s, h) > steady(s, h)) H.help[h] = 1;

@@ -88,12 +88,12 @@ export const hauntSays = (seed: number, p: number, spot: number, minute: number)
 const WHO = new Int32Array(64), AGE = new Int32Array(64), LEAVE = new Int32Array(64), HOMEBY = new Int32Array(64), MODE = new Uint8Array(64);
 export const SCHOOL_IN = hm(8, 30), SCHOOL_OUT = hm(15, 10);
 /** Where work on your own account gets done. */
-export const OWN_SPOT = [0, AT.pump, AT.workshopRow, AT.frontSouth, AT.hall];
+export const OWN_SPOT = [0, AT.pump, AT.workshopRow, AT.frontSouth, AT.hall, AT.frontNorth, AT.frontSouth, AT.frontSouth];
 /** When the county's courses are held, at the depot end. */
 export const COURSE_IN = hm(9), COURSE_OUT = hm(16);
 /** What each trade is called while you are still learning it. */
 export const LEARNS: Record<number, string> = { [SKILL.airframe]: 'an airframe apprenticeship', [SKILL.engine]: 'an engine apprenticeship', [SKILL.electrical]: 'an electrical apprenticeship', [SKILL.inspect]: 'learning inspection', [SKILL.machine]: 'a machinist’s apprenticeship', [SKILL.paint]: 'a painter’s apprenticeship', [SKILL.stores]: 'learning the stores', [SKILL.care]: 'the nursing course', [SKILL.teach]: 'the teaching course', [SKILL.office]: 'the office course', [SKILL.cook]: 'the cooking course', [SKILL.drive]: 'the driving course', [SKILL.boat]: 'the boat ticket', [SKILL.build]: 'the building course', [SKILL.farm]: 'the growing course', [SKILL.trade]: 'the shopkeeping course', [SKILL.music]: 'the music course' };
-export const OWN_SAYS = ['', 'on the plot', 'odd jobs', 'on the stall', 'giving lessons'];
+export const OWN_SAYS = ['', 'on the plot', 'odd jobs', 'on the stall', 'giving lessons', 'in the shop', 'in the shop', 'in the shop'];
 
 /** The person most worth walking across town for, who lives somewhere else. */
 export function closest(s: State, p: number): number {

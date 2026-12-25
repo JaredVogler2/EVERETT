@@ -8,8 +8,9 @@ import type { TownCommand, TownEvent } from '../../src/core/town/types.ts';
 import type { State } from '../../src/core/town/state.ts';
 import { faults, id, must, tables, town } from './kit.ts';
 
-/** One more name on the list gives everybody who comes after it another number, so people are known here by who they are: born to whom and when, or come to town for what. */
-const at = (t: Town) => { const s = tables(t) as unknown as State; return (e: TownEvent): string => `${e.t}|${e.kind}|${e.who.map(p => s.lot(p)).join()}|${e.spot ?? ''}|${e.n ?? ''}|${e.note ?? ''}`; };
+/** One more name on the list gives everybody who comes after it another number, so people are known here by who they are: born to whom and when, or come to town for what.
+ * The journal also says which front door somebody moved to. The one next to it is not another life, so that is left out here. */
+const at = (t: Town) => { const s = tables(t) as unknown as State; return (e: TownEvent): string => `${e.t}|${e.kind}|${e.who.map(p => s.lot(p)).join()}|${e.spot ?? ''}|${e.kind === 'arrived' || e.kind === 'moved' ? '' : e.n ?? ''}|${e.note ?? ''}`; };
 /** What happened after a minute in one and not in the other, both ways round, and how much happened in all. */
 function apart(a: Town, b: Town, since: number): { all: number; differ: TownEvent[] } {
   const x = a.events({ since, limit: 1e7 }), y = b.events({ since, limit: 1e7 }), inX = new Set(x.map(at(a))), inY = new Set(y.map(at(b))); return { all: Math.max(x.length, y.length), differ: [...x.filter(e => !inY.has(at(a)(e))), ...y.filter(e => !inX.has(at(b)(e)))].sort((p, q) => p.t - q.t) };

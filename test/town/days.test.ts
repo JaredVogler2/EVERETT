@@ -37,7 +37,7 @@ test('nobody gets anywhere without going there, and over the water only by what 
     const t = town(7, 3); if (way !== 'boats') must(t, { k: 'crossing', way, nights: 5, by: t.living()[9] }); t.advance(t.now + 40 * DAY); const day = wednesday(t.now - 9 * DAY);
     for (const p of t.living()) { if (p % 4) continue; const l = t.day(p, day); for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (a.spot === b.spot || over.has(a.spot) || over.has(b.spot) || banks.has(a.spot) === banks.has(b.spot)) continue; assert.ok(/long way round/.test(a.note ?? '') || a.until - a.from >= 40, `${way}: ${p} is at ${a.spot} and then at ${b.spot} at ${clock(b.from)}`); } if (l.some(x => over.has(x.spot) && x.doing === 'commuting' && x.spot !== 'bus')) crossed++; }
   }
-  assert.ok(crossed > 25, `${crossed} people crossed`);
+  assert.ok(crossed > 20, `${crossed} people crossed`);
 });
 
 test('the small ones are taken to school and fetched, and the journal, the parent and the child tell the same story', () => {

@@ -10,6 +10,9 @@ import { drift } from './life.ts';
 import { levels, morning, payday, quarter, worksWeek } from './work.ts';
 import { count, hearing, paper } from './cross.ts';
 import { RUNS } from './travel.ts';
+import { greens } from './play.ts';
+import { street } from './shops.ts';
+import { gale, upkeep } from './walls.ts';
 
 const COUNT_DAY = word('count day');
 const lastWorkday = (m: number): number => { let d = monthStart(m + 1) / DAY - 1; while (weekday(d) > 4) d--; return d; };
@@ -26,8 +29,8 @@ export function startDiary(s: State): void {
   const today = new Day(s, dayOf(START)); for (let r = 0; r < RUNS; r++) { s.riders[r * 12] = today.riders[r]; s.left[r * 12] = today.left[r]; } s.tally[COUNTED] = 1;
 }
 export function newMonth(s: State, m: number): void {
-  s.diary.add(monthStart(m + 1), FIRST, WAKE.month, m + 1); levels(s); month(s); if (m % 3 === 0) quarter(s, m); drift(s); if (m % 12 === 9) paper(s);
+  s.diary.add(monthStart(m + 1), FIRST, WAKE.month, m + 1); levels(s); month(s); if (m % 3 === 0) quarter(s, m); drift(s); if (m % 12 === 9) paper(s); upkeep(s, m); street(s, m); greens(s, m);
 }
-export function week(s: State): void { s.diary.add(s.now + 7 * DAY, JOB, WAKE.week, 0); worksWeek(s); }
+export function week(s: State): void { s.diary.add(s.now + 7 * DAY, JOB, WAKE.week, 0); gale(s); worksWeek(s); }
 export function pay(s: State, m: number): void { s.diary.add(lastWorkday(m + 1) * DAY + hm(16), MONEY, WAKE.payday, m + 1); payday(s); }
 export function sample(s: State, m: number): void { s.diary.add(countDay(s, m + 1) * DAY + hm(4), BOAT, WAKE.sample, m + 1); count(s); }

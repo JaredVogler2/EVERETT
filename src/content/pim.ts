@@ -15,7 +15,7 @@ import { SPOTS } from '../core/places.ts';
 import { how } from './folk.ts';
 import { inclined, used } from './habits.ts';
 import { runner, somebody } from './runner.ts';
-import { learn, many, say, told, who } from './tell.ts';
+import { learn, many, roots, say, told, who } from './tell.ts';
 
 const PRIYA = who('priya'), HARLAN = who('harlan'), NESSA = who('nessa'), LOTTIE = who('lottie'), CORVIN = who('corvin'), FINCH = who('finch'), TAM = who('tam'), WREN = who('wren'), EMELINE = who('emeline'), WALT = who('walt'), THEA = who('thea'), JUNE = who('june');
 export const LETTER20 = at(20, 64), MEETING = at(24, 101), AGAIN = at(34, 287);
@@ -411,8 +411,8 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
   }
   const nights = Math.min(7, yes.size + (terms.has('mine') ? 2 : 0) - (terms.has('slow') ? 1 : 0)), way = !won ? 'none' : call ? 'call' : plan === 'bridge' ? 'bridge' : 'boats';
   put(s, 'way', way); put(s, 'cover', Math.max(1, nights)); put(s, 'yes', [...yes].join(' ')); put(s, 'roof', end !== 'ask' || !won);
-  w.town.tell({ k: 'crossing', way, by: PIM, ...(way === 'call' ? { nights: Math.max(1, nights) } : {}) } as never);
-  if (way === 'boats') for (const m of [400, 1180]) w.town.tell({ k: 'sailing', at: m, running: true, by: PIM });
+  const because = [...roots(w, PIM, 'pim1/plan', plan), ...roots(w, PIM, 'pim2/close', end)]; w.town.tell({ k: 'crossing', way, by: PIM, because, ...(way === 'call' ? { nights: Math.max(1, nights) } : {}) } as never);
+  if (way === 'boats') for (const m of [400, 1180]) w.town.tell({ k: 'sailing', at: m, running: true, by: PIM, because });
   w.town.tell({ k: 'remember', who: PIM, with: mother, tone: won ? 70 : 20, note: won ? 'I said it out loud and they knocked back.' : 'I said it out loud and they said no.' });
 
   // Whoever has not gone home yet. The river is just outside, and you can come back in.

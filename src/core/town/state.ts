@@ -2,7 +2,7 @@
 // beyond keeping lists straight and writing things down.
 import { DAY, dayOf, START, YEAR } from '../clock.ts';
 import { bits, Digest, roll, word } from '../dice.ts';
-import { FIRMS, HERE, hm, weekday } from './codes.ts';
+import { FIRMS, HERE, hm, KIND, weekday } from './codes.ts';
 import { Diary, Log, monthNo, Table, Words } from './store.ts';
 import type { PackedTable } from './store.ts';
 import { ALL_RUNNING, RUNS } from './travel.ts';
@@ -52,6 +52,14 @@ export class People extends Table {
   stay = new Int32Array(this.cap);
   /** What their luck goes by, for anybody who was not here at the start. See `State.lot`. */
   lot = new Int32Array(this.cap);
+  /** The event that brought them here, for anybody who was not here at the start: being born, or getting off the train. */
+  came = new Int32Array(this.cap);
+  /** How they got the job they have, who they are with, and what first made them want the trade they want. Events, or 0. */
+  got = new Int32Array(this.cap); pair = new Int32Array(this.cap); hope = new Int32Array(this.cap);
+  /** The day somebody else got the job that would have been theirs. */
+  lost = new Int32Array(this.cap);
+  /** What put the two of them in the same place to begin with, tie by tie. */
+  tWhy = new Int32Array(this.cap * TIES_EACH);
 }
 /** People who share a front door and a purse. */
 export class Houses extends Table {
@@ -78,6 +86,12 @@ export class Homes extends Table {
   row = new Int32Array(this.cap);
   /** Not a home anybody rents: a cot, a bunk, a room that comes with the job. */
   kind = new Uint8Array(this.cap);
+  /** What emptied it, or put it up. */
+  free = new Int32Array(this.cap);
+  /** The newest line about it in the record of places. See walls.ts. */
+  wall = new Int32Array(this.cap);
+  /** Its condition the last time anybody looked, 0 to 9, and one more. 0 when nobody has. */
+  fit = new Uint8Array(this.cap);
 }
 /** A place on somebody's books, filled or not. */
 export class Posts extends Table {
@@ -104,11 +118,18 @@ export class Vows extends Table {
   /** 0 open, 1 kept, 2 broken, 3 let go. */
   state = new Uint8Array(this.cap); event = new Int32Array(this.cap); answer = new Int32Array(this.cap); cents = new Int32Array(this.cap);
 }
+/** What somebody has said will happen on a day that has not come yet. See orders.ts. */
+export class Plans extends Table {
+  what = new Uint8Array(this.cap); who = new Int32Array(this.cap); to = new Int32Array(this.cap); on = new Int32Array(this.cap);
+  a = new Int32Array(this.cap); b = new Int32Array(this.cap); say = new Uint16Array(this.cap);
+  /** The event that said so, how often it has been put off, and whether it is over. */
+  event = new Int32Array(this.cap); tries = new Uint8Array(this.cap); done = new Uint8Array(this.cap);
+}
 
-const TABLES = ['people', 'houses', 'homes', 'posts', 'asks', 'vows'] as const;
-const LOGS = ['events', 'cast', 'causes', 'days', 'gaps', 'facts', 'boats'] as const;
+const TABLES = ['people', 'houses', 'homes', 'posts', 'asks', 'vows', 'plans'] as const;
+const LOGS = ['events', 'cast', 'causes', 'days', 'gaps', 'facts', 'boats', 'walls'] as const;
 const PLAIN = ['seed', 'now', 'mask', 'boatWhy', 'worksWhy', 'worksOpen', 'worksRev', 'budget', 'worked', 'cutAt', 'petition', 'shutBy', 'talked', 'owned'] as const;
-const SMALL = ['account', 'level', 'aimed', 'chief', 'riders', 'left', 'slack', 'asking', 'names', 'tally'] as const;
+const SMALL = ['account', 'level', 'aimed', 'chief', 'riders', 'left', 'slack', 'asking', 'names', 'tally', 'roots', 'places', 'lack', 'held', 'taken', 'filled', 'shops'] as const;
 /** Money that is nobody's here: the rest of the world, and the works, which keeps its own books. */
 export const OUTSIDE = FIRMS.length, THE_WORKS = FIRMS.length + 1;
 
@@ -117,6 +138,8 @@ export interface Packed {
   small: Record<string, Int32Array | Float64Array | Uint8Array>; diary: ReturnType<Diary['pack']>; works: object; seekers: Int32Array;
 }
 
+/** Things that could have gone to somebody else, if somebody else had been there instead. */
+const PICKED = new Set<number>([KIND.hired, KIND.moved, KIND.partnered, KIND.accepted, KIND.gave, KIND.built, KIND.opened, KIND.started]);
 const HOUR = word('what time'), LUCK = word('whose luck'), TOLD = word('which story'), BOOK = 16384;
 export class State {
   seed = 0; now = START;
@@ -131,7 +154,7 @@ export class State {
   shutBy = 0; talked = 0;
   /** Whose the works is, as far as the town has been told. 0 is Gus and Linus. */
   owned = 0;
-  people = new People(1); houses = new Houses(1); homes = new Homes(1); posts = new Posts(1); asks = new Asks(1); vows = new Vows(1);
+  people = new People(1); houses = new Houses(1); homes = new Homes(1); posts = new Posts(1); asks = new Asks(1); vows = new Vows(1); plans = new Plans(1);
   /** t, kind|spot|counts, n, words, first in cast, first in causes */
   events = new Log(6);
   /** person, event, that person's one before */
@@ -144,6 +167,8 @@ export class State {
   facts = new Log(6);
   /** from, sailings, event */
   boats = new Log(3);
+  /** The record of places: the line before about the same place, which place, what, how much, the event that did it, and when it was written. See walls.ts. */
+  walls = new Log(6);
   words = new Words();
   diary = new Diary(monthNo(START));
   /** Cents held by each firm, then everywhere else, then what has gone to the works less what came from it.
@@ -163,7 +188,23 @@ export class State {
   /** One bit for every whole name already used. */
   names = new Uint8Array(0);
   /** Plain counts of things that happened, for the census. */
-  tally = new Int32Array(40);
+  tally = new Int32Array(48);
+  /** What was decided by somebody the story is about: how many, then the event of each. */
+  roots = new Int32Array(64);
+  /** The newest line about each place that is not somebody's home. */
+  places = new Int32Array(64);
+  /** The last few things that went wrong at the works. See trouble.ts and hands.ts. */
+  lack = new Int32Array(32);
+  /** The one evening a boat or a bus did not go by the board: the day, then which boat, how many minutes and the event, then the same for the bus. */
+  held = new Int32Array(8);
+  /** The last sixteen people who stopped looking for work because they found some, and the last sixteen front doors somebody moved in behind: where to write next, then who or which, and the event. */
+  taken = new Int32Array(1 + 2 * 64); filled = new Int32Array(1 + 2 * 64);
+  /** The three places on Front Street that change hands, sixteen numbers each. See shops.ts. */
+  shops = new Int32Array(48);
+  /** The home last settled on, and what it was that took a better one. Never kept. */
+  beaten: { home: number; gone: number[]; friend: number } = { home: 0, gone: [], friend: 0 };
+  /** What everything written down just now comes from, while an order or a plan is being carried out. Never kept. */
+  since: number[] = [];
   works!: Works;
   /** People looking for work, lowest number first. */
   seekers: number[] = [];
@@ -212,9 +253,10 @@ export class State {
     if (!p || p.format !== 1) throw new RangeError('This is not a town, or it was packed by rules that are not here');
     const o = new State();
     for (const k of PLAIN) o[k] = p.plain[k] ?? 0;
-    for (const k of TABLES) (o[k] as Table).fill(p.tables[k]);
-    for (const k of LOGS) o[k] = Log.open(o[k].wide, p.logs[k]);
-    for (const k of SMALL) (o as unknown as Record<string, unknown>)[k] = p.small[k].slice();
+    // A town put away before there was a table, a log or a list has nothing in it.
+    for (const k of TABLES) if (p.tables[k]) (o[k] as Table).fill(p.tables[k]);
+    for (const k of LOGS) if (p.logs[k]) o[k] = Log.open(o[k].wide, p.logs[k]);
+    for (const k of SMALL) if (p.small[k]) { const mine = o[k], c = p.small[k]; if (mine.length > c.length) mine.set(c as never); else (o as unknown as Record<string, unknown>)[k] = c.slice(); }
     o.words = Words.open(p.words); o.diary = Diary.open(p.diary); o.works = works(p.works); o.seekers = [...p.seekers];
     return o;
   }
@@ -236,15 +278,26 @@ export class State {
 
   // ---- writing things down
   /** Something happened, now. Returns its number, which never changes. */
+  /** The last time a thing of this kind was written down about somebody, no further back than their last few dozen lines. Or 0. */
+  last(p: number, kind: number, most = 60): number { for (let c = this.people.tale[p]; c && most-- > 0; c = this.cast.get(c, 2)) { const e = this.cast.get(c, 1); if (this.kindOf(e) === kind) return e; } return 0; }
   tell(kind: number, who: readonly number[], o: { spot?: number; n?: number; say?: string; why?: readonly number[] } = {}): number {
     this.tally[kind]++; const e = this.events.add(), E = this.events, C = this.cast, W = this.causes, at = C.n + 1, from = W.n + 1; let causes = 0;
-    if (o.why) for (let i = 0; i < o.why.length && causes < 7; i++) { const w = o.why[i]; if (w > 0 && w < e && o.why.indexOf(w) === i) { W.set(W.add(), 0, w); causes++; } }
+    const link = (w: number): void => { if (!(w > 0 && w < e) || causes > 8) return; for (let i = from; i <= W.n; i++) if (W.get(i, 0) === w) return; W.set(W.add(), 0, w); causes++; };
+    if (o.why) for (const w of o.why) link(w); for (const w of this.since) link(w);
+    // Somebody who was not always here is only in this because they came. It is the last thing to be said, and only where it was a matter of who there was, or where there is nothing else to say.
+    if (!causes || PICKED.has(kind)) for (let i = 0; i < who.length && i < 2; i++) link(this.people.came[who[i]]);
     for (const p of who) { const c = C.add(); C.set(c, 0, p); C.set(c, 1, e); C.set(c, 2, this.people.tale[p]); this.people.tale[p] = c; }
     E.set(e, 0, this.now); E.set(e, 1, kind | (o.spot === undefined ? 0 : o.spot + 1) << 8 | who.length << 16 | causes << 24);
     E.set(e, 2, o.n ?? 0); E.set(e, 3, o.say ? this.words.id(o.say) : 0); E.set(e, 4, at); E.set(e, 5, from);
     return e;
   }
-  kindOf(e: number): number { return this.events.get(e, 1) & 255; }
+  kindOf(e: number): number { return e > 0 ? this.events.get(e, 1) & 255 : -1; }
+  /** Writes one more line in a ring. There is one for the last homes to go and one for the last people to find work. */
+  latest(ring: Int32Array, id: number, e: number): void { const i = ring[0] % (ring.length >> 1); ring[1 + i * 2] = id; ring[2 + i * 2] = e; ring[0] = i + 1; }
+  /** The event, if it was within so many days. Otherwise nobody would mention it. */
+  lately(e: number, days: number): number { return e && this.now - this.events.get(e, 0) <= days * DAY ? e : 0; }
+  /** What one grown person's money goes back to: how they got the job they have, or how they come to have none. */
+  lives(p: number): number { const P = this.people; return P.post[p] || P.own[p] ? P.got[p] : P.why[p]; }
 
   // ---- lists
   age(p: number): number { return Math.floor((this.now - this.people.born[p]) / YEAR); }
@@ -276,5 +329,5 @@ export class State {
   temperOf(p: number, i: number): number { return this.people.temper[p] >> i * 4 & 15; }
 }
 /** Where the count of counted days is kept, after one for every kind of event. */
-export const COUNTED = 39;
+export const COUNTED = 47;
 export const PATIENCE = 0, PRIDE = 1, WARMTH = 2, CAUTION = 3, CURIOSITY = 4;

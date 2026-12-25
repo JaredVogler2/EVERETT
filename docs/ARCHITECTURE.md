@@ -65,6 +65,99 @@ Marks for passers-by (`square.c*`, `front.c*`, `yard.c*`, `rise.c*`) should be p
 
 `core/town/types.ts` and `core/works/types.ts`. Scenes speak to the town only through `TownApi`.
 
+### The town as a place (`core/town/fabric.ts`)
+
+What every building, boat, street and bench is like at any minute from the first morning to now, read off recorded events and off who was living and working where. Nothing is stored for it and asking changes nothing. No field is a guess: whatever has changed names the event that changed it, and `event: 0` means it was already so on the first morning.
+
+```ts
+town.fabric(t?)              // { t, places: PlaceView[], streets: StreetView[] }: 40 places, the 14 homes there is a picture of, 10 streets
+town.place(id, t?)           // one of them: 'works', 'rail', 'gus' or 'home:45'
+town.street(spot, t?, most?) // the other homes on one street, in the order they stand
+```
+
+One call costs 1 to 10 ms, the first one on a new day up to 70 (4 × Xeon 2.10 GHz, Node 22). Ask once when a scene opens and once an hour of game time after that, not every frame.
+
+**The places.** `kind` is `works`, `shop`, `home`, `public`, `road`, `boat` or `play`.
+
+| ids | what they are |
+| --- | --- |
+| `works` `bayFour` `office` `slip` `gate` | the big shed, the locked bay, the office over the floor, the slipway, the gate and its hut |
+| `kitchen` `scrap` | the union kitchen, Tackett’s |
+| `yardPier` `pier` `ferry` `launch` `bridge` | the two landings, the Soonest, the Otherwise, and the road bridge if there ever is one |
+| `rail` `track` | the lantern rail along the landing, the freight crossing by the yard |
+| `hall` `square` `shelter` `bait` `fish` | round the landing: the hall, the square, the bus shelter, the bait shop, the fish tables |
+| `grocer` `repair` `club` `hats` `bread` `lane` `school` | Front Street: Mabel’s, Amara’s, the tram shed, Pyne’s old shop, the old baker’s, the shed in the lane, the school |
+| `pump` `lamp` `green` | the pump house, the Lamp, the grass at the top of the Rise |
+| `station` `clinic` | up the line |
+| `front` `rise` `marsh` `depot` `yard` | the roads: Front Street, Cooper’s Rise, the marsh road, the depot road, the yard road |
+| `playSquare` `playRise` `playMarsh` `playDepot` | four pieces of ground with nothing on them until somebody pays for it |
+| `home:1` and up, with `drawn` = `nell` `wren` `corner` `gus` `vane` `dell` `rose` `hens` `mabel` `hallRooms` `oak` `breadRooms` `top` `pumpRooms` | the homes there is one picture of. `drawn` is what to look them up by |
+
+**`use`**, `since` when, and the `event` that made it so (`since` 0 is longer than anybody has written down):
+
+| value | what to draw |
+| --- | --- |
+| `used` | in business, or lived in. Doors, washing, goods out, lamps at the hours people are there |
+| `empty` | nobody. Dark, shut, the last sign still up, things growing where feet used to go. A home: no curtains, no washing, no chairs out |
+| `offered` | the same, with a card in the window: to let |
+| `boarded` | boards over doors and windows, and a chain on the works’ gate. No light ever |
+| `building` | footings, frame, a pile of lumber. New houses take four to eight months |
+| `gone` | taken down. Bare ground with the marks of it (only the playgrounds) |
+| `never` | there has not been one yet. Draw what is there now: rough grass, or open water for the bridge |
+
+**`windows`** is `boarded`, `lit` (somebody is in there and awake at minute `t`) or `dark`. `people` is how many live or work there, `inside` how many are in there and up now. `who` is who lives there, oldest first, or who keeps the shop.
+
+**`owner.kind`**: `person` (`who` is which), `partners`, `linus`, `cooperative` (the hands), `astley`, `outside` (somebody up the line), `county`, `nobody`. For the works this is the difference between four pictures. `partners` and `linus`: cream walls, BELLWETHER AIR WORKS. `cooperative`: blue-green, the same words with COOPERATIVE after them. `astley`: gray-green, ASTLEY ESTATES. `outside`: white, NORTHWATER AIR. `nobody`: shut, and whatever the last owners painted is still there under the weather. Do not work the sign out from the owner. Draw `sign.text` in the paint that `paint.color` names.
+
+**`condition`** is 9 for new and 0 for falling down. **`worn`** is the same thing in years, 0 to 55: how long an ordinary house with people in it goes without being seen to before it looks like this. It is the number to hand to a piece’s `worn`. **`seen`** is the plain fact, whole years since somebody last came with a hammer or a brush, and by which event. They are different on purpose: an empty house ages two and a half times as fast as one with people in it, and a boarded one twice as fast. On the first morning `seen` is as long ago as the place looks. Piers, the rail, boats and roads answer the same way.
+
+| `condition` | `worn` | a building | a road | a pier or a rail |
+| --- | --- | --- | --- | --- |
+| 9 to 8 | 0 to 6 | new wood still yellow, sharp edges, clean gutters | black, with a hard edge | pale boards, bright bolts |
+| 7 to 6 | 7 to 18 | sound, a little chalky | gray, a patch or two | gray boards, one or two replaced |
+| 5 to 4 | 19 to 30 | paint going on the weather side, a slipped slate | cracked at the edges, puddles where they always are | splits, a leaning post, green at the tide line |
+| 3 to 2 | 31 to 42 | bare wood showing, a sagging gutter, a mended pane | potholes, grass down the middle | a missing board with a plank over it, hooks gone |
+| 1 to 0 | 43 to 55 | daylight through the roof, a door off a hinge, vines | more hole than road | not safe, and roped off |
+
+**`paint`** is `null` where there has never been any (brick, tin, bare wood), or `color` and how many `years` it has been on. Colors: `white` `cream` `sky` (pale blue) `sage` (gray-green) `rose` (pink) `mustard` (yellow) `teal` (blue-green) `oxblood` (dark red) `river` (dark green). Under 4 years it is fresh, by 10 it is chalk, past 15 it is coming off.
+
+**`sign`** is `null` or the exact words, in capitals, as somebody painted them. It outlives whoever it names.
+
+**`added`** is what was not there at first, each with the `event`, `t`, `years` it has stood and `by` whom.
+
+| `what` | where | also | what to draw |
+| --- | --- | --- | --- |
+| `porch` | homes | | a porch deep enough for a bed |
+| `ramp` | homes | | a wooden ramp where the front steps were |
+| `tree` | homes, playgrounds | `name`: a fig, a live oak, a crape myrtle, a pecan, a loquat, a camellia, a lemon, a red cedar | `years` is its size: knee high at 0, over a man’s head by 6, shade by 12, over the roof by 25 |
+| `bench` | `square` `station` `green` | `name`: whose name is on it, `of`: which person | a bench with a small brass plate |
+| `shelter` | `shelter` | | the new one, three sides and a roof, dark green |
+| `lane` | `depot` `front` | | a second lane. Only ever where there is a bridge |
+| `boards` | `works` | | a chain on the gate and boards over the low windows |
+| `boats` | `works` | | the shed used for other people’s boats, under covers |
+| `swings` | playgrounds | `n`: 2 or 3 | a frame with that many swings |
+| `ribs` `boat` | playgrounds | | the ribs of a shrimp boat to climb on; a rowing boat set in the sand |
+
+Only the works has `bays` (0 to 4 open) and `night` (a second shift, so lamps until 10:15). Only a shop somebody has opened has `trade`: bread, soup and coffee, bicycles, books, flowers, records, nets and rope, paint and paper, haircuts, lamps and radios, tables and chairs, shoes, hats. That is what goes in the window.
+
+A **`StreetView`** is a whole row in numbers, for everything there is no one picture of: `homes`, of which `used`, `empty`, `boarded`, `building`; `people`; `lit` windows; average `condition` and `worn`; `worst`, the id of the one in the poorest state; `fresh`, painted within four years; `porches`, `ramps`, `trees`, and `tallest`, the years of the oldest tree anybody planted there. Dress that many of the houses in the row that way. `street()` gives them one by one when somebody walks up to them.
+
+### Why, and what came of it (`core/town/trace.ts`)
+
+Everything recorded has its causes written beside it. These walk them, and cost 1 to 60 ms.
+
+```ts
+town.because(event | id, { to?, t?, most? }) // back: { spine, ends, choices, behind }
+town.led(event | key, most?)                 // on: { events, years, people, everybody, places, everywhere }
+town.history(id, { since?, until?, most? })  // one building, oldest first: { pages, left }
+town.reel(id, { from?, to?, step?, most?, pages? }) // the same place a year at a time, latest first
+town.chosen()                                // every decision written down: { key, option, event, t, who }
+```
+
+- `because('works')` starts from whatever left it as it is. To ask about something else, pass its event: `place.sign.event`, `place.owner.event`, `place.seen.event`, `added[i].event`. `spine` runs from there to where it began, each because of the next. `ends` says which kind of end that is: `decision`, `first morning` (it was already so), `nobody wrote down why`, or `too far back` (cut at `most`). `choices` are all the decisions anywhere behind it, nearest first, and `to` picks one of them by its key. That something led to something is not the same as that it would not have happened otherwise. For that, ask `core/far.ts`.
+- A key is the scene and the question, `ruth/gate`. The game’s `decisions()` has the same key, with what the person knew when they chose.
+- `reel` is for standing in front of a shut works and watching it run backward. Each frame has the place as it was, its hands, and the few things that happened to it since the frame before. No lamps are worked out for it: there `inside` is everybody who has any business there.
+
 ## Working together
 
 Stay inside your write area. If you need a change elsewhere, say so in your report. Do not commit, push or touch git state. Never edit `study/`, `prompts/`, `directors-book/` or their tests. The machine has four cores and no GPU: run one browser or one long script at a time, prefix long ones with `nice`, keep captures to 960×600 or less unless a detail needs more. Scratch files go in the scratchpad, not the repo.

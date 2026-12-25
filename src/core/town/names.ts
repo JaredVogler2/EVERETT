@@ -1,7 +1,7 @@
 // What people are called. Every list was made up at a desk from many places.
 // Nobody here is anybody: pairs that belong to a well-known person are never
 // put together (see PAIRED below), and no two residents share a whole name.
-import { CAST } from '../cast.ts';
+import { CAST, LATER } from '../cast.ts';
 
 const list = (s: string): string[] => s.trim().split(/\s+/);
 
@@ -38,7 +38,7 @@ export const PAIRED = 'Amadou Diallo|Gerhard Richter|Rufus Wainwright|Lamar Odom
 
 const own = (names: string[], extra: string[]): string[] => { const seen = new Set(names); for (const n of extra) if (!seen.has(n)) { seen.add(n); names.push(n); } return names; };
 /** Every first name there is, in one numbered row: hers, his, theirs, then the ones the story brought with it. */
-export const FIRST: readonly string[] = own([...SHE_NAMES, ...HE_NAMES, ...THEY_NAMES], CAST.map(p => p.first));
+export const FIRST: readonly string[] = own([...SHE_NAMES, ...HE_NAMES, ...THEY_NAMES], [...CAST, ...LATER].map(p => p.first));
 export const LAST: readonly string[] = own([...LAST_NAMES], CAST.map(p => p.last));
 export const HERS = [0, SHE_NAMES.length] as const, HIS = [SHE_NAMES.length, HE_NAMES.length] as const, THEIRS = [SHE_NAMES.length + HE_NAMES.length, THEY_NAMES.length] as const;
 /** Surnames the generator may start a family with. The story keeps its own to itself. */

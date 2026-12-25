@@ -14,10 +14,12 @@ let make: (seed: number) => TownApi = missing, open: (packed: object) => TownApi
  * them or send them away. After that they are as unlucky as anyone.
  */
 const WAITED: readonly [until: number, who: readonly CastKey[]][] = [
-  [at(1, 330), ['mags', 'ferris']], [at(4, 126), ['gus', 'hob']], [at(9, 165), ['loretta']], [at(15, 210), ['linus', 'thea', 'june', 'bix', 'cass', 'osric']], [at(20, 70), ['tolly']],
+  [at(1, 330), ['mags', 'ferris']], [at(2, 300), ['emmett']], [at(4, 126), ['gus', 'hob']], [at(9, 165), ['loretta']], [at(15, 210), ['linus', 'thea', 'june', 'bix', 'cass', 'osric']], [at(20, 70), ['tolly']],
   [at(24, 104), ['nell', 'kit', 'jo', 'wren', 'dell', 'hollis', 'finch', 'ari', 'harlan', 'nessa', 'priya', 'lottie', 'corvin', 'tam', 'ruth', 'emeline', 'walt']], [at(34, 289), ['pim']],
 ];
+/** Three of their days are spent in a works that is going. The bank waits that long for its money, and not a day longer, unless one of them sells. */
+const LETS = at(9, 165);
 /** The population is large, so it is handed in rather than imported here. */
 export const settleTown = (m: typeof make, o: typeof open): void => { make = m; open = o; };
-const settled = (seed: number): TownApi => { const t = make(seed); for (const [until, who] of WAITED) for (const k of who) t.tell({ k: 'stay', who: castId(k), until }); return t; };
+const settled = (seed: number): TownApi => { const t = make(seed); for (const [until, who] of WAITED) for (const k of who) t.tell({ k: 'stay', who: castId(k), until }); t.tell({ k: 'lets', until: LETS }); return t; };
 export const rig = (): Rig => ({ scenes: SCENES, town: settled, open: p => open(p), content: CONTENT, doors: { beside: w => ({ past: pastOf(w) }) } });

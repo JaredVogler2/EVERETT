@@ -39,6 +39,8 @@ export const TRADE_ROLE: Record<Trade, string> = { airframe: 'airframe mechanic'
 export const TRADE_SKILL: Record<Trade, number> = { airframe: SKILL.airframe, engine: SKILL.engine, electrical: SKILL.electrical, inspect: SKILL.inspect, machine: SKILL.machine, paint: SKILL.paint, stores: SKILL.stores };
 export const TRADE_SPOT: Record<Trade, number> = { airframe: AT.bayFour, engine: AT.floor, electrical: AT.floor, inspect: AT.floor, machine: AT.floor, paint: AT.hangarDoor, stores: AT.floor };
 /** By day nine to six; a night shift goes home on the last launch. */
+/** How often somebody from away turns up for a place in each trade, out of a hundred tries about a month apart. The stand-in crew in works/crew.ts goes by much the same. */
+export const TRADE_FOUND: Record<Trade, number> = { airframe: 60, engine: 55, electrical: 40, inspect: 14, machine: 50, paint: 70, stores: 90 };
 export const DAY_SHIFT = [hm(9), hm(18)] as const, NIGHT_SHIFT = [hm(13), hm(22, 15)] as const, LEARN_SHIFT = [hm(9), hm(17, 30)] as const;
 /** Places whose owner is the whole firm. */
 export const OWNED = new Set([FIRM.grocer, FIRM.scrap, FIRM.bait, FIRM.repair, FIRM.astley, FIRM.crab, FIRM.parcels]);

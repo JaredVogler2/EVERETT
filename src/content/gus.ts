@@ -7,10 +7,11 @@ import { KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
 import { MAIL_PLANE } from '../core/works/start.ts';
+import { cameOf } from './came.ts';
 import { how } from './folk.ts';
 import { inclined, used } from './habits.ts';
 import { somebody } from './runner.ts';
-import { learn, numbers, say, settle, told, who } from './tell.ts';
+import { learn, numbers, roots, say, settle, told, who } from './tell.ts';
 
 const FINCH = who('finch'), THEA = who('thea'), FERRIS = who('ferris'), MAGS = who('mags'), CORVIN = who('corvin'), HOB = who('hob'), TOLLY = who('tolly'), LORETTA = who('loretta');
 export const SATURDAY = at(0, 287), PAYDAY = at(1, 320), SUNDAY = at(4, 123);
@@ -28,6 +29,7 @@ const TAPS = [...KNOCK];
 // ================================================================ Saturday
 export const gus1: Script = function* (s) {
   const w = s.world, story = w.story, slept = sleptAtYard(w), kit = slept === KIT, dell = slept === DELL, late = story.evening?.late ?? false, them = s.name(slept), him = kit || dell;
+  for (const g of cameOf(w)) { yield* s.live(g.t); for (const c of g.tell) w.town.tell(c); }
   yield* s.live(SATURDAY + 7 * 60 + 20); settle(w); lived(s, GUS);
   s.moor('ferry', 'east').moor('launch', 'west').set('hangarInside', { year: 0, bays: 3, four: 'shut', lamps: 'low' }).set('floor.clock', { fast: 0 });
   s.cut('works', GUS, 'bay4.gate', { t: SATURDAY + 7 * 60 + 24, look: 'bay4.lock', title: 'Saturday', sub: 'The next morning', weather: 'fog' });
@@ -134,7 +136,7 @@ export const gus1: Script = function* (s) {
     { id: 'promise', say: 'Say it won’t happen again', on: `p:${slept}`, how: 'talk', weigh: true, aside: 'You’d mean it.' },
     { id: 'none', say: `Give ${him ? 'him' : 'her'} the token out of your own pocket`, on: 'me.pocket', how: 'give', weigh: true, aside: count ? 'That’s one of the eleven.' : 'That’s today fixed.' },
   ], { self: 'none', knew: ['somebody slept here', ...(told(w, GUS, 'token') ? ['one token a job'] : []), ...(count ? ['eleven times this year'] : [])], touches: ['ride', 'trust', 'works'] });
-  put(s, 'ride', ride); w.town.tell({ k: 'works', set: { ride: ride as 'voucher' | 'promise' | 'none' }, by: GUS });
+  put(s, 'ride', ride); w.town.tell({ k: 'works', set: { ride: ride as 'voucher' | 'promise' | 'none' }, by: GUS, because: roots(w, GUS, 'gus1/ride', ride) });
   if (ride === 'voucher') {
     s.me({ mark: 'floor.board', look: 'floor.board', act: 'write', at: 'floor.board' }).thing('chalk', 'floor.board', 'carry').hear('pencil', undefined, { at: 'floor.board' }).see('IF WE KEEP YOU, WE CARRY YOU. G. MARROW.');
     s.put(slept, 'floor.orders', { gaze: 'floor.board' }).say(slept, 'Does Linus know?').say(GUS, 'He can read.').say(slept, 'Can I wipe off the bit about the raffle?').say(GUS, 'Leave the raffle.');
@@ -200,7 +202,7 @@ function* thePaper(s: Scene, slept: Pid, easy: boolean) {
     s.me({ mark: 'office.gus', look: 'office.phone', act: 'take', at: 'office.phone' }).say(GUS, 'Could you give me till noon?', { to: KIT }).rest(1.4).say(KIT, 'Course I can.', { via: 'phone' }).say(WREN, 'Course you can *what*?', { via: 'phone' }).rest(.8).say(KIT, 'I’ll be on the 8:25.', { via: 'phone' });
     w.town.tell({ k: 'feel', who: KIT, about: GUS, strain: 18, trust: -8 });
   } else if (a === 'stay') { s.say(GUS, 'Could you give me till noon?', { to: slept }).rest(.9).say(slept, 'Course I can.').see(kit ? 'He puts the mug down. In the back pocket of his overalls there’s a roll of warm paper.' : 'She puts the mug down and goes to find her other boot.'); w.town.tell({ k: 'feel', who: slept, about: GUS, strain: rings ? 16 : easy ? 4 : 12, trust: easy ? 0 : -5 }); }
-  else if (a === 'dell') { s.say(GUS, 'Come round this side of the counter.', { to: DELL }).say(DELL, 'I’m not allowed round that side.').say(HOLLIS, 'He isn’t.', { via: 'far' }).say(GUS, 'I own half the counter.'); if (!dell) s.out(slept); w.town.tell({ k: 'works', set: { training: rings ? 4 : 3 }, by: GUS }); }
+  else if (a === 'dell') { s.say(GUS, 'Come round this side of the counter.', { to: DELL }).say(DELL, 'I’m not allowed round that side.').say(HOLLIS, 'He isn’t.', { via: 'far' }).say(GUS, 'I own half the counter.'); if (!dell) s.out(slept); w.town.tell({ k: 'works', set: { training: rings ? 4 : 3 }, by: GUS, because: roots(w, GUS, 'gus1/hands', a) }); }
   else if (gone || dell) s.say(DELL, 'Who’s going to hold the—', { to: GUS }).say(GUS, 'I was holding the other side before you were born.');
   else s.say(GUS, `Go home, ${name}.`, { to: slept }).say(slept, 'Who’s going to hold the—').say(GUS, 'I was holding the other side before you were born.').out(slept);
   s.until(SATURDAY + 8 * 60 + 40);
@@ -436,12 +438,12 @@ export const gus2: Script = function* (s) {
     way = r.a; if (way !== 'count') break; counted = true; used(s, 'tally', true, 6); s.hear('paper', undefined, { at: 'office.envelopes' }).say(LINUS, 'I’ve done that sum.', { to: GUS }).say(GUS, 'I’m not doing a sum.');
   }
   put(s, 'bay', way); deed(s, 'g.bay.' + way);
-  const set = (p: object) => w.town.tell({ k: 'works', set: p, by: GUS });
+  const because = roots(w, GUS, 'gus2/bay', way), set = (p: object, asked?: true) => w.town.tell({ k: 'works', set: p, by: GUS, because, ...(asked ? { asked } : {}) });
   if (way === 'shut') { set({ bays: 3 }); s.say(GUS, 'Four. Just Four.', { to: LINUS }).say(LINUS, 'Till spring.').say(GUS, 'Don’t say till spring.'); }
   else if (way === 'night') { set({ night: false }); s.say(GUS, 'The nights. After New Year’s, and not a day before.', { to: LINUS }).say(LINUS, 'I’ll do the letters.').say(GUS, 'I’ve done them. I said them.'); }
   else if (way === 'crew') { set({ owner: 'cooperative' }); s.thing('names', 'office.paper').say(GUS, 'Here.', { to: LINUS }).see('He reads the names twice. He gets a pen out of his good coat, and writes VANE at the bottom, under the others, the same size.').say(LINUS, 'You’ll want somebody who can add.'); }
-  else if (way === 'house') { w.town.tell({ k: 'loan', cents: 6_000_000, by: GUS }); s.me({ act: 'write', at: 'office.deed' }).hear('pencil', undefined, { at: 'office.deed' }).say(LINUS, 'I said I’d stand on the pier and watch you do it.').say(GUS, 'It’s raining.').say(LINUS, 'Then I’ll watch from here.'); }
-  else { set({ owner: 'astley' }); s.say(GUS, 'Go on, then.', { to: LINUS }).rest(1).say(LINUS, 'I’d hoped you’d shout.').say(GUS, 'So did I.'); }
+  else if (way === 'house') { w.town.tell({ k: 'loan', cents: 6_000_000, by: GUS, because }); s.me({ act: 'write', at: 'office.deed' }).hear('pencil', undefined, { at: 'office.deed' }).say(LINUS, 'I said I’d stand on the pier and watch you do it.').say(GUS, 'It’s raining.').say(LINUS, 'Then I’ll watch from here.'); }
+  else { set({ owner: 'astley' }, true); s.say(GUS, 'Go on, then.', { to: LINUS }).rest(1).say(LINUS, 'I’d hoped you’d shout.').say(GUS, 'So did I.'); }
 
   // Somebody still has to hear it.
   const whom: Record<Way, Pid> = { shut: DELL, night: FERRIS, crew: HOLLIS, house: THEA, sell: DELL }, hears = whom[way as Way], he = s.name(hears);
@@ -542,7 +544,7 @@ function* kitchen(s: Scene, book: boolean): Part<Pid[]> {
     if (p === MAGS) s.say(MAGS, 'I’ve fed nineteen people for six years with a fan like that. I could run the rest of it before breakfast.').say(GUS, 'I’ll mend the fan.').say(MAGS, 'You will not. I’m used to it.');
     else if (p === KIT) {
       if (ride === 'voucher') s.say(KIT, 'You wrote it on a wall. Then you did it, every week for a year. Where do I sign?');
-      else { s.say(KIT, ride === 'promise' ? 'You said it wouldn’t happen again. It happened in March.' : 'You gave me a token once. It was nice of you. There are fourteen of us.').say(KIT, 'I’d want the ride home written down.'); ok = yield* bargain('ride', 'Write it down', 'Say you can’t promise that'); if (ok) { put(s, 'ride', 'voucher'); w.town.tell({ k: 'works', set: { ride: 'voucher' }, by: GUS }); s.thing('names', 'kitchen.table').say(KIT, 'All right. Where do I sign?'); } else s.say(KIT, 'No. Well. I’ve got three kids, Gus.'); }
+      else { s.say(KIT, ride === 'promise' ? 'You said it wouldn’t happen again. It happened in March.' : 'You gave me a token once. It was nice of you. There are fourteen of us.').say(KIT, 'I’d want the ride home written down.'); ok = yield* bargain('ride', 'Write it down', 'Say you can’t promise that'); if (ok) { put(s, 'ride', 'voucher'); w.town.tell({ k: 'works', set: { ride: 'voucher' }, by: GUS, because: roots(w, GUS, 'gus2/ride', 'give') }); s.thing('names', 'kitchen.table').say(KIT, 'All right. Where do I sign?'); } else s.say(KIT, 'No. Well. I’ve got three kids, Gus.'); }
     } else if (p === JO) {
       s.say(JO, 'I want a room where nothing has to be put away.').say(GUS, 'What for?').say(JO, 'There’s eleven of them now, and a robot, and a thing that might be a pelican.');
       ok = yield* bargain('room', '“Bay Four. Evenings.”', '“I haven’t got a room.”'); if (ok) { put(s, 'club'); s.say(JO, 'It’ll get glitter in the airplanes.').say(HOLLIS, 'It will not.'); } else s.say(JO, 'Then I’m only signing for soup.');

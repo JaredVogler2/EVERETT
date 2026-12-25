@@ -8,7 +8,7 @@ export type Col = Int32Array | Float64Array | Uint8Array | Int8Array | Uint16Arr
 type Maker = new (size: number) => Col;
 type Bag = Record<string, unknown>;
 /** Columns that came later. They are left out while they are empty, so that a town that never needed one is the same town as before. */
-const LATER = new Set(['stay', 'moved', 'cut', 'given', 'course', 'lot']);
+const LATER = new Set(['stay', 'moved', 'cut', 'given', 'course', 'lot', 'came', 'got', 'pair', 'hope', 'lost', 'tWhy', 'free', 'wall', 'fit']);
 const blank = (k: string, c: Col): boolean => LATER.has(k) && !(c as Int32Array).some(v => v !== 0);
 const columns = (t: object): string[] => Object.keys(t).filter(k => ArrayBuffer.isView((t as Bag)[k]));
 export interface PackedTable { n: number; cols: Record<string, Col> }
@@ -20,7 +20,7 @@ export class Table {
   /** `cap` is at least 1, for row 0. */
   constructor(cap: number) { this.cap = cap; }
   /** The next row. A number is never handed out twice. */
-  add(): number { if (this.n + 1 >= this.cap) this.stretch((this.n + 64) * 3 >> 1); return ++this.n; }
+  add(): number { if (this.n + 1 >= this.cap) this.stretch(this.n > 2000 ? this.n + 64 + (this.n >> 2) : (this.n + 64) * 3 >> 1); return ++this.n; }
   private stretch(cap: number): void {
     for (const k of columns(this)) {
       const old = (this as unknown as Bag)[k] as Col, wide = old.length / this.cap, now = new (old.constructor as Maker)(cap * wide);

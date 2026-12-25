@@ -24,6 +24,8 @@ import { TRADES, type ClaimTo, type Hand, type MoneyIn, type MoneyOut, type Open
 /** Cents a month for a qualified pair of hands, by day. Nights pay fifteen in the hundred more. */
 export const WAGES: Readonly<Record<Trade, number>> = { airframe: 340000, engine: 350000, electrical: 355000, inspect: 450000, machine: 345000, paint: 300000, stores: 265000 };
 export const APPRENTICE = 150000;
+/** What it comes to when everybody is paid the same. */
+const EVERYBODY = 340000;
 /** Hands each trade needs to keep 0..4 bays busy by day, and how many more to run a night. */
 export const CREWS: Readonly<Record<Trade, readonly number[]>> = { airframe: [1, 5, 9, 14, 18], engine: [4, 5, 6, 8, 9], electrical: [1, 2, 4, 6, 8], inspect: [1, 1, 2, 2, 3], machine: [1, 2, 3, 4, 5], paint: [1, 1, 2, 4, 5], stores: [1, 2, 2, 4, 4] };
 const NIGHTS: Readonly<Record<Trade, number>> = { airframe: 4, engine: 1, electrical: 1, inspect: 1, machine: 2, paint: 0, stores: 0 };
@@ -98,6 +100,12 @@ export interface State {
   thin: number; crowded: number; bayDay: number; behind: number; stop: boolean; poor: number; began: number;
   /** What an owner with money elsewhere has put in lately, less what they have had out of it. Under zero they are ahead. Fades by a twelfth a month. */
   sunk: number;
+  /** Months running that some of the pay has been kept back, and how much of it the last time, per 1000. What somebody has offered for the place, and the last day anybody voted on such a thing. */
+  held: number; back: number; offer: number; asked: number;
+  /** Until that day the bank lets it ride, whatever is on the bill, as long as the people who have it live here. */
+  lets: number;
+  /** The day somebody who bought it for the building means to have it empty. */
+  wants: number;
   n: Float64Array; mark: Float64Array; atMark: number; from: number;
   months: WorksMonth[];
   post: WorksNews[];
@@ -132,7 +140,7 @@ export class Works {
       regard: [760, 780, 740, 700, 800, 800, 1000], mail: true, tender: tender(seed, weekNo(dayOf(START))),
       wear: 340, jigBack: 0, jigWeek: 0, noJig: false,
       crew: [], hands: [...o.hands], payroll: o.payroll, load: TRADES.map(() => 500), rate: o.hands.map(n => n * SHIFT * 5), jigLoad: 400, busy: 3000, wait: 1000, short: TRADES.map(() => 0), days: 0, then: new Array<number>(15).fill(0),
-      thin: 0, crowded: 0, bayDay: 0, behind: 0, stop: false, poor: 0, began: 0, sunk: 0,
+      thin: 0, crowded: 0, bayDay: 0, behind: 0, stop: false, poor: 0, began: 0, sunk: 0, held: 0, back: 0, offer: 0, asked: 0, lets: 0, wants: 0,
       n: new Float64Array(SIZE), mark: new Float64Array(SIZE), atMark: o.cash, from: dayOf(START), months: [], post: [],
     });
   }
@@ -140,6 +148,17 @@ export class Works {
   get open(): boolean { return this.s.open; }
   get policy(): WorksPolicy { return this.s.policy; }
   get cash(): number { return this.s.cash; }
+  /** Months running that some of everybody's pay has been kept back, how much of it the last time, per 1000, and what somebody from outside has offered for the place, until it has been voted on. */
+  get held(): number { return this.s.held; }
+  get back(): number { return this.s.back; }
+  get offer(): number { return this.s.offer; }
+  /** Is the bank waiting for its money, because of whose name is on the deed? */
+  waits(day: number): boolean { return this.s.open && day < this.s.lets && !OWNERS[this.s.policy.owner].backing; }
+  /** The bank gives its word. It is a loan and not a present: every cent of it is still owed the day after. */
+  lets(t: number, until: number): Reply {
+    const s = this.s; if (!s.open) return no('It is shut. There is nobody to lend to.'); if (s.notice) return no('The notice is up already.'); if (OWNERS[s.policy.owner].backing) return no('They have money of their own.');
+    if (until <= t) return no('That is already past.'); s.lets = dayOf(until); return { ok: true };
+  }
 
   clone(): Works {
     const s = this.s, c = new Works({
@@ -252,7 +271,7 @@ export class Works {
     const heard = j.kind === 'mail' ? s.mail : j.kind === 'group' ? s.policy.owner === 'outside' : doubt(s.seed, j.id) < known;
     if (!heard || s.notice) return;
     if (place === 1 && queue > 1 && j.kind !== 'mail') j.due += 7 * DAY * Math.min(6, up(3 * (queue - 1), Math.max(1, s.policy.bays)));
-    const room = place === 1 ? s.policy.bays > 0 && queue < 3 + s.policy.bays : place === 2 ? queue < 6 : queue < 1;
+    const more = OWNERS[s.policy.owner].yes, room = place === 1 ? s.policy.bays > 0 && queue < 3 + s.policy.bays + more : place === 2 ? queue < 6 + more : queue < 1;
     // Head office will not have boat engines or anyone who pays when the crop is in. Linus will not wait for a harvest he cannot afford.
     const wanted = s.policy.owner === 'outside' ? j.kind !== 'boat' && j.kind !== 'duster' : s.policy.owner !== 'linus' || j.kind !== 'duster' || s.cash > 8 * this.burn();
     if (!room || !wanted) { s.n[AT.turned]++; return; }
@@ -315,7 +334,7 @@ export class Works {
   }
   /** The last inspector's last minute. Either it goes out or it goes back. */
   private sign(j: Job, t: number): void {
-    const s = this.s, odds = (j.kind === 'boat' ? 25 : 45) + cut(s.wear, 1, 14);
+    const s = this.s, odds = (j.kind === 'boat' ? 25 : 45) + cut(s.wear, 1, 14) + OWNERS[s.policy.owner].blame;
     if (j.tries < 3 && chance(odds, 1000, s.seed, 'sent back', j.id, j.tries)) {
       const again = Math.max(60, cut(j.whole, between(3, 11, s.seed, 'how much', j.id, j.tries), 100)), look = Math.max(45, cut(j.whole, 1, 60));
       j.tries++; j.steps = [{ trade: j.kind === 'boat' || j.kind === 'ferry' ? 'engine' : 'airframe', left: again, machine: false }, { trade: 'inspect', left: look, machine: false }];
@@ -391,7 +410,9 @@ export class Works {
     if (s.jigBack && s.jigBack <= d) { s.jigBack = 0; this.say({ t, kind: 'mended' }); }
     if (!s.jigBack && !s.noJig && jigLuck(s.seed, w) < 15 + cut(s.wear, s.wear, 2500)) {
       const days = between(4, 11, s.seed, 'jig.days', w) + cut(s.wear, 14, 1000), cost = cut(between(250000, 700000, s.seed, 'jig.cost', w), 500 + s.wear, 1000);
-      s.jigBack = d + days; this.bill('upkeep', cost, d + 30, 0); this.say({ t, kind: 'breakdown', cents: cost, why: s.wear > 550 ? 'run down' : 'wear' }); s.wear = cut(s.wear, 7, 10);
+      // Two partners can say yes on the telephone. Forty people have to find the money first, and it is a fortnight at a time.
+      let wait = 0; if (OWNERS[s.policy.owner].upfront) { const spare = s.cash - this.accrued(d) - this.burn(); wait = spare >= cost ? 0 : Math.min(8, up(cost - Math.max(0, spare), Math.max(1, cut(this.burn(), 1, 4)))) * 7; }
+      s.jigBack = d + days + wait; this.bill('upkeep', cost, d + 30, 0); this.say({ t, kind: 'breakdown', cents: cost, why: s.wear > 550 ? 'run down' : 'wear' }); s.wear = cut(s.wear, 7, 10);
     }
     s.wear = clamp(s.wear + 3 + cut(s.jigWeek, 1, 400) - cut(s.wear, [0, 22, 65][s.policy.upkeep], 1000), 0, 1000); s.jigWeek = 0;
     // Money that was promised.
@@ -425,6 +446,7 @@ export class Works {
     const s = this.s;
     s.bills.sort((a, b) => a.day - b.day || BILLS.indexOf(a.kind) - BILLS.indexOf(b.kind) || a.order - b.order);
     if (OWNERS[s.policy.owner].backing && !s.notice) { let old = 0; for (const b of s.bills) if (b.day <= d - 28) old += b.cents; this.dip(d * DAY + 480, old + this.accrued(d) - s.cash); }
+    else if (this.waits(d)) { let old = 0; for (const b of s.bills) if (b.day <= d - 56) old += b.cents; if (old) this.lean(d, old + this.accrued(d) - s.cash); }
     let spare = s.cash - this.accrued(d), i = 0;
     while (i < s.bills.length && s.bills[i].day <= d && s.bills[i].cents <= spare) { const b = s.bills[i++]; spare -= b.cents; this.payOut(b.kind, b.cents); }
     if (i) s.bills = s.bills.slice(i);
@@ -504,7 +526,7 @@ export class Works {
     if (s.policy.owner === 'cooperative') { const w = this.runway(t); held = w < 4 ? 250 : w < o.tight ? 100 : day - s.began < 182 ? 80 : 0; }
     const need = total - cut(total, held, 1000);
     if (s.cash < need) { const room = this.credit(day); if (room > 0) { const c = Math.min(room, need - s.cash); s.bank += c; this.takeIn('drawn', c); } }
-    if (o.backing) this.dip(t, need - s.cash);
+    if (o.backing) this.dip(t, need - s.cash); else this.lean(day, need - s.cash);
     const enough = Math.min(s.cash, need);
     // Short once is a bad month, if the money to put it right is already owed to them. Short twice is the end.
     const soon = sum(s.dues.filter(x => x.day <= day + 35 && !x.missed).map(x => x.cents));
@@ -513,6 +535,7 @@ export class Works {
       this.close(t, 'wages', paid);
       return { paid: [...paid].sort(byPid).map(([pid, cents]) => ({ pid, cents })), news: this.flush() };
     }
+    s.held = held ? s.held + 1 : 0; s.back = held; if (held) this.say({ t, kind: 'held', cents: total - enough, note: String(s.held) });
     const lots = due.map(x => bits(s.seed, 'lot', x[0])), out = share(enough, due.map(x => x[1]), lots);
     due.forEach(([pid, cents], i) => {
       const rest = cents - out[i];
@@ -545,6 +568,8 @@ export class Works {
     if (s.behind || s.old.length) return 0;
     return cut(cut(OWNERS[s.policy.owner].line, bank(s.seed, yearOf(day)), 1000), year.months >= 12 && year.result < 0 ? 650 : 1000, 1000) - s.bank;
   }
+  /** While the bank is waiting it puts what is short on the bill, over whatever line there was. */
+  private lean(day: number, cents: number): void { if (cents > 0 && this.waits(day)) { this.s.bank += cents; this.takeIn('drawn', cents); } }
   /** After the wages: the bank, then anyone who lent, then the owners. */
   private tidy(t: number, day: number, paid: Map<Pid, number>): void {
     const s = this.s, o = OWNERS[s.policy.owner], burn = this.burn(), w = this.runway(t);
@@ -581,16 +606,19 @@ export class Works {
     for (const k of TRADES) { const i = NO[k]; s.short[i] = s.hands[i] < this.wanted(i, false) ? Math.min(12, s.short[i] + 1) : 0; }
     if (s.notice) return;
     // Reasons to stop while everyone can still be paid.
-    if (o.quit) { s.poor = w < o.quit ? s.poor + 1 : 0; if (s.poor >= 2 || w < o.tight && this.leftOver(t) < 3 * this.burn()) return this.warn(t, 'careful'); }
+    if (o.quit && !this.waits(day)) { s.poor = w < o.quit ? s.poor + 1 : 0; if (s.poor >= 2 || w < o.tight && this.leftOver(t) < 3 * this.burn()) return this.warn(t, 'careful'); }
+    if (s.wants && day >= s.wants && s.policy.owner === 'astley') return this.warn(t, 'worth more empty');
     s.sunk -= s.sunk > 0 ? up(s.sunk, 12) : -up(-s.sunk, 12);
-    if (o.backing && monthOf(day) % 3 === 0 && day - s.began > 364) {
+    if (o.backing && monthOf(day) % 3 === 0 && day - s.began > 364 * o.plan) {
       const year = this.recent(12), sales = sum(s.months.slice(-12).map(r => r.in.balances + r.in.deposits));
       const better = s.policy.owner === 'astley' ? year.result + 12 * this.rent(day) < cut(12 * RENT, letting(s.seed, yearOf(day)), 1100) : year.result < cut(sales, 25, 1000);
-      s.poor = better ? s.poor + 1 : 0;
-      if (s.poor >= (s.policy.owner === 'astley' ? 3 : 4)) return this.warn(t, s.policy.owner === 'astley' ? 'worth more empty' : 'head office');
+      s.poor = better ? s.poor + 1 : Math.max(-8, Math.min(0, s.poor) - 1);
+      if (s.poor >= o.waits) return this.warn(t, s.policy.owner === 'astley' ? 'worth more empty' : 'head office');
     }
-    if (w < o.tight) { s.thin++; s.crowded = 0; this.giveUp(t, o.cuts, w); return; }
-    s.thin = 0;
+    // Whatever there is to be settled waits for the next meeting, however plain it is.
+    const sits = monthOf(day) % o.meets === 0; if (o.meets > 1 && sits) this.offered(t, day);
+    if (w < o.tight) { s.thin++; s.crowded = 0; if (sits) this.giveUp(t, o.cuts, w); return; }
+    s.thin = 0; if (!sits) return;
     if (s.policy.night && s.jigLoad < 260 && planes < 1000 && this.free('night', day)) { this.change(t, { night: false }, 'slack'); return; }
     if (w <= o.ease || planes < 1200) { s.crowded = 0; if (w > o.ease && s.policy.upkeep < 1 && this.free('upkeep', day)) this.change(t, { upkeep: 1 }, 'better'); return; }
     // Money in hand and planes on the grass, two months running.
@@ -602,6 +630,17 @@ export class Works {
       if (o.backing) this.takeIn('capital', FIT_OUT);
       this.bill('upkeep', FIT_OUT, day + 14, 0); this.change(t, { bays: s.policy.bays + 1 }, 'waiting'); }
   }
+  /** A good year, and somebody from outside looking for a yard. They say what they would give, and it is for everybody who works there to say. */
+  private offered(t: number, day: number): void {
+    const s = this.s; if (s.offer || this.waits(day) || day - s.began < 2 * 364 || s.asked && day - s.asked < 3 * 364 || !buyer(s.seed, day)) return; const year = this.recent(12).result; if (year < 5 * this.burn()) return;
+    s.offer = cut(year, 2, 1) + 2800000 - s.wear * 1800; this.say({ t, kind: 'offer', cents: s.offer, note: 'outside' });
+  }
+  /** They have voted. More for it than against, and it goes. */
+  vote(t: number, yes: number, against: number, by: Pid): Reply {
+    const s = this.s; if (!s.offer) return no('Nobody has made an offer.'); s.offer = 0; s.asked = dayOf(t); const goes = yes > against; this.say({ t, kind: 'voted', cents: yes, note: String(against), why: goes ? 'sold' : 'kept' }); if (!goes) return { ok: true };
+    this.sold = true; const r = this.set(t, { owner: 'outside' }, by); this.sold = false; return r;
+  }
+  private sold = false;
   /** What a person decided stands for half a year before the owners touch it. */
   private free(key: string, day: number): boolean { return (this.s.stand[key] ?? 0) <= day; }
   private giveUp(t: number, cuts: readonly Cut[], w: number): void {
@@ -673,7 +712,7 @@ export class Works {
     for (const to of ['supplier', 'landlord', 'bank', 'deposit'] as const) if (lost[to]) this.say({ t, kind: 'claim', cents: lost[to], note: to });
     if (left) this.payOut('owners', left);
     const last = s.policy.owner;
-    s.owing.clear(); s.shares.clear(); s.lent = []; s.bills = []; s.bank = 0; s.rides = []; s.behind = 0; s.stop = false; s.mail = false;
+    s.owing.clear(); s.shares.clear(); s.lent = []; s.bills = []; s.bank = 0; s.rides = []; s.behind = 0; s.held = 0; s.back = 0; s.offer = 0; s.stop = false; s.mail = false;
     s.open = false; s.shut = t; s.why = why; s.notice = 0; s.crew = []; s.payroll = 0; s.hands = [0, 0, 0, 0, 0, 0, 0];
     s.policy = Object.freeze({ bays: 0, night: false, training: 0, ride: 'none', push: s.policy.push, upkeep: 0, owner: 'nobody' });
     this.say({ t, kind: 'closed', cents: left, why, to: last });
@@ -682,7 +721,7 @@ export class Works {
   // ---- what a person can do ----
 
   /** Changes how the works is run, from the last day it was worked. Refused when there is no money for it, or when somebody who has to agree does not. */
-  set(t: number, change: Partial<WorksPolicy>, by: number): Reply {
+  set(t: number, change: Partial<WorksPolicy>, by: number, asked = false): Reply {
     const s = this.s, p = { ...s.policy, ...change }, day = dayOf(t);
     for (const k of Object.keys(p) as (keyof WorksPolicy)[]) if (p[k] === undefined) { if (k === 'first') delete p.first; else Object.assign(p, { [k]: s.policy[k] }); }
     if (!Number.isInteger(p.bays) || p.bays < 0 || p.bays > 4) return no('There are four bays.');
@@ -694,13 +733,16 @@ export class Works {
     const taking = change.owner !== undefined && (change.owner !== s.policy.owner || s.notice > 0);
     if (taking && p.owner === 'nobody') { if (s.notice) return no('Notice has been given already.'); this.warn(t, 'decided', by); return { ok: true }; }
     if (s.notice && !taking) return no('It is closing. Somebody would have to take it on.');
-    if (taking) { const why = this.unwilling(day, p.owner); if (why) return no(why); }
+    // Somebody who has come and asked for it does not say no to his own offer. He has a year in mind for the building, too.
+    const his = taking && asked && p.owner === 'astley';
+    if (taking && !his) { const why = this.unwilling(day, p.owner); if (why) return no(why); }
     // Head office comes with a plan. Every bay lit, all night, for as long as it pays.
     if (taking && p.owner === 'outside') { p.bays = change.bays ?? 4; p.night = change.night ?? true; p.ride = change.ride ?? 'none'; }
     const o = OWNERS[p.owner], fit = Math.max(0, p.bays - s.policy.bays) * FIT_OUT, theirs = taking && o.backing > 0;
     if (p.training > o.most.training) { if (taking) p.training = o.most.training; else return no(p.owner === 'outside' ? 'Head office will pay for one learner.' : 'There is nobody free to teach that many.'); }
     if (fit && !theirs && s.cash - this.accrued(day) < fit) return no(`There is no money to fit out another bay. It takes ${dollars(FIT_OUT)}.`);
     if (taking) this.handOver(t, day, p.owner, by);
+    if (his) s.wants = day + 5 * 364 + between(0, 2 * 364, s.seed, 'wants', day);
     if (fit) { if (theirs) this.takeIn('capital', fit); this.bill('upkeep', fit, day + 14, 0); }
     const said: Partial<WorksPolicy> = {};
     for (const k of Object.keys(change) as (keyof WorksPolicy)[]) if (k !== 'owner' && change[k] !== undefined) Object.assign(said, { [k]: p[k] });
@@ -711,12 +753,12 @@ export class Works {
   }
   /** Why the other side of the table says no. Empty when they say yes. */
   private unwilling(day: number, to: Owner): string {
-    const s = this.s, year = this.recent(12), has = s.policy.owner;
+    const s = this.s, year = this.recent(12), has = s.policy.owner; if (this.sold) return '';
     // First whoever has it now. Nobody sells a thing that is paying, and nobody argues once notice is given.
     if (!s.notice && to !== has) {
       if (has === 'cooperative' && this.runway(day * DAY) >= OWNERS.cooperative.tight) return 'They put it to a show of hands, and kept it.';
-      if (has === 'astley' && !s.poor) return 'Astley is not selling. Not while it pays.';
-      if (has === 'outside' && !s.poor) return 'Head office does not sell what is paying.';
+      if (has === 'astley' && s.poor <= 0) return 'Astley is not selling. Not while it pays.';
+      if (has === 'outside' && s.poor <= 0) return 'Head office does not sell what is paying.';
     }
     if (to === 'cooperative') {
       const heads = s.crew.length || sum(s.hands);
@@ -742,7 +784,7 @@ export class Works {
     }
     // What the old owners are paid never touches the works' money. `cents` is for the town to hand over.
     this.say({ t, kind: 'sold', pid: by, note: to, cents: rich ? Math.max(0, cut(this.recent(12).result, 2, 1)) + 2800000 - s.wear * 1800 : 0 });
-    s.notice = 0; s.poor = 0; s.sunk = 0; s.began = day;
+    s.notice = 0; s.poor = 0; s.sunk = 0; s.held = 0; s.back = 0; s.offer = 0; s.wants = 0; s.began = day;
   }
   /** Opening a shut works. It needs a building, a machine, money, and old wages settled. */
   private reopen(t: number, p: WorksPolicy, change: Partial<WorksPolicy>, by: Pid): Reply {
@@ -760,7 +802,7 @@ export class Works {
     // The empty months are written up first. Nobody worked them.
     for (let d = s.day + 1; d < day; d++) { if (d === nextMonth(s.from)) this.turn(d); if (weekday(d) === 0) this.monday(d); s.day = d; }
     if (rich) { this.takeIn('capital', need + wages); this.oldWages(t); }
-    Object.assign(s, { open: true, notice: 0, why: '', paidTo: day, settled: day, began: day, bank: 0, noJig: false, wear: s.noJig ? 0 : cut(s.wear, 3, 4), jigBack: 0, thin: 0, crowded: 0, poor: 0, sunk: 0, behind: 0, busy: 0, wait: 0, stop: s.old.some(c => c.to === 'supplier'), tender: tender(s.seed, weekNo(day)) });
+    Object.assign(s, { open: true, notice: 0, why: '', paidTo: day, settled: day, began: day, bank: 0, noJig: false, wear: s.noJig ? 0 : cut(s.wear, 3, 4), jigBack: 0, thin: 0, crowded: 0, poor: 0, sunk: 0, held: 0, back: 0, offer: 0, asked: 0, wants: 0, behind: 0, busy: 0, wait: 0, stop: s.old.some(c => c.to === 'supplier'), tender: tender(s.seed, weekNo(day)) });
     s.policy = Object.freeze({ bays, night: change.night ?? false, training: Math.min(change.training ?? 0, OWNERS[owner].most.training), ride: change.ride ?? 'promise', push: p.push, upkeep: change.upkeep ?? 1, owner });
     s.hands = TRADES.map(k => CREWS[k][bays]); s.payroll = sum(TRADES.map(k => CREWS[k][bays] * WAGES[k])); s.rate = s.hands.map(n => n * SHIFT * 5);
     this.bill('upkeep', cost, day, 0); this.settle(day);
@@ -770,7 +812,7 @@ export class Works {
   /** Once it has stood empty a while, somebody finds a use for the building. */
   private site(day: number): boolean {
     const s = this.s, from = dayOf(s.shut);
-    let until = s.why === 'worth more empty' ? from + 1460 : 0;
+    let until = s.why === 'worth more empty' ? from + (s.wants ? 5110 : 1460) : 0;
     for (let q = Math.floor(from / 91) + 2; q * 91 <= day; q++) if (q * 91 >= until && chance(cut(letting(s.seed, yearOf(q * 91)), 45, 1000), 1000, s.seed, 'let', q)) until = q * 91 + between(1000, 3000, s.seed, 'let.days', q);
     return day < until;
   }
@@ -817,7 +859,7 @@ export class Works {
     // Keepers let go only when a bay has gone and the money with it. A cooperative waits until there is nothing left to share.
     const letsGo = !o.keeps || w < (s.policy.owner === 'cooperative' ? 3 : o.tight), hires = w >= Math.min(6, o.tight) || o.backing > 0;
     TRADES.forEach((trade, k) => {
-      const wage = WAGES[trade] + cut(WAGES[trade], 15 * Math.floor(s.short[k] / 2), 1000);
+      const level = WAGES[trade] - cut(WAGES[trade] - EVERYBODY, o.level, 1000), wage = level + cut(level, 15 * Math.floor(s.short[k] / 2), 1000);
       for (const night of [false, true]) {
         const gap = this.wanted(k, night) - have[k][night ? 1 : 0], shift = night ? 'night' : 'day', pay = night ? cut(wage, 115, 100) : wage;
         // Nobody is let go in a trade that would leave the works unable to do the job at all.
@@ -947,7 +989,7 @@ export class Works {
     const q = structuredClone(p) as Omit<State, 'owing' | 'shares' | 'word' | 'n' | 'mark'> & { v?: number; owing: [Pid, number][]; shares: [Pid, number][]; word: [Pid, number][]; n: number[]; mark: number[] };
     if (q.v !== 1 || !Array.isArray(q.jobs) || q.n?.length !== SIZE) throw new Error('This is not a works that can be opened here.');
     const { v, ...s } = q; void v;
-    return new Works({ ...s, policy: Object.freeze(s.policy), owing: new Map(q.owing), shares: new Map(q.shares), word: new Map(q.word), n: Float64Array.from(q.n), mark: Float64Array.from(q.mark) });
+    return new Works({ ...s, held: s.held ?? 0, back: s.back ?? 0, offer: s.offer ?? 0, asked: s.asked ?? 0, lets: s.lets ?? 0, wants: s.wants ?? 0, policy: Object.freeze(s.policy), owing: new Map(q.owing), shares: new Map(q.shares), word: new Map(q.word), n: Float64Array.from(q.n), mark: Float64Array.from(q.mark) });
   }
 
   private takeIn(head: MoneyIn, cents: number): void { this.s.cash += cents; this.s.n[AT[head]] += cents; }

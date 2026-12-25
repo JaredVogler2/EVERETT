@@ -119,10 +119,10 @@ export const BOOK: Record<OrderKind, Trades> = {
     minute: 104, unit: 120000, kit: [5, 12], deposit: 0, terms: 30, weeks: [5, 6], fine: 10, missing: [250, 80], sworn: 1000,
   },
   group: {
-    no: 6, place: 1, rate: 80000, season: null, customers: ['head office'], craft: ['company plane'],
+    no: 6, place: 1, rate: 105000, season: null, customers: ['head office'], craft: ['company plane'],
     parts: ['a strut fitting', 'a propeller hub', 'a gyro'],
     lines: [['stores', 1500, 3500, 1000], ['airframe', 12000, 24000, 1000], ['airframe', 2400, 5000, 700, 'jig'], ['machine', 3000, 7000, 500], ['airframe', 9000, 18000, 1000, 'part'], ['engine', 6000, 12000, 700], ['electrical', 6000, 14000, 1000], ['paint', 5000, 9000, 600], ['inspect', 2000, 3400, 1000]],
-    minute: 102, unit: 110000, kit: [6, 15], deposit: 0, terms: 14, weeks: [9, 12], fine: 6, missing: [260, 80], sworn: 0,
+    minute: 106, unit: 110000, kit: [6, 15], deposit: 0, terms: 14, weeks: [9, 12], fine: 6, missing: [260, 80], sworn: 0,
   },
 };
 /** The twice-yearly strip-down of a mail plane. The rest of its visits are the short list above. */

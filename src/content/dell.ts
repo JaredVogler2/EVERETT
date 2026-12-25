@@ -12,7 +12,7 @@ import { island } from './afternoons/lowwater.ts';
 import { linger, lived, SUNDAY } from './gus.ts';
 import { inclined, used } from './habits.ts';
 import { somebody } from './runner.ts';
-import { learn, told, who } from './tell.ts';
+import { learn, roots, told, who } from './tell.ts';
 
 const LORETTA = who('loretta'), FINCH = who('finch'), JUNE = who('june'), BIX = who('bix'), OSRIC = who('osric'), CASS = who('cass'), THEA = who('thea'), HOB = who('hob'), KIT = who('kit');
 export const LETTER = at(9, 159), LOWTIDE = at(15, 202);
@@ -246,10 +246,10 @@ export const dell2: Script = function* (s) {
   ], { self: 'share', knew: [...did].map(x => 'd2.' + x), touches: ['bay4', 'works', 'band'] });
     deal = r.a; if (deal !== 'count') break; counted = true; used(s, 'tally', true, 5); s.say(LINUS, 'What are you counting?', { to: DELL }).say(DELL, 'I don’t know yet.');
   }
-  put(s, 'deal', deal);
-  if (deal === 'share') { s.say(LINUS, 'Who’ll see it’s swept?').say(DELL, 'Me.').say(LINUS, forgiven ? 'Then I’ll hold the letter till it’s swept.' : 'I’ll put that in the minutes.').see('He writes it down. DAYS. NIGHTS. He draws a line between them with the edge of an envelope.'); w.town.tell({ k: 'works', set: { bays: 4 }, by: LINUS }); s.set('hangarInside', { four: 'band' }); }
+  put(s, 'deal', deal); const because = roots(w, DELL, 'dell2/deal', deal);
+  if (deal === 'share') { s.say(LINUS, 'Who’ll see it’s swept?').say(DELL, 'Me.').say(LINUS, forgiven ? 'Then I’ll hold the letter till it’s swept.' : 'I’ll put that in the minutes.').see('He writes it down. DAYS. NIGHTS. He draws a line between them with the edge of an envelope.'); w.town.tell({ k: 'works', set: { bays: 4 }, by: LINUS, because }); s.set('hangarInside', { four: 'band' }); }
   else if (deal === 'hold') { s.say(DELL, key ? 'I’ve got the key, Linus.' : 'You’ll have to carry us out.').rest(1.2).say(LINUS, forgiven ? 'So you have. I’ll tell them I couldn’t find it.' : 'Yes. I was afraid that was what she gave it to you for.'); if (way === 'crew') { s.say(LINUS, 'Kit’ll be the one who has to turn them down. I’d tell him yourself.'); w.town.tell({ k: 'feel', who: KIT, about: DELL, trust: -14, strain: 16 }); } }
-  else { if (key) { s.thing('key', `p:${LINUS}`).hear('token', undefined, { gain: .5 }); hand(w, 'key', LINUS, 'Dell gave it back.'); } s.see(key ? 'The tape’s still on it. He holds it so that the name shows.' : 'He nods for a bit longer than he needs to.').say(LINUS, 'It’ll go on the nail. In case.'); w.town.tell({ k: 'works', set: { bays: way === 'crew' ? 4 : 3 }, by: LINUS }); }
+  else { if (key) { s.thing('key', `p:${LINUS}`).hear('token', undefined, { gain: .5 }); hand(w, 'key', LINUS, 'Dell gave it back.'); } s.see(key ? 'The tape’s still on it. He holds it so that the name shows.' : 'He nods for a bit longer than he needs to.').say(LINUS, 'It’ll go on the nail. In case.'); w.town.tell({ k: 'works', set: { bays: way === 'crew' ? 4 : 3 }, by: LINUS, because }); }
   s.world.story.flags['g.four'] = deal === 'share' ? 'band' : deal === 'hold' ? 'club' : way === 'crew' ? 'busy' : 'flats';
   s.out(LINUS).me({ mark: 'bay4.work0', look: 'bay4.drum' });
   yield* linger(s, 'Six summers go by', [

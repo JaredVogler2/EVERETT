@@ -344,7 +344,7 @@ export const ruth: Script = function* (s) {
     flag(s, 'evening.ruthWhy', a);
     if (a === 'say') s.say(RUTH, 'Three minutes. There’s somebody coming.').say(TEO, 'There’s always somebody coming.').does(TEO, 'fold').see('He wraps the other half of the sandwich back up, corner by corner.');
     else s.does(TEO, 'fold').see('He wraps the other half of the sandwich back up, corner by corner. He doesn’t ask.');
-    owe(s.world, { k: 'feel', who: TEO, about: RUTH, strain: a === 'say' ? 10 : 22, trust: a === 'say' ? -4 : -12 });
+    owe(s.world, { k: 'feel', who: TEO, about: RUTH, strain: a === 'say' ? 10 : 22, trust: a === 'say' ? -4 : -12, because: ['ruth/gate'] });
     if (now.ari) {
       s.until(at(n.ariAt)).put(ARI, 'square.c2', { act: 'breathless' }).go(ARI, 'bus.step', { gait: 'run' });
       s.hear('stepRun', 'Boot, sock, boot, sock, across the square.', { at: 'square.c2', beats: [0, 40, 74, 114, 148], gain: .8 });

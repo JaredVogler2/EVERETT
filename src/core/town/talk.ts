@@ -67,9 +67,9 @@ export function fade(s: State, p: number): void {
 }
 
 // ---- promises
-export function promise(s: State, from: number, to: number, what: string, due: number, cents = 0): number {
+export function promise(s: State, from: number, to: number, what: string, due: number, cents = 0, why: number[] = []): number {
   const V = s.vows, v = V.add(); V.from[v] = from; V.to[v] = to; V.what[v] = s.words.id(what); V.made[v] = s.now; V.due[v] = due; V.cents[v] = cents;
-  V.event[v] = s.tell(KIND.promised, [from, to], { spot: s.spotOf(from), n: v, say: what }); s.diary.add(due, TALK, WAKE.vow, v, 0, 0, v); return v;
+  V.event[v] = s.tell(KIND.promised, [from, to], { spot: s.spotOf(from), n: v, say: what, why }); s.diary.add(due, TALK, WAKE.vow, v, 0, 0, v); return v;
 }
 export function settle(s: State, v: number, kept: boolean, why: number[] = []): number {
   const V = s.vows, P = s.people, a = V.from[v], b = V.to[v], warm = s.temperOf(b, 0) - 4;

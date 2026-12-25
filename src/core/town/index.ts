@@ -9,24 +9,31 @@
 // wake-ups moves it on, always in the same order. Nothing is drawn from a
 // running generator, so looking is free and never changes what happens.
 import type { Pid } from '../cast.ts';
-import { DAY } from '../clock.ts';
+import { DAY, START } from '../clock.ts';
 import type { SpotId } from '../places.ts';
 import { Works } from '../works/index.ts';
-import { SPOT_IDS, WAKE, WAKES } from './codes.ts';
+import { AT, SPOT_IDS, WAKE, WAKES } from './codes.ts';
 import { tell } from './commands.ts';
 import { faces, late, missed, november, schooling, timetable } from './cross.ts';
 import { Looker, T_FROM, T_MISSED, T_NEED, T_THERE, T_TO, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
 import { create } from './gen.ts';
+import { crowd, fabric, placeNo, row, view } from './fabric.ts';
 import { alone, arrives, birth, die, fallIll, getWell, leaves, looks, ON_THEIR_OWN, review, split, together } from './life.ts';
 import { evict, rentDue, repay } from './money.ts';
+import { due } from './orders.ts';
 import { readRow, R_PREV } from './plan.ts';
 import { State } from './state.ts';
 import type { Packed } from './state.ts';
+import { playground } from './play.ts';
+import { counter } from './shops.ts';
 import { lapsed, rumour } from './talk.ts';
+import { because, decisions, history, led, reel, stood, whose } from './trace.ts';
 import { CALLS, RUNS, STOP_FROM } from './travel.ts';
-import type { Application, Belief, Census, Fact, HomeView, PersonView, Plate, Promised, Sailing, Stretch, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './types.ts';
+import type { Application, Because, Belief, Census, Chosen, Fabric, Fact, Frame, History, HomeView, Led, PersonView, PlaceView, Plate, Promised, Sailing, Stood, Stretch, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './types.ts';
 import * as see from './views.ts';
+import { ballot } from './hands.ts';
 import { words } from './ties.ts';
+import { calls } from './walls.ts';
 import { applies, begin, books, choose, courses, enrol, qualify, recruit, reopen } from './work.ts';
 import { newMonth, pay, sample, week } from './year.ts';
 
@@ -81,6 +88,11 @@ function wake(s: State, i: number): void {
     case WAKE.part: split(s, who, arg); break;
     case WAKE.arrive: arrives(s, who); break;
     case WAKE.rumour: rumour(s, who, arg); break;
+    case WAKE.plan: due(s, who); break;
+    case WAKE.walls: calls(s, who, arg, rev); break;
+    case WAKE.shop: counter(s, who, arg, rev); break;
+    case WAKE.play: playground(s, who, arg, rev); break;
+    case WAKE.vote: ballot(s); break;
     case WAKE.vow: if (s.vows.cents[who]) repay(s, who); else lapsed(s, who); break;
   }
 }
@@ -122,6 +134,21 @@ export class Town implements TownApi {
   promise(id: number): Promised | undefined { return see.promised(this.s, id); }
   applications(q?: { who?: Pid; since?: number; limit?: number }): Application[] { return see.applications(this.s, q); }
   homes(q: { vacant?: boolean } = {}): HomeView[] { const B = this.s.homes, out: HomeView[] = []; for (let h = 1; h <= B.n; h++) if (q.vacant === undefined || q.vacant === !B.house[h]) out.push(see.home(this.s, h)!); return out; }
+  /** The town as a place, at any minute up to now. See fabric.ts. */
+  fabric(t = this.s.now): Fabric { return fabric(this.s, this.look, this.then(t)); }
+  place(id: string, t = this.s.now): PlaceView | undefined { const n = placeNo(this.s, id); return n ? view(this.s, n, crowd(this.s, this.look, this.then(t), true, n)) : undefined; }
+  street(spot: SpotId, t = this.s.now, most = 64): PlaceView[] { return row(this.s, this.look, AT[spot], this.then(t), most); }
+  /** One person, at any minute up to now. `lot` is what somebody goes by in every history of this town, whatever their number is there, and `whose` finds them by it. */
+  stood(who: Pid, t = this.s.now): Stood | undefined { return stood(this.s, who, this.then(t)); }
+  lot(who: Pid): number { return who > 0 && who <= this.s.people.n ? this.s.lot(who) : 0; }
+  whose(lot: number): Pid | 0 { return whose(this.s, lot); }
+  /** Why, and what came of it. See trace.ts. */
+  because(what: number | string, o: { to?: string; most?: number; t?: number } = {}): Because { const e = typeof what === 'number' ? what : this.place(what, o.t)?.event; return because(this.s, e ?? -1, o); }
+  led(from: number | string, most?: number): Led | undefined { return led(this.s, typeof from === 'number' ? from : decisions(this.s).filter(c => c.key === from).at(-1)?.event ?? 0, most); }
+  history(id: string, o?: { since?: number; until?: number; most?: number }): History | undefined { const n = placeNo(this.s, id); return n ? history(this.s, n, o) : undefined; }
+  reel(id: string, o?: { from?: number; to?: number; step?: number; most?: number; pages?: number }): Frame[] { const n = placeNo(this.s, id); return n ? reel(this.s, this.look, n, o) : []; }
+  chosen(): Chosen[] { return decisions(this.s); }
+  private then(t: number): number { return Math.max(START, Math.min(this.s.now, Math.floor(t))); }
   /** Somebody's whole day, as far as it is known now. */
   day(id: Pid, t: number): Stretch[] { return this.s.people.row[id] ? this.look.timeline(id, Math.floor(t / DAY)) : []; }
   /** Every journey made on a day, and how it went. */

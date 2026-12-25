@@ -13,7 +13,7 @@ const KIN = TIE.sibling;
 /** How hard it would be to lose sight of them. Nobody forgets somebody they are not speaking to. */
 const worth = (s: State, i: number): number => { const P = s.people, k = P.tKind[i]; return (k <= KIN ? 1000 : k === TIE.housemate ? 40 : 0) + P.tWarm[i] + (P.tTrust[i] >> 1) + (P.tStrain[i] >> (k === TIE.rival ? 0 : 2)); };
 /** p gets to know q, or knows them better. The nearer name wins. Returns the slot, or -1 when there is no room for them. */
-export function tie(s: State, p: number, q: number, kind: number, trust: number, warm: number, strain = 0, met = s.now): number {
+export function tie(s: State, p: number, q: number, kind: number, trust: number, warm: number, strain = 0, met = s.now, why = 0): number {
   if (p === q || !p || !q) return -1;
   const P = s.people; let i = slot(s, p, q);
   if (i >= 0) {
@@ -25,11 +25,11 @@ export function tie(s: State, p: number, q: number, kind: number, trust: number,
     let low = 1e9; for (let k = p * TIES_EACH, z = k + TIES_EACH; k < z; k++) { const w = worth(s, k); if (w < low) { low = w; i = k; } }
     if (low >= (kind <= KIN ? 1000 : kind === TIE.housemate ? 40 : 0) + warm + (trust >> 1)) return -1;
   }
-  P.tTo[i] = q; P.tKind[i] = kind; P.tTrust[i] = trust; P.tWarm[i] = warm; P.tStrain[i] = strain; P.tMet[i] = met; return i;
+  P.tTo[i] = q; P.tKind[i] = kind; P.tTrust[i] = trust; P.tWarm[i] = warm; P.tStrain[i] = strain; P.tMet[i] = met; P.tWhy[i] = why || s.since[0] || 0; return i;
 }
-export function both(s: State, p: number, q: number, kind: number, trust: number, warm: number, met = s.now): void {
+export function both(s: State, p: number, q: number, kind: number, trust: number, warm: number, met = s.now, why = 0): void {
   const other = kind === TIE.parent ? TIE.child : kind === TIE.child ? TIE.parent : kind;
-  tie(s, p, q, kind, trust, warm, 0, met); tie(s, q, p, other, clamp(trust + roll(17, s.seed, BOTH, s.lot(p), s.lot(q)) - 8, 0, 100), clamp(warm + roll(17, s.seed, BOTH, s.lot(p), s.lot(q), 1) - 8, 0, 100), 0, met);
+  tie(s, p, q, kind, trust, warm, 0, met, why); tie(s, q, p, other, clamp(trust + roll(17, s.seed, BOTH, s.lot(p), s.lot(q)) - 8, 0, 100), clamp(warm + roll(17, s.seed, BOTH, s.lot(p), s.lot(q), 1) - 8, 0, 100), 0, met, why);
 }
 const BOTH = word('both sides');
 /** p's opinion of q moves. Strangers become acquaintances if it moves enough to notice. */
@@ -38,7 +38,9 @@ export function feel(s: State, p: number, q: number, trust: number, warm: number
   let i = slot(s, p, q); if (i < 0) { if (Math.abs(trust) + Math.abs(warm) + strain < 8) return; i = tie(s, p, q, TIE.acquaintance, 40, 25); if (i < 0) return; }
   const P = s.people; P.tTrust[i] = clamp(P.tTrust[i] + trust, 0, 100); P.tWarm[i] = clamp(P.tWarm[i] + warm, 0, 100); P.tStrain[i] = clamp(P.tStrain[i] + strain, 0, 100); if (met) P.tMet[i] = Math.max(P.tMet[i], s.now);
 }
-export function forget(s: State, i: number): void { const P = s.people; P.tTo[i] = 0; P.tKind[i] = 0; P.tTrust[i] = 0; P.tWarm[i] = 0; P.tStrain[i] = 0; P.tMet[i] = 0; }
+export function forget(s: State, i: number): void { const P = s.people; P.tTo[i] = 0; P.tKind[i] = 0; P.tTrust[i] = 0; P.tWarm[i] = 0; P.tStrain[i] = 0; P.tMet[i] = 0; P.tWhy[i] = 0; }
+/** What first put p and q in the same place, if either of them still has it. */
+export function begun(s: State, p: number, q: number): number { const i = slot(s, p, q), k = slot(s, q, p); return i >= 0 && s.people.tWhy[i] || k >= 0 && s.people.tWhy[k] || 0; }
 /** Every kind of kin, worked out from who their parents are. */
 export function kinTies(s: State, p: number): void {
   const P = s.people, m = P.mother[p], f = P.father[p];
@@ -84,12 +86,13 @@ export function season(s: State, p: number): void {
   }
   // Somebody new: the bench, or the next door along. The boat and the school gate are in cross.ts.
   const free = slot(s, p, 0) >= 0; if (!free && roll(4, s.seed, NEAR, s.lot(p), y)) return;
-  for (let k = 0; k < 2; k++) { const q = someone(s, p, y * 4 + k); if (!q || slot(s, p, q) >= 0 && s.people.tKind[slot(s, p, q)] < TIE.acquaintance) continue; meet(s, p, q, y); }
+  for (let k = 0; k < 2; k++) { const q = someone(s, p, y * 4 + k); if (!q || slot(s, p, q) >= 0 && s.people.tKind[slot(s, p, q)] < TIE.acquaintance) continue; meet(s, p, q, y, through); }
 }
 /** Two people who keep turning up in the same place begin to nod, and then to talk. */
-export function meet(s: State, p: number, q: number, key: number): void {
+export function meet(s: State, p: number, q: number, key: number, why = 0): void {
   const P = s.people, same = P.post[p] && P.post[q] && s.posts.firm[P.post[p]] === s.posts.firm[P.post[q]], next = s.spotOf(p) === s.spotOf(q), kind = same ? TIE.colleague : next ? TIE.neighbour : TIE.acquaintance;
-  const warm = 24 + roll(24, s.seed, WHO, s.lot(p), s.lot(q), key) + (s.temperOf(p, 2) + s.temperOf(q, 2) >> 1); both(s, p, q, kind, 38 + roll(20, s.seed, WHO, s.lot(q), s.lot(p), key), warm);
+  const warm = 24 + roll(24, s.seed, WHO, s.lot(p), s.lot(q), key) + (s.temperOf(p, 2) + s.temperOf(q, 2) >> 1); // Whichever of the two came to work there, or to live there, last.
+  const later = (a: number, b: number): number => Math.max(a, b); both(s, p, q, kind, 38 + roll(20, s.seed, WHO, s.lot(q), s.lot(p), key), warm, s.now, why || (same ? later(P.got[p], P.got[q]) : next ? later(s.houses.why[P.house[p]] || P.came[p], s.houses.why[P.house[q]] || P.came[q]) : later(P.came[p], P.came[q])));
 }
 /** Whoever stands about in the same place that day, one in four of them gets talking to whoever they are next to. `where` tells one place from another. */
 export function among(s: State, l: readonly number[], d: number, where: number): void {
@@ -100,13 +103,16 @@ export function among(s: State, l: readonly number[], d: number, where: number):
   }
 }
 const ABOUT = word('got talking');
+/** What began the tie that brought them together, when it was through a friend. */
+let through = 0;
 /** Somebody they would really come across: at work, next door, or through a friend. */
 function someone(s: State, p: number, key: number): number {
+  through = 0;
   const P = s.people, J = s.posts, r = roll(100, s.seed, NEAR, s.lot(p), key);
   if (r < 42 && P.post[p]) { const f = J.firm[P.post[p]]; for (let k = 0; k < 6; k++) { const j = 1 + still(J.n, s.seed, WHO, s.lot(p), key, k + 10), q = J.who[j]; if (q && q !== p && J.firm[j] === f && s.here(q)) return q; } }
   if (r < 74) { const h = P.house[p]; if (h) { const H = s.houses, spot = s.homes.spot[H.home[h]]; for (let k = 0; k < 8; k++) { const o = 1 + still(s.homes.n, s.seed, WHO, s.lot(p), key, k + 20), g = s.homes.house[o]; if (g && g !== h && s.homes.spot[o] === spot) { const m = s.members(g), q = m[roll(m.length, s.seed, WHO, s.lot(p), key, 40)]; if (q && Math.abs(P.born[q] - P.born[p]) < 25 * YEAR) return q; } } } }
   // A friend of a friend.
-  const a = p * TIES_EACH, f1 = P.tTo[a + roll(TIES_EACH, s.seed, WHO, s.lot(p), key, 50)]; if (!f1 || !s.here(f1)) return 0;
+  const a = p * TIES_EACH, k1 = a + roll(TIES_EACH, s.seed, WHO, s.lot(p), key, 50), f1 = P.tTo[k1]; if (!f1 || !s.here(f1)) return 0; through = P.tWhy[k1];
   const q = P.tTo[f1 * TIES_EACH + roll(TIES_EACH, s.seed, WHO, s.lot(p), key, 51)]; return q && q !== p && s.here(q) && Math.abs(P.born[q] - P.born[p]) < 25 * YEAR ? q : 0;
 }
 /** Some day in the coming year it comes to words between them, or they make it up. */
@@ -119,7 +125,7 @@ export function words(s: State, p: number, arg: number): void {
 /** The worst thing p remembers that has q in it. */
 function grudge(s: State, p: number, q: number): number { const P = s.people; let e = 0, low = -9; for (let i = p * MEMORIES_EACH, z = i + MEMORIES_EACH; i < z; i++) if (P.mEvent[i] && P.mWith[i] === q && P.mTone[i] < low) { low = P.mTone[i]; e = P.mEvent[i]; } return e; }
 export function fallOut(s: State, p: number, q: number, why: number[] = []): number {
-  const P = s.people, e = s.tell(KIND.fellout, [p, q], { spot: s.spotOf(p), why: [...why, grudge(s, p, q), grudge(s, q, p)] });
+  const P = s.people, e = s.tell(KIND.fellout, [p, q], { spot: s.spotOf(p), why: [...why, grudge(s, p, q), grudge(s, q, p), begun(s, p, q)] });
   for (const [a, b] of [[p, q], [q, p]]) { const i = slot(s, a, b); if (i >= 0) { if (P.tKind[i] > TIE.sibling) P.tKind[i] = TIE.rival; P.tTrust[i] = Math.max(0, P.tTrust[i] - 25); P.tWarm[i] = Math.max(0, P.tWarm[i] - 30); P.tStrain[i] = Math.max(60, P.tStrain[i]); } remember(s, a, e, -45, b); }
   return e;
 }

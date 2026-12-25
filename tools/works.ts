@@ -54,6 +54,9 @@ function said(n: WorksNews): [text: string, matters: boolean] | null {
     case 'breakdown': return [`The jig is down. ${c} to put right${n.why === 'run down' ? ', and nobody can say they were not told' : ''}.`, false];
     case 'mended': return ['The jig is back.', false];
     case 'shortpay': return [`Payday was ${c} short.`, true];
+    case 'held': return [`${c} of everybody’s pay was kept back${n.note === '1' ? '' : `, ${n.note} months running`}.`, n.note === '1'];
+    case 'offer': return [`Somebody from outside would give ${c} for it.`, true];
+    case 'voted': return [`They voted: ${n.cents} to sell it, ${n.note} to keep it.`, true];
     case 'paid': return n.note === 'owners' ? [`${c} to ${OWNERS[n.to ?? 'partners']}.`, false] : [`${c} to hand no. ${n.pid} (${n.note}).`, false];
     case 'loan': return [`Somebody lent it ${c}.`, true];
     case 'hiring': return [`Wanted: ${n.note}.`, false];
