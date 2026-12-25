@@ -1,6 +1,6 @@
 // Shared shader vocabulary. Colour is linear until grade() at the very end.
 export const COMMON = /* glsl */`
-uniform float uTime, uCloud, uLamps, uHaze, uExposure, uNight, uDisc, uRain, uFade, uStill;
+uniform float uTime, uCloud, uLamps, uHaze, uExposure, uNight, uDisc, uRain, uFade, uStill, uMemory;
 uniform vec3 uSun, uSunColor, uZenith, uHigh, uSunside, uFarside, uShade, uBounce, uCloudLit, uCloudShade, uSea, uWind;
 uniform vec4 uTintWash;
 #define TAU 6.28318530718
@@ -40,12 +40,16 @@ vec3 hazeOver(vec3 c,vec3 world,vec3 eye){
   vec3 tint=airColor(normalize(vec3(d.x,max(d.y,.015)*.6+.012,d.z)));
   return mix(c,tint,amount*.96);
 }
+// How much of this one thing you'd know anywhere.
+float known=0.;
 // A soft shoulder, a slightly cool toe, a little richness in the middle.
 vec3 grade(vec3 c,vec2 px){
   c=mix(c,uTintWash.rgb,uTintWash.a);
   vec3 x=max(c*uExposure*1.28,0.);
   c=(x*(2.62*x+.055))/(x*(2.50*x+.62)+.135);
   float l=dot(c,vec3(.2126,.7152,.0722));
+  // What you only remember has lost most of its color. The bell cord hasn't.
+  if(uMemory>0.){ vec3 pale=mix(vec3(l)*vec3(1.03,1.,.94),c,.17)*.82+.045; c=mix(c,mix(pale,c,known),uMemory); }
   c=max(mix(vec3(l),c,1.10),0.);
   c=pow(min(c,1.),vec3(1./2.2));
   c=c*.965+vec3(.020,.018,.036)*(1.-smoothstep(0.,.5,l));

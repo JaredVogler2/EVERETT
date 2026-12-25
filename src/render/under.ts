@@ -33,6 +33,7 @@ export const SIGNS: Record<string, Hung> = Object.fromEntries(([
   { name: 'life', piece: 'lantern', opt: { lit: false }, size: 1.9, down: 5.4, tint: [1.2, .8, .42] }, { name: 'run', piece: 'sign', opt: { kind: 'shoes' }, size: 1, down: 5.1, tint: [1.3, .74, .42] }, { name: 'wren', piece: 'heron', size: 6.4, down: 5.2, tint: [1.4, .60, .34] }, { name: 'chair', piece: 'foldingChair', size: .72, down: 5.5, tint: [.85, 1.0, .82], spin: .1 },
   { name: 'cord', piece: 'bellCord', size: 1.9, down: 3.9, tint: [1.5, .55, .30], spin: .06 }, { name: 'boots', piece: 'sign', opt: { kind: 'boots' }, size: .9, down: 5.7, tint: [.85, .95, .7] }, { name: 'timetable', piece: 'folded', size: 3.6, down: 5.6, tilt: [HALF(), 0, 0], tint: [.9, .95, .72] }, { name: 'glass', piece: 'sign', opt: { kind: 'glass' }, size: 1, down: 5.7, tint: [.75, 1.0, .9] },
   { name: 'knocker', piece: 'sign', opt: { kind: 'knocker' }, size: 1, down: 5.6, tint: [1.1, .85, .45] }, { name: 'pencil', piece: 'pencil', size: 5.5, down: 5.6, tilt: [.2, 0, 1.1], tint: [1.05, .9, .5] }, { name: 'ring', piece: 'sign', opt: { kind: 'ring' }, size: 1, down: 5.6, tint: [.95, .95, .75] },
+  { name: 'beside', piece: 'sock', size: 3.1, down: 5.2, tint: [.86, .98, 1.02], spin: .16 },
 ] as Hung[]).map(h => [h.name, h]));
 function HALF() { return Math.PI / 2; }
 /** Seats in the dark, nearest the middle first. Bearing from straight ahead, and how far. */

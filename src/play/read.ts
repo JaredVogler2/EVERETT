@@ -6,7 +6,7 @@ import type { Frame } from './host.ts';
 import { linesOf, priceOf, type Line } from './print.ts';
 import { dress } from './captions.ts';
 import type { Sound } from '../audio/types.ts';
-import { Grip } from './grip.ts';
+import { Grip, isDoor } from './grip.ts';
 import { toyFor } from './toys.ts';
 import { sign } from './signs.ts';
 
@@ -38,7 +38,7 @@ export class Reader {
       b.addEventListener('click', () => this.choose(a)); this.acts.append(b);
     });
   }
-  choose(a: Act) { if (a.off) return; if (a.meta) { this.ondoor(a); return; } if (a.play || a.weigh) { this.take(a); return; } void this.onact(a); }
+  choose(a: Act) { if (a.off) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; } if (a.play || a.weigh) { this.take(a); return; } void this.onact(a); }
   key(n: number): boolean { const b = this.acts.querySelectorAll<HTMLButtonElement>('button')[n - 1]; if (!b) return false; b.click(); b.focus(); return true; }
   /** Once to take hold of it, once to mean it. Anything with a rhythm in it is played here as well. */
   private take(a: Act) {

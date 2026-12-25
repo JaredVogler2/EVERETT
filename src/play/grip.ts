@@ -4,6 +4,8 @@
 import type { Act } from '../core/scene.ts';
 import type { Toy } from './toys.ts';
 
+/** A way out into an evening of its own. It takes the same two steps as anything else that can't be taken back, although this can. */
+export const isDoor = (a: Act): boolean => a.meta === 'fork' && !!a.with?.door;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 export class Grip {
   readonly root: HTMLElement; toy: Toy | null = null; act: Act | null = null; private yes: HTMLButtonElement | null = null; private slide: HTMLInputElement | null = null; private said = ''; private down = false;
@@ -16,7 +18,7 @@ export class Grip {
     yes.type = no.type = 'button'; yes.dataset.id = a.id + '!'; no.dataset.id = 'back'; if (a.aside) yes.append(el('span', 'grip-aside', a.aside));
     const press = () => { if (!toy) { this.onyes(); return; } this.onpress(); this.down = true; toy.press(performance.now()); if (this.toy !== toy) return; if (toy.begun) { no.hidden = true; yes.classList.add('going'); } yes.classList.remove('hit'); void yes.offsetWidth; yes.classList.add('hit'); };
     if (toy?.dial) { const d = toy.dial, l = el('label', 'grip-dial'), s = this.slide = el('input', ''); s.type = 'range'; s.min = String(d.min); s.max = String(d.max); s.step = String(d.step); s.value = String(d.value); s.setAttribute('aria-label', d.label); s.setAttribute('aria-valuetext', d.text()); s.addEventListener('input', () => { this.onpress(); toy.turn!(Number(s.value)); }); s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); this.back(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); } }); l.append(s); this.root.append(l); }
-    this.root.append(yes, no); this.root.classList.add('on'); this.root.dataset.on = a.on ?? '';
+    this.root.append(yes, ...(isDoor(a) ? [el('p', 'grip-note', 'Another evening starts here. Yours stays as it was.')] : []), no); this.root.classList.add('on'); this.root.dataset.on = a.on ?? '';
     if (toy) {
       yes.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); yes.focus({ preventScroll: true }); press(); }); yes.addEventListener('keydown', e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) press(); }); yes.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.up(); } }); yes.addEventListener('click', e => { if (e.detail === 0 && !this.down) { press(); this.up(); } });
     } else yes.addEventListener('click', () => this.onyes());

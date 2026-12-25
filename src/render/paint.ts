@@ -173,6 +173,7 @@ void main(){
   c+=uAccent.rgb*uLift;
   c=hazeOver(c,vAt,eye);
   // The mirror keeps linear light. The river grades it once, with everything else.
+  known=smoothstep(.994,.998,dot(normalize(vPaint.rgb+1e-4),vec3(.9536,.2702,.1313)));
   gl_FragColor=vec4(uClipY>-50.?c:grade(c,gl_FragCoord.xy),1.);
 }`;
 

@@ -63,6 +63,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .r-grip { position: static; transform: none !important; margin: 0 auto; max-width: 100%; } .r-grip:not(.on) { display: none; }
 .grip-aside { display: block; font-size: .72em; font-style: italic; color: var(--soft); }
 .grip-no { color: var(--soft); min-height: 44px !important; }
+.grip-note { margin: 0; padding: 5px 14px 6px; border-radius: 14px; background: rgba(8, 15, 18, .8); color: var(--soft); font-size: .84em; text-align: center; max-width: 24em; }
 @keyframes hit { 0% { transform: translateY(7px) scale(.96); background: rgba(228, 81, 47, .9) } }
 
 /* Words. */
@@ -128,7 +129,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .r-beats { display: flex; gap: 10px; min-height: 16px; justify-content: center; padding: 8px; } .r-beat { opacity: calc(.35 + .65 * var(--k, 1)); width: 12px; height: 12px; border-radius: 50%; background: var(--paper); }
 .read-acts.busy { opacity: .4; pointer-events: none; }
 
-.contrast .pin, .contrast .grip button, .contrast .cap-line, .contrast .cap-sound, .contrast .hint { background: #000; color: #fff; box-shadow: 0 0 0 1.5px #fff; }
+.contrast .pin, .contrast .grip button, .contrast .grip-note, .contrast .cap-line, .contrast .cap-sound, .contrast .hint { background: #000; color: #fff; box-shadow: 0 0 0 1.5px #fff; }
 .contrast .cap-name, .contrast .pin-cost { color: #ffd37a; } .contrast .pin-aside, .contrast .grip-aside, .contrast .r-aside { color: #fff; }
 @media (max-width: 619px) { .pin { max-width: min(15.5em, 74vw); font-size: .94em; } .cap-line { font-size: 1.14em; } }
 @media (max-height: 480px) { .pin { font-size: .9em; } .card.over { padding-top: 8vh; } .cap-line { font-size: 1.08em; } }

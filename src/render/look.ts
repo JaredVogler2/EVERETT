@@ -58,6 +58,7 @@ export const look = {
   uFade: { value: 0 },             // to black
   uTintWash: { value: new Vector4(0, 0, 0, 0) },  // rgb, amount. Undertow and memory washes.
   uStill: { value: 0 },            // 1 when motion should rest
+  uMemory: { value: 0 },           // 1 when this has already happened
 };
 export const LAMP_COUNT = LAMPS;
 
