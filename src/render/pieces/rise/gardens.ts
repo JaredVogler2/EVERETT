@@ -9,6 +9,7 @@ import { BACK, LOTS, RISE, block, climbCuts, flat, hillAt, lot, riseAt, type Lot
 import { GATES } from './rise.ts';
 import { TIN, bucket, chair, crate, stool, table, washing } from './things.ts';
 import { side, type Box, type Side } from './rooms.ts';
+import { goat } from './wild.ts';
 
 const GRASS = tint(P.grassy, 0x5d6740, { vary: 0.02 }), WORN = tint(P.dirt, 0x7a6a52, { vary: 0.02 }), WHITE = tint(P.white, 0xd9d3c2), IRON = tint(P.iron9, 0x87918c), RED = tint(P.ironRed, 0x7d4b3b), SLATE = tint(P.slate, 0x565e5e), SHAKE = tint(P.shingle, 0x625a51);
 
@@ -107,6 +108,12 @@ function hill(k: Kit) {
   k.paint(tint(P.dirt, 0x71634f)); for (const [a, b] of [[-92, -60], [-34.3, RISE.z0], [RISE.z1, 45.6], [48.6, 96]]) for (const [u, v] of [[253, 258.5], [258.5, 264.1]]) lay(k, u, a, v, b, 2.07); for (const [a, b] of [[-60, -40], [-40, BACK.n], [BACK.s, 24], [24, 43]]) { const ya = hillAt(264, a) + 0.25, yb = hillAt(264, b) + 0.25; k.paint(tint(P.stone, 0x827a6b, { vary: 0.03 })); panel(k, [264.05, 2.0, a], [264.05, 2.0, b], [264.05, yb, b], [264.05, ya, a]); }
   k.paint(tint(P.stone, 0x827a6b)); panel(k, [262.2, 2.0, RISE.z0 - 0.3], [262.2, 2.0, BACK.n + 0.0], [262.2, 4.6, BACK.n], [262.2, 4.6, RISE.z0 - 0.3]); k.paint(tint(P.dirt, 0x71634f));
 }
+/** The way out the back: two ruts to the station road, a fence that is only posts now, and the goat. */
+function back(k: Kit) {
+  const way: V2[] = [[342, -3.4], [349, -2.6], [358, -4.2], [370, -8.2], [386, -11], [404, -10.4], [426, -8.6]]; k.paint(tint(P.dirt, 0x8f8468, { vary: 0.02 })); const rut = (i: number, o: number): V3 => { const [a, b] = [way[Math.max(0, i - 1)], way[Math.min(way.length - 1, i + 1)]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = way[i][0] - (b[1] - a[1]) / l * o, z = way[i][1] + (b[0] - a[0]) / l * o; return [x, hillAt(x, z) + 0.035 + i * 0.012, z]; }; for (let i = 0; i + 1 < way.length; i++) for (const s of [-1, 1]) { const e = (j: number, q: number) => rut(j, s * 0.72 + q * (0.2 + j * 0.04)); k.quad(e(i, 1), e(i + 1, 1), e(i + 1, -1), e(i, -1)); }
+  k.paint(tint(P.pier, 0x857a68, { vary: 0.1 })); for (const [x, z, r] of [[346.2, 0.4, 0.05], [350.6, 0.6, -0.1], [355.4, -0.6, 0.16], [360.3, -2.2, -0.04], [365.5, -4.0, 0.34], [371.0, -5.6, 0.06]] as const) k.at(x, hillAt(x, z) - 0.05, z, x, k => { k.roll(r).box(0.11, 1.15, 0.09, 0, 0, 0, { bottom: true }); });
+  k.at(351.6, hillAt(351.6, 3.2) - 0.03, 3.2, Math.PI - 0.5, goat);
+}
 /** Trees where nobody has cut them: x, z, height, reach, and which green. */
 export const GROVE: readonly (readonly [number, number, number, number, number])[] = [[266, -40, 6.5, 2.6, 0], [280, -27, 6, 2.4, 1], [296, -26, 7, 2.8, 0], [312, -29, 6.6, 2.7, 2], [322, -24, 6, 2.4, 1], [277, -46, 7, 3, 2], [294, -50, 7.5, 3.2, 0], [316, -48, 7, 3, 1], [334, -36, 7, 3, 2], [266, 32, 6, 2.5, 1], [279, 17.5, 5.8, 2.3, 0], [295, 16.5, 6, 2.4, 2], [312, 17, 6.4, 2.6, 1], [326, 17, 6, 2.5, 0], [297, 38, 7, 3, 2], [312, 41, 7.4, 3.1, 0], [276, 43, 6.6, 2.7, 1], [334, 33, 7, 3, 2], [346, 14, 6.5, 2.7, 0], [350, -28, 6.8, 2.8, 1], [272, 62, 6, 2.6, 0], [271, 78, 6.5, 2.8, 2], [269, -66, 6.5, 2.8, 1], [262, -72, 5.8, 2.5, 0], [259, -82, 6.2, 2.7, 2], [272, -84, 7, 3, 1]];
 function beyond(k: Kit) {
@@ -124,4 +131,4 @@ function footing(k: Kit) { flat(k, 278.0, -13, 289.4, RISE.z0, lot('gus').y); co
   const g = lot('grape'); flat(k, 276.4, RISE.z1, 285.9, 3.9, g.y); block(k, 276.0, RISE.z1, 276.0, 4.4, g.y, 1.4); block(k, 276, 4.1, 286.2, 4.1, g.y, 2); block(k, 286.3, RISE.z1, 286.3, 4.4, g.y, 1.4); k.solid(3.4, 1.5, 279.0, 0.85, g.y, 1.4); }
 
 export function riseGardens(): Mesh { const k = bench(4411); lots(k); gates(k); planted(k); footing(k); return k.build(); }
-export function riseHill(): Mesh { const k = bench(4412); hill(k); beyond(k); return k.build(); }
+export function riseHill(): Mesh { const k = bench(4412); hill(k); back(k); beyond(k); return k.build(); }

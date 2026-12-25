@@ -123,7 +123,7 @@ export function streetRoad(): Mesh {
   for (const [a, b] of [[-60, RISE.z0], [RISE.z1, 43.6], [49.4, 62]]) flat(k, S.east, a, S.line + 0.02, b, UP); k.floor(S.line - S.east, RISE.z1 - RISE.z0, (S.line + S.east) / 2, camber(S.east), (RISE.z0 + RISE.z1) / 2, 2.16); flat(k, S.east, 43.6, S.line + 0.02, 49.4, 2.1);
   for (const [x0, x1] of [[S.x0, S.west], [S.east, S.line]]) { flat(k, x0, -87.9, x1, -60, 2.1); flat(k, x0, 62, x1, S.z1, 2.1); } k.solid(8, 0.2, 249, S.z1 + 0.05, 2, 1.2);
   k.zone('front', 8, 9, S.z1 - S.z0, 249, 1, (S.z0 + S.z1) / 2, 1, 'open');
-  const c: [number, number, number][] = [[250.4, -70, 0.1], [252.2, -52, -HALF], [246.0, -40.5, HALF], [252.3, -29.2, -HALF + 0.2], [249.0, -24.5, 0], [246.0, -15.2, HALF], [252.2, -9.6, -HALF - 0.3], [248.6, -4.2, HALF], [252.4, 9.6, -HALF], [246.1, 5.2, -HALF], [250.6, 16.4, 0.3], [246.0, 30.6, HALF - 0.2], [252.3, 27.0, -HALF], [251.0, 44.6, 2.4], [246.2, 53, HALF], [250.2, 72, Math.PI]];
+  const c: [number, number, number][] = [[250.4, -70, 0.1], [252.2, -52, -HALF], [246.0, -40.5, HALF], [252.3, -29.2, -HALF + 0.2], [249.0, -24.5, 0], [246.0, -15.2, HALF], [252.2, -9.6, -HALF - 0.3], [248.6, -4.2, HALF], [252.4, 9.6, -HALF], [246.1, 5.2, -HALF], [250.6, 16.4, 0.3], [246.0, 30.6, HALF - 0.2], [252.3, 26.8, -HALF], [251.0, 44.6, 2.4], [246.2, 53, HALF], [250.2, 72, Math.PI]];
   for (const [i, [x, z, f]] of c.entries()) k.mark('front.c' + i, x, x < S.west || x > S.east ? UP : camber(x), z, f);
   return pools(k.build(), 0.1);
 }

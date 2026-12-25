@@ -1,13 +1,13 @@
 // Neighbours who don't use the ferry.
 import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
 import { P } from '../palette.ts';
-import { bench, dip, lerp, mix, TAU, tint } from './bits.ts';
+import { bench, dip, lerp, mix, rod, TAU, tint } from './bits.ts';
 import { LINEN, washing } from './things.ts';
 
 type Opt = Record<string, string | number | boolean>;
 /** Rings across +X: [x, up, half-width, half-height]. Belly and back can be different birds. */
 function tubeX(k: Kit, at: readonly (readonly [number, number, number, number])[], n: number, paint: (ring: number, up: number) => number, mat: number = M.skin, vary = 0.03) {
-  const rings = at.map(([x, y, w, h]): V3[] => Array.from({ length: n }, (_, i): V3 => { const a = (i + 0.5) / n * TAU; return [x, y + Math.sin(a) * h, -Math.cos(a) * w]; })); k.skin(rings.map(r => [...r].reverse()), { caps: true, paint: (r, i) => ({ c: paint(r, Math.sin((n - 1 - i + 0.5) / n * TAU)), m: mat as Paint['m'], vary }) });
+  const rings = at.map(([x, y, w, h]): V3[] => Array.from({ length: n }, (_, i): V3 => { const a = (i + 0.5) / n * TAU; return [x, y + Math.sin(a) * h, -Math.cos(a) * w]; })); k.skin(rings, { caps: true, paint: (r, i) => ({ c: paint(r, Math.sin((i + 1) / n * TAU)), m: mat as Paint['m'], vary }) });
 }
 const WHITE = 0xe4e2da, MANTLE = 0x8d979d, TIP = 0x26282b;
 /** Origin between the shoulders, where the wings go on. */
@@ -25,6 +25,13 @@ export function gullWing(opt?: Opt): Mesh {
   const top = (i: number): V3[] => { const [z, y, a, b, t] = at[i]; return [[a, y, s * z], [lerp(a, b, 0.35), y + t, s * z], [b, y - 0.006, s * z]]; }, low = (i: number): V3[] => { const [z, y, a, b, t] = at[i]; return [[a, y, s * z], [lerp(a, b, 0.35), y - t * 0.4, s * z], [b, y - 0.006, s * z]]; };
   for (let i = 0; i + 1 < at.length; i++) for (let j = 0; j < 2; j++) for (const f of [1, -1]) { const g = f > 0 ? top : low, [a, b, c, d] = [g(i)[j], g(i)[j + 1], g(i + 1)[j + 1], g(i + 1)[j]], dark = i === 4 || i === 3 && j === 1; k.paint({ c: dark ? TIP : f > 0 ? j && i < 3 ? mix(MANTLE, WHITE, 0.25) : MANTLE : WHITE, m: M.skin, vary: 0.03 }); (s * f > 0) ? k.quad(a, b, c, d) : k.quad(a, d, c, b); }
   k.paint({ c: WHITE, m: M.skin }); { const [z, y] = [0.575, 0.0135], q: V3[] = [[-0.048, y + 0.004, s * z], [-0.07, y + 0.004, s * (z + 0.022)], [-0.108, y + 0.002, s * (z + 0.012)], [-0.09, y + 0.002, s * (z - 0.012)]]; k.sheet(q[0], q[1], q[2], q[3]); } k.anchor('gull.wingtip', -0.13, 0.004, s * 0.64); return k.build();
+}
+
+/** Lives behind the Lamp on forty feet of rope. Used to have a bell. */
+export function goat(k: Kit) {
+  const COAT = 0xcdc3ad, FACE = 0x7d5f45; tubeX(k, [[-0.42, 0.68, 0.05, 0.07], [-0.3, 0.62, 0.15, 0.16], [0.0, 0.59, 0.175, 0.195], [0.26, 0.64, 0.135, 0.17], [0.36, 0.74, 0.07, 0.1]], 6, (r, up) => up < -0.6 ? 0xa79c86 : r > 2 ? mix(COAT, FACE, 0.45) : COAT, M.cloth, 0.05); tubeX(k, [[0.27, 0.74, 0.075, 0.1], [0.4, 0.93, 0.055, 0.07], [0.48, 1.03, 0.055, 0.065], [0.58, 1.0, 0.042, 0.046], [0.68, 0.94, 0.024, 0.026]], 5, () => FACE, M.cloth, 0.05);
+  k.paint({ c: 0x5d4a3a, m: M.cloth, vary: 0.05 }); for (const [x, z] of [[-0.29, 0.09], [-0.25, -0.1], [0.25, 0.08], [0.29, -0.09]]) rod(k, [x, 0.56, z * 0.7], [x * 1.05, 0, z], 0.027, 3); k.paint({ c: 0xb5a88c, m: M.wood, vary: 0.05 }); for (const s of [-1, 1]) { rod(k, [0.47, 1.07, s * 0.026], [0.35, 1.23, s * 0.06], 0.013, 3); k.paint({ c: FACE, m: M.cloth }); k.tri([0.45, 1.06, s * 0.05], [0.45, 1.0, s * 0.05], [0.38, 1.0, s * 0.17]).tri([0.45, 1.0, s * 0.05], [0.45, 1.06, s * 0.05], [0.38, 1.0, s * 0.17]); k.paint({ c: 0xb5a88c, m: M.wood }); }
+  k.paint({ c: COAT, m: M.cloth }).tri([0.6, 0.95, 0.012], [0.54, 0.95, 0.012], [0.56, 0.82, 0]).tri([0.54, 0.95, -0.012], [0.6, 0.95, -0.012], [0.56, 0.82, 0]); k.sheet([-0.42, 0.7, -0.03], [-0.42, 0.7, 0.03], [-0.52, 0.79, 0.015], [-0.52, 0.79, -0.015]); k.paint(P.rope).sag([0.34, 0.8, 0.07], [1.9, 0.2, 1.5], 0.45, 0.012, 4, 3); k.paint(P.timber).box(0.06, 0.34, 0.06, 1.9, -0.06, 1.5, { bottom: true });
 }
 
 // ---- the real heron
