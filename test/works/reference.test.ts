@@ -4,7 +4,7 @@ import { DAY, dayOf } from '../../src/core/clock.ts';
 import { bits, roll } from '../../src/core/dice.ts';
 import { NO, SHIFT, line, work, type Job, type Shop } from '../../src/core/works/floor.ts';
 import { letting } from '../../src/core/works/outside.ts';
-import { waterfall } from '../../src/core/works/settle.ts';
+import { RANK, waterfall } from '../../src/core/works/settle.ts';
 import { TRADES, type Hand, type Trade, type WorksClaim } from '../../src/core/works/types.ts';
 import { crew, minutes, plane, quiet } from './kit.ts';
 import { orders, pageOf, shareOut, through, type Floor, type Plane } from './reference.ts';
@@ -41,13 +41,13 @@ test('one month on one page: the works and the reference agree on every line', (
 });
 
 test('when there is not enough, the works and the reference pay the same people the same cents', () => {
-  const kinds = ['wages', 'supplier', 'landlord', 'bank', 'deposit', 'owner'] as const, rank = { wages: 1, supplier: 2, landlord: 2, bank: 2, deposit: 3, owner: 4 } as const;
+  const kinds = ['wages', 'supplier', 'landlord', 'bank', 'deposit', 'owner'] as const;      // the works says who comes first, and so does the reference, separately
   let shortest = 0;
   for (let k = 0; k < 3000; k++) {
     const n = 1 + roll(9, 5, 'claims', k), claims: WorksClaim[] = [], lots: number[] = [];
     // Half the time everyone in a queue is owed the same, so that only the lot can settle the odd cent.
     const same = k % 2 ? 0 : 1 + roll(5000, 5, 'same', k);
-    for (let i = 0; i < n; i++) { const to = kinds[roll(6, 5, 'to', k, i)]; claims.push({ to, rank: rank[to], cents: same || 1 + roll(k % 7 ? 9000 : 2147483647, 5, 'cents', k, i) }); lots.push(bits(5, 'lot', k, i)); }
+    for (let i = 0; i < n; i++) { const to = kinds[roll(6, 5, 'to', k, i)]; claims.push({ to, rank: RANK[to], cents: same || 1 + roll(k % 7 ? 9000 : 2147483647, 5, 'cents', k, i) }); lots.push(bits(5, 'lot', k, i)); }
     const total = claims.reduce((a, c) => a + c.cents, 0), pot = roll(1001, 5, 'pot', k) === 0 ? total : Math.floor(total * roll(1100, 5, 'part', k) / 1000);
     const { paid, left } = waterfall(pot, claims, lots), ref = shareOut(BigInt(pot), claims.map((c, i) => ({ name: String(i), to: c.to, cents: BigInt(c.cents), lot: BigInt(lots[i]) })));
     paid.forEach((cents, i) => assert.equal(BigInt(cents), ref.get(String(i)) ?? 0n, `case ${k} claim ${i}`));

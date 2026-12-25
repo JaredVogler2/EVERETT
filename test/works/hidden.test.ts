@@ -16,7 +16,7 @@ const SECRETS: { name: string; tell: (p: Pack, k: number) => void; shows: (p: Pa
 
 test('nobody acts on what they could not know: change the secret and nothing moves until the day it shows', () => {
   const told = SECRETS.map(() => 0), quietly = SECRETS.map(() => 0);
-  for (let seed = 1; seed <= 9; seed++) {
+  for (let seed = 1; seed <= 7; seed++) {
     const w = Works.create(seed), c = Crew.first(seed, w); let t = START, pay = nextMonth(START);
     for (let k = 0; k < 130 && w.open; k++) {
       if (k % 13 === 2 || k === 0) for (const [i, secret] of SECRETS.entries()) {

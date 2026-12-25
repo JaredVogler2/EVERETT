@@ -80,7 +80,7 @@ test('money runs out with two planes open on the floor: hands first, then the su
     if (w.open) { some++; continue; }
     none++; books.check(w, `cash ${cash}`); books.names(w);
     const claims = w.claims(), left = (to: string) => claims.filter(c => c.to === to).reduce((n, c) => n + c.cents, 0), m = w.books().moved;
-    if (left('wages')) assert.ok(m.rent === 0 && m.refunds === 0 && m.returned === 0 && !claims.every(c => c.to === 'wages'), 'nobody is paid before the hands are');
+    if (left('wages')) assert.ok(m.rent === 0 && m.repaid === 0 && m.refunds === 0 && m.returned === 0 && !claims.every(c => c.to === 'wages'), 'nobody is paid before the hands are');
     if (left('supplier') + left('landlord') + left('bank')) assert.equal(m.refunds + m.returned, 0, 'no deposits go back until the bills are paid');
     if (left('deposit')) assert.equal(m.returned, 0);
     if (claims.length) { assert.equal(w.cash, 0); assert.ok(news.some(n => n.kind === 'sold' && n.note === 'jig')); }

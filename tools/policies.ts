@@ -34,7 +34,7 @@ const title = (s: string): void => console.log(`\n${s.toUpperCase()}\n`), say = 
 
 // ---- the works ----
 
-interface Run { r: Trial; years: number; out: number; onTime: number; home: number; hands: number; owners: number; held: number; learners: number; owed: number; rides: number; down: number; runway: number[]; /** cents a year over the first two years, if it saw them out */ early: { billed: number; spent: number } | null }
+interface Run { r: Trial; years: number; out: number; onTime: number; home: number; hands: number; owners: number; held: number; learners: number; owed: number; rides: number; down: number; runway: number[]; /** the mail plane on time; the mail contract kept the first time it came up, null if it never did */ friday: boolean; mail: boolean | null; /** cents a year over the first two years, if it saw them out */ early: { billed: number; spent: number } | null }
 /** Somebody who will not let the owners change their mind back. */
 const keepAt = (way: Partial<WorksPolicy>): TrialOptions => { let last = START; return { start: way, act: (w, t) => { if (t - last > 170 * DAY) { last = t; w.set(t, way, 10); } } }; };
 const sellTo = (owner: Owner): TrialOptions => { let done = false; return { act: (w, t) => { if (!done) done = w.set(t, { owner }, 10).ok; } }; };
@@ -44,19 +44,31 @@ const WAYS: readonly [name: string, option: () => TrialOptions][] = [
   ['the crew buy it', () => sellTo('cooperative')], ['Astley buys it', () => sellTo('astley')], ['head office buys it', () => sellTo('outside')],
 ];
 function history(seed: number, opt: TrialOptions): Run {
-  let home = 0; const big = new Set<number>([1, 2, 3, 7]), runway: number[] = []; let year = START + YEAR, early: Run['early'] = null;
-  const r = trial(seed, { ...opt, hear: (news, t, w) => { for (const n of news) { if (n.kind === 'order' && !/engine|outboard|boat/.test(n.note ?? '')) big.add(n.order!); if (n.kind === 'cancelled' && n.why !== 'closing' && n.why !== 'closed' && big.has(n.order!)) home++; } while (t >= year) { runway.push(w.open ? w.runway(t) : -1); year += YEAR; } if (!early && w.open && t >= START + 2 * YEAR) { const m = w.books().moved; early = { billed: (m.invoiced - m.fined) / 2, spent: (m.wages + m.parts + m.rent + m.running + m.upkeep + m.hired + m.rides + m.interest) / 2 }; } } });
-  const b = r.works.books(), m = b.moved, done = m.finished + m.late, years = Math.min(30, r.weeks / 52.14);
-  return { r, years, out: m.finished / years, onTime: done ? 100 * (m.finished - m.late) / Math.max(1, m.finished) : 0, home: home / years, hands: m.wages, owners: m.owners - m.capital, held: m.kept, learners: r.crew.trained, owed: r.closed ? m['left.wages'] + m['left.bills'] + m['left.bank'] + m['left.deposit'] : 0, rides: m.rides, down: 100 * m.jigDown / m.jigOpen, runway, early };
+  let home = 0, prompt = 0; const big = new Set<number>([1, 2, 3, 7]), runway: number[] = []; let year = START + YEAR, early: Run['early'] = null, friday = false, mail: boolean | null = null;
+  const r = trial(seed, { ...opt, hear: (news, t, w) => {
+    for (const n of news) {
+      if (n.kind === 'order' && !/engine|outboard|boat/.test(n.note ?? '')) big.add(n.order!);
+      if (n.kind === 'cancelled' && n.why !== 'closing' && n.why !== 'closed' && big.has(n.order!)) home++;
+      if (n.kind === 'finished' && !n.why) { prompt++; if (n.order === MAIL_PLANE) friday = true; }
+      if (mail === null && n.note?.startsWith('mail contract')) mail = n.note.endsWith('kept');
+    }
+    while (t >= year) { runway.push(w.open ? w.runway(t) : -1); year += YEAR; }
+    if (!early && w.open && t >= START + 2 * YEAR) { const m = w.books().moved; early = { billed: m.invoiced / 2, spent: (m.wages + m.parts + m.rent + m.running + m.upkeep + m.hired + m.rides + m.interest) / 2 }; }
+  } });
+  const m = r.works.books().moved, years = Math.min(30, r.weeks / 52.14);
+  return { r, years, out: m.finished / years, onTime: 100 * prompt / Math.max(1, m.finished), home: home / years, hands: m.wages, owners: m.owners - m.capital, held: m.kept, learners: r.crew.trained, owed: r.closed ? m['left.wages'] + m['left.bills'] + m['left.bank'] + m['left.deposit'] : 0, rides: m.rides, down: 100 * m.jigDown / m.jigOpen, runway, friday, mail, early };
 }
+/** Out of the ones where it came up at all. */
+const keptMail = (r: Run[]): string => { const up = r.filter(x => x.mail !== null); return `${up.filter(x => x.mail).length} of ${up.length}`; };
 function works(n: number): void {
   title(`The works: ${n} seeds, thirty years, ten ways of running it`);
   const all = WAYS.map(([name, opt]) => ({ name, runs: Array.from({ length: n }, (_, i) => history(i + 1, opt())) })), plain = all[0].runs, by = (r: Run[], y: number): number => Math.round(100 * r.filter(x => x.r.closed && x.years <= y).length / n);
-  say('How long it lasts. Percent shut by the end of year 2, 6, 14 and 30, and against "as they are" on the very same seed.');
+  say('Each is decided once, on the first evening, and after half a year the owners may think again. Two are different. Counting jobs is insisted on every half year. A sale waits for the first day there is somebody to buy.');
+  say(''); say('How long it lasts. Percent shut by the end of year 2, 6, 14 and 30, and against "as they are" on the very same seed.');
   table(['', 'yr 2', 'yr 6', 'yr 14', 'yr 30', 'years, mean', 'middle half', 'longer', 'same', 'shorter', 'open on two bays'], all.map(({ name, runs }) => [name, by(runs, 2.05), by(runs, 6.05), by(runs, 14.05), by(runs, 31), mean(runs.map(x => x.years)).toFixed(1), `${at(runs.map(x => x.years), .25).toFixed(0)} to ${at(runs.map(x => x.years), .75).toFixed(0)}`,
     runs.filter((x, i) => x.years > plain[i].years + .25).length, runs.filter((x, i) => Math.abs(x.years - plain[i].years) <= .25).length, runs.filter((x, i) => x.years < plain[i].years - .25).length, runs.filter(x => !x.r.closed && x.r.bays <= 2).length]));
-  say(''); say('Who it is good for. Wages and what the owners took are for the whole thirty years, the rest while it is open.');
-  table(['', 'jobs a year', 'on time', 'big ones sent home', 'wages', 'owners, net', 'pay held back', 'learned a trade', 'never paid', 'ride money', 'jig down'], all.map(({ name, runs }) => [name, mean(runs.map(x => x.out)).toFixed(0), mean(runs.map(x => x.onTime)).toFixed(0) + '%', mean(runs.map(x => x.home)).toFixed(1), k(mean(runs.map(x => x.hands))), k(mean(runs.map(x => x.owners))), k(mean(runs.map(x => x.held))), mean(runs.map(x => x.learners)).toFixed(1), k(mean(runs.map(x => x.owed))), k(mean(runs.map(x => x.rides))), mean(runs.map(x => x.down)).toFixed(1) + '%']));
+  say(''); say('Who it is good for. Wages and what the owners took are for the whole thirty years, the rest while it is open. The mail contract is the first time it came up.');
+  table(['', 'jobs a year', 'on time', 'big ones sent home', 'mail contract kept', 'wages', 'owners, net', 'pay held back', 'learned a trade', 'never paid', 'ride money', 'jig down'], all.map(({ name, runs }) => [name, mean(runs.map(x => x.out)).toFixed(0), mean(runs.map(x => x.onTime)).toFixed(0) + '%', mean(runs.map(x => x.home)).toFixed(1), keptMail(runs), k(mean(runs.map(x => x.hands))), k(mean(runs.map(x => x.owners))), k(mean(runs.map(x => x.held))), mean(runs.map(x => x.learners)).toFixed(1), k(mean(runs.map(x => x.owed))), k(mean(runs.map(x => x.rides))), mean(runs.map(x => x.down)).toFixed(1) + '%']));
   say(''); say('Regret. On each seed, how far this fell short of the best of the ten on that same seed, for each side. The bracket is how often it was the best.');
   const sides: [string, (x: Run) => number, (v: number) => string][] = [['hands, wages', x => x.hands, k], ['owners, net', x => x.owners, k], ['customers, on time', x => x.onTime, v => v.toFixed(0) + ' pts'], ['learners', x => x.learners, v => v.toFixed(1)], ['owed and unpaid', x => -x.owed, k]];
   const best = sides.map(([, f]) => plain.map((_, i) => Math.max(...all.map(a => f(a.runs[i])))));
@@ -69,7 +81,7 @@ function works(n: number): void {
   table(['weeks of money left', 'falls', 'shut within the year', 'false alarms'], [[0, 5], [5, 8], [8, 12], [12, 20], [20, 1e9]].map(([lo, hi]) => { const l = calls.filter(c => c.w >= lo && c.w < hi), d = l.filter(c => c.dies).length; return [hi > 1e6 ? `${lo} or more` : `${lo} to ${hi - 1}`, l.length, d, l.length ? Math.round(100 * (l.length - d) / l.length) + '%' : '-']; }));
   if (last.length) say(`Of the ${last.length} that shut within the year, ${last.filter(c => c.w >= 8).length} had eight weeks or more in hand that fall.`);
   // Two bays on paper, and two bays.
-  const monday = START - 18 * 60 + 3 * DAY, paper = plain.map((_, i) => [3, 2].map(bays => {
+  const monday = START + 3 * DAY, paper = plain.map((_, i) => [3, 2].map(bays => {
     const w = Works.create(i + 1), crew = Crew.first(i + 1, w), kept = new Map<string, number>(); if (bays < 3) { w.set(START, { bays }, 10); crew.roster = crew.roster.filter(h => { const had = kept.get(h.trade) ?? 0; kept.set(h.trade, had + 1); return h.apprentice || had < CREWS[h.trade][bays]; }); }
     w.week(monday, crew.roster, crew.minutes(START, monday)); return { weeks: w.runway(monday), people: crew.roster.length };
   })), longer = shut.filter((x, i) => x.years > plain[i].years + .25).length, shorter = shut.filter((x, i) => x.years < plain[i].years - .25).length;
@@ -82,7 +94,7 @@ function works(n: number): void {
 
 /** Reaching into the safe, which nobody in the story can do. When the mail contract next comes up, somebody decides it by hand. */
 const byHand = (keep: boolean): TrialOptions['act'] => { let done = false; return (works, t) => { const s = (works as unknown as { s: { mail: boolean; tender: number } }).s; if (done || t < START + 100 * DAY || mondayOf(s.tender) * DAY > t + 7 * DAY) return; done = true; if (keep) s.tender += 156; else { s.mail = false; s.tender = 1e9; } }; };
-function pairs(): void {
+function pairs(n: number): void {
   title('Two matched pairs: one plane asked for by number on the first evening');
   for (const seed of [102, 471]) {
     const one = (opt: TrialOptions): { text: string; end: string; years: number; open: boolean } => {
@@ -95,6 +107,10 @@ function pairs(): void {
     else say(`The end comes ${Math.round(Math.abs(yes.years - no.years) * 52.14)} weeks ${yes.years > no.years ? 'later' : 'sooner'}, and it still comes.`);
     console.log(`    node tools/works.ts ${seed} 30        node tools/works.ts ${seed} 30 --first 1\n`);
   }
+  // Two seeds prove that it can happen, not that it does.
+  const all = (start: Partial<WorksPolicy>): Run[] => Array.from({ length: n }, (_, i) => history(i + 1, { start })), left = all({}), right = all({ first: MAIL_PLANE }), rule = all({ push: 'promised' }), more = (r: Run[]): string => `${r.filter((x, i) => x.years > left[i].years + .25).length} times, and not as long ${r.filter((x, i) => x.years < left[i].years - .25).length} times`;
+  say(`How often is it like that? On the first ${n} seeds the plane goes out on time ${right.filter(x => x.friday).length} times if somebody asks and ${left.filter(x => x.friday).length} if nobody does. The first time the contract comes up it is kept ${keptMail(right)} times instead of ${keptMail(left)}. The works lasts longer ${more(right)}.`);
+  say(`The postmaster looks at every mail plane since, not at one Friday. Promised work first, every week: the contract is kept ${keptMail(rule)} times. The works lasts longer ${more(rule)}, and ${than(mean(rule.map(x => x.home)), mean(left.map(x => x.home)), 1)} big ones a year go home unfinished.`);
 }
 
 // ---- the ride home ----

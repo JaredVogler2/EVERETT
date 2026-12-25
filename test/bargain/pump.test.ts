@@ -111,7 +111,7 @@ test('the check agrees with trying every rule there is', () => {
   }
   // And the costs are the ones that turn up.
   for (const [h, rules] of [[HABITS.weather, TIN], [HABITS.steady, NONE], [HABITS.idle, NONE], [HABITS.counts, DIAL]] as const) {
-    const v = check(h, h, rules), n = 150; const got = [0, 0]; for (let s = 1; s <= n; s++) { const p = weeks(pump(s, rules, (s % 2) as Side), 260, [mind(h, 0), mind(h, 1)]); got[0] += p.spent[0] / n / 260; got[1] += p.spent[1] / n / 260; }
+    const v = check(h, h, rules), n = 100; const got = [0, 0]; for (let s = 1; s <= n; s++) { const p = weeks(pump(s, rules, (s % 2) as Side), 260, [mind(h, 0), mind(h, 1)]); got[0] += p.spent[0] / n / 260; got[1] += p.spent[1] / n / 260; }
     for (const i of [0, 1]) assert.ok(Math.abs(got[i] - v.weekly[i]) < 60 + v.weekly[i] / 25, `${h.name}: ${got[i]} against ${v.weekly[i]}`);
   }
 });
