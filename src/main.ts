@@ -16,7 +16,10 @@ async function open() {
   (window as unknown as { everett: App }).everett = app;
   let f = await app.link.ask({ k: 'start', seed: Number(q.get('seed')) || 1, ...(q.has('from') ? { scene: q.get('from')! } : {}) });
   // `do=a,b,c` opens the door on a moment further in. `until=name` stops at the first question of that name.
-  const said = (q.get('do') ?? '').split(',').filter(Boolean), until = q.get('until'); for (const a of said) f = await app.link.ask({ k: 'act', a }); for (let i = 0; until && i < 400 && f.view.key !== until && !f.view.key.endsWith('/' + until); i++) f = await app.link.ask({ k: 'act', a: await app.link.ask({ k: 'habit' }) });
+  // `do=nell:wheel` keeps an answer for the question called nell. Everything else is whatever that person would have done.
+  const said = (q.get('do') ?? '').split(',').filter(Boolean), until = q.get('until'), kept = new Map(said.filter(a => a.includes(':')).map(a => a.split(':') as [string, string]));
+  for (const a of said) if (!a.includes(':')) f = await app.link.ask({ k: 'act', a });
+  for (let i = 0; until && i < 400 && f.view.key !== until && !f.view.key.endsWith('/' + until); i++) { const a = kept.get(f.view.key.replace(/^.*\//, '')); f = await app.link.ask({ k: 'act', a: a && f.view.acts.some(x => x.id === a) ? a : await app.link.ask({ k: 'habit' }) }); }
   await app.begin(f, !said.length && !until);
 }
 void open();
