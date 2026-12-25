@@ -6,7 +6,7 @@ import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
 import { Q, bench, book, broom, bucket, clock, coat, crate, deskLamp, disc, hash, hat, jar, mark2, mix, mug, papers, pendant, pipe, rag, rod, scars, scrawl, sheeted, shelves, spool, stool, stripe, tag, tin, tint, toolbox } from './bits.ts';
 import { hallFills, working } from './frame.ts';
-import { HALL_EYES, hallShade, settle, type Fill } from './light.ts';
+import { NEAR_EYES, hallShade, settle, type Fill } from './light.ts';
 import { H, OFFICE, SIDE, Y, flag, fourUse, num, yearOf } from './plan.ts';
 
 const { PI } = Math, E = OFFICE.x1, S = H.z1 - 0.22, CEIL = 5.28;
@@ -16,7 +16,7 @@ const HATCH = { z0: 3.05, z1: 6.05, y0: Y + 1.02, y1: Y + 2.36 }, HALF = { z0: 6
 export function hangarStores(o?: Options): Mesh {
   const k = new Kit(6120), open = working(o, 0), fills: Fill[] = open ? [{ at: [-303.6, Y + 2.3, 4.6], p: 2.6, r: 8 }, { at: [-300.6, Y + 2.9, -0.5], p: 1.4, r: 6 }, { at: [-297.6, Y + 1.5, 6.9], p: 0.9, r: 5 }] : [];
   k.ground(Y, 0.8, 0.6); front(k, o, open); behind(k, open); south(k, o, open);
-  return settle(k.build(), { eyes: HALL_EYES, floor: Y, fills: [...hallFills(o), ...fills], dim: (x, y, z, nx, ny) => x < E - 0.05 && x > -306.6 && z > OFFICE.z0 ? 0.42 : hallShade(x, y, z, nx, ny) });
+  return settle(k.build(), { eyes: NEAR_EYES, floor: Y, fills: [...hallFills(o), ...fills], dim: (x, y, z, nx, ny) => x < E - 0.05 && x > -306.6 && z > OFFICE.z0 ? 0.42 : hallShade(x, y, z, nx, ny) });
 }
 
 function front(k: Kit, o: Options | undefined, open: boolean) {

@@ -4,22 +4,25 @@
 import type { Mesh } from '../../kit.ts';
 
 /** Everywhere an eye can be, or every opening it could be looking in through. */
-export interface Eyes { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
+export interface Eyes { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; /** How far outside the box a thing may lie and still be judged by it. */ pad?: number }
 
 const CELL = 0.5, NEAR = 0.004, SLIVER = 0.0007 ** 2, key = (a: number, b: number, c: number) => (a + 1024) * 4194304 + (b + 1024) * 2048 + c + 1024, cell = (v: number) => Math.floor(v / CELL);
 
 /**
  * `eyes`: drop faces that turn their back on all of that box. `floor`: drop
  * faces that look down from at or below this height. `inside`: only what lies
- * wholly in the box may be dropped because of `eyes`.
+ * wholly in the box may be dropped because of `eyes`. `away`: where people have
+ * business. Small trim that turns its back on that goes; whole walls stay, for
+ * anybody who wanders round behind.
  */
-export function thrift(m: Mesh, opt: { eyes?: Eyes; floor?: number; inside?: boolean } = {}): Mesh {
-  const P = m.position, I = m.index, n = I.length / 3, N = new Float32Array(n * 3), D = new Float32Array(n), size = new Float32Array(n), gone = new Uint8Array(n), grid = new Map<number, number[]>(), e = opt.eyes;
+export function thrift(m: Mesh, opt: { eyes?: Eyes; floor?: number; inside?: boolean; away?: Eyes } = {}): Mesh {
+  const P = m.position, I = m.index, n = I.length / 3, N = new Float32Array(n * 3), D = new Float32Array(n), size = new Float32Array(n), gone = new Uint8Array(n), grid = new Map<number, number[]>(), e = opt.eyes, w = opt.away, pad = e?.pad ?? 0.2;
   for (let t = 0; t < n; t++) {
     const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
     let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z); if (l < 1e-9 || Math.min(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2) < SLIVER) { gone[t] = 1; continue; } x /= l; y /= l; z /= l;
     N[t * 3] = x; N[t * 3 + 1] = y; N[t * 3 + 2] = z; D[t] = x * P[a] + y * P[a + 1] + z * P[a + 2]; size[t] = Math.sqrt(Math.max(ux * ux + uy * uy + uz * uz, vx * vx + vy * vy + vz * vz, (ux - vx) ** 2 + (uy - vy) ** 2 + (uz - vz) ** 2));
-    if (e && x * (x > 0 ? e.x1 : e.x0) + y * (y > 0 ? e.y1 : e.y0) + z * (z > 0 ? e.z1 : e.z0) <= D[t] && (!opt.inside || [a, b, c].every(i => P[i] > e.x0 - 0.2 && P[i] < e.x1 + 0.2 && P[i + 2] > e.z0 - 0.2 && P[i + 2] < e.z1 + 0.2))) gone[t] = 1;
+    if (e && x * (x > 0 ? e.x1 : e.x0) + y * (y > 0 ? e.y1 : e.y0) + z * (z > 0 ? e.z1 : e.z0) <= D[t] && (!opt.inside || [a, b, c].every(i => P[i] > e.x0 - pad && P[i] < e.x1 + pad && P[i + 2] > e.z0 - pad && P[i + 2] < e.z1 + pad))) gone[t] = 1;
+    else if (w && l < 0.24 && y < 0.02 && x * (x > 0 ? w.x1 : w.x0) + y * (y > 0 ? w.y1 : w.y0) + z * (z > 0 ? w.z1 : w.z0) <= D[t]) gone[t] = 1;
     else if (opt.floor !== undefined && y < -0.98 && Math.max(P[a + 1], P[b + 1], P[c + 1]) < opt.floor + 0.004) gone[t] = 1;
     const lo = [0, 1, 2].map(k => cell(Math.min(P[a + k], P[b + k], P[c + k]) - NEAR)), hi = [0, 1, 2].map(k => cell(Math.max(P[a + k], P[b + k], P[c + k]) + NEAR));
     for (let i = lo[0]; i <= hi[0]; i++) for (let j = lo[1]; j <= hi[1]; j++) for (let k = lo[2]; k <= hi[2]; k++) { const q = key(i, j, k), g = grid.get(q); if (g) g.push(t); else grid.set(q, [t]); }

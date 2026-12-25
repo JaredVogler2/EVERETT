@@ -8,7 +8,7 @@ import { dolly } from './bays.ts';
 import { Q, bench, bicycle, blot, broom, bucket, calendar, chair, crate, deskLamp, dip, disc, drum, hash, jar, mark2, mix, mug, papers, pendant, pipe, plate, rag, rod, rollcab, scars, scrawl, shadowBoard, sheeted, slab2, smear, stage2, STAND, stepladder, stool, stripe, tin, tint, toolbox, trestle, tyre, vice, weed } from './bits.ts';
 import { robot } from './stores.ts';
 import { hallFills, working } from './frame.ts';
-import { HALL_EYES, hallShade, settle, type Fill } from './light.ts';
+import { NEAR_EYES, hallShade, settle, type Fill } from './light.ts';
 import { CRAFT, CRAFT_TURN, H, LINE, Y, fourUse, yearOf, type FourUse } from './plan.ts';
 
 const { PI } = Math, N = H.z0 + 0.22, W = H.x0 + 0.22, EAST = -296.12;
@@ -39,7 +39,7 @@ export function hangarFour(o?: Options): Mesh {
   k.zone('bay4', EAST - W, 5, LINE.z - H.z0, (EAST + W) / 2, Y, (LINE.z + H.z0) / 2, 0.3, use === 'flats' ? 'wood' : use === 'band' ? 'cloth' : 'iron');
   // The pane that went in after the football. It was the only glass in the building that size.
   const g = new Kit(9); g.openSky(1); g.paint({ c: 0xe0a02c, m: M.leaf, vary: 0 }).quad([-302.0, 5.92, N - 0.14], [-301.34, 5.92, N - 0.14], [-301.34, 6.57, N - 0.14], [-302.0, 6.57, N - 0.14]);
-  return weld([settle(k.build(), { fills: [...hallFills(o), ...fills], dim: hallShade, eyes: HALL_EYES, floor: Y }), g.build()]);
+  return weld([settle(k.build(), { fills: [...hallFills(o), ...fills], dim: hallShade, eyes: NEAR_EYES, floor: Y }), g.build()]);
 }
 
 /** A float is two people's work. One has the gun and one has the bar, and there is a sheet of metal between them. */
@@ -82,7 +82,7 @@ function shell(k: Kit, use: FourUse, inside: FourUse, open: boolean, year: numbe
   });
   // The key has hung here so long that the paint has remembered it. Hands have darkened everything else.
   k.at((JAMB.x0 + JAMB.x1) / 2 + 0.02, Y + 1.58, JAMB.z + 0.0615, 0, k => {
-    k.paint({ c: 0xeee2c6, m: 1, vary: 0 }); for (let i = 0; i < 8; i++) { const a = i * 0.785, b = a + 0.8; mark2(k, [Math.cos(a) * 0.026, -0.05 + Math.sin(a) * 0.026], [Math.cos(b) * 0.026, -0.05 + Math.sin(b) * 0.026], 0.015, 0.003); } mark2(k, [0, -0.075], [0, -0.172], 0.014, 0.003); mark2(k, [0, -0.148], [0.034, -0.148], 0.013, 0.003); mark2(k, [0, -0.167], [0.028, -0.167], 0.012, 0.003);
+    k.paint({ c: 0xb3a384, m: 1, vary: 0 }); for (let i = 0; i < 8; i++) { const a = i * 0.785, b = a + 0.8; mark2(k, [Math.cos(a) * 0.026, -0.05 + Math.sin(a) * 0.026], [Math.cos(b) * 0.026, -0.05 + Math.sin(b) * 0.026], 0.015, 0.003); } mark2(k, [0, -0.075], [0, -0.172], 0.014, 0.003); mark2(k, [0, -0.148], [0.034, -0.148], 0.013, 0.003); mark2(k, [0, -0.167], [0.028, -0.167], 0.012, 0.003);
     k.paint(Q.rust); rod(k, [0, 0, -0.01], [0, 0.012, 0.05], 0.005, 5); k.push().move(0, 0.012, 0.05).pitch(PI / 2).cyl(0.011, 0.003, 0, 0, 0, 7).pop(); k.anchor('bay4.nail', 0, 0.01, 0.04);
     // One small lamp, for the bench that has nothing on it.
     k.paint(P.iron); pipe(k, [[-0.1, 0.82, 0], [-0.1, 1.0, 0.03], [-0.07, 1.06, 0.15], [-0.03, 0.99, 0.27]], 0.011, 5); k.push().move(-0.02, 0.9, 0.29).pitch(-0.25); k.paint(Q.enamel).lathe([[0.12, 0], [0.07, 0.06], [0.025, 0.1]], 11, 0, 0, 0, { caps: false }); k.paint(open ? { ...Q.enamelIn, glow: 0.3 } : Q.enamelIn).lathe([[0.023, 0.096], [0.067, 0.057], [0.118, 0.002]], 11, 0, 0, 0, { caps: false }); k.paint(open ? P.lamp : P.cream).ball(0.028, 0.034, 0.028, 0, 0.02, 0, 7, 5); k.pop(); if (open) k.light(-0.02, 0.86, 0.29, { r: 3.6, p: 0.95, name: 'nail' });

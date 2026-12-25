@@ -5,7 +5,7 @@ import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
 import { Q, bench, boatEngine, book, broom, bucket, calendar, chair, coil, crate, deskLamp, dip, drum, hash, jar, mark2, mix, mug, papers, pipe, plate, rag, rod, rollcab, scars, scrawl, shadowBoard, shelves, stage2, STAND, stepladder, stool, strip, stripe, tag, tin, tint, toolbox, trestle, tyre, vice } from './bits.ts';
 import { hallFills, working } from './frame.ts';
-import { HALL_EYES, hallShade, settle } from './light.ts';
+import { NEAR_EYES, hallShade, settle } from './light.ts';
 import { radial } from './plane.ts';
 import { CATWALK, CRAFT, CRAFT_TURN, H, Y, flag } from './plan.ts';
 
@@ -24,7 +24,7 @@ export function hangarBays(o?: Options): Mesh {
   for (const [i, c] of [CRAFT.bay1, CRAFT.bay2, CRAFT.bay3].entries()) { k.at(c[0], Y, c[2], CRAFT_TURN, dolly); k.anchor(`bay${i + 1}.craft`, c[0], c[1], c[2]); }
   one(k, on[1], flag(o, 'hoist', true)); two(k, on[2]); three(k, on[3]);
   if (bare) for (const [x, z] of [[-303, -9], [-279, -31], [-291, -31]] as const) k.at(x, Y, z, 0.3, k => { k.paint(Q.sheet).soft(1.5, 0.9, 0.9, 0, 0, 0, 0.2); k.solid(1.5, 0.9, 0, 0, 0, 0.9); });
-  return settle(k.build(), { fills: hallFills(o), dim: hallShade, eyes: HALL_EYES, floor: Y });
+  return settle(k.build(), { fills: hallFills(o), dim: hallShade, eyes: NEAR_EYES, floor: Y });
 }
 
 /** What a floatplane stands on when there is no water. */

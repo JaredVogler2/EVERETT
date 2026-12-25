@@ -21,6 +21,8 @@ export const PANES: Pane[] = [
 /** Where anybody looking at the inside of the hangar must be, or be looking in through. Nobody gets above the catwalk's handrail.
  * A little wider than the walls, because the backs of posts still keep the sun out. */
 export const HALL_EYES: Eyes = { x0: H.x0 - 1, x1: H.x1 + 1, y0: Y + 0.02, y1: 7.75, z0: H.z0 - 1, z1: H.z1 + 1 };
+/** The same for furniture. It cannot hold the sun off a wall it is standing against, so its back may go. */
+export const NEAR_EYES: Eyes = { ...HALL_EYES, x0: H.x0 + 0.45, z0: H.z0 + 0.45, z1: H.z1 - 0.45, pad: 1.65 };
 export interface Fill { at: V3; p: number; r: number }
 export const fillOf = (l: Light, k = 1): Fill => ({ at: l.at, p: l.p * k, r: l.r * 1.5 });
 
@@ -38,7 +40,7 @@ export function settle(whole: Mesh, opt: { eyes?: Eyes; floor?: number; panes?: 
       const to = (dx * nx + dy * ny + dz * nz) / d; e += w.a * from * Math.max(0, to * 0.82 + 0.18) / (Math.PI * d2 + w.a);
     }
     const dim = opt.dim ? opt.dim(x, y, z, nx, ny, nz) : 1;
-    A[i * 4 + 3] = Math.round(A[i * 4 + 3] * Math.min(1, base + (1 - Math.exp(-e * gain)) * dim));
+    A[i * 4 + 3] = Math.round(A[i * 4 + 3] * Math.min(1, base + (1 - Math.exp(-e * gain)) * dim)); if (opt.dim === hallShade) pour(m, i, x, y, z, ny);
     if (fills.length) {
       let g = 0;
       for (const f of fills) { const dx = f.at[0] - x, dy = f.at[1] - y, dz = f.at[2] - z, d2 = dx * dx + dy * dy + dz * dz; if (d2 > f.r * f.r) continue; const d = Math.sqrt(d2) + 1e-4, q = 1 - d / f.r; g += f.p * q * q / (1 + d2 * 0.05) * Math.max(0, (dx * nx + dy * ny + dz * nz) / d * 0.62 + 0.38); }
@@ -46,6 +48,17 @@ export function settle(whole: Mesh, opt: { eyes?: Eyes; floor?: number; panes?: 
     }
   }
   return m;
+}
+/** Where the day comes down: over the lofting table, under each of the skylights and in at the big doors. No lamp counts for anything at three in the afternoon, so this is worked into the daylight and the paint. */
+const POOLS: readonly { x: number; y: number; z: number; r: number; h: number; lift: number; warm: number }[] = [
+  { x: -293.3, y: Y + 0.9, z: 1.9, r: 5.2, h: 2.6, lift: 0.95, warm: 0.62 }, { x: H.x1 - 1.5, y: Y + 0.4, z: (DOOR.z0 + DOOR.z1) / 2, r: 11, h: 4.5, lift: 0.85, warm: 0.42 },
+  ...ROOFLIGHTS.flatMap(r => { const x = (r.x0 + r.x1) / 2, z = (r.z0 + r.z1) / 2; return [{ x, y: Y + 1.2, z, r: 5, h: 3.2, lift: 0.85, warm: 0.46 }, { x, y: slopeAt(z) - 0.3, z, r: 4.4, h: 2.4, lift: 0.95, warm: 0.6 }]; }),
+];
+function pour(m: Mesh, i: number, x: number, y: number, z: number, ny: number): void {
+  let q = 0, w = 0; for (const p of POOLS) { const a = (x - p.x) / p.r, b = (y - p.y) / p.h, c = (z - p.z) / p.r, d = a * a + b * b + c * c; if (d >= 1) continue; const f = (1 - d) * (1 - d) * (y > 7 ? 0.8 : 0.45 + 0.55 * Math.max(0, ny)); q = Math.max(q, f * p.lift); w = Math.max(w, f * p.warm); }
+  const C = m.color, A = m.aux, s = A[i * 4 + 3] * 0.86; A[i * 4 + 3] = Math.round(s + (255 - s) * q); if (q <= 0) return;
+  const low = y < Y + 0.05, r = C[i * 4] * (1 + w * (low ? 0.5 : 1.1)), g = C[i * 4 + 1] * (1 + w * (low ? 0.2 : 0.74)), b = C[i * 4 + 2] * (1 + w * (low ? -0.5 : 0.1)), // the floor turns warm rather than pale: it has every lamp in the roof to answer to later on
+     over = Math.max(1, r / 252, g / 252, b / 252); C[i * 4] = Math.round(r / over); C[i * 4 + 1] = Math.round(g / over); C[i * 4 + 2] = Math.round(b / over);
 }
 /** Shade under the office floor, the catwalk and the bench tops along the edge of the hall. */
 export function hallShade(x: number, y: number, z: number, _nx = 0, ny = 0): number {

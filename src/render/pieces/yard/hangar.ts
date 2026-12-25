@@ -50,7 +50,7 @@ export function hangar(o?: Options): Mesh {
   // Where a body cannot go.
   k.solid(0.3, DOOR.z0 - H.z0, H.x1 - 0.1, (H.z0 + DOOR.z0) / 2, Y, 6.5).solid(0.3, H.z1 - DOOR.z1, H.x1 - 0.1, (H.z1 + DOOR.z1) / 2, Y, 6.5).solid(0.3, H.z1 - H.z0, H.x0 + 0.1, RIDGE, Y, 6.5).solid(H.x1 - H.x0, 0.3, (H.x0 + H.x1) / 2, H.z0 + 0.1, Y, 6.5);
   { const d = HOLES.south[0], l = LOOKOUT; for (const [a, b, h] of [[H.x0, l.x0 - 0.02, 6.5], [l.x0 - 0.02, l.x1 + 0.02, 3.6], [l.x1 + 0.02, d.a, 6.5]] as const) k.solid(b - a, 0.3, (a + b) / 2, H.z1 - 0.1, Y, h); k.solid(H.x1 - d.b, 0.3, (H.x1 + d.b) / 2, H.z1 - 0.1, Y, 6.5); }
-  return weld([thrift(k.build(), { floor: Y }), hollow(o)]);
+  return weld([thrift(k.build(), { floor: Y, away: { x0: H.x0 + 0.1, x1: 400, y0: 2, y1: 40, z0: H.z0 + 0.1, z1: 400 } }), hollow(o)]);
 }
 
 /**

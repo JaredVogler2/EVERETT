@@ -5,7 +5,7 @@ import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
 import { Q, bench, blot, boatEngine, cat, chair, crate, deskLamp, dip, disc, hash, jar, mark2, mix, mug, papers, pendant, pipe, plate, rag, rod, scars, scrawl, slab2, stool, tag, tin, tint, toolbox, trestle, tyre, vice } from './bits.ts';
 import { hallFills, working } from './frame.ts';
-import { HALL_EYES, hallShade, settle, type Fill } from './light.ts';
+import { NEAR_EYES, hallShade, settle, type Fill } from './light.ts';
 import { wing } from './plane.ts';
 import { DOOR, H, STOVE, Y, slopeAt } from './plan.ts';
 
@@ -15,7 +15,7 @@ export function hangarCommon(o?: Options): Mesh {
   const k = new Kit(2718), open = working(o, 0), fills: Fill[] = open ? [{ at: [-293.9, Y + 2.35, 1.9], p: 2.4, r: 7 }, { at: [STOVE.x, Y + 0.5, STOVE.z + 0.5], p: 1.1, r: 4.5 }] : [];
   k.ground(Y, 0.8, 0.6);
   loft(k, open); cloth(k, open); boats(k, open); tin_(k, open); stove(k, open); crib(k); goods(k); tug(k); aloft(k);
-  return settle(k.build(), { fills: [...hallFills(o), ...fills], dim: hallShade, eyes: HALL_EYES, floor: Y });
+  return settle(k.build(), { fills: [...hallFills(o), ...fills], dim: hallShade, eyes: NEAR_EYES, floor: Y });
 }
 
 /** A line drawn on the table, up being away from you. */
@@ -33,12 +33,13 @@ function loft(k: Kit, open: boolean) {
     // A sprung batten held to its curve by lead whales. One of them is a duck and always has been.
     const by = (t: number): V3 => [-0.25 + X(t), T + 0.012, 0.32 - float(t) * 1.7 - 0.004]; k.paint({ ...Q.spruce, c: 0xe0c48f }); for (let i = 0; i < 9; i++) k.beam(by(i / 9 * 0.5), by((i + 1) / 9 * 0.5), 0.008, 0.016, true);
     for (const [t, a] of [[0.03, 0.5], [0.13, 0.2], [0.25, 0.1], [0.37, -0.05], [0.49, 0.06]] as const) { const p = by(t), duck = t === 0.25; k.push().move(p[0], T + 0.004, p[2] + 0.12).turn(a + PI / 2 - 0.1); if (duck) { k.paint({ c: 0x7b6248, m: 1 }).ball(0.075, 0.035, 0.042, 0, 0.036, 0, 8, 5); k.paint({ c: 0x35594c, m: 1 }).ball(0.026, 0.028, 0.024, 0.062, 0.088, 0, 7, 5); k.paint(P.mustard).beam([0.082, 0.086, 0], [0.112, 0.08, 0], 0.02, 0.008); } else { k.paint({ c: 0x6b7073, m: 2, vary: 0.08 }).lathe([[0.01, -0.075], [0.036, -0.05], [0.04, 0], [0.03, 0.045], [0.008, 0.07]].map(([r, y]): V2 => [r, y]), 7, 0, 0, 0, { caps: false }); k.pop(); k.push().move(p[0], T + 0.036, p[2] + 0.12).turn(a + PI / 2 - 0.1).roll(-PI / 2); k.paint({ c: 0x6b7073, m: 2, vary: 0.08 }).lathe([[0.008, -0.08], [0.034, -0.055], [0.038, 0], [0.028, 0.045], [0.008, 0.07]], 7, 0, 0, 0, { caps: false }); k.paint(P.brass); pipe(k, [[0, 0.06, 0], [-0.03, 0.09, 0], [0.018, 0.112, 0]], 0.0045, 3); } k.pop(); }
-    k.push().move(1.98, T + 0.004, -0.2).turn(2.3); cat(k); k.pop(); k.anchor('floor.cat', 1.98, T + 0.1, -0.2);
+    k.push().move(1.9, T + 0.0065, 0.2).turn(-0.12).pitch(-PI / 2); k.paint({ c: 0x24332e, m: 0, vary: 0.02 }).quad([-0.47, -0.31, 0], [0.45, -0.31, 0], [0.45, 0.29, 0], [-0.47, 0.29, 0]); k.pop(); // the cutting mat
+    k.push().move(1.98, T + 0.007, -0.2).turn(2.3); cat(k); k.pop(); k.anchor('floor.cat', 1.98, T + 0.1, -0.2);
     k.push().move(2.1, T, 0.36); mug(k, P.sage); k.pop(); k.push().move(-2.2, T, -0.42); jar(k, Q.linen, 0.04, 0.07); k.paint(P.mustard); for (let i = 0; i < 5; i++) rod(k, [0, 0.05, 0], [Math.cos(i * 1.3) * 0.03, 0.18 + i * 0.006, Math.sin(i * 1.3) * 0.03], 0.0035, 4); k.pop();
     k.push().move(1.05, T + 0.008, 0.52).turn(0.16); k.paint({ ...Q.ply, vary: 0.04 }).box(1.0, 0.006, 0.05).box(0.045, 0.014, 0.3, -0.5, 0, 0); k.pop(); k.push().move(-1.55, T + 0.006, -0.36).turn(0.5); k.paint({ c: 0xb8743a, m: 3 }); dip(k).fan([[0, 0.004, 0], [0.28, 0.004, 0], [0, 0.004, -0.16]]); k.pop();
     k.at(-1.55, 0, 1.12, 0.3, k => stool(k, 0.68)); k.at(0.4, 0, -1.1, 0, k => { stool(k, 0.68); k.push().move(0, 0.68, 0); rag(k, Q.sageCloth, 0.2); k.pop(); });
   });
-  k.openSky(1); pendant(k, -293.9, Y + 2.35, 1.9, slopeAt(1.9) - 0.35, { r: 0.36, lit: open, light: { r: 7.5, p: 1.9, name: 'layout', c: 0xffc888 }, glow: 0.35 });
+  k.openSky(1); pendant(k, -293.9, Y + 2.35, 1.9, slopeAt(1.9) - 0.35, { r: 0.36, lit: open, light: { r: 7.5, p: 1.0, name: 'layout', c: 0xffc888 }, glow: 0.35 });
   k.mark('floor.prep', -293.55, Y, 3.02, PI).mark('floor.prep1', -291.05, Y, 1.7, -PI / 2);
 }
 
