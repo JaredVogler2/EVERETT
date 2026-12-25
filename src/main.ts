@@ -21,7 +21,7 @@ async function open() {
   lend(app.settings.mode); if (q.has('read')) { app.settings.mode = 'read'; app.wear(); }
   app.rush = Number(q.get('rush')) || 1; if (app.light((q.get('tier') as Tier | null) ?? undefined) && !q.has('read')) lend(null); app.start();
   (window as unknown as { everett: App }).everett = app;
-  const edge = new Edge(app, idle); if (!idle) { await edge.comeIn(); return; }
+  app.doors.bench = a => void app.sit(a, a ? { at: 'child' } : undefined); const edge = new Edge(app, idle); if (!idle) { await edge.comeIn(); return; }
   let f = await app.link.ask({ k: 'start', seed: Number(q.get('seed')) || 1, ...(q.has('from') ? { scene: q.get('from')! } : {}), ...(q.has('carry') ? { carry: q.get('carry')!.split(',') } : {}) });
   // `do=a,b,c` opens the door on a moment further in. `until=name` stops at the first question of that name.
   // `do=nell:wheel` keeps an answer for the question called nell. Everything else is whatever that person would have done.

@@ -12,7 +12,7 @@ export class Link {
     if (!this.start) { this.fall(); return; }
     try {
       const w = this.start(); this.worker = w;
-      w.onmessage = e => { const m = e.data as { id: number; ok?: unknown; no?: string; kind?: string; done?: number; of?: number }; this.alive = true; if (!m.id) return; const x = this.waiting.get(m.id); if (!x) return; if (m.of !== undefined) { x.step?.(m.done!, m.of); return; } this.waiting.delete(m.id); if (m.no !== undefined) { const err = m.kind === 'RangeError' ? new RangeError(m.no) : new Error(m.no); x.no(err); } else x.ok(m.ok); };
+      w.onmessage = e => { const m = e.data as { id: number; ok?: unknown; no?: string; kind?: string; done?: number; of?: number; say?: string }; this.alive = true; if (!m.id) return; const x = this.waiting.get(m.id); if (!x) return; if (m.of !== undefined) { x.step?.(m.done!, m.of, m.say); return; } this.waiting.delete(m.id); if (m.no !== undefined) { const err = m.kind === 'RangeError' ? new RangeError(m.no) : new Error(m.no); x.no(err); } else x.ok(m.ok); };
       w.onerror = e => { e.preventDefault(); if (!this.alive) this.fall(); else { const err = new Error(e.message || 'The game stopped'); for (const x of this.waiting.values()) x.no(err); this.waiting.clear(); this.ontrouble(err); } };
     } catch { this.fall(); }
   }

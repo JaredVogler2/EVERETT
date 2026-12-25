@@ -51,7 +51,7 @@ export class Towns {
   async fresh(seed: number): Promise<Frame> { const f = await this.app.link.ask({ k: 'start', seed }); this.id = token(); this.turn = 0; this.at = 0; if (this.trouble === 'none') this.why = ''; this.here = f.here; this.last = {}; this.dirty = false; this.safe = turnOf(this.id, 0); this.guard(); return f; }
 
   /** Somebody may leave while the town is still telling them what came of what they did. Then it tells them again. */
-  private mark() { if (this.idle || this.taken || !this.id) return; try { const k = named('midway'); if (this.app.drawn && this.app.performer.playing && this.at) localStorage.setItem(k, turnOf(this.id, this.turn)); else localStorage.removeItem(k); } catch { /* then they come back to the question */ } }
+  private mark() { if (this.idle || this.taken || !this.id) return; try { const k = named('midway'); if (this.app.drawn && this.app.performer.playing && this.at && !this.app.frame?.desk) localStorage.setItem(k, turnOf(this.id, this.turn)); else localStorage.removeItem(k); } catch { /* then they come back to the question */ } }
   private marked(): string | undefined { try { return localStorage.getItem(named('midway')) ?? undefined; } catch { return undefined; } }
 
   /** The last turn that is somewhere besides this tab: on the disk, or in a file that was taken along. */
@@ -64,7 +64,7 @@ export class Towns {
   private get label(): Label { return { id: this.id, turn: this.turn, build: BUILD, reminder: this.last[this.here] ?? reminderOf(this.app.frame!, null) }; }
   /** Every answer is kept. One that matters is kept at once, and the small ones wait for a town so heavy that keeping it is work. */
   private heard(f: Frame, act: Act | null) {
-    const moved = f.here !== this.here; if (act || !this.last[f.here]) this.last[f.here] = reminderOf(f, act); this.here = f.here; if (!act && (!moved || !f.length)) return;
+    if (f.desk) return; const moved = f.here !== this.here; if (act || !this.last[f.here]) this.last[f.here] = reminderOf(f, act); this.here = f.here; if (!act && (!moved || !f.length)) return;
     this.turn++; this.dirty = true; if (this.took < 80 || act?.weigh || f.view.beats.some(b => b.b === 'cut')) this.put(); else this.timer ??= setTimeout(() => this.put(), Math.min(8000, this.took * 12));
   }
   /** Something about the town changed that nobody in it would notice, such as the name of a history. */

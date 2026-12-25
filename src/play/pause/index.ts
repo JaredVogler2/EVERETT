@@ -6,7 +6,7 @@ import { offlineState, onOffline, playing, startOffline, takeUpdate } from '../.
 import { named, WORDS } from '../../save/index.ts';
 import type { App } from '../app.ts';
 import type { Frame } from '../host.ts';
-import { linesOf } from '../print.ts';
+import { linesOf, pairOf } from '../print.ts';
 import { lend, type Settings } from '../settings.ts';
 import { Door, lit, set, type Way } from './door.ts';
 import { button, el, Pad } from './edge.ts';
@@ -45,7 +45,7 @@ export class Edge {
   private said: Heard[] = []; private at: Frame | null = null; private from = 0; private fresh = false;
   private add(h: Heard) { this.said.push(h); if (this.said.length > 240) { this.said.splice(0, 80); this.from = Math.max(0, this.from - 80); } }
   /** All of one turn, said out loud or not. On the page it is there at once, and so is whatever was said before somebody came back. */
-  private whole(f: Frame) { const name = (p: number) => f.people[p]?.first ?? 'Somebody', you = name(f.view.who); this.said.length = this.from; for (const l of linesOf(f.view.beats, name)) if (l.kind !== 'time' && l.kind !== 'card') this.add({ kind: l.kind, text: l.text, ...(l.who ? { who: l.who, mine: l.who === you } : {}), ...(l.via ? { via: l.via } : {}) }); }
+  private whole(f: Frame) { const name = (p: number) => f.people[p]?.first ?? 'Somebody', you = name(f.view.who); this.said.length = this.from; for (const l of [...linesOf(f.view.beats, name), ...(f.view.pair ? pairOf(f.view.pair) : [])]) if (l.kind !== 'time' && l.kind !== 'card') this.add({ kind: l.kind, text: l.text, ...(l.who ? { who: l.who, mine: l.who === you } : {}), ...(l.via ? { via: l.via } : {}) }); }
   private listen() {
     const app = this.app, before = app.onframe, c = app.captions;
     app.onframe = (f, a) => { before(f, a); if (f === this.at) return; this.at = f; if (a) this.add({ kind: 'did', text: told(a.say, 'you', a.on) }); else this.said.length = 0; this.from = this.said.length; if (!app.drawn || (!a && !this.fresh)) this.whole(f); this.fresh = false; };

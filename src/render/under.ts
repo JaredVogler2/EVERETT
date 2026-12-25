@@ -4,6 +4,7 @@
 import { AdditiveBlending, BackSide, BufferAttribute, BufferGeometry, DoubleSide, Group, InstancedBufferAttribute, InstancedBufferGeometry, InstancedMesh, Matrix4, Mesh, Object3D, PlaneGeometry, Points, Quaternion, ShaderMaterial, SphereGeometry, Vector3, Vector4 } from 'three';
 import { bits } from '../core/dice.ts';
 import { CLOUDS, COMMON } from './glsl.ts';
+import { Table } from './desk.ts';
 import type { Mesh as Cut } from './kit.ts';
 import { look } from './look.ts';
 import { toGeometry } from './paint.ts';
@@ -23,7 +24,7 @@ const T = 'float t=uTime*(1.-uStill*.94);';
 
 /** Where a line has swung to, this far down. The same sum is done for the light and for whatever hangs in it. */
 const SWAY = /* glsl */`
-vec3 hang(vec4 l,float down,float t){ float a=l.w; return vec3(l.x+sin(down*.42+t*.33+a)*.030*down+sin(down*.17-t*.19+a*2.3)*.034*down,-down,l.y+cos(down*.36+t*.26+a*1.7)*.028*down); }`;
+vec3 hang(vec4 l,float down,float t){ float a=l.w; if(a<0.){ float s=.16*sin(3.1416*clamp(down/l.z,0.,1.)); return vec3(l.x+s*sin(t*.33+a*7.),-down,l.y+s*cos(t*.26+a*11.)); } return vec3(l.x+sin(down*.42+t*.33+a)*.030*down+sin(down*.17-t*.19+a*2.3)*.034*down,-down,l.y+cos(down*.36+t*.26+a*1.7)*.028*down); }`;
 const sway = (x: number, z: number, a: number, down: number, t: number, out: Vector3): Vector3 => out.set(x + Math.sin(down * .42 + t * .33 + a) * .030 * down + Math.sin(down * .17 - t * .19 + a * 2.3) * .034 * down, -down, z + Math.cos(down * .36 + t * .26 + a * 1.7) * .028 * down);
 
 export interface Hung { name: string; piece: string; opt?: Record<string, string | number | boolean>; size: number; down: number; tilt?: [number, number, number]; tint?: number[]; spin?: number }
@@ -47,6 +48,8 @@ export class Undertow {
   private seen = 0; private time = 0; private origin = new Vector3(); private want = new Set<string>(); private signs = new Map<string, Object3D>(); private noticed: string | null = null; ready = false; still = false;
   /** Depth of the eyes, metres. */
   static readonly DEEP = 5.1;
+  /** Down on the bed, for anybody who wants to know how else it could have gone. */
+  readonly desk: Table; private flare = new Map<number, number>(); private looked = 0;
 
   constructor() {
     const uniforms = { ...look, ...this.own }; this.group.name = 'undertow'; this.group.visible = false;
@@ -71,7 +74,7 @@ export class Undertow {
       vec4 w=modelMatrix*vec4(p,1.); ${T} float loose=aAux.z; if(loose>.003){ float a=sin(t*.7+w.x*.8+w.y*.9+w.z*.6)+.5*sin(t*1.3+w.y*2.1); w.xyz+=vec3(.22,.03,.12)*a*loose; } vAt=w.xyz; vN=normalize(mat3(modelMatrix)*nn); vPaint=aColor; vSurf=aAux.xy; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: `${COMMON}${WATER} varying vec4 vPaint; varying vec3 vAt,vN; varying vec2 vSurf; void main(){ ${T} vec3 al=pow(vPaint.rgb,vec3(2.2)),n=normalize(vN),e=cameraPosition-vAt; float dist=length(e); vec3 V=e/dist; if(!gl_FrontFacing) n=-n; float m=floor(vSurf.x*255.+.5);
         al*=.80+.4*vnoise3(vAt*3.1); float sink=exp(vAt.y*.085), up=n.y*.5+.5; vec3 day=mix(vec3(.010,.038,.040),vec3(.07,.25,.22)+uSunside*.16+uHigh*.12,up*up)*sink; day+=(uSunside*.30+vec3(.05,.21,.18))*net(vAt.xz+vAt.y*.3,t)*max(n.y+.12,0.)*sink*1.1;
-        vec3 warm=vec3(0.); for(int i=0;i<${LINES};i++){ if(uHang[i].z<.01) continue; vec2 d=uHang[i].xy-vAt.xz; float l=length(d); if(l>5.) continue; vec3 L=vec3(d.x,.5,d.y)/max(length(vec3(d.x,.5,d.y)),.01); warm+=uHangTint[i]*uHang[i].z*exp(-l*1.15)*(.30+.70*clamp(dot(n,L)*.6+.4,0.,1.)); }
+        vec3 warm=vec3(0.); for(int i=0;i<${LINES};i++){ if(uHang[i].z<.01) continue; vec2 d=uHang[i].xy-vAt.xz; float l=length(d); if(l>5.) continue; vec3 L=vec3(d.x,.5,d.y)/max(length(vec3(d.x,.5,d.y)),.01); warm+=uHangTint[i]*uHang[i].z*exp(-l*(1.15+uHang[i].w))*(.30+.70*clamp(dot(n,L)*.6+.4,0.,1.)); }
         vec3 c=al*(day+warm*2.1); float rim=pow(1.-max(dot(n,V),0.),3.); c+=rim*(vec3(.010,.050,.046)*sink+warm*.10); if(m==14.||m==2.||m==3.){ float s=pow(max(dot(n,normalize(V+vec3(0.,1.,0.))),0.),22.); c+=(al*.8+.1)*s*(day*.6+warm*1.5); } c+=al*vSurf.y*1.6;
         gl_FragColor=vec4(grade(murk(c,vAt,cameraPosition),gl_FragCoord.xy),1.); }` });
     // The lines.
@@ -83,14 +86,14 @@ export class Undertow {
     // What hangs in any river.
     const M = 420, b = new Float32Array(M * 3), q = new Float32Array(M * 2); for (let i = 0; i < M; i++) { for (let j = 0; j < 3; j++) b[i * 3 + j] = bits(9, i, j) / 4294967296 * 12; q[i * 2] = .35 + bits(9, i, 3) / 4294967296; q[i * 2 + 1] = bits(9, i, 4) / 4294967296; } const mg = new BufferGeometry(); mg.setAttribute('position', new BufferAttribute(b, 3)); mg.setAttribute('aGrain', new BufferAttribute(q, 2));
     const motes = new Points(mg, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms, vertexShader: `attribute vec2 aGrain; uniform float uTime,uStill; varying float vK,vS; void main(){ ${T} vec3 p=position+vec3(t*.05+sin(t*.2+aGrain.y*9.)*.2,-t*.022*aGrain.x,sin(t*.13+aGrain.y*20.)*.25); p=mod(p-cameraPosition,12.)-6.; float d=length(p); vK=smoothstep(6.,3.2,d)*smoothstep(.35,1.1,d)*aGrain.x; vS=aGrain.y; gl_Position=projectionMatrix*viewMatrix*vec4(p+cameraPosition,1.); gl_PointSize=clamp(aGrain.x*26./d,1.5,9.); }`,
-      fragmentShader: `${COMMON} varying float vK,vS; void main(){ vec2 p=gl_PointCoord-.5; float a=exp(-dot(p,p)*22.); vec3 c=mix(vec3(.13,.26,.23),vec3(.34,.25,.14),step(.7,vS)); gl_FragColor=vec4(c*a*vK*(1.-uFade)*(1.-uTintWash.a)*.8,1.); }` })); motes.frustumCulled = false; motes.renderOrder = 6; this.group.add(motes); this.group.add(this.hull);
+      fragmentShader: `${COMMON} varying float vK,vS; void main(){ vec2 p=gl_PointCoord-.5; float a=exp(-dot(p,p)*22.); vec3 c=mix(vec3(.13,.26,.23),vec3(.34,.25,.14),step(.7,vS)); gl_FragColor=vec4(c*a*vK*(1.-uFade)*(1.-uTintWash.a)*.8,1.); }` })); motes.frustumCulled = false; motes.renderOrder = 6; this.group.add(motes); this.group.add(this.hull); this.desk = new Table(this.solid); this.group.add(this.desk.group);
   }
   private wide: InstancedBufferAttribute;
 
   /** Fetch what it is made of. `cut` builds a piece somewhere out of the way. */
   async build(cut: (piece: string, opt?: Record<string, string | number | boolean>) => Promise<Cut | null>): Promise<void> {
     if (this.ready) return; const mesh = (c: Cut | null) => { const m = new Mesh(c ? toGeometry(c) : new BufferGeometry(), this.solid); m.frustumCulled = true; return m; };
-    const [hull, prop, piles, floor, fish] = await Promise.all([cut('deepHull'), cut('deepProp'), cut('deepPiles'), cut('deepFloor'), cut('deepFish')]); if (this.ready) return; this.hull.add(mesh(hull)); const p = new Object3D(); p.position.set(-8.62, -.96, 0); p.add(mesh(prop)); this.prop = p; this.hull.add(p); this.group.add(mesh(piles), mesh(floor));
+    const [hull, prop, piles, floor, fish] = await Promise.all([cut('deepHull'), cut('deepProp'), cut('deepPiles'), cut('deepFloor'), cut('deepFish'), this.desk.build(cut)]); if (this.ready) return; this.hull.add(mesh(hull)); const p = new Object3D(); p.position.set(-8.62, -.96, 0); p.add(mesh(prop)); this.prop = p; this.hull.add(p); this.group.add(mesh(piles), mesh(floor));
     if (fish) { this.fish = new InstancedMesh(toGeometry(fish), this.solid, 34); this.fish.frustumCulled = false; this.group.add(this.fish); }
     this.cut = cut; this.ready = true;
   }
@@ -105,12 +108,14 @@ export class Undertow {
     }
     this.seen = 0; this.group.visible = true; this.offer(this.asked);
   }
-  leave() { this.group.visible = false; this.asked = []; }
+  leave() { this.group.visible = false; this.asked = []; this.desk.open = false; }
+  /** One more history has been lived through. Somewhere out there a lamp was let down to see by, and taken up again. */
+  looking(done: number) { if (this.lines.length && done !== this.looked) { this.looked = done; if (!this.still) this.flare.set((done * 7) % Math.min(this.lines.length, 40), 1); } }
   /** What is wanted, even when it is said before anybody has got down here. */
   private asked: readonly string[] = [];
   /** Which of them you could get hold of just now. */
   offer(names: readonly string[]) {
-    this.asked = names; if (!this.group.visible) return;
+    this.asked = names; this.desk.offer(names); if (!this.group.visible) return;
     const now = new Set(names.filter(n => n.startsWith('under.') && n.slice(6) in SIGNS).map(n => n.slice(6))); for (const [n, l] of this.byName) if (!now.has(n)) l.to = 0;
     for (const n of now) {
       let l = this.byName.get(n); if (!l) { const taken = new Set([...this.byName.values()].filter(o => o.to > 0).map(o => o.long === 0 ? '' : `${o.x.toFixed(2)},${o.z.toFixed(2)}`)), seats = n === 'cord' ? [[-.02, 3.9] as [number, number], ...PEOPLE] : TINY.has(n) ? SMALL : PEOPLE; let x = 0, z = -5; for (const [a, d] of seats) { x = Math.sin(a) * d; z = -Math.cos(a) * d; if (!taken.has(`${x.toFixed(2)},${z.toFixed(2)}`) && ![...this.byName.values()].some(o => o.to > 0 && Math.abs(Math.atan2(o.x, -o.z) - a) < .2)) break; } const s = SIGNS[n], t = s.tint ?? [1.2, .8, .45]; l = { x, z, long: 9.2, phase: bits(43, n.length, n.charCodeAt(0), n.charCodeAt(1)) / 683565276, tint: new Vector3(t[0], t[1], t[2]), on: 0, to: 1, wide: .46, rate: .8, name: n }; this.byName.set(n, l); this.lines.push(l); void this.fetch(l, s); }
@@ -122,10 +127,11 @@ export class Undertow {
   }
   /** Somebody is looking at this one, or their finger is on it. */
   notice(name: string | null) { this.noticed = name?.startsWith('under.') ? name.slice(6) : null; }
-  has(name: string): boolean { return name === 'under.hull' || this.byName.has(name.slice(6)); }
+  has(name: string): boolean { return name === 'under.hull' || name.startsWith('under.desk') || this.byName.has(name.slice(6)); }
   /** Where a name is, in the world. */
   where(name: string, out = new Vector3()): Vector3 {
     if (name === 'under.hull') { const p = this.hull.position; out.set(Math.max(-7, Math.min(7, p.x)), -1.1, Math.max(-9, Math.min(-3, p.z))); return out.add(this.group.position); }
+    if (name.startsWith('under.desk')) return this.desk.where(name.slice(11), out);
     const l = this.byName.get(name.slice(6)); if (!l) return out.set(0, -Undertow.DEEP, -5).add(this.group.position); return sway(l.x, l.z, l.phase, SIGNS[l.name!].down, this.swing, out).add(this.group.position);
   }
   /** The lamp at the top of a line. */
@@ -137,13 +143,15 @@ export class Undertow {
     if (!this.group.visible) return; this.time = time; this.seen += dt; const t = this.swing;
     // She goes over about once a minute, there and back, and is never in a hurry.
     { const u = ((t / 64 + .335) % 1 + 1) % 1, back = Math.floor(t / 64 + .335) % 2 !== 0, x = (u - .5) * 74 * (back ? -1 : 1), z = back ? -12 : -5.6; this.hull.position.set(x, Math.sin(t * .8) * .03 + .02, z); this.hull.rotation.set(Math.sin(t * .6) * .012, back ? Math.PI : 0, 0); if (this.prop) this.prop.rotation.x = -t * 5.2; this.own.uHull.value.set(x + this.group.position.x, z + this.group.position.z, back ? Math.PI : 0, .9); }
-    let n = 0; const at = this.lineAt.array as Float32Array, hue = this.hue.array as Float32Array, w = this.wide.array as Float32Array; this.lines.forEach((l, i) => {
+    let n = 0; const at = this.lineAt.array as Float32Array, hue = this.hue.array as Float32Array, w = this.wide.array as Float32Array, desk = this.desk, D = desk.group.position; desk.still = this.still; desk.update(dt, t, this.noticed?.startsWith('desk.') ? this.noticed.slice(5) : null);
+    for (const b of desk.beams) if (b.seen && n < 96) { at.set([D.x + b.x, D.z + b.z, -(D.y + b.y), -.3 - Math.abs(b.x * 3.1 + b.z * 7.7) % 5], n * 4); hue.set([b.tint[0], b.tint[1], b.tint[2], b.on * 1.05], n * 4); w[n] = .13 + .05 * b.on; n++; }
+    this.lines.forEach((l, i) => { const f = this.flare.get(i); if (f !== undefined) { if (f < .03) this.flare.delete(i); else this.flare.set(i, f * Math.exp(-dt * 2.6)); }
       const wake = l.name ? this.seen > .9 : this.seen > .2 + i * .085, to = wake ? l.to * (l.name && this.noticed ? l.name === this.noticed ? 1.75 : .7 : 1) : 0; l.on += (to - l.on) * (1 - Math.exp(-dt * (l.name && this.noticed ? 3.6 : l.rate * 1.6))); if (l.on < .004 && l.to === 0) { if (l.obj) l.obj.visible = false; }
-      if (n < 96) { at.set([l.x, l.z, l.long, l.phase], n * 4); hue.set([l.tint.x, l.tint.y, l.tint.z, l.on * (l.name ? 1.15 : .62)], n * 4); w[n] = l.wide * (l.name ? .9 + .35 * l.on : 1); n++; }
+      if (n < 96) { at.set([l.x, l.z, l.long, l.phase], n * 4); hue.set([l.tint.x, l.tint.y, l.tint.z, l.on * (l.name ? 1.15 : desk.open ? .42 : .62) + (f ?? 0) * 1.3], n * 4); w[n] = l.wide * (l.name ? .9 + .35 * l.on : 1); n++; }
       if (l.obj) { l.obj.visible = l.on > .02; const s = SIGNS[l.name!]; sway(l.x, l.z, l.phase, s.down, t, l.obj.position); l.obj.rotation.y = Math.atan2(eye.x - this.group.position.x - l.x, eye.z - this.group.position.z - l.z) + Math.sin(t * (s.spin ?? .22) + l.phase) * .75; l.obj.rotation.z = Math.sin(t * .31 + l.phase * 2) * .07; if (l.name === 'pim') l.obj.rotation.x = Math.sin(t * .9) * .34; if (l.name === 'dell') l.obj.position.y += Math.abs(Math.sin(t * 2.1)) * .02; const k = Math.min(1, l.on * 1.15); l.obj.scale.setScalar(.72 + .28 * k); }
     }); this.lineAt.needsUpdate = this.hue.needsUpdate = this.wide.needsUpdate = true; (this.strips.geometry as InstancedBufferGeometry).instanceCount = n;
     // The two dozen that light their surroundings: the ones you could hold, then the nearest.
-    const o = this.group.position, order = [...this.lines].filter(l => l.on > .02).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)); for (let i = 0; i < LINES; i++) { const l = order[i], a = this.own.uHang.value[i], c = this.own.uHangTint.value[i]; if (!l) { a.set(0, 9999, 0, 0); continue; } const d = l.name ? SIGNS[l.name].down : 5; sway(l.x, l.z, l.phase, d * .5, t, this.v); a.set(this.v.x + o.x, this.v.z + o.z, l.on * (l.name ? .9 : .55), 0); c.copy(l.tint); }
+    const o = this.group.position, order = [...this.lines].filter(l => l.on > .02).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)); const lit = desk.beams.length; for (let i = 0; i < LINES; i++) { const b = desk.beams[i], a = this.own.uHang.value[i], c = this.own.uHangTint.value[i]; if (b) { a.set(D.x + b.x + o.x, D.z + b.z + o.z, b.on, b.tight); c.set(b.tint[0], b.tint[1], b.tint[2]); continue; } const l = order[i - lit]; if (!l) { a.set(0, 9999, 0, 0); continue; } const d = l.name ? SIGNS[l.name].down : 5; sway(l.x, l.z, l.phase, d * .5, t, this.v); a.set(this.v.x + o.x, this.v.z + o.z, l.on * (l.name ? .9 : .55), 0); c.copy(l.tint); }
     if (this.fish) { for (let i = 0; i < this.fish.count; i++) { const f = i / this.fish.count, a = t * .11 + Math.sin(f * 40) * .22 + f * .9, r = 6.4 + Math.sin(f * 17) * 1.1, y = -3.3 + Math.sin(a * 1.7 + f * 9) * .7 + Math.cos(f * 31) * .5; this.v.set(Math.cos(a) * r + 1.2, y, -4.6 + Math.sin(a) * r * .72); const yaw = Math.atan2(-Math.cos(a) * r * .72, -Math.sin(a) * r) + Math.sin(t * 6.5 + f * 50) * .16; this.q.setFromAxisAngle(UP, yaw); this.s.setScalar(1.15 + .5 * Math.sin(f * 23)); this.m.compose(this.v, this.q, this.s); this.fish.setMatrixAt(i, this.m); } this.fish.instanceMatrix.needsUpdate = true; }
   }
   /** Which open line is nearest the middle of the view, if any is. */

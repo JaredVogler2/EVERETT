@@ -29,6 +29,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pin-aside, .pin-off { grid-column: 2 / -1; font-size: .84em; font-style: italic; color: var(--soft); }
 .pin[aria-disabled] { opacity: .62; }
 .pin.no { animation: no .3s; }
+/* One of a good many. It says what it is when somebody is about to touch it. */
+.pin.quiet:not(.open) { grid-template-columns: 1fr !important; padding: 0 !important; width: 44px; background: none; } .pin.quiet:not(.open) > :not(.pin-dot) { display: none; } .pin.quiet:not(.open) .pin-dot { grid-column: 1 !important; box-shadow: 0 0 0 4px rgba(11, 20, 24, .5), 0 0 0 5.5px rgba(245, 234, 211, .5); }
 .pin-dot { grid-column: 1; grid-row: 1; } .pin-say { grid-column: 2; grid-row: 1; } .pin-cost { grid-column: 3; grid-row: 1; }
 /* The other way round, for things near the right-hand side. */
 .pin.flip, .pin.edge.toRight { grid-template-columns: auto auto 22px; padding: 6px 5px 7px 13px; text-align: right; }
@@ -97,6 +99,32 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @keyframes ring { from { transform: scale(.08); opacity: calc(.9 * var(--k, 1)) } to { transform: scale(1); opacity: 0 } }
 @keyframes hold { to { visibility: hidden } }
 
+/* What is known, on a card that stays up while somebody thinks about it. */
+.plate, .seam-say { background: #e8dec5; color: #1c282c; box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 6px 26px rgba(0, 0, 0, .38); }
+.plate { position: absolute; left: var(--side); top: calc(var(--top) + 6px); width: min(20.5em, 38vw); max-height: calc(100% - 230px); overflow-y: auto; overscroll-behavior: contain; pointer-events: auto !important; padding: 13px 17px 15px; line-height: 1.34; z-index: 2; }
+.plate > div { margin: 0 0 .72em; animation: row .5s both; } .plate > div:last-child { margin: 0; }
+.plate b, .seam-say b { display: block; font-weight: 600; font-size: .8em; line-height: 1.3; color: #75531d; margin-bottom: .1em; }
+.plate .row-ask .row-say { font-style: italic; } .plate .row-proof b { display: none; } .plate > .more { margin-top: -.45em; }
+@keyframes row { from { opacity: 0; transform: translateY(5px) } }
+.looking { position: absolute; left: 50%; bottom: calc(var(--low) + 92px); transform: translateX(-50%); display: grid; grid-template-columns: 1fr auto; column-gap: 18px; align-items: baseline; width: min(23em, 88vw); padding: 12px 12px 6px 18px; border-radius: 16px; background: var(--shade); }
+.looking p { margin: 0; } .looking-count { color: var(--soft); font-size: .86em; font-variant-numeric: tabular-nums; padding-right: 8px; }
+.looking-line { grid-column: 1 / -1; grid-row: 2; height: 2px; margin: 9px 8px 0 0; background: linear-gradient(90deg, var(--red) calc(var(--k, 0) * 100%), var(--edge) 0); }
+.looking-stop { grid-column: 1 / -1; justify-self: end; min-height: 44px; padding: 0 12px; pointer-events: auto; color: var(--soft); } .looking-stop:disabled { opacity: .5; }
+
+/* Two of them, from the same spot. */
+.seam { position: absolute; inset: 0; pointer-events: auto !important; touch-action: none; cursor: ew-resize; --k: 100%; }
+.seam > * { position: absolute; }
+.seam-was { inset: 0; width: 100%; height: 100%; clip-path: inset(0 calc(100% - var(--k)) 0 0); }
+.seam-line { top: 0; bottom: 0; left: var(--k); width: 2px; margin-left: -1px; background: var(--paper); box-shadow: 0 0 14px rgba(0, 0, 0, .55); pointer-events: none; }
+.seam-dial { -webkit-appearance: none; appearance: none; left: -24px; top: calc(44% - 24px); width: calc(100% + 48px); height: 48px; margin: 0; background: none; cursor: ew-resize; pointer-events: none; touch-action: none; }
+.seam-dial::-webkit-slider-runnable-track { height: 48px; background: none; } .seam-dial::-moz-range-track { height: 48px; background: none; }
+.seam-dial::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; pointer-events: auto; width: 48px; height: 48px; border-radius: 50%; border: 2px solid var(--paper); background: rgba(11, 20, 24, .8) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5ead3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center / 24px no-repeat; }
+.seam-dial::-moz-range-thumb { pointer-events: auto; width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--paper); background: rgba(11, 20, 24, .8) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f5ead3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center / 24px no-repeat; }
+.seam-dial:focus-visible { outline: none; box-shadow: none; } .seam-dial:focus-visible::-webkit-slider-thumb { outline: 3px solid var(--paper); outline-offset: 3px; } .seam-dial:focus-visible::-moz-range-thumb { outline: 3px solid var(--paper); outline-offset: 3px; }
+.seam-flip { left: clamp(48px, var(--k), calc(100% - 48px)); top: calc(44% + 32px); transform: translateX(-50%); min-width: 72px; min-height: 44px; padding: 4px 18px 6px; border-radius: 22px; background: var(--shade); }
+.seam-say { bottom: var(--low); margin: 0; width: min(19em, 32vw); padding: 10px 15px 12px; line-height: 1.32; pointer-events: none; transition: opacity .3s; } .seam-left { left: var(--side); background: #cfcdc4; } .seam-right { right: var(--side); }
+.all-was .seam-right, .all-now .seam-left { opacity: .34; } .seam.quiet { cursor: progress; } .seam.quiet > :not(.seam-was) { display: none; }
+
 /* Titles, black and eyelids. */
 .card { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; opacity: 0; transition: opacity .9s; }
 .card.on { opacity: 1; }
@@ -119,6 +147,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .r-cut { font-size: 1.5em; font-weight: 500; margin: 2.2em 0 .6em; padding-top: 1.1em; border-top: 1px solid var(--edge); }
 .r-cut:first-child { border: 0; margin-top: 0; padding-top: 0; }
 .r-card { font-weight: 500; letter-spacing: .08em; margin: 1.4em 0 .8em; } .r-card small { display: block; font-size: .6em; letter-spacing: 0; color: var(--soft); }
+.r-note { padding-left: .8em; border-left: 3px solid var(--brass); }
 .r-think { font-style: italic; } .r-hear { color: #bcd3cc; } .r-hear::before { content: "♪ "; } .r-time { color: var(--soft); font-size: .88em; font-variant-numeric: tabular-nums; }
 .r-did { color: var(--soft); border-left: 3px solid var(--edge); padding-left: .8em; margin: 1.5em 0 1em !important; }
 .read-acts { margin-top: 1.4em; display: grid; gap: 8px; }
@@ -130,8 +159,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .read-acts.busy { opacity: .4; pointer-events: none; }
 
 .contrast .pin, .contrast .grip button, .contrast .grip-note, .contrast .cap-line, .contrast .cap-sound, .contrast .hint { background: #000; color: #fff; box-shadow: 0 0 0 1.5px #fff; }
+.contrast .plate, .contrast .seam-say { background: #fff; color: #000; box-shadow: 0 0 0 2px #000; } .contrast .plate b, .contrast .seam-say b { color: #000; } .contrast .looking, .contrast .seam-flip { background: #000; box-shadow: 0 0 0 1.5px #fff; }
 .contrast .cap-name, .contrast .pin-cost { color: #ffd37a; } .contrast .pin-aside, .contrast .grip-aside, .contrast .r-aside { color: #fff; }
-@media (max-width: 619px) { .pin { max-width: min(15.5em, 74vw); font-size: .94em; } .cap-line { font-size: 1.14em; } }
-@media (max-height: 480px) { .pin { font-size: .9em; } .card.over { padding-top: 8vh; } .cap-line { font-size: 1.08em; } }
+@media (max-width: 619px) { .plate { width: auto; right: 62px; max-height: 38%; padding: 9px 13px 11px; font-size: .95em; } .seam-say { width: calc(50% - var(--side) - 4px); padding: 8px 11px 10px; font-size: .9em; } } @media (max-width: 619px) { .pin { max-width: min(15.5em, 74vw); font-size: .94em; } .cap-line { font-size: 1.14em; } }
+@media (max-height: 480px) { .plate { max-height: calc(100% - 120px); font-size: .9em; padding: 9px 13px 10px; width: min(20em, 34vw); } .seam-say { font-size: .88em; padding: 7px 12px 9px; } .looking { bottom: calc(var(--low) + 40px); } } @media (max-height: 480px) { .pin { font-size: .9em; } .card.over { padding-top: 8vh; } .cap-line { font-size: 1.08em; } }
+.still .plate > div { animation: none; }
 .still .pin, .still .cap-line, .still .cap-sound, .still .card { transition-duration: .01s; } .still .ring::before { animation-timing-function: steps(2, end); }
 @media (forced-colors: active) { .pin, .grip button, .r-act { border: 1px solid ButtonText; } }

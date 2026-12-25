@@ -20,7 +20,9 @@ export class Eye {
   yaw = 0; pitch = 0; private turnTo: Turn | null = null; private spun = 0;
   private limit: [number, number, number, number] | null = null;          // yaw from, yaw reach, pitch low, pitch high
   /** Seconds since the player last moved their own head. */
-  idle = 99; still = false; fov = 58; private zoom = 0; private zoomTo = 0;
+  idle = 99; still = false; /** Not so much as a breath, while two pictures are being held against one another. */ steady = false; fov = 58; private zoom = 0; private zoomTo = 0;
+  /** How far the middle of the picture has been pushed over to make room for a card, in pixels, and how far it should be. */
+  private over = { x: 0, y: 0 }; aside = { x: 0, y: 0 };
   private stride = 0; private pace = 0; moving = false;
   private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; home: boolean; pass?: (k: number) => void; done: () => void } | null = null;
   private route: { way: V3[]; i: number; v: number; body: Body; done: () => void } | null = null;
@@ -105,7 +107,7 @@ export class Eye {
     if (r.i >= r.way.length - 1) { this.route = null; r.done(); }
   }
   private place(time: number) {
-    const b = this.body, sway = this.still ? 0 : 1, step = Math.sin(this.stride / .74 * Math.PI) * this.pace * sway;
+    const b = this.body, sway = this.still || this.steady ? 0 : 1, step = Math.sin(this.stride / .74 * Math.PI) * this.pace * sway;
     const want = new Vector3(); if (this.leanTo) { const l = this.leanTo.at; want.set(l.x - this.feet.x, 0, l.z - this.feet.z); const m = Math.min(1.5, want.length()); if (m > 0) want.setLength(m); }
     this.lean.lerp(want, this.still ? 1 : ease(3.4, this.dt));
     this.at.set(this.feet.x + this.lean.x, this.feet.y + this.high + Math.abs(step) * .028 - .012 * this.pace * sway + Math.sin(time * 1.25) * .0035 * sway, this.feet.z + this.lean.z).applyMatrix4(b.group.matrixWorld);
@@ -114,7 +116,12 @@ export class Eye {
     this.lens();
   }
   /** Tall screens see more up and down so that they still see enough to the side. */
-  private lens() { const cam = this.camera, a = cam.aspect, wide = 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / a) * 180 / Math.PI, f = clamp(Math.max(this.fov, wide), 40, 80) * (1 - this.zoom * .3); if (Math.abs(cam.fov - f) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } }
+  private lens() { const cam = this.camera, a = cam.aspect, wide = 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / a) * 180 / Math.PI, f = clamp(Math.max(this.fov, wide), 40, 80) * (1 - this.zoom * .3); if (Math.abs(cam.fov - f) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } this.make(); }
+  /** Whatever is being looked at goes to the middle of what is left of the picture. */
+  private make() {
+    const o = this.over, a = this.aside, k = this.still ? 1 : ease(3.4, this.dt), cam = this.camera, dx = (a.x - o.x) * k, dy = (a.y - o.y) * k; if (Math.abs(dx) + Math.abs(dy) < .02 && (o.x || o.y || !cam.view?.enabled)) return; o.x += dx; o.y += dy; if (!a.x && !a.y && Math.abs(o.x) + Math.abs(o.y) < .6) { o.x = o.y = 0; cam.clearViewOffset(); return; }
+    const e = this.set.stage.renderer.domElement, w = e.clientWidth || 1, h = e.clientHeight || 1; cam.setViewOffset(w, h, -o.x, -o.y, w, h);
+  }
   private quat = new Quaternion(); private quat2 = new Quaternion(); private spot = new Vector3(); private eyeTo = new Vector3();
   private glide(dt: number) {
     const f = this.flight!; f.k = Math.min(1, f.k + dt / f.s); const u = f.k, k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, cam = this.camera;

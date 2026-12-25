@@ -3,7 +3,7 @@
 // on a bus. Same rules, same choices, nothing left out.
 import type { Act } from '../core/scene.ts';
 import type { Frame } from './host.ts';
-import { linesOf, priceOf, type Line } from './print.ts';
+import { linesOf, pairOf, priceOf, type Line } from './print.ts';
 import { dress } from './captions.ts';
 import type { Sound } from '../audio/types.ts';
 import { Grip, isDoor } from './grip.ts';
@@ -21,15 +21,16 @@ export class Reader {
   clear() { this.page.textContent = ''; }
   private line(l: Line, you: string): HTMLElement {
     if (l.kind === 'card') { const [a, b] = l.text.split('\n'), h = el('h2', 'r-card', a); if (b) h.append(el('small', '', b)); return h; }
-    const p = el('p', 'r-' + l.kind); if (l.kind === 'say') { p.append(el('b', l.who === you ? 'mine' : '', l.who + (l.via && VIA[l.via] ? ` (${VIA[l.via]})` : '') + ': ')); const s = el('span', ''); dress(s, l.text); p.append(s); } else dress(p, l.text); return p;
+    const p = el('p', 'r-' + l.kind); if (l.kind === 'note') { if (l.who) p.append(el('b', '', l.who), ' '); const s = el('span', ''); dress(s, l.text); p.append(s); return p; } if (l.kind === 'say') { p.append(el('b', l.who === you ? 'mine' : '', l.who + (l.via && VIA[l.via] ? ` (${VIA[l.via]})` : '') + ': ')); const s = el('span', ''); dress(s, l.text); p.append(s); } else dress(p, l.text); return p;
   }
   /** Add what just happened and what could be done about it. */
   add(f: Frame, chosen?: Act) {
     this.frame = f; const you = f.people[f.view.who]?.first ?? '', name = (p: number) => f.people[p]?.first ?? 'Somebody'; if (chosen) this.page.append(el('p', 'r-did', chosen.say));
     let at: HTMLElement | null = null; for (const b of f.view.beats) {
-      if (b.b === 'cut') { const h = el('h2', 'r-cut', name(b.who)); at ??= h; this.page.append(h); }
+      if (b.b === 'cut' && b.who) { const h = el('h2', 'r-cut', name(b.who)); at ??= h; this.page.append(h); }
       for (const l of linesOf([b], name)) { const last = this.page.lastElementChild; if (l.kind === 'time' && last?.className === 'r-time') last.remove(); const e = this.line(l, you); at ??= e; this.page.append(e); }
     }
+    if (f.view.pair) for (const l of pairOf(f.view.pair)) { const e = this.line(l, you); at ??= e; this.page.append(e); }
     while (this.page.childElementCount > 500) this.page.firstElementChild!.remove(); this.offer(f.view.acts); (at ?? this.page.lastElementChild)?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
   private offer(acts: readonly Act[]) {

@@ -44,10 +44,10 @@ export class TownSet {
   readonly air = new Group(); readonly moving: Moving; readonly deep = new Undertow();
   /** Where the story is. Decides what is worth drawing. */
   now: Now = { place: '', area: null, year: 0, way: '', low: false };
-  private stage: Stage; private shop: Shop; private asked = new Map<string, Promise<void>>(); private far = new Map<Area, Mesh>(); private wish = new Map<string, Options>(); private standing = new Map<string, string>(); private coming = new Map<string, { key: string; job: Promise<void> }>(); private wanted = new Set<Area>(); private seat = new Map<string, V3>();
+  readonly stage: Stage; private shop: Shop; private asked = new Map<string, Promise<void>>(); private far = new Map<Area, Mesh>(); private wish = new Map<string, Options>(); private standing = new Map<string, string>(); private coming = new Map<string, { key: string; job: Promise<void> }>(); private wanted = new Set<Area>(); private seat = new Map<string, V3>();
   private lamps: PlacedLight[] = []; private lampAge = 99; private carParts = new Map<CarKind, BufferGeometry>(); private cars: Mesh[] = []; private carList: { z: number; kind: CarKind; n: number }[] = [];
   private index = new Map<string, { body: Body; mark?: Mark; at: V3 }>(); private room = ''; fast = 0; lanterns = 7;
-  still = false; t = 0; trainSpeed = 0;
+  still = false; t = 0; trainSpeed = 0; private lull = 1;
 
   constructor(stage: Stage, shop: Shop) {
     this.stage = stage; this.shop = shop; this.paint = paintMaterial();
@@ -134,7 +134,8 @@ export class TownSet {
   private real(name: string): string { if (name.startsWith('room.') && ROOMS[this.room]) return ROOMS[this.room].names[name.slice(5)] ?? ROOMS[this.room].names.me; return name in BAND && this.wish.get('hallInside')?.use === 'gig' ? BAND[name] : name; }
   /** Where a name is right now, in the world. */
   where(said: string): Where {
-    this.refresh(); if (said.startsWith('under.') && said !== 'under.eye') return { at: this.deep.where(said), face: 0, pose: 'stand', h: 0, body: this.bodies.under, stand: false };
+    this.refresh(); if (said === 'under.desk') { const at = this.deep.desk.eyes(this.stage.camera.aspect); at.y -= 1.5; return { at, face: Math.PI, pose: 'stand', h: 0, body: this.bodies.under, stand: true }; }
+    if (said.startsWith('under.') && said !== 'under.eye') return { at: this.deep.where(said), face: 0, pose: 'stand', h: 0, body: this.bodies.under, stand: false };
     const name = this.real(said), other = ALIAS[name], own = this.index.get(name), hit = own && (own.mark || !NOTES[name]) ? own : NOTES[name] ? undefined : this.index.get(other ?? '');
     if (hit) { const { body, mark } = hit; return { at: body.world(mark?.at ?? hit.at), face: (mark?.face ?? 0) + body.deck.ry, pose: mark?.pose ?? 'stand', h: mark?.h ?? 0, body, stand: !!mark }; }
     const note = NOTES[name] ?? NOTES[other ?? '']; if (note) return { at: new Vector3(...note.at), face: note.face ?? 0, pose: note.pose ?? 'stand', h: note.h ?? 0, body: this.land, stand: true };
@@ -169,7 +170,7 @@ export class TownSet {
       if (id !== 'rowboat' || this.now.area === 'row') { w.setWake(slot, { x: p.x, z: p.z, heading: -p.ry, speed: b.group.visible ? Math.min(1, p.speed / 1.6) : 0, length: id === 'ferry' ? 20 : id === 'launch' ? 6 : 3.6 }); slot = 1; }
     }
     const bus = this.bodies.bus, q = busAt(this.trips.bus, t); this.place(bus, q.x, 2.1, q.z, q.ry, 0, bus.under && !this.still ? Math.sin(time * 9) * .0011 : 0); bus.speed = q.speed; bus.under = q.under; bus.group.visible = !q.away && !deep && !inland; bus.deck.off = q.away || !bus.parts.size;
-    { const u = this.bodies.under; this.place(u, 120 + Math.sin(time * .05) * .3 * sway, -Undertow.DEEP - 1.5 + Math.sin(time * .19) * .09 * sway, -30 + Math.cos(time * .043) * .3 * sway, Math.sin(time * .037) * .06 * sway, 0, 0); u.deck.off = !deep; u.group.visible = deep; }
+    { const u = this.bodies.under; this.lull += ((this.deep.desk.open ? .1 : 1) - this.lull) * Math.min(1, dt * .8); const q = sway * this.lull; this.place(u, 120 + Math.sin(time * .05) * .3 * q, -Undertow.DEEP - 1.5 + Math.sin(time * .19) * .09 * q, -30 + Math.cos(time * .043) * .3 * q, Math.sin(time * .037) * .06 * q, 0, 0); u.deck.off = !deep; u.group.visible = deep; }
     // Gangways sit on the boat while she is alongside and lift clear when she goes.
     const f = this.trips.ferry, home = this.bodies.ferry; for (const [g, side] of [[this.gangW, 'west'], [this.gangE, 'east']] as const) {
       const p = boatAt('ferry', f, t), at = !p.under && this.ferry && (side === 'west') === (p.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep && !inland; this.planks[side].off = !at || deep;

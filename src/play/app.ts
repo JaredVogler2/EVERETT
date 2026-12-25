@@ -3,7 +3,7 @@
 import { Vector3 } from 'three';
 import { principal, type Look, type Pronoun } from '../core/cast.ts';
 import type { SpotId } from '../core/places.ts';
-import type { Act, View } from '../core/scene.ts';
+import type { Act, Pair, View } from '../core/scene.ts';
 import { DAY, dayOfYear, minuteOf } from '../core/clock.ts';
 import { Ambience, type Here } from '../audio/ambience.ts';
 import type { Sound } from '../audio/types.ts';
@@ -17,7 +17,10 @@ import { Crowd } from './crowd.ts';
 import { Curtain } from './curtain.ts';
 import { Eye } from './eye.ts';
 import { Handles, type Seen } from './handles.ts';
-import type { Frame, Known } from './host.ts';
+import { Looking, Plate } from './plate.ts';
+import { Seam } from './seam.ts';
+import type { Laid } from '../content/bench.ts';
+import type { Frame, Known, Request } from './host.ts';
 import { Input } from './input.ts';
 import { Link } from './link.ts';
 import { Performer } from './performer.ts';
@@ -41,6 +44,8 @@ export class App {
   readonly link: Link; readonly settings: Settings = loadSettings(); readonly pulse = new Pulse(); readonly sound: Sound;
   readonly ui: HTMLElement; readonly canvas: HTMLCanvasElement; readonly reader: Reader; private parts: Parts;
   stage: Stage | null = null; shop!: Shop; set!: TownSet; eye!: Eye; actors!: Actors; things!: Things; hands: Hands | null = null; private ambience!: Ambience; captions!: Captions; handles!: Handles; curtain!: Curtain; performer!: Performer; crowd!: Crowd; input!: Input;
+  /** What is known, and how a long look is getting on. */
+  plate!: Plate; looking!: Looking; seam!: Seam; /** The last of what might have been that anybody was shown. */ private other: Pair | null = null;
   frame: Frame | null = null; private people: Record<number, Person> = {}; private asked = 0; private busy = false; private time = 0; private last = 0; private paused = false;
   private held: Act | null = null; private grip = new Grip(); private rings = el('div', 'rings'); private hint = el('p', 'hint'); readonly corner = el('button', 'corner');
   /** For tests and for reading faster than real time. */
@@ -58,7 +63,7 @@ export class App {
   draw(t: Settings['tier']) { this.auto = t === 'auto'; this.stage?.setTier(t === 'auto' ? 'high' : t); this.stale = true; }
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, parts: Parts) {
-    this.canvas = canvas; this.ui = ui; this.parts = parts; this.sound = parts.sound; this.link = new Link(parts.game); this.reader = new Reader(ui);
+    this.canvas = canvas; this.ui = ui; this.parts = parts; this.sound = parts.sound; this.link = new Link(parts.game); this.reader = new Reader(ui); this.looking = new Looking(ui);
     this.reader.onact = (a, p) => this.submit(a, p); this.reader.ondoor = a => this.ondoor(a); this.reader.sound = this.sound;
     this.corner.type = 'button'; this.corner.setAttribute('aria-label', 'Pause and settings'); this.corner.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'; this.corner.addEventListener('click', () => this.ondoor(null));
     ui.append(this.corner); this.wear();
@@ -70,15 +75,15 @@ export class App {
   /** Build the stage. False if this machine cannot draw it, in which case the words still work. */
   light(tier?: Tier): boolean {
     try { this.stage = new Stage(this.canvas); } catch { this.stage = null; this.settings.mode = 'read'; document.documentElement.classList.add('no-stage'); return false; }
-    const s = this.stage, shop = this.shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => { this.chose = performance.now(); void this.sound.unlock(); }; this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
+    const s = this.stage, shop = this.shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.plate = new Plate(this.ui); this.seam = new Seam(this.ui); this.looking.onstep = done => this.set.deep.looking(done); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => { this.chose = performance.now(); void this.sound.unlock(); }; this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
     this.actors = new Actors(this.set, this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, this.pulse, n => this.performer.point(n), this.parts.figure ? o => shop.person(o) : null); this.things = new Things(this.set, shop, this.actors); this.set.extra = out => this.things.lamps(out);
     if (this.parts.hands) { this.hands = this.parts.hands(); this.hands.camera = s.camera; s.scene.add(this.hands.root); this.things.hands = this.hands; } this.things.later = s => this.pulse.wait(s, false);
     this.actors.me = () => ({ body: this.eye.body, feet: this.eye.feet, yaw: this.eye.yaw }); this.ambience = new Ambience(this.sound); this.actors.onstep = (at, v) => { const d = at.distanceTo(this.eye.at); if (d < 26) this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .7 }); }; this.eye.onstep = (at, v) => this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .5 });
-    this.performer = new Performer({ stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, hands: this.hands, captions: this.captions, handles: this.handles, sound: this.sound, pulse: this.pulse, curtain: this.curtain, motion: () => !this.still, turns: this.settings.turn, ring: (at, k) => this.ripple(at, k) });
-    this.crowd = new Crowd({ stage: s, set: this.set, eye: this.eye, actors: this.actors, performer: this.performer, make: this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, sculpt: this.parts.figure ? o => shop.person(o) : null, ask: (spots, t, most) => this.link.ask({ k: 'crowd', spots, t, most }), who: (pid, k) => this.known(pid, k), frame: () => this.frame, still: () => this.still });
-    this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.point(a.on!), { rate: 2 }); };
+    this.performer = new Performer({ stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, hands: this.hands, captions: this.captions, handles: this.handles, sound: this.sound, pulse: this.pulse, curtain: this.curtain, motion: () => !this.still, turns: this.settings.turn, ring: (at, k) => this.ripple(at, k), plate: this.plate, seam: this.seam });
+    this.crowd = new Crowd({ stage: s, set: this.set, eye: this.eye, actors: this.actors, performer: this.performer, make: this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, sculpt: this.parts.figure ? o => shop.person(o) : null, ask: (spots, t, most) => this.link.ask({ k: 'crowd', spots, t, most }), who: (pid, k) => this.known(pid, k), frame: () => this.frame?.desk ? null : this.frame, still: () => this.still });
+    this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.sight(a.on!), { rate: 2 }); };
     this.input = new Input(this.canvas, { look: (x, y) => { if (this.grip.drag(-x / 2.2)) return; this.eye.drag(x, y); this.hint.classList.remove('on'); this.looked = true; }, tap: (x, y) => this.tap(x, y), key: (k, e) => this.key(k, e), press: () => {}, first: () => void this.sound.unlock(), pick: d => this.cycle(d), choose: () => { if (this.performer.playing) { this.pulse.hurry(); return; } const b = document.activeElement; if (b instanceof HTMLButtonElement) b.click(); else this.handles.focusFirst(); }, back: () => this.back() });
-    s.setTier(tier ?? (this.settings.tier === 'auto' ? 'high' : this.settings.tier)); this.auto = !tier && this.settings.tier === 'auto'; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
+    s.setTier(tier ?? (this.settings.tier === 'auto' ? 'high' : this.settings.tier)); this.auto = !tier && this.settings.tier === 'auto'; let fitted: ReturnType<typeof setTimeout> | undefined; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; if (this.seam.on) { clearTimeout(fitted); fitted = setTimeout(() => this.performer.refit(), 260); } }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
     this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.sound.rest(); else if (!this.shut) { this.last = 0; this.sound.wake(); } }); return true;
   }
@@ -88,7 +93,7 @@ export class App {
   /** Put the settings on. */
   wear() {
     const s = this.settings, r = document.documentElement; r.style.setProperty('--text', String(s.text)); r.classList.toggle('contrast', s.contrast); r.classList.toggle('still', this.still); keepSettings(s); this.sound.volume(s.sound, s.music);
-    if (this.stage) { Object.assign(this.captions, { pace: s.pace || 1, waits: s.pace === 0, sounds: s.sounds, describe: s.describe, speech: s.speech }); this.eye.still = this.set.still = this.still; if (this.performer) this.performer.turns = s.turn; light.uStill.value = this.still ? 1 : 0; if (this.input) { this.input.speed = s.look; this.input.invert = s.invert; } }
+    if (this.stage) { Object.assign(this.captions, { pace: s.pace || 1, waits: s.pace === 0, sounds: s.sounds, describe: s.describe, speech: s.speech }); this.eye.still = this.set.still = this.seam.still = this.still; if (this.performer) this.performer.turns = s.turn; light.uStill.value = this.still ? 1 : 0; if (this.input) { this.input.speed = s.look; this.input.invert = s.invert; } }
     this.canvas.hidden = !this.drawn; this.reader.show(!this.drawn); r.classList.toggle('reading', !this.drawn); this.stale = true;
   }
   start() { this.last = 0; requestAnimationFrame(t => this.tick(t)); }
@@ -102,12 +107,15 @@ export class App {
     if (fresh) await this.performer.play(f.view, this.people); else { await this.performer.open(f.view, this.people); await this.crowd.ready(); void this.curtain.fade(0, 1); } if (this.frame === f) this.offer(f.view);
   }
   /** Do one thing and see what comes of it. */
-  async submit(a: Act, p?: unknown): Promise<void> {
-    if (this.busy) return; this.busy = true; const w = Math.round((this.pulse.now - this.asked) * 10); this.handles?.clear(); this.held = null; this.gripOff(); this.hint.classList.remove('on'); this.reader.wait(true);
+  submit(a: Act, p?: unknown): Promise<void> { const w = Math.round((this.pulse.now - this.asked) * 10); return this.turn(this.frame?.desk ? { k: 'desk', a: a.id } : { k: isDoor(a) ? 'enter' : 'act', a: a.id, p, w }, a); }
+  /** Sit down at the table on the bed of the river, with this on it already. */
+  sit(a: Act | null, open?: Laid): Promise<void> { return this.turn({ k: 'desk', open }, a); }
+  private async turn(r: Extract<Request, { k: 'act' | 'enter' | 'desk' }>, a: Act | null): Promise<void> {
+    if (this.busy) return; this.busy = true; const was = this.frame, job = this.link.job(r, this.looking.step); if (r.k === 'desk') { this.looking.begin(job.stop); if (r.a === undefined) this.crowd?.clear(); } this.handles?.clear(); this.held = null; this.gripOff(); this.hint.classList.remove('on'); this.reader.wait(true);
     try {
-      const f = await this.link.ask(isDoor(a) ? { k: 'enter', a: a.id, p, w } : { k: 'act', a: a.id, p, w }); this.frame = f; this.meet(f.people); this.onframe(f, a); this.reader.add(f, a); this.busy = false; this.reader.wait(false);
-      if (this.drawn) { this.performer.done(); const over = await this.performer.play(f.view, this.people); if (over && this.frame === f) this.offer(f.view); }
-    } catch (e) { this.busy = false; this.reader.wait(false); if (this.frame && this.drawn) this.offer(this.frame.view); console.error(e); }
+      const f = await job.answer; this.looking.end(); this.frame = f; this.meet(f.people); this.onframe(f, a); this.reader.add(f, a ?? undefined); this.busy = false; this.reader.wait(false);
+      if (this.drawn) { this.performer.done(); if (f.view.pair && f.view.pair.k !== 'changed' && !(this.other?.k === 'gain' && f.view.key.startsWith('watch'))) this.other = f.view.pair; const over = was?.desk && !f.desk ? await this.performer.surface(f.view, this.people, a?.id === 'in' ? this.other : null) : await this.performer.play(f.view, this.people); if (over && this.frame === f) this.offer(f.view); }
+    } catch (e) { this.looking.end(); this.busy = false; this.reader.wait(false); if (this.frame && this.drawn) this.offer(this.frame.view); console.error(e); }
   }
   /** What came of something, told from the beginning. For somebody who left in the middle of it. */
   async tell(f: Frame, a: Act): Promise<void> { this.handles?.clear(); this.frame = f; this.meet(f.people); this.onframe(f, a); this.reader.add(f, a); if (!this.drawn) return; this.performer.done(); if (await this.performer.play(f.view, this.people) && this.frame === f) this.offer(f.view); }
@@ -118,7 +126,7 @@ export class App {
   }
   /** Somebody else is making up their mind, and takes as long as they took. Nothing goes on without you while you have hold of something, or if you've said you want to be waited for. */
   private async patience(a: Act, f: Frame) { for (let left = Number(a.with!.after) / 10; ;) { await this.pulse.wait(.25, false); if (this.frame !== f) return; if (this.held || this.busy || !this.settings.pace || !this.drawn) continue; left -= .25 * this.settings.pace; if (left <= 0) { void this.submit(a, { by: 'time' }); return; } } }
-  private offer(v: View) { this.asked = this.pulse.now; this.held = null; this.gripOff(); this.handles.show(v.acts); this.crowd.settle(v); this.face(v); this.captions.hold(true); const soon = v.acts.find(a => a.with?.after !== undefined); if (soon && this.frame) void this.patience(soon, this.frame); if (!this.looked && !this.told) void this.pulse.wait(4, false).then(() => { if (!this.looked && !this.told && !this.busy && !this.held && !this.performer.playing) { this.told = true; void this.pulse.wait(7, false).then(() => this.hint.classList.remove('on')); this.hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to look around' : 'Drag to look around. Tab and Enter work too.'; this.hint.classList.add('on'); } }); }
+  private offer(v: View) { this.asked = this.pulse.now; this.held = null; this.gripOff(); this.handles.show(v.acts); if (!this.frame?.desk) this.crowd.settle(v); this.face(v); this.captions.hold(true); const soon = v.acts.find(a => a.with?.after !== undefined); if (soon && this.frame) void this.patience(soon, this.frame); if (!this.looked && !this.told && !this.frame?.desk) void this.pulse.wait(4, false).then(() => { if (!this.looked && !this.told && !this.busy && !this.held && !this.performer.playing) { this.told = true; void this.pulse.wait(7, false).then(() => this.hint.classList.remove('on')); this.hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to look around' : 'Drag to look around. Tab and Enter work too.'; this.hint.classList.add('on'); } }); }
   /** Go to another history, or open this one somewhere else. */
   async leap(f: Frame) { this.performer?.stop(); this.busy = false; if (this.drawn) await this.curtain.fade(1, .6); this.crowd?.clear(); await this.begin(f, false); }
 
@@ -128,8 +136,8 @@ export class App {
   private pick(a: Act, seen: boolean) {
     this.chose = performance.now();
     if (this.busy || this.performer.playing) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; }
-    if (!seen && a.on) { const on = a.on; this.eye.attend(() => this.performer.point(on), { force: true, rate: 3.4 }); return; }
-    if (a.play || a.weigh) void this.hold(a); else { if (a.on) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
+    if (!seen && a.on && !(this.frame?.desk && this.performer.place === 'under') && !(a.on === 'me' && this.frame?.desk)) { const on = a.on; this.eye.attend(() => this.performer.point(on), { force: true, rate: 3.4 }); return; }
+    if (a.play || a.weigh) void this.hold(a); else { if (a.on && !this.frame?.desk) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
   }
   /** You have hold of it now. Go through with it, or let go. */
   private async hold(a: Act) {
@@ -164,7 +172,7 @@ export class App {
   // ---- drawing
   private v = new Vector3();
   private see(a: Act): Seen | null {
-    if (!a.on) return null; if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6 }; const cam = this.stage!.camera; this.performer.point(a.on, this.v); if (/^p:/.test(a.on)) this.v.y -= .42; const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); const front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
+    if (!a.on || (a.on === 'me' && this.frame?.desk)) return null; if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6 }; const cam = this.stage!.camera; this.performer.point(a.on, this.v); if (/^p:/.test(a.on)) this.v.y -= .42; const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); const front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far };
   }
   /** What a label should not cover: faces, and the clock. */
@@ -180,8 +188,8 @@ export class App {
     requestAnimationFrame(t => this.tick(t)); const raw = this.last ? now - this.last : 16; this.last = now; if (this.paused && this.drawn) return; if (this.shut) { if (this.stale && this.drawn) { this.stale = false; this.stage!.render(); } return; } const dt = Math.min(this.rush > 1 ? .4 : .1, raw / 1000), fast = dt * this.rush; this.reader.tick(performance.now()); if (!this.drawn) { this.pulse.tick(fast); return; }
     this.govern(raw); this.time += dt; this.input.update(dt); if ((this.input.forward || this.input.side) && this.eye.travelling && !this.performer.playing) this.eye.land();
     if (!this.performer.playing && (this.input.forward || this.input.side) && !this.held) { const v = (this.input.quick ? 3.7 : 1.75) * dt; if (this.eye.step(this.input.forward * v, this.input.side * v)) this.arrive(); } else if (this.eye.travelling && !this.performer.playing) this.arrive();
-    this.pulse.tick(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h)); this.captions.update(fast); this.hold2(w, h);
+    this.pulse.tick(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.performer.between.update(dt); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? this.seam.tall + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box); this.captions.update(fast); this.hold2(w, h);
     this.hear(); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; this.stage!.render(); this.frames++;
   }
   /** Where the ears are, and what goes on making a noise round there. */
