@@ -38,9 +38,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .pin.toLeft .pin-dot { transform: rotate(-135deg); }
 .pin.edge:not(.toLeft):not(.toRight) .pin-dot { border-width: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); }
 /* Behind you, or round the corner. Quieter until you turn that way. */
-.pin.edge { background: none; padding-top: 2px; padding-bottom: 3px; font-size: .9em; max-width: min(15em, 44vw); text-shadow: 0 0 3px #000, 0 1px 6px rgba(0, 0, 0, .9); opacity: 0; }
-.pin.edge.on { opacity: .86; } .pin.edge:hover, .pin.edge:focus-visible { opacity: 1; background: rgba(6, 12, 15, .93); }
-.pin.edge .pin-cost { color: inherit; opacity: .85; }
+.pin.edge { background: rgba(11, 20, 24, .6); padding-top: 3px; padding-bottom: 4px; font-size: .92em; max-width: min(16em, 46vw); opacity: 0; }
+.pin.edge.toLeft { border-top-left-radius: 8px; border-bottom-left-radius: 8px; } .pin.edge.toRight { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+.pin.edge.on { opacity: 1; } .pin.edge:hover, .pin.edge:focus-visible { background: rgba(6, 12, 15, .93); }
 @keyframes no { 25% { margin-left: -5px } 75% { margin-left: 5px } }
 
 /* Something in your hand. */

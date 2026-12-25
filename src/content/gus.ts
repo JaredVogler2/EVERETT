@@ -142,7 +142,7 @@ function* thePaper(s: Scene, slept: Pid) {
   s.until(SATURDAY + 8 * 60 + 40);
 
   // Two people and a skin of metal between them.
-  s.me({ mark: 'bay4.skin', look: 'bay4.rivets' }); if (a !== 'me') s.put(other, 'bay4.behind', { act: 'hold', at: 'bay4.rivets' }); else s.put(HOLLIS, 'bay4.behind', { act: 'hammer', at: 'bay4.rivets' });
+  s.me({ mark: 'bay4.skin', look: 'bay4.rivets' }); if (a !== 'me') s.put(other, 'bay4.behind', { act: 'hold', at: 'bay4.far' }); else s.put(HOLLIS, 'bay4.behind', { act: 'hammer', at: 'bay4.far' });
   s.hear('hammer', undefined, { at: 'bay4.rivets', beats: [0, 9, 18, 27, 36, 45] }).see('You can’t see who’s on the other side of the metal. You can only knock.');
   if (a === 'dell') s.say(DELL, 'How do I tell you if it’s good?', { via: 'wall' }).say(GUS, 'Two taps, it’s good. Then wait. Then one, and that’s me asking for the next.');
   else s.think('Two for good. Then one, for the next.');

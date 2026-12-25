@@ -200,7 +200,7 @@ export class Performer {
     const c = this.c, h = c.hands!, m = c.set.moving, s = .5, r = this.sides(), at = (o: Object3D, x: number, y: number, z: number) => { o.updateWorldMatrix(true, false); return o.localToWorld(new Vector3(x, y, z)); };
     if (a.play === 'steer' && a.with?.oars) {
       if (this.place === 'row') { if (m.oars.length < 2) return null; m.oar = 1; return Promise.all(m.oars.map((o, i) => h.reach(i ? 'L' : 'R', at(o, 0, 0, -.45), 'wrap', { seconds: s, on: o, size: .021 }))); }
-      m.scull = 0; return Promise.all([h.reach('L', at(m.big, 0, 0, -1.5), 'wrap', { seconds: s, on: m.big, size: .034 }), h.reach('R', at(m.big, 0, 0, -1.05), 'wrap', { seconds: s, on: m.big, size: .034 })]);
+      m.scull = 0; return Promise.all([h.reach('L', at(m.big, 0, 0, -.8), 'wrap', { seconds: s, on: m.big, size: .034 }), h.reach('R', at(m.big, 0, 0, -.42), 'wrap', { seconds: s, on: m.big, size: .034 })]);
     }
     if (a.play === 'steer') { const w = c.set.wheel, R = .43; return Promise.all([h.reach('L', at(w, -.02, R * .62, -R * .78), 'wrap', { seconds: s, on: w, size: .018 }), h.reach('R', at(w, -.02, R * .62, R * .78), 'wrap', { seconds: s, on: w, size: .018 })]); }
     if (a.play === 'crank') { const o = m.handle; return h.reach('R', at(o, Math.cos(-.6) * .17, Math.sin(-.6) * .17, .07), 'wrap', { seconds: s, on: o, size: .02 }); }

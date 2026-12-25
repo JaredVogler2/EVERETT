@@ -23,13 +23,15 @@ export class Handles {
       if (price) b.append(el('span', 'pin-cost', price)); if (act.aside && act.weigh) b.append(el('span', 'pin-aside', act.aside)); if (act.off) { b.setAttribute('aria-disabled', 'true'); b.append(el('span', 'pin-off', act.off)); } if (act.weigh) b.classList.add('weigh'); if (act.meta) b.classList.add('meta');
       b.setAttribute('aria-label', act.say + (price ? `. Takes ${priceSaid(act)}` : '') + (act.aside ? `. ${act.aside}` : '') + (act.off ? `. ${act.off}` : '')); b.setAttribute('aria-keyshortcuts', String(i + 1));
       const pin: Pin = { act, el: b, say, lead, led: false, x: -1, y: -1, vx: 0, vy: 0, w: 0, h: 0, mode: 'edge', born: this.now + i * .07, order: i };
-      b.addEventListener('click', e => { e.stopPropagation(); this.pick(pin); }); b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
+      b.addEventListener('click', e => { e.stopPropagation(); if (e.detail && this.now < pin.born + .3) return; this.pick(pin); });   // a finger still drumming didn't mean this one b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
       this.root.append(b); this.pins.push(pin);
     });
   }
   clear() { for (const p of this.pins) p.el.remove(); this.pins = []; this.taken = null; this.onpoint(null); }
   private pick(p: Pin) { if (p.act.off) { p.el.classList.remove('no'); void p.el.offsetWidth; p.el.classList.add('no'); return; } this.onpick(p.act, p.mode === 'near'); }
   key(n: number): boolean { const p = this.pins[n - 1]; if (!p) return false; p.el.focus({ preventScroll: true }); this.pick(p); return true; }
+  /** A finger that lands beside a label meant the label. */
+  nudge(x: number, y: number, slack = 26): boolean { let best: Pin | null = null, far = slack; for (const p of this.pins) { const dx = Math.max(p.x - x, 0, x - p.x - Math.max(p.w, 44)), dy = Math.max(p.y - y, 0, y - p.y - Math.max(p.h, 44)), d = Math.hypot(dx, dy); if (d < far) { far = d; best = p; } } if (best) this.pick(best); return best !== null; }
   by(id: string): Act | undefined { return this.pins.find(p => p.act.id === id)?.act; }
   focusFirst() { this.pins[0]?.el.focus({ preventScroll: true }); }
 

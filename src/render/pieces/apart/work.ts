@@ -18,7 +18,7 @@ function oar(k: Kit, inboard: number, out: number, r: number, blade: number, wid
 /** One of a pair. Two and a quarter metres, a third of it yours. */
 export function rowOar(): Mesh { const k = new Kit(5501); k.openSky(1); oar(k, 0.52, 1.72, 0.021, 0.46, 0.145, tint(P.white, 0xd2c9b2, { m: M.wood })); k.anchor('grip', 0, 0, -0.45); return k.build(); }
 /** The big one. It lives along the saloon roof until something stops. */
-export function sweep(): Mesh { const k = new Kit(5502); k.openSky(1); oar(k, 1.75, 3.3, 0.034, 0.9, 0.21, tint(P.white, 0xb9b09a, { m: M.wood })); for (const z of [-1.5, -1.05]) k.paint(LEATHER).tube([[0, 0, z - 0.1], [0, 0, z + 0.1]], 0.037, 8); k.anchor('grip', 0, 0, -1.5).anchor('grip2', 0, 0, -1.05); return k.build(); }
+export function sweep(): Mesh { const k = new Kit(5502); k.openSky(1); oar(k, 1.12, 5.3, 0.034, 1.1, 0.24, tint(P.white, 0xb9b09a, { m: M.wood })); for (const z of [-0.8, -0.42]) k.paint(LEATHER).tube([[0, 0, z - 0.1], [0, 0, z + 0.1]], 0.037, 8); k.anchor('grip', 0, 0, -0.8).anchor('grip2', 0, 0, -0.42); return k.build(); }
 /** A block between two strakes for the big oar to turn on. Pivot at the origin. */
 export function crutch(): Mesh { const k = new Kit(5503); k.openSky(1); k.paint(P.timber).box(0.12, 0.16, 0.34, 0, -0.24, 0); k.paint(P.iron).beam([0, -0.1, -0.065], [0, 0.05, -0.085], 0.022).beam([0, -0.1, 0.065], [0, 0.05, 0.085], 0.022).torus(0.066, 0.012, 0, -0.1, 0, 10, 5, 3.4); return k.build(); }
 

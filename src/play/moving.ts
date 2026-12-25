@@ -11,7 +11,7 @@ import type { TownSet } from './set.ts';
 
 const HALFTURN = Math.PI / 2;
 /** Over the middle of the transom, where the big oar turns. */
-const STERN = [-9.62, 2.78, 0] as const;
+const STERN = [-9.62, 2.63, 0] as const;
 /** One pull: in, back, out, and round again with the blade flat. */
 function pulled(p: number): { sweep: number; dip: number; feather: number } { const drive = smooth(clamp((p - .1) / .44, 0, 1)), back = smooth(clamp((p - .6) / .38, 0, 1)), wet = smooth(clamp(p / .12, 0, 1)) * (1 - smooth(clamp((p - .5) / .1, 0, 1))); return { sweep: .56 - 1.06 * drive + 1.06 * back, dip: .2 + .22 * wet, feather: (1 - smooth(clamp(p / .1, 0, 1)) * (1 - smooth(clamp((p - .54) / .1, 0, 1)))) * 1.3 }; }
 const TILT = -.92, STAND = -.485, UP = new Vector3(0, 1, 0), ALONG = new Vector3(1, 0, 0), rnd = (...k: number[]) => bits(77, k[0], k[1] ?? 0) / 4294967296;

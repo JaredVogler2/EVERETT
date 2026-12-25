@@ -58,7 +58,7 @@ export class App {
   /** Build the stage. False if this machine cannot draw it, in which case the words still work. */
   light(tier?: Tier): boolean {
     try { this.stage = new Stage(this.canvas); } catch { this.stage = null; this.settings.mode = 'read'; document.documentElement.classList.add('no-stage'); return false; }
-    const s = this.stage, shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => void this.sound.unlock(); this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
+    const s = this.stage, shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => { this.chose = performance.now(); void this.sound.unlock(); }; this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
     this.actors = new Actors(this.set, this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, this.pulse, n => this.performer.point(n), this.parts.figure ? o => shop.person(o) : null); this.things = new Things(this.set, shop, this.actors); this.set.extra = out => this.things.lamps(out);
     if (this.parts.hands) { this.hands = this.parts.hands(); this.hands.camera = s.camera; s.scene.add(this.hands.root); this.things.hands = this.hands; } this.things.later = s => this.pulse.wait(s, false);
     this.actors.me = () => ({ body: this.eye.body, feet: this.eye.feet, yaw: this.eye.yaw }); this.ambience = new Ambience(this.sound); this.actors.onstep = (at, v) => { const d = at.distanceTo(this.eye.at); if (d < 26) this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .7 }); }; this.eye.onstep = (at, v) => this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .5 });
@@ -116,7 +116,7 @@ export class App {
   private async hold(a: Act) {
     this.held = a; this.looked = true; this.hint.classList.remove('on'); this.handles.clear(); const toy = toyFor(a, this.performer.bench(a), p => { if (this.held !== a) return; this.performer.toy = null; this.gripOff(); void this.submit(a, p); }); this.performer.toy = toy; this.grip.show(a, toy); await this.performer.take(a);
   }
-  private gripOff() { this.grip.close(); }
+  private gripOff() { if (this.grip.toy) this.chose = performance.now(); this.grip.close(); }
   private back() { if (!this.held || this.grip.toy?.begun) return; const id = this.held.id; this.performer.release(); this.held = null; this.gripOff(); if (this.frame) { this.handles.show(this.frame.view.acts); this.ui.querySelector<HTMLButtonElement>(`.pin[data-id="${id}"]`)?.focus({ preventScroll: true }); } }
   private cycle(d: 1 | -1) { const b = [...this.ui.querySelectorAll<HTMLButtonElement>('.pin, .grip button')]; if (!b.length) return; const i = b.indexOf(document.activeElement as HTMLButtonElement); b[(i + d + b.length) % b.length]?.focus({ preventScroll: true }); }
   private key(k: string, e: KeyboardEvent): boolean {
@@ -130,7 +130,7 @@ export class App {
   /** Touching the picture: hurry the talk along, or walk to that spot. */
   private tap(x: number, y: number) {
     if (performance.now() - this.chose < 900) return; if (this.performer.playing) { this.pulse.hurry(); return; } if (this.held || !this.eye.free) return;
-    const r = this.canvas.getBoundingClientRect(), dir = new Vector3((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2, .5).unproject(this.stage!.camera).sub(this.eye.at).normalize(), p = this.eye.at.clone();
+    const r = this.canvas.getBoundingClientRect(); if (this.handles.nudge(x - r.left, y - r.top)) return; const dir = new Vector3((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2, .5).unproject(this.stage!.camera).sub(this.eye.at).normalize(), p = this.eye.at.clone();
     for (let s = 0; s < 260; s++) {
       p.addScaledVector(dir, .16); const f = this.set.ground.floor(p.x, p.z, p.y + .1, .3); if (f && p.y - f.y < .12) {
         const here = this.eye.world(), way = this.set.ground.way([here.x, here.y, here.z], [p.x, f.y, p.z]), end = way[way.length - 1]; if (Math.hypot(end[0] - p.x, end[2] - p.z) > 1.5) return;

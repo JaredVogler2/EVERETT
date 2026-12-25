@@ -62,12 +62,13 @@ export const dell1: Script = function* (s) {
   s.put(GUS, 'gus.chair', { stance: 'sit', act: 'sleep', gaze: null }).thing('chairTape', 'gus.chair', 'on').hear('step', undefined, { beats: [0, 70] });
   if (light) s.say(DELL, 'Evening, boss.', { to: GUS }).rest(1.6).say(DELL, 'You left your light on.').rest(1.8); else s.say(DELL, 'Morning, boss.', { to: GUS }).rest(2.6);
   s.see('She’s in the good chair with her chin down. There’s a bit of tape on the arm. NOT YET.');
-  const first = yield* s.ask('porch', [{ id: 'knock', say: 'Knock on the rail', on: 'gus.rail', how: 'knock', play: 'knock' }, { id: 'say', say: 'Say it a bit louder', on: `p:${GUS}`, how: 'talk' }], { self: 'knock' });
-  if (first.a === 'knock') s.hear('knock', undefined, { at: 'gus.rail', beats: strikes(first.p) }); else s.say(DELL, 'Boss?');
+  s.me({ mark: 'gus.foot', look: 'gus.chair' });
+  const first = yield* s.ask('porch', [{ id: 'knock', say: 'Knock on the rail', on: 'gus.post', how: 'knock', play: 'knock' }, { id: 'say', say: 'Say it a bit louder', on: `p:${GUS}`, how: 'talk' }], { self: 'knock' });
+  if (first.a === 'knock') s.hear('knock', undefined, { at: 'gus.post', beats: strikes(first.p) }).me({ look: `p:${GUS}` }); else s.say(DELL, 'Boss?');
   s.rest(2.8);
   // “What do you do if nobody answers?” “Knock again. Then you go round and look.”
-  const again = yield* s.ask('again', [{ id: 'again', say: 'Knock again', on: 'gus.rail', how: 'knock', play: 'knock' }, ...(taught ? [] : [{ id: 'hat', say: 'Take your hat off', on: 'me.hat', how: 'take' } as Act])], { self: 'again' });
-  if (again.a === 'again') s.hear('knock', undefined, { at: 'gus.rail', beats: strikes(again.p), gain: .7 }); else s.thing('hat', 'me', 'off');
+  const again = yield* s.ask('again', [{ id: 'again', say: 'Knock again', on: 'gus.post', how: 'knock', play: 'knock' }, ...(taught ? [] : [{ id: 'hat', say: 'Take your hat off', on: 'me.hat', how: 'take' } as Act])], { self: 'again' });
+  if (again.a === 'again') s.hear('knock', undefined, { at: 'gus.post', beats: strikes(again.p), gain: .7 }).me({ look: `p:${GUS}` }); else s.thing('hat', 'me', 'off');
   s.rest(2.4);
   yield* s.ask('round2', [{ id: 'look', say: 'Go round and look', on: `p:${GUS}`, how: 'walk' }], { self: 'look' });
   s.me({ mark: 'gus.side', look: `p:${GUS}` }).rest(1).see('Her hand’s on the arm of the chair with the fingers a little apart, the way you’d hold a chord down.').say(DELL, 'Oh, boss.').rest(2);
