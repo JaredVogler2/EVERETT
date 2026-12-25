@@ -43,7 +43,16 @@ export class App {
   frame: Frame | null = null; private people: Record<number, Person> = {}; private asked = 0; private busy = false; private time = 0; private last = 0; private paused = false;
   private held: Act | null = null; private grip = new Grip(); private rings = el('div', 'rings'); private hint = el('p', 'hint'); readonly corner = el('button', 'corner');
   /** For tests and for reading faster than real time. */
-  rush = 1; onframe: (f: Frame, act: Act | null) => void = () => {}; ondoor: (a: Act | null) => void = () => {}; frames = 0;
+  rush = 1; onframe: (f: Frame, act: Act | null) => void = () => {}; frames = 0;
+  /** Things that open over the top of the town. Each one says what it is for, and `pause` is what the corner button and Escape open. */
+  readonly doors: Partial<Record<'pause' | NonNullable<Act['meta']>, (a: Act | null) => void>> = {};
+  ondoor(a: Act | null) { const d = this.doors[a?.meta ?? 'pause']; if (d) d(a); else if (a?.meta === 'fork') void this.again(a); }
+  /** Back to one answer, in a history of its own. The one you came from stays as it was. */
+  async again(a: Act) { const at = String(a.with?.at ?? ''); if (!at || this.busy) return; this.busy = true; try { await this.leap(await this.link.ask({ k: 'fork', at })); } catch (e) { this.busy = false; console.error(e); } }
+  private shut = false; private stale = false;
+  /** Put the game down. Nothing moves and nothing is heard until it is picked up again. */
+  setDown(on: boolean) { if (this.shut === on) return; this.shut = on; this.stale = true; this.ui.inert = on; if (this.input) this.input.off = on; document.documentElement.classList.toggle('held', on); if (on) this.sound.rest(); else { this.last = 0; this.sound.wake(); } }
+  get down(): boolean { return this.shut; }
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, parts: Parts) {
     this.canvas = canvas; this.ui = ui; this.parts = parts; this.sound = parts.sound; this.link = new Link(parts.game); this.reader = new Reader(ui);
@@ -65,9 +74,9 @@ export class App {
     this.performer = new Performer({ stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, hands: this.hands, captions: this.captions, handles: this.handles, sound: this.sound, pulse: this.pulse, curtain: this.curtain, motion: () => !this.still, turns: this.settings.turn, ring: (at, k) => this.ripple(at, k) });
     this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.point(a.on!), { rate: 2 }); };
     this.input = new Input(this.canvas, { look: (x, y) => { if (this.grip.drag(-x / 2.2)) return; this.eye.drag(x, y); this.hint.classList.remove('on'); this.looked = true; }, tap: (x, y) => this.tap(x, y), key: (k, e) => this.key(k, e), press: () => {}, first: () => void this.sound.unlock(), pick: d => this.cycle(d), choose: () => { const b = document.activeElement; if (b instanceof HTMLButtonElement) b.click(); else this.handles.focusFirst(); }, back: () => this.back() });
-    s.setTier(tier ?? (this.settings.tier === 'auto' ? 'high' : this.settings.tier)); this.auto = !tier && this.settings.tier === 'auto'; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
+    s.setTier(tier ?? (this.settings.tier === 'auto' ? 'high' : this.settings.tier)); this.auto = !tier && this.settings.tier === 'auto'; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
     this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.sound.rest(); else { this.last = 0; this.sound.wake(); } }); return true;
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.sound.rest(); else if (!this.shut) { this.last = 0; this.sound.wake(); } }); return true;
   }
   /** What a finger, a pointer or the keyboard is resting on. */
   private pointed: string | null = null;
@@ -158,7 +167,7 @@ export class App {
   private slow = 0;
   private govern(ms: number) { if (!this.auto || document.hidden) return; this.slow += ms > 24 ? 1 : ms < 18 ? -1 : 0; this.slow = Math.max(-60, this.slow); if (this.slow > 80 && this.stage!.tier !== 'low') { this.stage!.setTier(this.stage!.tier === 'high' ? 'medium' : 'low'); this.slow = -40; } }
   private tick(now: number) {
-    requestAnimationFrame(t => this.tick(t)); const raw = this.last ? now - this.last : 16; this.last = now; if (this.paused) return; const dt = Math.min(this.rush > 1 ? .4 : .1, raw / 1000), fast = dt * this.rush; this.reader.tick(performance.now()); if (!this.drawn) { this.pulse.tick(fast); return; }
+    requestAnimationFrame(t => this.tick(t)); const raw = this.last ? now - this.last : 16; this.last = now; if (this.paused) return; if (this.shut) { if (this.stale && this.drawn) { this.stale = false; this.stage!.render(); } return; } const dt = Math.min(this.rush > 1 ? .4 : .1, raw / 1000), fast = dt * this.rush; this.reader.tick(performance.now()); if (!this.drawn) { this.pulse.tick(fast); return; }
     this.govern(raw); this.time += dt; this.input.update(dt); if ((this.input.forward || this.input.side) && this.eye.travelling && !this.performer.playing) this.eye.land();
     if (!this.performer.playing && (this.input.forward || this.input.side) && !this.held) { const v = (this.input.quick ? 3.7 : 1.75) * dt; if (this.eye.step(this.input.forward * v, this.input.side * v)) this.arrive(); } else if (this.eye.travelling && !this.performer.playing) this.arrive();
     this.pulse.tick(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
