@@ -5,10 +5,12 @@
 //   node tools/tell.ts --quiet --digest        print only the canonical state summary
 import { createInterface } from 'node:readline';
 import { Game } from '../src/core/game.ts';
-import { rig } from '../src/content/rig.ts';
+import { rig, settleTown } from '../src/content/rig.ts';
+import { Town } from '../src/core/town/index.ts';
 import { principal } from '../src/core/cast.ts';
 import { print } from '../src/play/print.ts';
 
+settleTown(seed => Town.create(seed), p => Town.unpack(p));
 const arg = (k: string): string | undefined => { const i = process.argv.indexOf('--' + k); return i < 0 ? undefined : process.argv[i + 1] ?? ''; };
 const has = (k: string) => process.argv.includes('--' + k);
 const g = Game.create(rig(), Number(arg('seed') ?? 1), arg('from') ?? 'nell');

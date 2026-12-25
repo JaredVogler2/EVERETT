@@ -32,7 +32,7 @@ export interface Act {
   /** Cannot be done, and why, as far as this person can tell. */
   off?: string;
   /** Played with the hands: the answer comes back with it. */
-  play?: 'bell' | 'knock' | 'tune' | 'pegs' | 'drum' | 'steer' | 'crank' | 'write';
+  play?: 'bell' | 'knock' | 'tune' | 'pegs' | 'drum' | 'left' | 'steer' | 'crank' | 'write';
   /** Settings for the thing being played. */
   with?: Record<string, number | string | number[]>;
   /** Not something this person does: a door the player opens in the game itself. Never enters a history. */
@@ -115,6 +115,8 @@ export interface AskOptions {
 }
 export interface Ask { k: 'ask'; key: string; /** The decision this question would settle. */ settles: string; acts: Act[]; who: Pid; self: string }
 export interface Work { k: 'work'; done: number; of: number }
+/** Part of a scene, split off, that still gets to ask things. */
+export type Part<T = void> = Generator<Ask | Work, T, Reply | undefined>;
 export type Script = (s: Scene) => Generator<Ask | Work, void, Reply | undefined>;
 
 /** A departure nobody has decided on yet. */

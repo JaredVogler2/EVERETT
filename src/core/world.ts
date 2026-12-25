@@ -76,6 +76,12 @@ class TownBox implements TownApi {
   census(): Census { return this.read.census(); }
   digest() { return this.read.digest(); }
   pack(): object { return this.read.pack(); }
+  fact(id: number) { return this.read.fact?.(id); }
+  promise(id: number) { return this.read.promise?.(id); }
+  applications(q?: { who?: Pid; since?: number; limit?: number }) { return this.read.applications?.(q) ?? []; }
+  homes(q?: { vacant?: boolean }) { return this.read.homes?.(q) ?? []; }
+  day(id: Pid, t: number) { return this.read.day?.(id, t) ?? []; }
+  plate(id: Pid) { return this.read.plate?.(id); }
 }
 
 export const newStory = (): Story => ({ next: 'nell', arg: {}, lives: [], choices: {}, evening: null, bell: [], answer: [], trace: [], keepsakes: {}, habits: [], active: [], flags: {}, seen: [] });

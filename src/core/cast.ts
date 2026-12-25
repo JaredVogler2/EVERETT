@@ -77,7 +77,7 @@ export const CAST: readonly Principal[] = [
     { h: 1.72, build: .5, skin: 0xe2b092, hair: 0xb4552d, style: 'curls', top: 'jumper', topC: 0x24464a, legs: 'trousers', legsC: 0x3a3a3c, feet: 'wellies', feetC: 0x2b3a34, hat: 'beanie', hatC: 0x7a2f24 }, day('crossing', 'deckhand', 'ferry', 375, 1190)),
   who(16, 'mabel', 'Mabel', 'Ostrow', 'she', 58, 11, 'grocer', ['trade'], [6, 5, 7, 6, 5],
     { h: 1.58, build: .7, skin: 0xe1b79b, hair: 0x9b8f86, style: 'curls', top: 'apron', topC: 0xd8cfb6, underC: 0xb06a5c, legs: 'skirt', legsC: 0x515a63, feet: 'shoes', feetC: 0x4a3527 }, day('grocer', 'owner', 'grocer', 420, 1140)),
-  who(17, 'finch', 'Alder', 'Finch', 'he', 63, 12, 'hall', ['build', 'music'], [9, 3, 7, 5, 6],
+  who(17, 'finch', 'Finch', 'Alder', 'he', 63, 12, 'hall', ['build', 'music'], [9, 3, 7, 5, 6],
     { h: 1.74, build: .3, skin: 0x5e3b29, hair: 0xa39d95, style: 'crop', top: 'cardigan', topC: 0x6d5a72, underC: 0xe4dcc9, legs: 'trousers', legsC: 0x4a4640, feet: 'shoes', feetC: 0x2f2721, glasses: true, beard: 'full' }, day('hall', 'caretaker', 'hall', 600, 1290)),
   who(18, 'teo', 'Teo', 'Lisk', 'he', 44, 13, 'frontSouth', ['build'], [7, 4, 8, 5, 4],
     { h: 1.73, build: .6, skin: 0xb8835f, hair: 0x35281f, style: 'short', top: 'raincoat', topC: 0x7f7a5a, underC: 0xcfc5ae, legs: 'trousers', legsC: 0x45423c, feet: 'boots', feetC: 0x33271f, beard: 'full' }),
