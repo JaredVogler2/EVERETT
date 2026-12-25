@@ -1,7 +1,7 @@
 // How people hold one another. Each side keeps its own account, and nobody can
 // keep up with more than twelve people.
 import { DAY, dayOf, YEAR } from '../clock.ts';
-import { chance, roll, word } from '../dice.ts';
+import { bits, chance, roll, still, word } from '../dice.ts';
 import { HEART, HERE, KIND, TIE, WAKE } from './codes.ts';
 import { MEMORIES_EACH, TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
@@ -29,7 +29,7 @@ export function tie(s: State, p: number, q: number, kind: number, trust: number,
 }
 export function both(s: State, p: number, q: number, kind: number, trust: number, warm: number, met = s.now): void {
   const other = kind === TIE.parent ? TIE.child : kind === TIE.child ? TIE.parent : kind;
-  tie(s, p, q, kind, trust, warm, 0, met); tie(s, q, p, other, clamp(trust + roll(17, s.seed, BOTH, p, q) - 8, 0, 100), clamp(warm + roll(17, s.seed, BOTH, p, q, 1) - 8, 0, 100), 0, met);
+  tie(s, p, q, kind, trust, warm, 0, met); tie(s, q, p, other, clamp(trust + roll(17, s.seed, BOTH, s.lot(p), s.lot(q)) - 8, 0, 100), clamp(warm + roll(17, s.seed, BOTH, s.lot(p), s.lot(q), 1) - 8, 0, 100), 0, met);
 }
 const BOTH = word('both sides');
 /** p's opinion of q moves. Strangers become acquaintances if it moves enough to notice. */
@@ -70,46 +70,47 @@ export function season(s: State, p: number): void {
     const q = P.tTo[i]; if (!q) continue;
     const k = P.tKind[i], fate = P.fate[q], gone = P.gone[q];
     if (fate !== HERE) { if (k > KIN && s.now - gone > 3 * YEAR) forget(s, i); else { P.tStrain[i] = Math.max(0, P.tStrain[i] - 8); if (k > KIN) P.tWarm[i] = Math.max(0, P.tWarm[i] - 6); } continue; }
-    const together = P.house[q] === P.house[p], near = together || firm && P.post[q] && s.posts.firm[P.post[q]] + 1 === firm || s.spotOf(q) === home || k <= KIN || k === TIE.friend && chance(34 + s.temperOf(p, 2) * 3 + (P.tWarm[i] > 64 ? 22 : 0), 100, s.seed, KEEPS, p, q, y);
-    const w = roll(9, s.seed, DRIFT, p, q, y);
+    const together = P.house[q] === P.house[p], near = together || firm && P.post[q] && s.posts.firm[P.post[q]] + 1 === firm || s.spotOf(q) === home || k <= KIN || k === TIE.friend && chance(34 + s.temperOf(p, 2) * 3 + (P.tWarm[i] > 64 ? 22 : 0), 100, s.seed, KEEPS, s.lot(p), s.lot(q), y);
+    const w = roll(9, s.seed, DRIFT, s.lot(p), s.lot(q), y);
     if (near) {
-      const ago = roll(20 * 760, s.seed, DRIFT, p, q, y + 1000); P.tMet[i] = Math.max(P.tMet[i], (dayOf(s.now) - 1 - Math.floor(ago / 760)) * DAY + 500 + ago % 760);
+      const ago = roll(20 * 760, s.seed, DRIFT, s.lot(p), s.lot(q), y + 1000); P.tMet[i] = Math.max(P.tMet[i], (dayOf(s.now) - 1 - Math.floor(ago / 760)) * DAY + 500 + ago % 760);
       const drift = (w > 5 ? 3 : w > 1 ? 1 : -3) + (s.temperOf(p, 2) - 4 >> 1); P.tWarm[i] = clamp(P.tWarm[i] + drift, 5, k <= KIN ? 100 : 88); P.tTrust[i] = clamp(P.tTrust[i] + (w > 6 ? 2 : w === 0 ? -3 : 0), 0, 100);
       P.tStrain[i] = clamp(P.tStrain[i] + (together ? 1 : 0) - 3 - (w > 4 ? 3 : 0), 0, 100);
     } else { P.tWarm[i] = clamp(P.tWarm[i] - 4 - (w >> 1), 0, 100); P.tStrain[i] = clamp(P.tStrain[i] - 5, 0, 100); }
     if (k > TIE.friend && P.tWarm[i] < 14 && k !== TIE.rival || k === TIE.friend && P.tWarm[i] < 18) { forget(s, i); continue; }
-    if (k > TIE.friend && k !== TIE.rival && P.tWarm[i] >= 54 && (Math.min(s.age(p), s.age(q)) > 15 || Math.abs(P.born[p] - P.born[q]) < 6 * YEAR) && chance(45, 100, s.seed, PROMOTE, p, q, y)) { P.tKind[i] = TIE.friend; const b = slot(s, q, p); if (b >= 0 && P.tKind[b] > TIE.friend) P.tKind[b] = TIE.friend; }
-    if (k === TIE.rival) { P.tStrain[i] = Math.max(0, P.tStrain[i] - 6); if (P.tStrain[i] < 44 && chance(7 + s.temperOf(p, 0) * 2 + (near ? 6 : 0), 100, s.seed, MEND, p, q, y)) someday(s, p, q, 1); }
-    else if (near && k !== TIE.partner && s.age(p) > 15 && s.age(q) > 15 && roll(1000, s.seed, FELL, p, q, y) < (P.tStrain[i] > 55 ? 350 : (P.tStrain[i] >> 1) + (s.temperOf(p, 1) > 6 ? 2 : 0) + (together ? 1 : 0))) someday(s, p, q, 0);
+    if (k > TIE.friend && k !== TIE.rival && P.tWarm[i] >= 54 && (Math.min(s.age(p), s.age(q)) > 15 || Math.abs(P.born[p] - P.born[q]) < 6 * YEAR) && chance(45, 100, s.seed, PROMOTE, s.lot(p), s.lot(q), y)) { P.tKind[i] = TIE.friend; const b = slot(s, q, p); if (b >= 0 && P.tKind[b] > TIE.friend) P.tKind[b] = TIE.friend; }
+    if (k === TIE.rival) { P.tStrain[i] = Math.max(0, P.tStrain[i] - 6); if (P.tStrain[i] < 44 && chance(7 + s.temperOf(p, 0) * 2 + (near ? 6 : 0), 100, s.seed, MEND, s.lot(p), s.lot(q), y)) someday(s, p, q, 1); }
+    else if (near && k !== TIE.partner && s.age(p) > 15 && s.age(q) > 15 && roll(1000, s.seed, FELL, s.lot(p), s.lot(q), y) < (P.tStrain[i] > 55 ? 350 : (P.tStrain[i] >> 1) + (s.temperOf(p, 1) > 6 ? 2 : 0) + (together ? 1 : 0))) someday(s, p, q, 0);
   }
   // Somebody new: the bench, or the next door along. The boat and the school gate are in cross.ts.
-  const free = slot(s, p, 0) >= 0; if (!free && roll(4, s.seed, NEAR, p, y)) return;
+  const free = slot(s, p, 0) >= 0; if (!free && roll(4, s.seed, NEAR, s.lot(p), y)) return;
   for (let k = 0; k < 2; k++) { const q = someone(s, p, y * 4 + k); if (!q || slot(s, p, q) >= 0 && s.people.tKind[slot(s, p, q)] < TIE.acquaintance) continue; meet(s, p, q, y); }
 }
 /** Two people who keep turning up in the same place begin to nod, and then to talk. */
 export function meet(s: State, p: number, q: number, key: number): void {
   const P = s.people, same = P.post[p] && P.post[q] && s.posts.firm[P.post[p]] === s.posts.firm[P.post[q]], next = s.spotOf(p) === s.spotOf(q), kind = same ? TIE.colleague : next ? TIE.neighbour : TIE.acquaintance;
-  const warm = 24 + roll(24, s.seed, WHO, p, q, key) + (s.temperOf(p, 2) + s.temperOf(q, 2) >> 1); both(s, p, q, kind, 38 + roll(20, s.seed, WHO, q, p, key), warm);
+  const warm = 24 + roll(24, s.seed, WHO, s.lot(p), s.lot(q), key) + (s.temperOf(p, 2) + s.temperOf(q, 2) >> 1); both(s, p, q, kind, 38 + roll(20, s.seed, WHO, s.lot(q), s.lot(p), key), warm);
 }
-/** Whoever stands about in the same place that day, some of them get talking. The list is in order of id; `where` tells one place from another. */
+/** Whoever stands about in the same place that day, one in four of them gets talking to whoever they are next to. `where` tells one place from another. */
 export function among(s: State, l: readonly number[], d: number, where: number): void {
-  if (l.length > 1) for (const p of l) {
-    const r = roll(l.length * 4, s.seed, ABOUT, p, d, where), q = l[r]; if (r >= l.length || q === p) continue; const i = slot(s, p, q); if (i < 0) { meet(s, p, q, d); continue; }
+  const row = l.map(p => [bits(s.seed, ABOUT, s.lot(p), d, where), p] as const).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (l.length > 1) for (const [i0, [, p]] of row.entries()) {
+    const q = row[(i0 + 1) % row.length][1]; if (!chance(1, 4, s.seed, ABOUT, s.lot(p), d, ~where)) continue; const i = slot(s, p, q); if (i < 0) { meet(s, p, q, d); continue; }
     const sour = s.people.tKind[i] === TIE.rival; for (const [a, b] of [[p, q], [q, p]]) feel(s, a, b, sour ? 0 : 1, sour ? 0 : 2, sour ? 3 : 0);
   }
 }
 const ABOUT = word('got talking');
 /** Somebody they would really come across: at work, next door, or through a friend. */
 function someone(s: State, p: number, key: number): number {
-  const P = s.people, J = s.posts, r = roll(100, s.seed, NEAR, p, key);
-  if (r < 42 && P.post[p]) { const f = J.firm[P.post[p]]; for (let k = 0; k < 6; k++) { const j = 1 + roll(J.n, s.seed, WHO, p, key, k + 10), q = J.who[j]; if (q && q !== p && J.firm[j] === f && s.here(q)) return q; } }
-  if (r < 74) { const h = P.house[p]; if (h) { const H = s.houses, spot = s.homes.spot[H.home[h]]; for (let k = 0; k < 8; k++) { const o = 1 + roll(s.homes.n, s.seed, WHO, p, key, k + 20), g = s.homes.house[o]; if (g && g !== h && s.homes.spot[o] === spot) { const m = s.members(g), q = m[roll(m.length, s.seed, WHO, p, key, 40)]; if (q && Math.abs(P.born[q] - P.born[p]) < 25 * YEAR) return q; } } } }
+  const P = s.people, J = s.posts, r = roll(100, s.seed, NEAR, s.lot(p), key);
+  if (r < 42 && P.post[p]) { const f = J.firm[P.post[p]]; for (let k = 0; k < 6; k++) { const j = 1 + still(J.n, s.seed, WHO, s.lot(p), key, k + 10), q = J.who[j]; if (q && q !== p && J.firm[j] === f && s.here(q)) return q; } }
+  if (r < 74) { const h = P.house[p]; if (h) { const H = s.houses, spot = s.homes.spot[H.home[h]]; for (let k = 0; k < 8; k++) { const o = 1 + still(s.homes.n, s.seed, WHO, s.lot(p), key, k + 20), g = s.homes.house[o]; if (g && g !== h && s.homes.spot[o] === spot) { const m = s.members(g), q = m[roll(m.length, s.seed, WHO, s.lot(p), key, 40)]; if (q && Math.abs(P.born[q] - P.born[p]) < 25 * YEAR) return q; } } } }
   // A friend of a friend.
-  const a = p * TIES_EACH, f1 = P.tTo[a + roll(TIES_EACH, s.seed, WHO, p, key, 50)]; if (!f1 || !s.here(f1)) return 0;
-  const q = P.tTo[f1 * TIES_EACH + roll(TIES_EACH, s.seed, WHO, p, key, 51)]; return q && q !== p && s.here(q) && Math.abs(P.born[q] - P.born[p]) < 25 * YEAR ? q : 0;
+  const a = p * TIES_EACH, f1 = P.tTo[a + roll(TIES_EACH, s.seed, WHO, s.lot(p), key, 50)]; if (!f1 || !s.here(f1)) return 0;
+  const q = P.tTo[f1 * TIES_EACH + roll(TIES_EACH, s.seed, WHO, s.lot(p), key, 51)]; return q && q !== p && s.here(q) && Math.abs(P.born[q] - P.born[p]) < 25 * YEAR ? q : 0;
 }
 /** Some day in the coming year it comes to words between them, or they make it up. */
-function someday(s: State, p: number, q: number, up: number): void { s.diary.add(s.daytime(dayOf(s.now) + 1 + roll(363, s.seed, FELL, p, q, dayOf(s.now)), p, q), HEART, WAKE.words, p, q * 2 + up, 0, p); }
+function someday(s: State, p: number, q: number, up: number): void { s.diary.add(s.daytime(dayOf(s.now) + 1 + roll(363, s.seed, FELL, s.lot(p), s.lot(q), dayOf(s.now)), s.lot(p), q), HEART, WAKE.words, p, q * 2 + up, 0, p); }
 /** The wake-up: this is the day, if there is still anything between them. */
 export function words(s: State, p: number, arg: number): void {
   const P = s.people, q = arg >> 1, i = slot(s, p, q); if (i < 0 || !s.here(p) || !s.here(q)) return; const k = P.tKind[i];

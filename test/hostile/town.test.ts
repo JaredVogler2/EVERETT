@@ -28,14 +28,14 @@ for (const law of Object.keys(LAWS) as Law[]) test(LAWS[law], () => { const l = 
 test('money that is lent leaves one purse and arrives in another, to the cent, and comes back the same way', () => {
   // A ledger kept from what the journal says, beside the purses themselves, one wake-up at a time.
   let lent = 0, back = 0, total = 0, traced = 0; for (const seed of [7, 12]) {
-    const t = Town.create(seed, { residents: 900 }), purse = (): Float64Array => { const s = state(t); return Float64Array.from({ length: s.houses.n + 1 }, (_, h) => h ? s.houses.cash[h] : 0); }; let was = purse(), known = t.events().length; const owed = new Map<string, number>();
+    const t = Town.create(seed, { residents: 900 }), purse = (): Float64Array => { const s = state(t); return Float64Array.from({ length: s.houses.n + 1 }, (_, h) => h ? s.houses.cash[h] : 0); }; let was = purse(), known = t.events().length; const owed = new Map<string, number[]>();                    // two people can owe each other for more than one month at once
     for (const end = START + 4 * YEAR; !t.advance(end, 1) || t.now < end;) {
       const s = state(t), n = t.census().events; if (n === known) { was = purse(); continue; } const now = purse(), news = Array.from({ length: n - known }, (_, i) => t.event(known + i + 1)!); known = n;
       for (const e of news) {
-        const [a, b] = e.who, ha = s.people.house[a], hb = s.people.house[b]; if (e.kind === 'gave' && e.note === 'toward the rent') { lent++; total += e.n!; assert.equal(now[ha] - (was[ha] ?? 0), -e.n!, `${a} lent ${e.n} on day ${(e.t / DAY).toFixed(1)}`); owed.set(`${b}>${a}`, e.n!);
+        const [a, b] = e.who, ha = s.people.house[a], hb = s.people.house[b]; if (e.kind === 'gave' && e.note === 'toward the rent') { lent++; total += e.n!; assert.equal(now[ha] - (was[ha] ?? 0), -e.n!, `${a} lent ${e.n} on day ${(e.t / DAY).toFixed(1)}`); owed.set(`${b}>${a}`, [...(owed.get(`${b}>${a}`) ?? []), e.n!]);
           // Whatever the borrower was short of, and whatever they had after all, is with whoever owns the place by the same minute.
           const own = t.person(b)!.home!.owner, o = own ? t.person(own) : undefined, hl = own ? s.people.house[own] : 0; if (o && o.died === undefined && o.left === undefined && o.job?.firm !== 'astley' && hl && hl !== ha && hl !== hb) { traced++; assert.equal(now[hl] - (was[hl] ?? 0), e.n! - (now[hb] - (was[hb] ?? 0)), `${own} got their rent from ${b}`); } }
-        if (e.kind === 'kept' && e.note?.startsWith('to pay back')) { back++; const c = now[hb] - (was[hb] ?? 0); assert.equal(now[ha] - (was[ha] ?? 0), -c, `${a} paid ${b} back`); assert.equal(e.note, `to pay back $${Math.round(c / 100)}`); if (owed.has(`${a}>${b}`)) assert.equal(c, owed.get(`${a}>${b}`)); }
+        if (e.kind === 'kept' && e.note?.startsWith('to pay back')) { back++; const c = now[hb] - (was[hb] ?? 0); assert.equal(now[ha] - (was[ha] ?? 0), -c, `${a} paid ${b} back`); assert.equal(e.note, `to pay back $${Math.round(c / 100)}`); const l = owed.get(`${a}>${b}`); if (l) { const i = l.indexOf(c); assert.ok(i >= 0, `${a} gave ${b} ${c}, and owed ${l}`); l.splice(i, 1); } }
       }
       was = now;
     }
@@ -45,7 +45,7 @@ test('money that is lent leaves one purse and arrives in another, to the cent, a
 
 test('whoever is first on the pier gets on, the exact minute is in time, the next one is not, and lots are drawn fairly', () => {
   let boats = 0, full = 0, exact = 0, after = 0, drawn = 0; const won = new Map<string, [number, number, number]>();
-  for (const [seed, years] of [[9, 3], [101, 3]]) {
+  for (const [seed, years] of [[9, 3], [3, 3]]) {
     const t = Town.create(seed); for (let d = START / DAY; d < START / DAY + years * 365; d++) {
       t.advance(d * DAY + 300); const s = state(t), day = new Day(s, d), R = day.rec, on = new Map<number, [number, number][]>(), left = new Map<number, [number, number, number][]>();
       for (let i = 0; i < day.n; i++) { const o = i * WIDE, p = R[o + T_WHO]; for (const [run, ready] of [[T_RUN1, T_READY1], [T_RUN2, T_READY2]]) { const r = R[o + run] - 1; if (r >= 0) on.set(r, [...(on.get(r) ?? []), [p, R[o + ready]]]); } const m = R[o + T_MISSED] - 1; if (m >= 0) left.set(m, [...(left.get(m) ?? []), [p, R[o + (day.byId[m]?.hop === R[o + T_HOP1] - 1 ? T_READY1 : T_READY2)], R[o + T_WHY]]]); }

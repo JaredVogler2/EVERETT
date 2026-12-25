@@ -68,10 +68,10 @@ const OUT_THERE: Haunt[] = [[AT.station, hm(9), hm(16), ['on the platform bench'
 const MARSH: Haunt = [AT.marshRow, hm(8), hm(17), ['walking the marsh wall', 'digging a bit of ground on the marsh side']];
 const HAUNT = word('haunt'), WHEN = word('haunt.when'), DAYS_OUT = word('haunt.days'), SAYS = word('haunt.says');
 const pickHaunt = (s: State, p: number, spot: number, day: boolean, able: boolean): Haunt => {
-  const r = roll(100, s.seed, HAUNT, p, day ? 1 : 0);
+  const r = roll(100, s.seed, HAUNT, s.lot(p), day ? 1 : 0);
   if (STATION_SIDE[spot] && (r < 70 || !able)) return OUT_THERE[day ? 0 : 1];
   if (spot === AT.marshRow && day && (r < 35 || !able)) return MARSH;
-  const l = day ? BY_DAY : BY_NIGHT, h = l[roll(l.length, s.seed, HAUNT, p, day ? 3 : 2)];
+  const l = day ? BY_DAY : BY_NIGHT, h = l[roll(l.length, s.seed, HAUNT, s.lot(p), day ? 3 : 2)];
   // The kitchen is over the water. From the yard bank everything else is.
   if (YARD_SIDE[spot] !== YARD_SIDE[h[0]] && (!able || !day)) return YARD_SIDE[spot] ? [AT.gate, h[1], h[2], ['sitting out by the gate']] : l[0];
   return h;
@@ -136,9 +136,9 @@ export function replan(s: State, h: number, from = tonight(s.now)): void {
     // Somewhere to go that is nobody else's idea.
     const works = j || own || taught, night = j ? J.end[j] > 1200 : false, able = P.limit[p] < 2, day = !works && a >= 18, ht = learns && j ? EVENING_CLASS : pickHaunt(s, p, spot, day || night, able);
     const lonely = n === 1 && a >= 60, keen = lonely ? 5 : works ? 1 + (s.temperOf(p, CURIOSITY) > 6 ? 1 : 0) : a < 10 ? 0 : 2 + (s.temperOf(p, WARMTH) >> 2);
-    let on = 0; for (let k = 0; k < keen; k++) on |= 1 << roll(7, s.seed, DAYS_OUT, p, k);
+    let on = 0; for (let k = 0; k < keen; k++) on |= 1 << roll(7, s.seed, DAYS_OUT, s.lot(p), k);
     if (ht[0] === AT.kitchen) on &= WEEKDAYS_ONLY; if (ht === EVENING_CLASS) on = P.aim[p] & 1 ? 0b0001010 : 0b0010100;
-    const at = ht[1] + roll(Math.max(1, ht[2] - ht[1]), s.seed, WHEN, p, day ? 1 : 0);
+    const at = ht[1] + roll(Math.max(1, ht[2] - ht[1]), s.seed, WHEN, s.lot(p), day ? 1 : 0);
     const flags = (p === shopper ? SHOPS : 0) | (own ? OWN : 0) | (P.seek[p] ? SEEKS : 0) | (P.retired[p] ? RETIRED : 0) | (a >= 16 && a < 19 && !j && !taught && !P.seek[p] && !P.retired[p] ? STUDIES : 0) | (tended && care === tended ? TENDS : 0);
     const role = j ? J.name[j] : taught ? s.words.id(LEARNS[P.aim[p] - 1] ?? 'a course') : own ? s.words.id(OWN_SAYS[own]) : 0, start = j ? J.start[j] : taught ? COURSE_IN : own ? hm(9) : 0, end = j ? J.end[j] : taught ? COURSE_OUT : own ? hm(16) : 0, days = j ? J.days[j] : taught || own ? WEEKDAYS_ONLY : 0;
     let work = j ? J.spot[j] : taught ? AT.station : own ? OWN_SPOT[own] : 0; if (own && (YARD_SIDE[spot] || STATION_SIDE[spot] || own === 1)) work = spot;

@@ -61,7 +61,7 @@ test('every November the county looks at the numbers, and what people have broug
 
 test('people who ride together or wait at the same school gate get to know each other, and nobody else does that day', () => {
   const t = town(7), ties = (): Map<number, Set<number>> => new Map(t.living().map(p => [p, new Set(t.person(p)!.ties.map(x => x.to))])); let met = 0, gate = 0; for (let k = 0; k < 9; k++) {
-    const at = t.queue(Infinity).find(x => x.what === 'sample')!.t, day = Math.floor(at / DAY) * DAY; t.advance(at - 1); const was = ties(); while (t.queue(1)[0].what !== 'sample') t.advance(at, 1); t.advance(at, 1); const now = ties(); t.advance(day + DAY - 1);
+    while (!t.queue(Infinity).some(x => x.what === 'faces')) t.advance(t.queue(Infinity).find(x => x.what === 'sample')!.t); const at = t.queue(Infinity).find(x => x.what === 'faces')!.t, day = Math.floor(at / DAY) * DAY; t.advance(at - 1); const was = ties(); while (t.queue(1)[0].what !== 'faces') t.advance(at, 1); t.advance(at, 1); const now = ties(); t.advance(day + DAY - 1);
     for (const [p, l] of now) for (const q of l) { if (p > q || was.get(p)!.has(q)) continue; met++; const a = t.day(p, day).filter(x => x.doing === 'commuting' || x.doing === 'waiting'), b = t.day(q, day).filter(x => x.doing === 'commuting' || x.doing === 'waiting'), there = a.flatMap(x => b.filter(y => y.spot === x.spot && y.from < x.until && x.from < y.until).map(() => x.spot)); assert.ok(there.length, `${p} and ${q} were never in the same place on day ${day / DAY}`); if (there.includes('school')) gate++; }
   }
   assert.ok(met > 60, `${met} new pairs`); assert.ok(gate > 3, `${gate} at the school gate`);

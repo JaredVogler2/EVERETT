@@ -36,7 +36,7 @@ export function hold(s: State, p: number, f: number, value: number, sure: number
   P.bFact[at] = f; P.bValue[at] = value; P.bSure[at] = sure; P.bFrom[at] = from; P.bRoot[at] = root; P.bEyes[at] = eyes; P.bAt[at] = s.now; return true;
 }
 /** A story starts looking for somebody to hear it. */
-function spread(s: State, p: number, f: number, hop: number): void { if (hop > 4) return; const t = s.now + 240 + roll(8400, s.seed, DELAY, p, f, hop); s.diary.add(t, TALK, WAKE.rumour, p, f * 8 + hop, 0, p); }
+function spread(s: State, p: number, f: number, hop: number): void { if (hop > 4) return; const t = s.now + 240 + roll(8400, s.seed, DELAY, s.lot(p), s.tag(f), hop); s.diary.add(t, TALK, WAKE.rumour, p, f * 8 + hop, 0, p); }
 /** One person tells one other. Returns how sure the listener now is, or 0 when nothing changed. */
 export function pass(s: State, p: number, q: number, f: number, said?: number): number {
   const P = s.people, F = s.facts, root = F.get(f, F_EVENT), i = knows(s, p, root); if (i < 0 || p === q) return 0;
@@ -48,11 +48,11 @@ export function pass(s: State, p: number, q: number, f: number, said?: number): 
 export function rumour(s: State, p: number, arg: number): void {
   if (!s.here(p)) return;
   const f = arg >> 3, hop = arg & 7, P = s.people, F = s.facts, subject = F.get(f, F_WHO), i = knows(s, p, F.get(f, F_EVENT)); if (i < 0) return;
-  const shy = 9 - s.temperOf(p, 2), start = roll(TIES_EACH, s.seed, LISTENER, p, f), a = p * TIES_EACH; let told = 0;
+  const shy = 9 - s.temperOf(p, 2), start = roll(TIES_EACH, s.seed, LISTENER, s.lot(p), s.tag(f)), a = p * TIES_EACH; let told = 0;
   for (let k = 0; k < TIES_EACH && told < 2; k++) {
     const at = a + (start + k * 5) % TIES_EACH, q = P.tTo[at]; if (!q || q === subject || !s.here(q) || P.tWarm[at] < 38 + shy * 2) continue;
     const sure = pass(s, p, q, f); if (!sure) continue; told++;
-    if (sure > 25 && roll(100, s.seed, PASS, q, f, hop) < sure * 7 / 10 + s.temperOf(q, 2) * 2) spread(s, q, f, hop + 1);
+    if (sure > 25 && roll(100, s.seed, PASS, s.lot(q), s.tag(f), hop) < sure * 7 / 10 + s.temperOf(q, 2) * 2) spread(s, q, f, hop + 1);
   }
 }
 /** The town hears about something. Who saw it decides who can say so. */

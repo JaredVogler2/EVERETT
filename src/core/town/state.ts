@@ -1,7 +1,7 @@
 // Everything that is true in Bellwether, as numbers. No behaviour lives here
 // beyond keeping lists straight and writing things down.
 import { DAY, dayOf, START, YEAR } from '../clock.ts';
-import { Digest, roll, word } from '../dice.ts';
+import { bits, Digest, roll, word } from '../dice.ts';
 import { FIRMS, HERE, hm, weekday } from './codes.ts';
 import { Diary, Log, monthNo, Table, Words } from './store.ts';
 import type { PackedTable } from './store.ts';
@@ -50,6 +50,8 @@ export class People extends Table {
   mEvent = new Int32Array(this.cap * MEMORIES_EACH); mTone = new Int8Array(this.cap * MEMORIES_EACH); mWith = new Int32Array(this.cap * MEMORIES_EACH);
   /** Nothing but a scene kills them or takes them out of Bellwether before this minute. */
   stay = new Int32Array(this.cap);
+  /** What their luck goes by, for anybody who was not here at the start. See `State.lot`. */
+  lot = new Int32Array(this.cap);
 }
 /** People who share a front door and a purse. */
 export class Houses extends Table {
@@ -115,7 +117,7 @@ export interface Packed {
   small: Record<string, Int32Array | Float64Array | Uint8Array>; diary: ReturnType<Diary['pack']>; works: object; seekers: Int32Array;
 }
 
-const HOUR = word('what time');
+const HOUR = word('what time'), LUCK = word('whose luck'), TOLD = word('which story'), BOOK = 16384;
 export class State {
   seed = 0; now = START;
   /** Which sailings run, by bit, and the event that last changed them. */
@@ -166,6 +168,22 @@ export class State {
   /** People looking for work, lowest number first. */
   seekers: number[] = [];
 
+  // Two towns that differ by one answer should only differ in what that answer reached. So nothing here is
+  // thrown by how many things have happened, or how many people have come, before it.
+  /** What somebody's luck goes by. Whoever was here at the start has their own number. Anybody since has one from how they came. */
+  lot(p: number): number { return this.people.lot[p] || p; }
+  /** The same, for somebody who has just come: whose child, or what brought them. */
+  luck(a: number, b: number, c: number): number { return bits(this.seed, LUCK, a, b, c) >>> 1 | 1 << 24; }
+  /** One story, told apart from the others by whose it is, what it says and when it was. */
+  tag(f: number): number { const F = this.facts; return bits(this.seed, TOLD, this.lot(F.get(f, 0)), word(this.words.list[F.get(f, 1)]), this.events.get(F.get(f, 3), 0)); }
+  /** Everybody who has ever lived here, each on a page of their own. Worked out again after a copy. */
+  private book = new Int32Array(0); private read = 0;
+  /** Anybody at all, dead or gone or not. One more name in the book leaves nearly every other draw where it was. */
+  anybody(process: number, a: number, b: number, c = 0): number {
+    const P = this.people; if (!this.book.length || this.read > P.n) { this.book = new Int32Array(BOOK); this.read = 0; }
+    while (this.read < P.n) { const p = ++this.read, l = P.lot[p]; let at = (l ? bits(this.seed, LUCK, l) : p) & BOOK - 1; for (let i = 0; this.book[at] && i < BOOK; i++) at = at + 1 & BOOK - 1; this.book[at] = p; }
+    for (let i = 0; i < 160; i++) { const p = this.book[bits(this.seed, process, a, b, (c + Math.imul(i, 0x9e3779b1)) | 0) & BOOK - 1]; if (p) return p; } return 0;
+  }
   /** A minute on day d when somebody would really do a thing like that: up, dressed, and not yet in bed. */
   daytime(d: number, key: number, k = 0): number { return d * DAY + hm(8, 20) + roll(760, this.seed, HOUR, key, d, k); }
   /** A minute on day d when there is somebody in the office. */

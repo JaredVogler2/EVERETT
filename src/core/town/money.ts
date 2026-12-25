@@ -21,8 +21,8 @@ export const needs = (s: State, h: number): number => { let n = DOOR; for (const
 /** What one person brings in by the month, not counting the works, which pays on its own day. */
 export function earns(s: State, p: number): number {
   const P = s.people, j = P.post[p], a = s.age(p); if (j) return s.posts.trade[j] ? 0 : P.ill[p] > s.now ? Math.floor(s.posts.wage[j] * 6 / 10) : s.posts.wage[j];
-  if (P.own[p]) return 62000 + roll(70000, s.seed, SEASON, p, Math.floor(s.now / (30 * DAY))) + s.temperOf(p, 4) * 4000;
-  if (a >= 67 || P.retired[p] && a >= 60) return 112000 + roll(62000, s.seed, PENSION, p);
+  if (P.own[p]) return 62000 + roll(70000, s.seed, SEASON, s.lot(p), Math.floor(s.now / (30 * DAY))) + s.temperOf(p, 4) * 4000;
+  if (a >= 67 || P.retired[p] && a >= 60) return 112000 + roll(62000, s.seed, PENSION, s.lot(p));
   if (P.limit[p] === 3 && a >= 18) return 88000; if (P.retired[p]) return 80000;
   if (P.course[p] && !P.seek[p]) return a < 18 ? 0 : 58000;                 // the county gives students a little
   if (P.seek[p]) return a < 18 ? 0 : s.now - P.seek[p] < 183 * DAY ? 96000 : 72000; return a < 16 ? 11000 : 0;
@@ -70,7 +70,7 @@ export function rentDue(s: State, h: number): void {
   if (!H.missed[h]) H.missed[h] = e; for (const p of who) { remember(s, p, e, -35, 0); if (s.people.want[p] === WANT.rest) s.people.want[p] = WANT.mend; if (o && s.here(o)) feel(s, p, o, -2, -4, 5); } if (o && s.here(o) && who[0]) feel(s, o, who[0], -8, -3, 8);
   if (borrow(s, h, who, H.owed[h], e)) return;
   if (!H.until[h] && H.owed[h] >= rent * 2) {
-    let d = dayOf(s.now) + 27 + roll(4, s.seed, DEADLINE, h, H.rRent[h]); while (weekday(d) > 4) d++; const t = d * DAY + hm(9) + roll(420, s.seed, DEADLINE, h, e);
+    let d = dayOf(s.now) + 27 + roll(4, s.seed, DEADLINE, s.lot(H.head[h]), H.rRent[h]); while (weekday(d) > 4) d++; const t = d * DAY + hm(9) + roll(420, s.seed, DEADLINE, s.lot(H.head[h]), dayOf(s.now), 1);
     H.until[h] = t; s.diary.add(t, MONEY, WAKE.evict, h, 0, H.rRent[h]); H.missed[h] = s.tell(KIND.rentshort, who, { spot: s.homes.spot[home], n: H.owed[h], say: 'told to pay or go', why: [e] });
   }
 }
@@ -81,12 +81,12 @@ function borrow(s: State, h: number, who: readonly number[], cents: number, why:
     const q = P.tTo[i], g = q ? P.house[q] : 0; if (!g || g === h || !s.here(q) || s.age(q) < 18 || H.owed[g] || H.cash[g] < cents * 3 + 60000) continue;
     const k = slot(s, q, p); if (k < 0 || P.tTrust[k] < 45) continue; const v = P.tWarm[k] + P.tTrust[k] - P.tStrain[k] + s.temperOf(q, 2) * 4 + (P.tKind[k] <= TIE.sibling ? 30 : 0); if (v > 128 && v > top) { top = v; from = q; to = p; }
   }
-  if (!from || !chance(50, 100, s.seed, LEND, from, to, why)) return false;
+  if (!from || !chance(50, 100, s.seed, LEND, s.lot(from), s.lot(to), dayOf(s.now))) return false;
   const g = P.house[from], e = s.tell(KIND.gave, [from, to], { spot: homeSpot(s, h), n: cents, say: 'toward the rent', why: [why] }); H.cash[g] -= cents; H.cash[h] += cents; feel(s, to, from, 4, 5); remember(s, to, e, 38, from);
   H.cash[h] -= H.owed[h]; landlord(s, H.home[h], H.owed[h]); H.owed[h] = 0; H.missed[h] = 0; if (H.until[h]) { H.until[h] = 0; H.rRent[h]++; }
   // Nobody asks for it back from somebody who plainly has nothing coming.
   if (steady(s, h) + Math.floor(rentOf(s, h) * 7 / 10) < needs(s, h) * 95 / 100 + rentOf(s, h)) return true;
-  promise(s, to, from, `to pay back $${Math.round(cents / 100)}`, (dayOf(s.now) + 150 + roll(120, s.seed, LEND, from, to, e)) * DAY + hm(19), cents); return true;
+  promise(s, to, from, `to pay back $${Math.round(cents / 100)}`, (dayOf(s.now) + 150 + roll(120, s.seed, LEND, s.lot(from), s.lot(to), -dayOf(s.now))) * DAY + hm(19), cents); return true;
 }
 /** The money itself, when a scene says a debt is paid. Returns why not. */
 export function paysBack(s: State, v: number): string {
@@ -113,7 +113,7 @@ export function evict(s: State, h: number): void {
   const H = s.houses, B = s.homes, home = H.home[h]; if (!home || H.until[h] !== s.now || !H.owed[h]) return;
   const who = s.members(h), spot = B.spot[home], why = H.missed[h], owed = H.owed[h], o = B.owner[home], e = s.tell(KIND.evicted, who, { spot, n: owed, say: s.words.list[B.name[home]], why: [why] }); H.owed[h] = 0; H.missed[h] = 0; H.until[h] = 0; H.why[h] = e;
   for (const p of who) { remember(s, p, e, -90, o); s.people.why[p] = e; } news(s, e, who[0], 'was put out', 9, o && s.here(o) ? [...who, o] : who); const pay = steady(s, h);
-  const next = findHome(s, who.length, jobsOf(s, who), Math.max(36000, Math.floor(pay / 3)), h * 64 + s.now % 64, homeSpot(s, h), H.car[h] > 0); if (next && H.cash[h] > B.rent[next] / 2) { moveTo(s, h, next, [e]); return; }
+  const next = findHome(s, who.length, jobsOf(s, who), Math.max(36000, Math.floor(pay / 3)), s.lot(H.head[h]) + s.now % 64, homeSpot(s, h), H.car[h] > 0); if (next && H.cash[h] > B.rent[next] / 2) { moveTo(s, h, next, [e]); return; }
   // Somebody who has room, and who would not say no.
   for (const p of who) for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const P = s.people, q = P.tTo[i], g = q ? P.house[q] : 0; if (!g || g === h || !s.here(q) || P.tKind[i] > TIE.sibling && P.tWarm[i] < 74 || B.kind[H.home[g]]) continue; if (H.size[g] + who.length > B.rooms[H.home[g]] * 2 + 1) continue; joinHouse(s, who, g, [e], 'staying with family'); return; }
   const c = cot(s); if (c) { moveTo(s, h, c, [e], 'a cot at the hall'); H.seek[h] = s.now; offCot(s, h); return; } if (who.some(p => s.stays(p))) takenIn(s, who, e); else goAway(s, who, 'nowhere left to stay', [e]);

@@ -8,7 +8,7 @@ import type { Decision } from './scene.ts';
 import type { Census, PersonView, Sailing, Belief, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './town/types.ts';
 import type { EveningChoices, EveningFacts } from './evening.ts';
 
-export const RULES = '2';
+export const RULES = '3';
 
 /** A thing that keeps its identity while it goes from hand to hand. */
 export interface Keepsake { id: string; name: string; holder: Pid | SpotId; trail: { t: number; to: Pid | SpotId; from: Pid | SpotId; how: string }[]; note?: string }

@@ -31,6 +31,12 @@ export function bits(seed: number, process: number | string, a = 0, b = 0, c = 0
 }
 /** An integer in 0..n-1. */
 export const roll = (n: number, seed: number, process: number | string, a = 0, b = 0, c = 0): number => Math.floor(bits(seed, process, a, b, c) / 4294967296 * n);
+/** One of 0..n-1, for a list that only ever gets longer. One more on the end leaves nearly every other draw where it was. */
+export function still(n: number, seed: number, process: number | string, a = 0, b = 0, c = 0): number {
+  let wide = 4096; while (wide < n) wide *= 2;
+  for (let i = 0; i < 80; i++) { const r = bits(seed, process, a, b, (c + Math.imul(i, 0x9e3779b1)) | 0) & (wide - 1); if (r < n) return r; }
+  return roll(n, seed, process, a, b, c);
+}
 /** True `per` times in `of`. */
 export const chance = (per: number, of: number, seed: number, process: number | string, a = 0, b = 0, c = 0): boolean => roll(of, seed, process, a, b, c) < per;
 export const between = (lo: number, hi: number, seed: number, process: number | string, a = 0, b = 0, c = 0): number => lo + roll(hi - lo + 1, seed, process, a, b, c);

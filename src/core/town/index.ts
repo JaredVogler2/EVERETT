@@ -14,7 +14,7 @@ import type { SpotId } from '../places.ts';
 import { Works } from '../works/index.ts';
 import { SPOT_IDS, WAKE, WAKES } from './codes.ts';
 import { tell } from './commands.ts';
-import { late, missed, november, schooling, timetable } from './cross.ts';
+import { faces, late, missed, november, schooling, timetable } from './cross.ts';
 import { Looker, T_FROM, T_MISSED, T_NEED, T_THERE, T_TO, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
 import { create } from './gen.ts';
 import { alone, arrives, birth, die, fallIll, getWell, leaves, looks, ON_THEIR_OWN, review, split, together } from './life.ts';
@@ -54,7 +54,7 @@ function wake(s: State, i: number): void {
     case WAKE.month: newMonth(s, who); break;
     case WAKE.week: week(s); break;
     case WAKE.payday: pay(s, who); break;
-    case WAKE.sample: sample(s, who); break;
+    case WAKE.sample: sample(s, who); break; case WAKE.faces: faces(s); break;
     case WAKE.november: november(s); break;
     case WAKE.timetable: timetable(s, arg, who); break;
     case WAKE.missed: missed(s, who, arg); break;
