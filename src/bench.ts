@@ -1,0 +1,47 @@
+// Development only. Look at one piece of the town under any light.
+//   bench.html?piece=yardPier~hangar(bays=3;sign=closed)@0,0,0,90&t=1088&from=8,3,12&to=0,1,0&fov=45&weather=fair&show=marks,floors,solids,anchors
+import { AxesHelper, BoxGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
+import { Stage, type Tier } from './render/stage.ts';
+import { look, setLight, type Weather } from './render/look.ts';
+import { paintMaterial, toGeometry } from './render/paint.ts';
+import { chooseLamps, placeLight, type PlacedLight } from './render/lamps.ts';
+import { PIECES, type Options } from './render/pieces/index.ts';
+
+const q = new URLSearchParams(location.search);
+const num = (k: string, d: number) => q.has(k) ? Number(q.get(k)) : d;
+const vec = (k: string, d: number[]) => new Vector3(...(q.get(k)?.split(',').map(Number) ?? d) as [number, number, number]);
+const stage = new Stage(document.querySelector('canvas')!, { preserve: true });
+stage.setTier((q.get('tier') ?? 'high') as Tier);
+setLight(num('t', 1088), num('day', 286), (q.get('weather') ?? 'fair') as Weather);
+const mat = paintMaterial({ double: q.has('double') });
+if (q.has('glow')) mat.uniforms.uGlow.value = num('glow', 1);
+const lamps: PlacedLight[] = [], show = new Set((q.get('show') ?? '').split(','));
+let tris = 0;
+const t0 = performance.now();
+for (const part of (q.get('piece') ?? 'yardPier').split('~')) {
+  const hit = /^([\w.]+)(?:\(([^)]*)\))?(?:@(.*))?$/.exec(part);
+  const make = hit && PIECES[hit[1]]; if (!make) { document.querySelector('#log')!.textContent = 'no piece ' + part + '\n' + Object.keys(PIECES).join(' '); continue; }
+  const opt: Options = Object.fromEntries((hit[2] ?? '').split(';').filter(Boolean).map(s => { const [k, v] = s.split('='); return [k, v === undefined ? true : v === 'true' ? true : v === 'false' ? false : isNaN(Number(v)) ? v : Number(v)]; }));
+  const m = make(opt); tris += m.index.length / 3;
+  const g = new Group(), mesh = new Mesh(toGeometry(m), mat); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
+  const [x, y, z, r] = hit[3] ? hit[3].split(',').map(Number) : [0, 0, 0, 0], ry = (r || 0) * Math.PI / 180;
+  g.position.set(x, y, z); g.rotation.y = ry; stage.scene.add(g);
+  for (const l of m.lights) lamps.push(placeLight(l, x, y, z, ry));
+  const flat = (c: number, o = .35) => new MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: false });
+  if (show.has('floors')) for (const f of m.floors) { const p = new Mesh(new PlaneGeometry(f.w, f.d).rotateX(-Math.PI / 2), flat(0x33ff88, .3)); const rise = (f.y1 ?? f.y) - f.y; p.geometry.rotateZ(Math.atan2(rise, f.w)); p.position.set(f.x, (f.y + (f.y1 ?? f.y)) / 2 + .03, f.z); p.rotation.y = f.ry; g.add(p); }
+  if (show.has('solids')) for (const f of m.solids) { const p = new Mesh(new BoxGeometry(f.w, f.y1 - f.y0, f.d), flat(0xff3355, .28)); p.position.set(f.x, (f.y0 + f.y1) / 2, f.z); p.rotation.y = f.ry; g.add(p); }
+  if (show.has('marks')) for (const k of Object.values(m.marks)) { const p = new Mesh(new ConeGeometry(.16, .5, 8).rotateX(Math.PI / 2), flat(0x3388ff, .9)); p.position.set(k.at[0], k.at[1] + (k.h || .9), k.at[2]); p.rotation.y = k.face; g.add(p); }
+  if (show.has('anchors')) for (const a of Object.values(m.anchors)) { const p = new AxesHelper(.25); p.position.set(...a); g.add(p); }
+}
+const built = performance.now() - t0;
+if (q.has('nowater')) { stage.water.mesh.visible = false; stage.water.enabled = false; }
+stage.camera.fov = num('fov', 45); stage.camera.updateProjectionMatrix();
+stage.camera.position.copy(vec('from', [12, 5, 16])); stage.camera.lookAt(vec('to', [0, 1, 0]));
+look.uTime.value = num('time', 12);
+const ahead = stage.camera.getWorldDirection(new Vector3());
+chooseLamps(lamps, stage.camera.position, ahead);
+stage.reach = num('reach', 0);
+stage.resize();
+stage.render(); stage.render();
+(window as unknown as { ready: boolean }).ready = true;
+if (!q.has('quiet')) document.querySelector('#log')!.textContent = `${q.get('piece')}  ${tris} tris  ${built.toFixed(0)}ms`;
