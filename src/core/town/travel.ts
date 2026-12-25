@@ -112,10 +112,12 @@ export const FOOT = 0, BUS = 1, CAR = 2, BOAT = 3, ROAD = 4;
 export interface Trip { ok: boolean; mode: number; leave: number; there: number; off: number; home: number; idle: number; out: number; back: number }
 const NO: Trip = { ok: false, mode: FOOT, leave: 0, there: 0, off: 0, home: 0, idle: 0, out: -1, back: -1 };
 const planned = new Map<number, Trip>();
+/** The ones asked for lately, each in a slot of its own. */
+const SLOTS = 8192, asked = new Float64Array(SLOTS).fill(-1), told: Trip[] = Array.from({ length: SLOTS }, () => NO);
 export function trip(home: number, spot: number, start: number, end: number, car: boolean, mask: number, early = 0): Trip {
-  const key = (((((home * N + spot) * 1500 + start) * 3000 + end) * 2 + (car ? 1 : 0)) * 65536 + mask) * 4 + early, hit = planned.get(key);
-  if (hit) return hit;
-  const t = work(home, spot, start, end, car, mask, early); planned.set(key, t); return t;
+  const key = (((((home * N + spot) * 1500 + start) * 3000 + end) * 2 + (car ? 1 : 0)) * 65536 + mask) * 4 + early, i = (Math.imul(home, 7919) + Math.imul(spot, 613) + Math.imul(start, 31) + Math.imul(end, 17) + Math.imul(mask, 131) + (car ? 4096 : 0) + early * 1024) & SLOTS - 1;
+  if (asked[i] === key) return told[i]; let t = planned.get(key);
+  if (!t) { t = work(home, spot, start, end, car, mask, early); planned.set(key, t); } asked[i] = key; told[i] = t; return t;
 }
 function work(home: number, spot: number, start: number, end: number, car: boolean, mask: number, early: number): Trip {
   const list = runs(mask, false), far = (YARD_SIDE[home] !== YARD_SIDE[spot]), e = end % 1440, night = end - e, way = wayOver(mask);

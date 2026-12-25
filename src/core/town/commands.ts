@@ -40,7 +40,7 @@ export function chose(s: State, key: string): number { const R = s.roots; for (l
 /** Whatever the order does is written down as coming from the decisions it names. */
 export function tell(s: State, c: TownCommand): TownReply {
   const odd = nonsense(c); if (odd) return no(odd); const by = c.because ?? []; if (!Array.isArray(by) || by.some(k => typeof k !== 'string')) return no('That is no reason.');
-  const l = by.map(k => chose(s, k)); if (l.some(e => !e)) return no('Nobody here remembers deciding that.'); s.since = [...new Set(l)]; const r = carryOut(s, c); s.since = []; return r;
+  const l = by.map(k => chose(s, k)); if (l.some(e => !e)) return no('Nobody here remembers deciding that.'); s.since = [...new Set(l)]; s.fresh = s.events.n; const r = carryOut(s, c); s.since = []; return r;
 }
 function carryOut(s: State, c: TownCommand): TownReply {
   const P = s.people, H = s.houses, known = (p: number): boolean => whole(p) && p > 0 && p <= P.n && P.fate[p] < 3, name = (p: number): string => FIRST[P.first[p]];

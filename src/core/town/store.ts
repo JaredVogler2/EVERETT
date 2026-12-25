@@ -8,7 +8,7 @@ export type Col = Int32Array | Float64Array | Uint8Array | Int8Array | Uint16Arr
 type Maker = new (size: number) => Col;
 type Bag = Record<string, unknown>;
 /** Columns that came later. They are left out while they are empty, so that a town that never needed one is the same town as before. */
-const LATER = new Set(['stay', 'moved', 'cut', 'given', 'course', 'lot', 'came', 'got', 'pair', 'hope', 'lost', 'tWhy', 'free', 'wall', 'fit']);
+const LATER = new Set(['stay', 'moved', 'cut', 'given', 'course', 'lot', 'came', 'got', 'pair', 'hope', 'lost', 'tWhy', 'tLast', 'free', 'wall', 'fit']);
 const blank = (k: string, c: Col): boolean => LATER.has(k) && !(c as Int32Array).some(v => v !== 0);
 const columns = (t: object): string[] => Object.keys(t).filter(k => ArrayBuffer.isView((t as Bag)[k]));
 export interface PackedTable { n: number; cols: Record<string, Col> }
@@ -58,6 +58,9 @@ export class Log {
   /** A new row. Fill it in before doing anything else. */
   add(): number { const i = ++this.n; if (i >> SHEET >= this.sheets.length) this.sheets.push(new Int32Array(ROWS * this.wide)); return i; }
   get(i: number, f: number): number { return this.sheets[i >> SHEET][(i & REST) * this.wide + f]; }
+  /** The sheet a row is on, and where on it the row starts. For going through a lot of them. */
+  sheet(i: number): Int32Array { return this.sheets[i >> SHEET]; }
+  start(i: number): number { return (i & REST) * this.wide; }
   set(i: number, f: number, v: number): void { this.sheets[i >> SHEET][(i & REST) * this.wide + f] = v; }
   copy(): Log {
     const o = new Log(this.wide), last = this.sheets.length - 1; o.n = this.n; o.sheets = this.sheets.slice();

@@ -55,10 +55,11 @@ void main(){
   if(uWet>.004){ body*=1.-.30*uWet; rough=mix(rough,.22,uWet*.7); }
   airAt(vAt,out_,1.);
   // The shade of one card on the next has a straight edge. That of a leaf on a leaf is all over the place.
-  float facing=dot(n,uSun),shade=castShade(vAt+uSun*.30+(T*(vnoise3(vAt*8.5)-.5)+BT*(vnoise3(vAt*8.5+31.7)-.5))*.62,out_); vec3 sun=uSunColor*shade*mix(.45,1.,occ)*gap, warm=body*vec3(1.22,1.22,.48);
+  float facing=dot(n,uSun),own=(B.w-.5)*fine,shade=castShade(vAt+uSun*(.30+own*.3)+(T*(vnoise3(vAt*8.5)*.6+vnoise3(vAt*27.)*.5-.55+own*.5)+BT*(vnoise3(vAt*8.5+31.7)*.6+vnoise3(vAt*27.+7.9)*.5-.55-own*.5))*.62,out_); vec3 sun=uSunColor*shade*mix(.45,1.,occ)*gap, warm=body*vec3(1.16,1.18,.54);
   vec3 c=body*sun*clamp((facing+.25)/1.25,0.,1.);
-  // Light that has been through a leaf comes out yellow.
-  c+=warm*sun*clamp(.60-facing*.75,0.,1.)*(.22+1.5*pow(clamp(dot(-V,uSun),0.,1.),5.));
+  // Light that has been through a leaf comes out yellow. Through a whole bunch of them it hardly comes out, so what glows is the edge.
+  float bunch=id==103||id==119||id==199?0.:smoothstep(.30,.92,textureLod(uMatA,vec3(g,k0.x),max(log2(float(textureSize(uMatA,0).x))-4.4,mip)).a);
+  c+=warm*sun*clamp(.60-facing*.75,0.,1.)*(.20+.95*pow(clamp(dot(-V,uSun),0.,1.),4.))*mix(1.,.20,bunch);
   float r2=rough*rough; if(facing>0.){ vec3 h=normalize(uSun+V); c+=sun*1.6*facing*min(ggx(r2*r2,max(dot(n,h),0.)),12.)*shadowing(r2*r2,nv,facing)*fresnel(vec3(.04),max(dot(V,h),0.)); }
   float shut=occ*gap; c+=(body*page(n)*.82+warm*page(-n)*.30)*shut; vec3 r=reflect(-V,n); c+=mix(along_(r),page(r),.55)*mirrored(vec3(.03),rough,nv)*shut*shut*.6;
   for(int i=0;i<LAMPS;i++){
@@ -89,10 +90,11 @@ export function leafCast(): ShaderMaterial {
 export const DETAIL = 2;
 /** Something from the shop, standing: whatever is solid in one paint, its leaves in theirs, and its windows in none to speak of. */
 export function standing(cut: Cut, paint: ShaderMaterial): Mesh {
-  const g = toGeometry(cut), woods = cut.trees && stand(cut.trees), n = cut.index.length, clear = cut.clear ?? n, leaf = cut.leaf ?? clear, some = leaf - (cut.fine ?? leaf) > 240, big = some ? cut.fine! : leaf;
+  const g = toGeometry(cut), woods = cut.trees && stand(cut.trees), n = cut.index.length, clear = cut.clear ?? n, leaf = cut.leaf ?? clear, fine = cut.fine ?? leaf, wire = cut.wire ?? fine, some = leaf - fine > 240, hung = fine - wire > 90, big = hung ? wire : some ? fine : leaf;
+  const share = (from: number, to: number, name: string): Mesh => { const f = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) f.setAttribute(k, a); f.setIndex(g.index); f.setDrawRange(from, to - from); f.boundingSphere = g.boundingSphere; f.boundingBox = g.boundingBox; const d = new Mesh(f, paint); d.layers.set(DETAIL); d.receiveShadow = true; d.castShadow = false; d.name = name; return d; };
   const on = (m: Mesh): Mesh => {
     if (woods) m.add(woods);
-    if (some) { const f = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) f.setAttribute(k, a); f.setIndex(g.index); f.setDrawRange(big, leaf - big); f.boundingSphere = g.boundingSphere; f.boundingBox = g.boundingBox; const d = new Mesh(f, paint); d.layers.set(DETAIL); d.receiveShadow = true; d.castShadow = false; d.name = 'fine'; m.add(d); m.userData.fine = d; }
+    if (hung) m.add(share(wire, some ? fine : leaf, 'wires')); if (some) { const d = share(fine, leaf, 'fine'); m.add(d); m.userData.fine = d; }
     return m;
   };
   if (big === n) return on(new Mesh(g, paint));

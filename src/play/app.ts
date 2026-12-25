@@ -101,11 +101,11 @@ export class App {
   start() { this.last = 0; requestAnimationFrame(t => this.tick(t)); }
 
   // ---- the game's turn, then yours
-  private meet(k: Record<number, Known>) { for (const [id, p] of Object.entries(k)) { const pid = Number(id), old = this.people[pid]; if (old && old.age === p.age) continue; this.people[pid] = this.known(pid, p); } }
+  private meet(f: Frame) { if (f.walls && this.set) this.set.known = f.walls; for (const [id, p] of Object.entries(f.people)) { const pid = Number(id), old = this.people[pid]; if (old && old.age === p.age) continue; this.people[pid] = this.known(pid, p); } }
   /** What somebody looks like, from no more than who they are. */
   private known(pid: number, p: Known): Person { const seed = pid * 2654435761 >>> 0; return { first: p.first, last: p.last, age: p.age, seed, pron: p.pron, look: principal(pid)?.look ?? this.parts.look?.(pid, p.age, seed, p.pron, [...p.last].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) >>> 0, 7)) ?? PLAIN }; }
   async begin(f: Frame, fresh: boolean) {
-    this.frame = f; this.meet(f.people); this.onframe(f, null); this.reader.clear(); this.reader.add(f); if (!this.drawn) return;
+    this.frame = f; this.meet(f); this.onframe(f, null); this.reader.clear(); this.reader.add(f); if (!this.drawn) return;
     if (fresh) await this.performer.play(f.view, this.people); else { await this.performer.open(f.view, this.people); await this.crowd.ready(); void this.curtain.fade(0, 1); } if (this.frame === f) this.offer(f.view);
   }
   /** Do one thing and see what comes of it. */
@@ -115,7 +115,7 @@ export class App {
   private async turn(r: Extract<Request, { k: 'act' | 'enter' | 'desk' }>, a: Act | null): Promise<void> {
     if (this.busy) return; this.busy = true; const was = this.frame, job = this.link.job(r, this.looking.step); if (r.k === 'desk') { this.looking.begin(job.stop); if (r.a === undefined) this.crowd?.clear(); } this.handles?.clear(); this.held = null; this.gripOff(); this.hint.classList.remove('on'); this.reader.wait(true);
     try {
-      const f = await job.answer; this.looking.end(); this.frame = f; this.meet(f.people); this.onframe(f, a); this.reader.add(f, a ?? undefined); this.busy = false; this.reader.wait(false);
+      const f = await job.answer; this.looking.end(); this.frame = f; this.meet(f); this.onframe(f, a); this.reader.add(f, a ?? undefined); this.busy = false; this.reader.wait(false);
       if (this.drawn) { this.performer.done(); if (f.view.pair && f.view.pair.k !== 'changed' && !(this.other?.k === 'gain' && f.view.key.startsWith('watch'))) this.other = f.view.pair; const over = was?.desk && !f.desk ? await this.performer.surface(f.view, this.people, a?.id === 'in' ? this.other : null) : await this.performer.play(f.view, this.people); if (over && this.frame === f) this.offer(f.view); }
     } catch (e) {
       this.looking.end(); this.busy = false; this.reader.wait(false); console.error(e); const f = this.frame; if (!f || !this.drawn) return;
@@ -124,7 +124,7 @@ export class App {
     }
   }
   /** What came of something, told from the beginning. For somebody who left in the middle of it. */
-  async tell(f: Frame, a: Act): Promise<void> { this.handles?.clear(); this.frame = f; this.meet(f.people); this.onframe(f, a); this.reader.add(f, a); if (!this.drawn) return; this.performer.done(); if (await this.performer.play(f.view, this.people) && this.frame === f) this.offer(f.view); }
+  async tell(f: Frame, a: Act): Promise<void> { this.handles?.clear(); this.frame = f; this.meet(f); this.onframe(f, a); this.reader.add(f, a); if (!this.drawn) return; this.performer.done(); if (await this.performer.play(f.view, this.people) && this.frame === f) this.offer(f.view); }
   /** If none of what could be done is in the picture, turn to the most important of it. */
   private face(v: View) {
     if (this.eye.idle < 1.6 || !this.settings.turn || this.performer.place === 'under') return; this.eye.update(0, this.time); const acts = v.acts.filter(a => a.on && !a.off && (!a.meta || isDoor(a)) && !a.on.startsWith('me')), big = acts.filter(a => a.weigh), list = big.length ? big : acts, seen = (a: Act) => { const s = this.see(a), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return !!s?.front && s.x > w * .06 && s.x < w * .94 && s.y > 0 && s.y < h; };

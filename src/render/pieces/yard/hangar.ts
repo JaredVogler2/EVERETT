@@ -3,9 +3,11 @@
 // two people and a word of encouragement.
 import { Kit, weld, type Mesh, type Paint, type V3 } from '../../kit.ts';
 import type { Options } from '../index.ts';
+import { laidUp } from '../added.ts';
+import { atWork, regrown } from './gone.ts';
 import { P } from '../palette.ts';
-import { Q, bars, hash, mark2, mix, panel, rod, sheeted, tint, type Rect } from './bits.ts';
-import { DOOR, FRAMES, H, HOLES, LINE, LOOKOUT, MONITOR, RIDGE, ROOFLIGHTS, SIGNS, STOVE, UP, Y, num, roofAt, slopeAt, word, type Hole, type Sign } from './plan.ts';
+import { Q, bars, hash, mark2, mix, panel, rod, sheeted, tint, weed, type Rect } from './bits.ts';
+import { DOOR, FRAMES, H, HOLES, LINE, LOOKOUT, MONITOR, RIDGE, ROOFLIGHTS, SIGNS, STOVE, UP, Y, num, roofAt, chained, shutUp, slopeAt, word, type Hole, type Sign } from './plan.ts';
 import { hallFills } from './frame.ts';
 import { hallShade, settle } from './light.ts';
 import { thrift } from './thrift.ts';
@@ -31,7 +33,7 @@ const ironwork = (seed: number, kept: number) => (col: number, row: number): Pai
 };
 
 export function hangar(o?: Options): Mesh {
-  const k = new Kit(611), sign = word<Sign>(o, 'sign', 'works', SIGNS), kept = num(o, 'kept', sign === 'closed' || sign === 'none' ? 0.2 : 0.62, 0, 1), lit = num(o, 'lit', sign === 'closed' || sign === 'none' ? 0 : o?.lamps === 'low' ? 0.4 : 1, 0, 1), open = num(o, 'doors', 1, 0, 1);
+  const k = new Kit(611), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), years = num(o, 'since', 0, 0, 60), kept = num(o, 'kept', shut || sign === 'none' ? 0.2 : 0.62, 0, 1), lit = num(o, 'lit', shut || sign === 'none' ? 0 : o?.lamps === 'low' ? 0.4 : 1, 0, 1), open = num(o, 'doors', shut ? 0 : 1, 0, 1);
   k.ground(Y, 1.1, 0.6);
   const rows = [PLINTH, 4.72, 6.98, 9.0, 10.5, 12.0];
   for (const side of ['east', 'north', 'south', 'west'] as const) {
@@ -41,12 +43,12 @@ export function hangar(o?: Options): Mesh {
       // Footing.
       k.paint(P.concrete); let from = 0; for (const h of [...holes.filter(h => h.kind === 'door').sort((a, b) => a.a - b.a), { a: f.w, b: f.w }]) { if (h.a - from > 0.05) k.box(h.a - from, PLINTH - Y + 0.05, 0.16, (from + h.a) / 2, Y - 0.05, 0.05, { bottom: true }); from = h.b; }
       for (const s of [0, f.w]) k.paint(P.white).box(0.2, H.eave - PLINTH, 0.07, s === 0 ? 0.1 : s - 0.1, PLINTH, 0.03, { bottom: true });
-      holes.forEach((h, i) => { if (h.kind === 'bay') lookout(k, h); else if (h.kind !== 'door') window_(k, h, seed * 31 + i, lit, kept, sign); });
-      if (side === 'east') { front(k, f.s, sign, kept, open); }
+      holes.forEach((h, i) => { if (h.kind === 'bay') lookout(k, h); else if (h.kind !== 'door') window_(k, h, seed * 31 + i, lit, kept, shut && chained(o)); });
+      if (side === 'east') { front(k, f.s, sign, kept, open, shut); }
       if (side === 'south') sideDoor(k, holes.find(h => h.kind === 'door')!);
     });
   }
-  roof(k, kept, lit);
+  roof(k, kept, lit); if (shut) { regrown(k, years); if (chained(o)) chainUp(k); } else if (o?.bays !== undefined) atWork(k, num(o, 'bays', 3, 0, 4)); if (o?.boats === true) { laidUp(k, -264.6, Y, -39.2, 0.12, 6.4, 5); laidUp(k, -263.8, Y, -43.6, -0.06, 5.2, 8); laidUp(k, -257.4, Y, -41.2, 0.2, 4.6, 3); }
   // Where a body cannot go.
   k.solid(0.3, DOOR.z0 - H.z0, H.x1 - 0.1, (H.z0 + DOOR.z0) / 2, Y, 6.5).solid(0.3, H.z1 - DOOR.z1, H.x1 - 0.1, (H.z1 + DOOR.z1) / 2, Y, 6.5).solid(0.3, H.z1 - H.z0, H.x0 + 0.1, RIDGE, Y, 6.5).solid(H.x1 - H.x0, 0.3, (H.x0 + H.x1) / 2, H.z0 + 0.1, Y, 6.5);
   { const d = HOLES.south[0], l = LOOKOUT; for (const [a, b, h] of [[H.x0, l.x0 - 0.02, 6.5], [l.x0 - 0.02, l.x1 + 0.02, 3.6], [l.x1 + 0.02, d.a, 6.5]] as const) k.solid(b - a, 0.3, (a + b) / 2, H.z1 - 0.1, Y, h); k.solid(H.x1 - d.b, 0.3, (H.x1 + d.b) / 2, H.z1 - 0.1, Y, 6.5); }
@@ -80,8 +82,8 @@ function hollow(o?: Options): Mesh {
 }
 
 /** Old glass, no two panes quite in the same plane. Some of them are not glass any more. */
-function window_(k: Kit, h: Rect & { kind: Hole['kind'] }, seed: number, lit: number, kept: number, sign: Sign) {
-  const w = h.b - h.a, hh = h.y1 - h.y0, nx = Math.max(3, Math.round(w / 0.72)), ny = Math.max(1, Math.round(hh / 0.66)), blind = sign === 'closed' && h.kind === 'low';
+function window_(k: Kit, h: Rect & { kind: Hole['kind'] }, seed: number, lit: number, kept: number, shut: boolean) {
+  const w = h.b - h.a, hh = h.y1 - h.y0, nx = Math.max(3, Math.round(w / 0.72)), ny = Math.max(1, Math.round(hh / 0.66)), blind = shut && h.kind === 'low';
   k.push().move(h.a, h.y0, 0.015);
   if (blind) { k.paint({ ...Q.ply, vary: 0.12 }); for (let i = 0; i < 3; i++) k.push().move(w * (i + 0.5) / 3, 0, 0.03).roll((hash(seed, i) - 0.5) * 0.03).box(w / 3 - 0.02, hh, 0.02).pop(); }
   else for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
@@ -108,7 +110,7 @@ function lookout(k: Kit, h: Rect) {
   k.paint({ ...Q.zinc, vary: 0.06 }).push().move(x, LOOKOUT.head + 0.02, D + 0.12).pitch(0.3); for (let i = 0; i < 3; i++) k.box((w + 0.5) / 3 - 0.004, 0.03, D + 0.3, (i - 1) * (w + 0.5) / 3, 0, -(D + 0.3) / 2 + 0.02); k.pop(); k.paint(P.white).box(w + 0.3, 0.1, 0.05, x, LOOKOUT.head - 0.02, D + 0.04); for (const e of [-1, 1]) k.beam([x + e * (w / 2 + 0.04), LOOKOUT.head + 0.02, D], [x + e * (w / 2 + 0.04), LOOKOUT.head + 0.16, 0.02], 0.05, 0.2);
 }
 /** The river side: doors, header, the name over them, and the small life along the foot of the wall. */
-function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open: number) {
+function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open: number, shut: boolean) {
   const a = s(DOOR.z1), b = s(DOOR.z0), w = b - a, top = DOOR.top;
   // Header and jambs.
   k.paint(P.white).box(0.24, top - Y, 0.3, a - 0.1, Y, 0.0).box(0.24, top - Y, 0.3, b + 0.1, Y, 0.0); k.paint(Q.steelRed).box(w + 0.7, 0.34, 0.2, (a + b) / 2, top, 0.06); k.paint(P.iron).box(b - a + 9.4, 0.09, 0.42, (a + b) / 2 + 0.0, top + 0.34, 0.2).box(b - a + 9.4, 0.05, 0.05, (a + b) / 2, top + 0.24, 0.24).box(b - a + 9.4, 0.05, 0.05, (a + b) / 2, top + 0.24, 0.4);
@@ -135,13 +137,13 @@ function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open:
   k.paint(P.iron).box(b - a + 0.2, 0.03, 0.05, (a + b) / 2, Y - 0.012, 0.24).box(b - a + 0.2, 0.03, 0.05, (a + b) / 2, Y - 0.012, 0.4);
   // The name.
   const mid = HALF, y = 9.2, h = 1.3, cream = mix(P.cream.c, Q.red.c, 0.1 + (1 - kept) * 0.42), z = 0.045;
-  if (sign === 'astley' || sign === 'none') { k.paint({ ...Q.red, c: sign === 'astley' ? 0xb9bdb6 : 0x8c6d60, vary: 0.02 }); for (const [x0, x1] of [[-11.6, -3.8], [-3.8, 4.2], [4.2, 11.6]]) panel(k, [mid + x0, 9.12, 0.03], [mid + x1, 9.12, 0.03], [mid + x1, 10.62, 0.022], [mid + x0, 10.62, 0.022]); }
+  if (sign === 'astley' || sign === 'outside' || sign === 'none') { k.paint({ ...Q.red, c: sign === 'astley' ? 0xb9bdb6 : sign === 'outside' ? 0xd3d6d0 : 0x8c6d60, vary: 0.02 }); for (const [x0, x1] of [[-11.6, -3.8], [-3.8, 4.2], [4.2, 11.6]]) panel(k, [mid + x0, 9.12, 0.03], [mid + x1, 9.12, 0.03], [mid + x1, 10.62, 0.022], [mid + x0, 10.62, 0.022]); }
   // Two partners could not agree whose name came first, so in the end neither did.
-  k.paint({ ...Q.red, c: mix(Q.red.c, P.cream.c, sign === 'astley' ? 0.62 : 0.15), vary: 0 }).letters('MARROW & VANE', 1.5, mid - 0.35, 9.12, sign === 'astley' ? 0.034 : 0.026, { weight: 0.2 });
+  k.paint({ ...Q.red, c: mix(Q.red.c, P.cream.c, sign === 'astley' ? 0.5 : sign === 'outside' ? 0.66 : 0.15), vary: 0 }).letters('MARROW & VANE', 1.5, mid - 0.35, 9.12, sign === 'astley' || sign === 'outside' ? 0.034 : 0.026, { weight: 0.2 });
   if (sign === 'works' || sign === 'cooperative' || sign === 'closed') {
     // The second half was done on a different ladder, some years later, from a better tin.
-    const gone = sign === 'closed' ? 0.24 : kept < 0.35 ? 0.1 : 0, gap = mid + 0.95;
-    for (const [text, align, x, c] of [['BELLWETHER', 'right', gap, cream], ['AIR WORKS', 'left', gap + 1.35, mix(cream, 0xfff6de, sign === 'closed' ? 0 : 0.55)]] as const) {
+    const gone = shut ? Math.min(0.34, 0.06 + kept * 0.1 + (0.62 - kept) * 0.5) : kept < 0.35 ? 0.1 : 0, gap = mid + 0.95;
+    for (const [text, align, x, c] of [['BELLWETHER', 'right', gap, cream], ['AIR WORKS', 'left', gap + 1.35, mix(cream, 0xfff6de, shut ? 0 : 0.55)]] as const) {
       const worn = [...text].map((c, i) => c !== ' ' && hash(i, text.length, 5) < gone);
       k.paint({ c: mix(0x3a1f1a, Q.red.c, 0.35), m: Q.red.m, vary: 0 }).letters(text, h, x + 0.05, y - 0.06, z - 0.006, { weight: 0.22, align });
       k.paint({ c, m: 0, vary: 0.015 }).letters(text, h, x, y, z, { weight: 0.21, align });
@@ -149,17 +151,20 @@ function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open:
     }
   }
   if (sign === 'cooperative') { k.paint({ ...P.river, vary: 0.05 }).box(7.6, 0.72, 0.05, mid + 6.6, 8.56, 0.05); k.paint({ c: 0xe2b04a, m: 0, vary: 0.04 }).letters('COOPERATIVE', 0.42, mid + 6.6, 8.71, 0.105, { weight: 0.075, hand: 0.05 }); k.paint(P.iron); for (const e of [-3.3, 3.3]) rod(k, [mid + 6.6 + e, 9.26, 0.06], [mid + 6.6 + e, 9.6, 0.02], 0.015); }
+  if (sign === 'outside') k.paint({ c: 0x24435e, m: 0, vary: 0 }).letters('NORTHWATER AIR', 0.98, mid, 9.38, 0.048, { weight: 0.15, track: 0.4 });
   if (sign === 'astley') k.paint({ c: 0x31473f, m: 0, vary: 0 }).letters('ASTLEY ESTATES', 0.74, mid, 9.52, 0.048, { weight: 0.09, track: 0.42 });
   // Wall lamps on swan necks, one each side of the doors, and one over the door for people.
-  for (const [x, on] of [[a - 4.6, true], [b + 3.8, kept > 0.3]] as const) swan(k, x, 6.35, 1.25, on && sign !== 'closed' && sign !== 'none');
+  for (const [x, on] of [[a - 4.6, true], [b + 3.8, kept > 0.3]] as const) swan(k, x, 6.35, 1.25, on && !shut && sign !== 'none');
   const px = s(5.1); k.paint(P.white).box(1.16, 2.22, 0.1, px, Y + 0.12, 0.02); k.paint(P.teal).box(0.94, 2.06, 0.06, px, Y + 0.14, 0.07); k.paint(P.pale).box(0.5, 0.5, 0.02, px, Y + 1.32, 0.1); k.paint(P.brass).ball(0.035, 0.035, 0.035, px + 0.36, Y + 1.1, 0.13, 7, 5); k.paint(P.concrete).box(1.5, 0.14, 0.7, px, Y, 0.36); k.solid(1.5, 0.7, px, 0.36, Y, 0.3);
   // An old airscrew over it, because it was a good one.
   k.push().move(px, Y + 2.72, 0.11).roll(0.02); k.paint({ ...P.timber, c: 0x6d4a31 }); for (const e of [1, -1]) k.push().roll(e > 0 ? 0 : Math.PI).skin([[[0.05, -0.06, 0.04], [0.05, 0.06, 0.02], [0.05, 0.06, -0.03], [0.05, -0.06, -0.02]], [[0.4, -0.085, 0.045], [0.4, 0.075, 0.0], [0.4, 0.07, -0.02], [0.4, -0.08, 0.02]], [[0.98, -0.055, 0.02], [0.98, 0.05, 0.0], [0.98, 0.045, -0.015], [0.98, -0.05, 0.0]]] as V3[][], { flat: true, caps: true }).pop(); k.paint(P.brass).push().pitch(Math.PI / 2).cyl(0.07, 0.07, 0, -0.01, 0, 10).pop().pop();
-  swan(k, px - 1.2, 5.05, 0.7, sign !== 'closed' && sign !== 'none');
+  swan(k, px - 1.2, 5.05, 0.7, !shut && sign !== 'none');
   // Fire bucket rail, hose, and a bench for the sunny half of the morning.
   k.paint(P.timber).box(1.5, 0.09, 0.05, s(1.2), Y + 1.3, 0.05); for (let i = 0; i < 3; i++) k.push().move(s(1.2) - 0.5 + i * 0.5, Y + 0.88, 0.2).paint({ ...Q.wineIron, vary: 0.12 }).lathe([[0.1, 0], [0.145, 0.27], [0.15, 0.28], [0.135, 0.27], [0.1, 0.03]], 10, 0, 0, 0, { caps: false }).paint(P.sand).cyl(0.125, 0.01, 0, 0.2, 0, 10).pop();
   k.push().move(s(-3.6), Y, 0.42); k.paint(P.pale).box(2.4, 0.05, 0.16, 0, 0.42, 0.1).box(2.4, 0.05, 0.16, 0, 0.42, -0.09); k.paint(P.timber); for (const e of [-1, 0, 1]) k.box(0.08, 0.42, 0.34, e * 1.05, 0, 0); k.solid(2.4, 0.4, 0, 0, 0, 0.5); k.mark('works.bench0', -0.7, 0, 0.16, 0, 'sit', 0.47).mark('works.bench1', 0.55, 0, 0.16, 0, 'sit', 0.47).pop();
 }
+/** A chain through the handles of the big doors. */
+function chainUp(k: Kit) { const X = H.x1; k.paint(Q.galv).tube([[X + 0.52, Y + 1.25, -22.5], [X + 0.56, Y + 1.08, -22.0], [X + 0.52, Y + 1.25, -21.5]], 0.016, 5).paint(P.brass).box(0.04, 0.09, 0.07, X + 0.56, Y + 0.98, -22); }
 /** A lamp on a bent pipe with a shade like a hat. */
 function swan(k: Kit, x: number, y: number, out: number, lit: boolean) {
   k.paint(P.iron).tube([[x, y, 0.02], [x, y + 0.34, out * 0.18], [x, y + 0.48, out * 0.55], [x, y + 0.32, out * 0.92], [x, y + 0.16, out]], 0.024, 6); k.box(0.13, 0.2, 0.03, x, y - 0.1, 0.02);
@@ -190,7 +195,7 @@ function roof(k: Kit, kept: number, lit: number) {
   const M0 = MONITOR.z0, M1 = MONITOR.z1, sill = slopeAt(M1) + 0.02, head = 12.86;
   for (const south of [true, false]) k.at(south ? H.x0 : H.x1, 0, south ? M1 : M0, south ? 0 : Math.PI, k => {
     const W = H.x1 - H.x0; k.paint(P.white).box(W, 0.1, 0.12, W / 2, sill - 0.04, 0.03).box(W, 0.12, 0.12, W / 2, head - 0.12, 0.03);
-    for (let i = 0; i < 10; i++) window_(k, { a: i * 4 + 0.14, b: i * 4 + 3.86, y0: sill + 0.04, y1: head - 0.1, kind: 'high' }, 700 + i + (south ? 20 : 0), lit * 0.8, kept, 'works');
+    for (let i = 0; i < 10; i++) window_(k, { a: i * 4 + 0.14, b: i * 4 + 3.86, y0: sill + 0.04, y1: head - 0.1, kind: 'high' }, 700 + i + (south ? 20 : 0), lit * 0.8, kept, false);
     for (let i = 0; i <= 10; i++) k.paint(P.white).box(0.2, head - sill, 0.08, Math.max(0.1, Math.min(W - 0.1, i * 4)), sill, 0.02);
   });
   const ry = 0.68, rl = Math.hypot(5.45, ry), ra = Math.atan2(ry, 5.45);
@@ -198,7 +203,7 @@ function roof(k: Kit, kept: number, lit: number) {
   k.paint(Q.galv).box(W + 1, 0.07, 0.34, (H.x0 + H.x1) / 2, H.ridge - 0.02, RIDGE);
   for (const east of [true, false]) k.at(east ? H.x1 : H.x0, 0, east ? M1 : M0, east ? Math.PI / 2 : -Math.PI / 2, k => {
     sheeted(k, 10, [sill - 0.05, 12.2, 13.45], s => roofAt(M0 + s) - 0.03, east ? [] : [{ a: M0 * -1 - 15.4, b: M0 * -1 - 10.6, y0: 12.0, y1: 12.78 }], { sheet: 1.05, paint: ironwork(east ? 88 : 91, kept), split: [5] });
-    if (!east) window_(k, { a: -M0 - 15.4, b: -M0 - 10.6, y0: 12.0, y1: 12.78, kind: 'gable' }, 901, lit, kept, 'works');
+    if (!east) window_(k, { a: -M0 - 15.4, b: -M0 - 10.6, y0: 12.0, y1: 12.78, kind: 'gable' }, 901, lit, kept, false);
     else { k.paint(P.white); for (let i = 0; i < 5; i++) k.push().move(5, 12.1 + i * 0.16, 0.03).pitch(0.5).box(1.8 - i * 0.12, 0.13, 0.02).pop(); }
   });
   // Cowls, the office stovepipe, and a sock that tells you what the water will be like.

@@ -36,23 +36,23 @@ export function findHome(s: State, n: number, jobs: readonly number[], most: num
   const B = s.homes, J = s.posts, dry = wayOver(s.mask) === BRIDGE, cut = wayOver(s.mask) === NOTHING; let best = 0, top = -1e9; const [by, begun] = friendly(s, who);
   const rate = (home: number): number => {
     if (B.kind[home] || B.rent[home] > most || !fits(B.rooms[home], n)) return -1e9;
-    const spot = B.spot[home]; if (young && cut && YARD_SIDE[spot]) return -1e9; let score = roll(20, s.seed, CHOICE, key, home) - Math.floor(B.rent[home] / 3000) + (spot === near ? 14 : 0) + (spot === by ? 9 : 0) + (B.rooms[home] > n ? 3 : 0) - (B.rooms[home] > n + 2 ? 12 : 0) - (young && YARD_SIDE[spot] && !dry ? 14 : 0) + (B.fit[home] ? (B.fit[home] - 6) * 2 : 0);
+    const spot = B.spot[home]; if (young && cut && YARD_SIDE[spot]) return -1e9; let score = roll(20, s.seed, CHOICE, key, s.door(home)) - Math.floor(B.rent[home] / 3000) + (spot === near ? 14 : 0) + (spot === by ? 9 : 0) + (B.rooms[home] > n ? 3 : 0) - (B.rooms[home] > n + 2 ? 12 : 0) - (young && YARD_SIDE[spot] && !dry ? 14 : 0) + (B.fit[home] ? (B.fit[home] - 6) * 2 : 0);
     for (const j of jobs) { const t = trip(spot, J.spot[j], J.start[j], J.end[j], car, s.mask); if (!t.ok) return -1e9; score -= (J.start[j] - t.leave >> 2) + (t.idle >> 3) + Math.min(12, s.packed(t.out) + s.packed(t.back)); }
     return score;
   };
   for (let home = 1; home <= B.n; home++) { if (B.house[home]) continue; const v = rate(home); if (v > top) { top = v; best = home; } }
   // The ones they would sooner have had, if somebody had not got there first.
   const gone: [number, number][] = []; for (let i = 1, R = s.filled; i < R.length; i += 2) { if (!R[i] || !B.house[R[i]] || !s.lately(R[i + 1], 120)) continue; const v = rate(R[i]); if (v > top) gone.push([v, R[i + 1]]); }
-  s.beaten = { home: best, gone: some(gone), friend: best && B.spot[best] === by && by !== near ? begun : 0 }; return best;
+  s.beaten = { home: best, gone: some(gone), friend: best && B.spot[best] === by && by !== near ? begun : [] }; return best;
 }
 /** The two they would have liked best, and whichever went last. Nobody can name more than that. */
 export const some = (l: [number, number][]): number[] => { l.sort((a, b) => b[0] - a[0] || b[1] - a[1]); return [...new Set([...l.slice(0, 2).map(x => x[1]), Math.max(0, ...l.map(x => x[1]))])]; };
 /** The street the person they like best lives on, and what those two owe it to that they know each other. */
-function friendly(s: State, who: readonly number[]): [number, number] {
-  const P = s.people; let top = 56, spot = -1, why = 0; for (const p of who) if (s.age(p) > 17) for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const q = P.tTo[i]; if (!q || P.tKind[i] === TIE.partner || P.tWarm[i] <= top || !s.here(q) || who.includes(q) || !P.house[q] || P.house[q] === P.house[p] || s.homes.kind[s.houses.home[P.house[q]]]) continue; top = P.tWarm[i]; spot = homeSpot(s, P.house[q]); why = P.tWhy[i]; } return [spot, why];
+function friendly(s: State, who: readonly number[]): [number, number[]] {
+  const P = s.people; let top = 56, spot = -1, why: number[] = []; for (const p of who) if (s.age(p) > 17) for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const q = P.tTo[i]; if (!q || P.tKind[i] === TIE.partner || P.tWarm[i] <= top || !s.here(q) || who.includes(q) || !P.house[q] || P.house[q] === P.house[p] || s.homes.kind[s.houses.home[P.house[q]]]) continue; top = P.tWarm[i]; spot = homeSpot(s, P.house[q]); why = [P.tWhy[i], P.tLast[i]]; } return [spot, why];
 }
 /** What took the place they would sooner have had, if this is the one they settled on. And whoever they know there, if it is that street. */
-export const better = (s: State, home: number): number[] => s.beaten.home === home ? [...s.beaten.gone, s.beaten.friend] : [];
+export const better = (s: State, home: number): number[] => s.beaten.home === home ? [...s.beaten.gone, ...s.beaten.friend] : [];
 /** A household packs up and goes, today. */
 export function moveTo(s: State, h: number, home: number, why: number[], say = ''): number {
   const spot = s.homes.spot[home], who = s.members(h), old = s.houses.home[h]; occupy(s, h, home); s.houses.seek[h] = 0; for (const p of who) if (s.people.want[p] === WANT.move) s.people.want[p] = WANT.rest;

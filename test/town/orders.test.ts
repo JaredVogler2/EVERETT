@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { DAY, START, YEAR } from '../../src/core/clock.ts';
 import type { Town } from '../../src/core/town/index.ts';
 import type { TownCommand } from '../../src/core/town/types.ts';
-import { faults, id, must, never, tables, town, wednesday } from './kit.ts';
+import { faults, id, must, never, tables, town, towns, wednesday } from './kit.ts';
 
 const [KIT, JO, GUS, NELL, PIM, LINUS] = (['kit', 'jo', 'gus', 'nell', 'pim', 'linus'] as const).map(k => id(k));
 const nobody = 99_999, shop = (who: number, more: Partial<Extract<TownCommand, { k: 'hire' }>> = {}): TownCommand => ({ k: 'hire', who, firm: 'grocer', role: 'shop assistant', spot: 'grocer', start: 540, end: 1020, wage: 162_000, ...more });
@@ -88,10 +88,12 @@ test('a boat stands for four minutes: who is on the bus, who is on the pier, and
 });
 
 test('the bank waits, and a man who only wants the building gets it', () => {
-  const t = town(20, 1); never(t, { k: 'works', set: { owner: 'astley' }, by: GUS }, /more for the building empty/); must(t, { k: 'works', set: { owner: 'astley' }, by: GUS, asked: true }); t.advance(START + 9 * YEAR);
-  const l = t.history!('works', { most: 2000 })!.pages, up = l.find(e => /^notice given/.test(e.note ?? ''))!, shut = l.find(e => e.kind === 'closed')!; assert.ok(up && shut && shut.t > up.t, 'he has it empty, and gives notice first'); assert.ok(up.t > START + 5 * YEAR && up.t < START + 9 * YEAR, 'but not at once'); assert.match(shut.note ?? '', /to let/); assert.deepEqual(faults(t), []);
+  for (const seed of towns(2, 1, x => /for the building empty/.test((x.tell({ k: 'works', set: { owner: 'astley' }, by: GUS }) as { why?: string }).why ?? ''))) {
+    const t = town(seed, 1), sale = t.now; never(t, { k: 'works', set: { owner: 'astley' }, by: GUS }, /more for the building empty/); must(t, { k: 'works', set: { owner: 'astley' }, by: GUS, asked: true }); t.advance(START + 9 * YEAR);
+    const l = t.history!('works', { since: sale + 1, most: 2000 })!.pages, up = l.find(e => /^notice given/.test(e.note ?? ''))!, shut = l.find(e => e.kind === 'closed')!; assert.ok(up && shut && shut.t > up.t, 'he has it empty, and gives notice first'); assert.ok(up.t - sale > 1.9 * YEAR, 'but not at once'); assert.match(shut.note ?? '', /to let/); assert.deepEqual(faults(t), []);
+  }
   // While it waits, nobody shuts it for what it owes, and nobody owes less for that.
-  let waited = 0; for (const seed of [2, 4, 8, 13]) { const a = town(seed), b = town(seed); must(b, { k: 'lets', until: START + 7 * YEAR }); for (const x of [a, b]) x.advance(START + 6 * YEAR); if (!b.census().worksOpen) assert.fail(`town ${seed}: shut while the bank waited`); if (a.events({ kinds: ['closed'] }).length) waited++; assert.deepEqual(faults(b), []); } assert.ok(waited > 1, 'and in some of these it would have shut');
+  for (const seed of towns(4, 6, x => x.events({ kinds: ['closed'] }).length)) { const b = town(seed); must(b, { k: 'lets', until: START + 7 * YEAR }); b.advance(START + 6 * YEAR); assert.ok(b.census().worksOpen, `town ${seed}: shut while the bank waited`); assert.deepEqual(b.events({ kinds: ['closed'] }), []); assert.deepEqual(faults(b), []); }
 });
 
 test('one job each: taken, thought better of, started, left and passed on', () => {

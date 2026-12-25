@@ -17,7 +17,9 @@ export type TownEventKind =
   /** What somebody the story is about decided; something new that stands there now; something put right. */
   | 'chose' | 'built' | 'mended'
   /** A gale. Somebody starting a shop, or finding something to do in a place nobody was using. A shop that has given up, or a place with boards over the windows. */
-  | 'storm' | 'started' | 'shut';
+  | 'storm' | 'started' | 'shut'
+  /** Something somebody was waiting for, that did not come: nobody about the job, nobody to take the house. */
+  | 'nobody';
 /** Something that happened. `why` lists earlier event ids that directly caused it. */
 export interface TownEvent { id: number; t: number; kind: TownEventKind; who: Pid[]; spot?: SpotId; n?: number; note?: string; why: number[] }
 export interface Memory { event: number; t: number; tone: number; with: Pid }      // tone -100..100
@@ -149,6 +151,17 @@ export interface Because {
 }
 /** How somebody stood at a minute: here, or not any more, or not yet; behind which door, at what work, with whom; and what made each of those so (0: it was so before anybody wrote it down). `firm` is empty when they work for themselves. */
 export interface Stood { who: Pid; is: 'here' | 'left' | 'died' | 'not yet'; home: { id: number; name: string } | null; work: { firm: Firm | ''; role: string } | null; partner: Pid | 0; events: { is: number; home: number; work: number; partner: number } }
+/** What two histories were compared by, at one step on the way back from something that is in only one of them.
+ *  'record': it is a cause written down in its own town, and is in only one of them as well. All the others are comparisons, and nobody in either town knows of them:
+ *  'instead', what happened to the same person, home or place at that same minute in the other town; 'opening', the same place on the books, filled by somebody else; 'home', the same front door; 'place', the same building or stretch of road; 'person', the same person; 'household', somebody behind the same front door; 'works', the works; 'known', somebody they knew; 'street', a home on the same street.
+ *  `lot` is whose it was, in either town (`whose` finds them). */
+export interface ApartAbout { by: 'record' | 'instead' | 'opening' | 'home' | 'place' | 'person' | 'household' | 'works' | 'known' | 'street'; place?: string; lot?: number; spot?: SpotId }
+/** One step: which of the two histories it is in, what it is there, and how the step before got to it. Numbers in `event` belong to that history. */
+export interface ApartStep { side: 'here' | 'there'; event: TownEvent; about: ApartAbout }
+/** The way back from something that happened in only one of two histories of the same town, to what somebody decided. `parted` is where the record in its own town runs out: the last step that is written down as a cause and is in only one of them. `both` are its causes, which are the same in the two. `compared` counts the steps that are not in anybody's record. */
+export interface Parted { steps: ApartStep[]; parted: ApartStep; both: TownEvent[]; compared: number; ends: 'decision' | 'nobody wrote down why' }
+/** Everything that is in only one of the two. `record`: written down all the way back to what was decided, and every step of it is in only that one. `chained`: written down all the way back too, but by way of something that came to pass in both. `compared`: only a comparison gets there. `neither`: nothing does (by kind). `years` counts from the first difference. */
+export interface ApartShares { here: number; there: number; record: number; chained: number; compared: number; neither: number; kinds: Partial<Record<TownEventKind, number>>; years: number[] }
 /** Somebody it got to: the first time, by what, in how many steps, and how often since. */
 export interface Reached { who: Pid; t: number; event: number; far: number; times: number }
 /** `events` and `everybody` and `everywhere` are true counts, however short the lists. `years` is how many things came of it in each year after. */

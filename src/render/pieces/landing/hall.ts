@@ -1,6 +1,7 @@
 // The hall. Boards the colour of old barns, a bell-cote with no bell, four tall
 // windows that get opened onto the landing whether or not the piano is ready.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { coat, keptAt, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { potted } from '../grow.ts';
 import { bars, bicycle, blind, bucket, clad, crate, finish, frame, gooseneck, HALF, type Hole, reveal, slope, stroke, tint, trim, upright, weed } from './bits.ts';
@@ -15,10 +16,13 @@ export const GABLE: Hole[] = H.west.map(o => ({ x: o.z0 - H.z0, y: H.sill - 0.05
 const pitch = (H.ridge - H.eave) / (H.mid - H.z0), sit = (x: number) => 0.17 * Math.sin((x - H.x0) / (H.x1 - H.x0) * Math.PI);
 
 /** `live` leaves the blinds ready to light up when it is dark. */
-export function hall(opt: { use?: Use; kept?: number; live?: number } = {}): Mesh {
-  const k = new Kit(1931), kept = opt.kept ?? 0.6, dark = opt.use === 'dark', worn = 1 - kept, glow = dark && !opt.live ? 0 : BLINDS.glow;
+export function hall(opt: { use?: Use; kept?: number; live?: number; walls?: string } = {}): Mesh {
+  const k = new Kit(1931), told = keptAt(opt, 'hall'); living(k, told && { ...told, d: undefined }, 0x5d423b, k => built(k, opt)); return finish(k, [Y, F]);
+}
+function built(k: Kit, opt: { use?: Use; kept?: number; live?: number }) {
+  const kept = opt.kept ?? 0.6, dark = opt.use === 'dark', worn = 1 - kept, glow = dark && !opt.live ? 0 : BLINDS.glow;
   const OX = tint(P.oxblood, kept > 0.3 ? 0x5d423b : 0x6a4a44, { vary: 0.045 }), BARE = tint(P.oxblood, kept > 0.75 ? 0x5c332e : 0x76564d, { vary: 0.05 }), CREAM = tint(P.cream, kept > 0.3 ? 0xd6c8a6 : 0xb9ad90, { vary: 0.035 }), DOORS = tint(P.riverDark, kept > 0.3 ? 0x2f5148 : 0x4a5a52);
-  const L = H.x1 - H.x0, D = H.z1 - H.z0, g = { at: D / 2, peak: H.ridge }, odds = 0.05 + worn * 0.42, side = { row: 0.235, run: 5.2, odd: BARE, odds };
+  const L = H.x1 - H.x0, D = H.z1 - H.z0, g = { at: D / 2, peak: H.ridge }, odds = 0.05 + worn * 0.42, since = keptAt(opt, 'hall'), side = { row: 0.235, run: 5.2, odd: since?.c ? tint(OX, coat(since, 0x54413a)) : BARE, odds: since?.c ? odds * 0.6 : odds };
   // Stone to the sill, then boards.
   k.ground(Y, 0.9, 0.55); const foot = tint(P.stone, 0x8b8378, { vary: 0.12 }); k.paint(foot);
   const plinth = (ax: number, az: number, bx: number, bz: number, gap?: [number, number]) => frame(k, ax, az, bx, bz, 0, (k, l) => { k.paint(tint(foot, 0x4a463f)).quad([-0.038, Y - 0.05, 0.038], [l + 0.038, Y - 0.05, 0.038], [l + 0.038, F - 0.03, 0.038], [-0.038, F - 0.03, 0.038]); for (let x = 0; x < l;) { const e = Math.min(l, x + 0.8 + k.rand() * 0.9); if (!gap || x < gap[0] || e > gap[1]) k.paint(k.rand() > 0.85 ? tint(foot, 0x9b9285) : foot).quad([x ? x + 0.006 : -0.05, Y - 0.05, 0.05], [e < l ? e - 0.006 : l + 0.05, Y - 0.05, 0.05], [e < l ? e - 0.006 : l + 0.05, F - 0.04, 0.05], [x ? x + 0.006 : -0.05, F - 0.04, 0.05]).quad([x || -0.05, F - 0.04, 0.05], [e < l ? e : l + 0.05, F - 0.04, 0.05], [e, F, 0], [x, F, 0], true); x = e; } });
@@ -34,7 +38,6 @@ export function hall(opt: { use?: Use; kept?: number; live?: number } = {}): Mes
   // Corners and friezes.
   k.noGround().paint(CREAM); for (const [x, z] of [[H.x0, H.z0], [H.x1, H.z0], [H.x1, H.z1], [H.x0, H.z1]]) k.box(0.19, H.eave - F - 0.1, 0.19, x, F, z, { bottom: true, top: true }); k.box(L, 0.24, 0.05, (H.x0 + H.x1) / 2, H.eave - 0.36, H.z0 - 0.02, { top: true });
   roof(k, CREAM, kept, worn); cote(k, CREAM, OX); outside(k, kept, dark); body(k);
-  return finish(k, [Y, F]);
 }
 
 /** One leaf of a tall window, hinge at the origin, reaching along +x. */

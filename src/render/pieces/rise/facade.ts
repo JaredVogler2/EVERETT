@@ -10,8 +10,12 @@ export type Life = 'dark' | 'dim' | 'lit' | 'blue' | 'boards';
 const GLASS: Record<Exclude<Life, 'boards'>, Paint> = { dark: P.windowDark, dim: P.windowDim, lit: P.window, blue: { c: 0x6f8fa8, m: M.glass, glow: 0.4 } };
 export interface Sash { life?: Life; nx?: number; ny?: number; up?: number; frame?: Paint; trim?: Paint | null; jamb?: Paint; deep?: number; curtain?: Paint; how?: 'net' | 'apart' | 'half' | 'left' | 'blind' | 'none'; sill?: number; ledge?: ('pot' | 'jar' | 'cat' | 'book' | 'bottle' | 'shell')[]; crack?: boolean; lintel?: Paint }
 /** An ordinary window with a person's taste behind it. Glass here is a skin: what hangs inside is laid just in front of it. */
-export function window_(k: Kit, o: Hole, s: Sash = {}) {
-  const deep = s.deep ?? 0.11, life = s.life ?? 'dark', frame = s.frame ?? P.white, nx = s.nx ?? 2, ny = s.ny ?? 2, z = -deep + 0.012;
+/** Upstairs may be somebody else's. */
+const theirs = (k: Kit, o: Hole, build: () => void) => { const h = k.home; if (h?.upper && o.y > 2.7) { k.home = h.upper; build(); k.home = h; } else build(); };
+export function window_(k: Kit, o: Hole, s: Sash = {}) { theirs(k, o, () => pane_(k, o, s)); }
+function pane_(k: Kit, o: Hole, s: Sash) {
+  const h = k.home, was = s.life ?? 'dark', life = h?.boarded ? (o.y > 2.7 && k.rand() < 0.55 ? 'dark' : 'boards') : h?.dark && was !== 'boards' ? 'dark' : was; if (h?.empty) s = { ...s, how: h.boarded || k.rand() < 0.7 ? 'none' : 'left', ledge: [], crack: h.boarded || k.rand() < 0.16, up: 0 };
+  const deep = s.deep ?? 0.11, frame = s.frame ?? P.white, nx = s.nx ?? 2, ny = s.ny ?? 2, z = -deep + 0.012;
   reveal(k, s.jamb ?? frame, o, deep); if (life === 'boards') { for (let i = 0; i < 5; i++) { const y = o.y + o.h * i / 5; k.paint(i === 3 ? P.pale : P.pier); card(k, o.x - 0.05 * k.rand(), y + 0.008, o.x + o.w + 0.05 * k.rand(), y + o.h / 5 - 0.008, -0.03 + k.rand() * 0.012); } k.paint(P.black); card(k, o.x, o.y, o.x + o.w, o.y + o.h, -0.06); }
   else {
     const g = GLASS[life], glow = life === 'lit' ? 0.12 : life === 'dim' ? 0.045 : 0; panes(k, g, o, nx, ny, z, (i, j) => s.crack && i === 0 && j === 0 ? P.paper : undefined); const C = lit(s.curtain ?? tint(P.canvas, 0xd2c6ac), glow), q = z + 0.02, x1 = o.x + o.w, y1 = o.y + o.h, how = s.how ?? 'apart'; k.paint({ ...C, wind: 0 });
@@ -24,7 +28,7 @@ export function window_(k: Kit, o: Hole, s: Sash = {}) {
 }
 /** A lit room behind real bars, for windows somebody will look at twice. */
 export function parlour(k: Kit, o: Hole, s: Sash & { wall?: number; home?: number; d?: number }, fill?: Parameters<typeof nook>[3]) {
-  const deep = s.deep ?? 0.12, frame = s.frame ?? P.white; reveal(k, s.jamb ?? frame, o, deep); nook(k, o, { wall: s.wall ?? 0xb9a27a, lit: s.home ?? 0.09, z: -deep, d: s.d ?? 1.4 }, fill); sash(k, frame, o, { nx: s.nx ?? 2, ny: s.ny ?? 2, z: -deep * 0.45, up: s.up }); if (s.trim !== null) trim(k, s.trim ?? frame, o, { sill: s.sill });
+  const h = k.home; if (h?.boarded) { window_(k, o, s); return; } const deep = s.deep ?? 0.12, frame = s.frame ?? P.white; reveal(k, s.jamb ?? frame, o, deep); nook(k, o, { wall: s.wall ?? 0xb9a27a, lit: h?.dark ? 0 : s.home ?? 0.09, z: -deep, d: s.d ?? 1.4 }, h?.empty ? undefined : fill); sash(k, frame, o, { nx: s.nx ?? 2, ny: s.ny ?? 2, z: -deep * 0.45, up: s.up }); if (s.trim !== null) trim(k, s.trim ?? frame, o, { sill: s.sill });
 }
 /** A lamp with a cloth shade standing in somebody's window. */
 export function tableLamp(k: Kit, x: number, y: number, z: number, h = 0.42, shade: Paint = tint(P.canvas, 0xe8c58a), on = 0.6, foot: Paint = P.brass) { k.paint(foot).lathe([[h * 0.18, 0], [h * 0.05, h * 0.1], [h * 0.09, h * 0.3], [h * 0.024, h * 0.58]], 8, x, y, z, { caps: false }); k.paint({ ...shade, wind: 0, glow: on, vary: 0 }).lathe([[h * 0.36, h * 0.56], [h * 0.2, h]], 10, x, y, z, { caps: false }); k.lathe([[h * 0.195, h * 0.995], [h * 0.355, h * 0.565]], 10, x, y, z, { caps: false }); }
@@ -36,7 +40,10 @@ export function awning(k: Kit, x0: number, x1: number, top: number, low: number,
   k.paint(P.iron); rod(k, [x0, low - 0.01, out], [x1, low - 0.01, out], 0.016, 5); for (const x of [x0 + 0.05, x1 - 0.05]) { rod(k, [x, low - 0.02, out], [x, low - 0.12, 0.03], 0.013, 5); k.cyl(0.03, 0.03, x, low - 0.14, 0.02, 6); }
 }
 /** Painted board held off the wall on battens. */
-export function signboard(k: Kit, x: number, y: number, w: number, h: number, ground: Paint, edge: Paint, write: (k: Kit) => void, z = 0.05) { k.paint(ground); bar(k, x - w / 2, x + w / 2, y - h / 2, y + h / 2, 0.0, z); k.paint(edge); for (const e of [y - h / 2, y + h / 2 - 0.035]) bar(k, x - w / 2 - 0.02, x + w / 2 + 0.02, e, e + 0.035, 0.0, z + 0.015); for (const e of [x - w / 2 - 0.02, x + w / 2 - 0.015]) bar(k, e, e + 0.035, y - h / 2, y + h / 2, 0.0, z + 0.015, 'bud'); k.at(x, y, z + 0.004, 0, write); }
+export function signboard(k: Kit, x: number, y: number, w: number, h: number, ground: Paint, edge: Paint, write: (k: Kit) => void, z = 0.05) { const own = k.home, said = own?.sign; if (own) k.home = { ...own, coat: own.dim }; if (said !== undefined) write = k => lettered(k, said, w, h, ground, edge); k.paint(ground); bar(k, x - w / 2, x + w / 2, y - h / 2, y + h / 2, 0.0, z); k.paint(edge); for (const e of [y - h / 2, y + h / 2 - 0.035]) bar(k, x - w / 2 - 0.02, x + w / 2 + 0.02, e, e + 0.035, 0.0, z + 0.015); for (const e of [x - w / 2 - 0.02, x + w / 2 - 0.015]) bar(k, e, e + 0.035, y - h / 2, y + h / 2, 0.0, z + 0.015, 'bud'); k.at(x, y, z + 0.004, 0, write); k.home = own; }
+/** What the town says the board says, as large as it will go, in a color that can be read on it. */
+export function lettered(k: Kit, text: string, w: number, h: number, ground: Paint, edge?: Paint) { const s = Math.min(h * 0.56, w * 0.88 / Math.max(0.5, wide(text) * 1.12)); k.paint({ c: light(ground.c) ? edge && !light(edge.c) ? edge.c : 0x24323c : 0xe6dcc0, m: M.paint, vary: 0.02 }).letters(text, s, 0, -s * 0.5, 0, { weight: s * 0.155, track: 0.14 }); }
+const light = (c: number): boolean => (c >> 16 & 255) * 0.3 + (c >> 8 & 255) * 0.59 + (c & 255) * 0.11 > 118;
 /** Corrugated shutter, down, and not lately. */
 export function shutter(k: Kit, o: Hole, paint: Paint) { const n = Math.round(o.h / 0.085); k.paint(tint(paint, mix(paint.c, 0x111111, 0.4))); card(k, o.x, o.y, o.x + o.w, o.y + o.h, -0.075); for (let i = 0; i < n; i++) { const y0 = o.y + o.h * i / n, y1 = o.y + o.h * (i + 1) / n - 0.008; k.paint({ ...paint, vary: 0.035 }).quad([o.x, y0, -0.035], [o.x + o.w, y0, -0.035], [o.x + o.w, y1, -0.062], [o.x, y1, -0.062]); } k.paint(P.iron); bar(k, o.x, o.x + 0.06, o.y, o.y + o.h, -0.07, -0.015, 'bud'); bar(k, o.x + o.w - 0.06, o.x + o.w, o.y, o.y + o.h, -0.07, -0.015, 'bud'); bar(k, o.x + 0.06, o.x + o.w - 0.06, o.y, o.y + 0.07, -0.06, -0.025, 'blr'); }
 /** Brackets under an eave or a shelf. */

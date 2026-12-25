@@ -1,6 +1,7 @@
 // Gus's. Four rooms' worth of living in two rooms and a porch. Everything has a
 // place, and the place is usually visible when the thing is not in it.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { keptAt, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bar, bench, card, chimney, door, framed, gabled, gutter, HALF, lapped, lay, lerp, lit, note, pendant, pipe, pitch, plate, post, railing, rod, steps, stroke, TAU, tint, trim } from './bits.ts';
 import { cardSign, meter, tableLamp } from './facade.ts';
@@ -100,7 +101,7 @@ function bedroom(k: Kit, year: number, gone: boolean) {
 }
 /** opt.year 0, 4 or 18. opt.after once she has died: true, or what Thea did about it, 'keep' 'let' 'sell'. */
 export function gusHouse(opt?: Opt): Mesh {
-  const year = era(opt, [0, 4, 18]), after: After = flag(opt, 'after') ? 'gone' : word(opt, 'after', '', ['', 'keep', 'let', 'sell'] as const), gone = after !== '', k = bench(4440); shell(k, year >= 18); porch(k, year, after); pierce(k, B, Y, T, GAPS, { jamb: WHITE, inner: WHITE, frame: WHITE, sash: g => g === WIN ? { nx: 2, ny: 2, up: 0.24 } : {} }); kitchen(k, year, after); bedroom(k, year, gone);
+  const year = era(opt, [0, 4, 18]), after: After = flag(opt, 'after') ? 'gone' : word(opt, 'after', '', ['', 'keep', 'let', 'sell'] as const), gone = after !== '', k = bench(4440), told = keptAt(opt, 'gus'); living(k, told && { ...told, u: undefined }, 0x9b9284, k => { shell(k, year >= 18); porch(k, year, after); }); pierce(k, B, Y, T, GAPS, { jamb: WHITE, inner: WHITE, frame: WHITE, sash: g => g === WIN ? { nx: 2, ny: 2, up: 0.24 } : {} }); kitchen(k, year, after); bedroom(k, year, gone);
   // The rocker is hers. gus.porch is the other one, for looking at it from.
   k.mark('gus.porch', 279.38, Y, -10.86, -1.41, 'sit', 0.5).mark('gus.chair', 279.24, Y, -12.02, -1.36, 'sit', 0.5).mark('gus.side', 280.3, Y, -11.75, -HALF - 0.2).mark('gus.stepSit', 283.0, GY + 0.2, PZ - 0.16, -0.35, 'sit', 0.4).mark('gus.gate', 283.2, GY, -7.95, Math.PI).mark('gus.rail', 278.42, Y, -11.42, -1.36).mark('gus.door', 283.2, Y, -11.6, Math.PI)
     .mark('gus.table0', 280.23, Y, -14.4, HALF, 'sit', 0.47).mark('gus.table', 280.23, Y, -14.4, HALF, 'sit', 0.47).mark('gus.table1', 281.69, Y, -14.44, -HALF, 'sit', 0.47).mark('gus.bed', 287.9, Y, -18.0, -0.18, 'lie', 0.6).mark('gus.bedside', 286.75, Y, -17.1, HALF).mark('gus.stove', 283.85, Y, -17.36, Math.PI).mark('gus.phone', 284.4, Y, -13.45, 0).mark('gus.inside', 284.1, Y, -13.6, 0.15);

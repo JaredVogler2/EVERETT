@@ -69,6 +69,11 @@ export function pierce(k: Kit, b: Box, y: number, thick: number, gaps: readonly 
   }
 }
 
+/** Boards over every way in, from outside. */
+export function shutUp(k: Kit, b: Box, y: number, gaps: readonly Gap[]) {
+  for (const g of gaps) { const o = hole(b, g); side(k, b, g.s, y, false, k => { const n = Math.max(3, Math.round(o.h / 0.26)); for (let i = 0; i < n; i++) { if (k.rand() < 0.07) continue; k.at(o.x + o.w / 2, o.y + (i + 0.5) * o.h / n, 0.035 + (i % 2) * 0.012, 0, k => { k.roll((k.rand() - 0.5) * 0.05).paint(k.rand() < 0.25 ? P.pale : P.pier); bar(k, -o.w / 2 - 0.12 - k.rand() * 0.08, o.w / 2 + 0.12 + k.rand() * 0.08, -o.h / n * 0.44, o.h / n * 0.44, 0, 0.022, 'b'); }); } }); }
+}
+
 /** A room that daylight has been let into. */
 export interface Lit extends Box { y: number; h: number; base?: number; gain?: number; panes: { at: V3; n: V3; a: number }[] }
 const INWARD: Record<Side, V3> = { w: [1, 0, 0], e: [-1, 0, 0], n: [0, 0, 1], s: [0, 0, -1] };

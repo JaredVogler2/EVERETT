@@ -69,7 +69,7 @@ export function late(s: State, p: number, e: number, i: number): void {
   const d = dayOf(s.now), day = dayFor(s, d), R = day.rec, o = i * WIDE, P = s.people, J = s.posts, j = P.post[p], there = R[o + T_THERE], need = R[o + T_NEED]; if (P.fate[p] !== HERE) return;
   if (R[o + T_WAY] === 0) {
     if (!j || s.posts.start[j] !== need) return; const boss = s.chief[J.firm[j]], n = there < 0 ? 0 : there - need;
-    let q = 0; for (let k = 1, at = roll(J.n, s.seed, RELIEF, s.lot(p), d); k <= J.n && !q; k++) { const x = 1 + (at + k) % J.n; if (x !== j && J.firm[x] === J.firm[j] && J.skill[x] === J.skill[j] && J.end[x] % 1440 === J.start[j] % 1440 && started(s, x) && !P.ill[J.who[x]]) q = J.who[x]; }
+    let q = 0; for (let x = 1, low = 5e9; x <= J.n; x++) if (x !== j && J.firm[x] === J.firm[j] && J.skill[x] === J.skill[j] && J.end[x] % 1440 === J.start[j] % 1440 && started(s, x) && !P.ill[J.who[x]]) { const v = bits(s.seed, RELIEF, s.desk(x), d); if (v < low) { low = v; q = J.who[x]; } }
     const l = s.tell(KIND.late, q ? [p, q] : boss && boss !== p ? [p, boss] : [p], { spot: J.spot[j], n, say: there < 0 ? 'never got there' : q ? 'and nobody to take over' : s.words.list[J.name[j]], why: [e] }); if (boss !== p) feel(s, boss, p, -3, 0, 3);
     if (q) { feel(s, q, p, -4, -3, 8); remember(s, q, l, -26, p); addGap(s, q, s.now + 1, s.now + 6 + (there < 0 ? 90 : 0), HELD, J.spot[j], l, p); if (there < 0 || n > 39) worn(s, q, p, l, there < 0 ? 90 : n); } return;
   }

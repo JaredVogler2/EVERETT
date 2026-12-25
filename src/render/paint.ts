@@ -138,8 +138,8 @@ void main(){
   vec3 grunge=textureGrad(uMatA,vec3(wall*.29+dice,36.),vec2(length(ox)*.29,0.),vec2(0.,length(oy)*.29)).rgb;
   vec3 how=A.rgb*A.rgb*4.; vec2 slope=(B.xy*2.-1.)*k2.z; float rough=s.rough+(B.z-.5)*k2.y, high=B.w, rise=k5.z*k2.z*k2.z, coat=1.;
   float blurry=clamp(log2(foot*r0.x*512.)*.22,0.,1.);
-  // Up close there is always something finer.
-  float close=smoothstep(.0011,.00025,foot);
+  // Up close there is always something finer. It comes in where the sheet itself has nothing more to say.
+  float close=smoothstep(1.15,.30,foot*r0.x*float(textureSize(uMatA,0).x));
   if(close>.01&&m!=3&&m!=4){ vec2 q=g*r0*5.7+.31; vec4 f=textureGrad(uMatB,vec3(q,k0.x),gx*r0*5.7,gy*r0*5.7); slope+=(f.xy*2.-1.)*k2.z*.55*close; how*=1.+(f.w-.5)*.22*close; }
   s.albedo*=how;
 

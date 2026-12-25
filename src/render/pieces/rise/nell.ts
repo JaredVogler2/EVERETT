@@ -1,12 +1,13 @@
 // The pilot's house, at the foot of the Rise. Her trim is ferry green as far as
 // the tin went, which was the front.
 import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
+import { keptAt, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bar, bench, card, chimney, dip, door, framed, gabled, gutter, HALF, hash, type Hole, lapped, lay, lit, mix, note, panel, pendant, plate, railing, rod, steps, stroke, TAU, tint, trim } from './bits.ts';
 import { meter, tableLamp, window_ } from './facade.ts';
 import { pot, potted } from './green.ts';
 import { NELL, UP, block, flat } from './plan.ts';
-import { architrave, daylight, fence, holes, inset, lining, pane, pierce, planks, side, type Box, type Gap } from './rooms.ts';
+import { architrave, daylight, fence, holes, inset, lining, pane, pierce, shutUp, planks, side, type Box, type Gap } from './rooms.ts';
 import { bed, books, boot, chair, crate, hook, jacket, jar, mug, radio, shoe } from './things.ts';
 
 const N = NELL, B: Box = { x0: N.x0, x1: N.x1, z0: N.z0, z1: N.z1 }, T = 0.16, I = inset(B, T), H = N.up - N.y;
@@ -105,8 +106,8 @@ function room(k: Kit) {
   k.at(253.7, y + 0.8, 0, 0, k => { jar(k, 0.02, -0.02, 2.72, 0.035, 0.1, { c: 0x7c8f86, m: M.glass }); }); k.at(I.x0 + 0.02, y, 3.15, HALF, k => { k.paint({ c: 0x8d6f56, m: M.cloth, vary: 0.03 }); for (const s of [-1, 1]) { const x = s * 0.66; k.skin([0.45, 1.35, 2.3].map((h, j) => Array.from({ length: 5 }, (_, i): V3 => [x + (i / 4 - 0.5) * (j === 1 ? 0.17 : 0.26), h, 0.045 + (i % 2) * 0.035])), { closed: false }); } k.paint(P.brass); rod(k, [-0.85, 2.31, 0.06], [0.85, 2.31, 0.06], 0.009, 5); });
   k.openSky(1); k.zone('nell.room', A.x1 - A.x0, 2.4, A.z1 - A.z0, (A.x0 + A.x1) / 2, y, (A.z0 + A.z1) / 2, 0.22, 'wood'); k.solid(2.0, 0.95, 255.12, A.z0 + 0.52, y, 0.6).solid(0.45, 0.45, 254.05, 4.02, y, 0.9).solid(1.3, 0.42, 255.5, 4.22, y, 0.6);
 }
-export function nellHouse(): Mesh {
-  const k = bench(4420); outside(k); pierce(k, B, N.y, T, GAPS, { jamb: TRIM, inner: P.cream, frame: TRIM, sash: g => g.s === 'n' ? { nx: 2, ny: 2 } : { nx: 2, ny: 2, up: 0 } }); hall(k); parlour(k); room(k);
+export function nellHouse(opt?: Readonly<Record<string, unknown>>): Mesh {
+  const k = bench(4420), told = keptAt(opt, 'nell'); living(k, told, 0xd2c6a9, outside); pierce(k, B, N.y, T, GAPS, { jamb: TRIM, inner: P.cream, frame: TRIM, sash: g => g.s === 'n' ? { nx: 2, ny: 2 } : { nx: 2, ny: 2, up: 0 } }); if (told?.u === 'boarded') shutUp(k, B, N.y, GAPS); hall(k); parlour(k); room(k);
   k.anchor('rise.door', B.x0 + 0.02, N.y + 1.1, N.door.z).mark('rise.window', 254.24, N.up, 3.1, -HALF).mark('rise.step', 252.45, UP, N.door.z, HALF).mark('rise.hall', 254.6, N.y, 2.1, -HALF);
   fence(k, B, N.y - 0.5, H + 0.5, GAPS, T); block(k, I.x0, HALL + 0.06, INTO.at - INTO.w / 2 - 0.06, HALL + 0.06, N.y, H, 0.12); block(k, INTO.at + INTO.w / 2 + 0.06, HALL + 0.06, I.x1, HALL + 0.06, N.y, H, 0.12); block(k, STAIR.x0 - 0.05, STAIR.z + 0.04, STAIR.x1, STAIR.z + 0.04, N.y, H + 0.4, 0.06);
   const y = N.up; block(k, I.x0 - 0.08, I.z0, I.x0 - 0.08, HALL + 2, y, 2.4, 0.16); block(k, I.x0, I.z0 - 0.08, I.x1, I.z0 - 0.08, y, 2.4, 0.16); block(k, ROOM.x1 + 0.04, I.z0, ROOM.x1 + 0.04, 1.76, y, 2.4, 0.08); block(k, ROOM.x1 + 0.04, 2.56, ROOM.x1 + 0.04, ROOM.z1, y, 2.4, 0.08); block(k, I.x0, ROOM.z1 + 0.06, ROOM.x1, ROOM.z1 + 0.06, y, 2.4, 0.12); block(k, ROOM.x1, HALL + 0.06, I.x1, HALL + 0.06, y, 2.4, 0.12); block(k, I.x1 + 0.08, I.z0, I.x1 + 0.08, HALL, y, 2.4, 0.16);

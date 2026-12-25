@@ -1,6 +1,8 @@
 // The pump house. The borough put in one main, two pumps and one gauge, and has
 // not been up since. One long bench, sawn through in a week nobody discusses.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { planted } from '../added.ts';
+import { keptAt, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bar, bench, blot, BRICK, card, COURSE, dip, door, gabled, gooseneck, HALF, lay, lerp, lit, mix, panel, pipe, plain, plate, reveal, rod, stripe, stroke, TAU, tint } from './bits.ts';
 import { cardSign } from './facade.ts';
@@ -64,8 +66,8 @@ function works(k: Kit) {
   for (const [x, z] of [[267.9, 3.6], [275.1, 1.6], [275.0, 4.4], [268.0, 1.3], [271.3, 5.2]] as const) weed(k, x, Y, z, 0.2, 4); reeds(k, 275.0, Y, 0.8, 0.8, 6, 0.3); tree(k, 274.3, Y, 10.6, 4.6, 1.7, { n: 4, leaves: 12, c: 0x5a6b39 });
 }
 const blotch = (k: Kit, x: number, y: number, r: number) => plate(k, Array.from({ length: 7 }, (_, i): V2 => [x + Math.cos(i / 7 * TAU) * r, y + Math.sin(i / 7 * TAU) * r]), 0.0025);
-export function pumpHouse(): Mesh {
-  const k = bench(4430); yard(k); engine(k); works(k);
+export function pumpHouse(opt?: Readonly<Record<string, unknown>>): Mesh {
+  const k = bench(4430), told = keptAt(opt, 'pump'), rooms = keptAt(opt, 'pumpRooms'); yard(k); living(k, told, 0x3d6b57, engine, { h: rooms }); living(k, told, 0x3d6b57, works); const tree = rooms?.a?.find(a => a[0] === 'tree'); if (tree) planted(k, 274.4, Y, 1.6, tree[2] ?? '', tree[1], 274);
   k.mark('pump.a', Q.a[0] + 0.1, Y, Q.a[1] - 0.98, 0).mark('pump.b', Q.b[0] - 0.1, Y, Q.b[1] - 1.0, 0).anchor('pump.handle', Q.a[0] - 0.565, Y + 0.55, Q.a[1]).anchor('pump.gauge', Q.x, Y + 1.43, 4.36);
   slopeFloor(k, OPEN[0], OPEN[1], RISE.z1, EDGE, LIFT); flat(k, L0.x0 + 0.3, EDGE, L0.x1, BACK.s, Y); k.solid(Q.w, Q.z1 - Q.z0, Q.x, (Q.z0 + Q.z1) / 2, Y, 3); k.solid(0.4, 0.4, Q.a[0], Q.a[1], Y, 1.3, true).solid(0.6, 0.55, Q.b[0], Q.b[1], Y, 1.4).solid(0.34, 0.5, Q.x, 4.45, Y, 1.5); block(k, OPEN[1], 0.06, L0.x1, 0.06, Y, 1.6, 0.28); block(k, L0.x0, 0.06, OPEN[0] - 0.05, 0.06, Y - 0.5, 1.6, 0.28); block(k, L0.x0 + 0.12, 0, L0.x0 + 0.12, BACK.s, Y, 1.4, 0.3); block(k, L0.x1 + 0.1, 0, L0.x1 + 0.1, BACK.s, Y, 2, 0.3); block(k, L0.x0, BACK.s, L0.x1, BACK.s, Y, 2, 0.2); k.zone('pump', 8, 3.4, 5.1, Q.x, Y - 0.2, 2.75, 1, 'open');
   return k.build();

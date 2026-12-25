@@ -27,6 +27,7 @@ import type { Packed } from './state.ts';
 import { playground } from './play.ts';
 import { counter } from './shops.ts';
 import { lapsed, rumour } from './talk.ts';
+import { Apart } from './apart.ts';
 import { because, decisions, history, led, reel, stood, whose } from './trace.ts';
 import { CALLS, RUNS, STOP_FROM } from './travel.ts';
 import type { Application, Because, Belief, Census, Chosen, Fabric, Fact, Frame, History, HomeView, Led, PersonView, PlaceView, Plate, Promised, Sailing, Stood, Stretch, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './types.ts';
@@ -53,48 +54,53 @@ function stale(s: State, what: number, who: number, arg: number, rev: number): b
   }
   return false;
 }
+type Line = (s: State, who: number, arg: number, rev: number) => void;
+/** What each kind of line has somebody do. A table, so that each of them warms up by itself and a new town is quicker off the mark. Made when it is first wanted, because these files know one another. */
+const doing = (): Record<number, Line> => ({
+  [WAKE.review]: (s, who) => review(s, who),
+  [WAKE.month]: (s, who) => newMonth(s, who),
+  [WAKE.week]: (s) => week(s),
+  [WAKE.payday]: (s, who) => pay(s, who),
+  [WAKE.sample]: (s, who) => sample(s, who),
+  [WAKE.faces]: (s) => faces(s),
+  [WAKE.november]: (s) => november(s),
+  [WAKE.timetable]: (s, who, arg) => timetable(s, arg, who),
+  [WAKE.missed]: (s, who, arg) => missed(s, who, arg),
+  [WAKE.late]: (s, who, arg, rev) => late(s, who, arg, rev),
+  [WAKE.rent]: (s, who) => rentDue(s, who),
+  [WAKE.evict]: (s, who) => evict(s, who),
+  [WAKE.ill]: (s, who, arg) => fallIll(s, who, arg),
+  [WAKE.well]: (s, who, arg) => getWell(s, who, arg),
+  [WAKE.die]: (s, who) => { if (!s.stays(who)) die(s, who); },
+  [WAKE.birth]: (s, who, arg) => birth(s, who, arg),
+  [WAKE.hire]: (s, who) => recruit(s, who),
+  [WAKE.start]: (s, who, arg) => begin(s, who, arg),
+  [WAKE.answer]: (s, who) => choose(s, who),
+  [WAKE.qualify]: (s, who, arg) => qualify(s, who, arg),
+  [WAKE.courses]: (s) => { courses(s); schooling(s); },
+  [WAKE.apply]: (s, who, arg) => { if (arg === ON_THEIR_OWN) alone(s, who); else applies(s, who, arg); },
+  [WAKE.enrol]: (s, who) => enrol(s, who),
+  [WAKE.words]: (s, who, arg) => words(s, who, arg),
+  [WAKE.books]: (s, who) => books(s, who),
+  [WAKE.reopen]: (s) => reopen(s),
+  [WAKE.leave]: (s, who, arg) => leaves(s, who, arg),
+  [WAKE.home]: (s, who, arg) => looks(s, who, arg),
+  [WAKE.couple]: (s, who, arg) => together(s, who, arg),
+  [WAKE.part]: (s, who, arg) => split(s, who, arg),
+  [WAKE.arrive]: (s, who) => arrives(s, who),
+  [WAKE.rumour]: (s, who, arg) => rumour(s, who, arg),
+  [WAKE.plan]: (s, who) => due(s, who),
+  [WAKE.walls]: (s, who, arg, rev) => calls(s, who, arg, rev),
+  [WAKE.shop]: (s, who, arg, rev) => counter(s, who, arg, rev),
+  [WAKE.play]: (s, who, arg, rev) => playground(s, who, arg, rev),
+  [WAKE.vote]: (s) => ballot(s),
+  [WAKE.vow]: (s, who) => { if (s.vows.cents[who]) repay(s, who); else lapsed(s, who); },
+});
+let does: Record<number, Line> | null = null;
 /** One line of the diary comes due. */
 function wake(s: State, i: number): void {
-  const D = s.diary, what = D.what[i], who = D.who[i], arg = D.arg[i], rev = D.rev[i], t = D.time(i); if (t > s.now) s.now = t; D.take(); if (stale(s, what, who, arg, rev)) return;
-  switch (what) {
-    case WAKE.review: review(s, who); break;
-    case WAKE.month: newMonth(s, who); break;
-    case WAKE.week: week(s); break;
-    case WAKE.payday: pay(s, who); break;
-    case WAKE.sample: sample(s, who); break; case WAKE.faces: faces(s); break;
-    case WAKE.november: november(s); break;
-    case WAKE.timetable: timetable(s, arg, who); break;
-    case WAKE.missed: missed(s, who, arg); break;
-    case WAKE.late: late(s, who, arg, rev); break;
-    case WAKE.rent: rentDue(s, who); break;
-    case WAKE.evict: evict(s, who); break;
-    case WAKE.ill: fallIll(s, who, arg); break;
-    case WAKE.well: getWell(s, who, arg); break;
-    case WAKE.die: if (!s.stays(who)) die(s, who); break;
-    case WAKE.birth: birth(s, who, arg); break;
-    case WAKE.hire: recruit(s, who); break;
-    case WAKE.start: begin(s, who, arg); break;
-    case WAKE.answer: choose(s, who); break;
-    case WAKE.qualify: qualify(s, who, arg); break;
-    case WAKE.courses: courses(s); schooling(s); break;
-    case WAKE.apply: if (arg === ON_THEIR_OWN) alone(s, who); else applies(s, who, arg); break;
-    case WAKE.enrol: enrol(s, who); break;
-    case WAKE.words: words(s, who, arg); break;
-    case WAKE.books: books(s, who); break;
-    case WAKE.reopen: reopen(s); break;
-    case WAKE.leave: leaves(s, who, arg); break;
-    case WAKE.home: looks(s, who, arg); break;
-    case WAKE.couple: together(s, who, arg); break;
-    case WAKE.part: split(s, who, arg); break;
-    case WAKE.arrive: arrives(s, who); break;
-    case WAKE.rumour: rumour(s, who, arg); break;
-    case WAKE.plan: due(s, who); break;
-    case WAKE.walls: calls(s, who, arg, rev); break;
-    case WAKE.shop: counter(s, who, arg, rev); break;
-    case WAKE.play: playground(s, who, arg, rev); break;
-    case WAKE.vote: ballot(s); break;
-    case WAKE.vow: if (s.vows.cents[who]) repay(s, who); else lapsed(s, who); break;
-  }
+  const D = s.diary, what = D.what[i], who = D.who[i], arg = D.arg[i], rev = D.rev[i], t = D.time(i); if (t > s.now) s.now = t; s.fresh = s.events.n; D.take(); if (stale(s, what, who, arg, rev)) return;
+  (does ??= doing())[what](s, who, arg, rev);
 }
 
 export class Town implements TownApi {
@@ -148,6 +154,8 @@ export class Town implements TownApi {
   history(id: string, o?: { since?: number; until?: number; most?: number }): History | undefined { const n = placeNo(this.s, id); return n ? history(this.s, n, o) : undefined; }
   reel(id: string, o?: { from?: number; to?: number; step?: number; most?: number; pages?: number }): Frame[] { const n = placeNo(this.s, id); return n ? reel(this.s, this.look, n, o) : []; }
   chosen(): Chosen[] { return decisions(this.s); }
+  /** This history beside another one of the same town. See apart.ts. */
+  apart(other: Town): Apart { return new Apart(this.s, other.s); }
   private then(t: number): number { return Math.max(START, Math.min(this.s.now, Math.floor(t))); }
   /** Somebody's whole day, as far as it is known now. */
   day(id: Pid, t: number): Stretch[] { return this.s.people.row[id] ? this.look.timeline(id, Math.floor(t / DAY)) : []; }

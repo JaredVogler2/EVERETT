@@ -1,6 +1,7 @@
 // The bus shelter is the deckhouse of the ferry before last. She was called the
 // Sooner. The east end has sunk and somebody has found a use for an oar.
 import { Kit, type Mesh, type V2, type V3 } from '../../kit.ts';
+import { keptAt, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bars, bicycle, books, finish, frame, HALF, type Hole, porthole, stroke, tint, trim, upright } from './bits.ts';
 import { SITE } from './plan.ts';
@@ -9,10 +10,11 @@ const UP = SITE.up, LEAN = 0.056, W = 3.62, D = 1.0, WAIST = 0.94, HEAD = 2.34;
 export const SHELTER = { x: 233.32, z: 4.3, w: W, d: D * 2 };
 const RED = tint(P.oxblood, 0x5c413b, { vary: 0.1 }), PALE = tint(P.cream, 0xd9c8a4, { vary: 0.06 }), LINING = tint(P.cream, 0xc6b48f, { vary: 0.05 });
 
-export function shelter(): Mesh {
-  const k = new Kit(1887);
+export function shelter(opt?: Readonly<Record<string, unknown>>): Mesh {
+  const k = new Kit(1887), told = keptAt(opt, 'shelter'), fresh = told?.a?.some(a => a[0] === 'shelter');
   k.ground(UP, 0.5, 0.6);
-  k.push().move(SHELTER.x, UP, SHELTER.z).roll(-LEAN); house(k); k.pop();
+  // The old one went down by the stern. What the county put up instead stands straight.
+  k.push().move(SHELTER.x, UP, SHELTER.z).roll(fresh ? 0 : -LEAN); living(k, told && { ...told, d: undefined, ...(fresh && !told.c ? { c: 'river', f: told.a![0][1] } : {}) }, RED.c, house); k.pop();
   k.noGround(); base(k); seat(k); belongings(k);
   k.zone('shelter', W, 2.4, D * 2, SHELTER.x - W / 2, UP, SHELTER.z, 0.42, 'wood');
   k.at(SHELTER.x - W / 2, UP, SHELTER.z, 0, k => { k.solid(W, 0.14, 0, -D, 0, 2.3).solid(0.14, D * 2, -W / 2, 0, 0, 2.3).solid(0.14, D * 2, W / 2, 0, 0, 2.3).solid(0.72, 0.12, -W / 2 + 0.36, D, 0, 2.3).solid(2.9, 0.42, -0.05, -0.68, 0, 0.45); });

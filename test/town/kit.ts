@@ -16,6 +16,8 @@ export function town(seed: number, years = 0, residents?: number): Town {
   }
   return t.clone();
 }
+/** The first `n` towns in which something has happened by a certain age. Which ones they are is nobody's promise; that there are some is. */
+export function towns(n: number, years: number, has: (t: Town) => unknown, most = 24): number[] { const out: number[] = []; for (let seed = 1; seed <= most && out.length < n; seed++) if (has(town(seed, years))) out.push(seed); assert.equal(out.length, n, `only ${out.length} of the first ${most} towns`); return out; }
 /** A few hundred people. Quicker, and it goes wrong in the same ways. */
 export const small = (seed: number, years = 0): Town => town(seed, years, FIXTURE);
 export const id = (key: CastKey): number => castId(key);

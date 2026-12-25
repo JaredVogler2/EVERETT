@@ -4,6 +4,7 @@ import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { LAND } from '../../../core/places.ts';
 import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
+import { verge } from '../grow.ts';
 import { Q, blot, dip, hash, plate, rod, stripe, tin, tint, tyre, weed } from './bits.ts';
 import { settle, type Fill } from './light.ts';
 import { DOOR, H, SIDE, Y, num } from './plan.ts';
@@ -63,7 +64,9 @@ function soil(k: Kit) {
       k.quad([X(i), y(i, j + 1, X(i), Z(j + 1)), Z(j + 1)], [X(i + 1), y(i + 1, j + 1, X(i + 1), Z(j + 1)), Z(j + 1)], [X(i + 1), y(i + 1, j, X(i + 1), Z(j)), Z(j)], [X(i), y(i, j, X(i), Z(j)), Z(j)]);
     }
     // Grass comes in from the edges in patches.
-    const area = (x1 - x0) * (z1 - z0); for (let n = 0; n < area / 95; n++) { const x = x0 + 1.6 + k.rand() * (x1 - x0 - 3.2), z = z0 + 1.6 + k.rand() * (z1 - z0 - 3.2); if (x > K.x0 - 1.5 && x < K.x1 + 1.5 && z > K.z0 - 1.5 && z < K.z1 + 1.5) continue; { const r = drift(x, z); blot(k, x, Y + 0.035, z, 0.9 + k.rand() * 0.9, { ...P.grassy, c: 0x67693f }, tint(P.dirt, r < 0 ? SALT : Q.ballast.c, Math.min(0.9, Math.abs(r) * 1.1)), 1.3, 8); } for (let t = 0; t < 2; t++) weed(k, x + (k.rand() - 0.5) * 1.6, Y, z + (k.rand() - 0.5) * 1.4, 0.34 + k.rand() * 0.22, 5, k.rand() < 0.35 ? Q.weedDry : Q.weed); }
+    const area = (x1 - x0) * (z1 - z0); for (let n = 0; n < area / 95; n++) { const x = x0 + 1.6 + k.rand() * (x1 - x0 - 3.2), z = z0 + 1.6 + k.rand() * (z1 - z0 - 3.2); if (x > K.x0 - 1.5 && x < K.x1 + 1.5 && z > K.z0 - 1.5 && z < K.z1 + 1.5) continue; if (n % 3 === 0) for (let t = 0; t < 4; t++) weed(k, x + (k.rand() - 0.5) * 0.7, Y, z + (k.rand() - 0.5) * 0.6, 0.14 + k.rand() * 0.2, 3, Q.weed); }
+    // And stays longest where nothing with a blade gets at it.
+    if (x0 > -273) verge(k, [[x0 + 0.1, z0 + 0.1], [x1 - 0.1, z0 + 0.1], [x1 - 0.1, z1 - 0.1], [x0 + 0.1, z1 - 0.1], [x0 + 0.1, z0 + 0.1]], Y, { seed: Math.round(x0 * 3 + z0), per: 3.2 });
   }
 }
 

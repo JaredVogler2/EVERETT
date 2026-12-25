@@ -40,7 +40,7 @@ const WORKS = ['hangar', 'hangarInside', 'hangarInside.bays', 'hangarInside.stor
 const flat = (o: Options, ...keys: string[]): Options => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
 export function meaning(piece: string, o: Options): [string, Options][] {
   switch (piece) {
-    case 'hangarInside': return WORKS.map(id => [id, flat(o, 'year', 'bays', 'four', 'lamps')] as [string, Options]).concat([['pegboard', flat(o, 'note')]]);
+    case 'hangarInside': return WORKS.map(id => [id, flat(o, 'year', 'bays', 'four', 'lamps')] as [string, Options]).concat([['pegboard', flat(o, 'note')], ['yardGate', flat(o, 'bays', 'four')]]);
     // Dark is only the switch. The bulbs are still in, for anybody who goes and puts them on.
     case 'hall': { const all: Options = { ...flat(o, 'use', 'kept'), ...(o.use === undefined ? {} : { live: o.use === 'dark' ? 1 : 0 }) }; return [['hall', all], ['hallInside', all], ['hallPanes', all]]; }
     case 'landing': return [['landingGreen', flat(o, 'plate')]];

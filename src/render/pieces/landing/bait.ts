@@ -2,6 +2,7 @@
 // blue because there was some left from a boat. An outside stair, a bay window a
 // father built so somebody could see round the corner to the berth.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { keptAt, left, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bars, blade, blind, bucket, bulb, clad, crate, finish, frame, gooseneck, HALF, type Hole, mug, porthole, reveal, rim, slope, stroke, TAU, tint, trim, upright } from './bits.ts';
 import { BAIT as B, block, flat, ramp, SITE } from './plan.ts';
@@ -15,8 +16,13 @@ export const EYE: Hole = { x: 3.16, y: 8.18, w: 0.48, h: 0.48 };
 const DOOR: Hole = { x: 1.78, y: Y, w: 0.96, h: 2.08 }, HATCH: Hole = { x: 3.55, y: Y + 0.96, w: 2.7, h: 1.32 }, LIGHT: Hole = { x: 0.5, y: Y + 1.05, w: 0.86, h: 0.9 };
 
 /** `wren: false` once her lamp is out, so the river can see that it is. */
-export function baitShop(opt: { shut?: boolean; wren?: boolean } = {}): Mesh {
-  const k = new Kit(2741), g = { at: B.mid - B.x0, peak: B.ridge };
+export function baitShop(opt: { shut?: boolean; wren?: boolean; walls?: string } = {}): Mesh {
+  const k = new Kit(2741), told = keptAt(opt, 'bait'), over = keptAt(opt, 'wren');
+  living(k, told && { ...told, c: undefined }, LIME.c, k => built(k, { shut: opt.shut || left(told), wren: opt.wren !== false && !left(over) }), { h: over && { ...over, d: undefined }, base: BLUE.c });
+  return finish(k, [Y], EYES);
+}
+function built(k: Kit, opt: { shut?: boolean; wren?: boolean }) {
+  const g = { at: B.mid - B.x0, peak: B.ridge };
   const len = B.z1 - B.z0, wide = B.x1 - B.x0;
   // River wall.
   k.ground(Y, 0.9, 0.55);
@@ -52,8 +58,8 @@ export function baitShop(opt: { shut?: boolean; wren?: boolean } = {}): Mesh {
   k.mark('bait.counter', 228.9, Y, -16.12, Math.PI).mark('bait.door', x + DOOR.x + DOOR.w / 2 - 0.05, Y, -16.35, 0.2).mark('bait.keeper', 228.75, B.shop, -17.95, 0).mark('bait.inside', 226.6, B.shop, -18.7, 0.9).mark('stair.top', 222.92, B.floor, -24.62, -HALF, 'lean').mark('stair.foot', 222.95, Y, -18.75, -HALF * 0.6).mark('stair.under', 223.0, Y, -23.9, -HALF).mark('ice.door', 232.7, Y, -17.4, 0.2);
   k.openSky(0.9).paint(TRIM).box(B.x1 - B.x0 + 0.06, 0.14, 0.05, (B.x0 + B.x1) / 2, B.belt - 0.07, B.z0 - 0.025);
   // The shop is seen from the floor of it, and in at the door and the counter. Nobody is ever behind the tanks.
-  const F = B.shop, a = B.x0 + W, b = B.x1 - W, c = B.z1 - W; return finish(k, [Y], [{ room: [[a - 0.02, Y, -21.22], [b + 0.02, 5.14, c + 0.02]], sun: F + 0.3, eyes: [[[a + 0.12, F + 0.45, -21.08], [229.9, F + 1.75, c - 0.12]], [[224.5, Y + 0.3, c - 0.03], [230.25, 4.38, B.z1 + 0.1]]] }]);
 }
+const EYES = (() => { const F = B.shop, a = B.x0 + W, b = B.x1 - W, c = B.z1 - W; return [{ room: [[a - 0.02, Y, -21.22], [b + 0.02, 5.14, c + 0.02]], sun: F + 0.3, eyes: [[[a + 0.12, F + 0.45, -21.08], [229.9, F + 1.75, c - 0.12]], [[224.5, Y + 0.3, c - 0.03], [230.25, 4.38, B.z1 + 0.1]]] }] as Parameters<typeof finish>[2]; })();
 
 function front(k: Kit, shut: boolean) {
   // Lettered by the man who does the boats. He ran short of board.

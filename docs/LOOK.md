@@ -15,6 +15,7 @@ A working river town on the Carolina coast at the end of a warm day. The air is 
 5. **Big shape, middle shape, small shape.** Every frame reads at thumbnail size, holds something to look at within three meters, and gives the eye somewhere to go beyond it.
 6. **Nothing twice.** No two trees, planks, windows or walks in one view are the same. If the eye finds the repeat, it was too cheap.
 7. **The other world is this one.** Memory, chance and cause are never space, neon or a diagram. They are the river: lanterns seen from underneath, two evenings in one pane of glass, tide running the wrong way. What a line of light joins is always two people and a record.
+8. **Nothing is aged by taste.** If a shop has a new sign, somebody opened it, and the record knows who and why. Two histories of one town look different because different things were done in them.
 
 ## The frame
 

@@ -179,25 +179,30 @@ test('DEFECT 14, town/work.ts worksNews(): two men who have died are paid for th
 });
 
 /** The nights in these days when somebody missed the last boat and slept where they were, and who. The towns take another course whenever anything else in them is mended, so nobody is named here. */
-function stranded(t: Town, from: number, to: number, most = Infinity): { d: number; who: number[]; where: string[] }[] {
+function stranded(t: Town, from: number, to: number, most = Infinity, least = 5): { d: number; who: number[]; where: string[] }[] {
   const out: { d: number; who: number[]; where: string[] }[] = []; for (let d = from; d < to && out.length < most; d++) { t.advance((d + 1) * DAY); const l = (['office', 'shelter'] as const).flatMap(spot => t.present(spot, d * DAY + 180, Infinity).filter(w => w.doing === 'sleeping').map(w => [w.pid, spot, w.note ?? ''] as const)); if (l.length) out.push({ d, who: l.map(x => x[0]), where: l.map(x => `${x[1]}: ${x[2]}`) }); }
-  assert.ok(out.length > 4, `only ${out.length} such nights, so this says nothing. Try other days`); return out;
+  assert.ok(out.length >= least, `only ${out.length} such nights, so this says nothing. Try other days`); return out;
 }
+/** Such nights in one town after another until there are enough of them. How many a town has depends on everything else in it. */
+function lodgers(least = 40): { t: Town; seed: number; d: number; who: number[]; where: string[] }[] {
+  for (let seed = 4; seed < 24 && lodged.length < least; seed++) { const t = Town.create(seed); for (const x of stranded(t, 900, 2600, 15, 0)) lodged.push({ t, seed, ...x }); } assert.ok(lodged.length >= least, `only ${lodged.length} such nights in twenty towns, so this says nothing`); return lodged;
+}
+const lodged: { t: Town; seed: number; d: number; who: number[]; where: string[] }[] = [];
 test('DEFECT 10, town/day.ts Day(): asleep in the yard office, and booked on the morning boat from the other side', () => {
   // Dell misses the last boat, sleeps under the coats, and is still given a seat on the ferry from home. When that boat goes
   // without somebody who was never there, she is on her own porch at one o'clock, and no boat brought her.
-  const t = Town.create(4), out: string[] = []; for (const { d, who } of stranded(t, 900, 1300)) for (const p of who) {
-    const l = t.day(p, d * DAY); for (const [i, b] of l.entries()) { const a = l[i - 1]; if (a && ![a, b].some(x => ['ferry', 'launch', 'bus'].includes(x.spot)) && walkMinutes(a.spot, b.spot) === Infinity) out.push(`${t.person(p)!.first} is at ${a.spot} until ${hm(a.until)} and at ${b.spot} from ${hm(b.from)}, on day ${d}`); }
+  const out: string[] = []; for (const { t, seed, d, who } of lodgers()) for (const p of who) {
+    const l = t.day(p, d * DAY); for (const [i, b] of l.entries()) { const a = l[i - 1]; if (a && ![a, b].some(x => ['ferry', 'launch', 'bus'].includes(x.spot)) && walkMinutes(a.spot, b.spot) === Infinity) out.push(`town ${seed}: ${t.person(p)!.first} is at ${a.spot} until ${hm(a.until)} and at ${b.spot} from ${hm(b.from)}, on day ${d}`); }
   }
   assert.deepEqual(out, []);
 });
 
 test('DEFECT 10, town/day.ts leave(): what a boat says it carried is not who was on it', () => {
-  const t = Town.create(4), out: string[] = []; let boats = 0; for (const { d } of stranded(t, 900, 1300, 30)) for (const r of t.runs(d * DAY).filter(r => r.id < 16)) {
+  const out: string[] = []; let boats = 0; for (const { t, seed, d } of lodgers()) for (const r of t.runs(d * DAY).filter(r => r.id < 16)) {
     const l = t.present(r.seats === 12 ? 'launch' : 'ferry', d * DAY + r.at, Infinity), crew = l.filter(w => w.doing === 'working').length;
-    // The boats are counted at dawn. Whoever is taken ill at work, or moves over the river that morning, goes by one that did not expect them, and those boats are another matter.
-    if (l.some(w => t.day(w.pid, d * DAY).some(s => /ill in bed|at the clinic/.test(s.note ?? '')) || t.events({ who: w.pid, since: d * DAY, until: d * DAY + r.at, kinds: ['moved', 'evicted', 'arrived', 'left', 'partnered', 'parted'] }).length)) continue;
-    boats++; if (r.riders < l.length - crew || r.riders > l.length) out.push(`the ${hm(r.at)} on day ${d} says ${r.riders}, and ${l.length - crew} are on it`);
+    // The boats are counted at dawn. Whoever is taken ill at work, or moves over the river that morning or after the last boat the night before, goes by one that did not expect them, and those boats are another matter.
+    if (l.some(w => t.day(w.pid, d * DAY).some(s => /ill in bed|at the clinic/.test(s.note ?? '')) || t.events({ who: w.pid, since: (d - 1) * DAY, until: d * DAY + r.at, kinds: ['moved', 'evicted', 'arrived', 'left', 'partnered', 'parted'] }).length)) continue;
+    boats++; if (r.riders < l.length - crew || r.riders > l.length) out.push(`town ${seed}: the ${hm(r.at)} on day ${d} says ${r.riders}, and ${l.length - crew} are on it`);
   }
   assert.ok(boats > 200, `${boats} boats looked into`); assert.deepEqual(out, []);
 });
@@ -211,7 +216,7 @@ test('DEFECT 10, town/day.ts Day(): people are left on the landing for want of a
 });
 
 test('DEFECT 10, town/day.ts SAYS: asleep in the bus shelter, and it says the yard office', () => {
-  const t = Town.create(4); assert.deepEqual([...new Set(stranded(t, 900, 1300).flatMap(x => x.where))].filter(x => x.startsWith('shelter') && x.includes('yard office')), []);
+  assert.deepEqual([...new Set(lodgers().flatMap(x => x.where))].filter(x => x.startsWith('shelter') && x.includes('yard office')), []);
 });
 
 /** Everybody at one minute to twelve and at one minute past, and whoever is further away than anybody walks in two minutes. Boats and buses are under way, and are left out. */

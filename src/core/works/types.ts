@@ -6,7 +6,7 @@ export type Trade = 'airframe' | 'engine' | 'electrical' | 'inspect' | 'machine'
 export const TRADES: readonly Trade[] = ['airframe', 'engine', 'electrical', 'inspect', 'machine', 'paint', 'stores'];
 export type Shift = 'day' | 'night';
 /** A name on the roster. The town owns the person; the works owns the job. */
-export interface Hand { pid: Pid; trade: Trade; shift: Shift; /** cents a month */ wage: number; apprentice: boolean; /** absolute minute they started */ since: number }
+export interface Hand { pid: Pid; /** what their luck goes by, when it is not their number */ lot?: number; trade: Trade; shift: Shift; /** cents a month */ wage: number; apprentice: boolean; /** absolute minute they started */ since: number }
 export type Owner = 'partners' | 'linus' | 'cooperative' | 'astley' | 'outside' | 'nobody';
 export interface WorksPolicy {
   /** Bays kept open, 0..4. Bay Four is the last to open and the first to be argued over. */

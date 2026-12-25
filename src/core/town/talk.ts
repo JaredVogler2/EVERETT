@@ -42,7 +42,7 @@ export function pass(s: State, p: number, q: number, f: number, said?: number): 
   const P = s.people, F = s.facts, root = F.get(f, F_EVENT), i = knows(s, p, root); if (i < 0 || p === q) return 0;
   const k = slot(s, q, p), trust = k >= 0 ? P.tTrust[k] : 30, sure = Math.max(1, Math.floor((said ?? P.bSure[i]) * (60 + 0.35 * trust) / 100)), was = knows(s, q, root) >= 0;
   if (!hold(s, q, f, P.bValue[i], sure, p, P.bEyes[i])) return 0;
-  if (!was && F.get(f, F_WHO) !== q) feel(s, q, F.get(f, F_WHO), 0, s.facts.get(f, F_WEIGHT) > 6 ? 0 : -1, 0, false); return P.bSure[knows(s, q, root)];
+  if (!was && F.get(f, F_WHO) !== q) feel(s, q, F.get(f, F_WHO), 0, s.facts.get(f, F_WEIGHT) > 6 ? 0 : -1, 0, false, root); return P.bSure[knows(s, q, root)];
 }
 /** The wake-up: somebody finds a chance to say it. */
 export function rumour(s: State, p: number, arg: number): void {

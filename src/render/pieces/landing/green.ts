@@ -1,6 +1,9 @@
 // What grows on the landing and what has been left standing on it: one good oak,
 // two palms, boats nobody will burn, tomatoes nobody has to buy.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { playground, remembered } from '../added.ts';
+import { TIN, keptAt } from '../kept.ts';
+import { GREEN, tuft } from '../grow.ts';
 import { P } from '../palette.ts';
 import { blade, bucket, bulb, crate, finish, HALF, rim, TAU, tint, weed } from './bits.ts';
 import { crab } from './fish.ts';
@@ -17,9 +20,11 @@ function bench(k: Kit, w: number, paint: Paint, mend: number) {
   k.paint(P.iron); for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) k.beam([x, 0, 0.24], [x, 0.43, 0.18], 0.04).beam([x, 0, -0.32], [x, 0.44, -0.2], 0.04).beam([x, 0.42, -0.2], [x, 0.94, -0.31], 0.035).beam([x, 0.425, 0.22], [x, 0.425, -0.22], 0.03, 0.02);
 }
 
-function green(k: Kit) {
+function green(k: Kit, play: boolean) {
   const cell = (x: number, z: number) => path(x, z) || drift(x, z) < 0.3 ? SHELL : GRASS;
-  for (let i = 0; i < 95; i++) { const x = 217.4 + k.rand() * 27, z = 15 + k.rand() * 7.6; if (cell(x, z) === GRASS) weed(k, x, Y, z, 0.12 + k.rand() * 0.2, 3, k.rand() > 0.7 ? P.reed : tint(P.leaf, 0x6a7844)); }
+  // Long where the mower has to go round something, and nowhere else.
+  const inked = (x: number, z: number) => play && (((x - 239.9) / 2.9) ** 2 + ((z - 21.2) / 2.0) ** 2 < 1 || ((x - 235.2) / 1.9) ** 2 + ((z - 21.5) / 1.7) ** 2 < 1), lawn = { ...GREEN.weed, c: 0x74803f };
+  for (let i = 0, n = 0; i < 1500 && n < 230; i++) { const x = 217.4 + k.rand() * 27, z = 14.8 + k.rand() * 8, near = S.palms.some(p => Math.hypot(p.x - x, p.z - z) < 0.5); if (cell(x, z) !== GRASS || inked(x, z)) continue; const edge = near || z < 15.1 || z > 22.5 || [[0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([a, b]) => cell(x + a, z + b) !== GRASS); if (!edge && k.rand() > 0.035) continue; const h = (edge ? 0.07 : 0.05) + k.rand() * k.rand() * 0.16; tuft(k, x, Y, z, h, 2, k.rand() < 0.12 ? { ...lawn, c: 0x9a8f56 } : lawn, h * 1.5); n++; }
   for (const p of S.palms) k.solid(0.5, 0.5, p.x, p.z, Y, 2.2, true);
   palm(k, S.palms[0].x, Y - 0.05, S.palms[0].z, 7.6, [-2.3, 0.7], 18); palm(k, S.palms[1].x, Y - 0.05, S.palms[1].z, 5.2, [-1.0, 0.9], 15);
   palmetto(k, 220.6, Y, 20.4, 1, 6); palmetto(k, 217.8, Y, 20.6, 0.8, 5);
@@ -160,8 +165,11 @@ function backrest(k: Kit, plate: boolean) {
 }
 
 /** `plate`: a small brass one, on the bench by the clock, once Nell is not there to sit on it. */
-export function landingGreen(opt: { plate?: boolean } = {}): Mesh {
-  const k = new Kit(1910);
-  green(k); oakBench(k); hard(k); southLot(k); pots(k); backrest(k, opt.plate === true);
+export function landingGreen(opt: { plate?: boolean; walls?: string } = {}): Mesh {
+  const k = new Kit(1910), square = keptAt(opt, 'square'), play = keptAt(opt, 'playSquare');
+  green(k, !!play?.a?.length && play.u !== 'never' && play.u !== 'gone'); oakBench(k); hard(k); southLot(k); pots(k); backrest(k, opt.plate === true);
+  // Between the hall and the square there has always been room for something. Along the quay there is room for three people to be remembered.
+  if (play?.a?.length && play.u !== 'never' && play.u !== 'gone') playground(k, 238.6, Y, 20.6, 0, play, tint(P.cream, play.c === undefined ? 0xd8caa4 : TIN[play.c]));
+  (square?.a ?? []).filter(a => a[0] === 'bench').slice(-3).forEach((a, i) => remembered(k, 218.7, Y, 7.4 + i * 3.1, -HALF, a[2] ?? '', a[1]));
   return finish(k, [Y, UP]);
 }

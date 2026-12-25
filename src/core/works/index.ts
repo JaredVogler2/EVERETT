@@ -71,7 +71,7 @@ const GIVEN = lab('given', 0), STAYED = lab('stayed', 0), LENTIN = lab('lentIn',
 interface Due { day: number; cents: number; order: number; missed: number; pays: number }
 interface Bill { day: number; cents: number; kind: BillKind; order: number }
 interface Loan { pid: Pid; cents: number; t: number }
-interface Seen { pid: Pid; k: number; night: boolean; apprentice: boolean; wage: number; since: number }
+interface Seen { pid: Pid; lot: number; k: number; night: boolean; apprentice: boolean; wage: number; since: number }
 export interface State {
   seed: number;
   /** The last day worked. Wages are written up to the start of `paidTo`. `settled` is the last time the owners sat down with the figures, and `billed` what had been invoiced by then. */
@@ -209,7 +209,7 @@ export class Works {
       for (const h of roster) here.add(h.pid);
       for (const h of was) if (!here.has(h.pid)) this.owe(h.pid, this.earned(h.wage, h.since, s.paidTo, s.day + 1));
     }
-    s.crew = roster.map(h => ({ pid: h.pid, k: NO[h.trade], night: h.shift === 'night', apprentice: h.apprentice, wage: h.wage, since: h.since }));
+    s.crew = roster.map(h => ({ pid: h.pid, lot: h.lot ?? h.pid, k: NO[h.trade], night: h.shift === 'night', apprentice: h.apprentice, wage: h.wage, since: h.since }));
     if (!roster.length && !was.length) return;      // nobody has been introduced yet
     s.hands = [0, 0, 0, 0, 0, 0, 0]; s.payroll = 0;
     for (const h of s.crew) { if (!h.apprentice) s.hands[h.k]++; s.payroll += h.wage; }
@@ -368,11 +368,11 @@ export class Works {
     const wanted = step.machine ? 1 : Math.min(4, up(step.left, STAY));
     let yes = 0;
     // Asked in a different order every evening. Some have somebody to put to bed and cannot be asked twice.
-    for (const { h } of s.crew.filter(x => x.k === k && !x.night && !x.apprentice).map(h => ({ h, turn: bits(s.seed, 'asked', h.pid, d) })).sort((a, b) => a.turn - b.turn || a.h.pid - b.h.pid)) {
+    for (const { h } of s.crew.filter(x => x.k === k && !x.night && !x.apprentice).map(h => ({ h, turn: bits(s.seed, 'asked', h.lot, d) })).sort((a, b) => a.turn - b.turn || a.h.pid - b.h.pid)) {
       if (yes >= wanted) break;
-      if (chance(15, 100, s.seed, 'bedtime', h.pid)) continue;
+      if (chance(15, 100, s.seed, 'bedtime', h.lot)) continue;
       const trust = s.word.get(h.pid) ?? 620, sure = s.policy.ride === 'voucher' && s.cash - this.accrued(d) >= FARE;
-      if (roll(1000, s.seed, 'stays', h.pid, d) >= (sure ? 880 : s.policy.ride === 'none' ? 250 : 150 + cut(trust, 3, 4))) continue;
+      if (roll(1000, s.seed, 'stays', h.lot, d) >= (sure ? 880 : s.policy.ride === 'none' ? 250 : 150 + cut(trust, 3, 4))) continue;
       yes++;
       this.owe(h.pid, cut(h.wage, STAY * 3, 11700 * 2));      // time and a half; a month is 11,700 minutes
       if (sure) { this.payOut('rides', FARE); this.say({ t: d * DAY + 1090, kind: 'ride', pid: h.pid, order: j.id, cents: FARE, note: 'voucher' }); }
@@ -521,9 +521,9 @@ export class Works {
     this.see(roster);
     this.book(day);
     const o = OWNERS[s.policy.owner], due = [...s.owing].sort(byPid), total = sum(due.map(x => x[1])), paid = new Map<Pid, number>();
-    // A cooperative bends before it breaks. What is held back is still theirs.
+    // A cooperative bends before it breaks. What is held back is still theirs. A month nobody has worked yet has nothing in it to hold back.
     let held = 0;
-    if (s.policy.owner === 'cooperative') { const w = this.runway(t); held = w < 4 ? 250 : w < o.tight ? 100 : day - s.began < 182 ? 80 : 0; }
+    if (total && s.policy.owner === 'cooperative') { const w = this.runway(t); held = w < 4 ? 250 : w < o.tight ? 100 : day - s.began < 182 ? 80 : 0; }
     const need = total - cut(total, held, 1000);
     if (s.cash < need) { const room = this.credit(day); if (room > 0) { const c = Math.min(room, need - s.cash); s.bank += c; this.takeIn('drawn', c); } }
     if (o.backing) this.dip(t, need - s.cash); else this.lean(day, need - s.cash);

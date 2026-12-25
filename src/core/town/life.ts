@@ -14,7 +14,7 @@ import { better, cot, crowded, drives, findHome, fits, freed, goOut, homeName, h
 import { OUTSIDE, TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
 import { fade, news } from './talk.ts';
-import { begun, both, feel, heirs, meet, remember, season, slot } from './ties.ts';
+import { begun, between, both, feel, heirs, meet, remember, season, slot } from './ties.ts';
 import { NOTHING, trip, wayOver, YARD_SIDE } from './travel.ts';
 import { BOARDED, BUILDING, dear, DRY, movedIn, owns, putUp, sapling, sound, step } from './walls.ts';
 import { landlord, steady } from './money.ts';
@@ -59,7 +59,7 @@ export function review(s: State, p: number): void {
   else if (P.seek[p] && a < 61 && s.now - P.seek[p] > 270 * DAY && P.limit[p] < 3 && chance(26, 100, s.seed, WORK, s.lot(p), y, 11)) s.diary.add(s.daytime(dayOf(s.now) + 1 + roll(120, s.seed, WORK, s.lot(p), y, 15), s.lot(p)), JOB, WAKE.apply, p, ON_THEIR_OWN, 0, p);
   else if (P.own[p] && P.own[p] < 5 && !P.seek[p] && a < 60 && !P.coming[p] && chance(12, 100, s.seed, WORK, s.lot(p), y, 12)) s.look(p, true);
   else if (P.seek[p] && a > 60 && s.now - P.seek[p] > 300 * DAY && chance(40, 100, s.seed, WORK, s.lot(p), y, 5)) { s.look(p, false); P.retired[p] = 1; replan(s, h); }
-  if (a < 30 && a > 18 && !P.aim[p] && !P.post[p] && chance(18, 100, s.seed, WORK, s.lot(p), y, 6)) P.aim[p] = hopesFor(s, p);
+  if (a < 30 && a > 18 && !P.aim[p] && !P.post[p] && chance(18, 100, s.seed, WORK, s.lot(p), y, 6)) { P.aim[p] = hopesFor(s, p); P.hope[p] = s.kindOf(P.why[p]) === KIND.well ? 0 : s.lately(P.why[p], 1000); }
   // The heart.
   const mate = P.partner[p]; if (mate) {
     if (P.pron[p] === SHE || P.pron[p] === THEY && P.pron[mate] !== SHE) { let rate = 0; for (const [from, r] of BABIES) if (a >= from) rate = r; let kids = 0; for (const c of s.members(h)) if (P.mother[c] === p) kids++; rate = rate * [115, 108, 52, 20, 8][Math.min(4, kids)] / 100; if (P.house[mate] !== h) rate /= 3; if (s.houses.size[h] > s.homes.rooms[s.houses.home[h]] * 2) rate = 0; if (roll(1000, s.seed, BABY, s.lot(p), y) < rate) s.diary.add(any(s, BABY, p, y, 30, 360), BODY, WAKE.birth, p, mate, P.rBody[p]); }
@@ -77,10 +77,12 @@ export function review(s: State, p: number): void {
   // The household as a whole is looked at on the birthday of the one who has been here longest.
   if (s.members(h).find(q => s.age(q) >= 18) === p) household(s, h, y);
 }
-/** At sixteen some of them want whatever their best friend wants, if the friend has a reason. */
+/** Whether they only want it because a friend did. */
+const borrowed = (s: State, p: number): boolean => { const e = s.people.hope[p]; return s.kindOf(e) === KIND.told && (s.events.get(e, 1) >>> 16 & 255) === 2 && s.cast.get(s.events.get(e, 4), 0) === p; };
+/** At sixteen some of them want whatever their best friend wants, if the friend has a reason. Not half as many, if all the friend has is another friend. */
 function follows(s: State, p: number): void {
   const P = s.people; let q = 0, top = 52; for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const o = P.tTo[i]; if (o && P.tWarm[i] > top && P.hope[o] && P.aim[o] && alive(s, o) && Math.abs(P.born[o] - P.born[p]) < 6 * YEAR) { top = P.tWarm[i]; q = o; } }
-  if (q && !(P.skills[p] >> P.aim[q] - 1 & 1) && chance(35 + s.temperOf(p, 4) * 3, 100, s.seed, SCHOOL, s.lot(p), 4)) { P.aim[p] = P.aim[q]; P.hope[p] = P.hope[q]; }
+  if (q && !(P.skills[p] >> P.aim[q] - 1 & 1) && chance(35 + s.temperOf(p, 4) * 3 >> (borrowed(s, q) ? 1 : 0), 100, s.seed, SCHOOL, s.lot(p), 4)) { P.aim[p] = P.aim[q]; P.hope[p] = s.tell(KIND.told, [p, q], { spot: homeSpot(s, P.house[p]), say: `${LEARNS[P.aim[q] - 1] ?? 'to be out of school'}, the same as a friend`, why: [P.hope[q], ...between(s, p, q)] }); }
 }
 /** It is their place. Nobody is going to tell them when. */
 const runsIt = (s: State, p: number): boolean => { const f = s.posts.firm[s.people.post[p]]; return p === castId('gus') || p === castId('linus') || s.chief[f] === p && OWNED.has(f) && f !== FIRM.parcels; };
@@ -126,7 +128,7 @@ export function fallIll(s: State, p: number, arg: number): void {
   const P = s.people; if (!alive(s, p)) return; const days = arg >> 2, bad = arg & 3, end = s.now + days * DAY, home = homeSpot(s, P.house[p]), nurse = P.partner[p] && P.house[P.partner[p]] === P.house[p] ? P.partner[p] : 0;
   if (!bad) { addGap(s, p, s.now, end, ILL, home, 0, nurse); return; } if (P.ill[p] > s.now) return; const a = s.age(p), l = ILLS[a < 4 ? 1 : a < 16 ? 0 : a < 50 ? 2 : 3][days > 16 ? 1 : 0];
   const e = s.tell(KIND.ill, [p], { spot: bad > 1 ? AT.station : home, n: days, say: bad === 3 ? WORST[roll(a < 16 ? 2 : WORST.length, s.seed, SICK, s.lot(p), s.now)] : l[roll(l.length, s.seed, SICK, s.lot(p), s.now)], why: [P.health[p] < 40 && HARD.has(s.kindOf(P.why[p])) ? P.why[p] : 0] }); P.ill[p] = end; P.health[p] = Math.max(5, P.health[p] - 6 - (days >> 2)); P.why[p] = e;
-  const in0 = bad > 1 ? Math.min(end, s.now + Math.ceil(days / 3) * DAY) : s.now; if (in0 > s.now) addGap(s, p, s.now, in0, CLINIC, AT.station, e, nurse); addGap(s, p, in0, end, ILL, home, e, nurse); if (nurse) feel(s, p, nurse, 3, 3); if (days > 11 && bad < 3) looksIn(s, p, e); s.diary.add(end, BODY, WAKE.well, p, e, P.rBody[p]); if (days > 25 && P.post[p]) feel(s, p, s.chief[s.posts.firm[P.post[p]]], 0, 0, 5);
+  const in0 = bad > 1 ? Math.min(end, letGo(s.now, Math.ceil(days / 3))) : s.now; if (in0 > s.now) addGap(s, p, s.now, in0, CLINIC, AT.station, e, nurse); addGap(s, p, in0, end, ILL, home, e, nurse); if (nurse) feel(s, p, nurse, 3, 3); if (days > 11 && bad < 3) looksIn(s, p, e); s.diary.add(end, BODY, WAKE.well, p, e, P.rBody[p]); if (days > 25 && P.post[p]) feel(s, p, s.chief[s.posts.firm[P.post[p]]], 0, 0, 5);
 }
 /** Somebody from another house, who has said it is no trouble. */
 function looksIn(s: State, p: number, e: number): void {
@@ -134,7 +136,7 @@ function looksIn(s: State, p: number, e: number): void {
     const q = P.tTo[i]; if (!q || !alive(s, q) || s.age(q) < 16 || P.house[q] === P.house[p] || P.ill[q] > s.now || P.limit[q] > 1 || P.tKind[i] === TIE.rival || YARD_SIDE[homeSpot(s, P.house[q])] !== YARD_SIDE[homeSpot(s, P.house[p])]) continue;
     const k = slot(s, q, p), v = k < 0 ? 0 : P.tWarm[k] + s.temperOf(q, 2) * 3 - P.tStrain[k]; if (v > top) { top = v; best = q; } }
   if (!best || !chance(70, 100, s.seed, SICK, s.lot(best), s.lot(p), s.now)) return;
-  const g = s.tell(KIND.gave, [best, p], { spot: homeSpot(s, P.house[p]), say: ['soup, and the washing-up', 'the shopping, every other day', 'an hour in the chair by the bed, most evenings', 'the cat fed, and the bins out'][roll(4, s.seed, SICK, s.lot(best), s.lot(p), s.now + 1)], why: [e, begun(s, best, p)] }); remember(s, p, g, 46, best); feel(s, p, best, 5, 7); feel(s, best, p, 1, 4);
+  const g = s.tell(KIND.gave, [best, p], { spot: homeSpot(s, P.house[p]), say: ['soup, and the washing-up', 'the shopping, every other day', 'an hour in the chair by the bed, most evenings', 'the cat fed, and the bins out'][roll(4, s.seed, SICK, s.lot(best), s.lot(p), s.now + 1)], why: [e, ...between(s, best, p)] }); remember(s, p, g, 46, best); feel(s, p, best, 5, 7); feel(s, best, p, 1, 4);
 }
 /** The wake-up: up and about, or as near as it gets. */
 export function getWell(s: State, p: number, e: number): void {
@@ -144,15 +146,17 @@ export function getWell(s: State, p: number, e: number): void {
 
 // ---- children
 /** The wake-up, at whatever hour it is. */
+/** When the clinic lets somebody go: so many days on, at eleven in the morning, while there is a boat to be had even on a Sunday. */
+const letGo = (t: number, days: number): number => (dayOf(t) + days) * DAY + hm(11);
 export function birth(s: State, mum: number, dad: number, id = 0): void {
-  const P = s.people, c = id ? principal(id) : undefined; if (!alive(s, mum) || s.age(mum) > 50) return; const h = P.house[mum], n = !c && chance(12, 1000, s.seed, NEWS, s.lot(mum), s.now) ? 2 : 1;
+  const P = s.people, two = letGo(s.now - hm(6), 2), c = id ? principal(id) : undefined; if (!alive(s, mum) || s.age(mum) > 50) return; const h = P.house[mum], n = !c && chance(12, 1000, s.seed, NEWS, s.lot(mum), s.now) ? 2 : 1;
   for (let k = 0; k < n; k++) {
     const lot = s.luck(s.lot(mum), dayOf(s.now), k), pron = c ? PRONOUNS.indexOf(c.pron) : pronounFor(s, lot), named = c ? lastNo(c.last) : dad && P.house[dad] === h && chance(66, 100, s.seed, NEWS, s.lot(mum), 7) ? P.last[dad] : P.last[mum]; if (named === undefined) return;
     const p = make(s, { born: s.now, pron, first: c ? firstNo(c.first) : firstName(s, pron, named, lot), last: named, mother: mum, father: dad, ...(c ? { id, temper: c.temper.reduce((t, v, i) => t | v << i * 4, 0) } : { lot }) }); s.join(p, h); both(s, p, mum, TIE.parent, 90, 92); if (alive(s, dad)) both(s, p, dad, TIE.parent, 86, 88);
-    const e = s.tell(KIND.born, alive(s, dad) ? [p, mum, dad] : [p, mum], { spot: AT.station, why: [dad ? P.pair[mum] : 0] }); P.why[p] = P.came[p] = e; addGap(s, p, s.now, s.now + 2 * DAY, CLINIC, AT.station, e, mum); remember(s, mum, e, 90, p); if (alive(s, dad)) remember(s, dad, e, 88, p); for (const q of s.members(h)) if (q !== p && q !== mum && q !== dad) { const sib = P.mother[q] === mum || dad && P.father[q] === dad; both(s, q, p, sib ? TIE.sibling : TIE.housemate, 60, 66); if (s.age(q) > 4) remember(s, q, e, 45, p); }
+    const e = s.tell(KIND.born, alive(s, dad) ? [p, mum, dad] : [p, mum], { spot: AT.station, why: [dad ? P.pair[mum] : 0] }); P.why[p] = P.came[p] = e; addGap(s, p, s.now, two, CLINIC, AT.station, e, mum); remember(s, mum, e, 90, p); if (alive(s, dad)) remember(s, dad, e, 88, p); for (const q of s.members(h)) if (q !== p && q !== mum && q !== dad) { const sib = P.mother[q] === mum || dad && P.father[q] === dad; both(s, q, p, sib ? TIE.sibling : TIE.housemate, 60, 66); if (s.age(q) > 4) remember(s, q, e, 45, p); }
     if (!k) sapling(s, p, s.houses.home[h]); s.diary.add((dayOf(s.now) + 365) * DAY + hm(8), BODY, WAKE.review, p, 0, P.rBody[p], p);
   }
-  addGap(s, mum, s.now + 1, s.now + 2 * DAY, CLINIC, AT.station, P.tale[mum] ? s.cast.get(P.tale[mum], 1) : 0, dad); const j = P.post[mum]; if (j && chance(24, 100, s.seed, NEWS, s.lot(mum), 8)) { leaveJob(s, mum, 'quit', [s.cast.get(P.tale[mum], 1)], 'the baby', true, false); s.look(mum, false); P.want[mum] = WANT.care; } else if (P.seek[mum]) { s.look(mum, false); P.want[mum] = WANT.care; } replan(s, h, s.now);
+  addGap(s, mum, s.now + 1, two, CLINIC, AT.station, P.tale[mum] ? s.cast.get(P.tale[mum], 1) : 0, dad); const j = P.post[mum]; if (j && chance(24, 100, s.seed, NEWS, s.lot(mum), 8)) { leaveJob(s, mum, 'quit', [s.cast.get(P.tale[mum], 1)], 'the baby', true, false); s.look(mum, false); P.want[mum] = WANT.care; } else if (P.seek[mum]) { s.look(mum, false); P.want[mum] = WANT.care; } replan(s, h, s.now);
 }
 /** Children whose grown-ups have all gone. */
 function orphans(s: State, kids: number[], e: number): void {
@@ -194,7 +198,7 @@ const single0 = (s: State, p: number): number => { const e = s.people.why[p], k 
 /** The wake-up. A name: they are together. A name with a minus: they would like one front door. */
 export function together(s: State, p: number, arg: number): void {
   const P = s.people, q = Math.abs(arg); if (!alive(s, p) || !alive(s, q)) return;
-  if (arg > 0) { if (P.partner[p] || !couldBe(s, p, q)) return; P.partner[p] = q; P.partner[q] = p; P.rHeart[p]++; P.rHeart[q]++; const e = P.pair[p] = P.pair[q] = s.tell(KIND.partnered, [p, q], { spot: homeSpot(s, P.house[p]), why: [begun(s, p, q), sooner(s, p, q), sooner(s, q, p), single0(s, p), single0(s, q)] }); meet(s, p, q, dayOf(s.now), e); both(s, p, q, TIE.partner, 66 + roll(20, s.seed, LOVE, s.lot(p), s.lot(q), 1), 74 + roll(20, s.seed, LOVE, s.lot(p), s.lot(q), 2));
+  if (arg > 0) { if (P.partner[p] || !couldBe(s, p, q)) return; P.partner[p] = q; P.partner[q] = p; P.rHeart[p]++; P.rHeart[q]++; const e = P.pair[p] = P.pair[q] = s.tell(KIND.partnered, [p, q], { spot: homeSpot(s, P.house[p]), why: [...between(s, p, q), sooner(s, p, q), sooner(s, q, p), single0(s, p), single0(s, q)] }); meet(s, p, q, dayOf(s.now), e); both(s, p, q, TIE.partner, 66 + roll(20, s.seed, LOVE, s.lot(p), s.lot(q), 1), 74 + roll(20, s.seed, LOVE, s.lot(p), s.lot(q), 2));
     // Somebody they buried is still theirs, but it is not who they mean now when they say "we".
     for (const [a, b] of [[p, q], [q, p]]) for (let i = a * TIES_EACH, z = i + TIES_EACH; i < z; i++) if (P.tKind[i] === TIE.partner && P.tTo[i] !== b) P.tKind[i] = TIE.friend;
     remember(s, p, e, 78, q); remember(s, q, e, 76, p); P.why[p] = P.why[q] = e; if (P.want[p] === WANT.company) P.want[p] = WANT.rest; news(s, e, p, 'is with somebody', 4, [p, q]); s.diary.add(s.saturday(s.now + (60 + roll(420, s.seed, LOVE, s.lot(p), s.lot(q), 3)) * DAY, s.lot(p)), HEART, WAKE.couple, p, -q, P.rHeart[p]); return; }
@@ -247,7 +251,7 @@ export function die(s: State, p: number, spot = -1, why: number[] = []): number 
   leaveJob(s, p, 'silent', [e], '', true, false); s.look(p, false); P.fate[p] = DEAD; P.gone[p] = s.now; P.stay[p] = P.course[p] = 0; P.rBody[p]++; P.rWork[p]++; P.rHeart[p]++; if (mate) { P.partner[p] = P.partner[mate] = 0; P.rHeart[mate]++; if (alive(s, mate)) { remember(s, mate, e, -98, p); P.want[mate] = WANT.company; P.why[mate] = e; addGap(s, mate, s.now + 1, s.now + 6 * DAY, MOURNING, homeSpot(s, P.house[mate]), e, 0); } }
   // Heirs: whoever shared the house, then children, then parents and siblings.
   const next = heirs(s, p), old = H.home[h]; if (mate && alive(s, mate) && !next.includes(mate)) next.unshift(mate);
-  for (let home = 1; home <= B.n; home++) if (B.owner[home] === p) owns(s, home, next[0] ?? (chance(55, 100, s.seed, BUY, home, s.lot(p)) && alive(s, castId('corvin')) ? castId('corvin') : 0), e);
+  for (let home = 1; home <= B.n; home++) if (B.owner[home] === p) owns(s, home, next[0] ?? (chance(55, 100, s.seed, BUY, s.door(home), s.lot(p)) && alive(s, castId('corvin')) ? castId('corvin') : 0), e);
   const left = here.filter(q => s.age(q) >= 18); if (!left.length) { let to = 0; for (const q of next) if (P.house[q] !== h) { to = P.house[q]; break; } if (here.length) { const c = H.cash[h]; if (to) { H.cash[to] += c; H.cash[h] = 0; } } goOut(s, p, to); } else goOut(s, p); depart(s, p); freed(s, old, e);
   if (here.length && !left.length && H.home[h]) orphans(s, here, e); else if (H.home[h]) replan(s, h, s.now); ownerGone(s, p, e); news(s, e, p, 'has died', 9, here.length ? here : next.slice(0, 2)); return e;
 }
@@ -268,7 +272,7 @@ export function looks(s: State, p: number, arg: number): void {
 export function offCot(s: State, h: number): void { const p = s.houses.head[h]; if (p) s.diary.add(s.saturday(s.now + 20 * DAY, s.lot(p)), HEART, WAKE.home, p, OFF_COT, s.people.rHeart[p]); }
 
 /** A household from somewhere else, for the sake of a job, or of an empty house. Returns who has the job. */
-export function newcomer(s: State, j: number, key = j * 64 + (s.posts.tries[j] || 0)): number {
+export function newcomer(s: State, j: number, key = s.luck(COME, s.desk(j), dayOf(s.now))): number {
   const P = s.people, J = s.posts, r = roll(100, s.seed, COME, key), back = r < 24 ? returner(s, j, key) : 0, need = j ? J.skill[j] - 1 : -1; if (back) return back;
   const age = 22 + Math.min(roll(30, s.seed, COME, key, 1), roll(38, s.seed, COME, key, 2)), two = roll(100, s.seed, COME, key, 3) < (age < 26 ? 24 : 60), kids = age > 25 && roll(100, s.seed, COME, key, 4) < (two ? 64 : 14) ? 1 + roll(age > 32 ? 3 : 2, s.seed, COME, key, 5) : 0, n = 1 + (two ? 1 : 0) + kids, wage = j ? J.wage[j] : 210000, car = chance(40, 100, s.seed, COME, key, 6);
   const home = findHome(s, n, j ? [j] : [], Math.floor(wage * (two ? 52 : 40) / 100), key + 7000000, -1, car, kids > 0); if (!home) return 0;
@@ -318,7 +322,7 @@ export function drift(s: State): void {
 function build(s: State, empty: number, m: number): void {
   const mood = region(s); if (empty > 50 + mood / 6 || !chance(Math.max(0, (empty < 35 ? 45 : 16) + Math.trunc(mood / 3)), 100, s.seed, BUILD, m)) return; const B = s.homes, n = 1 + roll(3, s.seed, BUILD, m, 1); let like = 0; for (let k = 0; k < 30 && !like; k++) { const h = 1 + still(B.n, s.seed, BUILD, m, k + 2); if (!B.kind[h]) like = h; } if (!like) return;
   const road = s.words.list[B.name[like]].replace(/^\d+ /, ''); if (road === s.words.list[B.name[like]]) return;
-  const up: number[] = []; for (let k = 0; k < n; k++) { const h = B.add(); up.push(h); B.kind[h] = BUILDING; B.spot[h] = B.spot[like]; B.rooms[h] = 2 + roll(3, s.seed, BUILD, m, k, 3); B.rent[h] = Math.round((B.rent[like] + (B.rooms[h] - B.rooms[like]) * 11000) * 106 / 100); B.day[h] = 1 + roll(28, s.seed, BUILD, m, k, 4); B.minute[h] = hm(8) + roll(540, s.seed, BUILD, m, k, 5); B.name[h] = s.words.id(`${97 + roll(60, s.seed, BUILD, m, k, 6)} ${road}`); B.owner[h] = chance(50, 100, s.seed, BUILD, m, k, 7) ? B.owner[like] : 0; B.empty[h] = s.now; }
+  const up: number[] = []; for (let k = 0; k < n; k++) { const h = B.add(); up.push(h); B.lot[h] = s.luck(BUILD, m, k); B.kind[h] = BUILDING; B.spot[h] = B.spot[like]; B.rooms[h] = 2 + roll(3, s.seed, BUILD, m, k, 3); B.rent[h] = Math.round((B.rent[like] + (B.rooms[h] - B.rooms[like]) * 11000) * 106 / 100); B.day[h] = 1 + roll(28, s.seed, BUILD, m, k, 4); B.minute[h] = hm(8) + roll(540, s.seed, BUILD, m, k, 5); B.name[h] = s.words.id(`${97 + roll(60, s.seed, BUILD, m, k, 6)} ${road}`); B.owner[h] = chance(50, 100, s.seed, BUILD, m, k, 7) ? B.owner[like] : 0; B.empty[h] = s.now; }
   putUp(s, up, road, m);
 }
 export const arrives = (s: State, key: number): void => { newcomer(s, 0, 9000000 + key); };

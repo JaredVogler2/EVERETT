@@ -5,15 +5,16 @@ import { LAND } from '../../../core/places.ts';
 import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
 import { Q, bicycle, chair, clock, crate, drum, hash, jar, lantern, mark2, mix, mug, pipe, plate, rod, sheeted, stool, tin, tint, weed } from './bits.ts';
-import { SIGNS, Y, num, word, type Sign } from './plan.ts';
+import { SIGNS, Y, num, word, type Sign, chained, shutUp } from './plan.ts';
 import { settle } from './light.ts';
+import { swallowed } from './gone.ts';
 
 const GX = LAND.gate, HALF = 3.4;
 
 export function yardGate(o?: Options): Mesh {
-  const k = new Kit(255), sign = word<Sign>(o, 'sign', 'works', SIGNS), shutUp = sign === 'closed', open = num(o, 'open', shutUp ? 0 : 1, 0, 1), manned = num(o, 'lit', sign === 'closed' || sign === 'none' ? 0 : 1, 0, 1) > 0;
+  const k = new Kit(255), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), years = num(o, 'since', 0, 0, 60), open = num(o, 'open', shut ? (chained(o) ? 0 : 0.45) : 1, 0, 1), manned = num(o, 'lit', shut || sign === 'none' ? 0 : 1, 0, 1) > 0;
   k.ground(Y, 0.7, 0.58);
-  portal(k, sign); leaves(k, open, sign); fence(k, sign); hut(k, manned);
+  portal(k, sign); leaves(k, open, chained(o)); fence(k, shut, years); hut(k, manned); if (shut) swallowed(k, years);
   k.mark('yard.outside', GX + 1.9, Y, 0.3, -Math.PI / 2).mark('yard.inside', GX - 2.2, Y, -0.3, Math.PI / 2);
   return settle(k.build(), { floor: Y, panes: [], base: 1, fills: manned ? [{ at: [-258.3, Y + 2.0, 5.2], p: 1.5, r: 9 }] : [], glow: 0.9 });
 }
@@ -25,7 +26,7 @@ function portal(k: Kit, sign: Sign) {
   }
   k.paint(P.timber).box(0.28, 0.26, HALF * 2 + 1.5, GX, Y + 3.3, 0);
   // The board. Boards, really, and they have not shrunk by the same amount.
-  const base: Paint = sign === 'cooperative' ? P.teal : sign === 'astley' ? { ...P.white, c: 0xc4c8c0 } : sign === 'closed' || sign === 'none' ? { ...P.river, c: 0x3a4a46 } : P.river, n = 4, h = 0.8, y0 = Y + 3.6, F = GX + 0.2;
+  const base: Paint = sign === 'cooperative' ? P.teal : sign === 'astley' ? { ...P.white, c: 0xc4c8c0 } : sign === 'outside' ? { ...P.white, c: 0xd8dbd6 } : sign === 'closed' || sign === 'none' ? { ...P.river, c: 0x3a4a46 } : P.river, n = 4, h = 0.8, y0 = Y + 3.6, F = GX + 0.2;
   for (let i = 0; i < n; i++) { k.paint({ ...base, vary: 0.12 }).box(0.05, h / n - 0.008, HALF * 2 + 1.1 + (hash(i, 3) - 0.5) * 0.1, F, y0 + h / n * i, 0); }
   k.paint(P.timber); for (const z of [-2.4, 0, 2.4]) k.box(0.1, h + 0.1, 0.12, F - 0.08, y0 - 0.05, z); k.paint(P.white).box(0.18, 0.05, HALF * 2 + 1.3, F - 0.03, y0 + h, 0);
   k.push().move(F + 0.028, y0, 0).turn(Math.PI / 2);
@@ -36,13 +37,14 @@ function portal(k: Kit, sign: Sign) {
   if (sign === 'cooperative') { old({ c: mix(cream, P.teal.c, 0.74), m: 0, vary: 0 }); k.paint({ c: 0xf4e6c4, m: 0, vary: 0.03 }).letters('BELLWETHER AIR', 0.27, -1.35, 0.44, 0.003, { weight: 0.056, hand: 0.05 }).letters('COOPERATIVE', 0.27, -0.85, 0.08, 0.003, { weight: 0.056, hand: 0.05 }); k.paint({ c: 0xe2b04a, m: 0, vary: 0.04 }); const n = 11; plate(k, Array.from({ length: 12 }, (_, i): [number, number] => [2.5 + Math.cos(i / 12 * 6.283) * 0.13, 0.39 + Math.sin(i / 12 * 6.283) * 0.13]), 0.004); for (let i = 0; i < n; i++) { const a = i / n * 6.283; mark2(k, [2.5 + Math.cos(a) * 0.18, 0.39 + Math.sin(a) * 0.18], [2.5 + Math.cos(a) * (0.27 + (i % 2) * 0.04), 0.39 + Math.sin(a) * (0.27 + (i % 2) * 0.04)], 0.035, 0.004); } }
   if (sign === 'closed') old({ c: mix(cream, 0x3a4a46, 0.6), m: 0, vary: 0.05 }, 0.9);
   if (sign === 'none') { old({ c: mix(0x3a4a46, cream, 0.13), m: 0, vary: 0 }, 1.15); k.paint(Q.rust); for (let i = 0; i < 16; i++) k.box(0.014, 0.014, 0.012, -3.3 + i * 0.44 + hash(i) * 0.1, 0.18 + hash(i, 2) * 0.4, 0.002); }
+  if (sign === 'outside') { k.paint({ c: 0x24435e, m: 0, vary: 0 }).letters('NORTHWATER AIR', 0.36, 0, 0.22, 0, { weight: 0.062, track: 0.34 }); }
   if (sign === 'astley') { k.paint({ c: 0x31473f, m: 0, vary: 0 }).letters('ASTLEY ESTATES', 0.3, 0, 0.36, 0, { weight: 0.042, track: 0.5 }).letters('WORKSHOPS - STORES - TO LET', 0.12, 0, 0.13, 0, { weight: 0.02, track: 0.4 }); }
   k.pop();
   // On the way out it says the other thing.
   k.push().move(GX - 0.15, Y + 3.34, 0).turn(-Math.PI / 2).paint(P.cream).letters('MIND THE TRAIN', 0.16, 0, 0, 0, { weight: 0.028, track: 0.42 }).pop();
 }
 
-function leaves(k: Kit, open: number, sign: Sign) {
+function leaves(k: Kit, open: number, shut: boolean) {
   const W = HALF - 0.06, h = 1.95, c = tint(P.pier, 0x7a6a58, 0.3);
   for (const s of [-1, 1]) {
     // Hinged on its post, free edge to the middle. The south leaf goes right back against the fence. The north one drops, so it has a wheel, and an arc of its own in the concrete, and stops where it likes.
@@ -56,26 +58,27 @@ function leaves(k: Kit, open: number, sign: Sign) {
     k.pop();
   }
   k.paint({ c: 0x6a655c, m: Q.slab.m, vary: 0 }); for (let i = 0; i < 6; i++) { const a = 0.35 + i * 0.22, b = a + 0.2, R = W - 0.16, X = (t: number) => GX - Math.sin(t) * R, Z = (t: number) => -HALF + Math.cos(t) * R; k.quad([X(a) - 0.0, Y + 0.018, Z(a) + 0.03], [X(b), Y + 0.018, Z(b) + 0.03], [X(b), Y + 0.018, Z(b) - 0.03], [X(a), Y + 0.018, Z(a) - 0.03]); }
-  if (sign === 'closed') { k.paint(Q.galv).tube([[GX + 0.09, Y + 1.12, -0.2], [GX + 0.11, Y + 1.0, 0], [GX + 0.09, Y + 1.12, 0.2]], 0.014, 5); k.paint(P.brass).box(0.035, 0.06, 0.055, GX + 0.11, Y + 0.93, 0); k.push().move(GX + 0.1, Y + 1.32, 0.1).turn(Math.PI / 2).roll(0.05).paint(Q.ply).box(1.5, 0.34, 0.025); k.paint(Q.wine).letters('CLOSED', 0.2, 0, 0.07, 0.016, { weight: 0.034, hand: 0.05 }).pop(); }
+  if (shut) { k.paint(Q.galv).tube([[GX + 0.09, Y + 1.12, -0.2], [GX + 0.11, Y + 1.0, 0], [GX + 0.09, Y + 1.12, 0.2]], 0.014, 5); k.paint(P.brass).box(0.035, 0.06, 0.055, GX + 0.11, Y + 0.93, 0); k.push().move(GX + 0.1, Y + 1.32, 0.1).turn(Math.PI / 2).roll(0.05).paint(Q.ply).box(1.5, 0.34, 0.025); k.paint(Q.wine).letters('CLOSED', 0.2, 0, 0.07, 0.016, { weight: 0.034, hand: 0.05 }).pop(); }
   // The small gate, which is the one people use. Its latch has been polished by forty years of sleeves.
   const z0 = -HALF - 0.36, z1 = z0 - 1.02; k.paint(P.timber).box(0.16, 1.75, 0.16, GX, Y, z1 - 0.1); k.solid(0.2, 0.2, GX, z1 - 0.1, Y, 1.8);
-  k.push().move(GX, Y, z1).turn(-Math.PI / 2 - (sign === 'closed' ? 0.0 : 1.15 * num({ w: open }, 'w', 1))); k.paint(P.white); for (const y of [0.3, 1.12]) k.box(0.98, 0.09, 0.035, 0.5, y, 0); k.beam([0.06, 0.34, 0], [0.94, 1.16, 0], 0.03, 0.07); for (let i = 0; i < 7; i++) k.box(0.07, 1.22 + (i % 2) * 0.05, 0.022, 0.06 + i * 0.147, 0.12, 0.028); k.paint(P.brass).box(0.16, 0.025, 0.03, 0.92, 1.06, 0.05).box(0.02, 0.09, 0.05, 0.86, 1.03, 0.06); k.pop();
+  k.push().move(GX, Y, z1).turn(-Math.PI / 2 - (shut ? 0.0 : 1.15 * num({ w: open }, 'w', 1))); k.paint(P.white); for (const y of [0.3, 1.12]) k.box(0.98, 0.09, 0.035, 0.5, y, 0); k.beam([0.06, 0.34, 0], [0.94, 1.16, 0], 0.03, 0.07); for (let i = 0; i < 7; i++) k.box(0.07, 1.22 + (i % 2) * 0.05, 0.022, 0.06 + i * 0.147, 0.12, 0.028); k.paint(P.brass).box(0.16, 0.025, 0.03, 0.92, 1.06, 0.05).box(0.02, 0.09, 0.05, 0.86, 1.03, 0.06); k.pop();
   k.paint(P.iron).box(0.05, 0.12, 0.03, GX, Y + 1.02, z0 + 0.03); k.anchor('yard.latch', GX + 0.05, Y + 1.08, z0 - 0.06);
 }
 
 /** Pales, mostly. One is an oar. */
-function fence(k: Kit, sign: Sign) {
+function fence(k: Kit, shut: boolean, years: number) {
+  const bad = shut ? Math.min(0.3, years * 0.016) : 0;
   const run = (z0: number, z1: number, seed: number) => {
     const n = Math.max(1, Math.round((z1 - z0) / 2.7)); k.paint(P.pile); for (let i = 0; i <= n; i++) { const z = z0 + (z1 - z0) * i / n; k.push().move(GX, Y, z).pitch((hash(i, seed) - 0.5) * 0.07).box(0.14, 1.62, 0.14).pop(); }
     k.paint(P.pier); for (let i = 0; i < n; i++) for (const y of [0.42, 1.24]) { const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n; k.beam([GX + 0.08, Y + y + (hash(i, y) - 0.5) * 0.05, a], [GX + 0.08, Y + y + (hash(i + 1, y) - 0.5) * 0.05, b], 0.045, 0.085); }
-    const m = Math.round((z1 - z0) / 0.21); for (let i = 0; i < m; i++) { const r = hash(i, seed, 1), z = z0 + 0.12 + (z1 - z0 - 0.2) * i / m, h = 1.4 + (hash(i, seed, 2) - 0.5) * 0.22, w = 0.05 + hash(i, seed, 3) * 0.022, lean = (hash(i, seed, 5) - 0.5) * 0.05; if (r < 0.035) continue; const c = r > 0.955 ? P.teal : r > 0.92 ? P.cream : r > 0.88 ? Q.wine : tint(P.pier, 0x8d8272, hash(seed, i) * 0.55); k.paint({ ...c, vary: 0.13 }); const x = GX + 0.112; k.quad([x, Y + 0.07, z + w], [x, Y + 0.07, z - w], [x, Y + h, z - w + lean], [x, Y + h + 0.03, z + w + lean]); k.quad([x - 0.02, Y + 0.07, z - w], [x - 0.02, Y + 0.07, z + w], [x - 0.02, Y + h + 0.03, z + w + lean], [x - 0.02, Y + h, z - w + lean], true); }
+    const m = Math.round((z1 - z0) / 0.21); for (let i = 0; i < m; i++) { const r = hash(i, seed, 1), z = z0 + 0.12 + (z1 - z0 - 0.2) * i / m, h = 1.4 + (hash(i, seed, 2) - 0.5) * 0.22, w = 0.05 + hash(i, seed, 3) * 0.022, lean = (hash(i, seed, 5) - 0.5) * (0.05 + bad * 0.9); if (r < 0.035 + bad) continue; const c = r > 0.955 ? P.teal : r > 0.92 ? P.cream : r > 0.88 ? Q.wine : tint(P.pier, 0x8d8272, hash(seed, i) * 0.55); k.paint({ ...c, vary: 0.13 }); const x = GX + 0.112; k.quad([x, Y + 0.07, z + w], [x, Y + 0.07, z - w], [x, Y + h, z - w + lean], [x, Y + h + 0.03, z + w + lean]); k.quad([x - 0.02, Y + 0.07, z - w], [x - 0.02, Y + 0.07, z + w], [x - 0.02, Y + h + 0.03, z + w + lean], [x - 0.02, Y + h, z - w + lean], true); }
     k.solid(0.22, z1 - z0, GX, (z0 + z1) / 2, Y, 1.7);
     for (let i = 0; i < (z1 - z0) * 0.62; i++) weed(k, GX + (k.rand() - 0.5) * 0.7, Y, z0 + k.rand() * (z1 - z0), 0.22 + k.rand() * 0.3, 5, k.rand() < 0.3 ? Q.weedDry : Q.weed);
   };
   run(-15.3, -HALF - 1.56, 3); run(HALF + 0.35, 39.6, 7); run(-45, -29.2, 11);
   k.paint({ ...P.pale, c: 0xc49a5e }); k.push().move(GX + 0.14, Y + 0.05, -9.3).pitch(0.03); rod(k, [0, 0, 0], [0, 1.3, 0], 0.022, 6); k.box(0.02, 0.62, 0.15, 0, 1.22, 0); k.paint(P.teal).box(0.022, 0.16, 0.152, 0, 1.62, 0).pop();
   // Bicycles belonging to the day shift, and one that has belonged to nobody since spring.
-  k.at(GX - 0.34, Y, -7.4, Math.PI / 2 + 0.05, k => bicycle(k, P.teal, true)); k.at(GX - 0.4, Y, -9.6, Math.PI / 2 - 0.04, k => bicycle(k, sign === 'works' ? P.mustard : Q.rust));
+  k.at(GX - 0.34, Y, -7.4, Math.PI / 2 + 0.05, k => { if (!shut) bicycle(k, P.teal, true); }); k.at(GX - 0.4, Y, -9.6, Math.PI / 2 - 0.04, k => bicycle(k, shut ? Q.rust : P.mustard));
   // A float that hit something. It has marigolds in it now.
   k.at(GX + 0.95, Y, 5.6, Math.PI / 2 + 0.06, k => { const ring = (x: number, w: number, y: number): V3[] => [[x, 0.5, w], [x, 0.24, w * 0.96], [x, y, 0], [x, 0.24, -w * 0.96], [x, 0.5, -w]]; k.paint({ ...P.alloy, vary: 0.1 }).skin([ring(-1.5, 0.05, 0.4), ring(-0.9, 0.26, 0.08), ring(0.5, 0.3, 0.02), ring(1.2, 0.2, 0.14), ring(1.62, 0.03, 0.4)], { closed: false, flat: true }); k.paint(P.mud).quad([-1.3, 0.44, 0.17], [1.3, 0.44, 0.17], [1.3, 0.44, -0.17], [-1.3, 0.44, -0.17]); for (let i = 0; i < 9; i++) { const x = -1.15 + i * 0.28, z = (k.rand() - 0.5) * 0.24; weed(k, x, 0.42, z, 0.22, 5); k.paint(Q.petal); for (let j = 0; j < 2; j++) k.ball(0.036, 0.022, 0.036, x + (k.rand() - 0.5) * 0.16, 0.6 + k.rand() * 0.1, z + (k.rand() - 0.5) * 0.12, 5, 3); } k.solid(3, 0.6, 0, 0, 0, 0.6); });
 }

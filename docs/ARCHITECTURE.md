@@ -103,7 +103,7 @@ One call costs 1 to 10 ms, the first one on a new day up to 70 (4 × Xeon 2.10 G
 | `boarded` | boards over doors and windows, and a chain on the works’ gate. No light ever |
 | `building` | footings, frame, a pile of lumber. New houses take four to eight months |
 | `gone` | taken down. Bare ground with the marks of it (only the playgrounds) |
-| `never` | there has not been one yet. Draw what is there now: rough grass, or open water for the bridge |
+| `never` | there has not been one yet. Draw what is there now: rough grass, or open water for the bridge. `condition` and `worn` say nothing here |
 
 **`windows`** is `boarded`, `lit` (somebody is in there and awake at minute `t`) or `dark`. `people` is how many live or work there, `inside` how many are in there and up now. `who` is who lives there, oldest first, or who keeps the shop.
 
@@ -142,6 +142,8 @@ Only the works has `bays` (0 to 4 open) and `night` (a second shift, so lamps un
 
 A **`StreetView`** is a whole row in numbers, for everything there is no one picture of: `homes`, of which `used`, `empty`, `boarded`, `building`; `people`; `lit` windows; average `condition` and `worn`; `worst`, the id of the one in the poorest state; `fresh`, painted within four years; `porches`, `ramps`, `trees`, and `tallest`, the years of the oldest tree anybody planted there. Dress that many of the houses in the row that way. `street()` gives them one by one when somebody walks up to them.
 
+The client asks for this once per scene, on a copy of the world, in the worker. `play/walls.ts` turns it into options for the pieces (`Frame.walls`, by minute), and nothing else in the client reads the town. The first evening is always the way it was drawn.
+
 ### Why, and what came of it (`core/town/trace.ts`)
 
 Everything recorded has its causes written beside it. These walk them, and cost 1 to 60 ms.
@@ -157,6 +159,49 @@ town.chosen()                                // every decision written down: { k
 - `because('works')` starts from whatever left it as it is. To ask about something else, pass its event: `place.sign.event`, `place.owner.event`, `place.seen.event`, `added[i].event`. `spine` runs from there to where it began, each because of the next. `ends` says which kind of end that is: `decision`, `first morning` (it was already so), `nobody wrote down why`, or `too far back` (cut at `most`). `choices` are all the decisions anywhere behind it, nearest first, and `to` picks one of them by its key. That something led to something is not the same as that it would not have happened otherwise. For that, ask `core/far.ts`.
 - A key is the scene and the question, `ruth/gate`. The game’s `decisions()` has the same key, with what the person knew when they chose.
 - `reel` is for standing in front of a shut works and watching it run backward. Each frame has the place as it was, its hands, and the few things that happened to it since the frame before. No lamps are worked out for it: there `inside` is everybody who has any business there.
+- `stood(who, t?)` says the same of a person: here, left, died or not yet, behind which door, at what work, with whom, and the event behind each. People have other numbers in other histories. `lot(who)` is theirs in all of them, and `whose(lot)` finds them by it.
+
+### Two histories side by side (`core/apart.ts`)
+
+A lot of what is different after ten years has no causes back to the evening, because it comes of something that did not happen: whoever would have had the house never came. An absence is written down as an event (`nobody`) only where somebody could have noticed it: a job nobody has come about, a home nobody has taken, a card that has been in the window a year. The rest is found by laying one history beside the other.
+
+```ts
+const two = parting(here, there) // two histories of one town
+two.same; two.t                  // how many events they have word for word, and the minute they part
+two.only(event, side?)           // whether it happened in only one of them. `side` is 'here' or 'there'
+two.of(event, side?, most?)      // the way back from it: { steps, parted, both, compared, ends }
+two.shares(until?)               // how much of what differs has a way back, and which kind
+```
+
+Each step is `{ side, event, about }`. Where `about.by` is `record`, the event is one of the written causes of the step before it. Everywhere else it is a comparison: the last thing before it that was different, in either town, for the same home, the same post, the same people or the same household. `parted` is where the record of its own town runs out: the last step written down as a cause that is in only one of the two, with the `side` it is on. `both` are the causes of that one, which the two towns share. Nobody in either town knows what comes after it, and whoever shows it has to say that two histories are being compared.
+
+**Ten of them** are kept in `content/came.ts`, picked out of 240 pairs because the difference can be seen from the road and the way back is written down from one end to the other, by way of people the story never cast. `test/came-seen.test.ts` lives all ten through both ways, so any change of the town’s rules that spoils one is heard of there.
+
+```ts
+for (const x of TWICE) { // { seed, c, key, other, year, place, what?, name?, told: 'here' | 'there' | 'both' }
+  const until = START + x.year * YEAR, here = alone(rig().town(x.seed), x.c, until), there = alone(rig().town(x.seed), flip(x.c, x.key, x.other), until);
+  // two generators. Go on with them a slice at a time ({ k: 'work', done, of } in days), and each returns its town.
+  const e = madeSo(a.place(x.place)!, x);                       // the event to ask about: how the place is used, or the bench or the ramp
+  a.because(e, { to: x.key }); a.reel(x.place, { from: START }); // the way back, and the place a year at a time, latest first
+}
+```
+
+`because` takes the shortest way back, so each step is true and each led to the next, but the last event nearly always had other causes as well. They are its own `why`. A picture that shows one line should have room for them too.
+
+### Which decision? (`core/far.ts`)
+
+`because` says what somebody wrote down. This finds out by living it again. `turned(game, { place: 'works', t }, wish?, onto?)`, or `{ who, t }`, is a generator like `smallest`: go on with it for as long as there is time, and stop when you like. It tries every decision before that minute the other way, one at a time, those that stand behind the thing by the record first. It ends with `{ why, found, was, sides, tried, of }`. `none` is only said when it has been through all of them.
+
+### What the town does by itself
+
+An evening becomes dated orders in `content/came.ts`, each with the decisions it was down to. An order says what somebody does, or means to do: `comes`, `wont`, `asks`, `remember`, `late`, `shows`. None of them is an outcome. Ivo means to come. Whether there is a bed for him is up to who else wanted one.
+
+- **Luck** goes by who and where, never by how much has happened or by a row number: `s.lot(who)`, `s.door(home)`, `s.desk(post)`, and the date. So the same person has the same luck in two histories, and nobody a decision has nothing to do with is touched by it. Any new throw has to keep to that, or `test/town/alike.test.ts` fails.
+- **Homes.** The rent of an empty one comes down after 150 days. Boards go up after two years with nobody in it, if it is in a poor way by then, and come down when hardly a room is to be had, which is written down as the last few that went.
+- **Shops** (`shops.ts`). Three places on Front Street change hands. Somebody who lives here and has the savings and the trade opens, and lives on what a few dozen households have over at the end of the month.
+- **Playgrounds** (`play.ts`). $6,200, from somebody with a little put by and a memory behind it. Children near enough go there on real afternoons, some of them remember it, and those are the ones who mend it when they are grown.
+- **The works** (`works/`, `town/trouble.ts`, `town/hands.ts`). What went wrong is written down as it goes wrong, so a closing has late boats, short pay and lost orders behind it. Owned by its hands it keeps back some of the pay in a thin month, buys nothing big quickly, and now and then has an offer from outside to vote on. Up the line keeps to a plan and a head office. Astley has another use for the ground.
+- **Causes.** `s.tell(…, { why })` takes up to nine, and each must have happened already. Give the last thing that passed between two people (`between`), what somebody lives on (`s.lives`), and the thing they turned down for this one. An event with no cause is where a chain runs out.
 
 ## Working together
 

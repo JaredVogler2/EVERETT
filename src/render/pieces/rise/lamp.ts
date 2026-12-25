@@ -1,6 +1,7 @@
 // The Lamp. Out since the channel moved. Forty steps, one bench's worth of
 // gallery, and the whole of everybody's business laid out underneath.
 import { Kit, M, weld, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { keptAt, living, type Kept } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bar, bench, card, dip, door, HALF, lapped, lay, lerp, lit, panel, pipe, plate, railing, reveal, rod, sash, steps, stroke, TAU, tint, trim } from './bits.ts';
 import { cardSign } from './facade.ts';
@@ -16,8 +17,9 @@ const WHITE = tint(P.white, 0xd9d3c4, { vary: 0.05 }), BAND_ = tint(P.river, 0x3
 const DOOR: Gap = { s: 's', at: L.x + 1.62, y: 0, w: 0.94, h: 2.04, kind: 'door' }, WINS: Gap[] = [{ s: 'w', at: L.z - 0.1, y: 4.1, w: 0.72, h: 1.0 }, { s: 'e', at: L.z + 0.1, y: 2.0, w: 0.72, h: 1.0 }, { s: 'n', at: L.x, y: 5.5, w: 0.72, h: 1.0 }, { s: 's', at: L.x - 0.9, y: 3.4, w: 0.72, h: 1.0 }, { s: 'w', at: L.z + 1.62, y: 2.6, w: 0.5, h: 0.62 }], GAPS = [DOOR, ...WINS];
 const lean = (y: number) => 1 - 0.1 * (y - L.y) / TALL;
 
-function outside(): Mesh {
-  const k = bench(4461); for (const s of ['w', 's', 'e', 'n'] as const) side(k, B, s, L.y, false, (k, len) => {
+function outside(told: Kept | null): Mesh { const k = bench(4461); living(k, told && { ...told, u: undefined }, WHITE.c, shell); return k.build(); }
+function shell(k: Kit) {
+  for (const s of ['w', 's', 'e', 'n'] as const) side(k, B, s, L.y, false, (k, len) => {
     const o = GAPS.filter(g => g.s === s).map(g => hole(B, g)); k.ground(L.y, 1.6, 0.62); k.paint(tint(P.stone, 0x8c8577)); panel(k, [-0.1, -0.5, 0.1], [len + 0.1, -0.5, 0.1], [len + 0.1, 0.32, 0.1], [-0.1, 0.32, 0.1]); for (const [u, v] of s === 's' ? [[-0.1, o.find(h => h.y < 0.1)!.x], [o.find(h => h.y < 0.1)!.x + o.find(h => h.y < 0.1)!.w, len + 0.1]] : [[-0.1, len + 0.1]]) k.quad([u, 0.32, 0.1], [v, 0.32, 0.1], [Math.min(v, len), 0.4, 0], [Math.max(u, 0), 0.4, 0]);
     for (const [y0, y1, p] of [[0.38, 4.35, WHITE], [4.35, 5.75, BAND_], [5.75, TALL - 0.35, WHITE]] as const) lapped(k, p, len, y0, y1, o, { row: 0.235, run: 4.4, odd: tint(p, p === BAND_ ? 0x4c6d64 : 0xb8b09c), odds: 0.09 }); k.noGround();
     k.paint(WHITE); for (const x of [0, len - 0.16]) bar(k, x, x + 0.16, 0.32, TALL - 0.35, 0, 0.055, 'bud'); for (const h of o) { reveal(k, WHITE, h, W - N, h.y < 0.1 ? 'd' : ''); trim(k, h.y < 0.1 ? BAND_ : WHITE, h, { sill: h.y < 0.1 ? 0 : 0.09 }); if (h.y > 0.1) sash(k, WHITE, h, { nx: 2, ny: h.h > 0.8 ? 2 : 1, z: -0.12, deep: true }); }
@@ -72,7 +74,7 @@ export function lampTower(opt?: Opt): Mesh {
   flat(k, L.x - G + 0.1, L.z - G + 0.1, L.x + G - 0.1, HEAD.z, y); flat(k, L.x - G + 0.1, HEAD.z, HEAD.x, o.z0, y); flat(k, o.x1, HEAD.z, L.x + G - 0.1, o.z0, y); flat(k, L.x - G + 0.1, o.z0, o.x0, L.z + G - 0.1, y); flat(k, o.x1, o.z0, L.x + G - 0.1, L.z + G - 0.1, y); flat(k, o.x0 - 0.1, o.z1, o.x1 + 0.1, L.z + G - 0.1, y);
   const t = W - N, q = (W + N) / 2; for (const [ax, az, bx, bz] of [[-q, -q, q, -q], [-q, -q, -q, q], [q, -q, q, q], [-q, q, DOOR.at - L.x - 0.47 - t / 2, q], [DOOR.at - L.x + 0.47 + t / 2, q, q, q]] as const) block(k, L.x + ax, L.z + az, L.x + bx, L.z + bz, L.y, TALL, t); for (const [ax, az, bx, bz] of [[-G, -G, G, -G], [-G, G, G, G], [-G, -G, -G, G], [G, -G, G, G]] as const) block(k, L.x + ax, L.z + az, L.x + bx, L.z + bz, y, 1.1, 0.12); k.solid(2.3, 2.3, L.x, L.z, y, 2.2, true); block(k, o.x0 + 0.1, o.z0 - 0.02, HEAD.x, o.z0 - 0.02, y, 1, 0.05); block(k, HEAD.x - 0.02, o.z0, HEAD.x - 0.02, HEAD.z, y, 1, 0.05); block(k, HEAD.x, HEAD.z - 0.02, o.x1, HEAD.z - 0.02, y, 1, 0.05); block(k, o.x0 + 0.1, o.z1 + 0.02, o.x1, o.z1 + 0.02, y, 1, 0.05); block(k, o.x1 + 0.02, HEAD.z, o.x1 + 0.02, o.z1, y, 1, 0.05); k.solid(0.6, 0.5, L.x - 1.9, L.z - 1.6, L.y, 0.6).solid(0.6, 0.5, L.x - 1.75, L.z + 1.75, L.y, 1);
   k.solid(1.34, 1.34, L.x - 1.63, L.z + 1.63, L.y, 1.3).solid(1.1, 0.55, L.x - 1.8, L.z + 0.75, L.y, 1.4).solid(0.3, 0.3, L.x + 2.35, L.z - 0.7, y, 1.3, true); k.zone('lamp.stair', 4.6, TALL - 0.3, 4.6, L.x, L.y, L.z, 0.14, 'wood').zone('lamp.gallery', G * 2, 3, G * 2, L.x, y, L.z, 0.95, 'open');
-  return weld([outside(), daylight(k.build(), [{ ...I, y: L.y, h: TALL - 0.2, base: 0.1, gain: 2.2, panes: GAPS.map(g => pane(B, g, L.y)) }])]);
+  return weld([outside(keptAt(opt, 'lamp')), daylight(k.build(), [{ ...I, y: L.y, h: TALL - 0.2, base: 0.1, gain: 2.2, panes: GAPS.map(g => pane(B, g, L.y)) }])]);
 }
 
 /** Where the tune comes from when the tide is out. Four people, one of them on a crate. */

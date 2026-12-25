@@ -18,18 +18,16 @@ import type { State } from './state.ts';
 import { news } from './talk.ts';
 import { feel, meet, remember, slot } from './ties.ts';
 import { STATION_SIDE, walk, YARD_SIDE } from './travel.ts';
-import { added, blankWall, fixer, line, LINE, pays, wall } from './walls.ts';
-import type { Wall } from './walls.ts';
+import { added, fixer, line, LINE, pays, useAt, wall } from './walls.ts';
 import { region } from './work.ts';
 
 const GROUNDS = [LOT.playSquare, LOT.playRise, LOT.playMarsh, LOT.playDepot];
 const IDEA = word('somewhere to play'), GOES = word('the swings'), TREAT = word('home by the swings'), NOON = word('an afternoon there'), GREW = word('went back');
 /** Nobody under ten walks further than this for a swing, or anybody over. */
 const FAR = 17, DAWN = 239, WHOLE = 620000;
-let own: Wall | null = null;
 
 /** Which of them were there on the morning of day `d`. */
-export function grounds(s: State, d: number): number[] { const out: number[] = []; for (const l of GROUNDS) if (s.places[l] && wall(s, l, d * DAY + DAWN, own ??= blankWall()).use === USE.used) out.push(l); return out; }
+export function grounds(s: State, d: number): number[] { const out: number[] = []; for (const l of GROUNDS) if (s.places[l] && useAt(s, l, d * DAY + DAWN) === USE.used) out.push(l); return out; }
 /** The nearest to a front door, or 0. */
 function near(day: Day, s: State, from: number): number { let best = 0, w = FAR + 1; for (const l of day.play(s)) { const at = LOTS[l].spot; if (YARD_SIDE[from] || STATION_SIDE[from] !== STATION_SIDE[at]) continue; const m = walk(from, at); if (m < w) { w = m; best = l; } } return best; }
 
@@ -83,7 +81,9 @@ export function playground(s: State, lot: number, arg: number, rev: number): voi
 function gives(s: State, lot: number, p: number, why: number): void {
   const P = s.people, H = s.houses, h = P.house[p], use = wall(s, lot).use; if (!s.here(p) || !h || use !== USE.never && use !== USE.gone || H.cash[h] < 700000 + 60000 * H.size[h]) return; const by = fixer(s, h, LOTS[lot].spot, lot); if (!by) return;
   const tin: number[] = []; let got = 0; for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const q = P.tTo[i], g = q && s.here(q) ? P.house[q] : 0; if (!g || g === h || P.tWarm[i] < 50 || s.age(q) < 18 || H.owed[g] || H.cash[g] < 330000 || tin.some(x => P.house[x] === g)) continue; const c = 6000 + roll(9, s.seed, IDEA, s.lot(q), lot, 2) * 2000; H.cash[g] -= c; got += c; tin.push(q); }
-  H.cash[h] += got; pays(s, h, by, WHOLE); const e = s.tell(KIND.gave, [p, ...tin.slice(0, 4)], { spot: LOTS[lot].spot, n: WHOLE, say: `toward somewhere to play, on ${LOTS[lot].name}`, why: [why, s.lives(p), wall(s, lot).useBy] });
+  // What they had in mind, and how there comes to be money in that house: their own work, and whoever they share it with.
+  const with_ = P.partner[p], two = with_ && P.house[with_] === h ? [P.pair[p], s.lives(with_)] : [];
+  H.cash[h] += got; pays(s, h, by, WHOLE); const e = s.tell(KIND.gave, [p, ...tin.slice(0, 4)], { spot: LOTS[lot].spot, n: WHOLE, say: `toward somewhere to play, on ${LOTS[lot].name}`, why: [why, s.lives(p), ...two, wall(s, lot).useBy] });
   line(s, lot, LINE.use, USE.building, e); remember(s, p, e, 52, 0); for (const q of tin) { feel(s, q, p, 3, 3); feel(s, p, q, 2, 3); } s.diary.add(s.saturday(s.now + (45 + roll(60, s.seed, IDEA, s.lot(p), lot, 3)) * DAY, s.lot(p)) + 4 * 60, HEART, WAKE.play, lot, by * 8 + DONE, e);
 }
 const RULES = ['ONE AT A TIME ON THE LONG SWING', 'NOBODY OVER TWELVE. THIS MEANS YOU', 'PLEASE TAKE YOUR SHOES HOME', 'KEEP TO THE LEFT GOING UP'] as const;

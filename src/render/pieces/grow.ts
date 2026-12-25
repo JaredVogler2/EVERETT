@@ -242,6 +242,7 @@ export function snag(k: Kit, x: number, y: number, z: number, h: number, seed: n
 export type Potted = 'geranium' | 'tomato' | 'herb' | 'fern' | 'snake' | 'aloe' | 'marigold';
 /** Something in a pot that somebody waters. At 1 it is about as high as a hand and a half. */
 export function potted(k: Kit, x: number, y: number, z: number, kind: Potted, s = 1): void {
+  if (k.home?.empty) return;
   const turn = k.rand() * TAU, way = (i: number): readonly [number, number] => { const a = turn + i * 2.39996; return [cos(a), sin(a)]; };
   if (kind === 'tomato') {
     k.paint(P.pale).beam([x, y - .06, z], [x + .03, y + 1.15 * s, z], .016); const stem: V3[] = Array.from({ length: 7 }, (_, i): V3 => { const [c, q] = way(i * .37); return [x + .02 + .022 * c, y + i / 6 * 1.08 * s, z + .022 * q]; }); k.paint({ c: 0x66753f, m: M.cloth, vary: .04 }).tube(stem, t => .0085 - .005 * t, 5, false);
@@ -292,4 +293,8 @@ export function specimen(opt: Record<string, string | number | boolean> = {}): M
     default: liveOak(k, 0, 0, 0, { r: n('r', 7.5), h: n('h', 9), seed, moss: n('moss', 1), fine });
   }
   return k.build();
+}
+/** Where the mower doesn't reach: along a wall, round a post, at the edge of a path. Two blades' worth each and the color of the lawn. */
+export function verge(k: Kit, line: readonly (readonly [number, number])[], y: number, o: { seed: number; per?: number; h?: number; wide?: number; paint?: Paint } ): void {
+  const roll = dice(o.seed), per = o.per ?? 4.5, h = o.h ?? .12, wide = o.wide ?? .16, green = o.paint ?? { ...GREEN.weed, c: 0x74803f }; for (let i = 0; i + 1 < line.length; i++) { const [a, b] = [line[i], line[i + 1]], l = hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l * per); for (let j = 0; j < n; j++) { const t = (j + roll()) / n; if (roll() < .22) continue; const q = h * (.5 + roll() * roll() * 1.7); tuft(k, a[0] + (b[0] - a[0]) * t + (roll() - .5) * wide, y, a[1] + (b[1] - a[1]) * t + (roll() - .5) * wide, q, 2, roll() < .12 ? { ...green, c: 0x9a8f56 } : green, q * 1.5); } }
 }

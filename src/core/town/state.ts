@@ -60,6 +60,8 @@ export class People extends Table {
   lost = new Int32Array(this.cap);
   /** What put the two of them in the same place to begin with, tie by tie. */
   tWhy = new Int32Array(this.cap * TIES_EACH);
+  /** The last thing that passed between them that either would mention. */
+  tLast = new Int32Array(this.cap * TIES_EACH);
 }
 /** People who share a front door and a purse. */
 export class Houses extends Table {
@@ -92,6 +94,8 @@ export class Homes extends Table {
   wall = new Int32Array(this.cap);
   /** Its condition the last time anybody looked, 0 to 9, and one more. 0 when nobody has. */
   fit = new Uint8Array(this.cap);
+  /** What luck about it goes by, for one built since the start. See `State.door`. */
+  lot = new Int32Array(this.cap);
 }
 /** A place on somebody's books, filled or not. */
 export class Posts extends Table {
@@ -106,6 +110,8 @@ export class Posts extends Table {
   moved = new Int16Array(this.cap); cut = new Int16Array(this.cap);
   /** A scene put them there. Before this minute they are not the ones to go. */
   given = new Int32Array(this.cap);
+  /** What luck about it goes by, for one made since the start. See `State.desk`. */
+  lot = new Int32Array(this.cap);
 }
 /** Applications for training, kept for good with the reason. */
 export class Asks extends Table {
@@ -202,9 +208,11 @@ export class State {
   /** The three places on Front Street that change hands, sixteen numbers each. See shops.ts. */
   shops = new Int32Array(48);
   /** The home last settled on, and what it was that took a better one. Never kept. */
-  beaten: { home: number; gone: number[]; friend: number } = { home: 0, gone: [], friend: 0 };
+  beaten: { home: number; gone: number[]; friend: number[] } = { home: 0, gone: [], friend: [] };
   /** What everything written down just now comes from, while an order or a plan is being carried out. Never kept. */
   since: number[] = [];
+  /** How much had been written down when the thing going on now began. Never kept. */
+  fresh = 0;
   works!: Works;
   /** People looking for work, lowest number first. */
   seekers: number[] = [];
@@ -213,6 +221,9 @@ export class State {
   // thrown by how many things have happened, or how many people have come, before it.
   /** What somebody's luck goes by. Whoever was here at the start has their own number. Anybody since has one from how they came. */
   lot(p: number): number { return this.people.lot[p] || p; }
+  /** The same for a home, and for a place on somebody's books. */
+  door(home: number): number { return this.homes.lot[home] || home; }
+  desk(j: number): number { return this.posts.lot[j] || j; }
   /** The same, for somebody who has just come: whose child, or what brought them. */
   luck(a: number, b: number, c: number): number { return bits(this.seed, LUCK, a, b, c) >>> 1 | 1 << 24; }
   /** One story, told apart from the others by whose it is, what it says and when it was. */

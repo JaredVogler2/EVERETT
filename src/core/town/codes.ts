@@ -17,7 +17,7 @@ export const PRONOUNS: readonly Pronoun[] = ['she', 'he', 'they'];
 export const SHE = 0, HE = 1, THEY = 2;
 export const TIES: readonly TieKind[] = ['partner', 'parent', 'child', 'sibling', 'housemate', 'friend', 'colleague', 'neighbour', 'rival', 'acquaintance'];
 export const TIE = index(TIES);
-export const KINDS: readonly TownEventKind[] = ['born', 'died', 'arrived', 'left', 'moved', 'evicted', 'partnered', 'parted', 'hired', 'quit', 'letgo', 'retired', 'applied', 'accepted', 'refused', 'qualified', 'ill', 'well', 'missed', 'late', 'rentshort', 'promised', 'kept', 'broken', 'gave', 'told', 'met', 'fellout', 'madeup', 'closed', 'opened', 'review', 'timetable', 'policy', 'works', 'played', 'chose', 'built', 'mended', 'storm', 'started', 'shut'];
+export const KINDS: readonly TownEventKind[] = ['born', 'died', 'arrived', 'left', 'moved', 'evicted', 'partnered', 'parted', 'hired', 'quit', 'letgo', 'retired', 'applied', 'accepted', 'refused', 'qualified', 'ill', 'well', 'missed', 'late', 'rentshort', 'promised', 'kept', 'broken', 'gave', 'told', 'met', 'fellout', 'madeup', 'closed', 'opened', 'review', 'timetable', 'policy', 'works', 'played', 'chose', 'built', 'mended', 'storm', 'started', 'shut', 'nobody'];
 export const KIND = index(KINDS);
 export type Want = PersonView['want']['kind'];
 export const WANTS: readonly Want[] = ['rest', 'work', 'better', 'train', 'move', 'mend', 'care', 'company', 'leave'];

@@ -45,7 +45,8 @@ test('money that is lent leaves one purse and arrives in another, to the cent, a
 
 test('whoever is first on the pier gets on, the exact minute is in time, the next one is not, and lots are drawn fairly', () => {
   let boats = 0, full = 0, exact = 0, after = 0, drawn = 0; const won = new Map<string, [number, number, number]>();
-  for (const [seed, years] of [[9, 3], [3, 3]]) {
+  // Seven towns, six of them with a pier that is too full some mornings. One town by itself has some twenty people who draw often, and one fair lottery in a hundred among twenty people looks crooked.
+  for (const [seed, years] of [[3, 3], [4, 3], [9, 3], [10, 3], [11, 3], [18, 3], [25, 3]]) {
     const t = Town.create(seed); for (let d = START / DAY; d < START / DAY + years * 365; d++) {
       t.advance(d * DAY + 300); const s = state(t), day = new Day(s, d), R = day.rec, on = new Map<number, [number, number][]>(), left = new Map<number, [number, number, number][]>();
       for (let i = 0; i < day.n; i++) { const o = i * WIDE, p = R[o + T_WHO]; for (const [run, ready] of [[T_RUN1, T_READY1], [T_RUN2, T_READY2]]) { const r = R[o + run] - 1; if (r >= 0) on.set(r, [...(on.get(r) ?? []), [p, R[o + ready]]]); } const m = R[o + T_MISSED] - 1; if (m >= 0) left.set(m, [...(left.get(m) ?? []), [p, R[o + (day.byId[m]?.hop === R[o + T_HOP1] - 1 ? T_READY1 : T_READY2)], R[o + T_WHY]]]); }
@@ -59,7 +60,7 @@ test('whoever is first on the pier gets on, the exact minute is in time, the nex
   }
   // How far each of them is from what they had coming, in standard deviations. A fair draw makes the squares of these average about one.
   const often = [...won.values()].filter(w => w[1] >= 1.5).map(w => w[0] / Math.sqrt(w[1])), far = Math.max(...often.map(Math.abs)), spread = often.reduce((a, z) => a + z * z, 0) / often.length; console.log(`# ${boats} departures, ${full} of them full, ${exact} people aboard in the very minute it left, ${after} one minute too late, ${drawn} left behind by lot; the ${often.length} who drew most often are at most ${far.toFixed(1)} standard deviations from their share, and ${spread.toFixed(2)} on average (squared)`);
-  assert.ok(exact > 20 && after > 5 && drawn > 20 && often.length > 15); assert.ok(far < 4 && spread < 1.8 && spread > .4, 'it is a lottery and not a list');
+  assert.ok(exact > 20 && after > 5 && drawn > 20 && often.length > 90, `${often.length} people who drew often, so this says little. Try other towns`); assert.ok(far < 4 && spread < 1.4 && spread > .7, 'it is a lottery and not a list');
 });
 
 test('nobody knows a thing before somebody who knew it had said it to them, followed one wake-up at a time', () => {

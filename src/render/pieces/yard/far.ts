@@ -6,7 +6,7 @@ import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
 import { Q, hash, mix, panel, plate, tint } from './bits.ts';
 import { POLES, slipAt } from './ground.ts';
-import { DOOR, H, HOLES, LOOKOUT, MONITOR, RIDGE, ROOFLIGHTS, SIGNS, UP, Y, num, slopeAt, word, type Hole, type Sign } from './plan.ts';
+import { DOOR, H, HOLES, LOOKOUT, MONITOR, RIDGE, ROOFLIGHTS, SIGNS, UP, Y, num, shutUp, slopeAt, word, type Hole, type Sign } from './plan.ts';
 
 const { PI } = Math, GX = LAND.gate, SHORE = LAND.westShore, K = LAND.kitchen, EAVE = 4.72, PEAK = 6.45, MID = (K.z0 + K.z1) / 2;
 /** The one that matters: Linus's end of the long window, seen through the east wall. */
@@ -21,8 +21,8 @@ const north = (k: Kit, z: number, x0: number, x1: number, y0: number, y1: number
 const flat = (k: Kit, x0: number, z0: number, x1: number, z1: number, y: number) => k.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0]);
 
 export function yardFar(o?: Options): Mesh {
-  const k = new Kit(3303), sign = word<Sign>(o, 'sign', 'works', SIGNS), kept = num(o, 'kept', sign === 'closed' || sign === 'none' ? 0.2 : 0.62, 0, 1), lit = num(o, 'lit', sign === 'closed' || sign === 'none' ? 0 : 1, 0, 1); k.ground(Y, 0.6, 0.62);
-  land(k); pier(k); works(k, sign, kept, lit); inside(k, lit); canteen(k, lit); gate(k, sign, lit); odds(k, lit);
+  const k = new Kit(3303), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), kept = num(o, 'kept', shut || sign === 'none' ? 0.2 : 0.62, 0, 1), lit = num(o, 'lit', shut || sign === 'none' ? 0 : 1, 0, 1); k.ground(Y, 0.6, 0.62);
+  land(k); pier(k); works(k, sign, kept, lit); if (shut) doors(k); else inside(k, lit); canteen(k, o?.mess === 0 ? 0 : lit); gate(k, sign, lit); odds(k, lit);
   return k.build();
 }
 
@@ -91,11 +91,14 @@ function works(k: Kit, sign: Sign, kept: number, lit: number) {
 /** Read by everybody on the ferry, twice a day, for free. */
 function name(k: Kit, sign: Sign, kept: number) {
   k.push().move(H.x1, 0, H.z1).turn(PI / 2); const mid = (H.z1 - H.z0) / 2, cream = mix(P.cream.c, Q.red.c, 0.1 + (1 - kept) * 0.42), gap = mid + 0.95;
-  if (sign === 'astley' || sign === 'none') k.paint({ c: sign === 'astley' ? 0xb9bdb6 : 0x8c6d60, m: M.paint, vary: 0.02 }).quad([mid - 11.6, 9.12, 0.03], [mid + 11.6, 9.12, 0.03], [mid + 11.6, 10.62, 0.03], [mid - 11.6, 10.62, 0.03]);
-  if (sign !== 'astley' && sign !== 'none') { k.paint({ c: cream, m: M.paint, vary: 0.015 }).letters('BELLWETHER', 1.3, gap, 9.2, 0.045, { weight: 0.21, align: 'right' }); k.paint({ c: mix(cream, 0xfff6de, sign === 'closed' ? 0 : 0.55), m: M.paint, vary: 0.015 }).letters('AIR WORKS', 1.3, gap + 1.35, 9.2, 0.045, { weight: 0.21, align: 'left' }); }
+  if (sign === 'astley' || sign === 'outside' || sign === 'none') k.paint({ c: sign === 'astley' ? 0xb9bdb6 : sign === 'outside' ? 0xd3d6d0 : 0x8c6d60, m: M.paint, vary: 0.02 }).quad([mid - 11.6, 9.12, 0.03], [mid + 11.6, 9.12, 0.03], [mid + 11.6, 10.62, 0.03], [mid - 11.6, 10.62, 0.03]);
+  if (sign !== 'astley' && sign !== 'outside' && sign !== 'none') { k.paint({ c: cream, m: M.paint, vary: 0.015 }).letters('BELLWETHER', 1.3, gap, 9.2, 0.045, { weight: 0.21, align: 'right' }); k.paint({ c: mix(cream, 0xfff6de, sign === 'closed' ? 0 : 0.55), m: M.paint, vary: 0.015 }).letters('AIR WORKS', 1.3, gap + 1.35, 9.2, 0.045, { weight: 0.21, align: 'left' }); }
   if (sign === 'cooperative') { k.paint({ ...P.river, vary: 0.05 }).box(7.6, 0.72, 0.05, mid + 6.6, 8.56, 0.05); k.paint({ c: 0xe2b04a, m: M.paint, vary: 0 }).letters('COOPERATIVE', 0.42, mid + 6.6, 8.71, 0.105, { weight: 0.075 }); }
+  if (sign === 'outside') k.paint({ c: 0x24435e, m: M.paint, vary: 0 }).letters('NORTHWATER AIR', 0.98, mid, 9.38, 0.048, { weight: 0.15, track: 0.4 });
   if (sign === 'astley') k.paint({ c: 0x31473f, m: M.paint, vary: 0 }).letters('ASTLEY ESTATES', 0.74, mid, 9.52, 0.048, { weight: 0.09, track: 0.42 }); k.pop();
 }
+/** Pulled to, and a chain on them. */
+function doors(k: Kit) { const n = 4, w = (DOOR.z1 - DOOR.z0) / n; for (let i = 0; i < n; i++) { const a = DOOR.z0 + w * i, b = a + w; k.paint(tint(P.teal, 0x23383a, 0.55 + hash(i, 5) * 0.2)); east(k, H.x1 + 0.12, a, b, Y, DOOR.top); k.paint(P.white); for (const y of [Y + 0.05, Y + 2.05, DOOR.top - 1.55, DOOR.top - 0.2]) east(k, H.x1 + 0.14, a, b, y, y + 0.16); for (const z of [a, b - 0.15]) east(k, H.x1 + 0.14, z, z + 0.15, Y, DOOR.top); } }
 /** What shows through the doors. Floor, dark, and the far windows with the sky in them. */
 function inside(k: Kit, lit: number) {
   k.openSky(0.4); k.paint({ ...Q.slab, c: 0x77716a }); flat(k, H.x0 + 0.3, -33.8, H.x1, -4, Y + 0.02); k.openSky(0.2); k.paint({ c: 0x4a4038, m: M.wood, vary: 0.04 }); east(k, H.x0 + 0.3, -33.8, -4, Y, H.eave); k.paint(Q.dado); east(k, H.x0 + 0.34, -33.8, -4, Y, 3.3);
@@ -117,7 +120,7 @@ function canteen(k: Kit, lit: number) {
 
 function gate(k: Kit, sign: Sign, lit: number) {
   k.paint(P.timber); for (const s of [-1, 1]) k.box(0.3, 4.3, 0.3, GX, Y, s * 3.56, { bottom: true }).beam([GX + 1.2, Y, s * 3.56], [GX + 0.1, Y + 2.7, s * 3.56], 0.16); k.box(0.28, 0.26, 8.3, GX, Y + 3.3, 0);
-  const base: Paint = sign === 'cooperative' ? P.teal : sign === 'astley' ? { ...P.white, c: 0xc4c8c0 } : sign === 'closed' || sign === 'none' ? { ...P.river, c: 0x3a4a46 } : P.river; k.paint(base).box(0.05, 0.8, 7.9, GX + 0.2, Y + 3.6, 0); k.paint(P.white).box(0.18, 0.05, 8.1, GX + 0.17, Y + 4.4, 0);
+  const base: Paint = sign === 'cooperative' ? P.teal : sign === 'astley' ? { ...P.white, c: 0xc4c8c0 } : sign === 'outside' ? { ...P.white, c: 0xd8dbd6 } : sign === 'closed' || sign === 'none' ? { ...P.river, c: 0x3a4a46 } : P.river; k.paint(base).box(0.05, 0.8, 7.9, GX + 0.2, Y + 3.6, 0); k.paint(P.white).box(0.18, 0.05, 8.1, GX + 0.17, Y + 4.4, 0);
   k.push().move(GX + 0.232, Y + 3.6, 0).turn(PI / 2); if (sign === 'works' || sign === 'closed') { k.paint({ c: sign === 'closed' ? mix(P.cream.c, 0x3a4a46, 0.6) : P.cream.c, m: M.paint, vary: 0 }).letters('AIR WORKS', 0.4, -1.5, 0.21, 0, { weight: 0.07 }); k.box(2.3, 0.1, 0.004, 1.95, 0.46, 0).box(1.0, 0.1, 0.004, 1.95, 0.18, 0); } else if (sign === 'cooperative') k.paint({ c: 0xf4e6c4, m: M.paint }).letters('COOPERATIVE', 0.42, 0, 0.2, 0, { weight: 0.075 }); else if (sign === 'astley') k.paint({ c: 0x31473f, m: M.paint }).letters('ASTLEY ESTATES', 0.36, 0, 0.25, 0, { weight: 0.055 }); k.pop();
   // Fence: runs of pales, no two the same height.
   for (const [z0, z1] of [[-15.3, -4.96], [3.75, 39.6], [-45, -29.2]] as const) { const n = Math.round((z1 - z0) / 1.35); for (let i = 0; i < n; i++) { const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n, h = Y + 1.34 + (hash(i, z0) - 0.5) * 0.14, c = hash(i, 2, z0), pale = tint(P.pier, c < 0.1 ? P.teal.c : 0x7a6a58, 0.3 + c * 0.3); k.paint({ ...pale, vary: 0.1 }); const m = 4, w = (b - a) / m; for (let j = 0; j < m; j++) { const p = a + w * j, q = p + w * 0.72, t = h + (hash(i, j, 4) - 0.5) * 0.2; east(k, GX + 0.06, p, q, Y + 0.12, t); if (j % 2 === 0) k.quad([GX + 0.05, Y + 0.12, p], [GX + 0.05, Y + 0.12, q], [GX + 0.05, t, q], [GX + 0.05, t, p]); } if (i % 2 === 0) k.paint(P.pile).box(0.14, 1.62, 0.14, GX, Y, a, { bottom: true }); } k.paint(P.pier); for (const y of [0.42, 1.24]) k.box(0.05, 0.08, z1 - z0, GX + 0.1, Y + y, (z0 + z1) / 2, { top: true, bottom: true }); }

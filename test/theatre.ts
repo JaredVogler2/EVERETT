@@ -6,6 +6,7 @@ import { yearOf } from '../src/core/clock.ts';
 import type { Options, Piece } from '../src/render/pieces/index.ts';
 import { M, type Mesh as Cut } from '../src/render/kit.ts';
 import { TownSet } from '../src/play/set.ts';
+import type { Walls } from '../src/play/walls.ts';
 
 export interface Slip { key: string; what: 'hidden' | 'far' | 'lost' | 'shared' | 'shout' | 'inside' | 'behind'; detail: string }
 interface At { mark: string; stance: string; pid: number }
@@ -27,11 +28,13 @@ export class Theatre {
     const hit = this.ray.intersectObjects(all, false).find(h => !this.glass(h.object as Mesh, h.faceIndex ?? 0)); return hit ? `${hit.object.name} ${hit.distance.toFixed(1)} m` : null;
   }
   /** Windows are for looking through. */
-  private glass(m: Mesh, face: number): boolean { const g = m.geometry, i = g.index!.getX(face * 3); return g.getAttribute('aAux').array[i * 4] === M.glass; }
+  private glass(m: Mesh, face: number): boolean { const g = m.geometry, i = g.index!.getX(face * 3); return g.getAttribute('aAux').array[i * 4] % 16 === M.glass; }
   /** Can it be made out at all? A hand's breadth to either side counts. */
   private hidden(from: Vector3, to: Vector3): string | null { let first: string | null = null; const side = new Vector3(to.z - from.z, 0, from.x - to.x).normalize(); for (const [a, b] of [[0, 0], [.28, .1], [-.28, .1], [0, .3], [0, -.3]]) { const t = to.clone().addScaledVector(side, a); t.y += b; const x = this.blocked(from, t); if (!x) return null; first ??= x; } return first; }
 
-  async watch(v: View): Promise<void> {
+  /** `known` is what the town's own record says its buildings look like, when there is one to go by. */
+  async watch(v: View, known: Record<number, Walls> = {}): Promise<void> {
+    this.set.known = known;
     for (let i = 0; i < v.beats.length; i++) await this.beat(v.beats[i], v, i); const t = v.stage; this.you = { mark: t.you.mark, stance: t.you.stance, pid: t.you.pid };
     this.cast.clear(); for (const [pid, p] of Object.entries(t.cast)) this.cast.set(Number(pid), { mark: p.mark, stance: p.stance ?? 'stand', pid: Number(pid) }); for (const [id, r] of Object.entries(t.rides)) this.set.trips[id] = r; if (t.place !== this.place) await this.go(t.place, v); await this.dress(v);
     const eye = this.eyes(this.you); this.set.update(1, v.t, 0, eye, new Vector3(0, 0, 1)); if (t.place === 'under' || this.you.stance === 'lie') return; this.asks++;
@@ -41,11 +44,11 @@ export class Theatre {
       const most = /^(landing\.water|spit\.(west|east))$/.test(a.on) ? 999 : REACH[a.how ?? ''] ?? 999; if (!a.walk && d > most) this.slip(v.key, 'far', `${a.id} (${a.how}) on ${a.on}, ${d.toFixed(1)} m from ${this.you.mark}`); if (d > 90 || a.walk || a.how === 'listen') continue; /* You can hear round a corner. */ const x = this.hidden(e, p); if (x) this.slip(v.key, 'hidden', `${a.id} on ${a.on}, ${d.toFixed(1)} m from ${this.you.mark}, by ${x}`);
     }
   }
-  private async go(place: string, v: View) { this.place = place; await this.set.scene(place, yearOf(v.t), Object.entries(v.stage.sets)); await this.set.soon(place); }
+  private async go(place: string, v: View) { this.place = place; this.set.asOf(v.t); await this.set.scene(place, yearOf(v.t), Object.entries(v.stage.sets)); await this.set.soon(place); }
   private async dress(v: View) { for (const [p, o] of Object.entries(v.stage.sets)) await this.set.change(p, o); }
   private async beat(b: Beat, v: View, i: number): Promise<void> {
     switch (b.b) {
-      case 'cut': { this.cast.clear(); const said: [string, Options][] = []; for (let j = i + 1; j < v.beats.length && v.beats[j].b !== 'cut'; j++) { const x = v.beats[j]; if (x.b === 'set') said.push([x.piece, x.opt]); if (x.b === 'ride' && j < i + 14) this.set.trips[x.id] = { leaves: x.leaves, arrives: x.arrives, from: x.from }; } this.place = b.place; await this.set.scene(b.place, yearOf(b.t), said); await this.set.soon(b.place); this.you = { mark: b.mark, stance: b.stance ?? 'stand', pid: b.who }; this.now(b.t); return; }
+      case 'cut': { this.cast.clear(); const said: [string, Options][] = []; for (let j = i + 1; j < v.beats.length && v.beats[j].b !== 'cut'; j++) { const x = v.beats[j]; if (x.b === 'set') said.push([x.piece, x.opt]); if (x.b === 'ride' && j < i + 14) this.set.trips[x.id] = { leaves: x.leaves, arrives: x.arrives, from: x.from }; } this.place = b.place; this.set.asOf(b.t); await this.set.scene(b.place, yearOf(b.t), said); await this.set.soon(b.place); this.you = { mark: b.mark, stance: b.stance ?? 'stand', pid: b.who }; this.now(b.t); return; }
       case 'be': if (b.out) this.cast.delete(b.who); else if (b.mark) this.cast.set(b.who, { mark: b.mark, stance: b.stance ?? 'stand', pid: b.who }); return;
       case 'go': if (b.who === this.you.pid) this.you = { ...this.you, mark: b.to }; else this.cast.set(b.who, { mark: b.to, stance: this.set.where(b.to).pose === 'sit' ? 'sit' : 'stand', pid: b.who }); return;
       case 'me': if (b.mark) { this.you = { ...this.you, mark: b.mark, stance: b.stance ?? (this.set.where(b.mark).pose === 'sit' ? 'sit' : 'stand') }; } else if (b.stance) this.you = { ...this.you, stance: b.stance }; return;

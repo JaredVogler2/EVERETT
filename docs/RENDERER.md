@@ -63,6 +63,8 @@ The ground gets dark, then shiny, then in low places there is water. While it ra
 
 `care.ts` says when each piece of the town was last seen to, and how damp it stands. `Kit.worn()` writes that into every vertex. Paint goes at edges, on the weather side and round fixings first; what was under it depends on what the thing is. A piece given `worn` (in years) shows that age instead.
 
+What the buildings show after the first evening is the town's own record, never a guess. `play/walls.ts` boils `town.fabric(t)` down to what a picture can show: in use, to let, shut or boarded up, and for how long; who has it and what the sign says; how many years since anybody painted, and in what color; what has been put up there since, down to the name on a bench. `TownSet` keeps that in a layer of its own, between how a piece was drawn and what a scene says about it, and builds a piece again only when something you could see has changed. Ages move in steps (0, 1, 2, 4, 6, 9, 13 years and so on), so a town that got a month older costs nothing. `pieces/kept.ts` turns the record into paint, boards and light in the windows, `pieces/added.ts` builds what was not there before, and `yard/gone.ts` lets the weeds in. A test counts triangles: no piece may grow past half as much again, whatever has happened to it.
+
 ## Quality
 
 `TIERS` in `stage.ts` has three levels. They change sizes and counts, never what is in the picture and never the simulation. `src/play/govern.ts` watches the time between frames. It lowers sharpness first, then the level, then draws every second frame so that motion stays even, and it comes back up patiently.

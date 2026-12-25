@@ -50,6 +50,14 @@ export const VIEWS = {
   'x-craft': { say: 'an aircraft up close', q: at('wren18', 'before'), view: { at: [-294.5, 3.8, -7.5], to: [-303, 3.4, -14], fov: 48 }, bare: true },
   'x-bus': { say: 'the bus at the stop', q: at('ruth', 'gate'), view: { at: [224, 3.3, 15], to: [233, 3.3, 9.5], fov: 45 }, bare: true },
   'x-shore': { say: 'where the water meets the bank', q: at('gus3', 'day'), view: { at: [211.5, 2.4, -12], to: [203, .1, -24], fov: 50 }, bare: true },
+  // What the years have done, by the town's own record. In town 6 the works has been shut for a while by then.
+  'y-shut': { say: 'the gate of a works that has shut, year 15', q: at('dell2', 'linus', '&seed=6'), view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
+  'y-works': { say: 'the works from over the tracks, year 15', q: at('dell2', 'linus'), view: { at: [-234, 5.2, 3], to: [-274, 6.4, -13], fov: 56 }, bare: true },
+  'y-gate': { say: 'the gate, year 15', q: at('dell2', 'linus'), view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
+  'y-play': { say: 'the ground by the hall, year 34', q: at('pim3', 'walk'), view: { at: [230.6, 3.9, 14.4], to: [240, 3.1, 21.5], fov: 56 }, bare: true },
+  'y-south': { say: 'Front Street south, year 34', q: at('pim3', 'walk'), view: { at: [246.4, 3.9, 3.5], to: [254, 4.1, 26], fov: 52 }, bare: true },
+  'y-north': { say: 'Front Street north, year 34', q: at('pim3', 'walk'), view: { at: [246.4, 3.9, -9], to: [254, 4.2, -26], fov: 52 }, bare: true },
+  'y-hill': { say: 'the Rise, year 34', q: at('pim3', 'walk'), view: { at: [262, 6.4, -4], to: [312, 12.6, -9], fov: 52 }, bare: true },
 };
 /** Screens: what is really emulated is the window size and the pixel ratio, never the machine. */
 export const SCREENS = { desk: { w: 1440, h: 900, dpr: 1 }, hall: { w: 1280, h: 720, dpr: 1 }, phone: { w: 390, h: 844, dpr: 2, touch: true }, small: { w: 360, h: 740, dpr: 2, touch: true }, tiny: { w: 320, h: 568, dpr: 2, touch: true }, wide: { w: 844, h: 390, dpr: 2, touch: true } };

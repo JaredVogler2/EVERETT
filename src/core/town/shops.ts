@@ -66,7 +66,7 @@ function lost(s: State, u: number): number[] {
 const shopName = (s: State, u: number): string => ['Pyne’s', 'the old baker’s', 'the shed in the lane'][u];
 /** The last day. */
 function shuts(s: State, u: number, why: number[], say: string): void {
-  const P = s.people, p = at(s, u, KEEPER), here = s.here(p), t = TRADE_IN[at(s, u, TRADE)], e = s.tell(KIND.shut, [p], { spot: LOTS[UNITS[u]].spot, n: -UNITS[u], say: `${shopName(s, u)}: no more ${t.say}${say ? `. ${say}` : ''}`, why: [...why, at(s, u, BEGAN)] });
+  const P = s.people, p = at(s, u, KEEPER), here = s.here(p), t = TRADE_IN[at(s, u, TRADE)], e = s.tell(KIND.shut, here ? [p] : [], { spot: LOTS[UNITS[u]].spot, n: -UNITS[u], say: `${shopName(s, u)}: no more ${t.say}${say ? `. ${say}` : ''}`, why: [...why, at(s, u, BEGAN)] });
   line(s, UNITS[u], LINE.use, USE.offered, e); line(s, UNITS[u], LINE.who, 0, e); put(s, u, KEEPER, 0); put(s, u, ENDED, e); put(s, u, FREE, dayOf(s.now)); put(s, u, REV, at(s, u, REV) + 1); put(s, u, SAID, 0); if (P.own[p] >= IN_SHOP) P.own[p] = 0; if (!here) return;
   remember(s, p, e, -58, 0); P.why[p] = e; P.got[p] = 0; if (s.age(p) > 66) P.retired[p] = 1; else if (!P.post[p] && !P.coming[p] && P.limit[p] < 3) { s.look(p, true); P.want[p] = WANT.work; } replan(s, P.house[p]); news(s, e, p, 'has shut the shop', 5, [p]);
 }
@@ -95,6 +95,7 @@ export function street(s: State, m: number): void {
     }
     // Pyne's was not to be had at first, and neither was the baker's: one had a card in the window and the other had somebody's piano.
     const idle = dayOf(s.now) - at(s, u, FREE); if (!at(s, u, ENDED)) { const wait = u === 2 ? 0 : 500 + roll(2600, s.seed, WORD, u); if (dayOf(s.now) - dayOf(START) < wait) continue; const e = s.tell(KIND.told, [], { spot: LOTS[UNITS[u]].spot, n: -UNITS[u], say: `${shopName(s, u)} is to let. ${['It says so in the window, under the other card', 'They have moved the piano', 'Mind the third board'][u]}` }); put(s, u, ENDED, e); put(s, u, FREE, dayOf(s.now)); line(s, UNITS[u], LINE.use, USE.offered, e); continue; }
+    if (idle > 360 && !at(s, u, SAID)) { put(s, u, SAID, 1); put(s, u, ENDED, s.tell(KIND.nobody, [], { spot: LOTS[UNITS[u]].spot, n: -UNITS[u], say: `${shopName(s, u)}: the card has been in the window a year`, why: [at(s, u, ENDED)] })); }
     if (idle > 540 && wall(s, UNITS[u]).use === USE.offered && chance(20, 100, s.seed, WORD, u, m)) { const e = s.tell(KIND.shut, [], { spot: LOTS[UNITS[u]].spot, n: -UNITS[u], say: `${shopName(s, u)}: boards over the window`, why: [at(s, u, ENDED)] }); line(s, UNITS[u], LINE.use, USE.boarded, e); }
     if (idle < 70 || !chance(13 + Math.trunc(region(s) / 14), 100, s.seed, OPENS, u, m, 3)) continue;
     let best = 0, top = 0; const see = (q: number): void => { if (!s.here(q) || s.stays(q) || P.coming[q] || P.own[q] >= IN_SHOP || P.limit[q] > 1 || P.ill[q] > s.now || !inTown(s, q)) return; const a = s.age(q); if (a < 24 || a > 61 || P.post[q] && s.chief[s.posts.firm[P.post[q]]] === q || H.cash[P.house[q]] < 420000 || tradeOf(s, u, q) < 0) return; const v = 10 + s.temperOf(q, 4) * 3 + s.temperOf(q, PRIDE) * 2 + (P.seek[q] ? 24 : 0) + (P.want[q] === WANT.better ? 18 : 0) + (P.own[q] ? 14 : 0) + roll(30, s.seed, OPENS, s.lot(q), u, 4); if (v > top) { top = v; best = q; } };

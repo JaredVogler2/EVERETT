@@ -6,13 +6,13 @@ import { DAY, YEAR } from '../clock.ts';
 import { bits, chance, roll, word } from '../dice.ts';
 import type { Pid } from '../cast.ts';
 import type { SpotId } from '../places.ts';
-import { AT, DO, DOINGS, hm, KIND, SPOT_IDS, weekday, WEEKDAYS_ONLY } from './codes.ts';
+import { AT, DO, DOINGS, HERE, hm, KIND, SPOT_IDS, weekday, WEEKDAYS_ONLY } from './codes.ts';
 import { ABSENT, CLINIC, G_EVENT, G_FROM, G_KIND, G_OTHER, G_SPOT, G_UNTIL, gapAt, HELD, hauntSays, ILL, MOURNING, NO_FIRM, OWN, R_BOSS, R_CARE, R_FRIEND, R_HOME, R_HOMEPREV, R_FROM, R_HOURS, R_JOB, R_PID, R_PLACE, R_PREV, R_WAITS, rowAt, SCHOOL_IN, SCHOOL_OUT, SEEKS, SHOPS, STUDIES } from './plan.ts';
 import { LOT, LOTS, USE } from './lots.ts';
 import { grounds, outing, treat } from './play.ts';
 import type { Outing } from './play.ts';
-import { blankWall, wall } from './walls.ts';
-import type { Wall } from './walls.ts';
+import type { Log } from './store.ts';
+import { useAt } from './walls.ts';
 import { CAUTION, PATIENCE } from './state.ts';
 import type { State } from './state.ts';
 import { aimFor, ALL_RUNNING, BACK, BOAT, BOATS, BRIDGE, BUS, CALL, CALLED, CALLS, CALL_SEATS, CAR, COMES, DARK, DOWN, DRIVE_MINUTES, FERRY_MINUTES, FOOT, isBus, LAUNCH, LAUNCH_MINUTES, LAUNCH_OVER, lastRun, LIGHT, nextRun, nightsOf, NOTHING, onFoot, OVER, pier, ROAD, ROAD_MINUTES, ROUND, ROUND_BACK, RUNS, runs, SPAN, STATION_SIDE, STOP_FROM, STOP_TO, toPier, trail, UP, walk, wayOver, YARD_SIDE } from './travel.ts';
@@ -23,8 +23,13 @@ import type { Whereabouts } from './types.ts';
 const UP_AT = hm(6, 20);
 /** How many nights back to look for somebody who was stuck. */
 const BACK_TO = 2;
-let mine: Wall | null = null;
-const open = (s: State, lot: number, t: number): boolean => wall(s, lot, t, mine ??= blankWall()).use === USE.used;
+const open = (s: State, lot: number, t: number): boolean => useAt(s, lot, t) === USE.used;
+/** Which routines never take anybody anywhere there is a seat to be had: a home on this side, and nothing over the water. Told once from each row, which never changes. Worked out again after a copy. */
+const calm = new WeakMap<Log, { n: number; l: Uint8Array }>();
+function still(s: State): Uint8Array {
+  const D = s.days; let k = calm.get(D); if (!k) calm.set(D, k = { n: 0, l: new Uint8Array(0) }); if (k.l.length <= D.n) { const l = new Uint8Array(D.n * 5 / 4 + 1024 | 0); l.set(k.l); k.l = l; }
+  while (k.n < D.n) { const r = ++k.n, home = D.get(r, R_HOME), spot = s.homes.spot[home], mode = D.get(r, R_JOB) >>> 21 & 7, place = D.get(r, R_PLACE); k.l[r] = !home || !YARD_SIDE[spot] && mode !== BOAT && mode !== BUS && !(place >>> 23 && YARD_SIDE[place >>> 6 & 63]) ? 1 : 0; } return k.l;
+}
 /** A day, and the nights before it. */
 export function dayOn(s: State, d: number, back = BACK_TO): Day { return new Day(s, d, undefined, back ? dayOn(s, d - 1, back - 1) : null); }
 /** Everything decided by four in the morning counts for the day. */
@@ -72,26 +77,27 @@ export class Day {
     this.dinners = open(s, LOT.kitchen, known); this.four = open(s, LOT.bayFour, known);
     this.d = d; this.mask = mask; this.way = wayOver(mask); this.list = s.held[0] === d ? this.stood(s, runs(mask, wd > 4)) : runs(mask, wd > 4); this.first = new Int32Array(P.n + 1); const apart = this.way !== BRIDGE;
     for (const r of this.list) this.byId[r.id] = r;
+    const quiet = still(s), plain = this.way !== CALL;
     for (let p = 1; p <= P.n; p++) {
-      const r = rowAt(s, p, known); if (!r) continue;
-      const home = D.get(r, R_HOME); if (!home) continue;
-      const spot = B.spot[home], old = rowAt(s, p, known - DAY), bed = last ? last.slept(s, p, spot, r) : 0;
+      if (P.fate[p] !== HERE && P.gone[p] <= known) continue; const r = rowAt(s, p, known); if (!r) continue;
+      const S = D.sheet(r), o = D.start(r); if (plain && quiet[r] && S[o + R_FROM] <= known - DAY && !(last && last.first[p])) continue; const home = S[o + R_HOME]; if (!home) continue;
+      const spot = B.spot[home], old = S[o + R_FROM] <= known - DAY ? r : rowAt(s, p, known - DAY), bed = last ? last.slept(s, p, spot, r) : 0;
       // Last night's shift coming home.
       if (old) {
-        const h = D.get(old, R_HOURS), end = h >>> 11 & 4095, mode = D.get(old, R_JOB) >>> 21 & 7, days = h >>> 23 & 127;
+        const h = D.get(old, R_HOURS), end = h >>> 11 & 4095, days = h >>> 23 & 127, mode = end < DAY ? 0 : D.get(old, R_JOB) >>> 21 & 7;
         if (end >= DAY && !(last && last.never(p)) && days >> was & 1 && (mode === BOAT || mode === BUS) && !(offWas && days === WEEKDAYS_ONLY) && !gapAt(s, p, (d - 1) * DAY + (h & 2047), known - DAY)) this.home(s, p, D.get(old, R_PLACE) & 63, spot, end - DAY, D.get(old, R_JOB) >>> 16 & 31, h >>> 30 > 1);
       }
-      const job = D.get(r, R_JOB), hours = D.get(r, R_HOURS), place = D.get(r, R_PLACE), mode = job >>> 21 & 7, start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127, weak = hours >>> 30 > 1, on = days >> wd & 1 && !(off && days === WEEKDAYS_ONLY);
+      const job = S[o + R_JOB], hours = S[o + R_HOURS], place = S[o + R_PLACE], mode = job >>> 21 & 7, start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127, weak = hours >>> 30 > 1, on = days >> wd & 1 && !(off && days === WEEKDAYS_ONLY);
       if (on) {
         const rides = !(job >>> 26 & OWN) && (mode === BOAT || mode === BUS);
         if ((rides || bed && !this.near(bed, place & 63)) && !gapAt(s, p, d * DAY + start, known)) { const go = bed && this.near(bed, place & 63) || this.out(s, p, bed || spot, place & 63, start, job >>> 24 & 3, D.get(r, R_CARE) > 0, weak); if (end < DAY && go && rides) this.home(s, p, place & 63, spot, end, job >>> 16 & 31, weak); }
       } else if (bed) this.home(s, p, bed, spot, UP_AT, NO_FIRM, weak);
       else {
-        const a = Math.floor((d * DAY - P.born[p]) / YEAR), ht = place >>> 6 & 63;
-        if (school && apart && YARD_SIDE[spot] && a >= 4 && (a < 16 || job >>> 26 & STUDIES)) { if (this.out(s, p, spot, AT.school, SCHOOL_IN, 0, false)) this.home(s, p, AT.school, spot, SCHOOL_OUT, NO_FIRM); }
+        const a = (d * DAY - P.born[p]) / YEAR, ht = place >>> 6 & 63;
+        if (school && a >= 4 && (a < 16 || job >>> 26 & STUDIES) && apart && YARD_SIDE[spot]) { if (this.out(s, p, spot, AT.school, SCHOOL_IN, 0, false)) this.home(s, p, AT.school, spot, SCHOOL_OUT, NO_FIRM); }
         // Nobody goes over for their lunch on a day when somebody small has to be fetched at ten past three.
-        else if (a >= 16 && apart && place >>> 23 >> wd & 1 && YARD_SIDE[ht] !== YARD_SIDE[spot] && (this.dinners || ht !== AT.kitchen) && !gapAt(s, p, d * DAY + hm(12), known) && !waiting(s, p, d)) { this.over(s, p, spot, ht, place >>> 12 & 2047, 45 + roll(150, s.seed, HAUNT_STAY, s.lot(p), d), weak); }
-        else if (YARD_SIDE[spot] && apart && job >>> 26 & SHOPS && shops(s, home, d) && !gapAt(s, p, d * DAY + hm(12), known)) this.over(s, p, spot, AT.grocer, wd > 4 || roll(2, s.seed, SHOP_AT, home) ? hm(8, 40) : hm(12, 40), 60, weak);
+        else if (place >>> 23 >> wd & 1 && a >= 16 && apart && YARD_SIDE[ht] !== YARD_SIDE[spot] && (this.dinners || ht !== AT.kitchen) && !gapAt(s, p, d * DAY + hm(12), known) && !waiting(s, p, d)) { this.over(s, p, spot, ht, place >>> 12 & 2047, 45 + roll(150, s.seed, HAUNT_STAY, s.lot(p), d), weak); }
+        else if (job >>> 26 & SHOPS && YARD_SIDE[spot] && apart && shops(s, home, d) && !gapAt(s, p, d * DAY + hm(12), known)) this.over(s, p, spot, AT.grocer, wd > 4 || roll(2, s.seed, SHOP_AT, s.door(home)) ? hm(8, 40) : hm(12, 40), 60, weak);
       }
       // Knocking for the boat to go and see somebody, now that anybody can.
       if (this.way === CALL && !this.first[p] && D.get(r, R_FRIEND) && !(on && (end > hm(19) || YARD_SIDE[place & 63] !== YARD_SIDE[spot]))) this.call(s, p, D.get(r, R_FRIEND), spot, on ? end + 25 + walk(place & 63, spot) : 0, known, weak);
@@ -232,7 +238,7 @@ export class Day {
 const row = (r: Run): number => r.id < CALLS ? r.id : CALLED + r.hop;
 const temper = (s: State, p: number, i: number): number => s.people.temper[p] >> i * 4 & 15;
 /** Two days a week, different ones for different kitchens. */
-const shops = (s: State, home: number, d: number): boolean => { const a = roll(7, s.seed, SHOP_DAY, home), w = weekday(d); return w === a || w === (a + 3) % 7; };
+const shops = (s: State, home: number, d: number): boolean => { const a = roll(7, s.seed, SHOP_DAY, s.door(home)), w = weekday(d); return w === a || w === (a + 3) % 7; };
 
 // ---- the shape of somebody's day. Later entries lie on top of earlier ones.
 const MOST = 72;
@@ -562,7 +568,7 @@ export class Looker {
     out.with = this.company(o, p, t, most); return out;
   }
   private says(p: number, k: number, spot: number, t: number): string {
-    if (k >= 1000) return hauntSays(this.s.seed, p, k - 1000, t % DAY);
+    if (k >= 1000) return hauntSays(this.s.seed, this.s.lot(p), k - 1000, t % DAY);
     if (k > 100) { const r = this.day(Math.floor(t / DAY)).byId[k - 101]; if (!r) return ''; const h = Math.floor(r.at / 60) % 12 || 12, m = r.at % 60; return r.id >= CALLS ? 'no room in the boat' : r.hop > DOWN ? 'missed the bus round' : `missed the ${h}:${m < 10 ? '0' : ''}${m}${r.hop > BACK ? ' bus' : ''}`; }
     return k === ON_COURSE ? this.s.words.list[this.s.days.get(rowAt(this.s, p, t), R_JOB) & 0xffff] : SAYS[k];
   }

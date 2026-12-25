@@ -53,6 +53,8 @@ export interface Mesh {
   index: Uint32Array;
   /** Where in the index the small things begin: screws, wires, lettering. Everybody can see them and nobody would miss their shadows. */
   fine?: number;
+  /** Where the wires begin, which hang in the air and throw no shade. They come before the small things. */
+  wire?: number;
   /** Where in the index the leaves begin. They come last, because light goes through them and they are drawn another way. */
   leaf?: number;
   /** And where the clear glass begins, after them. It is drawn over whatever is behind it. */
@@ -100,7 +102,10 @@ let usual: readonly [number, number] = [.09, 0];
 export const usually = (v: number, damp = 0): void => { usual = [v, damp]; };
 
 const min1 = (x: number) => x < 1 ? x : 1;
+/** What has become of the house that is being built. Everything on it goes through this. */
+export interface Home { /** Nobody's lamp is on. */ dark: boolean; boarded: boolean; /** Nobody lives there, or trades there. */ empty: boolean; sign?: string; trade?: string; /** Other people, over the shop. */ upper?: Home; /** What a paint comes to on this house. */ coat(p: Paint): Paint; /** The same for things that keep their own color, like a sign. */ dim(p: Paint): Paint }
 export class Kit {
+  home: Home | null = null;
   private pos = new Float32Array(3 * 4096);
   private nor = new Int8Array(4 * 4096);
   private col = new Uint8Array(4 * 4096);
@@ -139,7 +144,7 @@ export class Kit {
 
   // ---- state
   paint(p: Paint | number): this {
-    const q = typeof p === 'number' ? { c: p } : p;
+    let q: Paint = typeof p === 'number' ? { c: p } : p; if (this.home) q = this.home.coat(q);
     const m = q.m ?? 0; this.cur = { c: q.c, m, glow: q.glow ?? 0, wind: q.wind ?? 0, vary: q.vary ?? 0.06, v: q.v ?? kindOf(m, q.c) };
     return this;
   }
@@ -170,7 +175,7 @@ export class Kit {
   mark(name: string, x: number, y: number, z: number, face = 0, pose: Mark['pose'] = 'stand', h = pose === 'sit' ? 0.46 : pose === 'perch' ? 0.7 : 0): this { this.marks[name] = { at: this.apply([x, y, z]), face: face + this.bearing(), pose, h }; return this; }
   /** Bearing of the local x axis, for things recorded alongside the geometry. */
   private bearing() { return Math.atan2(-this.m[8], this.m[0]); }
-  light(x: number, y: number, z: number, opt: { c?: number; r?: number; p?: number; name?: string } = {}): this { this.lights.push({ at: this.apply([x, y, z]), c: opt.c ?? 0xffb765, r: opt.r ?? 7, p: opt.p ?? 1, name: opt.name }); return this; }
+  light(x: number, y: number, z: number, opt: { c?: number; r?: number; p?: number; name?: string } = {}): this { if (this.home?.dark) return this; this.lights.push({ at: this.apply([x, y, z]), c: opt.c ?? 0xffb765, r: opt.r ?? 7, p: opt.p ?? 1, name: opt.name }); return this; }
   /** Walkable ground, w along x and d along z, centred. Give y1 for a slope: y at -w/2, y1 at +w/2. */
   floor(w: number, d: number, x: number, y: number, z: number, y1?: number): this { const p = this.apply([x, y, z]); this.floors.push({ x: p[0], z: p[2], w, d, ry: this.bearing(), y: p[1], ...(y1 === undefined ? {} : { y1: p[1] + (y1 - y) }) }); return this; }
   /** Block walking through a footprint, from its base up through h. */
@@ -448,7 +453,9 @@ export class Kit {
   }
   /** Hanging cable or rope between two points. */
   sag(a: V3, b: V3, drop: number, r = 0.02, steps = 10, seg = 5): this {
-    return this.tube(Array.from({ length: steps + 1 }, (_, i): V3 => { const t = i / steps, p = lerp3(a, b, t); return [p[0], p[1] - drop * 4 * t * (1 - t), p[2]]; }), r, seg, false);
+    const from = this.nv, far = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); this.tube(Array.from({ length: steps + 1 }, (_, i): V3 => { const t = i / steps, p = lerp3(a, b, t); return [p[0], p[1] - drop * 4 * t * (1 - t), p[2]]; }), r, seg, false);
+    // The sun is wider than any wire. What a wire throws on the road is gone before it gets there.
+    if (r <= .024 && far > 4) { for (let i = from; i < this.nv; i++) this.mor[i * 4 + 3] = 254; this.from = this.nv; } return this;
   }
   /** A ring lying in the local XY plane. Tyres, hoops, lifebelts. */
   torus(R: number, r: number, x = 0, y = 0, z = 0, seg = 16, sides = 7, arc = Math.PI * 2): this {
@@ -535,11 +542,11 @@ const GLYPHS: Record<string, Glyph> = {
 };
 const measure = (t: string, track: number) => { let w = 0; for (const ch of t.toUpperCase()) w += (GLYPHS[ch] ?? GLYPHS['?']).w + track * 6; return w - track * 6; };
 
-/** Small things are for the eye only, leaves are drawn in a material of their own and clear glass in another, so they go last, in that order, and somebody has to know where each begins. Any pass that throws triangles out leaves that count wrong; this puts it right. */
+/** Wires throw no shade, small things are for the eye only, leaves are drawn in a material of their own and clear glass in another, so they go last, in that order, and somebody has to know where each begins. Any pass that throws triangles out leaves that count wrong; this puts it right. */
 export function combed(m: Mesh): Mesh {
-  const { index: I, aux: A } = m, n = I.length, Q = m.more, which = (t: number) => { const id = A[I[t] * 4], f = id % 16; return id === CLEAR ? 3 : f === M.leaf ? id >= 4 * 16 ? 2 : 0 : f !== M.ground && Q?.[I[t] * 4 + 3] === 255 ? 1 : 0; }, many = [0, 0, 0, 0]; let mixed = false, last = 0;
+  const { index: I, aux: A } = m, n = I.length, Q = m.more, which = (t: number) => { const id = A[I[t] * 4], f = id % 16; return id === CLEAR ? 4 : f === M.leaf ? id >= 4 * 16 ? 3 : 0 : f === M.ground ? 0 : Q?.[I[t] * 4 + 3] === 255 ? 2 : Q?.[I[t] * 4 + 3] === 254 ? 1 : 0; }, many = [0, 0, 0, 0, 0]; let mixed = false, last = 0;
   for (let t = 0; t < n; t += 3) { const w = which(t); many[w] += 3; if (w < last) mixed = true; last = Math.max(last, w); }
-  const to = [0, many[0], many[0] + many[1], many[0] + many[1] + many[2]]; delete m.fine; delete m.leaf; delete m.clear; if (many[1]) m.fine = to[1]; if (many[2]) m.leaf = to[2]; if (many[3]) m.clear = to[3]; if (!mixed) return m;
+  const to = [0]; for (let i = 0; i < 4; i++) to.push(to[i] + many[i]); delete m.wire; delete m.fine; delete m.leaf; delete m.clear; if (many[1]) m.wire = to[1]; if (many[2]) m.fine = to[2]; if (many[3]) m.leaf = to[3]; if (many[4]) m.clear = to[4]; if (!mixed) return m;
   const out = new Uint32Array(n); for (let t = 0; t < n; t += 3) { const w = which(t); out[to[w]++] = I[t]; out[to[w]++] = I[t + 1]; out[to[w]++] = I[t + 2]; } m.index = out; return m;
 }
 

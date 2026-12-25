@@ -4,6 +4,7 @@
 import { Kit, M, weld, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { LAND } from '../../../core/places.ts';
 import type { Options } from '../index.ts';
+import { keptAt, left, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { Q, bars, bleed, chair, coat, crate, dip, disc, gasBottle, hash, mark2, mix, pendant, pipe, plate, rod, scrawl, sheeted, slab2, tin, tint, weed, type Rect } from './bits.ts';
 import { yardFills } from './ground.ts';
@@ -28,7 +29,7 @@ const FACE = { north: { at: [K.x1, 0, K.z0] as V3, ry: PI, w: K.x1 - K.x0, s: (v
 const cut = (h: Win, s: (v: number) => number): Rect & { door?: boolean } => ({ a: Math.min(s(h.a), s(h.b)), b: Math.max(s(h.a), s(h.b)), y0: h.y0, y1: h.y1, door: h.door });
 
 export function kitchen(o?: Options): Mesh {
-  const lit = num(o, 'lit', 1, 0, 1), out = new Kit(1402), k = new Kit(1403); shell(out, lit); yard(out, lit);
+  const told = keptAt(o, 'kitchen'), gone = left(told), lit = gone ? 0 : num(o, 'lit', 1, 0, 1), out = new Kit(1402), k = new Kit(1403); living(out, told, 0x46655a, out => { shell(out, lit, told?.u === 'boarded'); yard(out, lit); });
   k.ground(Y, 0.7, 0.62); room(k); tables(k); tennis(k); walls(k); works(k, lit);
   const panes = (Object.keys(OPEN) as (keyof typeof OPEN)[]).flatMap(side => OPEN[side].map(h => { const f = FACE[side], n: V3 = [-Math.sin(f.ry), 0, -Math.cos(f.ry)], m = (h.a + h.b) / 2, ns = side === 'north' || side === 'south'; return { x: ns ? m : f.at[0], y: (h.y0 + h.y1) / 2, z: ns ? f.at[2] : m, nx: n[0], ny: n[1], nz: n[2], a: (h.b - h.a) * (h.y1 - h.y0) }; }));
   const fills: Fill[] = lit ? [{ at: [-284.4, Y + 1.9, TABLE.a], p: 1.5 * lit, r: 6.5 }, { at: [-280.6, Y + 1.9, 21.9], p: 1.5 * lit, r: 6.5 }, { at: [-281.25, Y + 1.9, 15.95], p: 1.3 * lit, r: 5.5 }, { at: [-289.6, Y + 2.0, 19.2], p: 1.7 * lit, r: 6 }, { at: [-291, Y + 0.6, 20.9], p: 0.5, r: 2.4 }] : [];
@@ -38,13 +39,13 @@ export function kitchen(o?: Options): Mesh {
 const F = Y + 0.1;
 
 /** Boards outside, painted by a different shift each year. */
-function shell(k: Kit, lit: number) {
+function shell(k: Kit, lit: number, boarded = false) {
   k.ground(Y, 0.6, 0.62); const rows = Array.from({ length: 12 }, (_, i) => Y + 0.16 + i * (EAVE - Y - 0.16) / 11);
   for (const side of ['north', 'east', 'south', 'west'] as const) { const f = FACE[side], holes = OPEN[side].map(h => cut(h, f.s)), gable = side === 'east' || side === 'west'; k.at(...f.at, f.ry, k => {
     k.paint({ ...P.brickDark, vary: 0.05 }); let at = 0; for (const h of [...holes.filter(h => h.door).sort((a, b) => a.a - b.a), { a: f.w, b: f.w }]) { if (h.a - at > 0.1) k.box(h.a - at, 0.24, 0.1, (at + h.a) / 2, Y - 0.06, 0, { bottom: true }); at = h.b; }
     const wash = (c: number, r: number): Paint => ({ ...tint({ c: 0xd2bd8c, m: M.wood }, hash(c, r, side.length) < 0.16 ? 0xb59a63 : 0xe2d6b6, hash(r, c, side.length) * 0.5), vary: 0 }); sheeted(k, f.w, rows, () => EAVE, holes, { sheet: 5.2, lap: 0.022, raw: true, paint: wash }); if (gable) gableBoards(k, f.w, 7, wash);
     k.paint({ c: 0x46655a, m: M.wood, vary: 0.03 }); for (const s of [0.06, f.w - 0.06]) k.box(0.13, EAVE - Y - 0.1, 0.06, s, Y + 0.12, 0.02, { bottom: true, top: true });
-    for (const [i, h] of holes.entries()) { const w = h.b - h.a; k.paint({ c: 0x46655a, m: M.wood, vary: 0.03 }); for (const s of [h.a - 0.05, h.b + 0.05]) k.box(0.1, h.y1 - h.y0 + 0.1, 0.09, s, h.y0, 0.02, { bottom: true }); k.box(w + 0.3, 0.12, 0.12, (h.a + h.b) / 2, h.y1, 0.03); if (h.door) continue; k.box(w + 0.26, 0.06, 0.2, (h.a + h.b) / 2, h.y0 - 0.06, 0.06); k.paint(P.white).push().move(h.a, h.y0, -0.05); bars(k, w, h.y1 - h.y0, Math.round(w / 0.62), 2, 0.032, 0.04, 0.055); k.pop(); k.paint(lit ? { c: 0x9a6a36, m: M.glass, glow: 0.62 * lit, vary: 0.05 } : { c: 0x25333d, m: M.glass, vary: 0.1 }); for (let j = 0; j < 2; j++) k.quad([h.a + w * j / 2, h.y0, -0.06], [h.a + w * (j + 1) / 2, h.y0, -0.06], [h.a + w * (j + 1) / 2, h.y1, -0.06], [h.a + w * j / 2, h.y1, -0.06]); void i; }
+    for (const [i, h] of holes.entries()) { const w = h.b - h.a; k.paint({ c: 0x46655a, m: M.wood, vary: 0.03 }); for (const s of [h.a - 0.05, h.b + 0.05]) k.box(0.1, h.y1 - h.y0 + 0.1, 0.09, s, h.y0, 0.02, { bottom: true }); k.box(w + 0.3, 0.12, 0.12, (h.a + h.b) / 2, h.y1, 0.03); if (h.door) continue; k.box(w + 0.26, 0.06, 0.2, (h.a + h.b) / 2, h.y0 - 0.06, 0.06); k.paint(P.white).push().move(h.a, h.y0, -0.05); bars(k, w, h.y1 - h.y0, Math.round(w / 0.62), 2, 0.032, 0.04, 0.055); k.pop(); if (boarded) { k.paint({ ...Q.ply, vary: 0.12 }); for (let j = 0; j < 2; j++) k.push().move(h.a + w * (j + 0.5) / 2, h.y0 - 0.04, 0.03).roll((hash(j, i, side.length) - 0.5) * 0.035).box(w / 2 + 0.06, h.y1 - h.y0 + 0.1, 0.022).pop(); } k.paint(lit ? { c: 0x9a6a36, m: M.glass, glow: 0.62 * lit, vary: 0.05 } : { c: 0x25333d, m: M.glass, vary: 0.1 }); for (let j = 0; j < 2; j++) k.quad([h.a + w * j / 2, h.y0, -0.06], [h.a + w * (j + 1) / 2, h.y0, -0.06], [h.a + w * (j + 1) / 2, h.y1, -0.06], [h.a + w * j / 2, h.y1, -0.06]); void i; }
     let from = 0; for (const h of [...holes.filter(h => h.door).sort((a, b) => a.a - b.a), { a: f.w, b: f.w }]) { if (h.a - from > 0.2) k.solid(h.a - from, 0.3, (from + h.a) / 2, -0.12, Y, 3); from = h.b; }
     if (side === 'east') { k.paint({ c: 0x46655a, m: 0, vary: 0 }).letters('UNION KITCHEN', 0.4, f.w / 2, EAVE + 0.18, 0.03, { weight: 0.075, track: 0.34 }); }
   }); }

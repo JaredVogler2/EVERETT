@@ -10,11 +10,12 @@ import { chance, roll, still, word } from '../dice.ts';
 import { storm, weekNo } from '../works/outside.ts';
 import { AT, FIRM, HEART, HERE, KIND, MONEY, SKILL, TIE, WAKE } from './codes.ts';
 import { COLOR_SAYS, COLORS, FEATURE, HOMES, KEPT, LOT, LOTS, street, TREES, USE } from './lots.ts';
+import { FIRST, LAST } from './names.ts';
 import { adults, COT, homeSpot } from './roof.ts';
 import { OUTSIDE, PRIDE, TIES_EACH, WARMTH } from './state.ts';
 import type { State } from './state.ts';
 import { news } from './talk.ts';
-import { begun, feel, remember, slot } from './ties.ts';
+import { begun, between, feel, remember, slot } from './ties.ts';
 import { BOATS, BRIDGE, CALL, STATION_SIDE, wayOver, YARD_SIDE } from './travel.ts';
 import { region } from './work.ts';
 
@@ -56,7 +57,7 @@ export function wears(s: State, place: number, use: number): number {
 }
 /** How a home was on the first morning, or on the day it was finished. */
 function first(s: State, home: number): number {
-  const at = street(s.homes.spot[home]).at + roll(2600, s.seed, NEW, home) + roll(2600, s.seed, NEW, home, 1) - 2600; return Math.max(700, Math.min(8800, at));
+  const at = street(s.homes.spot[home]).at + roll(2600, s.seed, NEW, s.door(home)) + roll(2600, s.seed, NEW, s.door(home), 1) - 2600; return Math.max(700, Math.min(8800, at));
 }
 /** Plays the list from the beginning up to minute `t`. */
 export function wall(s: State, place: number, t = s.now, w: Wall = HERE_NOW): Wall {
@@ -65,7 +66,7 @@ export function wall(s: State, place: number, t = s.now, w: Wall = HERE_NOW): Wa
   if (home > 0) {
     // Whether anybody was in it to begin with is what the first line about people says, or else how it is now.
     let use: number = B.house[home] ? USE.used : USE.empty; for (let i = 0; i < k; i++) { const a = L.get(CHAIN[i], 2), v = L.get(CHAIN[i], 3); if (a === LINE.in) use = USE.empty; else if (a === LINE.out) use = USE.used; else if (a === LINE.use) use = v === USE.building ? USE.never : USE.empty; }
-    const l = street(B.spot[home]).colors; w.use = use; w.owner = B.owner[home]; w.cond = first(s, home); w.color = l[roll(l.length, s.seed, NEW, home, 2)]; w.paintAt = START - (roll(9, s.seed, NEW, home, 3) + roll(8, s.seed, NEW, home, 4)) * YEAR - roll(YEAR, s.seed, NEW, home, 5);
+    const l = street(B.spot[home]).colors, own = s.door(home); w.use = use; w.owner = B.owner[home]; w.cond = first(s, home); w.color = l[roll(l.length, s.seed, NEW, own, 2)]; w.paintAt = START - (roll(9, s.seed, NEW, own, 3) + roll(8, s.seed, NEW, own, 4)) * YEAR - roll(YEAR, s.seed, NEW, own, 5);
   } else { const l = LOTS[place]; w.use = l.use; w.owner = -1; w.cond = l.at; w.color = l.color; w.paintAt = START - l.dry * YEAR; w.who = l.firm >= 0 && KEPT[l.firm] === place && place !== LOT.works ? s.chief[l.firm] : 0; }
   w.careAt = START - Math.min(40, Math.floor((9000 - w.cond) / Math.max(1, wears(s, place, USE.used)))) * YEAR;
   let at = START; const wear = (to: number): void => { if (to <= at) return; w.cond = Math.max(0, w.cond - Math.floor(wears(s, place, w.use) * (to - at) / YEAR)); at = to; };
@@ -78,6 +79,10 @@ export function wall(s: State, place: number, t = s.now, w: Wall = HERE_NOW): Wa
     else if (what === LINE.gone) for (let a = w.adds - 1; a >= 0; a--) if (w.add[a * 2] === v) { for (let b = a; b < w.adds - 1; b++) { w.add[b * 2] = w.add[b * 2 + 2]; w.add[b * 2 + 1] = w.add[b * 2 + 3]; } w.adds--; break; }
   }
   wear(t); return w;
+}
+/** Only what a lot was being used for at one minute: the last line that says so. */
+export function useAt(s: State, lot: number, t: number): number {
+  const L = s.walls; for (let i = s.places[lot]; i; i = L.get(i, 0)) { const a = L.get(i, 2); if (a !== LINE.use && a !== LINE.in && a !== LINE.out || L.get(i, 5) > t) continue; return a === LINE.use ? L.get(i, 3) : a === LINE.in ? USE.used : USE.empty; } return LOTS[lot].use;
 }
 /** Something added is what it is, and then a number: which kind of tree, or whose name. */
 export const added = (feature: number, n = 0): number => feature | n << 5;
@@ -93,10 +98,12 @@ export function owns(s: State, home: number, p: number, e: number): void { const
 export function keeps(s: State, f: number, was: number, p: number, e: number): void { const l = KEPT[f]; if (l && l !== LOT.works && was !== p) change(s, l, LINE.who, was, p, e); }
 /** Somebody has been and put it right not long ago, and it shows. */
 export function sound(s: State, home: number): number { if (s.homes.fit[home] < 8) return 0; const e = wall(s, HOMES + home).condBy; return s.kindOf(e) === KIND.mended ? s.lately(e, 1100) : 0; }
+/** The last few front doors somebody moved in behind, latest first. When there is nowhere to be had, it is because of them. */
+function lastToGo(s: State): number[] { const R = s.filled, l: number[] = []; for (let i = 2; i < R.length; i += 2) if (s.lately(R[i], 200)) l.push(R[i]); return l.sort((a, b) => b - a).slice(0, 3); }
 /** New houses, on a street that already has some. For the first few months they are string and a hole in the ground. */
 export function putUp(s: State, homes: readonly number[], road: string, m: number): void {
-  const B = s.homes, h0 = homes[0], o = B.owner[h0], e = s.tell(KIND.started, o && s.here(o) ? [o] : [], { spot: B.spot[h0], n: h0, say: `digging, for ${['', 'a house', 'two houses', 'three houses', 'four houses'][homes.length]} on ${road}` }); for (const h of homes) { line(s, HOMES + h, LINE.use, USE.building, e); B.free[h] = e; }
-  s.diary.add(s.office(dayOf(s.now) + 110 + roll(120, s.seed, DUG, m), h0), MONEY, WAKE.walls, HOMES + h0, VISIT.done, homes.length);
+  const B = s.homes, h0 = homes[0], o = B.owner[h0], e = s.tell(KIND.started, o && s.here(o) ? [o] : [], { spot: B.spot[h0], n: h0, say: `digging, for ${['', 'a house', 'two houses', 'three houses', 'four houses'][homes.length]} on ${road}`, why: lastToGo(s) }); for (const h of homes) { line(s, HOMES + h, LINE.use, USE.building, e); B.free[h] = e; }
+  s.diary.add(s.office(dayOf(s.now) + 110 + roll(120, s.seed, DUG, m), s.door(h0)), MONEY, WAKE.walls, HOMES + h0, VISIT.done, homes.length);
 }
 function finished(s: State, h0: number, n: number): void {
   const B = s.homes, o = B.owner[h0], e = s.tell(KIND.built, o && s.here(o) ? [o] : [], { spot: B.spot[h0], n: h0, say: n === 1 ? `${s.words.list[B.name[h0]]}, new` : `${n} new houses on ${s.words.list[B.name[h0]].replace(/^\d+ /, '')}`, why: [B.free[h0]] });
@@ -131,7 +138,7 @@ const mended = (s: State, place: number, cond: number): string => { const l = OU
 const job = (s: State, cond: number, key: number): string => { const l = JOBS[cond < 2400 ? 0 : cond < 4400 ? 1 : 2]; return l[roll(l.length, s.seed, FIX, key, dayOf(s.now))]; };
 /** What a visit from the diary is about. The first few are about a place, the rest about a person. */
 export const VISIT = { mend: 1, paint: 2, board: 3, unboard: 4, porch: 5, county: 6, road: 7, boat: 8, done: 9, stow: 10, shop: 11, bench: 16, ramp: 17, tree: 18 } as const;
-const visit = (s: State, place: number, what: number, days: number, k = 0): void => { const key = place * 32 + what; s.diary.add(s.office(dayOf(s.now) + 1 + roll(days, s.seed, LOOK, key, dayOf(s.now), k), key), MONEY, WAKE.walls, place, what); };
+const visit = (s: State, place: number, what: number, days: number, k = 0): void => { const key = (place > HOMES ? HOMES + s.door(place - HOMES) : place) * 32 + what; s.diary.add(s.office(dayOf(s.now) + 1 + roll(days, s.seed, LOOK, key, dayOf(s.now), k), key), MONEY, WAKE.walls, place, what); };
 
 /** The first of the month. A twelfth of the front doors are looked at, by whoever has to live behind them or pay for them. */
 export function upkeep(s: State, m: number): void {
@@ -147,10 +154,10 @@ function premises(s: State, m: number): void {
   for (let i = 1 + m % 12; i < LOTS.length; i += 12) { const l = LOTS[i], w = wall(s, i); if (l.kind !== 'shop' && l.kind !== 'works' || w.use !== USE.used) continue; const least = l.kind === 'works' ? LETS_GO[s.owned] : 3900; if (w.cond < least || l.color >= 0 && l.kind === 'shop' && s.now - w.paintAt > 11 * YEAR) visit(s, i, VISIT.shop, 40, m); }
 }
 function lookAt(s: State, home: number, y: number, mood: number, tight: boolean): void {
-  const B = s.homes, P = s.people, place = HOMES + home, w = wall(s, place), h = B.house[home], o = B.owner[home], c = w.cond, at = s.now, key = home, idle = B.empty[home] ? at - B.empty[home] : 0; B.fit[home] = 1 + Math.floor(c / 1000);
+  const B = s.homes, P = s.people, place = HOMES + home, w = wall(s, place), h = B.house[home], o = B.owner[home], c = w.cond, at = s.now, key = s.door(home), idle = B.empty[home] ? at - B.empty[home] : 0; B.fit[home] = 1 + Math.floor(c / 1000);
   if (B.kind[home] === BOARDED) { if (tight && chance(40, 100, s.seed, LOOK, key, y)) visit(s, place, VISIT.unboard, 25); return; }
   // Nobody has wanted it at that. It is let for less, until somebody does.
-  if (!h && idle > 150 * DAY && B.rent[home] > 45000) B.rent[home] -= Math.floor(B.rent[home] * 11 / 100);
+  if (!h && idle > 150 * DAY && B.rent[home] > 45000) { B.rent[home] -= Math.floor(B.rent[home] * 11 / 100); B.free[home] = s.tell(KIND.nobody, o && s.here(o) ? [o] : [], { spot: B.spot[home], n: home, say: 'nobody has taken it, so the rent comes down', why: [B.free[home]] }); }
   if (!h) { if (idle > 700 * DAY && c < 3300 && !tight && chance(45, 100, s.seed, LOOK, key, y, 1)) visit(s, place, VISIT.board, 25); else if (idle > 90 * DAY && c < 3000 && chance(mood > 0 ? 30 : 12, 100, s.seed, LOOK, key, y, 2)) visit(s, place, VISIT.mend, 25); return; }
   const lives = o > 0 && s.here(o) && P.house[o] === h, who = lives ? o : adults(s, h)[0] ?? 0, proud = who ? s.temperOf(who, PRIDE) : 0, dry = at - w.paintAt; if (!who) return;
   if (lives) { if (c < 3200 + proud * 240 && spare(s, h) > 40000) visit(s, place, VISIT.mend, 25); else if (dry > (16 - (proud >> 1)) * YEAR && spare(s, h) > 90000) visit(s, place, VISIT.paint, 25); else if (c > 3000 && spare(s, h) > 420000 && s.houses.size[h] > 1 && !hasAdded(w, FEATURE.porch) && street(B.spot[home]).earth && chance(9, 100, s.seed, LOOK, key, y, 3)) visit(s, place, VISIT.porch, 25); return; }
@@ -169,12 +176,12 @@ function payer(s: State, home: number, tenant: boolean): number {
 }
 /** One of the hands somebody already pays by the month. */
 function onWages(s: State, f: number, key: number): number { const J = s.posts, l: number[] = []; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && J.who[j] && J.since[j] <= s.now && J.skill[j] === SKILL.build + 1 && s.people.ill[J.who[j]] <= s.now) l.push(J.who[j]); return l.length ? l[roll(l.length, s.seed, FIX, key, dayOf(s.now), 7)] : 0; }
-const hue = (s: State, home: number, who: number, was: number): number => { const l = street(s.homes.spot[home]).colors, i = roll(l.length, s.seed, HUE, s.lot(who), home); return l[i] === was && chance(60, 100, s.seed, HUE, s.lot(who), home, 1) ? l[(i + 1) % l.length] : l[i]; };
+const hue = (s: State, home: number, who: number, was: number): number => { const l = street(s.homes.spot[home]).colors, i = roll(l.length, s.seed, HUE, s.lot(who), s.door(home)); return l[i] === was && chance(60, 100, s.seed, HUE, s.lot(who), s.door(home), 1) ? l[(i + 1) % l.length] : l[i]; };
 
 /** The wake-up. Somebody has come about the roof, the road, the bench or the tree. */
 export function calls(s: State, who: number, what: number, rev: number): void {
   if (what === VISIT.bench) { bench(s, who, rev); return; } if (what === VISIT.done) { finished(s, who - HOMES, rev); return; } if (what === VISIT.ramp) { ramp(s, who); return; } if (what === VISIT.tree) { tree(s, who); return; } if (what === VISIT.county || what === VISIT.road) { county(s, who, what); return; } if (what === VISIT.boat) { hauled(s, who); return; } if (what === VISIT.stow) { stowed(s); return; } if (what === VISIT.shop) { minded(s, who); return; }
-  const home = who - HOMES, B = s.homes, spot = B.spot[home], P = s.people, w = wall(s, who), c = w.cond, h = B.house[home], o = B.owner[home], lives = o > 0 && h > 0 && P.house[o] === h, key = home;
+  const home = who - HOMES, B = s.homes, spot = B.spot[home], P = s.people, w = wall(s, who), c = w.cond, h = B.house[home], o = B.owner[home], lives = o > 0 && h > 0 && P.house[o] === h, key = s.door(home);
   if (what === VISIT.board) { if (h || B.kind[home]) return; const e = s.tell(KIND.shut, o && s.here(o) ? [o] : [], { spot, n: home, say: 'boarded up', why: [B.free[home], w.condBy] }); line(s, who, LINE.use, USE.boarded, e); B.kind[home] = BOARDED; return; }
   if (what === VISIT.unboard && B.kind[home] !== BOARDED || what === VISIT.paint && !h) return;
   const tenant = what === VISIT.paint && !lives, from = payer(s, home, tenant), named = tenant ? adults(s, h).reduce((a, p) => !a || s.temperOf(p, PRIDE) > s.temperOf(a, PRIDE) ? p : a, 0) : o && s.here(o) ? o : 0, by = from > 0 ? fixer(s, from, spot, key) : onWages(s, from ? FIRM.astley : FIRM.county, key);
@@ -182,7 +189,7 @@ export function calls(s: State, who: number, what: number, rev: number): void {
   // As much of it as there is money for. The rest is next year.
   const mending = what !== VISIT.paint, can = from > 0 ? Math.floor(spare(s, from) * (lives ? 7 : 5) / 10) : from < 0 ? s.account[FIRM.astley] : 1e9, to = Math.min(lives || !from ? 8600 : 7400, c + Math.floor(can / 48)), fresh = 46000 + 9000 * B.rooms[home], paint = !mending || w.paintAt < s.now - 9 * YEAR && can > (to - c) * 48 + fresh, bill = (mending ? (to - c) * 48 : 0) + (paint ? fresh : 0);
   if (mending && to < c + 500 || from > 0 && s.houses.cash[from] < bill + 40000 || from < 0 && can < bill) return; pays(s, from, by, bill); const color = paint ? hue(s, home, named || by || home, w.color) : -1, done = mending ? job(s, to - c > 3600 ? 0 : c > 4400 ? c : 3000, key) : '', say = paint ? `${done ? `${done}, and ` : ''}painted ${COLOR_SAYS[COLORS[color]]}` : done;
-  const e = s.tell(KIND.mended, [named, by].filter((p, i, l) => p && l.indexOf(p) === i), { spot, n: home, say, why: [w.condBy, w.useBy, w.ownerBy, named ? s.lives(named) : 0] });
+  const e = s.tell(KIND.mended, [named, by].filter((p, i, l) => p && l.indexOf(p) === i), { spot, n: home, say, why: [w.condBy, w.useBy, w.ownerBy, named ? s.lives(named) : 0, ...(what === VISIT.unboard ? lastToGo(s) : [])] });
   if (mending) line(s, who, LINE.mend, to, e); if (paint) line(s, who, LINE.paint, color, e); B.fit[home] = 1 + Math.floor((mending ? to : c) / 1000); if (B.kind[home] === BOARDED) { B.kind[home] = 0; line(s, who, LINE.use, USE.empty, e); }
   // Tenants notice who came, and that somebody sent them.
   if (h && !tenant && !lives) for (const p of adults(s, h)) { if (named) feel(s, p, named, 3, 3); }
@@ -269,10 +276,11 @@ export function dear(s: State, p: number, e: number): void {
   if (n > 6 && chance(n * 9 - 20, 100, s.seed, DEAR, s.lot(p))) s.diary.add(s.office(dayOf(s.now) + 45 + roll(90, s.seed, DEAR, s.lot(p), 1), s.lot(p)), MONEY, WAKE.walls, p, VISIT.bench, e);
 }
 function bench(s: State, p: number, died: number): void {
-  const P = s.people; let from = 0, top = 0, n = 0; for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const q = P.tTo[i]; if (!s.here(q) || s.age(q) < 18 || !P.house[q]) continue; const k = slot(s, q, p), v = k < 0 ? 0 : P.tWarm[k] + s.temperOf(q, WARMTH) * 2; if (v > 62) n++; if (v > top && s.houses.cash[P.house[q]] > 150000) { top = v; from = q; } } if (!from) return;
+  // It takes a good many people who miss them. How the newest of those came to know them, and the last thing that passed between them, is part of why there is one.
+  const P = s.people, met: number[][] = []; let from = 0, top = 0, n = 0; for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) { const q = P.tTo[i]; if (!s.here(q) || s.age(q) < 18 || !P.house[q]) continue; const k = slot(s, q, p), v = k < 0 ? 0 : P.tWarm[k] + s.temperOf(q, WARMTH) * 2; if (v > 62) n++; if (k >= 0 && P.tWarm[k] > 62 && P.tKind[k] !== TIE.rival) met.push(between(s, q, p)); if (v > top && s.houses.cash[P.house[q]] > 150000) { top = v; from = q; } } if (!from) return;
   // Where they would have sat, if it is not somewhere that already has two.
   const lived = P.row[p] ? s.homes.spot[s.days.get(P.row[p], 2)] || homeSpot(s, P.house[from]) : homeSpot(s, P.house[from]), l = p === castId('nell') ? LOT.square : STATION_SIDE[lived] ? LOT.station : [AT.riseFoot, AT.riseMid, AT.riseTop, AT.gusPorch, AT.dellPorch, AT.pump].includes(lived as never) ? LOT.green : LOT.square, w = wall(s, l); let benches = 0; for (let a = 0; a < w.adds; a++) if ((w.add[a * 2] & 31) === FEATURE.bench) benches++; if (benches > 3) return;
-  const by = fixer(s, P.house[from], LOTS[l].spot, s.lot(p)); pays(s, P.house[from], by, 62000); const e = s.tell(KIND.built, [from, p, ...(by && by !== from ? [by] : [])], { spot: LOTS[l].spot, n: -l, say: `a bench with a name on it, ${l === LOT.green ? 'at the top of the Rise' : l === LOT.station ? 'at the station' : 'on the square'}`, why: [died, begun(s, from, p)] }); line(s, l, LINE.add, added(FEATURE.bench, p), e); remember(s, from, e, 52, p); if (n > 4) news(s, e, p, 'has a bench now', 4, [from]);
+  const by = fixer(s, P.house[from], LOTS[l].spot, s.lot(p)); pays(s, P.house[from], by, 62000); const e = s.tell(KIND.built, [from, ...(by && by !== from ? [by] : [])], { spot: LOTS[l].spot, n: -l, say: `a bench with ${FIRST[P.first[p]]} ${LAST[P.last[p]]}’s name on it, ${l === LOT.green ? 'at the top of the Rise' : l === LOT.station ? 'at the station' : 'on the square'}`, why: [died, begun(s, from, p), ...new Set(met.sort((a, b) => b[0] - a[0] || b[1] - a[1]).flat().filter(x => x > 0 && x !== died))].slice(0, 7).concat(s.lives(from)) }); line(s, l, LINE.add, added(FEATURE.bench, p), e); remember(s, from, e, 52, p); if (n > 4) news(s, e, p, 'has a bench now', 4, [from]);
 }
 /** They cannot manage the step any more. */
 export function step(s: State, p: number): void { if (s.people.limit[p] < 3 && !(s.age(p) > 62 && chance(45, 100, s.seed, FIX, s.lot(p), 3))) return; s.diary.add(s.office(dayOf(s.now) + 9 + roll(50, s.seed, FIX, s.lot(p), dayOf(s.now)), s.lot(p)), MONEY, WAKE.walls, p, VISIT.ramp); }

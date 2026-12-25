@@ -13,6 +13,7 @@ import { rig, settleTown } from '../content/rig.ts';
 import { carrying } from '../content/habits.ts';
 import { Desk, type Laid } from '../content/bench.ts';
 import { aboutOf, keptIn, type About, type Kept } from './pause/facts.ts';
+import { recorded, type Walls } from './walls.ts';
 import { Later, Vault, type KeepAsk, type Keeps } from './pause/vault.ts';
 
 settleTown(seed => Town.create(seed), p => Town.unpack(p));
@@ -20,7 +21,7 @@ settleTown(seed => Town.create(seed), p => Town.unpack(p));
 /** Enough to draw somebody and to say their name. */
 export interface Known { first: string; last: string; age: number; pron: Pronoun }
 export interface History { id: string; name: string; from?: { id: string; at: number }; length: number; here: boolean }
-export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true }
+export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true; /** What the town's own record says its buildings look like, at each minute something here is set in. */ walls?: Record<number, Walls> }
 export type Request =
   | { k: 'start'; seed: number; scene?: string; /** For looking at one moment: what they already have in their pockets. */ carry?: string[] }
   | { k: 'open'; doc: GameDoc; shelves?: Record<string, PackedStop> }
@@ -62,7 +63,7 @@ export class Host {
   private game: TheGame | null = null; private queue: Promise<unknown> = Promise.resolve();
   private stopped = new Set<number>(); private pause: () => Promise<void>;
   /** A copy for asking who is about, so that looking never builds the story's own town. */
-  private peek: { t: number; world: World; key: string } | null = null;
+  private peek: { world: World; key: string; walls: Map<number, Walls> } | null = null;
   constructor(pause: () => Promise<void> = () => new Promise(r => { setTimeout(r, 0); })) { this.pause = pause; }
 
   /** One at a time, in the order they were asked. An answer that is on its way to a disk does not hold up the next one. */
@@ -115,12 +116,14 @@ export class Host {
   }
   private frame(at?: View): Frame {
     const g = this.g, view = at ?? g.view, people: Record<Pid, Known> = {}; for (const pid of mentioned(view)) people[pid] = this.known(g.world, pid, at?.t);
-    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}), ...(!at && Desk.ready(g.world) ? { asks: true } : {}) };
+    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}), ...(!at && Desk.ready(g.world) ? { asks: true } : {}), ...(at ? {} : { walls: this.walls(view) }) };
   }
+  /** Here and now, to look around in. */
+  private copy() { const g = this.g, key = `${g.here}:${g.log.length}`; if (this.peek?.key !== key) this.peek = { world: g.world.clone(), key, walls: new Map() }; return this.peek; }
+  private walls(v: View): Record<number, Walls> { const c = this.copy(); return recorded(v, c.world.town, c.walls); }
   private histories(): History[] { return this.g.list().map(b => ({ ...b, here: b.id === this.g.here })); }
   private crowd(spots: SpotId[], t: number, most: number): Crowd {
-    const g = this.g, key = `${g.here}:${g.log.length}`; if (!this.peek || this.peek.key !== key) this.peek = { t, world: g.world.clone(), key };
-    const w = this.peek.world, people: Record<Pid, Known> = {}, at: Record<string, Whereabouts[]> = {};
+    const w = this.copy().world, people: Record<Pid, Known> = {}, at: Record<string, Whereabouts[]> = {};
     for (const s of spots) { at[s] = w.town.present(s, t, most); for (const x of at[s]) people[x.pid] = this.known(w, x.pid); } return { people, at };
   }
 }

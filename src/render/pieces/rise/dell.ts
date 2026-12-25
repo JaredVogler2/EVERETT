@@ -1,6 +1,8 @@
 // Dell's and his mother's. The steps are the good room. The drums are in the
 // other one, by the window, where the river can be blamed for the time.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { planted } from '../added.ts';
+import { keptAt, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bar, bench, card, chimney, dip, door, framed, gabled, HALF, type Hole, lapped, lay, lit, note, panel, pendant, pipe, plate, rod, stroke, TAU, tint, trim } from './bits.ts';
 import { cardSign, tableLamp, window_ } from './facade.ts';
@@ -82,7 +84,7 @@ function room(k: Kit, year: number) {
 }
 /** opt.year 0, 4, 9 or 15. opt.drum 'none' or 'spinner'. */
 export function dellHouse(opt?: Opt): Mesh {
-  const year = era(opt, [0, 4, 9, 15]), drums = word(opt, 'drum', 'none', ['none', 'spinner'] as const), k = bench(4450); shell(k, year); flight(k, year); pierce(k, B, Y, T, GAPS, { jamb: CREAM, inner: CREAM, frame: CREAM, sash: g => g === RIVER ? { nx: 3, ny: 2 } : {} }); room(k, year); kit(k, year, drums === 'spinner');
+  const year = era(opt, [0, 4, 9, 15]), drums = word(opt, 'drum', 'none', ['none', 'spinner'] as const), k = bench(4450), told = keptAt(opt, 'dell'); living(k, told && { ...told, u: undefined }, 0x4d7577, k => shell(k, year)); const tree = told?.a?.find(a => a[0] === 'tree'); if (tree) planted(k, 307.6, GY, 1.0, tree[2] ?? '', tree[1], 307); flight(k, year); pierce(k, B, Y, T, GAPS, { jamb: CREAM, inner: CREAM, frame: CREAM, sash: g => g === RIVER ? { nx: 3, ny: 2 } : {} }); room(k, year); kit(k, year, drums === 'spinner');
   // The sill by the drums, and the pair that is not for lending.
   k.at(F.x0 + 0.05, Y + 0.722, 7.05, 0, k => { k.paint(tint(P.pale, 0xd2b684)); for (const [z, r] of [[0, 0.06], [0.03, -0.05]] as const) { k.push().move(0, 0.008, z).turn(HALF + r); k.tube([[-0.2, 0, 0], [0.12, 0, 0], [0.19, 0, 0]], t => 0.0075 - t * 0.003, 5); k.ball(0.009, 0.006, 0.006, 0.198, 0, 0, 5, 3); k.pop(); } });
   // Kerbs where the path and the lawn cannot agree.

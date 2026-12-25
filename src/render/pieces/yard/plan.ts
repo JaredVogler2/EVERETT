@@ -66,14 +66,18 @@ export const ROOFLIGHTS: { x0: number; x1: number; z0: number; z1: number }[] = 
   { x0: -295.2, x1: -292.8, z0: -3.6, z1: 2.4 }, { x0: -279.2, x1: -276.8, z0: -3.6, z1: 2.4 },
 ];
 
-export type Sign = 'works' | 'cooperative' | 'closed' | 'astley' | 'none';
+export type Sign = 'works' | 'cooperative' | 'closed' | 'astley' | 'outside' | 'none';
 export type FourUse = 'idle' | 'busy' | 'empty' | 'club' | 'band' | 'shut' | 'flats';
-export const SIGNS: readonly Sign[] = ['works', 'cooperative', 'closed', 'astley', 'none'];
+export const SIGNS: readonly Sign[] = ['works', 'cooperative', 'closed', 'astley', 'outside', 'none'];
 export const FOURS: readonly FourUse[] = ['idle', 'busy', 'empty', 'club', 'band', 'shut', 'flats'];
 type Opt = Record<string, string | number | boolean> | undefined;
 export const num = (o: Opt, key: string, d: number, lo = -Infinity, hi = Infinity): number => { const v = Number(o?.[key] ?? d); return Math.max(lo, Math.min(hi, Number.isFinite(v) ? v : d)); };
 export const word = <T extends string>(o: Opt, key: string, d: T, all: readonly T[]): T => { const v = o?.[key] as T; return all.includes(v) ? v : d; };
 export const flag = (o: Opt, key: string, d: boolean): boolean => { const v = o?.[key]; return v === undefined ? d : v === true || v === 1 || v === 'true'; };
+/** Nobody goes in to work there. Whose name is up is another matter. A script that has somebody at a bench in it opens it again. */
+export const shutUp = (o: Opt): boolean => flag(o, 'shut', o?.sign === 'closed') && !(num(o, 'bays', 0, 0, 4) > 0 || (o?.four !== undefined && o.four !== 'shut' && o.four !== 'empty'));
+/** The county has been round with boards for the low windows and a chain for the gate. */
+export const chained = (o: Opt): boolean => shutUp(o) && flag(o, 'boards', o?.sign === 'closed');
 /** How long after the first evening it is. Nobody minds until it matters. */
 export const yearOf = (o: Opt, d = 4): number => num(o, 'year', d, 0, 99);
 /** Bay Four does what it is told, or else what the number of working bays implies. */

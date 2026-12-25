@@ -14,6 +14,7 @@ import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
 import { deck, Ground, type Deck } from './ground.ts';
 import { aged, ALIAS, BAND, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, SWITCHED, TOPS, type Area, type Entry, type Now } from './layout.ts';
+import { kept, onRecord, type Walls } from './walls.ts';
 import { Moving } from './moving.ts';
 import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank } from './ride.ts';
 import type { Shop } from './shopfront.ts';
@@ -75,7 +76,13 @@ export class TownSet {
 
   // ---- building
   private body(area: Area): Body { return this.bodies[ABOARD[area] ?? 'land']; }
-  private options(e: Entry): Options { return this.wish.get(idOf(e)) ?? e.opt ?? {}; }
+  /** As it was drawn, then as the town's record has it, then as this scene says. */
+  private options(e: Entry): Options { const id = idOf(e), said = this.wish.get(id); return { ...e.opt, ...this.record.get(id), ...said }; }
+  private record = new Map<string, Options>();
+  /** What the town's record says about its buildings, by the minute something is set in. */
+  known: Readonly<Record<number, Walls>> = {};
+  /** The scene that is coming is set at this minute. If nobody has looked it up, everything stays the way it was last seen. */
+  asOf(t: number): void { const w = this.known[t]; if (w || !onRecord(t)) for (const [id, o] of kept(w ?? null)) this.record.set(id, o); }
   private raise(e: Entry): Promise<void> {
     const id = idOf(e), opt = this.options(e), at = this.seat.get(id) ?? e.at, key = JSON.stringify([opt, at ?? 0]); if (this.standing.get(id) === key) return Promise.resolve(); const c = this.coming.get(id); if (c?.key === key) return c.job;
     const job = (async () => {
@@ -107,7 +114,14 @@ export class TownSet {
     await Promise.all(jobs); this.refresh();
   }
   /** Both banks and the woods behind them, for looking at from the other one. */
-  async outline(): Promise<void> { await Promise.all([this.need('river'), ...(['yard', 'landing', 'rise'] as const).map(a => this.once(FAR[a]!, async () => { const c = await this.shop.cut(FAR[a]!, a === 'landing' ? { lanterns: this.lanterns } : undefined); if (!c) return; const m = standing(c, this.paint); m.name = FAR[a]!; m.matrixAutoUpdate = false; this.stage.scene.add(m); this.far.set(a, m); }))]); }
+  async outline(): Promise<void> { await Promise.all([this.need('river'), ...(['yard', 'landing', 'rise'] as const).map(a => this.distant(a))]); }
+  private distant(a: 'yard' | 'landing' | 'rise'): Promise<void> {
+    const id = FAR[a]!, opt: Options = { ...this.record.get(id), ...(a === 'landing' ? { lanterns: this.lanterns } : {}) }, key = JSON.stringify(opt); if (this.standing.get(id) === key) return Promise.resolve(); const c = this.coming.get(id); if (c?.key === key) return c.job;
+    const job = (async () => {
+      const cut = await this.shop.cut(id, opt); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const m = standing(cut, this.paint), old = this.far.get(a); m.name = id; m.matrixAutoUpdate = false;
+      if (old) { m.visible = old.visible; old.removeFromParent(); old.geometry.dispose(); for (const c of old.children) (c as Mesh).geometry?.dispose(); } this.stage.scene.add(m); this.far.set(a, m); this.standing.set(id, key);
+    })(); this.coming.set(id, { key, job }); return job;
+  }
   /** The one window in the works that anybody ever answers. Only there once a script has said something about it. */
   private pane: Mesh | null = null;
   watched(): Promise<void> { return this.once('yardLamp', async () => { const c = await this.shop.cut('yardLamp'); if (!c) return; const m = new Mesh(toGeometry(c), this.paint); m.matrixAutoUpdate = false; m.visible = false; this.stage.scene.add(m); this.pane = m; }); }
@@ -122,7 +136,7 @@ export class TownSet {
     if (piece === 'spit') { this.now = { ...this.now, low: !!opt.height }; } if (piece === 'lanternRail') this.lanterns = Number(opt.lit ?? opt.lanterns ?? this.lanterns); if (piece === 'home') this.seat.set('home', homeAt(String(opt.bank ?? 'riseMid'))); if (piece === 'room') this.room = String(opt.kind ?? ''); if (piece === 'hall') this.side = String(opt.side ?? '');
     return this.put(meaning(piece, opt));
   }
-  private put(list: [string, Options][]): boolean { let any = false; for (const [id, o] of list) { const e = LAYOUT.find(e => idOf(e) === id); if (!e) continue; const was = this.options(e), next = { ...was, ...o }; if (JSON.stringify(next) === JSON.stringify(was)) continue; this.wish.set(id, next); any = true; } return any; }
+  private put(list: [string, Options][]): boolean { let any = false; for (const [id, o] of list) { if (!LAYOUT.some(e => idOf(e) === id)) continue; const was = this.wish.get(id), next = { ...was, ...o }; if (JSON.stringify(next) === JSON.stringify(was ?? {})) continue; this.wish.set(id, next); any = true; } return any; }
   private catchUp(): Promise<void> { return Promise.all(LAYOUT.filter(e => this.wanted.has(e.area) && this.standing.has(idOf(e))).map(e => this.raise(e))).then(() => this.refresh()); }
   /** The curtain is down. Set the stage for a place and a year, with everything the script has said so far about how it looks. */
   async scene(place: string, year: number, said: readonly (readonly [string, Options])[], more = false): Promise<void> {

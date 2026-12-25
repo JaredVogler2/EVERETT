@@ -44,7 +44,7 @@ export function due(s: State, k: number): void {
     case PLAN.word: if (s.here(who) && !P.post[who] && !P.coming[who] && P.seek[who] && !s.posts.shut[a] && !s.posts.who[a] && suits(s, who, a, L.b[k]) > 24) take(s, a, who, [s.posts.why[a]]); break;
   }
   if (!over && ++L.tries[k] > 5) { over = true; if (s.here(to)) s.tell(KIND.told, [to], { spot: homeSpot(s, P.house[to]), say: 'they wrote to say there was nowhere to live' }); }
-  if (over) L.done[k] = 1; else s.diary.add(s.saturday(s.now + 40 * DAY, k), HEART, WAKE.plan, k, 0, 0, who || to); s.since = [];
+  if (over) L.done[k] = 1; else s.diary.add(s.saturday(s.now + 40 * DAY, s.lot(who || to)), HEART, WAKE.plan, k, 0, 0, who || to); s.since = [];
 }
 
 // ---- somebody comes
@@ -97,7 +97,7 @@ function talking(s: State, l: readonly number[], e: number, warm: number, say: s
   for (let i = 0; i + 1 < row.length; i++) {
     const p = row[i][1], q = row[i + 1][1]; if (s.age(p) < 5 || s.age(q) < 5) continue; if (slot(s, p, q) < 0) meet(s, p, q, d, e); const a = slot(s, p, q), sour = a >= 0 && P.tKind[a] === TIE.rival; feel(s, p, q, sour ? 0 : 3, sour ? 1 : warm, sour ? 4 : 0); feel(s, q, p, sour ? 0 : 3, sour ? 1 : warm, sour ? 4 : 0); if (sour) continue;
     // Now and then it turns out to be the beginning of something.
-    if (chance(18 + s.temperOf(p, 2) * 2 + s.temperOf(q, 2) * 2 - (Math.abs(P.born[p] - P.born[q]) > 20 * YEAR ? 14 : 0), 100, s.seed, KEEN, s.lot(p), s.lot(q), d)) { const g = P.tKind[slot(s, p, q)] <= TIE.sibling ? 0 : s.tell(KIND.met, [p, q], { spot: s.spotOf(p), say, why: [e] }); for (const [x, y] of [[p, q], [q, p]]) { const k = slot(s, x, y); if (k < 0 || !g || P.tKind[k] <= TIE.sibling) continue; if (!P.tWhy[k] || P.tWarm[k] < 44) P.tWhy[k] = g; P.tWarm[k] = Math.max(P.tWarm[k], 58 + roll(14, s.seed, KEEN, s.lot(x), s.lot(y))); P.tTrust[k] = Math.max(P.tTrust[k], 52); remember(s, x, g, 26, y); } }
+    if (chance(18 + s.temperOf(p, 2) * 2 + s.temperOf(q, 2) * 2 - (Math.abs(P.born[p] - P.born[q]) > 20 * YEAR ? 14 : 0), 100, s.seed, KEEN, s.lot(p), s.lot(q), d)) { const g = P.tKind[slot(s, p, q)] <= TIE.sibling ? 0 : s.tell(KIND.met, [p, q], { spot: s.spotOf(p), say, why: [e] }); for (const [x, y] of [[p, q], [q, p]]) { const k = slot(s, x, y); if (k < 0 || !g || P.tKind[k] <= TIE.sibling) continue; if (!P.tWhy[k] || P.tWhy[k] === e || P.tWarm[k] < 44) P.tWhy[k] = g; P.tLast[k] = g; P.tWarm[k] = Math.max(P.tWarm[k], 58 + roll(14, s.seed, KEEN, s.lot(x), s.lot(y))); P.tTrust[k] = Math.max(P.tTrust[k], 52); remember(s, x, g, 26, y); } }
     mentions(s, p, q, e); mentions(s, q, p, e); }
 }
 /** They need somebody where I am. You could ask. */

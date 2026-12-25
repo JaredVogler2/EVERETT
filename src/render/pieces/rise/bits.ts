@@ -187,7 +187,7 @@ export function nook(k: Kit, o: Hole, opt: { wall: number; lit?: number; d?: num
 /** A panelled door in its frame. Origin of the frame at the foot of the opening. */
 export function door(k: Kit, paint: Paint, o: Hole, opt: { z?: number; ajar?: number; hinge?: 'l' | 'r'; glass?: Paint; knob?: Paint; flap?: boolean; panel?: number; rows?: readonly number[]; kick?: Paint; deep?: number } = {}) {
   const z = opt.z ?? -0.1, w = o.w, h = o.h, right = opt.hinge === 'r', t = opt.deep ?? 0.045, rows = opt.rows ?? [0.12, 0.44, 0.52, 0.92], inset: Paint = { ...paint, c: mix(paint.c, 0x15100c, 0.24) };
-  k.at(right ? o.x + w : o.x, o.y, z, (opt.ajar ?? 0) * (right ? -1 : 1), k => {
+  if (k.home?.dark) opt = { ...opt, ajar: 0 }; k.at(right ? o.x + w : o.x, o.y, z, (opt.ajar ?? 0) * (right ? -1 : 1), k => {
     const s = right ? -1 : 1, X = (u: number): [number, number] => s > 0 ? [u, 0] : [-w + u, 0], q = (a: number, b: number, c: number, d: number, zz: number) => card(k, X(a)[0], b, X(c)[0], d, zz);
     k.paint(paint); bar(k, X(0)[0], X(w)[0], 0.012, h - 0.01, -t, 0, 'ud'); if ((opt.ajar ?? 0) > 1) k.solid(w * 0.6, 0.06, s * w * 0.68, -t / 2, 0, h);
     for (let i = 0; i + 1 < rows.length; i += 2) { const a = rows[i] * h, b = rows[i + 1] * h, top = i + 2 >= rows.length, two = !(top && opt.glass) && w > 0.7; for (const [u, v] of two ? [[0.1, w / 2 - 0.045], [w / 2 + 0.045, w - 0.1]] : [[0.11, w - 0.11]]) { k.paint(top && opt.glass ? opt.glass : inset); q(u, a, v, b, 0.003); if (!(top && opt.glass)) { k.paint(paint); q(u + 0.045, a + 0.05, v - 0.045, b - 0.05, 0.006); } } }
@@ -195,8 +195,10 @@ export function door(k: Kit, paint: Paint, o: Hole, opt: { z?: number; ajar?: nu
     const kx = X(w - 0.075)[0]; k.paint(opt.knob ?? P.brass); k.push().move(kx, h * 0.47, 0.014).pitch(HALF).lathe([[0.014, 0], [0.029, 0.026], [0.002, 0.05]], 7, 0, 0, 0, { caps: false }).pop(); card(k, kx - 0.022, h * 0.47 - 0.09, kx + 0.022, h * 0.47 + 0.06, 0.007);
     if (opt.flap) { bar(k, X(w / 2 - 0.12)[0], X(w / 2 + 0.12)[0], h * 0.47, h * 0.47 + 0.055, 0, 0.012); }
     k.paint(P.iron); const hx = X(0)[0]; for (const y of [0.16, 0.84]) bar(k, hx - 0.012, hx + 0.012, h * y - 0.05, h * y + 0.05, 0, 0.014);
-  });
+  }); if (k.home?.boarded) nailed(k, o);
 }
+/** Planks across a doorway, nailed by somebody in a hurry to be somewhere else. */
+export const nailed = (k: Kit, o: Hole, z = 0.03) => { for (const [i, v] of [0.62, 1.12, 1.62].entries()) k.at(o.x + o.w / 2, o.y + v, z + i * 0.004, 0, k => { k.roll((k.rand() - 0.5) * 0.16).paint(i === 1 ? P.pale : P.pier); bar(k, -o.w / 2 - 0.16, o.w / 2 + 0.16, -0.075, 0.075, 0, 0.022, 'b'); k.paint(P.rust); for (const x of [-o.w / 2 - 0.08, o.w / 2 + 0.08]) for (const y of [-0.035, 0.035]) card(k, x - 0.006, y - 0.006, x + 0.006, y + 0.006, 0.0235); }); };
 
 // ---- roofs
 

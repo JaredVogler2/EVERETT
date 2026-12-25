@@ -10,7 +10,7 @@ import { adults, cot, findHome, homeSpot, jobsOf, joinHouse, moveTo, rentOf } fr
 import { OUTSIDE, PRIDE, TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
 import { news, promise, settle } from './talk.ts';
-import { begun, feel, remember, slot } from './ties.ts';
+import { between, feel, remember, slot } from './ties.ts';
 import { started } from './work.ts';
 import { goAway, offCot, takenIn } from './life.ts';
 import { IN_SHOP, shopPays, spends, tills } from './shops.ts';
@@ -47,12 +47,12 @@ export function month(s: State): void {
   }
   const m = Math.floor(dayOf(s.now) % 365 / 30.5);
   for (let h = 1; h <= H.n; h++) {
-    if (!H.home[h] || !H.size[h]) continue; let out = DOOR + (H.car[h] ? CAR : 0), in0 = 0, kids = 0, grown = 0, working = 0;
+    if (!H.home[h] || !H.size[h]) continue; let out = DOOR + (H.car[h] ? CAR : 0), in0 = 0, all = 0, kids = 0, grown = 0, working = 0;
     for (let p = H.head[h]; p; p = P.next[p]) {
-      const a = s.age(p), j = P.post[p], c = !j && P.own[p] >= IN_SHOP ? 0 : earns(s, p); if (a < 16) kids++; else grown++; if (j && !J.trade[j]) { A[J.firm[j]] -= c; } else A[OUTSIDE] -= c; in0 += c; if (j || P.own[p]) working++; if (a >= 16) out += GROWN; else out += CHILD;
+      const a = s.age(p), j = P.post[p], e = earns(s, p), c = !j && P.own[p] >= IN_SHOP ? 0 : e; all += e + (j && J.trade[j] ? J.wage[j] : 0); if (a < 16) kids++; else grown++; if (j && !J.trade[j]) { A[J.firm[j]] -= c; } else A[OUTSIDE] -= c; in0 += c; if (j || P.own[p]) working++; if (a >= 16) out += GROWN; else out += CHILD;
     }
     if (kids && !working) { in0 += 21000; A[OUTSIDE] -= 21000; } if (m > 9 || m < 2) out += 6000;
-    const rent = rentOf(s, h), hands = steady(s, h) - in0, gap = out + rent - in0 - Math.max(0, hands); if (H.help[h] && gap <= 0) H.help[h] = 0; if (H.help[h] && rent) { const c = Math.min(gap, Math.floor(rent * 7 / 10)); in0 += c; A[OUTSIDE] -= c; }
+    const rent = rentOf(s, h), hands = all - in0, gap = out + rent - in0 - Math.max(0, hands); if (H.help[h] && gap <= 0) H.help[h] = 0; if (H.help[h] && rent) { const c = Math.min(gap, Math.floor(rent * 7 / 10)); in0 += c; A[OUTSIDE] -= c; }
     H.cash[h] += in0; if (H.owed[h]) clear(s, h);
     // The rent is kept back first, then people eat, then they live. Some months that means going without.
     const cushion = out * 5 / 2 + rent * 2, extra = H.cash[h] > cushion ? Math.floor((H.cash[h] - cushion) * 28 / 100) : 0, cash = Math.floor(H.cash[h]), bare = Math.min(cash, Math.floor(out * 6 / 10)), spent = Math.max(bare, Math.min(out + extra, cash - rent));
@@ -72,7 +72,7 @@ export function rentDue(s: State, h: number): void {
   if (!H.missed[h]) H.missed[h] = e; for (const p of who) { remember(s, p, e, -35, 0); if (s.people.want[p] === WANT.rest) s.people.want[p] = WANT.mend; if (o && s.here(o)) feel(s, p, o, -2, -4, 5); } if (o && s.here(o) && who[0]) feel(s, o, who[0], -8, -3, 8);
   if (borrow(s, h, who, H.owed[h], e)) return;
   if (!H.until[h] && H.owed[h] >= rent * 2) {
-    let d = dayOf(s.now) + 27 + roll(4, s.seed, DEADLINE, s.lot(H.head[h]), H.rRent[h]); while (weekday(d) > 4) d++; const t = d * DAY + hm(9) + roll(420, s.seed, DEADLINE, s.lot(H.head[h]), dayOf(s.now), 1);
+    let d = dayOf(s.now) + 27 + roll(4, s.seed, DEADLINE, s.lot(H.head[h]), dayOf(s.now)); while (weekday(d) > 4) d++; const t = d * DAY + hm(9) + roll(420, s.seed, DEADLINE, s.lot(H.head[h]), dayOf(s.now), 1);
     H.until[h] = t; s.diary.add(t, MONEY, WAKE.evict, h, 0, H.rRent[h]); H.missed[h] = s.tell(KIND.rentshort, who, { spot: s.homes.spot[home], n: H.owed[h], say: 'told to pay or go', why: [e] });
   }
 }
@@ -84,7 +84,7 @@ function borrow(s: State, h: number, who: readonly number[], cents: number, why:
     const k = slot(s, q, p); if (k < 0 || P.tTrust[k] < 45) continue; const v = P.tWarm[k] + P.tTrust[k] - P.tStrain[k] + s.temperOf(q, 2) * 4 + (P.tKind[k] <= TIE.sibling ? 30 : 0); if (v > 128 && v > top) { top = v; from = q; to = p; }
   }
   if (!from || !chance(50, 100, s.seed, LEND, s.lot(from), s.lot(to), dayOf(s.now))) return false;
-  const g = P.house[from], e = s.tell(KIND.gave, [from, to], { spot: homeSpot(s, h), n: cents, say: 'toward the rent', why: [why, begun(s, from, to)] }); H.cash[g] -= cents; H.cash[h] += cents; feel(s, to, from, 4, 5); remember(s, to, e, 38, from);
+  const g = P.house[from], e = s.tell(KIND.gave, [from, to], { spot: homeSpot(s, h), n: cents, say: 'toward the rent', why: [why, ...between(s, from, to)] }); H.cash[g] -= cents; H.cash[h] += cents; feel(s, to, from, 4, 5); remember(s, to, e, 38, from);
   H.cash[h] -= H.owed[h]; landlord(s, H.home[h], H.owed[h]); H.owed[h] = 0; H.missed[h] = 0; if (H.until[h]) { H.until[h] = 0; H.rRent[h]++; }
   // Nobody asks for it back from somebody who plainly has nothing coming.
   if (steady(s, h) + Math.floor(rentOf(s, h) * 7 / 10) < needs(s, h) * 95 / 100 + rentOf(s, h)) return true;

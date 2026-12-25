@@ -1,6 +1,8 @@
 // The landing from the other side of the river, which is how most people know it.
 // Same boards, same colours, a bigger brush. Two windows matter more than the rest.
 import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
+import { playgroundFar } from '../added.ts';
+import { coat, keptAt, left, type Kept } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bleed, finish, HALF, SOFT, tint } from './bits.ts';
 import { DAMP, drift, GRASS, lay, PATCH, path, QUAY, SHELL, top, WALL, WEED } from './ground.ts';
@@ -15,9 +17,9 @@ const north = (k: Kit, z: number, x0: number, x1: number, y0: number, y1: number
 /** Same quad from both sides of the sun: an eave you can see under. */
 const roof = (k: Kit, top: Paint, under: Paint, a: V3, b: V3, c: V3, d: V3) => { const lo = (p: V3): V3 => [p[0], p[1] - 0.12, p[2]]; k.paint(top).quad(a, b, c, d); k.paint(under).quad(lo(d), lo(c), lo(b), lo(a)); };
 
-export function landingFar(opt: { wren?: boolean; use?: Use; lanterns?: number; stage?: 'before' | 'during' | 'after' } = {}): Mesh {
-  const k = new Kit(2140), hall = opt.use !== 'dark' && opt.use !== 'empty';
-  land(k); pier(k); rail(k, Math.max(0, Math.min(16, opt.lanterns ?? 9))); furniture(k); bait(k, opt.wren !== false); club(k, hall); southLot(k); if (opt.stage) sails(k);
+export function landingFar(opt: { wren?: boolean; use?: Use; lanterns?: number; stage?: 'before' | 'during' | 'after'; walls?: string } = {}): Mesh {
+  const k = new Kit(2140), play = keptAt(opt, 'playSquare'), hall = opt.use !== 'dark' && opt.use !== 'empty';
+  land(k); pier(k); rail(k, Math.max(0, Math.min(16, opt.lanterns ?? 9))); furniture(k); bait(k, opt.wren !== false && !left(keptAt(opt, 'wren')), keptAt(opt, 'wren')); club(k, hall); southLot(k); if (play?.a?.length && play.u !== 'never' && play.u !== 'gone') playgroundFar(k, 238.6, Y, 20.6, play); if (opt.stage) sails(k);
   const { x, z } = S.oak; oak(k, x, Y, z, p => p[2] > -4.9 || p[0] > 1.6, true); for (const [i, h, a, b] of [[0, 7.6, -2.3, 0.7], [1, 5.2, -1.0, 0.9]] as const) palmFar(k, S.palms[i].x, Y, S.palms[i].z, h, [a, b]);
   // Only ever seen from out on the river or over it, never with a shadow, and once more upside down in the water.
   return bleed(finish(k, undefined, [{ room: [[180, -9, -70], [260, 40, 70]], eyes: [[[-260, -30, -330], [72, 30, 330]]] }]));
@@ -59,9 +61,9 @@ function furniture(k: Kit) {
   k.paint(P.pier).box(0.5, 0.5, 1.9, 217.8, Y, 16.4).box(0.08, 0.5, 1.9, 218, Y + 0.45, 16.4); k.paint(tint(P.timber, 0x6f5a44)).box(2.6, 0.45, 0.4, 231, Y, -9.3).box(0.4, 0.45, 2.6, 229.3, Y, -11);
 }
 
-function bait(k: Kit, wren: boolean) {
-  const LIME = tint(P.white, 0xcfc7b2), BLUE = tint(P.sky, 0x7f9aa2), TRIM = tint(P.cream, 0xd8cbab), T = tin(0x8a7a6c), R = tin(0x7d4a35), { x0, x1, z0, z1, mid } = B;
-  k.paint(LIME); west(k, x0, z0, z1, Y - 0.1, B.belt); south(k, z1, x0, x1, Y - 0.1, B.belt); north(k, z0, x0, x1, Y - 0.1, B.belt); k.paint(BLUE); for (let i = 0; i < 4; i++) { const a = B.belt + i * 0.54; k.paint(i % 2 ? BLUE : tint(P.sky, 0x76929b)); west(k, x0, z0, z1, a, a + 0.54); south(k, z1, x0, x1, a, a + 0.54); north(k, z0, x0, x1, a, a + 0.54); }
+function bait(k: Kit, wren: boolean, told: Kept | null) {
+  const LIME = tint(P.white, 0xcfc7b2), BLUE = tint(P.sky, coat(told, 0x7f9aa2)), TRIM = tint(P.cream, 0xd8cbab), T = tin(0x8a7a6c), R = tin(0x7d4a35), { x0, x1, z0, z1, mid } = B;
+  k.paint(LIME); west(k, x0, z0, z1, Y - 0.1, B.belt); south(k, z1, x0, x1, Y - 0.1, B.belt); north(k, z0, x0, x1, Y - 0.1, B.belt); k.paint(BLUE); for (let i = 0; i < 4; i++) { const a = B.belt + i * 0.54; k.paint(i % 2 ? BLUE : tint(P.sky, coat(told, 0x76929b))); west(k, x0, z0, z1, a, a + 0.54); south(k, z1, x0, x1, a, a + 0.54); north(k, z0, x0, x1, a, a + 0.54); }
   k.paint(BLUE).tri([x0, B.eave, z1], [x1, B.eave, z1], [mid, B.ridge, z1]).tri([x1, B.eave, z0], [x0, B.eave, z0], [mid, B.ridge, z0]); k.paint(TRIM).box(0.3, 0.14, z1 - z0, x0 - 0.12, B.belt - 0.07, (z0 + z1) / 2).box(x1 - x0, 0.14, 0.06, (x0 + x1) / 2, B.belt - 0.07, z1 + 0.02); for (const z of [z0, z1]) k.box(0.4, B.eave - Y, 0.14, x0 - 0.12, Y, z);
   // The bay is hers. The other lit ones are the kitchen.
   const lit = wren ? P.window : P.windowDark; k.paint(TRIM).box(0.46, 1.5, 1.5, B.bay.out + 0.2, B.bay.sill - 0.16, (B.bay.z0 + B.bay.z1) / 2); const by = B.bay.head - 0.5; k.paint(lit); west(k, B.bay.out - 0.35, B.bay.a - 0.1, B.bay.b + 0.1, by, B.bay.head); k.paint(wren ? P.windowDim : P.windowDark); west(k, B.bay.out - 0.35, B.bay.a - 0.1, B.bay.b + 0.1, B.bay.sill, by); k.paint(TRIM); west(k, x0 - 0.25, B.door.z0 - 0.1, B.door.z1 + 0.1, B.floor, B.door.top + 0.1); k.paint(tint(P.teal, 0x35605e)); west(k, x0 - 0.5, B.door.z0, B.door.z1, B.floor, B.door.top); for (const o of B.south) { k.paint(TRIM); south(k, z1 + 0.02, o.x0 - 0.1, o.x1 + 0.1, B.sill - 0.12, B.head + 0.1); k.paint(P.window); south(k, z1 + 0.04, o.x0, o.x1, B.sill, B.head); }
