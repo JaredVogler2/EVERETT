@@ -9,7 +9,7 @@ import type { World } from './world.ts';
 
 /** An anchor or mark in the town, or `p:12` for a person, or `me`. */
 export type Handle = string;
-export type Gesture = 'pull' | 'hold' | 'give' | 'keep' | 'lean' | 'listen' | 'look' | 'talk' | 'walk' | 'turn' | 'write' | 'wind' | 'knock' | 'wait' | 'read' | 'take' | 'put' | 'steer' | 'crank' | 'signal' | 'tune' | 'peg' | 'light' | 'carry' | 'sit' | 'leave' | 'drum' | 'answer';
+export type Gesture = 'pull' | 'hold' | 'give' | 'keep' | 'lean' | 'listen' | 'look' | 'talk' | 'walk' | 'turn' | 'write' | 'wind' | 'knock' | 'wait' | 'read' | 'take' | 'put' | 'steer' | 'crank' | 'signal' | 'tune' | 'peg' | 'light' | 'carry' | 'sit' | 'leave' | 'drum' | 'answer' | 'count';
 export type Stance = 'stand' | 'lean' | 'sit' | 'perch' | 'kneel' | 'crouch' | 'lie' | 'drive' | 'helm';
 export type Weather = 'fair' | 'haze' | 'rain' | 'storm' | 'fog';
 
@@ -35,6 +35,8 @@ export interface Act {
   play?: 'bell' | 'knock' | 'tune' | 'pegs' | 'drum' | 'left' | 'steer' | 'crank' | 'write';
   /** Settings for the thing being played. */
   with?: Record<string, number | string | number[]>;
+  /** Which way of paying attention this comes from. It is only on offer to somebody who carries it. */
+  habit?: string;
   /** Not something this person does: a door the player opens in the game itself. Never enters a history. */
   meta?: 'fork' | 'bench' | 'histories' | 'keepsakes' | 'pause';
 }

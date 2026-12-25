@@ -13,7 +13,7 @@ export const RULES = '1';
 /** A thing that keeps its identity while it goes from hand to hand. */
 export interface Keepsake { id: string; name: string; holder: Pid | SpotId; trail: { t: number; to: Pid | SpotId; from: Pid | SpotId; how: string }[]; note?: string }
 /** A way of paying attention, learned by doing something once. */
-export interface Habit { id: string; learned: { t: number; who: Pid; from: string; branchKey: string }; tried: number; cost: number }
+export interface Habit { id: string; learned: { t: number; who: Pid; from: string; branchKey: string }; tried: number; /** How often there was something there. */ found?: number; cost: number }
 export interface Life { who: Pid; from: number; to?: number; end?: 'died' | 'left' | 'stayed'; scenes: string[]; deeds: string[] }
 /** What the player did with their attention, beat by beat, so that they can be recognised later. */
 export interface Trace { key: string; a: string; t: number; /** tenths of a second they took */ waited: number }

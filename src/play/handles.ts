@@ -3,6 +3,7 @@
 import type { Act } from '../core/scene.ts';
 import { priceOf, priceSaid } from './print.ts';
 import { clamp } from './pulse.ts';
+import { sign } from './signs.ts';
 
 export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number }
 interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; x: number; y: number; vx: number; vy: number; w: number; h: number; mode: 'near' | 'edge'; born: number; order: number }
@@ -19,11 +20,15 @@ export class Handles {
   get count() { return this.pins.length; }
   show(acts: readonly Act[]) {
     this.clear(); acts.forEach((act, i) => {
-      const b = el('button', 'pin edge'), say = el('span', 'pin-say', act.say), price = priceOf(act), lead = el('i', 'pin-lead'); b.type = 'button'; b.dataset.id = act.id; b.append(el('i', 'pin-dot'), say, lead); if (act.walk) b.classList.add('go');
+      const b = el('button', 'pin edge'), say = el('span', 'pin-say', act.say), price = priceOf(act), lead = el('i', 'pin-lead'); b.type = 'button'; b.dataset.id = act.id; const dot = el('i', 'pin-dot'); b.append(dot, say, lead); if (act.walk) b.classList.add('go');
+      // Something you only thought of because of who you used to be. It has its own mark, wherever the label ends up.
+      if (act.habit) { b.classList.add('habit'); dot.append(sign(act.habit)); say.prepend(sign(act.habit)); }
       if (price) b.append(el('span', 'pin-cost', price)); if (act.aside && act.weigh) b.append(el('span', 'pin-aside', act.aside)); if (act.off) { b.setAttribute('aria-disabled', 'true'); b.append(el('span', 'pin-off', act.off)); } if (act.weigh) b.classList.add('weigh'); if (act.meta) b.classList.add('meta');
       b.setAttribute('aria-label', act.say + (price ? `. Takes ${priceSaid(act)}` : '') + (act.aside ? `. ${act.aside}` : '') + (act.off ? `. ${act.off}` : '')); b.setAttribute('aria-keyshortcuts', String(i + 1));
       const pin: Pin = { act, el: b, say, lead, led: false, x: -1, y: -1, vx: 0, vy: 0, w: 0, h: 0, mode: 'edge', born: this.now + i * .07, order: i };
-      b.addEventListener('click', e => { e.stopPropagation(); if (e.detail && this.now < pin.born + .3) return; this.pick(pin); });   // a finger still drumming didn't mean this one b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
+      // A finger that was still drumming when this appeared did not mean this one.
+      b.addEventListener('click', e => { e.stopPropagation(); if (e.detail && this.now < pin.born + .3) return; this.pick(pin); });
+      b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
       this.root.append(b); this.pins.push(pin);
     });
   }
@@ -42,7 +47,7 @@ export class Handles {
       const s = p.act.on ? find(p.act) : null; if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
       const ok = s && s.front && s.x > 26 && s.x < w - 26 && s.y > 30 && s.y < h - 40; const was = p.mode; p.mode = ok ? 'near' : 'edge';
       if (ok) { p.vx = s.x; p.vy = s.y; near.push(p); } else if (s) (s.side < 0 ? left : right).push(p); else none.push(p);
-      if (was !== p.mode) { p.el.classList.toggle('edge', !ok); p.w = 0; if (!ok) { p.led = false; p.el.classList.remove('led'); } } p.el.classList.toggle('toLeft', !ok && !!s && s.side < 0); p.el.classList.toggle('toRight', !ok && !!s && s.side > 0);
+      if (was !== p.mode) { p.el.classList.toggle('edge', !ok); p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; if (!ok) { p.led = false; p.el.classList.remove('led'); } } p.el.classList.toggle('toLeft', !ok && !!s && s.side < 0); p.el.classList.toggle('toRight', !ok && !!s && s.side > 0);
     }
     // What is out of sight waits at the side it is on. Everything else stands by its object and keeps clear of the rest.
     const put: { x: number; y: number; w: number; h: number }[] = [{ x: w - 62, y: 0, w: 62, h: 62 }], keep = (p: Pin, x: number, y: number) => { const W = Math.max(p.w, 44), H = Math.max(p.h, 44); this.move(p, x, y, dt, quick); put.push({ x, y, w: W, h: H }); };

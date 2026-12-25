@@ -7,6 +7,7 @@ import { KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Scene, Script } from '../core/scene.ts';
 import { fits, inherit, lay, orderFrom, RING, shift, SHIFT, unaided, type Inheritance, type Job, type JobTimes } from '../core/shift.ts';
 import { hand, type World } from '../core/world.ts';
+import { inclined, used } from './habits.ts';
 import { minutesOf, numbers, say, who } from './tell.ts';
 
 const ETTA = who('etta'), CASS = who('cass'), ODIE = who('odie'), TAM = who('tam'), MABEL = who('mabel');
@@ -44,12 +45,16 @@ export const wren18: Script = function* (s) {
     { id: 'job', say: 'Ask Jo what isn’t on the board', on: `p:${JO}`, how: 'walk', walk: true, cost: 3 },
     { id: 'hold', say: 'See what’s in the island plane', on: 'bay2.craft', how: 'walk', walk: true, cost: 3 },
     { id: 'phone', say: 'Look at your phone', on: 'me.pocket', how: 'take', cost: 3 },
+    ...inclined(s, 'listen', { id: 'feet', say: 'Listen for somebody running', on: 'floor.door', how: 'listen', cost: 3 }),
+    ...inclined(s, 'ask', { id: 'who', say: 'Ask who else is waiting', on: `p:${HOLLIS}`, how: 'talk', cost: 3 }),
+    ...inclined(s, 'quiet', { id: 'quiet', say: 'Stand by Hollis and don’t say anything', on: `p:${HOLLIS}`, how: 'wait', cost: 3 }),
+    ...inclined(s, 'tally', { id: 'count', say: 'Count who gets left', on: 'floor.board', how: 'count', cost: 3 }),
   ];
   const seen = new Set<string>();
   while (seen.size < 2) {
     const { a } = yield* s.ask('before', [...looks.filter(x => !seen.has(x.id)), { id: 'start', say: 'Get to the board', on: 'floor.pegs', how: 'walk' }], { self: 'rings' });
     if (a === 'start') break;
-    seen.add(a); beforeThree(s, a);
+    seen.add(a); beforeThree(s, a, from);
   }
   s.until(THREE_PM).hear('whistle', 'The three o’clock whistle.', { at: 'floor.clock', gain: .6 }).me({ mark: 'floor.board', look: 'floor.pegs' });
 
@@ -91,7 +96,7 @@ export const wren18: Script = function* (s) {
   else s.say(HOLLIS, 'There’s the Soonest at twenty past. After that it’s ten past six.', { to: WREN }).say(WREN, 'It’s twenty past.').say(HOLLIS, 'So it is.');
   const left = turns.filter(x => x.k in CALLED).map(x => x.k as Job), last = jobs[2].finish;
   const until = (yield* s.ask('until', [
-    { id: 'home', say: 'Hang the coat up and run', on: 'floor.coat', how: 'leave', weigh: true, aside: !left.length ? 'There’s nothing left on the board.' : `${left.map(x => CALLED[x]).join(' and ').replace('and The', 'and the')} ${left.length > 1 ? 'wait' : 'waits'} until tomorrow.` },
+    { id: 'home', say: 'Hang the coat up and run', on: 'floor.coat', how: 'leave', weigh: true, aside: (!left.length ? 'There’s nothing left on the board.' : `${left.map(x => CALLED[x]).join(' and ').replace('and The', 'and the')} ${left.length > 1 ? 'wait' : 'waits'} until tomorrow.`) + (seen.has('count') ? ' There’s eight other people on this floor.' : '') },
     { id: 'stay', say: left.length ? 'Stay till they’re done' : 'Stay and sweep up', on: 'floor.board', how: 'peg', weigh: true, aside: left.length ? `Last one’s off at ${hm(last)}. The birds are at six.` : 'The birds are at six.' },
   ], { self: () => unaided(from, plan).until, knew: [...knew, 'the last boat'], touches: ['fair', 'floor'] })).a as 'home' | 'stay';
   const facts = shift(from, { ...plan, until }); void facts.jobs;
@@ -110,7 +115,7 @@ export const wren18: Script = function* (s) {
   s.fade('under', 3); story.next = 'under';
 };
 
-function beforeThree(s: Scene, a: string) {
+function beforeThree(s: Scene, a: string, from: Inheritance) {
   if (a === 'rings') {
     s.me({ mark: 'floor.time', look: 'floor.rack' }).see('Every job has a sheet of paper that goes round with it. On some of the sheets one line has a pencil ring drawn round it.');
     s.say(WREN, 'What’s the ring?', { to: HOLLIS }).say(HOLLIS, 'Means I’m the only one here who can do that one.').say(WREN, 'What happens when you’re on vacation?').say(HOLLIS, 'I’ve never cared for vacations.');
@@ -120,6 +125,16 @@ function beforeThree(s: Scene, a: string) {
     s.go(JO, 'floor.door', { gait: 'walk' }).does(JO, 'sweep', { loop: true, text: 'Jo thinks about it. Then she gets a broom and does the groove the big doors run in, all forty feet.' });
     s.say(JO, 'Otherwise it goes home in everybody’s shoes.', { to: WREN }).say(WREN, 'Should I put it on the board?').say(JO, 'Put it on the board and somebody’ll time it.');
     s.go(JO, 'bay2.work0', { gait: 'walk', meanwhile: true }).does(JO, 'wrench', { at: 'bay2.craft', loop: true });
+  } else if (a === 'feet') {
+    used(s, 'listen', from.tool, 3);
+    if (from.tool) s.hear('stepRun', 'A long way off, down on the pier, somebody’s running with something heavy. They keep stopping to change hands.', { at: 'floor.door', beats: [0, 32, 64, 96, 210, 242, 274, 306], gain: .22 }).say(WREN, 'There’s somebody coming.', { to: HOLLIS }).say(HOLLIS, 'There’s always somebody coming.');
+    else s.hear('drill', 'A drill. A radio. No feet.', { at: 'bay2.craft', gain: .5 }).say(HOLLIS, 'Have you lost something?', { to: WREN }).say(WREN, 'I thought I heard somebody running.').say(HOLLIS, 'Not in here. There’s a sign.');
+  } else if (a === 'who') {
+    used(s, 'ask', true, 3); s.say(WREN, 'Who else is waiting?', { to: HOLLIS }).say(HOLLIS, 'For the island plane? Forty houses.').say(WREN, 'And the yellow one?').say(HOLLIS, 'One man. He’s enjoying it.').say(WREN, 'And Etta?').rest(1).say(HOLLIS, 'Since January.').looks(ETTA, `p:${WREN}`).say(ETTA, 'February.');
+  } else if (a === 'quiet') {
+    s.me({ mark: 'floor.time', look: `p:${HOLLIS}` }); used(s, 'quiet', true, 3); s.rest(1.6).say(HOLLIS, 'What?', { to: WREN }).rest(2.2).say(HOLLIS, 'I’ve put in to stop at Christmas.').rest(1.8).say(HOLLIS, 'I put in every Christmas. Then I look at who’d do it.');
+  } else if (a === 'count') {
+    s.me({ look: 'floor.board' }); used(s, 'tally', true, 3); s.say(JO, 'What are you doing with your fingers?', { to: WREN }).say(WREN, 'Nothing.').think('Nine of us, and one boat that gets there in time. Jo’s looked at that clock twice.');
   } else if (a === 'hold') {
     s.me({ mark: 'bay2.work2', look: 'bay2.craft' }).see('Mail sacks. A box of insulin, packed in ice. Eleven library books. A wedding cake in two halves, each with its own seat belt.');
   } else {

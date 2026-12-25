@@ -8,6 +8,7 @@ import { dress } from './captions.ts';
 import type { Sound } from '../audio/types.ts';
 import { Grip } from './grip.ts';
 import { toyFor } from './toys.ts';
+import { sign } from './signs.ts';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const VIA: Record<string, string> = { far: 'some way off', radio: 'on the radio', phone: 'on the phone', page: 'written down', wall: 'through the wall', low: 'quietly' };
@@ -33,7 +34,7 @@ export class Reader {
   }
   private offer(acts: readonly Act[]) {
     this.acts.textContent = ''; this.grip.close(); acts.forEach((a, i) => {
-      const b = el('button', 'r-act' + (a.weigh ? ' weigh' : '') + (a.meta ? ' meta' : '')); b.type = 'button'; b.dataset.id = a.id; const price = priceOf(a); b.append(el('span', 'r-n', String(i + 1)), el('span', 'r-say', a.say)); if (price) b.append(el('span', 'r-cost', price)); if (a.aside) b.append(el('span', 'r-aside', a.aside)); if (a.off) { b.append(el('span', 'r-aside', a.off)); b.setAttribute('aria-disabled', 'true'); }
+      const b = el('button', 'r-act' + (a.weigh ? ' weigh' : '') + (a.meta ? ' meta' : '')); b.type = 'button'; b.dataset.id = a.id; const price = priceOf(a); const say = el('span', 'r-say', a.say); if (a.habit) say.prepend(sign(a.habit)); b.append(el('span', 'r-n', String(i + 1)), say); if (price) b.append(el('span', 'r-cost', price)); if (a.aside) b.append(el('span', 'r-aside', a.aside)); if (a.off) { b.append(el('span', 'r-aside', a.off)); b.setAttribute('aria-disabled', 'true'); }
       b.addEventListener('click', () => this.choose(a)); this.acts.append(b);
     });
   }

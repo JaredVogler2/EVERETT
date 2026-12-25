@@ -95,12 +95,13 @@ export class Game {
   here = 'a';
 
   private constructor(rig: Rig, seed: number) { this.rig = rig; this.seed = seed; }
-  static *start(rig: Rig, seed: number, scene = 'nell'): Generator<Work, Game, void> {
-    const g = new Game(rig, seed), w = newWorld(seed, rig.town); w.story.next = scene;
+  /** `prime` is for tests: something to have happened already. */
+  static *start(rig: Rig, seed: number, scene = 'nell', prime?: (w: World) => void): Generator<Work, Game, void> {
+    const g = new Game(rig, seed), w = newWorld(seed, rig.town); w.story.next = scene; prime?.(w);
     g.branches.set('a', { id: 'a', name: '', log: [] }); g.count = 1; g.stops.set('a', [{ at: 0, scene, tag: scene, world: w }]);
     yield* g.wake('a'); return g;
   }
-  static create(rig: Rig, seed: number, scene?: string): Game { return finish(Game.start(rig, seed, scene)); }
+  static create(rig: Rig, seed: number, scene?: string, prime?: (w: World) => void): Game { return finish(Game.start(rig, seed, scene, prime)); }
 
   private *wake(id: string): Generator<Work, Run, void> {
     const live = this.runs.get(id); if (live) return live;

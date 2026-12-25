@@ -5,13 +5,15 @@ import type { Pid } from '../core/cast.ts';
 import { DAY, dayOf, MONTHS, monthOf, WEEKDAYS, weekdayOf } from '../core/clock.ts';
 import { pick, roll } from '../core/dice.ts';
 import { SPOTS } from '../core/places.ts';
-import { spoken } from '../core/rhythm.ts';
+import { spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
+import type { PersonView } from '../core/town/types.ts';
 import type { World } from '../core/world.ts';
-import { cases, did, flag, homeOf, mark, ours, person, type Case, type Slot } from './cases.ts';
+import { cases, did, flag, homeOf, mark, ours, person, roomFor, type Case, type Slot } from './cases.ts';
 import { alive, called, cap, first, how, mine, myQuirk, PIMS, say1, tieTo, together, whoIam } from './folk.ts';
 import { lived } from './gus.ts';
-import { runner } from './runner.ts';
+import { holds, inclined, used } from './habits.ts';
+import { runner, somebody } from './runner.ts';
 import { say } from './tell.ts';
 
 const midnight = (w: World) => dayOf(w.t) * DAY;
@@ -28,7 +30,8 @@ function* arrive(s: Scene, me: Pid, entry: string): Part {
     s.hear('stepRun', undefined, { beats: [0, 30, 60, 90, 120] }).think(whoIam(v, 'Late.')).think(myQuirk(w, me));
     if (gone) {
       if (boat) s.ride('ferry', at_, at_ + 9, 'west'); s.see(boat ? 'The line’s in the water. The gap’s a yard, and then it’s two.' : 'The middle of the bridge is going up, very slowly, with a gull sitting on it.');
-      const { a } = yield* s.ask('gap', [{ id: 'stop', say: 'Stop', on: boat ? 'pier.rail' : 'bridge.west', how: 'wait' }, { id: 'shout', say: 'Shout something', on: boat ? 'ferry.bell' : 'bridge.hut', how: 'talk' }], { self: 'stop' });
+      const { a, p: beat } = yield* s.ask('gap', [{ id: 'stop', say: 'Stop', on: boat ? 'pier.rail' : 'bridge.west', how: 'wait' }, { id: 'shout', say: 'Shout something', on: boat ? 'ferry.bell' : 'bridge.hut', how: 'talk' }, ...inclined(s, 'answer', { id: 'knock', say: 'Knock on the rail', on: boat ? 'pier.rail' : 'bridge.west', how: 'answer', play: 'knock' })], { self: 'stop' });
+      if (a === 'knock') { yield* turned(s, me, boat, pim, strikes(beat, ours(w))); return; }
       if (a === 'shout') s.say(me, say1(w, 'shout', me, 0, ['I’VE GOT A *CAKE*!', 'I’M RIGHT *HERE*!', 'WAIT! No. No, all right. GO ON!'])); if (pim) s.put(PIMS, boat ? 'ferry.nell' : 'bridge.hut', { gaze: `p:${me}` }).rest(1).think('She’s looking back at me with one hand up, flat. It could be *sorry*. It could be *stay there*.');
       s.pass(boat ? 24 : 9); if (boat) s.moor('ferry', 'west'); if (pim) s.say(PIMS, 'You could have knocked.', { to: me, via: 'far' }); s.think(boat ? 'Twenty-four minutes. She’s come back for one person.' : 'Nine minutes. The gull hasn’t moved.');
     } else {
@@ -43,6 +46,18 @@ function* arrive(s: Scene, me: Pid, entry: string): Part {
   s.put(PIMS, 'row.oars', { stance: 'sit', act: 'pull', gaze: `p:${me}` }).say(PIMS, `You’re ${v.first} ${v.last}. ${v.home?.name ?? 'Front Street'}.`, { to: me }).say(me, 'How do you know that?').say(PIMS, 'I count things.');
   const { a } = yield* s.ask('row', [{ id: 'who', say: 'Ask what she’d have done if I hadn’t knocked', on: `p:${PIMS}`, how: 'talk', cost: 9 }, { id: 'oar', say: 'Offer to take an oar', on: 'row.oars', how: 'pull', cost: 9 }], { self: 'who' });
   if (a === 'who') s.say(PIMS, 'Come round and looked.', { to: me }); else s.say(PIMS, 'You’re in the wrong seat.', { to: me }).say(me, 'Where’s the right one?').say(PIMS, 'Facing backwards.');
+}
+
+/** She hears it, and she comes about. Everybody she has got on board comes about with her. */
+function* turned(s: Scene, me: Pid, boat: boolean, pim: boolean, beats: number[]): Part {
+  const w = s.world; s.hear('knock', undefined, { at: boat ? 'pier.rail' : 'bridge.west', beats }); used(s, 'answer', boat && pim, boat && pim ? 11 : 9);
+  if (!boat) { s.rest(1.4).see('It’s halfway up already. The gull shifts its feet, and settles down again.').pass(9).think('Nine minutes. Once it’s started going up it goes up.'); if (pim) s.say(PIMS, 'I heard you. I can’t stop it in the middle.', { to: me, via: 'far' }); return; }
+  if (!pim) { s.rest(2).think('Nobody turns round. It must be the engine.').pass(24).moor('ferry', 'west').think('Twenty-four minutes. She’s come back for one person.'); return; }
+  s.put(PIMS, 'ferry.nell', { gaze: `p:${me}` }).rest(1.2).hear('bell', 'The boat rings it back at me. Then the whole boat starts to turn round.', { at: 'ferry.bell', beats, gain: .6 }).pass(11).moor('ferry', 'west');
+  const them = somebody(w, `aboard ${dayOf(w.t)}`, v => v.age > 16 && !!v.job && SPOTS[v.job.spot].bank === 'yard' && SPOTS[v.home!.spot].bank === 'town' && w.town.whereabouts(v.id, s.t).doing !== 'home', [me]);
+  s.think('Eleven minutes.'); if (!them) return; const v = person(w, them);
+  s.put(them, 'ferry.wing', { act: 'fold', gaze: `p:${me}` }).think(`There’s somebody standing at the rail with a hand over a watch. I know that one. ${v.first} ${v.last}.`).say(them, say1(w, 'turned', them, me, ['No, no. I’ve only got a bus.', 'You’re all right. It was only my dinner.', 'I expect it’s important.']), { to: me });
+  w.town.tell({ k: 'late', who: them, minutes: 22, why: 'the boat went back' }); w.town.tell({ k: 'feel', who: them, about: me, trust: -4, strain: 12 }); mark(w, me, 'turned', them);
 }
 
 // ---------------------------------------------------------------- the kitchen
@@ -94,6 +109,34 @@ function since(w: World, me: Pid, from: number): string[] {
   return out.slice(-3);
 }
 
+// ---------------------------------------------------------------- what somebody like me would do
+/** Not every day. You would never get anywhere. */
+const minded = (w: World, me: Pid, id: string, every: number): boolean => { const last = Number(flag(w, me, 'h.' + id) ?? -99); return holds(w, id) && dayOf(w.t) - last >= every; };
+const minding = (w: World, me: Pid, id: string) => mark(w, me, 'h.' + id, dayOf(w.t));
+const FOR: Record<PersonView['want']['kind'], string[]> = {
+  rest: ['Nothing. Isn’t it lovely?', 'I’m not waiting. I’m just not going home yet.'], work: ['A letter. It’s about a job. It was coming on Tuesday.', 'Somebody to ring me back.'], better: ['I’m seeing whether I’d get off, if I got on.', 'Something else. I’ll know it when it pulls in.'],
+  train: ['They’re going to tell me if I got in. On the course.', 'I’m learning it. I’m saying it over. Don’t mind my lips.'], move: ['Somewhere with a door on the kitchen.', 'I’m going to look at two rooms. I’ve been told one of them’s a room.'], mend: ['I’m working out what to say to somebody.', 'I’ve got to ask for some money. I’m letting two go first.'],
+  care: ['A prescription. It’s not for me.', 'The six-thirty. I’m not allowed to be late, I’m on nights with my own mother.'], company: ['Anybody, really.', 'I always get here early. You get talking.'], leave: ['I’ve got a ticket. I’ve had it since March.', 'I’m seeing what it’s like, standing here with a bag.'],
+};
+/** Somebody I have never met, and would not have. */
+function stranger(w: World, me: Pid, t: number): Pid { const v = person(w, me), know = new Set([me, ...v.household, ...v.ties.map(x => x.to)]); return somebody(w, `waiting ${dayOf(t)}`, x => x.age > 15 && !know.has(x.id) && SPOTS[x.home!.spot].bank === 'town'); }
+function* whoElse(s: Scene, me: Pid): Part<Pid> {
+  const w = s.world, them = stranger(w, me, s.t); minding(w, me, 'ask'); used(s, 'ask', !!them, 50); if (!them) return 0; const v = person(w, them), h = how(v);
+  s.cut('shelter', me, 'shelter.b', { look: `p:${them}` }).put(them, 'shelter.bench', { stance: 'sit', gaze: `p:${me}` }).say(me, say1(w, 'who else', me, them, ['Are you waiting for this one?', 'Which one do you want?', 'Has it been?']), { to: them }).say(them, pick(FOR[v.want.kind], w.seed, 'waiting for', them)).think(`${v.first}. I’ve seen the coat before. I’d never seen ${h.o}.`);
+  s.pass(50); w.town.tell({ k: 'feel', who: them, about: me, trust: 8, warmth: 12 }); w.town.tell({ k: 'feel', who: me, about: them, trust: 6, warmth: 10 }); w.town.tell({ k: 'remember', who: them, with: me, tone: 40, note: `${person(w, me).first} asked what I was waiting for.` }); return them;
+}
+/** The one thing at work that everybody comes and gets me for. */
+function* passOn(s: Scene, me: Pid): Part<Pid> {
+  const w = s.world, v = person(w, me); if (!v.job || !minded(w, me, 'hands', 20)) return 0;
+  const them = v.ties.filter(t => alive(w, t.to) && person(w, t.to).job?.firm === v.job!.firm && person(w, t.to).age < v.age).sort((a, b) => person(w, a.to).age - person(w, b.to).age)[0]?.to; if (!them) return 0; const o = person(w, them), proud = (o.temper[1] ?? 5) > 7;
+  if (v.job.firm === 'works') s.cut('works', me, 'floor.bench0', { look: `p:${them}` }).put(them, 'floor.mate', { gaze: `p:${me}` }); else s.cut('room', me, 'room.me', { look: `p:${them}` }).set('room', { kind: roomFor(v) }).put(them, 'room.them', { gaze: `p:${me}` });
+  s.think('There’s one thing here that everybody comes and gets me for.'); minding(w, me, 'hands');
+  if ((yield* s.ask('mine', [...inclined(s, 'hands', { id: 'show', say: `Show ${o.first} how`, on: `p:${them}`, how: 'give', cost: 40 }), { id: 'do', say: 'Do it myself', on: v.job.firm === 'works' ? 'floor.machineWork' : 'room.thing', how: 'put' }], { self: 'do' })).a !== 'show') return 0;
+  used(s, 'hands', !proud, 40);
+  if (proud) { s.say(them, 'I *know* how to do it.', { to: me }).rest(1).think(`${how(o).S} ${how(o).many ? 'don’t' : 'doesn’t'}. But now I can’t say so.`); w.town.tell({ k: 'feel', who: them, about: me, trust: -2, strain: 8 }); return 0; }
+  s.say(them, 'Again?', { to: me }).say(me, 'Again.').rest(.8).think(`Forty minutes. I could’ve done it in four. ${how(o).S}’ll do it in five.`); w.town.tell({ k: 'feel', who: them, about: me, trust: 12, warmth: 8 }); w.town.tell({ k: 'remember', who: them, with: me, tone: 55, note: `${v.first} showed me how.` }); mark(w, me, 'shown', them); return them;
+}
+
 // ---------------------------------------------------------------- one day of it
 interface Hours { start: number; end: number; /** When the town really has them back at their own door. */ back: number }
 /** When they really are at work or at school today, if they are. */
@@ -131,6 +174,7 @@ export const life: Script = function* (s) {
     let quiet = true; for (const { slot, at } of plan) {
       if (s.t > midnight(w) + at + 150) continue; s.until(Math.max(s.t, midnight(w) + at));
       // At work it comes to you. The rest of the time you go to it.
+      if (slot === 'work') { const t = yield* passOn(s, me); if (t) { touched = t; quiet = false; } }
       if (slot === 'work' || slot === 'pier') { const c = cases(w, me, slot, 1)[0]; if (!c || slot === 'pier' && roll(3, w.seed, 'pier', me, dayOf(w.t))) { if (slot === 'work' && roll(3, w.seed, 'dull', me, dayOf(w.t)) === 0) s.think('Nothing happens at work. It takes eight hours.'); continue; } did(w, me, c); quiet = false; const t = yield* c.play(s); if (t && t !== me && alive(w, t)) touched = t; continue; }
       const list = cases(w, me, slot, slot === 'free' ? 4 : 3); if (!list.length) continue;
       const street = !!h && slot === 'after', v = person(w, me); if (street) s.cut('front', me, 'front.c7', { look: 'lantern.7' }); else if (s.t > midnight(w) + 8 * 60) { s.cut('home', me, 'home.door', { look: 'home.window' }); homeOf(s, me); }
@@ -139,14 +183,16 @@ export const life: Script = function* (s) {
         const p = /^p:(\d+)$/.exec(c.on), who = p ? Number(p[1]) : 0; if (who && !seen.has(c.on) && alive(w, who) && who !== me && (street || v.household.includes(who)) && spots.length) { const at = spots.shift()!; s.put(who, at, { ...(street ? {} : { stance: 'sit' as const }), act: pick(street ? ['fold', 'read', 'sweep', 'watch'] : ['read', 'write', 'eat'], w.seed, 'idle', who, dayOf(w.t)), gaze: null }); seen.add(c.on); return c.on; }
         if (street) return SEEN[c.on.split('.')[0]] ?? 'square.clock'; return c.on.startsWith('home.') && !seen.has(c.on) ? (seen.add(c.on), c.on) : hooks.shift() ?? 'home.door';
       };
-      const { a } = yield* s.ask('today', [...list.map((c): Act => ({ id: c.id, say: c.say, on: on(c), how: 'walk', walk: true, ...(c.aside ? { aside: c.aside } : {}) })), { id: 'nothing', say: h ? 'Go home' : 'Do nothing at all', on: h ? 'rise.foot' : 'home.window', how: h ? 'walk' : 'wait', ...(h ? { walk: true } : { aside: 'It’s allowed.' }) }], { self: list[0].id });
+      const { a } = yield* s.ask('today', [...list.map((c): Act => ({ id: c.id, say: c.say, on: on(c), how: 'walk', walk: true, ...(c.aside ? { aside: c.aside } : {}) })), ...(minded(w, me, 'ask', 6) ? inclined(s, 'ask', { id: 'who', say: 'Ask somebody at the shelter what they’re waiting for', on: street ? 'shelter.sign' : 'home.door', how: 'walk', walk: true, cost: 50 }) : []), { id: 'nothing', say: h ? 'Go home' : 'Do nothing at all', on: h ? 'rise.foot' : 'home.window', how: h ? 'walk' : 'wait', ...(h ? { walk: true } : { aside: 'It’s allowed.' }) }], { self: list[0].id });
       if (a === 'nothing') { if (!h) { s.pass(240).think('A cat goes by. A bit later the same cat goes back.'); quiet = false; } continue; }
+      if (a === 'who') { const t = yield* whoElse(s, me); if (t) { touched = t; quiet = false; } continue; }
       const c = list.find(x => x.id === a)!; did(w, me, c); quiet = false; const t = yield* c.play(s); if (t && t !== me && alive(w, t)) touched = t; if (c.late) break;
     }
     if (h && h.end > 21 * 60) s.until(Math.min(midnight(w) + DAY + 60, Math.max(s.t, midnight(w) + h.end + 12))); else s.until(Math.max(s.t, midnight(w) + 19 * 60 + 40)); home(s, me, true); if (quiet) s.think('That was a day. There’ll be another one along.');
   }
 
   // The evening belongs to nobody in particular.
+  yield* late(s, me, x => { touched = x; });
   const after = touched && touched !== me && alive(w, touched) && person(w, touched).age > 5 ? touched : 0, gap = (3 + roll(16, w.seed, 'gap', me, dayOf(w.t))) * 30 + roll(20, w.seed, 'days', me, dayOf(w.t));
   const { a } = yield* s.ask('bed', [
     { id: 'more', say: 'Go to bed', on: 'home.bed', how: 'sit', aside: 'There’s tomorrow.' },
@@ -160,6 +206,30 @@ export const life: Script = function* (s) {
   if (a === 'them') { l.to = s.t; l.end ??= 'stayed'; arg.life = after; arg.entry = 'other'; } else { arg.life = me; arg.entry = 'day'; if (a === 'later') arg.skip = gap; }
   s.fade('black', 1.6); story.next = 'life';
 };
+/** The last of the evening, for whoever is still paying some sort of attention. One of these, and not every night. */
+function* late(s: Scene, me: Pid, becomes: (x: Pid) => void): Part {
+  const w = s.world, v = person(w, me), in_ = v.household.filter(x => x !== me && alive(w, x)), out = in_.filter(x => person(w, x).age > 11 && !['home', 'sleeping'].includes(w.town.whereabouts(x, s.t).doing)), mate = in_.find(x => !out.includes(x) && person(w, x).age > 17);
+  const acts: Act[] = [
+    ...(minded(w, me, 'listen', 5) ? inclined(s, 'listen', { id: 'feet', say: 'Listen for somebody running', on: 'home.window', how: 'listen', cost: 15 }) : []),
+    ...(minded(w, me, 'tally', 7) && in_.length ? inclined(s, 'tally', { id: 'count', say: 'Count who’s in', on: 'home.table', how: 'count', cost: 5 }) : []),
+    ...(minded(w, me, 'quiet', 7) && mate ? inclined(s, 'quiet', { id: 'wait', say: 'Let the quiet go on a bit longer', on: 'home.table', how: 'wait', cost: 20 }) : []),
+  ]; if (!acts.length) return;
+  const { a } = yield* s.ask('late', [...acts, { id: 'on', say: 'Wash up', on: 'home.stove', how: 'put' }], { self: 'on' }); if (a === 'on') return;
+  if (a === 'feet') {
+    minding(w, me, 'listen'); const out_ = w.town.living().filter(x => x !== me && !in_.includes(x) && person(w, x).age > 15 && w.town.whereabouts(x, s.t).doing === 'commuting' && (person(w, x).home?.spot ?? '').startsWith('front')), x = out_.length ? pick(out_, w.seed, 'feet', me, dayOf(s.t)) : 0; used(s, 'listen', !!x, 15);
+    if (x) { s.hear('stepRun', undefined, { at: 'home.window', beats: [0, 30, 60, 90, 122, 160, 210], gain: .4 }).think(`Somebody running. They stop under the lamp to get their breath, and hold on to it. I think that’s ${person(w, x).first} ${person(w, x).last}, from ${person(w, x).home!.name}.`); becomes(x); }
+    else s.rest(2.4).think('Nothing. The fridge. A long way off, the freight. Everybody who’s coming’s in.');
+  } else if (a === 'count') {
+    minding(w, me, 'tally'); used(s, 'tally', out.length > 0, 5); if (out.length) { s.think(`${cap(say(in_.length + 1 - out.length))}. It ought to be ${say(in_.length + 1)}. I’ll leave the light on for ${first(w, out[0])}.`); w.town.tell({ k: 'feel', who: out[0], about: me, trust: 4, warmth: 10, strain: -8 }); } else s.think(`${cap(say(in_.length + 1))}. I count again, because it’s nice.`);
+  } else {
+    minding(w, me, 'quiet'); const t = tieTo(w, me, mate!), short = v.short > 0, sick = (w.town.plate?.(me)?.ill ?? []).find(x => x !== me), sore = (t?.strain ?? 0) > 40; used(s, 'quiet', short || !!sick || sore, 20); s.rest(2.8);
+    if (short) s.say(mate!, 'I didn’t pay it all. I said I had.', { to: me }).rest(1).say(me, 'How much?').say(mate!, 'You were so pleased.');
+    else if (sick) s.say(mate!, `I keep listening to see if ${first(w, sick)}’s breathing.`, { to: me }).say(me, 'So do I.').say(mate!, 'Why didn’t you *say*?');
+    else if (sore) s.say(mate!, 'I’m still cross with you.', { to: me }).say(me, 'I know.').rest(1).say(mate!, 'I’ve forgotten what about. It’s *very* annoying.');
+    else s.say(mate!, 'What?', { to: me }).say(me, 'Nothing.').say(mate!, 'You’re *looking* at me.');
+    if (short || sick || sore) for (const [x, y] of [[mate!, me], [me, mate!]]) w.town.tell({ k: 'feel', who: x, about: y, trust: 8, warmth: 8, strain: -18 });
+  }
+}
 /** Where the town really has them, this minute. */
 function whereNow(w: World, me: Pid, x: Pid, t: number): string {
   const v = person(w, x), a = w.town.whereabouts(x, t), h = how(v), alone = v.household.filter(y => alive(w, y)).length === 1; if (v.household.includes(me)) return `${h.Is} in the next room.`;

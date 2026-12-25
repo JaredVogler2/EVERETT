@@ -50,7 +50,7 @@ export function meaning(piece: string, o: Options): [string, Options][] {
 /** Homes are where their windows say they are. Which way they look is west, over the roofs, at the river. */
 export const homeAt = (bank: string): V3 => bank.startsWith('front') ? [262, 9, bank === 'frontNorth' ? -60 : 70] : bank === 'marshRow' ? [262, 5, 240] : bank === 'workshopRow' ? [292, 8, 58] : [288, 13, -30];
 /** What each year does to things nobody mentions. */
-export const aged = (year: number, way: string): [string, Options][] => [...WORKS.map((id): [string, Options] => [id, { year }]), ['lanternRail', { year }], ['wrenRoom', { year }], ['gusHouse', { year }], ['dellHouse', { year }], ['lastPost.west', { knockers: year >= 19 ? 1 : 0 }], ['lastPost.east', { knockers: year >= 34 && way === 'call' ? 2 : 0 }], ['callBoats', { only: way === 'none' }]];
+export const aged = (year: number, way: string): [string, Options][] => [...WORKS.map((id): [string, Options] => [id, { year }]), ['lanternRail', { year }], ['wrenRoom', { year }], ['gusHouse', { year }], ['dellHouse', { year }], ['lastPost.west', { knockers: year >= 19 ? 1 : 0 }], ['lastPost.east', { knockers: year >= 34 ? 2 : 0 }], ['callBoats', { only: way === 'none' }]];
 /** Parts of the ferry that move by themselves. */
 export const HELM: V3 = [FERRY.wheel.x1 - .72, y + .98, 0], CORD: V3 = [FERRY.cord[0], y + FERRY.wheel.h - .03, FERRY.cord[2]];
 /** Clock faces that need hands: the anchor, the piece it is on, which way it looks from there, and how big. */
@@ -85,6 +85,7 @@ interface Note { at: V3; face?: number; pose?: Mark['pose']; h?: number }
 export const NOTES: Record<string, Note> = {
   'hall.aisle': { at: [233.5, 2.4, 30.4], face: -1.4 }, 'hall.pianoLeft': { at: [235.55, 2.4, 34.72], face: .05, pose: 'sit', h: .47 }, 'hall.pianoSide': { at: [233.55, 2.4, 34.75], face: 1.05 }, 'hall.pim': { at: [236.35, 2.4, 35.45], face: -1.35 }, 'hall.pinLean': { at: [233.8, 2.4, 35.3], face: .8 }, 'hall.tuner': { at: [235.6, 2.4, 34.95], face: -.55 }, 'hall.out': { at: [226.3, 2.1, 22.3], face: .2 }, 'hall.table': { at: [235.7, 2.4, 28.3], face: -1.5, pose: 'sit', h: .46 }, 'hall.table2': { at: [235.7, 2.4, 29.5], face: -1.6 },
   'rail.1': { at: [216.55, 2.1, -13.1], face: -1.57 }, 'rail.2': { at: [216.6, 2.1, -11.6], face: -1.57 }, 'rail.3': { at: [216.6, 2.1, -10.4], face: -1.57 }, 'rail.4': { at: [216.75, 2.1, -8.4], face: -1.57 }, 'rail.5': { at: [216.6, 2.1, -7.3], face: -1.57 }, 'rail.6': { at: [216.6, 2.1, -5.6], face: -1.57 }, 'rail.7': { at: [216.6, 2.1, -4.7], face: -1.5 },
+  'spit.far': { at: [2.5, .36, 46.4], face: .5 }, 'spit.near': { at: [3.5, .36, 44.9], face: -.6 }, 'spit.kid': { at: [4.5, .44, 34.6], face: 1.9 },
   'landing.crabber': { at: [215.25, 2.1, -18.3], face: -1.57 }, 'landing.tables': { at: [216.7, 2.1, -17.5], face: -2.2 },
   'pier.end': { at: [-189.7, 1.9, .5], face: 1.57 }, 'pier.boat': { at: [-186.35, .5, -.2], face: -1.57 }, 'rise.gate': { at: [287.6, 7.25, -2.0], face: -1.6 }, 'rise.path': { at: [289.6, 7.55, -3.4], face: -1.3 }, 'gus.foot': { at: [282.98, 7.3, -9.5], face: -2.24 },
   'square.sun': { at: [227.1, 2.2, 1.5], face: .4 }, 'square.bench1': { at: [229.34, 2.2, 3.98], face: -Math.PI / 2, pose: 'sit', h: .45 }, 'landing.fishing1': { at: [188.7, 1.9, -.1], face: -1.57 },
@@ -93,7 +94,7 @@ export const NOTES: Record<string, Note> = {
 };
 /** Where to look for something that has no anchor of its own. */
 export const POINTS: Record<string, V3> = {
-  'gus.post': [282.36, 8.54, -10.13],
+  'gus.post': [282.36, 8.54, -10.13], 'spit.lamp0': [1.9, .4, 47.1], 'spit.lamp1': [8.1, .4, 31.9], 'spit.lamp2': [4.1, .4, 32.6],
   'landing.water': [120, 2.2, -2], 'crossing.train': [LAND.track, 3.3, 0], 'ferry.shore': [-233.2, .55, -30.5], 'gate': [LAND.gate, 3.2, 0], 'hall.cards': [238.05, 4.22, 27.7], 'hall.lectern': [238.1, 4.2, 27.7], 'hall.crowd': [229.8, 3.5, 29.6], 'hall.robot': [239.9, 3.1, 31.4], 'hall.switch': [223.05, 3.7, 25.32], 'hall.table': [235.1, 3.14, 28.3],
   'hall.roof': [243, 9.5, 36], 'hall.door': [224.5, 3.4, 25.1], 'hall.piano': [235.3, 3.3, 34.1], 'prep.top': [-292.15, 3.04, 2.2], 'prep.bolts': [-295.4, 3.1, 1.95], 'prep.rubber': [-291.75, 3.03, 2.35],
   'landing.pots': [213.6, .5, -18.4], 'pier.post': [-188.75, 2.95, .35], 'landing.boat': [192.6, .8, -4.2], 'scrap.rim': [-268, 3.15, 11], 'scrap.bin': [-268, 2.6, 11], 'front.door': [254.2, 3.5, -33.6],

@@ -4,7 +4,7 @@ import { KNOCK, spoken } from '../core/rhythm.ts';
 import type { Act, Script } from '../core/scene.ts';
 import type { World } from '../core/world.ts';
 import { runner } from './runner.ts';
-import { full, HABITS, holds, letGo, offered, pickUp } from './habits.ts';
+import { full, HABITS, holds, letGo, offered, pickUp, record } from './habits.ts';
 
 /** A way out of here, into somebody. */
 export interface Thread { id: string; scene: string; /** What it sounds like from below. */ say: string | ((w: World) => string); aside?: string | ((w: World) => string); on: string; open: (w: World) => boolean; arg?: (w: World) => Record<string, unknown> }
@@ -31,8 +31,8 @@ export const under: Script = function* (s) {
     const threads = THREADS.filter(t => t.open(w)), put = (x: string | ((w: World) => string)): string => typeof x === 'string' ? x : x(w), acts: Act[] = threads.map(t => ({ id: t.id, say: put(t.say), on: t.on, how: 'listen', ...(t.aside ? { aside: put(t.aside) } : {}) }));
     if (flag(w, 'w18.done')) acts.push({ id: 'chair', say: story.flags['w18.fair'] ? 'A folding chair' : 'An empty folding chair', on: 'under.chair', how: 'look', meta: 'bench' });
     if (visit === 1 || flag(w, 'w18.done')) acts.push({ id: 'cord', say: 'The bell cord', aside: 'Ten past six, again', on: 'under.cord', how: 'pull', meta: 'fork', with: { at: 'nell/bell' } });
-    for (const { kind, from } of offered(w)) if (!full(w)) acts.push({ id: 'keep.' + kind.id, say: kind.say, aside: from, on: 'under.' + kind.sign, how: 'take' });
-    for (const h of HABITS) if (holds(w, h.id)) acts.push({ id: 'let.' + h.id, say: `Stop: ${h.say.charAt(0).toLowerCase()}${h.say.slice(1)}`, on: 'me.pocket', how: 'put' });
+    for (const { kind, from } of offered(w)) acts.push({ id: 'keep.' + kind.id, say: kind.say, aside: from, on: 'under.' + kind.sign, how: 'take', habit: kind.id, ...(full(w) ? { off: 'You’ve only got two pockets.' } : {}) });
+    for (const h of HABITS) if (holds(w, h.id)) acts.push({ id: 'let.' + h.id, say: `Stop: ${h.say.charAt(0).toLowerCase()}${h.say.slice(1)}`, aside: record(w, h.id), on: 'me.pocket', how: 'put', habit: h.id });
     if (!threads.length) acts.push({ id: 'rest', say: 'Just float', on: 'under.hull', how: 'wait', cost: 1 });
     const { a } = yield* s.ask('drift', acts, { self: acts[0].id });
     if (a.startsWith('keep.')) { pickUp(w, a.slice(5)); s.hear('undertow', undefined, { gain: .5 }); continue; }

@@ -22,4 +22,6 @@ export function settle(w: World): void { const list = (w.story.arg.owed as TownC
 const ONES = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
 /** Numbers the way people say them, up to a hundred. */
 export const say = (n: number): string => n < 20 ? ONES[n] ?? String(n) : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '') : String(n);
+/** The same, however many there are. */
+export const many = (n: number): string => n < 100 ? say(n) : n < 1000 ? `${say(Math.floor(n / 100))} hundred${n % 100 ? ` and ${say(n % 100)}` : ''}` : `${say(Math.floor(n / 1000))} thousand${n % 1000 ? `${n % 1000 < 100 ? ' and' : ','} ${many(n % 1000)}` : ''}`;
 export const minutesOf = (n: number): string => n === 1 ? 'a minute' : `${say(n)} minutes`;

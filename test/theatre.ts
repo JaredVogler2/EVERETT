@@ -38,7 +38,7 @@ export class Theatre {
     const seats = new Map<string, number>(); for (const a of [this.you, ...this.cast.values()]) { const w = this.set.where(a.mark), k = `${w.at.x.toFixed(1)},${w.at.y.toFixed(1)},${w.at.z.toFixed(1)}`; if (seats.has(k) && a.pid !== this.you.pid) this.slip(v.key, 'shared', `${a.mark} by ${seats.get(k)} and ${a.pid}`); seats.set(k, a.pid); }
     for (const a of v.acts) {
       if (!a.on || a.meta || a.on.startsWith('me')) continue; const p = this.point(a.on); if (!p) { this.slip(v.key, 'lost', `${a.id} on ${a.on}`); continue; } const e = this.eyes(this.you), d = p.distanceTo(e);
-      const most = /^(landing\.water|spit\.(west|east))$/.test(a.on) ? 999 : REACH[a.how ?? ''] ?? 999; if (!a.walk && d > most) this.slip(v.key, 'far', `${a.id} (${a.how}) on ${a.on}, ${d.toFixed(1)} m from ${this.you.mark}`); if (d > 90 || a.walk) continue; const x = this.hidden(e, p); if (x) this.slip(v.key, 'hidden', `${a.id} on ${a.on}, ${d.toFixed(1)} m from ${this.you.mark}, by ${x}`);
+      const most = /^(landing\.water|spit\.(west|east))$/.test(a.on) ? 999 : REACH[a.how ?? ''] ?? 999; if (!a.walk && d > most) this.slip(v.key, 'far', `${a.id} (${a.how}) on ${a.on}, ${d.toFixed(1)} m from ${this.you.mark}`); if (d > 90 || a.walk || a.how === 'listen') continue; /* You can hear round a corner. */ const x = this.hidden(e, p); if (x) this.slip(v.key, 'hidden', `${a.id} on ${a.on}, ${d.toFixed(1)} m from ${this.you.mark}, by ${x}`);
     }
   }
   private async go(place: string, v: View) { this.place = place; await this.set.scene(place, yearOf(v.t), Object.entries(v.stage.sets)); await this.set.soon(place); }

@@ -75,7 +75,7 @@ const paidHours: Finder = (w, me) => {
     settled(s, me, c.id, id, a === 'go'); if (a === 'go') { mark(w, me, 'early'); both(s, c.id, me, 8, 8, -6); s.think('Nobody’s expecting me anywhere. I walk the long way, to make it last.'); } else { both(s, c.id, me, 6, 12, 4); owe(s, c.id, me, 'hours', 2, 'two hours, still', 200); s.say(c.id, 'I’m *underlining* it.'); } return c.id;
   } };
 };
-const roomFor = (v: PersonView): string => ({ clinic: 'ward', school: 'class', parcels: 'depot', county: 'office', astley: 'office', grocer: 'shop', bait: 'shop', repair: 'repair', club: 'club', kitchen: 'canteen', hall: 'office', crab: 'dock', scrap: 'depot', buses: 'depot', crossing: 'ticket', works: 'bench' } as Record<string, string>)[v.job?.firm ?? 'county'] ?? 'office';
+export const roomFor = (v: PersonView): string => ({ clinic: 'ward', school: 'class', parcels: 'depot', county: 'office', astley: 'office', grocer: 'shop', bait: 'shop', repair: 'repair', club: 'club', kitchen: 'canteen', hall: 'office', crab: 'dock', scrap: 'depot', buses: 'depot', crossing: 'ticket', works: 'bench' } as Record<string, string>)[v.job?.firm ?? 'county'] ?? 'office';
 
 const ward: Finder = (w, me) => {
   const v = person(w, me); if (v.job?.firm !== 'clinic' || /cook|clean|recep/.test(v.job.role)) return; const e = lately(w, me, ['ill'], 40, o => o.age > 8 && (w.town.plate?.(o.id)?.ill.includes(o.id) ?? o.health < 80)); if (!e) return; const p = person(w, e.who), h = how(p), k = near(w, p.id, (_t, o) => o.id !== me && o.age > 15)[0]?.to;
