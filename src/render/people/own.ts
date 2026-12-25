@@ -9,7 +9,7 @@ import { DetachedBindMode, Group, Matrix4, Quaternion, SkinnedMesh, Sphere, Vect
 import type { Look } from '../../core/cast.ts';
 import { geometryOf, Joints, skinMaterial } from './figure.ts';
 import { gauge, type Gauge, type Sort } from './gauge.ts';
-import { OWN, OWN_BONES, sculptArm, type OwnArm } from './ownarm.ts';
+import { OWN, OWN_BACK, OWN_BONES, sculptArm, type OwnArm } from './ownarm.ts';
 import { DIG, Paw, type Shape } from './paw.ts';
 import { clamp, glide, mix, qaxis, qback, qmix, qmul, qput, qxy, ramp, type Arr } from './rig.ts';
 import type { Grip, OwnHands, Riding, Side } from './types.ts';
@@ -199,7 +199,7 @@ export class Hands implements OwnHands {
   /** Backwards up the arm: elbow, shoulder, and the turn of the forearm shared out along its length. */
   private limb(a: Arm) {
     const { P, Q, made: m, hq, hp } = a, { eye, side, flat } = this, o = a.s ? 1 : -1, sh = m.shoulder; a.paw.pose(a.g, hq, hp); let sx = side.x * sh[0] - flat.x * sh[2], sy = sh[1], sz = side.z * sh[0] - flat.z * sh[2]; const wx = a.p[0] - eye.x, wy = a.p[1] - eye.y, wz = a.p[2] - eye.z, L = (m.upper + m.fore) * 0.992;
-    let dx = wx - sx, dy = wy - sy, dz = wz - sz, d = Math.hypot(dx, dy, dz) || 1e-6; if (d > L) { const k = 1 - L / d; sx += dx * k; sy += dy * k; sz += dz * k; dx -= dx * k; dy -= dy * k; dz -= dz * k; d = L; } dx /= d; dy /= d; dz /= d; const least = Math.abs(m.upper - m.fore) + 0.06; if (d < least) { sx = wx - dx * least; sy = wy - dy * least; sz = wz - dz * least; d = least; }
+    let dx = wx - sx, dy = wy - sy, dz = wz - sz, d = Math.hypot(dx, dy, dz) || 1e-6; const far = d > L, hx = sx, hy = sy, hz = sz; if (far) { const k = 1 - L / d; sx += dx * k; sy += dy * k; sz += dz * k; dx -= dx * k; dy -= dy * k; dz -= dz * k; d = L; } dx /= d; dy /= d; dz /= d; const least = Math.abs(m.upper - m.fore) + 0.06; if (d < least) { sx = wx - dx * least; sy = wy - dy * least; sz = wz - dz * least; d = least; }
     // The elbow hangs down and out, and goes round to where the hand would like it.
     qput(a.q, 0, 0, 0, 1, A, 0); let px = side.x * o * 0.5 - flat.x * 0.3 + A[0] * 1.15, py = -0.8 + A[1] * 1.15, pz = side.z * o * 0.5 - flat.z * 0.3 + A[2] * 1.15; let k = px * dx + py * dy + pz * dz; px -= k * dx; py -= k * dy; pz -= k * dz; k = Math.hypot(px, py, pz); if (k < 1e-4) { px = 0; py = -1; pz = 0; k = 1; } px /= k; py /= k; pz /= k;
     const f = (m.upper * m.upper + d * d - m.fore * m.fore) / (2 * d), g = Math.sqrt(Math.max(0, m.upper * m.upper - f * f)), ex = sx + dx * f + px * g, ey = sy + dy * f + py * g, ez = sz + dz * f + pz * g; let ax = ex - wx, ay = ey - wy, az = ez - wz, l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l; let bx = sx - ex, by = sy - ey, bz = sz - ez; l = Math.hypot(bx, by, bz) || 1; bx /= l; by /= l; bz /= l;
@@ -209,7 +209,8 @@ export class Hands implements OwnHands {
     for (let i = 0; i < 3; i++) { qaxis(A, 24, ax, ay, az, psi * 0.9 * (3 - i) / 3); qmul(Q, (OWN.f0 + i) * 4, A, 24, Q, OWN.f3 * 4); } qmix(Q, OWN.wr * 4, Q, OWN.f3 * 4, a.q, 0, 0.5); for (let i = 0; i < 4; i++) Q[OWN.hand * 4 + i] = a.q[i];
     cross(A, 16, nx, ny, nz, bx, by, bz); unit(A, 16); { const cx = m.s * A[16], cy = m.s * A[17], cz = m.s * A[18]; qxy(Q, OWN.up * 4, cx, cy, cz, by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx); } qmix(Q, OWN.elb * 4, Q, OWN.up * 4, Q, OWN.f0 * 4, 0.5);
     for (const b of [OWN.up, OWN.elb, OWN.f0]) { P[b * 3] = ex; P[b * 3 + 1] = ey; P[b * 3 + 2] = ez; } const J = m.joints, W3 = OWN.hand * 3; for (const b of [OWN.f1, OWN.f2, OWN.f3]) { P[b * 3] = ex; P[b * 3 + 1] = ey; P[b * 3 + 2] = ez; } for (const b of [OWN.wr, OWN.hand]) { P[b * 3] = wx; P[b * 3 + 1] = wy; P[b * 3 + 2] = wz; } void W3;
-    for (let b: number = OWN.t1; b < OWN_BONES; b++) { qmul(Q, b * 4, a.q, 0, hq, b * 4); qput(a.q, 0, hp[b * 3], hp[b * 3 + 1], hp[b * 3 + 2], P, b * 3); P[b * 3] += wx; P[b * 3 + 1] += wy; P[b * 3 + 2] += wz; }
+    for (let b: number = OWN.t1; b < OWN_BACK; b++) { qmul(Q, b * 4, a.q, 0, hq, b * 4); qput(a.q, 0, hp[b * 3], hp[b * 3 + 1], hp[b * 3 + 2], P, b * 3); P[b * 3] += wx; P[b * 3 + 1] += wy; P[b * 3 + 2] += wz; }
+    P[OWN_BACK * 3] = far ? hx : sx; P[OWN_BACK * 3 + 1] = far ? hy : sy; P[OWN_BACK * 3 + 2] = far ? hz : sz; for (let i = 0; i < 4; i++) Q[OWN_BACK * 4 + i] = Q[OWN.up * 4 + i];
     const M = a.joints.boneMatrices!; for (let b = 0; b < OWN_BONES; b++) { const i = b * 3, j = b * 4, n = b * 16, x = Q[j], y = Q[j + 1], z = Q[j + 2], w = Q[j + 3], x2 = x + x, y2 = y + y, z2 = z + z, xx = x * x2, yy = y * y2, zz = z * z2, xy = x * y2, xz = x * z2, yz = y * z2, wx2 = w * x2, wy2 = w * y2, wz2 = w * z2, e0 = 1 - yy - zz, e1 = xy + wz2, e2 = xz - wy2, e4 = xy - wz2, e5 = 1 - xx - zz, e6 = yz + wx2, e8 = xz + wy2, e9 = yz - wx2, e10 = 1 - xx - yy, jx = J[i], jy = J[i + 1], jz = J[i + 2]; M[n] = e0; M[n + 1] = e1; M[n + 2] = e2; M[n + 3] = 0; M[n + 4] = e4; M[n + 5] = e5; M[n + 6] = e6; M[n + 7] = 0; M[n + 8] = e8; M[n + 9] = e9; M[n + 10] = e10; M[n + 11] = 0; M[n + 12] = P[i] - e0 * jx - e4 * jy - e8 * jz; M[n + 13] = P[i + 1] - e1 * jx - e5 * jy - e9 * jz; M[n + 14] = P[i + 2] - e2 * jx - e6 * jy - e10 * jz; M[n + 15] = 1; }
     a.joints.fresh = true; a.mesh.matrixWorld.makeTranslation(eye.x, eye.y, eye.z);
   }

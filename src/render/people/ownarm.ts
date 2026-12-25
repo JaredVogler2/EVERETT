@@ -19,7 +19,8 @@ import { whoIs } from './who.ts';
 export const OWN = { up: 0, elb: 1, f0: 2, f1: 3, f2: 4, f3: 5, wr: 6, hand: 7, t1: 8, t1h: 9, t2: 10, t2h: 11, t3: 12 } as const;
 /** First of a finger's six: half, bone, half, bone, half, bone. */
 export const ownFinger = (f: number) => 13 + f * 6;
-export const OWN_BONES = 37;
+/** The last one is the shoulder itself. It stays on the body however far the hand has been sent, so a sleeve never comes to an end in the air. */
+export const OWN_BACK = 37, OWN_BONES = 38;
 
 export interface OwnArm {
   lump: Lump; /** Rest place of every joint, metres. */ joints: Float32Array; s: 1 | -1; shape: HandShape;
@@ -39,7 +40,7 @@ export function sculptArm(look: Look, age: number, side: 0 | 1, seed = 1): OwnAr
   // ---- joints
   const at = (bone: number, a: number, c: number, n: number) => { J[bone * 3] = s * c; J[bone * 3 + 1] = n; J[bone * 3 + 2] = -a; };
   for (const e of [OWN.up, OWN.elb, OWN.f0, OWN.f1, OWN.f2, OWN.f3]) at(e, -F, 0, 0);
-  at(OWN.t1, ...handJoint(shape, 0, 0)); at(OWN.t1h, ...handJoint(shape, 0, 1)); at(OWN.t2, ...handJoint(shape, 0, 1)); at(OWN.t2h, ...handJoint(shape, 0, 2)); at(OWN.t3, ...handJoint(shape, 0, 2));
+  at(OWN_BACK, -(F + U), 0, 0); at(OWN.t1, ...handJoint(shape, 0, 0)); at(OWN.t1h, ...handJoint(shape, 0, 1)); at(OWN.t2, ...handJoint(shape, 0, 1)); at(OWN.t2h, ...handJoint(shape, 0, 2)); at(OWN.t3, ...handJoint(shape, 0, 2));
   for (let f = 0; f < 4; f++) for (let i = 0; i < 3; i++) { const p = handJoint(shape, f + 1, i); at(ownFinger(f) + i * 2, ...p); at(ownFinger(f) + i * 2 + 1, ...p); }
 
   // ---- what each bit of skin answers to
@@ -84,7 +85,10 @@ export function sculptArm(look: Look, age: number, side: 0 | 1, seed = 1): OwnAr
     for (let i = 0; i + 1 < out.length; i++) k.band(out[i], out[i + 1], true, s > 0); return out;
   };
   /** The last of a sleeve, out of sight behind you. */
-  const close = (ring: number[], c: RGB) => { k.brush(c, M.cloth); const m = k.cap(ring, 0, 0, F + U + 14, s < 0); k.ao[m] = 0.4; k.pull(m, OWN.up, 1); };
+  const close = (ring: number[], c: RGB) => {
+    k.brush(c, M.cloth); const far = ring.map(i => { const j = k.vert(k.p[i * 3], k.p[i * 3 + 1], F + U, 0, (F + U) / 1000); k.ao[j] = 0.7; k.pull(j, OWN_BACK, 1); return j; });
+    k.band(ring, far, true, s > 0); const m = k.cap(far, 0, 0, F + U + 14, s < 0); k.ao[m] = 0.4; k.pull(m, OWN_BACK, 1);
+  };
   const button = (z: number, tau: number, off: number, r: number, c: RGB, mat: number = M.paint) => {
     const w = wideAt(z) + off, d = deepAt(z) + off * 1.04, cx = s * Math.sin(tau) * w, cy = Math.cos(tau) * d; let nx = s * Math.sin(tau) / w, ny = Math.cos(tau) / d; const l = Math.hypot(nx, ny); nx /= l; ny /= l; const tx = -ny, ty = nx, n = 9, ring = (rr: number, up: number, col: RGB, ao: number) => { k.brush(col, mat); return Array.from({ length: n }, (_, i) => { const e = i / n * TAU, a = Math.cos(e) * rr, zz = Math.sin(e) * rr, j = k.vert(cx + tx * a + nx * up, cy + ty * a + ny * up, z + zz, a / 1000, zz / 1000); k.ao[j] = ao; along(j, z, true); return j; }); };
     const rs = [ring(r, -0.6, tint(c, 0.7), 0.6), ring(r, 1.5, c, 1), ring(r * 0.72, 1.9, tint(c, 1.08), 1), ring(r * 0.62, 1.3, tint(c, 0.86), 0.9), ring(r * 0.2, 1.3, tint(c, 0.5), 0.8)]; for (let i = 0; i + 1 < rs.length; i++) k.band(rs[i], rs[i + 1], true, false); const m = k.cap(rs[4], cx + nx * 1.2, cy + ny * 1.2, z, false); along(m, z, true); k.paint(m, tint(c, 0.45));
