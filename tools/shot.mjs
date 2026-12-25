@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Capture the bench (or any local page) in Chromium with software GL.
-//   node tools/shot.mjs out.png "piece=ferry&t=1088&from=20,8,20&to=0,2,0" [--w 1200 --h 750]
+//   node tools/shot.mjs out.png "piece=ferry&t=1088&from=20,8,20&to=0,2,0" [--w 1200 --h 750 --jobs 2]
 // Several shots at once: node tools/shot.mjs --list shots.json   [{ "out": "...", "q": "..." }]
 import {createRequire} from 'node:module';
 import {createServer} from 'vite';
@@ -19,10 +19,10 @@ const run=async s=>{
   const page=await browser.newPage({viewport:{width:s.w??w,height:s.h??h},deviceScaleFactor:s.dpr??dpr});
   page.on('pageerror',e=>gripe('PAGE ERROR',e.message));
   page.on('console',m=>{if(m.type()==='error')gripe('CONSOLE',m.text()); else if(/^light /.test(m.text()))console.log(m.text());});
-  await page.goto(base+'/bench.html?'+s.q);
-  await page.waitForFunction(()=>window.ready,null,{timeout:90000}).catch(()=>{bad++;console.error('TIMEOUT',s.out);});
-  await page.screenshot({path:s.out}); await page.close(); console.log(s.out);
+  page.setDefaultTimeout(240000); await page.goto(base+'/bench.html?'+s.q,{timeout:240000});
+  await page.waitForFunction(()=>window.ready,null,{timeout:240000}).catch(()=>{bad++;console.error('TIMEOUT',s.out);});
+  await page.screenshot({path:s.out,timeout:240000}); await page.close(); console.log(s.out);
 };
 // A few pages at a time. Software GL already uses every core.
-const queue=[...shots]; await Promise.all([0,1].map(async()=>{while(queue.length)await run(queue.shift());}));
+const queue=[...shots]; await Promise.all(Array.from({length:Number(flag('jobs',2))}).map(async()=>{while(queue.length)await run(queue.shift());}));
 await browser.close(); await server.close(); process.exit(bad?1:0);

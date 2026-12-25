@@ -22,6 +22,8 @@ export function patchesOf(m: Mesh, least = .0014): Patches {
   };
   for (let t = 0; t < I.length; t += 3) {
     const a = I[t], b = I[t + 1], d = I[t + 2], m = A[a * 4] & 15; if (m === M.glass || m === M.lamp) continue;
+    // A card of leaves is about half leaves.
+    if (m === M.leaf && A[a * 4] >> 4 >= 4 && t + 5 < I.length) { put(a, b, I[t + 5], 1, [a, b, d, I[t + 5]]); t += 3; continue; }
     // Two triangles written one after the other are nearly always one board.
     if (t + 5 < I.length && I[t + 3] === a && I[t + 4] === d) {
       const f = I[t + 5]; let off = 0; for (let k = 0; k < 3; k++) off = Math.max(off, Math.abs(P[a * 3 + k] + P[d * 3 + k] - P[b * 3 + k] - P[f * 3 + k])); if (off < .012) { put(a, b, f, 0, [a, b, d, f]); t += 3; continue; }

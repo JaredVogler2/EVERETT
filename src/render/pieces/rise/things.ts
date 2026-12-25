@@ -3,7 +3,7 @@
 import type { Kit, Paint, V2, V3 } from '../../kit.ts';
 import { M } from '../../kit.ts';
 import { P } from '../palette.ts';
-import { HALF, TAU, bar, card, dip, lay, lerp, mix, patch, pipe, plate, rod, tint } from './bits.ts';
+import { HALF, TAU, bar, card, dip, lay, lerp, mix, note, patch, pipe, plate, rod, tint } from './bits.ts';
 
 export const WHITE: Paint = { c: 0xd8d3c6, m: M.paint, vary: 0.02 }, ENAMEL: Paint = { c: 0xe4e0d3, m: M.paint, vary: 0.015 }, TIN: Paint = { c: 0x9aa19e, m: M.metal, vary: 0.04 }, LINEN: Paint = { c: 0xd9cfb9, m: M.cloth, vary: 0.04 }, FLOORB: Paint = { c: 0x7a5f45, m: M.wood, vary: 0.12 };
 
@@ -101,3 +101,18 @@ export function radio(k: Kit, w = 0.3, h = 0.19, d = 0.12, paint: Paint = P.oxbl
 /** Hook on a wall. */
 export const hook = (k: Kit, x: number, y: number, z: number, paint: Paint = P.brass, s = 1) => { k.paint(paint); card(k, x - 0.012 * s, y - 0.03 * s, x + 0.012 * s, y + 0.035 * s, z + 0.002); pipe(k, [[x, y + 0.015 * s, z], [x, y + 0.0, z + 0.03 * s], [x, y - 0.03 * s, z + 0.035 * s], [x, y - 0.03 * s, z + 0.055 * s], [x, y + 0.0, z + 0.062 * s]], 0.005 * s, 5); };
 export const ladder = (k: Kit, w: number, h: number, paint: Paint) => { k.paint(paint); for (const x of [-w / 2, w / 2]) k.beam([x, 0, 0], [x, h, 0], 0.03, 0.06); for (let y = 0.28; y < h - 0.1; y += 0.3) k.beam([-w / 2, y, 0], [w / 2, y, 0], 0.03, 0.025); };
+/** A mattress that has been put to work, tied upright round a pole on the local y axis. It faces +z. */
+export function buffer(k: Kit, r: number, what: string) {
+  const W = 1.16, H = 1.74, T = .088, B = 13, tie = [.46, 1.24], xs: number[] = [], ink: boolean[] = [];
+  for (let j = 0; j < B; j++) { const a = -W / 2 + W * j / B, b = a + W / B; xs.push(a, a + W / B * .40, a + W / B * .47, a + W / B * .62, a + W / B * .69); ink.push(false, true, false, true, false); if (j === B - 1) xs.push(b); }
+  const ys = [0, .02, .07, .16, .30, .40, .46, .52, .62, .80, 1.0, 1.10, 1.18, 1.24, 1.30, 1.40, 1.54, 1.66, 1.72, H], round = (t: number) => Math.sqrt(Math.max(0, 1 - Math.abs(t) ** 7));
+  // Pulled in where the rope goes round, slumped at the foot, dented where the carts have been.
+  const at = (x: number, y: number, side: number): V3 => { const u = 2 * x / W, v = 2 * y / H - 1, pinch = tie.reduce((p, q) => p * (1 - .46 * Math.exp(-(((y - q) / .055) ** 2))), 1), quilt = 1 - .10 * (1 - Math.cos(x / W * 4 * Math.PI)) * (1 - Math.cos(y / H * 5 * Math.PI)) * .5, h = T * round(u) * round(v) * pinch * quilt * (1 + .22 * (1 - y / H)), back = -.46 * x * x - .10 * Math.abs(u) ** 3, hit = side * .034 * Math.exp(-(((x - .16) / .22) ** 2) - (((y - .62) / .17) ** 2)); return [x * (1 - .05 * (1 - y / H)), y, r + T * .92 + back + side * h - (side > 0 ? hit : 0)]; };
+  const paint = { c: 0xc4bda8, m: M.cloth, vary: 0 }, rings = xs.map(x => [...ys.map(y => at(x, y, -1)), ...[...ys].reverse().map(y => at(x, y, 1))]);
+  k.paint(paint); let from = 0; for (let j = 1; j < xs.length; j++) if (j === xs.length - 1 || ink[j] !== ink[from]) { k.paint(ink[from] ? { ...paint, c: 0x6c7f94 } : paint).skin(rings.slice(from, j + 1), { dim: (_, i) => i < ys.length ? .55 : .62 + .38 * Math.min(1, ys[2 * ys.length - 1 - i] / .3) }); from = j; }
+  // Twice round and a knot somebody trusts.
+  k.paint(P.rope); for (const [i, y] of tie.entries()) for (const o of [-.016, .014]) { const p: V3[] = []; for (let j = 0; j <= 22; j++) { const x = -W / 2 + W * j / 22, q = at(x * .995, y + o, 1); p.push([q[0], y + o + .004 * Math.sin(j * 1.7 + i), q[2] + .010]); } p.push([W * .34, y + o, -.03], [.0, y + o + .01, -r - .012], [-W * .34, y + o, -.03], p[0]); k.tube(p, .0095, 6, false); }
+  k.push().move(-.06, tie[1], at(-.06, tie[1], 1)[2] + .024); k.ball(.030, .022, .019, 0, 0, 0, 8, 6).tube([[.01, -.01, .006], [.045, -.09, .018], [.038, -.20, .012]], .0085, 6).tube([[-.01, -.01, .006], [-.05, -.07, .016], [-.062, -.15, .010]], .0085, 6).pop();
+  // The sign is pinned on with whatever was in somebody's hair.
+  const f = at(.02, 1.485, 1); k.push().move(.02, 1.50, f[2] + .012).roll(.05).pitch(-.05); note(k, 0, 0, 0, .50, .20, 0, 0); k.paint({ c: 0x33404c, m: M.paper, vary: 0 }).letters(what, .088, 0, -.044, .006, { weight: .015, hand: .1 }); k.paint(P.steel); for (const e of [-.20, .20]) k.box(.012, .036, .004, e, .070, .005); k.pop();
+}

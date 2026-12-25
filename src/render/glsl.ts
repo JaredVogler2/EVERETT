@@ -122,6 +122,11 @@ vec4 around_(vec3 at,vec3 r,float rough){
   vec3 h=l+d*k-uAroundAt.xyz; h=vec3(h.x*uAroundWay.x+h.z*uAroundWay.y,h.y,-h.x*uAroundWay.y+h.z*uAroundWay.x); vec3 c=textureLod(uAround,h,clamp(log2(130.*rough*rough+.8),0.,6.)).rgb, low=textureLod(uAround,h,6.).rgb, here=along_(r); float v=clamp(dot(here,vec3(.3,.6,.1))/max(dot(low,vec3(.3,.6,.1)),1e-4),0.,1.6);
   return vec4(c*mix(1.,v,smoothstep(.12,.46,rough)),1.);
 }
+#ifdef WET
+uniform sampler2D uPool; uniform mat4 uPoolMat; uniform vec4 uPoolAt; float wetHere=0.;
+/** What standing water shows of the town, and how much of it is water. Where nothing is in the way it shows the sky. */
+vec4 pooled(vec3 at,vec3 r,float rough){ vec4 q=uPoolMat*vec4(at+r*(1.5+length(at-cameraPosition)*.9),1.); vec2 uv=q.xy/q.w, e=smoothstep(vec2(0.),vec2(.05),uv)*smoothstep(vec2(0.),vec2(.05),1.-uv); return textureLod(uPool,clamp(uv,.002,.998),clamp(rough*13.-.4,0.,5.))*min(e.x,e.y); }
+#endif
 /** How much of the sky over n is open. */
 float openTo(vec3 n){ return clamp(airL[3].x+2.*dot(airL[3].yzw,n),0.,1.); }
 #if NUM_DIR_LIGHT_SHADOWS > 0
@@ -141,18 +146,19 @@ float inside(vec3 q){ vec3 e=abs(q-.5)*2.; return 1.-smoothstep(.88,.98,max(max(
 #endif
 /** How much of the sun gets here, past everything that stands in its way. Close by in detail, and roughly across the river. */
 float castShade(vec3 at,vec3 n){
-  float lit=1.;
+  // The one at your feet knows best. The others are only asked for what it can't say.
+  float lit=0., left=1.;
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
     if(!receiveShadow) return 1.;
-    #if NUM_DIR_LIGHT_SHADOWS > 2
-    { vec3 q=castAt(2,at,n); float w=inside(q); if(w>0.) lit=mix(lit,castTent(directionalShadowMap[2],q,directionalLightShadows[2].shadowMapSize),w); }
-    #endif
+    { vec3 q=castAt(0,at,n); float w=inside(q); if(w>0.){ lit=castTent(directionalShadowMap[0],q,directionalLightShadows[0].shadowMapSize)*w; left=1.-w; } }
     #if NUM_DIR_LIGHT_SHADOWS > 1
-    { vec3 q=castAt(1,at,n); float w=inside(q); if(w>0.) lit=mix(lit,castTent(directionalShadowMap[1],q,directionalLightShadows[1].shadowMapSize),w); }
+    if(left>.004){ vec3 q=castAt(1,at,n); float w=inside(q)*left; if(w>0.){ lit+=castTent(directionalShadowMap[1],q,directionalLightShadows[1].shadowMapSize)*w; left-=w; } }
     #endif
-    { vec3 q=castAt(0,at,n); float w=inside(q); if(w>0.) lit=mix(lit,castTent(directionalShadowMap[0],q,directionalLightShadows[0].shadowMapSize),w); }
+    #if NUM_DIR_LIGHT_SHADOWS > 2
+    if(left>.004){ vec3 q=castAt(2,at,n); float w=inside(q)*left; if(w>0.){ lit+=castTent(directionalShadowMap[2],q,directionalLightShadows[2].shadowMapSize)*w; left-=w; } }
+    #endif
   #endif
-  return lit;
+  return lit+left;
 }
 // The usual three factors of a rough mirror (GGX), and Karis's short cut for the same thing under a whole sky.
 float ggx(float a2,float nh){ float f=(nh*a2-nh)*nh+1.; return a2/(3.14159265*f*f); }
@@ -181,6 +187,11 @@ vec3 lightIt(Surf s,vec3 at,vec3 V,out vec3 ambient){
   ambient=body*sky;
   float gap=smoothstep(.10,.55,airL[3].x+3.*dot(airL[3].yzw,r)); vec3 round_=along_(r), above=airColor(vec3(r.x,max(r.y,-.25),r.z)); if(gap>.02&&r.y>.0&&s.rough<.6){ vec4 cl=cloudSoft(r); above=mix(above,cl.rgb,cl.a); }
   vec4 real=around_(at,r,s.rough); vec3 seen=mix(mix(round_,above,gap),mix(round_,page(r),.6),smoothstep(.12,.72,s.rough))*open+fill*.06; seen=mix(seen,real.rgb*mix(1.,open,.5),real.a*(1.-smoothstep(.55,.86,s.rough)));
+  #ifdef WET
+  { float w=wetHere*uPoolAt.y*(1.-smoothstep(.11,.24,abs(at.y-uPoolAt.x))); if(w>.01){ // the rougher the water, the longer everything in it is drawn out toward you
+      vec3 lean=vec3(V.x,0.,V.z)*s.rough*.55, top=above; vec4 m=pooled(at,r,s.rough); if(s.rough>.10) m=m*.44+pooled(at,reflect(-V,normalize(s.n+lean)),s.rough)*.28+pooled(at,reflect(-V,normalize(s.n-lean)),s.rough)*.28;
+      if(gap<=.02||s.rough>=.6){ vec4 cl=cloudSoft(r); top=mix(top,cl.rgb,cl.a); } seen=mix(seen,m.rgb+top*(1.-m.a),w); } }
+  #endif
   ambient+=seen*mirrored(f0,s.rough,nv)*mix(1.,clamp(s.occ*1.4,0.,1.),.8);
   ambient*=mix(.25,1.,s.occ);
   return c*mix(.80,1.,s.occ)+ambient;
@@ -193,4 +204,8 @@ uniform highp sampler2DArray uMatA, uMatB; uniform highp sampler2D uKinds;
 vec4 kind(int id,int k){ return texelFetch(uKinds,ivec2(id*${COLS}+k,0),0); }
 /** Which way a pattern runs across a surface: toward more u, and toward more v. */
 void grainOf(vec3 n,vec3 px,vec3 py,vec2 gx,vec2 gy,out vec3 T,out vec3 B){ vec3 a=cross(py,n),b=cross(n,px); T=a*gx.x+b*gy.x; B=a*gx.y+b*gy.y; float k=inversesqrt(max(max(dot(T,T),dot(B,B)),1e-24)); T*=k; B*=k; }
+
+uniform vec3 uSeason;
+// What the year does to marsh grass, from the root (0) to the tip (1), as a change to the gold it is painted.
+vec3 marsh(float up){ return mix(mix(mix(vec3(.40,.62,1.00),vec3(.76,.80,1.40),up),vec3(.58,.66,1.95),uSeason.z),mix(vec3(.27,.55,.80),vec3(.40,.72,.95),up),uSeason.x); }
 `;

@@ -1,9 +1,9 @@
 // What a polished thing standing here would show: the room, its windows, the
 // street. Six small pictures taken from the eye, a side at a time, and laid
 // over the last ones so that nobody sees them change.
-import { CubeCamera, CustomBlending, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SrcAlphaFactor, Vector3, Vector4, WebGLCubeRenderTarget, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
+import { CubeCamera, CustomBlending, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OrthographicCamera, PlaneGeometry, Scene, ShaderMaterial, SrcAlphaFactor, type Texture, Vector3, Vector4, WebGLCubeRenderTarget, type Object3D, type PerspectiveCamera, type WebGLRenderer } from 'three';
 import { ROOMS, bounced } from './bounce/bounce.ts';
-import { look } from './look.ts';
+import { look, none } from './look.ts';
 
 const nothing = new WebGLCubeRenderTarget(4, { type: HalfFloatType });
 export const around = {
@@ -12,6 +12,8 @@ export const around = {
   /** How big the box is that it all happens in, and which room that is. −1 is out of doors. */ uAroundBy: { value: new Vector4(24, 14, 24, -1) },
   /** How the room was turned at the time; then where the middle of the box is when there is no room. */ uAroundWay: { value: new Vector4(1, 0, 0, 0) }, uAroundMid: { value: new Vector3() },
 };
+/** The town upside down in water that lies about on level ground: the river's own mirror, held at your feet while it rains. */
+export const pool = { uPool: { value: none as Texture }, uPoolMat: { value: new Matrix4() }, /** How high the water stands, and whether there is any. */ uPoolAt: { value: new Vector4(0, 0, 0, 0) } };
 /** People are in a layer of their own. They won't hold still for this. */
 export const PEOPLE = 1;
 

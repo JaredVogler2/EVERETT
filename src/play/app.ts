@@ -2,7 +2,7 @@
 // a pair of hands, and whoever is holding the phone.
 import { Vector3 } from 'three';
 import { principal, type Look, type Pronoun } from '../core/cast.ts';
-import type { SpotId } from '../core/places.ts';
+import { LAND, type SpotId } from '../core/places.ts';
 import type { Act, Pair, View } from '../core/scene.ts';
 import { DAY, dayOfYear, minuteOf } from '../core/clock.ts';
 import { Ambience, type Here } from '../audio/ambience.ts';
@@ -205,7 +205,7 @@ export class App {
     this.pulse.tick(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); if (this.view) { const c = this.stage!.camera, v = this.view; c.position.set(...v.at); c.up.set(0, 1, 0); c.lookAt(...v.to); if (v.fov) { c.fov = v.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); } this.performer.between.update(dt); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
     if (this.view && this.hands) this.hands.root.visible = false;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? this.seam.tall + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box); this.captions.update(fast); this.hold2(w, h);
-    this.hear(); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; if (draw) this.stage!.render(); this.frames++;
+    this.hear(); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; { const y = this.eye.feet.y; this.stage!.footing = this.eye.body === this.set.bodies.land && y > 2.02 && y < 2.5 ? LAND.bankTop : null; } if (draw) this.stage!.render(); this.frames++;
   }
   /** Where the ears are, and what goes on making a noise round there. */
   private hear() {

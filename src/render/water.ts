@@ -1,9 +1,11 @@
 // The Cut. A mirror pass is broken into strips by the ripples, the way a river
 // does it, with foam where the boats have been and glitter toward the sun.
-import { CustomBlending, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, Plane, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector4, WebGLRenderTarget } from 'three';
+import { CustomBlending, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, Plane, PlaneGeometry, RedFormat, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType, Vector4, WebGLRenderTarget } from 'three';
 import type { Object3D, Scene, WebGLRenderer } from 'three';
+import { pool } from './around.ts';
 import { CLOUDS, COMMON, LIGHT } from './glsl.ts';
-import { look, LAMP_COUNT } from './look.ts';
+import type { Bed } from './kit.ts';
+import { look, LAMP_COUNT, none } from './look.ts';
 import { PATCH, Waves } from './waves.ts';
 
 export interface Wake { x: number; z: number; heading: number; speed: number; length: number }
@@ -29,7 +31,7 @@ export class Water {
       uniforms: {
         ...UniformsUtils.clone(UniformsLib.lights), ...look, uMirror: { value: this.target.texture }, uMirrorMat: { value: new Matrix4() }, uHasMirror: { value: 1 },
         uWakeAt: { value: [new Vector4(0, 9999, 0, 0), new Vector4(0, 9999, 0, 0)] }, uWakeLen: { value: [10, 5] },
-        uShore: { value: new Vector4(-240, 214, 0, 0) }, uWaveA: { value: this.waves.maps[0].texture }, uWaveB: { value: this.waves.maps[1].texture },
+        uBed: { value: null as DataTexture | null }, uBedAt: { value: new Vector4(0, 0, 0, 0) }, uWaveA: { value: this.waves.maps[0].texture }, uWaveB: { value: this.waves.maps[1].texture },
         uLampAt: look.uLampAt, uLampTint: look.uLampTint,
       },
       vertexShader: /* glsl */`
@@ -43,7 +45,7 @@ export class Water {
         ${COMMON}
         ${CLOUDS}
         ${LIGHT}
-        uniform sampler2D uMirror, uWaveA, uWaveB; uniform mat4 uMirrorMat; uniform float uHasMirror; uniform vec4 uWakeAt[2]; uniform float uWakeLen[2]; uniform vec4 uShore;
+        uniform sampler2D uMirror, uWaveA, uWaveB; uniform mat4 uMirrorMat; uniform float uHasMirror; uniform vec4 uWakeAt[2]; uniform float uWakeLen[2]; uniform sampler2D uBed; uniform vec4 uBedAt;
         varying vec3 vAt;
         /** What the river shows of the world when it is tilted this way here. */
         vec3 shown(vec3 V,vec3 n,vec3 at,float far,float blur){
@@ -56,7 +58,7 @@ export class Water {
           vec2 w=normalize(uWind.xz), q=vec2(dot(p,w),dot(p,vec2(-w.y,w.x)));
           // The wind comes in patches. Between them the river is nearly glass.
           float gust=vnoise(vec2(q.x*.016-t*.035,q.y*.031))*.62+vnoise(vec2(q.x*.052-t*.06,q.y*.085)+7.)*.38, breeze=mix(.34,1.30,smoothstep(.30,.70,gust))*(1.+.9*uRain);
-          float bank=min(p.x-uShore.x,uShore.y-p.x), lee=mix(.55,1.,smoothstep(0.,22.,bank)); breeze*=lee;
+          vec2 bq=(p-uBedAt.xy)*uBedAt.zw; float deep=uBedAt.z>0.&&all(lessThan(abs(bq-.5),vec2(.5)))?vAt.y-(texture2D(uBed,bq).r*3.4-2.6):9., bank=deep*4.5, lee=mix(.55,1.,smoothstep(0.,22.,bank)); breeze*=lee;
           vec4 a=texture2D(uWaveA,q/${PATCH[0].size}); vec2 qb=mat2(.921,.390,-.390,.921)*q; vec4 b=texture2D(uWaveB,qb/${PATCH[1].size}); vec2 bs=vec2(dot(b.xy,vec2(.921,.390)),dot(b.xy,vec2(-.390,.921)));
           float ga=mix(.62,1.,breeze)*breeze, gb=breeze; vec2 s=a.xy*ga+bs*gb; float h=a.z*ga, rest=max(a.w-dot(a.xy,a.xy),0.)*ga*ga+max(b.w-dot(b.xy,b.xy),0.)*gb*gb+.0004;
           s=vec2(s.x*w.x-s.y*w.y,s.x*w.y+s.y*w.x);
@@ -102,6 +104,8 @@ export class Water {
     this.mesh.name = 'water'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = -1;
   }
 
+  /** What the ground does under it. */
+  bed(b: Bed) { (this.mat.uniforms.uBed.value as DataTexture | null)?.dispose(); const t = new DataTexture(b.data, b.w, b.h, RedFormat, UnsignedByteType); t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.mat.uniforms.uBed.value = t; (this.mat.uniforms.uBedAt.value as Vector4).set(b.x0 - b.size / 2, b.z0 - b.size / 2, 1 / (b.w * b.size), 1 / (b.h * b.size)); }
   resize(size: number) { this.target.setSize(size, size); }
   setWake(slot: 0 | 1, w: Wake | null) {
     const v = (this.mat.uniforms.uWakeAt.value as Vector4[])[slot];
@@ -110,14 +114,15 @@ export class Water {
 
   /** Move the waves on. */
   tick(renderer: WebGLRenderer) { this.waves.draw(renderer, look.uTime.value * (1 - look.uStill.value * .85)); }
-  /** Draw the mirrored town. Call before the main pass. */
-  reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
+  /** Draw the mirrored town. Call before the main pass. `flood` is how high water stands in the street, if it does: then the glass is held there, and the river makes do with it. */
+  reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, flood: number | null = null) {
+    const at = flood ?? this.level; pool.uPoolAt.value.set(at, 0, 0, 0);
     this.mesh.position.y = this.level;
     this.mat.uniforms.uHasMirror.value = this.enabled ? 1 : 0;
-    if (!this.enabled || camera.position.y < this.level) return;
+    if (!this.enabled || camera.position.y < at) return;
     const c = this.cam;
     // Reflect the camera about y = level by composing a flip into its matrix.
-    const flip = this.m.set(1, 0, 0, 0, 0, -1, 0, 2 * this.level, 0, 0, 1, 0, 0, 0, 0, 1);
+    const flip = this.m.set(1, 0, 0, 0, 0, -1, 0, 2 * at, 0, 0, 1, 0, 0, 0, 0, 1);
     c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false;
     // An odd number of mirrors turns every triangle inside out. Flip x in clip space to put them right.
@@ -128,16 +133,16 @@ export class Water {
     const bias = MIRROR_BIAS;
     (this.mat.uniforms.uMirrorMat.value as Matrix4).copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     // Nothing from under the water may show in it: tip the near side of the view until it lies along the surface. (Lengyel's way. A discard in every shader would cost phones their early depth test.)
-    const w = this.plane.setComponents(0, 1, 0, .02 - this.level).applyMatrix4(c.matrixWorldInverse), n = w.normal, sx = (Math.sign(n.x / px[0]) + px[8]) / px[0], sy = (Math.sign(n.y / px[5]) + px[9]) / px[5], k = 2 / (n.x * sx + n.y * sy - n.z + w.constant * (1 + px[10]) / px[14]);
+    const w = this.plane.setComponents(0, 1, 0, (flood === null ? .02 : -.03) - at).applyMatrix4(c.matrixWorldInverse), n = w.normal, sx = (Math.sign(n.x / px[0]) + px[8]) / px[0], sy = (Math.sign(n.y / px[5]) + px[9]) / px[5], k = 2 / (n.x * sx + n.y * sy - n.z + w.constant * (1 + px[10]) / px[14]);
     px[2] = n.x * k; px[6] = n.y * k; px[10] = n.z * k + 1; px[14] = w.constant * k; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
 
     const seen = this.mesh.visible, states = this.hide.map(o => o.visible);
     this.mesh.visible = false; for (const o of this.hide) o.visible = false;
     const sky = scene.getObjectByName('sky'), skySeen = sky?.visible ?? false; if (sky) sky.visible = false;
     const old = renderer.getRenderTarget();
-    renderer.setRenderTarget(this.target); renderer.setClearColor(0x000000, 0); renderer.clear();
+    pool.uPool.value = none; renderer.setRenderTarget(this.target); renderer.setClearColor(0x000000, 0); renderer.clear();
     renderer.render(scene, c);
-    renderer.setRenderTarget(old);
+    renderer.setRenderTarget(old); pool.uPool.value = this.target.texture; pool.uPoolMat.value.copy(this.mat.uniforms.uMirrorMat.value as Matrix4); pool.uPoolAt.value.y = flood === null ? 0 : 1;
     this.mesh.visible = seen; this.hide.forEach((o, i) => { o.visible = states[i]; }); if (sky) sky.visible = skySeen;
   }
   dispose() { this.waves.dispose(); this.target.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }

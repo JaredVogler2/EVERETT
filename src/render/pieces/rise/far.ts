@@ -1,11 +1,11 @@
 // The town side from the yard bank: what somebody waiting for a boat has been
 // looking at for thirty years. Same numbers as the street itself, fewer bricks.
+import { KIND } from '../../land/kinds.ts';
 import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
 import { P } from '../palette.ts';
 import { bench, dip, hash, lit, mix, TAU, tint } from './bits.ts';
 import { GROVE } from './gardens.ts';
 import { BACK, DELL, GUS, LAMP, LOTS, NELL, RISE, STREET, Y, climbCuts, flag, hillAt, riseAt } from './plan.ts';
-import { tuft } from './shore.ts';
 import { POLES } from './street.ts';
 
 type Opt = Record<string, string | number | boolean>;
@@ -56,9 +56,11 @@ export function riseFar(opt?: Opt): Mesh {
   // Workshop Row and its four teeth.
   for (let i = 0; i < 4; i++) { const x = 286 + i * 6, y = 2.1; k.paint({ c: 0x7d5647, m: M.brick, vary: 0.05 }).quad([x, y, 60.5], [x + 6, y, 60.5], [x + 6, 5.7, 60.5], [x, 5.7, 60.5]).tri([x, 5.7, 60.5], [x + 6, 5.7, 60.5], [x + 6, 7.7, 60.5]).quad([x + 6, y, 51.5], [x, y, 51.5], [x, 5.7, 51.5], [x + 6, 5.7, 51.5]).tri([x + 6, 5.7, 51.5], [x, 5.7, 51.5], [x + 6, 7.7, 51.5]); if (!i) k.quad([x, y, 51.5], [x, y, 60.5], [x, 5.7, 60.5], [x, 5.7, 51.5]); k.paint({ c: i % 2 ? RED : TIN, m: M.corrugated, vary: 0.05 }).quad([x, 5.7, 51.3], [x, 5.7, 60.7], [x + 6, 7.75, 60.7], [x + 6, 7.75, 51.3]); }
   // Everything green. The oak in the corner garden first, because it was.
-  const G = [0x4d6238, 0x5a6a3a, 0x43572f]; for (const [x, z, r, h, y] of [[292.4, 6.4, 4.4, 3.4, 13.0], [289.0, 7.6, 3.2, 2.6, 12.0], [295.8, 4.6, 3.3, 2.7, 12.2], [292.0, 2.6, 2.9, 2.2, 11.6], [256.4, 88, 5.2, 3.2, 6.2], [253.2, 86, 3.2, 2.2, 5.4]] as const) tuft(k, x, y, z, r, h, 7, 0x4a5c34, x); k.paint({ c: 0x5b5044, m: M.wood }).tube([[292.4, 7.6, 6.4], [292.2, 13, 6.4]], 0.5, 5, false).tube([[256.4, 2, 88], [256.8, 6.8, 88]], 0.45, 5, false);
-  for (const [i, [x, z, h, r, c]] of GROVE.entries()) { const y = hillAt(x, z); k.paint({ c: 0x584b3e, m: M.wood }).tube([[x, y - 0.3, z], [x + 0.3, y + h * 0.6, z]], 0.16, 3, false); tuft(k, x, y + h * 0.42, z, r * 1.12, h * 0.6, 6, G[c], i); if (i % 3 === 0) tuft(k, x + r * 0.6, y + h * 0.36, z + r * 0.8, r * 0.7, h * 0.4, 5, G[(c + 1) % 3], i); }
-  for (const [x, z, h, a, b] of [[278.6, -19.8, 5.4, 6.4, 5], [321.4, 9.6, 6.2, 12, 4], [264.6, -39.4, 6.6, 2.1, 5], [254.6, 62.9, 6.4, 2.1, 5]] as const) { k.paint({ c: 0x6d6055, m: M.wood }).tube([[x, a, z], [x - 0.4, a + h, z]], 0.15, 3, false); k.paint({ c: 0x58683a, m: M.leaf, vary: 0.1, wind: 0.1 }); for (let i = 0; i < b + 3; i++) { const q = i / (b + 3) * TAU, c = Math.cos(q), s = Math.sin(q); k.sheet([x - 0.4 - s * 0.05, a + h, z + c * 0.05], [x - 0.4 + s * 0.05, a + h, z - c * 0.05], [x - 0.4 + c * 1.5 + s * 0.4, a + h + 0.35, z + s * 1.5 - c * 0.4], [x - 0.4 + c * 1.5 - s * 0.4, a + h + 0.35, z + s * 1.5 + c * 0.4]).sheet([x - 0.4 + c * 1.5 - s * 0.4, a + h + 0.35, z + s * 1.5 + c * 0.4], [x - 0.4 + c * 1.5 + s * 0.4, a + h + 0.35, z + s * 1.5 - c * 0.4], [x - 0.4 + c * 2.5 + s * 0.05, a + h - 0.5, z + s * 2.5 - c * 0.05], [x - 0.4 + c * 2.5 - s * 0.05, a + h - 0.5, z + s * 2.5 + c * 0.05]); } }
+  const grow = (kind: number, x: number, y: number, z: number, high: number, seed: number) => k.plant(kind, x, y - 0.1, z, high, { wide: hash(seed, 3) < 0.5 ? -1 : 1, tint: hash(seed, 5), deep: 0.1 });
+  grow(KIND.spread, 292.4, 7.6, 6.4, 9.6, 1); grow(KIND.oak, 256.4, 2.1, 88, 9.4, 2);
+  // The same tree in the same place as when somebody is standing under it (gardens.ts), as near as a picture comes.
+  for (const [i, [x, z, h, r]] of GROVE.entries()) { const y = hillAt(x, z); if (i % 3 === 2) grow(i % 2 ? KIND.laurel : KIND.water, x, y, z, h * 0.42 + r * 0.9 + 2.4, i); else if (i % 3 === 1) grow([KIND.pine, KIND.tall, KIND.short][i % 9 % 3], x, y, z, h * 2.45, i); else grow(i % 2 ? KIND.myrtle : KIND.wax, x, y, z, h * 1.24, i); }
+  for (const [i, [x, y, z, h]] of ([[278.6, 6.4, -19.8, 5.4], [321.4, 12, 9.6, 6.2], [264.6, 2.1, -39.4, 6.6], [254.6, 2.1, 62.9, 6.4]] as const).entries()) grow(i % 2 ? KIND.palm : KIND.squat, x, y, z, h + 2.3, i);
   // Poles, and the lamps that go up the hill one at a time.
   k.paint({ c: 0x4b4038, m: M.wood }); for (const p of POLES) k.tube([[p.x, Y, p.z], [p.x + p.lean[0], Y + p.h, p.z + p.lean[1]]], 0.12, 3, false); for (const [x, y, z] of [[247.48, 7.92, -30.85], [247.4, 7.92, 14.5], [247.54, 7.92, 39.2], [247.1, 7.92, 63.1], [276.67, 10.76, -2.22], [299.29, 13.76, -2.22], [321.68, 17.38, -2.1]] as const) { k.paint(lit(P.lamp, 0.9)).ball(0.24, 0.2, 0.24, x, y, z, 5, 3); if (x > 260) k.paint({ c: 0x39403f, m: M.metal }).tube([[x, riseAt(x), z + 0.6], [x, y, z + 0.5]], 0.07, 3, false); } k.paint(lit(P.lamp, 0.8)).ball(0.16, 0.18, 0.16, 281, 9.4, -10.6, 5, 3);
   // The Lamp. Square, slightly wrong, visible from everywhere it no longer needs to be.

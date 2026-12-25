@@ -38,6 +38,8 @@ export interface Zone { name: string; x: number; z: number; w: number; d: number
 export interface Mark { at: V3; face: number; pose: 'stand' | 'sit' | 'lean' | 'kneel' | 'lie' | 'perch'; h: number }
 export type Detail = 'near' | 'far';
 
+/** Heights of the ground over an ordinary tide on a grid, `size` meters apart from x0, z0: a byte is (h + 2.6) / 3.4. */
+export interface Bed { x0: number; z0: number; w: number; h: number; size: number; data: Uint8Array }
 export interface Mesh {
   lights: Light[]; floors: Floor[]; solids: Solid[]; zones: Zone[];
   /** Places for people, by name. */
@@ -49,10 +51,20 @@ export interface Mesh {
   aux: Uint8Array;
   uv: Float32Array;
   index: Uint32Array;
+  /** Where in the index the small things begin: screws, wires, lettering. Everybody can see them and nobody would miss their shadows. */
+  fine?: number;
+  /** Where in the index the leaves begin. They come last, because light goes through them and they are drawn another way. */
+  leaf?: number;
+  /** And where the clear glass begins, after them. It is drawn over whatever is behind it. */
+  clear?: number;
   /** Where on its own face each corner of a flat-sided thing is, and half the size of that face, in millimetres. Lets the shader take the sharpness and the paint off every edge. */
   edge?: Int16Array;
   /** How worn; a number of this part's own; damp; spare. */
   more?: Uint8Array;
+  /** How deep the river is, square by square, for whoever draws the water. Only the land says so. */
+  bed?: Bed;
+  /** Trees that stand too far off to be built, eight numbers to a tree (land/kinds.ts). */
+  trees?: Float32Array;
   /** The same thing boiled down to flat parts, for working out what light comes back off it. Only when asked for. */
   flat?: Patches;
   /** Named points in the piece's own space. */
@@ -87,6 +99,7 @@ let usual: readonly [number, number] = [.09, 0];
 /** How worn everything is from here on, unless it says otherwise. See care.ts. */
 export const usually = (v: number, damp = 0): void => { usual = [v, damp]; };
 
+const min1 = (x: number) => x < 1 ? x : 1;
 export class Kit {
   private pos = new Float32Array(3 * 4096);
   private nor = new Int8Array(4 * 4096);
@@ -97,6 +110,7 @@ export class Kit {
   private mor = new Uint8Array(4 * 4096);
   private eased = false; private span: readonly [number, number] = [0, 1]; private lot = 0; private age = 77; private damp = 0;
   private idx = new Uint32Array(3 * 8192);
+  private grown: number[] = [];
   private nv = 0;
   private ni = 0;
   private m: Mat34 = IDENTITY;
@@ -132,7 +146,7 @@ export class Kit {
   /** Darken surfaces near the floor, the way dirt and shade collect there. */
   ground(level: number, height = 0.5, floor = 0.62): this { this.ao = { level, height, floor }; return this; }
   /** How many years of weather and hands these surfaces have had, 0..1, and how damp the place is. */
-  worn(v: number, damp = 0): this { this.age = Math.round(Math.max(0, Math.min(1, v)) * 255); this.damp = Math.round(Math.max(0, Math.min(1, damp)) * 255); return this; }
+  worn(v = usual[0], damp = v === usual[0] ? usual[1] : 0): this { this.age = Math.round(Math.max(0, Math.min(1, v)) * 255); this.damp = Math.round(Math.max(0, Math.min(1, damp)) * 255); return this; }
   noGround(): this { this.ao = { level: 0, height: 0, floor: 1 }; return this; }
   /** How much open sky reaches these surfaces, 0..1. Use ~.35 inside a big shed, .2 in a cabin. */
   openSky(v: number): this { this.sky = v; return this; }
@@ -167,10 +181,17 @@ export class Kit {
     return [m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7], m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]];
   }
 
+  /** The same for a way to go rather than a place. */
+  private step(p: V3): V3 { const m = this.m; return [m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[4] * p[0] + m[5] * p[1] + m[6] * p[2], m[8] * p[0] + m[9] * p[1] + m[10] * p[2]]; }
+
   /** How much bigger than written things come out just now. */
   private girth() { const m = this.m; return Math.cbrt(Math.abs(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]))); }
   /** Enough sides for something this big round to look round. Small things keep what they were given. */
   private round(seg: number, r: number, k = 1) { const m = this.cur.m; r *= this.girth(); return r < .035 || m === M.leaf || m === M.ground ? seg : Math.max(seg, Math.min(44, Math.round((6 + 31 * Math.sqrt(r)) * k))); }
+
+  private wood: number[] = [];
+  /** A tree in the distance: one of the kinds in land/kinds.ts, `h` meters high. `wide` is for its height, less than nothing the other way round; `tint` is its own shade; `deep` is how far inside the wood it stands. */
+  plant(kind: number, x: number, y: number, z: number, h: number, opt: { wide?: number; tint?: number; deep?: number } = {}): this { const p = this.apply([x, y, z]); this.wood.push(p[0], p[1], p[2], h * this.girth(), kind, opt.wide ?? 1, opt.tint ?? this.rand(), opt.deep ?? 0); return this; }
 
   // ---- raw geometry
   private grow(v: number, i: number) {
@@ -180,9 +201,20 @@ export class Kit {
     }
     while (this.ni + i > this.idx.length) { const b = new Uint32Array(this.idx.length * 2); b.set(this.idx); this.idx = b; }
   }
+  private from = 0;
+  /** Is what was just made too small, or too thin, for anybody to miss its shadow or to see it from across the square? Then it says so at its corners. */
+  private settle() {
+    const a = this.from, b = this.nv, P = this.pos, id = this.aux[a * 4], m = id % 16; this.from = b; if (b - a < 3 || m === M.leaf || m === M.ground || m === M.lamp || id === CLEAR) return;
+    const x = P[a * 3], y = P[a * 3 + 1], z = P[a * 3 + 2]; let long = 0, dx = 0, dy = 0, dz = 0; for (let i = a + 1; i < b; i++) { const u = P[i * 3] - x, v = P[i * 3 + 1] - y, w = P[i * 3 + 2] - z, d = u * u + v * v + w * w; if (d > long) { long = d; dx = u; dy = v; dz = w; } } long = Math.sqrt(long);
+    if (long >= SMALL) { // how far from the line down the middle of it, and then how far from the plane those two lie in
+      dx /= long; dy /= long; dz /= long; let wide = 0, ex = 0, ey = 0, ez = 0; for (let i = a + 1; i < b; i++) { const u = P[i * 3] - x, v = P[i * 3 + 1] - y, w = P[i * 3 + 2] - z, k = u * dx + v * dy + w * dz, p = u - dx * k, q = v - dy * k, r = w - dz * k, d = p * p + q * q + r * r; if (d > wide) { wide = d; ex = p; ey = q; ez = r; } } wide = Math.sqrt(wide); if (wide >= SMALL) return;
+      if (wide >= THIN) { const nx = (dy * ez - dz * ey) / wide, ny = (dz * ex - dx * ez) / wide, nz = (dx * ey - dy * ex) / wide; for (let i = a + 1; i < b; i++) if (Math.abs((P[i * 3] - x) * nx + (P[i * 3 + 1] - y) * ny + (P[i * 3 + 2] - z) * nz) > .0025) return; }
+    }
+    for (let i = a; i < b; i++) this.mor[i * 4 + 3] = 255;
+  }
   /** Settle this primitive's exact shade of the current paint. */
   private shade() {
-    const { c, vary } = this.cur;
+    this.settle(); const { c, vary } = this.cur;
     const r = this.rand(), k = 1 + (r - 0.5) * 2 * vary; this.lot = Math.floor(r * 97.31 % 1 * 256);
     this.rgb = [Math.min(255, ((c >> 16) & 255) * k), Math.min(255, ((c >> 8) & 255) * k), Math.min(255, (c & 255) * k)];
   }
@@ -210,6 +242,29 @@ export class Kit {
   }
   private face(a: number, b: number, c: number) { this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c; }
 
+  /** A net of corners, `rows` by `cols` meshes of it, for whatever has to say for itself where its pattern lies: bark round a limb, or a leaf that isn't flat. Counter-clockwise from the front when u goes right and v goes up. */
+  net(rows: number, cols: number, at: (r: number, c: number) => { p: V3; n: V3; u: number; v: number; dim?: number; /** Of the paint's own. */ wind?: number; /** 0 a whole leaf, 1 none of it left: for the ragged end of something. */ thin?: number }): this {
+    const leaf = this.cur.m === M.leaf && this.cur.v >= 4; this.shade(); this.grow((rows + 1) * (cols + 1), leaf ? 0 : rows * cols * 6); const s = this.nv, w = cols + 1, w0 = this.cur.wind;
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) { const q = at(r, c); this.cur.wind = min1(w0 * (q.wind ?? 1)); const i = this.vert(q.p, q.n, q.u, q.v, q.dim ?? 1); if (q.thin) this.mor[i * 4 + 3] = Math.round(q.thin * 255); } this.cur.wind = w0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = s + r * w + c; if (leaf) this.grown.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); else { this.face(a, a + 1, a + w + 1); this.face(a, a + w + 1, a + w); } }
+    return this;
+  }
+  /**
+   * Leaves, as a picture on a card (see tools/matter/sprays.py): it grows from `at` along `dir`, `long` by `wide` meters, lying across `side`.
+   * `out` is the way the light should think it faces, which in a tree is away from the middle of it. The card hangs by `droop` and is folded along its stem by `cup`.
+   * Unless it keeps `still`, because there is a wall behind it, it turns round its stem to whoever looks (see TURN in paint.ts): nobody ever sees one from the edge.
+   */
+  spray(at: V3, dir: V3, side: V3, long: number, wide: number, opt: { out?: V3; dim?: number; tip?: number; droop?: number; cup?: number; rows?: number; root?: number; free?: number; flip?: boolean; still?: boolean; u?: readonly [number, number]; v?: readonly [number, number] } = {}): this {
+    const rows = opt.rows ?? 2, cup = opt.cup ?? 0, cols = cup ? 2 : 1, n = unit(cross(side, dir)), out = opt.out ?? n, [u0, u1] = opt.u ?? [0, 1], [v0, v1] = opt.v ?? [0, 1], w0 = this.cur.wind, dim = opt.dim ?? 1, tip = opt.tip ?? dim, droop = opt.droop ?? 0, first = this.nv, stem = cup || opt.still ? null : this.step(dir), grown = stem ? Math.hypot(...stem) : 1, way = stem && octa(stem);
+    this.shade(); this.grow((rows + 1) * (cols + 1), 0);
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) {
+      const t = r / rows, s = c / cols - .5, hang = t * t * droop * long, lift = cup * wide * Math.abs(s) * 2, a = long * t, b = wide * s; this.cur.wind = w0 * ((opt.root ?? .25) + (1 - (opt.root ?? .25)) * t) * (opt.free ?? 1);
+      const i = this.vert([at[0] + dir[0] * a + side[0] * b + n[0] * lift, at[1] + dir[1] * a + side[1] * b + n[1] * lift - hang, at[2] + dir[2] * a + side[2] * b + n[2] * lift], out, u0 + (u1 - u0) * (opt.flip ? .5 - s : .5 + s), v0 + (v1 - v0) * t, dim + (tip - dim) * t) * 4;
+      if (way) { const q = this.step([side[0] * b, side[1] * b, side[2] * b]); for (let j = 0; j < 3; j++) this.rim[i + j] = Math.round(q[j] * 1000); this.rim[i + 3] = Math.round(Math.sign(b) * (a * grown * 1000 + 1)); this.mor[i] = way[0]; this.mor[i + 2] = way[1]; }
+    }
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = first + r * (cols + 1) + c, b = a + 1, d = a + cols + 1, e = d + 1; this.grown.push(a, b, e, a, e, d); } this.cur.wind = w0;
+    return this;
+  }
   tri(a: V3, b: V3, c: V3): this {
     this.grow(3, 3); this.shade();
     const n = unit(cross(sub(b, a), sub(c, a)));
@@ -241,6 +296,8 @@ export class Kit {
     const i = this.nv, X = o.x + o.w / 2, Y = o.y + o.h / 2, s = this.girth(), q = this.apply([X, Y, 0]), lot = Math.floor(Math.abs(Math.sin(q[0] * 12.99 + q[1] * 39.35 + q[2] * 78.23) * 43758.55) % 1 * 256); this.quad([x0, y0, z], [x1, y0, z + tilt], [x1, y1, z + tilt], [x0, y1, z]);
     for (const [j, x, y] of [[0, x0, y0], [1, x1, y0], [2, x1, y1], [3, x0, y1]] as const) { const a = (i + j) * 4; this.rim[a] = (x - X) * s * 1000; this.rim[a + 1] = (y - Y) * s * 1000; this.rim[a + 2] = o.w * s * 500; this.rim[a + 3] = o.h * s * 500; this.mor[a + 1] = lot; } return this;
   }
+  /** Glass you can see through, in the local XY plane. One sheet does for both sides of it. */
+  clear(x0: number, y0: number, x1: number, y1: number, z = 0, tilt = 0): this { const was = this.cur, rgb = this.rgb; this.paint({ c: 0xdfe8e2, m: M.glass, v: 1, vary: 0 }).pane(x0, y0, x1, y1, z, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, tilt); this.cur = was; this.rgb = rgb; return this; }
   /** Same as quad, visible from behind as well. */
   sheet(a: V3, b: V3, c: V3, d: V3): this { this.quad(a, b, c, d); return this.quad(d, c, b, a, true); }
 
@@ -442,11 +499,12 @@ export class Kit {
   }
 
   get vertices() { return this.nv; }
-  get triangles() { return this.ni / 3; }
+  get triangles() { return (this.ni + this.grown.length) / 3; }
   build(): Mesh {
+    this.settle(); const index = new Uint32Array(this.ni + this.grown.length); index.set(this.idx.subarray(0, this.ni)); index.set(this.grown, this.ni);
     return {
       position: this.pos.slice(0, this.nv * 3), normal: this.nor.slice(0, this.nv * 4), color: this.col.slice(0, this.nv * 4),
-      aux: this.aux.slice(0, this.nv * 4), uv: this.tex.slice(0, this.nv * 2), edge: this.rim.slice(0, this.nv * 4), more: this.mor.slice(0, this.nv * 4), index: this.idx.slice(0, this.ni), anchors: { ...this.anchors },
+      aux: this.aux.slice(0, this.nv * 4), uv: this.tex.slice(0, this.nv * 2), edge: this.rim.slice(0, this.nv * 4), more: this.mor.slice(0, this.nv * 4), index, ...(this.grown.length ? { leaf: this.ni } : {}), ...(this.wood.length ? { trees: Float32Array.from(this.wood) } : {}), anchors: { ...this.anchors },
       lights: this.lights.slice(), floors: this.floors.slice(), solids: this.solids.slice(), zones: this.zones.slice(), marks: { ...this.marks },
     };
   }
@@ -477,6 +535,23 @@ const GLYPHS: Record<string, Glyph> = {
 };
 const measure = (t: string, track: number) => { let w = 0; for (const ch of t.toUpperCase()) w += (GLYPHS[ch] ?? GLYPHS['?']).w + track * 6; return w - track * 6; };
 
+/** Small things are for the eye only, leaves are drawn in a material of their own and clear glass in another, so they go last, in that order, and somebody has to know where each begins. Any pass that throws triangles out leaves that count wrong; this puts it right. */
+export function combed(m: Mesh): Mesh {
+  const { index: I, aux: A } = m, n = I.length, Q = m.more, which = (t: number) => { const id = A[I[t] * 4], f = id % 16; return id === CLEAR ? 3 : f === M.leaf ? id >= 4 * 16 ? 2 : 0 : f !== M.ground && Q?.[I[t] * 4 + 3] === 255 ? 1 : 0; }, many = [0, 0, 0, 0]; let mixed = false, last = 0;
+  for (let t = 0; t < n; t += 3) { const w = which(t); many[w] += 3; if (w < last) mixed = true; last = Math.max(last, w); }
+  const to = [0, many[0], many[0] + many[1], many[0] + many[1] + many[2]]; delete m.fine; delete m.leaf; delete m.clear; if (many[1]) m.fine = to[1]; if (many[2]) m.leaf = to[2]; if (many[3]) m.clear = to[3]; if (!mixed) return m;
+  const out = new Uint32Array(n); for (let t = 0; t < n; t += 3) { const w = which(t); out[to[w]++] = I[t]; out[to[w]++] = I[t + 1]; out[to[w]++] = I[t + 2]; } m.index = out; return m;
+}
+
+/** Clear glass, as a kind. How long a thing has to be before it counts, and how thick. */
+const CLEAR = M.glass + 16, SMALL = .05, THIN = .007;
+
+/** A direction in two bytes. */
+function octa(d: V3): [number, number] {
+  const l = Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) || 1; let x = d[0] / l, y = d[1] / l; if (d[2] < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
+  return [Math.round((x * .5 + .5) * 255), Math.round((y * .5 + .5) * 255)];
+}
+
 /** Merge several finished meshes, keeping their anchors. */
 export function weld(parts: Mesh[]): Mesh {
   let v = 0, i = 0;
@@ -487,7 +562,7 @@ export function weld(parts: Mesh[]): Mesh {
     out.position.set(p.position, a * 3); out.normal.set(p.normal, a * 4); out.color.set(p.color, a * 4); out.aux.set(p.aux, a * 4); out.uv.set(p.uv, a * 2); if (p.edge) out.edge!.set(p.edge, a * 4); if (p.more) out.more!.set(p.more, a * 4);
     for (let j = 0; j < p.index.length; j++) out.index[b + j] = p.index[j] + a;
     a += p.position.length / 3; b += p.index.length;
-    Object.assign(out.anchors, p.anchors); Object.assign(out.marks, p.marks); out.lights.push(...p.lights); out.floors.push(...p.floors); out.solids.push(...p.solids); out.zones.push(...p.zones);
+    if (p.bed) out.bed = p.bed; if (p.trees) out.trees = out.trees ? Float32Array.from([...out.trees, ...p.trees]) : p.trees; Object.assign(out.anchors, p.anchors); Object.assign(out.marks, p.marks); out.lights.push(...p.lights); out.floors.push(...p.floors); out.solids.push(...p.solids); out.zones.push(...p.zones);
   }
-  return out;
+  return parts.some(p => p.fine !== undefined || p.leaf !== undefined || p.clear !== undefined) ? combed(out) : out;
 }

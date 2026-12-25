@@ -6,6 +6,7 @@ import { SPOTS } from '../core/places.ts';
 import { Kit, type Mark, type Mesh as Cut, type V3, type Zone } from '../render/kit.ts';
 import { chooseLamps, placeLight, type PlacedLight } from '../render/lamps.ts';
 import { look } from '../render/look.ts';
+import { standing } from '../render/leaves.ts';
 import { paintMaterial, toGeometry } from '../render/paint.ts';
 import type { Room } from '../render/bounce/mill.ts';
 import type { Options } from '../render/pieces/index.ts';
@@ -78,8 +79,8 @@ export class TownSet {
   private raise(e: Entry): Promise<void> {
     const id = idOf(e), opt = this.options(e), at = this.seat.get(id) ?? e.at, key = JSON.stringify([opt, at ?? 0]); if (this.standing.get(id) === key) return Promise.resolve(); const c = this.coming.get(id); if (c?.key === key) return c.job;
     const job = (async () => {
-      const cut = await this.shop.cut(e.piece, opt, false, this.stage.bounce.on); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const body = this.body(e.area), old = body.parts.get(id); if (old) { body.group.remove(old.mesh); old.mesh.geometry.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== old.mesh); }
-      const mesh = new Mesh(toGeometry(cut), this.paint), [x, y, z] = at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = id; mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; if (!cut.index.length) mesh.visible = false; else { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); } body.group.add(mesh);
+      const cut = await this.shop.cut(e.piece, opt, false, this.stage.bounce.on); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const body = this.body(e.area), old = body.parts.get(id); if (old) { body.group.remove(old.mesh); old.mesh.geometry.dispose(); for (const c of old.mesh.children) (c as Mesh).geometry?.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== old.mesh); }
+      if (cut.bed) this.stage.water.bed(cut.bed); const mesh = standing(cut, this.paint), [x, y, z] = at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = id; mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; if (!cut.index.length) mesh.visible = false; else { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); } body.group.add(mesh);
       if (body === this.land) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); } if (e.inside) this.stage.water.hide.push(mesh);
       const ball = cut.index.length ? mesh.geometry.boundingSphere! : null; body.parts.set(id, { entry: e, cut, mesh, lights: cut.lights.map(l => placeLight(l, x, y, z, ry)), mid: ball ? ball.center.clone().applyAxisAngle(new Vector3(0, 1, 0), ry).add(new Vector3(x, y, z)) : new Vector3(x, y, z), size: ball?.radius ?? 0 }); this.standing.set(id, key); body.stale = true; this.lampAge = 99;
       if (cut.flat) { mesh.updateMatrix(); this.stage.bounce.part(id, body.id, body === this.land ? null : body.group, cut.flat, cut.zones, (mesh.geometry.boundingBox ?? new Box3()).clone().applyMatrix4(mesh.matrix), x, y, z, ry); delete cut.flat; }
@@ -106,11 +107,11 @@ export class TownSet {
     await Promise.all(jobs); this.refresh();
   }
   /** Both banks and the woods behind them, for looking at from the other one. */
-  async outline(): Promise<void> { await Promise.all([this.need('river'), ...(['yard', 'landing', 'rise'] as const).map(a => this.once(FAR[a]!, async () => { const c = await this.shop.cut(FAR[a]!, a === 'landing' ? { lanterns: this.lanterns } : undefined); if (!c) return; const m = new Mesh(toGeometry(c), this.paint); m.name = FAR[a]!; m.matrixAutoUpdate = false; this.stage.scene.add(m); this.far.set(a, m); }))]); }
+  async outline(): Promise<void> { await Promise.all([this.need('river'), ...(['yard', 'landing', 'rise'] as const).map(a => this.once(FAR[a]!, async () => { const c = await this.shop.cut(FAR[a]!, a === 'landing' ? { lanterns: this.lanterns } : undefined); if (!c) return; const m = standing(c, this.paint); m.name = FAR[a]!; m.matrixAutoUpdate = false; this.stage.scene.add(m); this.far.set(a, m); }))]); }
   /** The one window in the works that anybody ever answers. Only there once a script has said something about it. */
   private pane: Mesh | null = null;
   watched(): Promise<void> { return this.once('yardLamp', async () => { const c = await this.shop.cut('yardLamp'); if (!c) return; const m = new Mesh(toGeometry(c), this.paint); m.matrixAutoUpdate = false; m.visible = false; this.stage.scene.add(m); this.pane = m; }); }
-  piece(c: Cut): Mesh { const m = new Mesh(toGeometry(c), this.paint); m.castShadow = m.receiveShadow = true; return m; }
+  piece(c: Cut): Mesh { const m = standing(c, this.paint); m.castShadow = m.receiveShadow = true; return m; }
   private once(k: string, f: () => Promise<void>): Promise<void> { let p = this.asked.get(k); if (!p) this.asked.set(k, p = f()); return p; }
 
   /** What a script says about the scenery: a padlock, a year, a number of lanterns. Anything already standing is built again. */
@@ -184,6 +185,8 @@ export class TownSet {
     // Both banks in outline from the middle of the river, only the near one in full, and no rooms nobody could see into.
     const near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };
     for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (!inland || a === 'station') && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); if (e.when) this.stage.bounce.stand(idOf(e), e.when(this.now)); }
+    // Nobody sees a screw across the street.
+    for (const b of Object.values(this.bodies)) for (const p of b.parts.values()) { const f = p.mesh.userData.fine as Mesh | undefined; if (f) f.visible = b === this.land ? eye.distanceTo(p.mid) < p.size + 24 : eye.distanceTo(b.group.position) < 34; }
     for (const a of ['yard', 'landing', 'rise'] as const) { const m = this.far.get(a); if (m) m.visible = !deep && !inland && (!near[a] || !full[a]); }
     if (this.pane) this.pane.visible = this.far.get('yard')?.visible ?? false;
     { const p = this.land.parts.get('hallPanes'), r = this.land.parts.get('hallInside'); if (p && r?.mesh.visible) p.mesh.visible = false; }

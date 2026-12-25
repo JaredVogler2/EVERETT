@@ -70,16 +70,18 @@ export class Post {
         ${COMMON} ${OPEN}
         uniform sampler2D uPicture, uCorner, uGlowing, uEye; uniform highp sampler2D uDepth; uniform vec4 uProj; uniform vec2 uSize; uniform float uCave;
         // Half as many corners as pixels: take only the ones that are on the same thing.
-        float cornered(vec2 uv,vec2 px){ float z=uProj.x/(textureLod(uDepth,uv,0.).r*2.-1.+uProj.y); vec2 n=vec2(textureSize(uCorner,0)), g=uv*n-.5, i=floor(g), f=g-i; float s=0.,w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec4 c=texelFetch(uCorner,ivec2(clamp(i+vec2(x,y),vec2(0.),n-1.)),0); float d=(c.g+c.b/255.)*250., k=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)*exp(-abs(d-z)/(z*.02+.03))+1e-5; s+=c.r*k; w+=k; } return s/w; } uniform float uCorners, uBloom, uSharp; varying vec2 vUv;
+        float cornered(vec2 uv,vec2 px){ float z=uProj.x/(textureLod(uDepth,uv,0.).r*2.-1.+uProj.y); vec2 n=vec2(textureSize(uCorner,0)), g=uv*n-.5, i=floor(g), f=g-i; float s=0.,w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec4 c=texelFetch(uCorner,ivec2(clamp(i+vec2(x,y),vec2(0.),n-1.)),0); float d=(c.g+c.b/255.)*250., k=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)*exp(-abs(d-z)/(z*.02+.03))+1e-5; s+=c.r*k; w+=k; } return s/w; } uniform sampler2D uWide; uniform float uCorners, uBloom, uSharp; varying vec2 vUv;
         void main(){
           vec4 p=texture2D(uPicture,vUv); vec3 c=opened(p.rgb);
           if(uSharp>0.){ vec2 e=1./uSize; vec3 a=texture2D(uPicture,vUv+vec2(e.x,0.)).rgb,b=texture2D(uPicture,vUv-vec2(e.x,0.)).rgb,d=texture2D(uPicture,vUv+vec2(0.,e.y)).rgb,f=texture2D(uPicture,vUv-vec2(0.,e.y)).rgb; vec3 lo=min(p.rgb,min(min(a,b),min(d,f))),hi=max(p.rgb,max(max(a,b),max(d,f))); c=opened(clamp(p.rgb+(p.rgb*4.-a-b-d-f)*uSharp,lo,hi)); }
           if(uCorners>.5){ float ao=cornered(vUv,gl_FragCoord.xy), share=clamp(1.-p.a,0.,1.); vec3 tinted=mix(vec3(ao),vec3(1.),vec3(.10,.07,.05)*(1.-ao)); c*=mix(vec3(1.),tinted,share*.92+.08*(1.-share)); }
           if(uBloom>0.) c=mix(c,texture2D(uGlowing,vUv).rgb,uBloom);
           vec4 seen=texelFetch(uEye,ivec2(0),0); float lit=seen.r; { vec3 cast_=vec3(seen.g,1.,seen.b); cast_/=max(dot(cast_,vec3(.2126,.7152,.0722)),.01); c/=mix(vec3(1.),clamp(cast_,.55,1.9),.40*uCave); } /* By day a room is seen by daylight, and the windows may run hot. By lamplight it stays a dim place. */ float day=uCave*smoothstep(.02,.30,uDay.y); c*=clamp(exp2((mix(-2.45,-1.45,day)-lit)*mix(.42,.74,uCave)),.60,mix(1.9,9.,uCave));
+          // The eye opens up a little for a dark corner without letting go of the street. What it goes by is broad and soft, so nothing gets an outline.
+          { float b=log2(light_(textureLod(uWide,vUv,0.).rgb)+1e-4)-lit; c*=exp2(clamp(-(b+.75)*mix(.26,.50,smoothstep(.0,.22,uDay.y))*mix(1.,.6,uCave),0.,1.35)); }
           vec2 q=vUv-.5; c*=1.-dot(q,q)*.26;
           gl_FragColor=vec4(film(c/max(uExposure,1e-4),gl_FragCoord.xy),1.);
-        }`, { ...look, uPicture: tex(), uCorner: tex(), uGlowing: tex(), uEye: tex(), uDepth: tex(), uProj: { value: new Vector4() }, uSize: v2(), uCave: { value: 0 }, uCorners: { value: 1 }, uBloom: { value: .05 }, uSharp: { value: .06 } }),
+        }`, { ...look, uPicture: tex(), uCorner: tex(), uGlowing: tex(), uWide: tex(), uEye: tex(), uDepth: tex(), uProj: { value: new Vector4() }, uSize: v2(), uCave: { value: 0 }, uCorners: { value: 1 }, uBloom: { value: .05 }, uSharp: { value: .06 } }),
     };
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.mats.out); this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
@@ -103,7 +105,7 @@ export class Post {
     const d = m.down.uniforms; for (let i = 0; i < LEVELS; i++) { const from = i ? this.glow[i - 1] : this.picture; d.uFrom.value = from.texture; d.uStep.value.set(1 / from.width, 1 / from.height); d.uFirst.value = i ? 0 : 1; this.pass(m.down, this.glow[i]); }
     const snap = this.first, [was, now] = this.eyes, y = m.eye.uniforms; y.uFrom.value = this.glow[Math.min(LEVELS - 1, 4)].texture; y.uWas.value = was.texture; y.uCave.value = this.cave; y.uEase.value = this.first ? 1 : 1 - Math.exp(-dt * 1.5); this.pass(m.eye, now); this.eyes = [now, was]; this.first = false;
     if (f.bloom) { const u = m.up.uniforms; for (let i = LEVELS - 1; i > 0; i--) { const from = this.glow[i], to = this.glow[i - 1]; void to; u.uFrom.value = this.up(i, from).texture; u.uSame.value = this.glow[i - 1].texture; u.uStep.value.set(1 / from.width, 1 / from.height); u.uMix.value = .62; this.pass(m.up, this.room(i - 1)); } }
-    const o = m.out.uniforms; o.uCave.value += (this.cave - o.uCave.value) * (snap ? 1 : 1 - Math.exp(-dt * 1.5)); o.uPicture.value = pic; o.uCorner.value = this.smooth.texture; o.uCorners.value = f.corners > 0 ? 1 : 0; o.uGlowing.value = f.bloom ? this.room(0).texture : this.glow[0].texture; o.uBloom.value = f.bloom ? .055 : 0; o.uSharp.value = f.sharp; o.uEye.value = now.texture; o.uSize.value.set(this.w, this.h); o.uDepth.value = depth; proj(o.uProj.value); this.pass(m.out, null); r.autoClear = auto;
+    const o = m.out.uniforms; o.uCave.value += (this.cave - o.uCave.value) * (snap ? 1 : 1 - Math.exp(-dt * 1.5)); o.uPicture.value = pic; o.uCorner.value = this.smooth.texture; o.uCorners.value = f.corners > 0 ? 1 : 0; o.uGlowing.value = f.bloom ? this.room(0).texture : this.glow[0].texture; o.uWide.value = f.bloom ? this.room(2).texture : this.glow[3].texture; o.uBloom.value = f.bloom ? .055 : 0; o.uSharp.value = f.sharp; o.uEye.value = now.texture; o.uSize.value.set(this.w, this.h); o.uDepth.value = depth; proj(o.uProj.value); this.pass(m.out, null); r.autoClear = auto;
   }
   /** The way back up needs somewhere of its own to be drawn. */
   private rooms: WebGLRenderTarget[] = [];

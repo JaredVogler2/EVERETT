@@ -2,14 +2,14 @@
 // handed over whole, so nothing stutters while a street is being built.
 import { patchesOf } from '../render/bounce/patches.ts';
 import { careOf } from '../render/care.ts';
-import { usually, type Mesh } from '../render/kit.ts';
+import { combed, usually, type Mesh } from '../render/kit.ts';
 import { sculpt, type Sculpted, type SculptOptions } from '../render/people/sculpt.ts';
 import { PIECES, type Options } from '../render/pieces/index.ts';
 
 export interface Order { id: number; name: string; opt?: Options; /** It will stand somewhere, and light will come back off it. */ flat?: boolean; /** Not a thing: a person. Their dice stay behind, because functions cannot be posted. */ person?: SculptOptions }
 export type Made = { id: number; mesh: Mesh | null; body?: Sculpted; ms: number };
-export function make(o: Order): Made { const t = performance.now(); if (o.person) { const body = sculpt(o.person), { rnd: _, ...who } = body.who; return { id: o.id, mesh: null, body: { ...body, who: who as Sculpted['who'] }, ms: performance.now() - t }; } const piece = PIECES[o.name]; usually(...careOf(o.name, o.opt)); const mesh = piece ? piece(o.opt) : null; if (mesh && o.flat) mesh.flat = patchesOf(mesh); return { id: o.id, mesh, ms: performance.now() - t }; }
-export const freight = (m: Mesh): ArrayBuffer[] => [m.position.buffer, m.normal.buffer, m.color.buffer, m.aux.buffer, m.uv.buffer, m.index.buffer, ...(m.edge ? [m.edge.buffer] : []), ...(m.more ? [m.more.buffer] : []), ...(m.flat ? [m.flat.p.buffer, m.flat.e.buffer, m.flat.c.buffer] : [])] as ArrayBuffer[];
+export function make(o: Order): Made { const t = performance.now(); if (o.person) { const body = sculpt(o.person), { rnd: _, ...who } = body.who; return { id: o.id, mesh: null, body: { ...body, who: who as Sculpted['who'] }, ms: performance.now() - t }; } const piece = PIECES[o.name]; usually(...careOf(o.name, o.opt)); const mesh = piece ? combed(piece(o.opt)) : null; if (mesh && o.flat) mesh.flat = patchesOf(mesh); return { id: o.id, mesh, ms: performance.now() - t }; }
+export const freight = (m: Mesh): ArrayBuffer[] => [m.position.buffer, m.normal.buffer, m.color.buffer, m.aux.buffer, m.uv.buffer, m.index.buffer, ...(m.edge ? [m.edge.buffer] : []), ...(m.more ? [m.more.buffer] : []), ...(m.bed ? [m.bed.data.buffer] : []), ...(m.trees ? [m.trees.buffer] : []), ...(m.flat ? [m.flat.p.buffer, m.flat.e.buffer, m.flat.c.buffer] : [])] as ArrayBuffer[];
 
 const limbs = (b: Sculpted): ArrayBuffer[] => Object.values(b.lump).filter((v): v is Float32Array => ArrayBuffer.isView(v)).map(v => v.buffer as ArrayBuffer);
 const here = globalThis as unknown as { WorkerGlobalScope?: unknown; onmessage: unknown; postMessage: (m: unknown, t?: Transferable[]) => void };

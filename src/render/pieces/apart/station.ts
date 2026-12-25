@@ -1,6 +1,7 @@
 // Where the bus goes. One platform, one shed, a line of poplars, and a board
 // across the rails that can only be read once the train has gone.
 import { M, type Kit, type Mesh, type Paint, type V3 } from '../../kit.ts';
+import { GREEN, heap, limb } from '../grow.ts';
 import { P } from '../palette.ts';
 import { HALF, bar, bench, bulb, card, dip, gabled, hash, lerp, lit, mix, pipe, post, rod, tint } from '../rise/bits.ts';
 import { cardSign } from '../rise/facade.ts';
@@ -19,12 +20,12 @@ function country(k: Kit) {
   const rs = [0, 14, 30, 52, 84, 130, 190, 270, 360, 470], n = 40, crops = [0x7d7443, 0x8f7c4a, 0x5f6b3d, 0x6e6a40, 0xa08a55, 0x55613a, 0x786049], p = (i: number, j: number): V3 => { const a = j / n * Math.PI * 2, x = 20 + Math.cos(a) * rs[i] * 1.12, z = Math.sin(a) * rs[i]; return [x, i < 2 ? G - 0.05 : high(x, z), z]; };
   for (let i = 0; i + 1 < rs.length; i++) for (let j = 0; j < n; j++) { const field = hash(Math.floor(j / (i > 5 ? 3 : 2)), i > 6 ? 7 : i, 4); k.paint({ c: i < 2 ? 0x6b6a45 : mix(crops[Math.floor(field * crops.length)], 0x5d6b5c, i / 13), m: M.ground, vary: 0.05 }); if (i === 0) k.tri(p(0, 0), p(1, j + 1), p(1, j)); else k.quad(p(i + 1, j), p(i, j), p(i, j + 1), p(i + 1, j + 1)); }
   // Hedges between them, darker the nearer they are, and a barn with one thing in it to look at.
-  for (let i = 0; i < 90; i++) { const a = hash(i, 1) * Math.PI * 2, r = 46 + hash(i, 2) * 230, x = 20 + Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(z + 1.8) < 12) continue; const s = 1.6 + hash(i, 3) * 2.6; k.paint({ c: mix(0x3d4a2e, 0x5f6d5e, Math.min(1, r / 260)), m: M.leaf, vary: 0.12, wind: 0.05 }).ball(s * 1.5, s * 0.8, s, x, high(x, z) + s * 0.45, z, 7, 4); }
+  for (let i = 0; i < 90; i++) { const a = hash(i, 1) * Math.PI * 2, r = 46 + hash(i, 2) * 230, x = 20 + Math.cos(a) * r, z = Math.sin(a) * r; if (Math.abs(z + 1.8) < 12) continue; const s = 1.6 + hash(i, 3) * 2.6; heap(k, x, high(x, z) + s * 0.5, z, s * 1.5, s * 0.8, s, { ...GREEN.shrub, c: mix(0x667a49, 0x76836f, Math.min(1, r / 260)), wind: 0.06 }, { n: r < 120 ? 16 : 9, size: s * (r < 120 ? 0.95 : 1.25) }); }
   k.at(46, high(46, -74), -74, 0.5, k => { k.paint({ c: 0x6a4438, m: M.wood, vary: 0.08 }).box(13, 4.6, 8, 0, 0, 0); gabled(k, tint(P.ironRed, 0x6f4a40), -6.8, 6.8, -4.3, 4.3, 4.6, 7.6, 'x'); k.paint(lit(P.lamp, 0.8)); card(k, 1.2, 0.2, 2.4, 2.4, 4.03); });
-  // Poplars: somebody planted eleven and one has gone.
-  for (let i = 0; i < 11; i++) { if (i === 7) continue; const x = -52 + i * 9.4 + hash(i, 4), z = -27 - hash(i, 5) * 1.6, h = 11 + hash(i, 6) * 4.4; k.paint({ c: 0x4a4034, m: M.wood }).lathe([[0.24, 0], [0.13, h * 0.5]], 6, x, G, z, { caps: false }); const gold = mix(0x9a8a35, 0x55642f, hash(i, 7)); k.paint({ c: mix(gold, 0x2c3420, 0.45), m: M.leaf, vary: 0.2, wind: 0.2 }); const at = (u: number) => 0.24 + 1.0 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.92)), 0.8) * (1 - u * 0.45); k.lathe(Array.from({ length: 12 }, (_, j): [number, number] => [j === 11 ? 0.02 : at(j / 11) * (0.86 + 0.2 * hash(i, j, 8)), h * (0.1 + 0.9 * j / 11)]), 9, x, G, z, { caps: false });
-    // Every leaf on it points up, so what you see from here is a lot of small upright strokes.
-    for (let j = 0; j < 90; j++) { const u = hash(i, j, 1) * 0.94, a = hash(i, j, 2) * Math.PI * 2, r = at(u) * (0.93 + 0.2 * hash(i, j, 3)), y = G + h * (0.1 + 0.9 * u), l = 0.7 + 0.7 * hash(i, j, 5), w = 0.16 + 0.12 * hash(i, j, 6), c = Math.cos(a), s = Math.sin(a), X = x + c * r, Z = z + s * r; k.paint({ c: mix(gold, hash(i, j, 9) < 0.4 ? 0xc7a848 : 0x3c4a28, 0.35), m: M.leaf, vary: 0.12, wind: 0.5 }); k.sheet([X - s * w, y, Z + c * w], [X + s * w, y, Z - c * w], [X + s * w * 0.25 - c * 0.12, y + l, Z - c * w * 0.25 - s * 0.12], [X - s * w * 0.25 - c * 0.12, y + l, Z + c * w * 0.25 - s * 0.12]); }
+  // Poplars: somebody planted eleven and one has gone. Every twig on one points up.
+  for (let i = 0; i < 11; i++) {
+    if (i === 7) continue; const x = -52 + i * 9.4 + hash(i, 4), z = -27 - hash(i, 5) * 1.6, h = 12 + hash(i, 6) * 5, gold = mix(0xb39f45, 0x74843f, hash(i, 7)), wide = (u: number) => 1.15 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + u * 0.92)), 0.8) * (1 - u * 0.42); k.paint({ c: 0x6d6355, m: M.leaf, v: 1, vary: 0.05 }); limb(k, [0, 0.2, 0.5, 0.8, 1].map((t): V3 => [x + 0.1 * Math.sin(t * 5 + i), G - 0.1 + h * t, z + 0.1 * Math.cos(t * 4 + i)]), [0.3, 0.22, 0.15, 0.08, 0.03], 7, { tile: 1.1 });
+    for (let j = 0; j < 130; j++) { const u = Math.pow(hash(i, j, 1), 0.9) * 0.95, a = hash(i, j, 2) * Math.PI * 2, q = wide(u) * (0.35 + 0.65 * Math.sqrt(hash(i, j, 3))), l = 1.1 + 0.7 * hash(i, j, 5), c = Math.cos(a), n = Math.sin(a), up: V3 = [c * 0.16, 1, n * 0.16]; k.paint({ ...GREEN.shrub, c: mix(gold, hash(i, j, 9) < 0.35 ? 0xd0b355 : 0x5a6a38, 0.3), wind: 0.4 }).spray([x + c * q * 0.8, G + h * (0.08 + 0.9 * u) - l * 0.3, z + n * q * 0.8], up, [-n, 0, c], l, l * 0.62, { out: [c * 0.8, 0.5, n * 0.8], dim: 0.42 + 0.34 * q, tip: 0.62 + 0.36 * q, rows: 1, flip: j % 2 > 0 }); }
   }
 }
 /** Two rails and as many sleepers as anybody will count. */

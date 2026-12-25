@@ -19,13 +19,16 @@ function table(): DataTexture {
     d.set([s.rough, s.vary ?? .8, s.bump ?? 1, s.metal ?? 0], o + 8);
     d.set([...c, s.wear ?? 0], o + 12);
     d.set([s.rim ?? 0, u?.rough ?? s.rough, u?.metal ?? 0, u?.bump ?? 1], o + 16);
-    d.set([1 / mu, 1 / mv, REAL[s.base][2], REAL[u?.base ?? s.base][2]], o + 20);
+    d.set([(s.held ?? 1) / mu, (s.held ?? 1) / mv, REAL[s.base][2], REAL[u?.base ?? s.base][2]], o + 20);
   }
   const t = new DataTexture(d, 256 * COLS, 1, RGBAFormat, FloatType); t.minFilter = t.magFilter = NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; return t;
 }
 const gray = (): Texture => { const t = new DataArrayTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, 1); t.needsUpdate = true; return t; };
 /** Shared by every material that is made of something. */
 export const matter = { uMatA: { value: gray() }, uMatB: { value: gray() }, uKinds: { value: table() as Texture } };
+
+/** 1 while the picture being drawn keeps several looks at every pixel, so that a hair can cover a part of one. */
+export const leafy = { uFine: { value: 0 } };
 
 const N = 512, G = 8;
 /** Somewhere to fetch a file of the game's own from. The all-in-one page fills this with what it carries inside it. */

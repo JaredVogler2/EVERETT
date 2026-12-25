@@ -6,6 +6,7 @@
 // second.
 import type { Kit, Mesh, Paint, V2, V3 } from '../../kit.ts';
 import { M } from '../../kit.ts';
+import { GREEN, beard, heap, tuft } from '../grow.ts';
 import { P } from '../palette.ts';
 
 export const TAU = Math.PI * 2, HALF = Math.PI / 2;
@@ -282,56 +283,18 @@ export function blade(k: Kit, a: V3, tip: V3, w: number, side: V3 = [1, 0, 0]) {
   k.sheet(a, [m[0] + s[0], m[1] + s[1], m[2] + s[2]], tip, [m[0] - s[0], m[1] - s[1], m[2] - s[2]]);
 }
 /** A few blades coming up where nobody treads. */
-export function weed(k: Kit, x: number, y: number, z: number, h: number, n = 3, paint: Paint = P.leaf) {
-  k.paint(paint);
-  for (let i = 0; i < n; i++) { const a = k.rand() * TAU, l = h * (0.6 + k.rand() * 0.6), o = h * (0.15 + k.rand() * 0.5), c = Math.cos(a), s = Math.sin(a); blade(k, [x + c * 0.02, y, z + s * 0.02], [x + c * o, y + l, z + s * o], h * 0.13 + 0.008, [-s, 0, c]); }
-}
-/** One lump of foliage, the way a model maker would tease it out. Darker beneath. */
-export function clump(k: Kit, x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: Paint, seg = 7) {
-  const rows: [number, number][] = [[0.42, -0.82], [0.96, -0.3], [0.93, 0.32], [0.42, 0.86]];
-  k.ground(y - ry * 0.9, ry * 1.5, 0.3).paint(paint).skin(rows.map(([q, h]) => Array.from({ length: seg }, (_, i): V3 => { const a = -(i + h * 0.4) / seg * TAU, r = q * (0.8 + k.rand() * 0.42); return [x + rx * r * Math.cos(a), y + ry * h * (0.88 + k.rand() * 0.24), z + rz * r * Math.sin(a)]; })), { caps: true }).noGround();
-}
-/** Leaves lying over a lump like slates, so its outline is not a potato. */
-export function fringe(k: Kit, x: number, y: number, z: number, rx: number, ry: number, rz: number, n: number, size: number, paint: Paint) {
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.399 + k.rand() * 0.5, u = 0.92 - 1.5 * (i + 0.5) / n, q = Math.sqrt(Math.max(0.06, 1 - u * u)), c = Math.cos(a), s = Math.sin(a), l = size * (0.75 + k.rand() * 0.6), o = 0.82 + k.rand() * 0.14;
-    const p: V3 = [x + rx * q * c * o, y + ry * u * o, z + rz * q * s * o], swing = (k.rand() - 0.5) * 1.5, d: V3 = [c * 0.75 - s * swing, 0.5 * u + 0.12 - k.rand() * 0.5, s * 0.75 + c * swing];
-    k.ground(y - ry, ry * 1.8, 0.45).paint(paint); blade(k, p, [p[0] + d[0] * l, p[1] + d[1] * l, p[2] + d[2] * l], l * 0.72, [-s * 0.9, 0.3 * (k.rand() - 0.5), c * 0.9]);
-  }
-  k.noGround();
-}
-/** Grey moss let down from a branch: a tuft of hairs, no two finishing together. */
-export function hangMoss(k: Kit, x: number, y: number, z: number, l: number, w = 0.1, threads = 3) {
-  for (let i = 0; i < threads; i++) {
-    const a = k.rand() * TAU, c = Math.cos(a), s = Math.sin(a), q = 0.014 + k.rand() * 0.016, px = x + (k.rand() - 0.5) * w * 1.6, pz = z + (k.rand() - 0.5) * w * 1.6, h = Math.min(1.15, l) * (0.35 + 0.65 * k.rand()), dx = (k.rand() - 0.5) * 0.08, dz = (k.rand() - 0.5) * 0.08;
-    k.paint(tint(P.moss, i % 2 ? 0x7f8575 : 0x91937f)); k.sheet([px + dx - c * q * 1.3, y - h * 0.5, pz + dz - s * q * 1.3], [px + dx + c * q * 1.3, y - h * 0.5, pz + dz + s * q * 1.3], [px + c * q, y + 0.04, pz + s * q], [px - c * q, y + 0.04, pz - s * q]).sheet([px + dx * 0.2 - c * 0.003, y - h, pz + dz * 0.2 - s * 0.003], [px + dx * 0.2 + c * 0.003, y - h, pz + dz * 0.2 + s * 0.003], [px + dx + c * q * 1.3, y - h * 0.5, pz + dz + s * q * 1.3], [px + dx - c * q * 1.3, y - h * 0.5, pz + dz - s * q * 1.3]);
-  }
-}
+export function weed(k: Kit, x: number, y: number, z: number, h: number, n = 3, paint: Paint = P.leaf) { tuft(k, x, y, z, h * 1.15, h > .3 && n > 2 ? 3 : 2, { ...GREEN.weed, c: paint === P.leaf ? GREEN.weed.c : paint.c }, h * 1.15); }
+/** Gray moss let down from a branch. */
+export function hangMoss(k: Kit, x: number, y: number, z: number, l: number, w = 0.1, threads = 3) { beard(k, x, y, z, l * 1.15, w * 1.6 + .1, threads > 3 ? 2 : 1); }
 /** A roller blind in a wall frame, `drop` down from the head of a hole. Lamplight shows through it from the street and not from the room. */
 export function blind(k: Kit, o: Hole, drop: number, z: number, c: number, glow = 0.3, skew = 0, inside = 0xcdb688) {
   const t = o.y + o.h, a = t - drop - skew / 2, b = t - drop + skew / 2, x0 = o.x + 0.02, x1 = o.x + o.w - 0.02; k.paint({ c, m: M.cloth, glow, vary: 0.02 }).quad([x0, a, z + 0.004], [x1, b, z + 0.004], [x1, t, z + 0.004], [x0, t, z + 0.004]).paint({ c: inside, m: M.cloth, vary: 0.02 }).quad([x1, b, z - 0.004], [x0, a, z - 0.004], [x0, t, z - 0.004], [x1, t, z - 0.004]);
   k.paint(P.timber).beam([x0, a, z], [x1, b, z], 0.022, 0.03); const m = (x0 + x1) / 2 + 0.06, y = (a + b) / 2; k.paint(P.rope).beam([m, y, z - 0.02], [m, y - 0.13, z - 0.02], 0.005);
 }
-/** A mass of leaves: a dark heart, and many small leaves lying over it like slates, loosening toward the hem. */
-export function foliage(k: Kit, x: number, y: number, z: number, rx: number, ry: number, rz: number, n: number, size: number, c: number, wind = 0.18) {
-  const dim = (h: number, f: number) => (Math.min(255, (h >> 16 & 255) * f) << 16) | (Math.min(255, (h >> 8 & 255) * f) << 8) | Math.min(255, (h & 255) * f) | 0;
-  k.ground(y - ry * 1.1, ry * 1.8, 0.5);
-  // A small dark heart, well inside, so the outline is all leaf and the sky gets in at the edges.
-  // A big tree is looked up into, so its hearts are broad leaves too: a solid one shows its facets.
-  const big = n > 40, seg = big ? 0 : 6, ring = [[-0.34, 0.5], [0.3, 0.56]].map(([h, r], j) => Array.from({ length: seg }, (_, i): V3 => { const a = (i + j * 0.5) / seg * TAU, q = r * (0.8 + k.rand() * 0.42); return [x + Math.cos(a) * rx * q, y + ry * (h + (k.rand() - 0.5) * 0.3), z - Math.sin(a) * rz * q]; })), facet = (a: V3, b: V3, d: V3) => { k.paint({ c: dim(c, 0.58 + 0.34 * k.rand()), m: M.cloth, wind: wind * 0.5, vary: 0.03 }).tri(a, b, d); };
-  for (let i = 0; i < seg; i++) { const m = (i + 1) % seg; facet([x, y - ry * 0.55, z], ring[0][m], ring[0][i]); facet(ring[0][i], ring[0][m], ring[1][i]); facet(ring[0][m], ring[1][m], ring[1][i]); facet(ring[1][i], ring[1][m], [x, y + ry * 0.68, z]); }
-  for (let i = 0; big && i < 17; i++) {
-    const u = 0.94 - 1.88 * (i + 0.5) / 17, q = Math.sqrt(1 - u * u), a = i * 2.39996 + k.rand() * 0.8, o = 0.3 + k.rand() * 0.22, s = size * (1.35 + k.rand() * 0.7), t = k.rand() * TAU, p: V3 = [x + rx * q * Math.cos(a) * o, y + ry * u * o, z + rz * q * Math.sin(a) * o], E: V3 = [-Math.sin(a), 0, Math.cos(a)], F: V3 = [-u * Math.cos(a), q, -u * Math.sin(a)], at = (r: number, b: number): V3 => [0, 1, 2].map(j => p[j] + r * s * (E[j] * Math.cos(b) + F[j] * Math.sin(b))) as V3;
-    k.paint({ c: dim(c, 0.56 + 0.3 * k.rand()), m: M.leaf, wind: wind * 0.6, vary: 0.03 }).tri(at(0.95, t), at(0.62, t - 2.2), at(0.62, t + 2.2));
-  }
-  for (let i = 0; i < n; i++) {
-    // Two shells of leaf. The inner one lies flatter and darker, the outer one droops and catches the light.
-    const inner = i % 3 === 0, u = 0.98 - 1.84 * (i + 0.5) / n, q = Math.sqrt(Math.max(0.02, 1 - u * u)), a = i * 2.39996 + (k.rand() - 0.5) * 0.7, N: V3 = [q * Math.cos(a), u, q * Math.sin(a)], o = inner ? 0.58 + k.rand() * 0.16 : 0.76 + k.rand() * 0.36, p: V3 = [x + rx * N[0] * o, y + ry * u * o, z + rz * N[2] * o];
-    const b = a + (k.rand() - 0.5) * 2.2, D: V3 = [Math.cos(b) * (0.35 + 0.65 * Math.abs(u)), -q * 0.6 + 0.2, Math.sin(b) * (0.35 + 0.65 * Math.abs(u))], dl = Math.hypot(...D) || 1, s = size * (inner ? 1.25 : 0.75 + k.rand() * 0.55), S: V3 = [N[1] * D[2] - N[2] * D[1], N[2] * D[0] - N[0] * D[2], N[0] * D[1] - N[1] * D[0]], sl = Math.hypot(...S) || 1, w = s * (inner ? 0.42 : 0.27 + k.rand() * 0.1), at = (t: number, e: number, lift: number): V3 => [p[0] + D[0] / dl * t * s + S[0] / sl * e * w + N[0] * lift * s, p[1] + D[1] / dl * t * s + S[1] / sl * e * w + N[1] * lift * s, p[2] + D[2] / dl * t * s + S[2] / sl * e * w + N[2] * lift * s];
-    k.paint({ c: dim(c, (inner ? 0.62 : 0.84) + 0.4 * k.rand() + 0.14 * u), m: M.leaf, wind, vary: 0.03 }); const A = at(-0.48, 0, -0.1), C = at(0.56, 0, 0.18), L = at(0.0, 1, 0.0), R = at(0.0, -1, 0.0); if (inner && n > 40) k.tri(at(-0.4, -1, 0), at(-0.4, 1, 0), at(0.75, 0, 0.1)); else k.tri(A, L, C).tri(A, C, R);
-  }
-  k.noGround();
-}
+/** The greens these pieces were first painted in were for solid leaves. A picture of leaves has its own shade in it, and wants a lighter one. */
+const lift = (c: number) => { const to = 0x6f8a55; let o = 0; for (const s of [16, 8, 0]) o |= Math.round((c >> s & 255) * .62 + (to >> s & 255) * .38) << s; return o; };
+/** A mass of leaves about `x, y, z`. */
+export function foliage(k: Kit, x: number, y: number, z: number, rx: number, ry: number, rz: number, n: number, size: number, c: number, wind = 0.18) { heap(k, x, y, z, rx, ry, rz, { ...GREEN.shrub, c: lift(c), wind }, { n: Math.max(5, Math.round(n * .42)), size: Math.max(size * 2.1, Math.min(rx, rz) * .95) }); }
 /** A line of paint through points in local XY, facing +z. */
 export function stroke(k: Kit, pts: V2[], w: number, z = 0) {
   for (let i = 0; i + 1 < pts.length; i++) {

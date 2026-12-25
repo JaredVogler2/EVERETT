@@ -2,7 +2,8 @@
 // windows that get opened onto the landing whether or not the piano is ready.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { P } from '../palette.ts';
-import { bars, bicycle, blind, blade, bucket, clad, crate, finish, frame, gooseneck, HALF, type Hole, reveal, slope, stroke, tint, trim, upright, weed } from './bits.ts';
+import { potted } from '../grow.ts';
+import { bars, bicycle, blind, bucket, clad, crate, finish, frame, gooseneck, HALF, type Hole, reveal, slope, stroke, tint, trim, upright, weed } from './bits.ts';
 import { BLINDS, block, flat, HALL as H, ramp, RIVEREND, SITE, type Use } from './plan.ts';
 
 const Y = SITE.y, F = H.floor, W = H.wall, SLATE = tint(P.shingle, 0x5c5f64, { vary: 0.1 }), LEAD = tint(P.steel, 0x787b7d);
@@ -114,7 +115,7 @@ function outside(k: Kit, kept: number, dark: boolean) {
   const d = H.door; k.paint(tint(P.pier, 0x857561)).push().move(d.x1 + 0.85, 0, H.z0 - 0.5); k.quad([-0.8, F - 0.005, 0.42], [1.25, Y + 0.02, 0.42], [1.25, Y + 0.02, -0.42], [-0.8, F - 0.005, -0.42]).quad([-0.8, Y, -0.42], [-0.8, F, -0.42], [1.25, Y + 0.02, -0.42], [1.25, Y, -0.42]); k.paint(P.pale); for (let i = 0; i < 6; i++) { const x = -0.55 + i * 0.32; k.box(0.035, 0.014, 0.8, x, F - 0.005 - (x + 0.8) * (F - Y - 0.015) / 2.05, 0); } k.pop();
   for (let i = 0; i < 26 - kept * 18; i++) { const n = k.rand() > 0.5, x = 226 + k.rand() * 16; weed(k, n ? x : H.x0 - 0.1, Y, n ? H.z0 - 0.08 : 26 + k.rand() * 13, 0.1 + k.rand() * 0.18, 3, tint(P.leaf, 0x6a7844)); }
   // Window box, one window, one volunteer.
-  const o = H.north[1], bx = (o.x0 + o.x1) / 2; k.paint(tint(P.teal, 0x4a6d68)).box(1.2, 0.17, 0.19, bx, H.sill - 0.26, H.z0 - 0.17); k.paint(P.rust); for (const s of [-0.45, 0.45]) k.beam([bx + s, H.sill - 0.42, H.z0 - 0.02], [bx + s, H.sill - 0.27, H.z0 - 0.2], 0.02); k.paint(P.leaf); for (let i = 0; i < 26; i++) { const x = bx - 0.54 + i * 0.043, a = i * 2.4; blade(k, [x, H.sill - 0.11, H.z0 - 0.17], [x + Math.cos(a) * 0.1, H.sill + 0.02 + (i % 4) * 0.03, H.z0 - 0.17 - Math.abs(Math.sin(a)) * 0.13], 0.06, [Math.sin(a), 0, Math.cos(a)]); } k.paint({ c: 0xd9a23c, m: M.leaf }); for (let i = 0; i < 7; i++) k.ball(0.026, 0.02, 0.026, bx - 0.48 + i * 0.16, H.sill + 0.08 + (i % 3) * 0.02, H.z0 - 0.21 - (i % 2) * 0.03, 6, 3);
+  const o = H.north[1], bx = (o.x0 + o.x1) / 2; k.paint(tint(P.teal, 0x4a6d68)).box(1.2, 0.17, 0.19, bx, H.sill - 0.26, H.z0 - 0.17); k.paint(P.rust); for (const s of [-0.45, 0.45]) k.beam([bx + s, H.sill - 0.42, H.z0 - 0.02], [bx + s, H.sill - 0.27, H.z0 - 0.2], 0.02); for (let i = 0; i < 6; i++) potted(k, bx - 0.48 + i * 0.19, H.sill - 0.115, H.z0 - 0.175, i % 3 === 1 ? 'herb' : 'marigold', 0.92 + 0.12 * (i % 2));
   bucket(k, H.x0 + 5.7, Y, H.z2 + 0.35, P.steel, 0.14, 0.25); k.push().move(H.x0 + 6.5, Y, H.z2 + 0.42); crate(k, 0.5, 0.3, 0.38, P.pale); k.pop(); if (!dark) k.light(H.x0 + 5, 4.3, H.z2 + 0.6, { r: 6, p: 0.5, name: 'hall.backdoor' }); gooseneck(k, H.x0 + 5, 4.6, H.z2 + 0.04, 0.4, P.riverDark, 0.13);
 }
 function body(k: Kit) {

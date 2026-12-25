@@ -1,6 +1,7 @@
 // Small things a yard is made of. Every one is built in its own frame: feet at
 // y = 0, front toward +Z. Anything repeated takes a throw of the dice.
 import { M, type Kit, type Paint, type V2, type V3 } from '../../kit.ts';
+import { GREEN, tuft } from '../grow.ts';
 import { P } from '../palette.ts';
 
 const p = (c: number, m: Paint['m'], extra: Partial<Paint> = {}): Paint => ({ c, m, ...extra });
@@ -247,13 +248,7 @@ export function scars(k: Kit, w: number, d: number, y: number, n = 6) {
 
 // ---- things that grow in the gaps
 
-export function weed(k: Kit, x: number, y: number, z: number, s = 0.3, n = 5, c: Paint = Q.weed) {
-  k.paint(c); for (let i = 0; i < n; i++) { const a = k.rand() * 6.283, l = s * (0.6 + k.rand() * 0.7), o = l * (0.2 + k.rand() * 0.5), w = 0.012 + s * 0.03, ca = Math.cos(a), sa = Math.sin(a); const b: V3 = [x + ca * 0.03, y, z + sa * 0.03], t: V3 = [x + ca * o, y + l, z + sa * o]; k.tri([b[0] - sa * w, b[1], b[2] + ca * w], [b[0] + sa * w, b[1], b[2] - ca * w], t); k.tri([b[0] + sa * w, b[1], b[2] - ca * w], [b[0] - sa * w, b[1], b[2] + ca * w], t); }
-}
-/** A leafy lump: crossed cards rather than a ball, so its edge is ragged against the sky. */
-export function leaves(k: Kit, x: number, y: number, z: number, r: number, n: number, c: Paint, flat = 0.6) {
-  for (let i = 0; i < n; i++) { const a = k.rand() * 6.283, u = k.rand() * 2 - 1, q = Math.sqrt(1 - u * u), R = r * (0.55 + k.rand() * 0.45), px = x + Math.cos(a) * q * R, py = y + u * R * flat, pz = z + Math.sin(a) * q * R, s = r * (0.2 + k.rand() * 0.16), b = k.rand() * 6.283, t = (k.rand() - 0.5) * 1.6; const e: V3 = [Math.cos(b) * s, Math.sin(t) * s * 0.6, Math.sin(b) * s], f: V3 = [-Math.sin(b) * s * Math.sin(t), Math.cos(t) * s, Math.cos(b) * s * Math.sin(t)]; k.paint(c); k.sheet([px - e[0] - f[0], py - e[1] - f[1], pz - e[2] - f[2]], [px + e[0] - f[0], py + e[1] - f[1], pz + e[2] - f[2]], [px + e[0] + f[0], py + e[1] + f[1], pz + e[2] + f[2]], [px - e[0] + f[0], py - e[1] + f[1], pz - e[2] + f[2]]); }
-}
+export function weed(k: Kit, x: number, y: number, z: number, s = 0.3, n = 5, c: Paint = Q.weed) { tuft(k, x, y, z, s * 1.1, s > 0.34 && n > 3 ? 3 : 2, s > 0.9 ? { ...GREEN.cord, c: c === Q.weed ? 0x8f9448 : GREEN.cord.c } : { ...GREEN.weed, c: mix(c.c, 0x8a9a55, 0.4) }, s > 0.9 ? s * 0.6 : s * 1.1); }
 /** Two wheels, one careful owner. Leaning a little to its left. Front toward +X. */
 export function bicycle(k: Kit, c: Paint, basket = false) {
   k.push().roll(0).pitch(-0.16); const R = 0.33, a: V3 = [-0.5, R, 0], b: V3 = [0.54, R, 0], crank: V3 = [-0.06, 0.29, 0], seat: V3 = [-0.2, 0.78, 0], head: V3 = [0.36, 0.8, 0];

@@ -42,6 +42,8 @@ export const look = {
   uWet: { value: 0 },              // how much of the rain is still lying about
   uOutAt: { value: Array.from({ length: OUTS }, () => new Vector4(0, -999, 0, 0)) },      // lamps that have been put out: the middle, and how far gone
   uOutBy: { value: Array.from({ length: OUTS }, () => new Vector3()) },                    // and how far either way
+  /** What time of year it is out in the marsh: how green, how red, how dead. */
+  uSeason: { value: new Vector3(.37, 0, 0) },
   uWind: { value: new Vector3(1, 0, 0.4) },
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4(0, -999, 0, 1)) },    // xyz, radius
   uLampTint: { value: Array.from({ length: LAMPS }, () => new Color(0, 0, 0)) },
@@ -130,6 +132,8 @@ export function setLight(minute: number, dayOfYear = 286, weather: Weather = 'fa
   const t = m < rise ? m / rise * RISE : m < set ? RISE + (m - rise) / (set - rise) * (SET - RISE) : SET + (m - set) / (1440 - set) * (1440 - SET);
   let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1].at <= t) i++; const a = KEYS[i], b = KEYS[i + 1], k = smooth(0, 1, (t - a.at) / (b.at - a.at));
   hour.minute = m; hour.day = dayOfYear; hour.weather = weather;
+  // Green comes up from the root in April and has gone to gold by November. Whatever sheds does it late here, and all in one week.
+  look.uSeason.value.set(smooth(98, 158, dayOfYear) * smooth(304, 232, dayOfYear), smooth(290, 318, dayOfYear) * smooth(362, 338, dayOfYear), Math.max(smooth(112, 62, dayOfYear), smooth(322, 356, dayOfYear)));
   look.uLamps.value = lerp(a.lamps, b.lamps, k); look.uExposure.value = lerp(a.exposure, b.exposure, k); look.uHaze.value = 1 / (lerp(a.haze, b.haze, k) * s.haze); look.uCloud.value = s.cloud;
 
   const day = sunAt(m, dayOfYear, look.uDay.value), up = day.y, air = airFor(s.dust), sun = calm(air.sun(up)), g = lift(up) * s.sun, moon = smooth(-.07, -.15, up) * (weather === 'fair' ? 1 : s.sun * .6 + .06);

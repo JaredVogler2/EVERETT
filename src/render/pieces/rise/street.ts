@@ -7,7 +7,7 @@ import { bench, blot, bulb, clamp, dip, HALF, hash, lay, lerp, lit, note, panel,
 import { LANES, RISE, STREET, UP, Y, flat } from './plan.ts';
 import { reeds, weed } from './green.ts';
 import { pools } from './rooms.ts';
-import { bicycle, dustbin, milk, shoe, wheelie } from './things.ts';
+import { bicycle, buffer, dustbin, milk, shoe, wheelie } from './things.ts';
 
 const S = STREET, TAR: Paint = { c: 0x3a3837, m: M.ground, vary: 0.03 }, FLAG: Paint = { c: 0x8b8578, m: M.stone, vary: 0.09 }, POUR: Paint = { c: 0x8f8a80, m: M.stone, vary: 0.05 }, KERB: Paint = { c: 0x7d7a74, m: M.stone, vary: 0.1 }, JOINT: Paint = { c: 0x3c372f, m: M.ground, vary: 0 }, RAIL: Paint = { c: 0x74706a, m: M.metal, vary: 0.05 };
 /** Height of the road across its width. */
@@ -98,6 +98,8 @@ function wires(k: Kit) {
 /** Things standing about on the pavement that belong to nobody in particular. */
 function clutter(k: Kit) {
   k.at(246.05, UP, 17.4, HALF + 0.06, k => { k.solid(1.6, 0.36, 0, 0, 0, 1); k.roll(0).pitch(-0.06); bicycle(k, tint(P.teal, 0x4a7c7a, { m: M.paint }), { basket: P.pale, turn: 0.5 }); });
+  // At the bottom of the hill, where the carts stop.
+  { const p = POLES[3], q = poleAt(p, .8); k.at(q[0], UP - .02, q[2], HALF, k => { k.pitch(-.012); buffer(k, .142, 'CARTS'); }); k.solid(.5, 1.2, q[0] + .1, q[2], UP, 1.7); }
   k.at(252.62, UP, -8.35, 0, k => wheelie(k, { c: 0x35503f, m: M.paint, vary: 0.02 }, { no: '3', lid: 0.35, full: true })); dustbin(k, 252.55, UP, 14.3, { no: '9', tilt: 0.09 }); dustbin(k, 252.62, UP, 31.9, { paint: tint(P.steel, 0x6b6f63), off: true }); k.solid(0.6, 0.65, 252.62, -8.35, UP, 1).solid(0.5, 0.5, 252.55, 14.3, UP, 0.7, true).solid(0.5, 0.5, 252.62, 31.9, UP, 0.7, true);
   // A chair by the kerb with its own terms.
   k.at(251.95, UP, 27.4, -HALF - 0.3, k => { k.paint(tint(P.mustard, 0xa98548)); for (const x of [-0.17, 0.17]) { k.beam([x, 0, 0.17], [x, 0.44, 0.15], 0.034).beam([x, 0, -0.17], [x, 0.86, -0.24], 0.034); } k.box(0.4, 0.03, 0.38, 0, 0.43, 0).beam([-0.18, 0.8, -0.235], [0.18, 0.8, -0.235], 0.03, 0.09); note(k, 0, 0.62, -0.17, 0.26, 0.2, 0, 0.05); k.push().move(0, 0.62, -0.168).roll(0.05).paint({ c: 0x2f3a45, m: M.paper, vary: 0 }).letters('TAKE IT', 0.05, 0, 0.015, 0, { weight: 0.009, hand: 0.08 }).letters('SIT FIRST', 0.036, 0, -0.06, 0, { weight: 0.006, hand: 0.08 }).pop(); });

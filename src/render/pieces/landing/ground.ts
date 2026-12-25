@@ -4,7 +4,7 @@ import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { P } from '../palette.ts';
 import { bleed, bulb, face, finish, gooseneck, HALF, note, SOFT, TAU, tint, weed } from './bits.ts';
 import { flat, ramp, SITE } from './plan.ts';
-import { potted } from './trees.ts';
+import { GREEN, bush } from '../grow.ts';
 
 const S = SITE, Y = S.y, UP = S.up, N = S.notch.z;
 export const QUAY: Paint = { c: 0x8d877c, m: M.ground, vary: 0.1 }, WALL: Paint = { c: 0x7d766b, m: M.stone, vary: 0.13 }, DAMP: Paint = { c: 0x54574a, m: M.stone, vary: 0.14 }, WEED: Paint = { c: 0x36402b, m: M.stone, vary: 0.2 };
@@ -115,20 +115,9 @@ function square(k: Kit) {
     const at = (j: number) => HALF + (from + (to - from) * j / 26) * Math.PI, a = at(i), b = at(i + 1), w = 0.005 + 0.007 * rub, y = Y + 0.017, p = (t: number, q: number): V3 => [227.2 + Math.cos(t) * q, y, 2.9 - Math.sin(t) * q];
     k.paint({ c: n % 2 ? 0x5a4d45 : 0x64574d, m: M.ground, vary: 0.03 }).quad(p(a, r + o - w), p(a, r + o + w), p(b, r + o + w), p(b, r + o - w));
   }
-  // Two wheel hollows that hold the rain, a manhole, and a drain with a fish by it.
-  for (const [x, z, rx, rz, t] of [[220.4, -8.3, 0.95, 0.42, 0.5], [219.3, 6.7, 0.7, 0.34, -0.9], [230.6, 8.6, 1.1, 0.2, 0.02], [234.4, 8.62, 0.8, 0.18, 0]] as const) puddle(k, x, z, rx, rz, t);
+  // A manhole, and a drain with a fish by it. Where the rain stands is up to the rain.
   k.at(223.9, Y + 0.014, 5.9, 0.3, k => { k.paint(P.iron).lathe([[0.36, 0], [0.34, 0.012], [0.001, 0.012]], 18, 0, 0, 0, { caps: false }); k.paint({ c: 0x4b4f52, m: M.metal }); for (let i = -3; i <= 3; i++) k.box(0.05, 0.007, 2 * Math.sqrt(0.1 - i * i * 0.0081) * 0.86, i * 0.09, 0.012, 0, { bottom: true }); });
   k.at(228.7, Y + 0.012, 8.14, 0, k => { k.paint(P.black); lay(k, -0.36, -0.17, 0.36, 0.17, 0.002); k.paint(P.iron); for (let i = 0; i < 9; i++) k.box(0.028, 0.02, 0.36, -0.33 + i * 0.083, 0, 0, { bottom: true }); for (const z of [-0.18, 0.18]) k.box(0.76, 0.022, 0.03, 0, 0, z, { bottom: true }); });
-}
-/** Rain that has stayed. Dark damp round a piece of sky. */
-function puddle(k: Kit, x: number, z: number, rx: number, rz: number, turn: number, y = Y) {
-  const n = 16, f = k.rand() * TAU, g = k.rand() * TAU, q = Array.from({ length: n }, (_, i) => 1 + 0.16 * Math.sin(i / n * TAU * 2 + f) + 0.09 * Math.sin(i / n * TAU * 3 + g));
-  k.at(x, y, z, turn, k => {
-    for (const [s, c, h, m] of [[1.22, 0x4f453d, 0.0125, M.ground], [1, 0x2c373c, 0.0165, M.glass]] as const) {
-      const at = (i: number): V3 => { const a = i / n * TAU; return [Math.cos(a) * rx * q[i % n] * s, h, -Math.sin(a) * rz * q[i % n] * s]; };
-      k.paint({ c, m, vary: 0 }); for (let i = 0; i < n; i += 1) k.tri([0, h, 0], at(i), at(i + 1));
-    }
-  });
 }
 /** Painted one hot weekend by somebody confident. It points at the pier. */
 function compass(k: Kit) {
@@ -242,8 +231,15 @@ function softGround(k: Kit) {
 /** Half a channel buoy, right way up at last, with the river still on it. */
 function buoyPlanter(k: Kit) {
   k.at(229.0, UP, 6.35, 0.4, k => {
-    k.ground(UP, 0.4, 0.7).paint({ c: 0x4d6a58, m: M.metal, vary: 0.02 }).lathe([[0.34, 0], [0.55, 0.16], [0.62, 0.42]], 14, 0, 0, 0, { caps: false }).paint({ c: 0x7a5442, m: M.metal }).lathe([[0.624, 0.42], [0.63, 0.5], [0.58, 0.52], [0.55, 0.44]], 14, 0, 0, 0, { caps: false }).noGround(); k.paint(P.cream).push().move(0, 0.28, 0.6).pitch(-0.24).letters('7', 0.2, 0, -0.1, 0.018, { weight: 0.035 }).pop();
-    k.paint({ ...P.dirt, c: 0x4a3c30 }).lathe([[0.56, 0.45], [0.001, 0.48]], 12, 0, 0, 0, { caps: false }); potted(k, -0.2, 0.46, 0.1, 'geranium', 1.3); potted(k, 0.24, 0.46, -0.12, 'herb', 1.3); potted(k, 0.18, 0.46, 0.26, 'geranium', 1.1); potted(k, -0.16, 0.46, -0.3, 'marigold', 1);
+    // It was round underneath. Two railroad ties, sawn to fit, see to that.
+    for (const s of [-1, 1]) { k.paint({ ...P.timber, vary: 0.08 }).soft(1.02, 0.15, 0.17, 0, 0, s * 0.27, 0.014); for (const e of [-1, 1]) k.push().move(e * 0.40, 0.15, s * 0.27).roll(e * 0.60).soft(0.20, 0.07, 0.15, 0, 0, 0, 0.012).pop(); }
+    k.push().move(0, 0.09, 0).ground(UP, 0.4, 0.7).worn(0.62).paint({ c: 0x4d6a58, m: M.metal, vary: 0.02 }).lathe([[0.02, 0], [0.20, 0.014], [0.36, 0.055], [0.47, 0.115], [0.55, 0.20], [0.60, 0.31], [0.622, 0.42]], 26, 0, 0, 0, { caps: false }).paint({ c: 0x7a5442, m: M.metal }).lathe([[0.622, 0.42], [0.650, 0.425], [0.652, 0.440], [0.632, 0.446], [0.632, 0.50], [0.618, 0.512], [0.602, 0.500], [0.598, 0.40]], 26, 0, 0, 0, { caps: false }).noGround();
+    // The seam the yard welded, the lug it hung by, and its number, for anybody looking for it.
+    k.paint({ c: 0x44594c, m: M.metal }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.ball(0.013, 0.013, 0.013, Math.cos(a) * 0.641, 0.468, Math.sin(a) * 0.641, 6, 4); } k.paint(P.cream).push().move(0, 0.285, 0.590).pitch(0.42).letters('7', 0.2, 0, -0.1, 0.006, { weight: 0.035 }).pop();
+    k.worn(0.08).paint({ ...P.dirt, c: 0x3a2a1e }).lathe([[0.60, 0.44], [0.40, 0.462], [0.001, 0.470]], 22, 0, 0, 0, { caps: false });
+    bush(k, -0.18, 0.45, 0.08, { r: 0.30, h: 0.40, seed: 71, leaf: { ...GREEN.shrub, c: 0x4d6b38 }, size: 0.19, stems: false, n: 34, bloom: 0xc05468, much: 46 }); bush(k, 0.27, 0.45, 0.20, { r: 0.21, h: 0.26, seed: 72, leaf: { ...GREEN.shrub, c: 0x6d7f58 }, size: 0.13, stems: false, n: 26 }); bush(k, 0.20, 0.45, -0.24, { r: 0.25, h: 0.30, seed: 73, leaf: { ...GREEN.shrub, c: 0x55703a }, size: 0.16, stems: false, n: 28, bloom: 0xd0912f, much: 50 });
+    // Something that has found its own way over the side, and down.
+    for (let i = 0; i < 15; i++) { const a = 0.55 + 0.80 * k.rand(), down = i / 15, q = 0.645 + 0.03 * k.rand(), l = 0.13 + 0.05 * k.rand(), c = Math.cos(a), s = Math.sin(a), d: V3 = [c * 0.35 + s * (k.rand() - 0.5) * 0.9, -0.80, s * 0.35 - c * (k.rand() - 0.5) * 0.9]; k.paint({ ...GREEN.shrub, c: i % 3 ? 0x5f7a45 : 0x738a4e, wind: 0.3 }).spray([c * q, 0.53 - 0.30 * down, s * q], d, [-s, 0, c], l, l * 0.9, { out: [c, 0.35, s], dim: 0.70, tip: 1, rows: 1, flip: i % 2 > 0 }); } k.worn().pop();
     k.solid(1.2, 1.2, 0, 0, 0, 0.6, true);
   });
 }

@@ -3,14 +3,26 @@
 // and from how old, how worn and how damp it is. A street of houses is a
 // single draw call.
 import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from 'three';
-import { around } from './around.ts';
+import { around, pool } from './around.ts';
 import { bounced } from './bounce/bounce.ts';
 import { CLOUDS, COMMON, LIGHT, MATTER } from './glsl.ts';
 import { look, OUT_COUNT } from './look.ts';
 import { matter } from './matter.ts';
 import type { Mesh } from './kit.ts';
 
-const VERT = /* glsl */`
+/**
+ * A spray of leaves shows its broad side to whoever looks. It keeps its foot and turns round its twig; and a twig that points
+ * straight at the eye is bent aside a little. `q` is how far this corner is out from the twig, and in w how far along it, with
+ * the sign of the side it is on; `o` is the way the twig goes (Kit.spray writes them down). `V` is the way to the eye.
+ */
+export const TURN = /* glsl */`
+bool turns(float id,vec4 q){ return id>70.5&&int(id+.5)%16==7&&q.w!=0.; }
+vec3 broad(vec3 at,vec4 q,vec2 o,mat3 m,vec3 V){
+  float a=abs(q.w)-.001; vec3 d=vec3(o,1.-abs(o.x)-abs(o.y)); if(d.z<0.) d.xy=(1.-abs(d.yx))*vec2(d.x<0.?-1.:1.,d.y<0.?-1.:1.);
+  d=normalize(m*d); V=normalize(V); vec3 out_=m*q.xyz,e=normalize(d-V*dot(d,V)*.5),s=cross(e,V); float l=length(s),b=sign(q.w)*length(out_);
+  return at-out_-d*a+e*a+(l>1e-3?s/l*b:out_);
+}`;
+export const VERT = /* glsl */`
 #include <common>
 #include <skinning_pars_vertex>
 attribute vec4 aColor, aAux, aEdge, aMore;
@@ -22,6 +34,9 @@ uniform float uTime, uStill;
 uniform vec3 uWind;
 uniform highp sampler2D uKinds;
 varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
+#ifdef LEAVES
+${TURN}
+#endif
 void main(){
   vec3 objectNormal=normal;
   vec3 transformed=position;
@@ -33,6 +48,9 @@ void main(){
     objectNormal=mat3(instanceMatrix)*objectNormal;
   #endif
   vec4 worldPosition=modelMatrix*vec4(transformed,1.);
+  #ifdef LEAVES
+    if(turns(aAux.x*255.,aEdge)) worldPosition.xyz=broad(worldPosition.xyz,aEdge*32.767,aMore.xz*2.-1.,mat3(modelMatrix),cameraPosition-worldPosition.xyz);
+  #endif
   float loose=aAux.z;
   if(loose>.003){
     float t=uTime*(1.-uStill);
@@ -49,6 +67,9 @@ void main(){
   #endif
   vAt=worldPosition.xyz; vOwn=position; vN=normalize(mat3(modelMatrix)*objectNormal); vSurf=aAux; vEdge=aEdge*32.767; vMore=aMore;
   int id=int(aAux.x*255.+.5); vSurf.x=float(id);
+  #ifdef CAST
+    if(id==19) gl_Position=vec4(0.,0.,2.,1.); // the sun goes through a window
+  #endif
   // Some patterns run down each part. Bricks and shingles run level round the house, and the ground lies where it lies.
   float how=texelFetch(uKinds,ivec2(id*6,0),0).w; vec3 on=normalize(objectNormal);
   if(how<.5){ int m=id&15; vGrain=aUv; if(m<3||m==5||m==14) vGrain.y+=aMore.y*7.31; }
@@ -147,9 +168,10 @@ void main(){
     float w=g.x*TAU/.115, ribs=1.-smoothstep(.16,.44,foot/.115), c=cos(w)*ribs; slope.x+=c*.60; s.occ*=mix(1.,.72+.28*(sin(w)*.5+.5),ribs*.8); rise+=.17*(1.-ribs);
   } else if(m==7){ s.soft=.35; s.thin=id==7?.55:0.; s.albedo*=mix(vec3(.72,.80,.74),vec3(1.22,1.12,.92),dice)*(.80+.40*vnoise3(vAt*1.9)); }
   else if(m==5){ s.soft=.40; } else if(m==6){ s.soft=.55; s.thin=.12; } else if(m==13){ s.soft=.3; s.thin=.30; }
-  else if(id==91){ // grass: sun-bleached here, green where the water lies
-    float dry=vnoise(vAt.xz*.17)*.6+vnoise(vAt.xz*.71)*.4; s.albedo*=mix(vec3(.78,.94,.62),vec3(1.42,1.22,.80),dry); s.soft=.3;
+  else if(id==91){ // grass: sun-bleached here, green where the water lies, and straw as soon as there has been a frost
+    float dry=vnoise(vAt.xz*.17)*.6+vnoise(vAt.xz*.71)*.4; s.albedo*=mix(vec3(.78,.94,.62),vec3(1.42,1.22,.80),dry)*mix(vec3(1.),vec3(1.95,1.38,1.45),uSeason.z*(.55+.45*dry)); s.soft=.3;
   }
+  else if(id==187&&vMore.w>.01) s.albedo*=mix(vec3(1.),marsh(.85)*vec3(1.06,.82,.49),vMore.w);
   // Weather and hands. Water runs down a wall and takes the dirt with it, and lies along the bottom.
   if(m!=3&&m!=4&&m!=6&&m!=7&&m!=13){
     float up=face.y, wallish=1.-smoothstep(.2,.7,abs(up)), out_=smoothstep(.25,.8,vSurf.w);
@@ -167,9 +189,13 @@ void main(){
 
   // Rain, on whatever has nothing over it. It all goes darker, and what lies flat has the sky in it.
   if(uWet>.004&&m!=3&&m!=6){
-    float wet=uWet*smoothstep(.42,.86,s.sky*mix(1.,min(1.,openTo(vec3(0.,1.,0.))*1.6),airKnown)), flatly=smoothstep(.55,.96,s.ng.y), pool=flatly*smoothstep(.36,.62,vnoise(vAt.xz*.55+3.)*.62+vnoise(vAt.xz*2.1)*.30+(.5-high)*.25)*(m==11||m==8||m==15?1.:.55), soak=(1.-s.metal)*smoothstep(.2,.8,rough);
-    s.albedo*=1.-.52*wet*soak*mix(.55,1.,smoothstep(-.2,.5,s.ng.y)); rough=mix(rough,mix(.34,.06,pool),wet*mix(.55,1.,max(flatly,pool))); slope*=1.-wet*pool*.96; s.metal*=1.-wet*pool;
-    if(pool*wet>.05){ vec2 q=vAt.xz*5.+uTime*.9*(1.-uStill); slope+=(vec2(vnoise(q),vnoise(q.yx+9.))-.5)*.05*uRain; }
+    float wet=uWet*smoothstep(.42,.86,s.sky*mix(1.,min(1.,openTo(vec3(0.,1.,0.))*1.6),airKnown)), flatly=smoothstep(.55,.96,s.ng.y), lies=m==11||m==8||m==15?1.:.45, low=vnoise(vAt.xz*.42+3.)*.58+vnoise(vAt.xz*1.55)*.30+vnoise(vAt.xz*6.1)*.06+(.5-high)*.30, pool=smoothstep(.985,.998,s.ng.y)*lies*smoothstep(.50,.575,low), soak=(1.-s.metal)*smoothstep(.2,.8,rough);
+    // Damp first, then a skin of water, then a place deep enough to stand in.
+    s.albedo*=1.-(.42+.16*pool)*wet*soak*mix(.55,1.,smoothstep(-.2,.5,s.ng.y)); rough=mix(rough,mix(mix(.36,.17,lies*smoothstep(.30,.50,low)),.035,pool),wet*mix(.55,1.,max(flatly,pool))); slope*=1.-wet*pool*.985; s.metal*=1.-wet*pool;
+    #ifdef WET
+    wetHere=wet*max(pool,flatly*lies*.75);
+    #endif
+    if(pool*wet>.05){ float t=uTime*(1.-uStill), near=1.-smoothstep(9.,20.,dist); vec2 q=vAt.xz*5.+t*.9; slope+=(vec2(vnoise(q),vnoise(q.yx+9.))-.5)*.035*uRain; if(near>0.&&uRain>.01) for(int i=0;i<2;i++){ vec2 g=vAt.xz*(i==0?5.1:7.7)+float(i)*13.7, c=floor(g), f=fract(g)-.5; float r=hash12(c), go=t*(1.5+.5*float(i))+r, a1=fract(go); f-=(vec2(hash12(c+floor(go)),hash12(c+3.3+floor(go)))-.5)*.5; float l=length(f), ring=sin((l-a1*.42)*62.)*exp(-pow((l-a1*.42)*15.,2.))*(1.-a1); slope+=f/max(l,.02)*ring*.42*uRain*near*pool; } }
   }
   float fade=1.-blurry*.85; slope*=fade; vec3 n=normalize(s.ng+T*slope.x+BT*slope.y+ET*bend.x+EB*bend.y); if(dot(n,V)<.02) n=normalize(n+V*(.04-dot(n,V))); s.n=n;
   // What a pixel can't show as shape it shows as shine.
@@ -180,7 +206,7 @@ void main(){
   float glow=vSurf.y, on=mix(clamp(uLamps*1.25-.04,0.,1.),1.,uGlow);
   if(glow>.003) for(int i=0;i<${OUT_COUNT};i++){ vec3 q=abs(vAt-uOutAt[i].xyz)-uOutBy[i]; if(max(q.x,max(q.y,q.z))<0.) on*=1.-uOutAt[i].w; }
   vec3 soft=vec3(0.), c;
-  if(m==3&&vEdge.z>.12&&vEdge.w>.12){ // a window, and whoever lives behind it
+  if(id==3&&vEdge.z>.12&&vEdge.w>.12){ // a window, and whoever lives behind it
     vec3 X,Y,ex=dFdx(vec3(vEdge.xy,0.)),ey=dFdy(vec3(vEdge.xy,0.)); grainOf(s.ng,px,py,ex.xy,ey.xy,X,Y); vec3 d=vec3(dot(-V,X),dot(-V,Y),dot(V,s.ng)), sd=vec3(dot(uSun,X),dot(uSun,Y),-dot(uSun,s.ng)); float open=mix(mix(.10,1.,s.sky),mix(.62,1.,s.sky),airKnown);
     vec3 in_=parlor(vEdge.xy,vEdge.zw,d,sd,vMore.y,glow>.003?on*smoothstep(0.,.5,glow+.12):0.,vec3(1.,.60,.27)*1.25,page(s.ng)*open,sd.z<-.02?uSunColor*castShade(vAt,s.ng)*.82:vec3(0.));
     // Old glass is never quite flat, and no two panes hang alike.
@@ -205,9 +231,9 @@ export interface PaintOptions { double?: boolean; indoor?: number }
 /** Every painted object shares the look uniforms and keeps a few of its own. */
 export function paintMaterial(opt: PaintOptions = {}): ShaderMaterial {
   const mat = new ShaderMaterial({
-    vertexShader: VERT, fragmentShader: FRAG, lights: true, side: opt.double ? DoubleSide : FrontSide,
+    vertexShader: VERT, fragmentShader: FRAG, lights: true, side: opt.double ? DoubleSide : FrontSide, defines: { WET: 1 },
     uniforms: {
-      ...UniformsUtils.clone(UniformsLib.lights), ...look, ...matter, ...bounced, ...around,
+      ...UniformsUtils.clone(UniformsLib.lights), ...look, ...matter, ...bounced, ...around, ...pool,
       uIndoor: { value: opt.indoor ?? 1 }, uGlow: { value: 0 },
       uAccent: { value: new Vector4(0, 0, 0, 0) }, uLift: { value: 0 },
     },

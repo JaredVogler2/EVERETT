@@ -4,6 +4,7 @@ import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { LAND } from '../../../core/places.ts';
 import { P } from '../palette.ts';
 import { blade, finish, HALF, TAU, tint, wobble } from './bits.ts';
+import { potted } from '../grow.ts';
 import { SITE } from './plan.ts';
 
 const R = LAND.rail, Y = SITE.y, X = R.x, TOP = 1.98, HAND = 1.06, LOW = 0.74;
@@ -109,7 +110,7 @@ function left(k: Kit, old: boolean, week: boolean) {
   k.push().move(X + 0.03 * 1.3 + 0.115, Y + 1.36, -6.56).turn(HALF).roll(0.03); k.paint(P.alloy).box(0.092, 0.075, 0.006, 0, -0.037, -0.003); for (const x of [-0.021, 0.021]) { k.paint(tint(P.paper, 0xc9b48e, { vary: 0 })).quad([x - 0.018, -0.03, 0.004], [x + 0.018, -0.03, 0.004], [x + 0.018, 0.03, 0.004], [x - 0.018, 0.03, 0.004]); k.paint(tint(P.paper, x < 0 ? 0x7a5a44 : 0x5f4638, { vary: 0 })).quad([x - 0.012, -0.03, 0.005], [x + 0.012, -0.03, 0.005], [x + 0.007, -0.004, 0.005], [x - 0.007, -0.004, 0.005]).push().move(x, 0.006, 0.005).pitch(HALF).lathe([[0.0075, 0], [0.001, 0.0003]], 8, 0, 0, 0, { caps: false }).pop(); } k.pop();
   k.paint(tint(P.paper, 0xe0d3b0)).sheet([X + 0.112, Y + 0.98 + 0.2, -3.79], [X + 0.12, Y + 1.19, -3.72], [X + 0.1, Y + 1.27, -3.71], [X + 0.094, Y + 1.26, -3.78]);
   // Geraniums in a caulk tin, tied to the end post by someone who comes every day.
-  k.push().move(X + 0.15, Y + 0.5, -3.75); k.paint(tint(P.steel, 0x7f8a86)).lathe([[0.055, 0], [0.057, 0.12], [0.05, 0.12]], 11, 0, 0, 0, { caps: false }); k.paint(P.dirt).lathe([[0.05, 0.105], [0.001, 0.11]], 9, 0, 0, 0, { caps: false }); k.paint(P.rope).push().move(-0.12, 0.07, 0).pitch(HALF).torus(0.19, 0.005, 0, 0, 0, 14, 3).pop(); k.paint(tint(P.leaf, 0x5d7a44)); for (let i = 0; i < 9; i++) { const q = i * 2.4, r = 0.05 + (i % 3) * 0.018; blade(k, [Math.cos(q) * 0.012, 0.11, Math.sin(q) * 0.012], [Math.cos(q) * r, 0.17 + (i % 4) * 0.025, Math.sin(q) * r], 0.05, [-Math.sin(q), 0, Math.cos(q)]); } k.paint({ c: 0xb8505a, m: M.leaf }); for (const [x, y, z] of [[0.03, 0.27, 0.02], [-0.02, 0.25, -0.03], [0.02, 0.24, -0.045]]) k.ball(0.022, 0.017, 0.022, x, y, z, 6, 4).beam([x * 0.3, 0.13, z * 0.3], [x, y, z], 0.004); k.pop();
+  k.push().move(X + 0.15, Y + 0.5, -3.75); k.paint(tint(P.steel, 0x7f8a86)).lathe([[0.055, 0], [0.057, 0.12], [0.05, 0.12]], 11, 0, 0, 0, { caps: false }); k.paint(P.dirt).lathe([[0.05, 0.105], [0.001, 0.11]], 9, 0, 0, 0, { caps: false }); k.paint(P.rope).push().move(-0.12, 0.07, 0).pitch(HALF).torus(0.19, 0.005, 0, 0, 0, 14, 3).pop(); potted(k, 0, 0.105, 0, 'geranium', 0.62); k.pop();
   if (old) { k.push().move(X + 0.055, Y + LOW - 0.11, -5.1).turn(HALF); k.paint({ c: 0x4f7f86, m: M.cloth }).quad([-0.035, -0.12, 0.004], [0.035, -0.12, 0.004], [0.03, 0, 0.004], [-0.03, 0, 0.004]); k.paint(P.cream).box(0.066, 0.02, 0.012, 0, -0.005, 0); k.pop(); peg(X + 0.06, Y + LOW - 0.085, -5.1); }
 }
 

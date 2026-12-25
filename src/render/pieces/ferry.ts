@@ -26,6 +26,12 @@ export function ferryHull(): Mesh {
     k.skin(side > 0 ? [row(lo), row(hi)] : [row(hi), row(lo)], { closed: false });
     if (name === 'white' || name === 'mustard') { const top = T.map(t => at(t, hi, side, out)), inn = T.map(t => at(t, hi, side, -0.1)); k.skin(side > 0 ? [top, inn] : [inn, top], { closed: false }); }
   }
+  // The stem, which the two sides are fastened to, with an iron band down the front for whatever she meets.
+  { const up = [-.95, -.55, -.1, .14, .24, .7, 1.2, 1.5, 1.92, 2.02], ring = (y: number, w: number, a: number, b: number): V3[] => { const [x, yy] = at(1, y, 1), q = half(1, y) + w; return [[x - a, yy, q], [x + b, yy, q * .34 + .012], [x + b, yy, -q * .34 - .012], [x - a, yy, -q]]; };
+    for (const [name, lo, hi] of [['oxblood', 0, 3], ['cream', 3, 4], ['riverDark', 4, 9]] as const) k.paint(P[name]).skin(up.slice(lo, hi + 1).map(y => ring(y, .028, .20, .075)), { flat: true });
+    const [x, y] = at(1, 2.02, 1), w = half(1, 2.02) + .05; k.paint(P.riverDark).skin([[y - .02, 0], [y + .16, 0], [y + .20, .03]].map(([v, i]): V3[] => [[x - .24 + i, v, w - i], [x + .09 - i, v, w * .5 - i * .5], [x + .09 - i, v, -w * .5 + i * .5], [x - .24 + i, v, -w + i]]), { flat: true, caps: true });
+    k.paint(P.iron).skin(up.map((v): V3[] => { const [a, b] = at(1, v, 1); return [[a + .070, b, .026], [a + .088, b, .020], [a + .088, b, -.020], [a + .070, b, -.026]]; }), { flat: true });
+    const T1 = [.86, .90, .94, .97, 1], L = T1.map(t => at(t, 2.02, 1, .02)), Q = T1.map(t => at(t, 2.02, -1, .02)); k.paint(P.pale).fan([...L.map((p): V3 => [p[0], p[1] + .012, p[2]]), ...Q.reverse().map((p): V3 => [p[0], p[1] + .012, p[2]])]); }
   // Inside of the bulwark and the transom.
   k.paint(P.cream);
   for (const side of [-1, 1]) { const a = T.map(t => at(t, 1.5, side, -0.1)), b = T.map(t => at(t, 2.02, side, -0.1)); k.skin(side > 0 ? [b, a] : [a, b], { closed: false }); }
@@ -148,84 +154,6 @@ export function ferryHouse(): Mesh {
   return k.build();
 }
 
-/** The wheelhouse. Built to be stood in. */
-export function wheelhouse(): Mesh {
-  const k = new Kit(4021);
-  const W = FERRY.wheel, y = FERRY.roof + 0.06, x0 = W.x0, x1 = W.x1, long = x1 - x0, mid = (x0 + x1) / 2, hz = W.w / 2, sill = 0.98, head = 1.92;
-  k.ground(y, 0.6, 0.6).openSky(0.55);
-  k.paint(P.deck).boards(long - 0.1, W.w - 0.1, mid, y + 0.02, 0, { board: 0.16, along: 'z' });
-  const wall = (ax: number, az: number, bx: number, bz: number, panes: number, skipDoor = -1) => {
-    const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz), ry = Math.atan2(-dz, dx);
-    k.push().move(ax, y, az).turn(ry);
-    for (let i = 0; i < panes; i++) {
-      const w = l / panes, cx = w * (i + 0.5);
-      if (i === skipDoor) { k.openSky(0.9).paint(P.white).box(w, 0.03, 0.2, cx, 0.01, 0); continue; }
-      k.openSky(0.9).paint(P.cream).box(w, sill, 0.055, cx, 0, 0.012); k.openSky(0.4).paint(P.oxblood).box(w - 0.066, sill * 0.72, 0.014, cx, 0.02, -0.022); k.paint(P.pale).box(w - 0.066, 0.05, 0.024, cx, sill * 0.75, -0.024);
-      k.openSky(0.8).paint(P.white).box(w + 0.01, 0.045, 0.19, cx, sill, 0);
-    }
-    for (let i = 0; i <= panes; i++) k.openSky(0.7).paint(P.cream).box(0.065, W.h, 0.075, (l * i) / panes, 0, 0);
-    k.paint(P.cream).box(l, W.h - head, 0.06, l / 2, head, 0); k.paint(P.pale).box(l, 0.04, 0.1, l / 2, head - 0.02, 0);
-    k.pop();
-  };
-  wall(x0, hz, x1, hz, 4); wall(x1, hz, x1, -hz, 3); wall(x1, -hz, x0, -hz, 4, 2); wall(x0, -hz, x0, hz, 3);
-  // Roof, cambered a little, with a painted ceiling and one stain.
-  k.noGround().openSky(1);
-  const cam = (z: number) => 0.13 * (1 - (z / 2) ** 2), zs = [-1.95, -1.3, -0.65, 0, 0.65, 1.3, 1.95];
-  k.paint(P.oxblood); for (let i = 0; i + 1 < zs.length; i++) k.quad([x0 - 0.4, y + W.h + 0.08 + cam(zs[i + 1]), zs[i + 1]], [x1 + 0.5, y + W.h + 0.08 + cam(zs[i + 1]), zs[i + 1]], [x1 + 0.5, y + W.h + 0.08 + cam(zs[i]), zs[i]], [x0 - 0.4, y + W.h + 0.08 + cam(zs[i]), zs[i]]);
-  k.openSky(0.3).paint({ ...P.cream, vary: 0.02 }); for (let i = 0; i + 1 < zs.length; i++) k.quad([x0 - 0.4, y + W.h + cam(zs[i]), zs[i]], [x1 + 0.5, y + W.h + cam(zs[i]), zs[i]], [x1 + 0.5, y + W.h + cam(zs[i + 1]), zs[i + 1]], [x0 - 0.4, y + W.h + cam(zs[i + 1]), zs[i + 1]]);
-  k.openSky(1).paint(P.white); k.beam([x0 - 0.4, y + W.h + 0.05, -1.97], [x1 + 0.5, y + W.h + 0.05, -1.97], 0.05, 0.12).beam([x0 - 0.4, y + W.h + 0.05, 1.97], [x1 + 0.5, y + W.h + 0.05, 1.97], 0.05, 0.12).beam([x1 + 0.52, y + W.h + 0.1, -1.97], [x1 + 0.52, y + W.h + 0.1, 1.97], 0.05, 0.16).beam([x0 - 0.42, y + W.h + 0.1, -1.97], [x0 - 0.42, y + W.h + 0.1, 1.97], 0.05, 0.16);
-  // The bell sits on the roof. Its cord comes down through a brass eye.
-  const [cx, cy, cz] = FERRY.cord, by = y + W.h + 0.2;
-  k.paint(P.iron).beam([cx - 0.34, by, cz], [cx - 0.34, by + 0.62, cz], 0.055).beam([cx + 0.34, by, cz], [cx + 0.34, by + 0.62, cz], 0.055).beam([cx - 0.38, by + 0.62, cz], [cx + 0.38, by + 0.62, cz], 0.07);
-  k.paint(P.brass).lathe([[0.02, 0.0], [0.05, 0.0], [0.23, -0.4], [0.27, -0.5], [0.25, -0.5], [0.2, -0.38], [0.03, -0.03]].reverse() as [number, number][], 20, cx, by + 0.6, cz, { caps: false }); k.lathe([[0.27, 0.1], [0.23, 0.2], [0.165, 0.34], [0.14, 0.5], [0.06, 0.585], [0.01, 0.6]], 20, cx, by, cz, { caps: false });
-  k.openSky(0.4).paint(P.brass).push().move(cx, y + W.h - 0.03 + cam(cz), cz).pitch(Math.PI / 2).torus(0.035, 0.01, 0, 0, 0, 12, 6).pop();
-  k.anchor('bell', cx, by + 0.2, cz).anchor('cordTop', cx, y + W.h - 0.03, cz).anchor('cord', cx, cy, cz);
-  // Console under the forward windows: binnacle, telegraph, radio, clock.
-  k.openSky(0.45).paint(P.timber).soft(0.46, 0.94, 2.9, x1 - 0.3, y, 0, 0.03); k.paint(P.pale).soft(0.58, 0.05, 2.98, x1 - 0.33, y + 0.93, 0, 0.015);
-  k.paint(P.brass).lathe([[0.13, 0], [0.13, 0.05], [0.1, 0.07], [0.1, 0.1]], 16, x1 - 0.3, y + 0.98, -0.02); k.paint(P.glass).lathe([[0.09, 0], [0.07, 0.03], [0.01, 0.045]], 16, x1 - 0.3, y + 1.075, -0.02);
-  // Clock, on the post you look past when you are leaving a berth.
-  k.push().move(x0 + 0.075, y + 1.66, hz / 3).turn(Math.PI / 2);
-  k.paint(P.brass).push().pitch(Math.PI / 2).lathe([[0.15, -0.03], [0.155, 0.0], [0.15, 0.045], [0.13, 0.05]], 24, 0, 0, 0).pop();
-  k.paint({ ...P.paper, vary: 0 }).push().pitch(Math.PI / 2).lathe([[0.127, 0.051], [0.001, 0.0512]], 24, 0, 0, 0, { caps: false }).pop();
-  k.paint(P.black); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6, r = i % 3 ? 0.108 : 0.1; k.push().move(Math.sin(a) * r, Math.cos(a) * r, 0.0535).roll(-a).box(i % 3 ? 0.006 : 0.012, i % 3 ? 0.018 : 0.03, 0.002, 0, -0.012, 0).pop(); }
-  k.anchor('clock', 0, 0, 0.056).anchor('ferry.clock', 0, 0, 0.056).pop();
-  // Radio, with a handset on a curly lead.
-  k.paint(P.iron).soft(0.24, 0.2, 0.42, x1 - 0.27, y + 0.98, 0.98, 0.02); k.paint({ c: 0x43494d, m: 2 }).box(0.01, 0.15, 0.36, x1 - 0.395, y + 1.005, 0.98); k.paint(P.lampGreen).box(0.012, 0.035, 0.09, x1 - 0.4, y + 1.09, 0.87);
-  k.paint(P.black); for (let i = 0; i < 6; i++) k.box(0.012, 0.09, 0.008, x1 - 0.4, y + 1.03, 0.97 + i * 0.019); for (const z of [0.85, 0.91]) k.push().move(x1 - 0.4, y + 1.045, z).roll(Math.PI / 2).cyl(0.018, 0.02, 0, 0, 0, 10).pop();
-  k.push().move(x1 - 0.42, y + 1.0, 1.24).turn(0.3).paint(P.black).soft(0.075, 0.17, 0.05, 0, 0, 0, 0.015).pop(); k.tube(Array.from({ length: 34 }, (_, i): V3 => [x1 - 0.41 + 0.018 * Math.cos(i * 1.6), y + 0.99 - 0.12 * Math.sin(i / 33 * Math.PI), 1.2 - i * 0.004 + 0.018 * Math.sin(i * 1.6)]), 0.0045, 4);
-  k.anchor('radio', x1 - 0.42, y + 1.1, 0.98);
-  // Chart table to port. The little island was named by a seven-year-old.
-  k.paint(P.pale).push().move(2.35, y + 0.9, 1.2).roll(0).soft(1.25, 0.04, 0.58, 0, 0, 0, 0.012); k.paint({ ...P.paper, vary: 0.01 }).box(1.06, 0.004, 0.47, 0, 0.042, 0);
-  k.paint({ c: 0x9db3a6, m: 13, vary: 0.02 }).prism([[-0.5, -0.2], [-0.2, -0.22], [0.1, -0.08], [0.5, -0.14], [0.5, 0.05], [0.12, 0.1], [-0.16, -0.02], [-0.5, 0.02]], 0.0465, 0.0012);
-  k.paint({ c: 0xc9b07a, m: 13 }).prism([[-0.02, 0.0], [0.09, -0.015], [0.13, 0.015], [0.05, 0.035]], 0.048, 0.0015);
-  k.paint({ c: 0x3a4550, m: 13 }).push().move(0.07, 0.05, 0.13).pitch(-Math.PI / 2).letters('PLEASE LET ME DRIVE', 0.032, 0, 0, 0, { weight: 0.005, hand: 0.12 }).pop();
-  k.paint({ c: 0x7a4a35, m: 13 }).push().move(-0.32, 0.05, 0.14).pitch(-Math.PI / 2).letters('CHEESE', 0.026, 0, 0, 0, { weight: 0.004, hand: 0.12 }).pop().push().move(0.36, 0.05, 0.02).pitch(-Math.PI / 2).letters('MY DADS BACK', 0.022, 0, 0, 0, { weight: 0.004, hand: 0.12 }).pop();
-  k.paint({ c: 0xcf9d3f, m: 0 }).push().move(-0.25, 0.055, -0.13).turn(0.5).cyl(0.006, 0.0, 0, 0, 0, 6).beam([-0.08, 0, 0], [0.08, 0, 0], 0.011).pop();
-  k.anchor('chart', 0.05, 0.08, 0.05).pop();
-  k.paint(P.iron).beam([1.8, y, 1.44], [1.8, y + 0.9, 1.44], 0.04).beam([2.9, y, 1.44], [2.9, y + 0.9, 1.44], 0.04);
-  // The aft shelf. Room for one sock, which is a prop. A mug. A lunch tin. A cardigan.
-  k.paint(P.pale).box(0.24, 0.03, 1.5, x0 + 0.17, y + 1.0, 0.35); k.anchor('ferry.socks', x0 + 0.2, y + 1.06, 0.06);
-  k.paint(P.cream).lathe([[0.038, 0], [0.042, 0.01], [0.042, 0.095], [0.036, 0.095], [0.034, 0.015]], 14, x0 + 0.17, y + 1.03, 0.52, { caps: false }); k.push().move(x0 + 0.17, y + 1.08, 0.572).turn(Math.PI / 2).torus(0.026, 0.007, 0, 0, 0, 12, 5).pop();
-  k.paint({ c: 0x6d8a87, m: 2 }).soft(0.17, 0.12, 0.26, x0 + 0.18, y + 1.03, 0.85, 0.03);
-  k.push().move(x0 + 0.13, y + 1.66, 1.28).turn(Math.PI / 2); hungCoat(k, 0x56677a, 0x8a7a58); k.pop();
-  k.paint(P.lamp).ball(0.05, 0.06, 0.05, 2.0, y + W.h - 0.16, 0, 9, 7); k.paint(P.brass).lathe([[0.03, 0.05], [0.09, 0.0], [0.095, -0.03]], 12, 2.0, y + W.h - 0.09, 0, { caps: false }); k.anchor('cabinLamp', 2.0, y + W.h - 0.2, 0);
-  // Running lights on the wings.
-  k.openSky(1).paint(P.lampRed).box(0.12, 0.13, 0.1, x1 - 0.2, y + W.h - 0.2, -hz - 0.1); k.paint(P.lampGreen).box(0.12, 0.13, 0.1, x1 - 0.2, y + W.h - 0.2, hz + 0.1);
-  // The tally, in pencil, down the margin where the river runs out of chart.
-  k.paint({ c: 0x4a4f55, m: 13, vary: 0 }); for (let i = 0; i < 31; i++) { const g = Math.floor(i / 5), n = i % 5; k.push().move(2.35 + 0.47 - 0.055 * (g % 2) * 1.25, y + 0.9435, 1.2 - 0.19 + Math.floor(g / 2) * 0.042 + (n < 4 ? 0 : 0.0)).pitch(-Math.PI / 2); if (n < 4) k.box(0.0022, 0.022, 0.0008, n * 0.0075, 0, 0); else k.roll(1.05).box(0.0022, 0.036, 0.0008, 0.016, -0.004, 0); k.pop(); }
-  k.anchor('port', 1.92, y + 1.5, -hz).anchor('eye', ...FERRY.eye).anchor('wheelHub', x1 - 0.72, y + 0.98, 0).anchor('ahead', x1 + 0.6, y + 1.5, 0);
-  // What her eyes and hands go to.
-  k.anchor('ferry.cord', FERRY.cord[0], FERRY.cord[1], FERRY.cord[2]).anchor('ferry.bell', cx, by + 0.2, cz).anchor('ferry.radio', x1 - 0.42, y + 1.1, 1.08).anchor('ferry.chart', 2.4, y + 0.98, 1.22).anchor('ferry.port', 1.92, y + 1.02, -hz - 0.75).anchor('ferry.wheel', x1 - 0.72, y + 0.98, 0).anchor('ferry.ahead', x1 + 8, y + 1.2, 0).anchor('ferry.first', -14, y + 0.72, -2.3).anchor('ferry.door', 1.92, y + 1.4, -hz);
-  k.mark('ferry.nell', FERRY.eye[0], y + 0.02, FERRY.eye[2], Math.PI / 2).mark('ferry.nellAft', FERRY.eye[0], y + 0.02, FERRY.eye[2], -Math.PI / 2 - 0.2).mark('ferry.beside', 1.55, y + 0.02, -0.75, Math.PI / 2);
-  // Where she stands to do each of the things there are to do in here.
-  k.mark('ferry.sill', 1.92, y + 0.02, -1.24, -Math.PI / 2 - 0.5).mark('ferry.shelf', 1.12, y + 0.02, -0.04, -Math.PI / 2).mark('ferry.chartSide', 2.35, y + 0.02, 0.6, 0).mark('ferry.radioSide', 3.27, y + 0.02, 0.96, Math.PI / 2);
-  k.floor(long - 0.12, W.w - 0.12, mid, y + 0.02, 0);
-  k.solid(long, 0.1, mid, hz, y, 2.2).solid(0.1, W.w, x1, 0, y, 2.2).solid(0.1, W.w, x0, 0, y, 2.2).solid(1.9, 0.1, x1 - 0.95, -hz, y, 2.2).solid(0.95, 0.1, x0 + 0.47, -hz, y, 2.2).solid(0.5, 2.9, x1 - 0.3, 0, y, 1).solid(1.25, 0.58, 2.35, 1.2, y, 1).solid(0.5, 0.75, x1 - 0.75, 0, y, 1.4);
-  k.zone('wheelhouse', long, 2.3, W.w, mid, y, 0, 0.45, 'wood');
-  k.light(2.0, y + W.h - 0.2, 0, { r: 3.4, p: 0.5 }).light(x1 - 0.2, y + W.h - 0.15, -hz - 0.35, { r: 2.2, p: 0.35, c: 0xff5a3c }).light(x1 - 0.2, y + W.h - 0.15, hz + 0.35, { r: 2.2, p: 0.35, c: 0x53e0a0 });
-  return k.build();
-}
-
 /** Something knitted on a hook, still holding the shape of whoever wears it. Faces +Z, hook at the origin. */
 export function hungCoat(k: Kit, c: number, button: number, long = 0.7): void {
   k.paint(P.brass).beam([0, 0.02, -0.05], [0, 0.02, 0.0], 0.012).ball(0.012, 0.012, 0.012, 0, 0.026, 0.0, 6, 5);
@@ -238,20 +166,3 @@ export function hungCoat(k: Kit, c: number, button: number, long = 0.7): void {
   for (let i = 0; i < 5; i++) k.paint({ c: i === 3 ? 0xd9c9a4 : button, m: 0 }).ball(0.0095, 0.0095, 0.005, 0.017 + 0.002 * (i % 2), -0.14 - i * 0.115, 0.076 + 0.004 * i, 8, 5);
 }
 const shadeOf = (c: number, k: number) => (Math.round((c >> 16) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k);
-
-/** The ship's wheel. It turns, so it is its own piece, axis along X. */
-export function shipWheel(): Mesh {
-  const k = new Kit(9);
-  k.paint(P.timber).push().turn(Math.PI / 2).torus(0.33, 0.026, 0, 0, 0, 28, 8);
-  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; k.push().roll(a).paint(P.pale).lathe([[0.012, 0.05], [0.017, 0.16], [0.011, 0.3]], 7).paint(P.timber).lathe([[0.012, 0.35], [0.02, 0.4], [0.014, 0.47], [0.017, 0.49], [0.004, 0.5]], 8).pop(); }
-  k.paint(P.brass).push().pitch(Math.PI / 2).lathe([[0.07, -0.035], [0.075, 0], [0.07, 0.035], [0.02, 0.05]], 16).pop().torus(0.33, 0.012, 0, 0, 0.026, 28, 5).torus(0.33, 0.012, 0, 0, -0.026, 28, 5).pop();
-  return k.build();
-}
-/** Bell cord with its turned handle, hung from its own origin. */
-export function bellCord(): Mesh {
-  const k = new Kit(10);
-  k.move(0, 0, 0).paint(P.rope).tube([[0, 0, 0], [0.003, -0.3, 0.001], [0, -0.62, 0]], 0.0085, 6).move(0, -0.3, 0);
-  k.paint(P.vermilion).lathe([[0.006, 0], [0.018, 0.006], [0.021, 0.03], [0.0165, 0.065], [0.019, 0.1], [0.012, 0.118], [0.009, 0.125]], 12, 0, -0.445, 0); k.paint(P.brass).lathe([[0.0115, 0.0], [0.0125, 0.006], [0.0115, 0.014]], 10, 0, -0.324, 0);
-  k.paint(P.rope).ball(0.014, 0.012, 0.014, 0, -0.455, 0, 7, 5).tube([[0, -0.455, 0], [0.004, -0.5, 0.002], [-0.002, -0.53, -0.002]], t => 0.007 + 0.006 * t, 6);
-  return k.build();
-}

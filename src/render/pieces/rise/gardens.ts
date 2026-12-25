@@ -1,10 +1,11 @@
 // What the walls of the Rise are holding back: five gardens a side, the houses
 // that own them, and the hill they were cut from.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { loblolly, myrtle } from '../grow.ts';
 import { P } from '../palette.ts';
 import { bar, bench, card, chimney, dip, door, gabled, HALF, type Hole, lapped, lay, lerp, mix, panel, pitch, plain, post, railing, rod, steps, stroke, TAU, tint, trim, plate } from './bits.ts';
 import { aerial, window_, type Life } from './facade.ts';
-import { BARK, banana, hen, lump, oak, palm, pot, potted, reeds, seaGrape, spray, weed } from './green.ts';
+import { banana, hen, lump, oak, palm, pot, potted, reeds, seaGrape, spray, weed } from './green.ts';
 import { BACK, LOTS, RISE, block, climbCuts, flat, hillAt, lot, riseAt, type Lot } from './plan.ts';
 import { GATES } from './rise.ts';
 import { TIN, bucket, chair, crate, stool, table, washing } from './things.ts';
@@ -23,9 +24,9 @@ export function house(k: Kit, h: House) {
     o.forEach((q, i) => window_(k, q, { life: h.wins![s]![i][2], frame: h.trim, how: (['apart', 'net', 'half', 'left'] as const)[(i + s.charCodeAt(0)) % 4] })); if (d) { door(k, h.door!.paint, d, { z: -0.05 }); trim(k, h.trim, d, { sill: 0 }); }
   }); k.noGround(); gabled(k, h.roof, b.x0, b.x1, b.z0, b.z1, y + h.eave, y + h.ridge, h.along, { over: h.over ?? 0.36, rake: 0.3, barge: h.trim, sheet: h.sheet ?? 1.6, odd: tint(h.roof, mix(h.roof.c, 0xffffff, 0.1)), odds: 0.16 }); if (h.stack) chimney(k, h.stack[0], h.stack[1], y + h.eave - 0.2, y + h.ridge + 0.75, 0.56, 0.5, P.brick, 1);
 }
-/** Trunk and a few lumps. For the middle distance. */
+/** What people plant by a gate and then have to look up at. */
 export function tree(k: Kit, x: number, y: number, z: number, h: number, r: number, opt: { n?: number; leaves?: number; c?: number; seg?: number; fork?: number } = {}) {
-  const n = opt.n ?? 4, c = opt.c ?? 0x4d6238; k.solid(0.36, 0.36, x + 0.05, z, y, 2.5, true); k.paint(BARK).tube([[x, y - 0.2, z], [x + 0.08, y + h * 0.4, z], [x + (k.rand() - 0.5) * 0.4, y + h * 0.72, z + (k.rand() - 0.5) * 0.4]], t => r * 0.11 * (1 - t * 0.55), 4, false); for (let i = 0; i < n; i++) { const a = i * 2.4 + x, q = i ? r * 0.52 : 0, s = r * (i ? 0.62 : 0.74) * (0.88 + k.rand() * 0.26); spray(k, x + Math.cos(a) * q, y + h * (i ? 0.7 : 0.84) + (k.rand() - 0.5) * r * 0.3, z + Math.sin(a) * q, s * 1.12, s * 0.74, s * 1.08, tint(P.leaf, mix(c, i % 2 ? 0x37492f : 0x66783f, 0.25)), opt.leaves ?? 14, r * 0.3, 0); }
+  k.solid(0.36, 0.36, x + 0.05, z, y, 2.5, true); myrtle(k, x, y, z, { h: h * 1.08, r: r * 1.05, seed: Math.round(x * 13 + z * 7 + h * 100), leaf: mix(opt.c ?? 0x4d6238, 0x6f8a55, 0.4), fine: 0.62, stems: 4 });
 }
 
 /** Where a wall has a gate in it: the footway there, how many steps, and how far into the garden they go. */
@@ -68,7 +69,7 @@ function lots(k: Kit) {
 }
 function planted(k: Kit) {
   // Limes, and a shed kept for the sake of its door.
-  for (const [x, z] of [[264.4, -10.4], [267.2, -12.6], [264.0, -14.6]] as const) { tree(k, x, 4.55, z, 2.5, 1.15, { n: 3, leaves: 20, c: 0x4c6a3a }); for (let i = 0; i < 7; i++) { const a = i * 0.9 + x, q = 0.85 + 0.2 * k.rand(); k.paint({ c: i % 3 ? 0x9aa84a : 0xc0b24e, m: M.paint, vary: 0.08 }).lathe([[0.004, -0.045], [0.045, 0], [0.004, 0.045]], 5, x + Math.cos(a) * q, 4.55 + 1.5 + 0.35 * k.rand(), z + Math.sin(a) * q, { caps: false }); } }
+  for (const [x, z] of [[264.4, -10.4], [267.2, -12.6], [264.0, -14.6]] as const) { tree(k, x, 4.55, z, 2.0, 1.1, { n: 3, leaves: 20, c: 0x4c6a3a }); for (let i = 0; i < 7; i++) { const a = i * 0.9 + x, q = 0.85 + 0.2 * k.rand(); k.paint({ c: i % 3 ? 0x9aa84a : 0xc0b24e, m: M.paint, vary: 0.08 }).lathe([[0.004, -0.045], [0.045, 0], [0.004, 0.045]], 5, x + Math.cos(a) * q, 4.55 + 1.15 + 0.35 * k.rand(), z + Math.sin(a) * q, { caps: false }); } }
   house(k, { b: { x0: 263.0, x1: 265.8, z0: -20.6, z1: -18.0 }, y: 4.6, eave: 2.0, ridge: 2.9, along: 'x', wall: tint(P.pier, 0x7d6a56), roof: RED, trim: P.pale, foot: 0.1, door: { s: 's', at: 0.5, paint: tint(P.teal, 0x4f7f84) }, over: 0.2 });
   // The only flat wall on the hill, and what the sign on it is for.
   k.at(269.585, 4.55, -11.15, -HALF, k => { const CHALK: Paint = { c: 0xcfc9b8, m: M.paper, vary: 0.05 }; k.paint(CHALK); stroke(k, [-1.62, 0.02], [-1.59, 1.4], 0.04); stroke(k, [1.6, 0.03], [1.63, 1.37], 0.036); stroke(k, [-1.6, 1.4], [0.1, 1.38], 0.045); stroke(k, [0.08, 1.375], [1.64, 1.36], 0.03); for (let g = 0; g < 2; g++) { for (let i = 0; i < 4; i++) stroke(k, [1.84 + g * 0.3 + i * 0.05, 0.86], [1.85 + g * 0.3 + i * 0.05, 1.08 - 0.01 * i], 0.014); stroke(k, [1.8 + g * 0.3, 0.92], [2.05 + g * 0.3, 1.03], 0.014); } stroke(k, [2.46, 0.87], [2.47, 1.08], 0.014); k.letters('LAST GOAL WINS', 0.1, 2.42, 0.62, 0.001, { weight: 0.012, hand: 0.09 });
@@ -123,7 +124,9 @@ function beyond(k: Kit) {
   // Workshop Row: four bays of northlight and somebody still at it.
   k.at(286, 0, 60.5, 0, k => { const y = 2.5, W = tint(P.brick, 0x7d5647), n = 4, w = 6; k.paint(W); for (let i = 0; i < n; i++) { const x = i * w; k.at(x, y, 0, 0, k => { plain(k, W, w, -0.8, 3.2, [{ x: 0.9, y: 0.78, w: 1.35, h: 1.56 }, { x: 3.375, y: 0, w: 1.8, h: 2.34 }]); window_(k, { x: 0.9, y: 0.78, w: 1.35, h: 1.56 }, { life: i === 1 ? 'lit' : i === 3 ? 'dim' : 'dark', nx: 3, ny: 3, how: 'none', trim: null, frame: tint(P.river, 0x33504a) }); k.paint(tint(P.teal, [0x47665f, 0x6b5a48, 0x3f5560, 0x7a4a3c][i])); card(k, 3.4, 0, 5.15, 2.32, -0.08); k.paint(W).tri([0, 3.2, 0], [w, 3.2, 0], [w, 5.2, 0]).tri([w, 3.2, -9], [0, 3.2, -9], [w, 5.2, -9]); }); pitch(k, i % 2 ? RED : IRON, [x, y + 3.2, -9.1], [x, y + 3.2, 0.2], [x + w, y + 5.2, 0.2], [x + w, y + 5.2, -9.1], { sheet: 2.4, bare: 'u' }); k.paint(P.windowDim).quad([x + w, y + 3.25, 0], [x + w, y + 3.25, -9], [x + w, y + 5.2, -9], [x + w, y + 5.2, 0]); } k.paint(W).quad([n * w, y - 1, 0], [n * w, y - 1, -9], [n * w, y + 3.3, -9], [n * w, y + 3.3, 0]).quad([0, y - 1, -9], [0, y - 1, 0], [0, y + 3.2, 0], [0, y + 3.2, -9]).quad([n * w, y - 1, -9], [0, y - 1, -9], [0, y + 3.2, -9], [n * w, y + 3.2, -9]); chimney(k, 12.4, -8.2, y + 3, y + 10.5, 0.95, 0.95, W, 1); });
   // Trees where nobody has cut them.
-  for (const [x, z, h, r, c] of GROVE) tree(k, x, hillAt(x, z), z, h, r, { n: 3, leaves: 10, c: [0x4d6238, 0x5a6a3a, 0x43572f][c] }); for (const [x, z] of [[256.6, -66], [255.2, -73], [257.4, -78], [254.6, -84.5], [257, -90]] as const) seaGrape(k, x, 2.05, z, 1.6, 0.9, 9); for (let i = 0; i < 16; i++) reeds(k, 254 + k.rand() * 8, 2.0, -92 + k.rand() * 8, 1.3, 5, 0.5);
+  // An old dune: pines on top of it, oaks in the lee, and what the birds have sown between.
+  GROVE.forEach(([x, z, h, r, c], i) => { const y = hillAt(x, z), seed = Math.round(x * 3 + z); k.solid(0.5, 0.5, x, z, y, 2.5, true); if (i % 3 === 2) oak(k, x, y, z, { r: r * 1.5, h: h * 0.42, dome: r * 0.9, trunk: 0.26, moss: 0.35, seed, fine: 0.22 }); else if (i % 3 === 1) loblolly(k, x, y, z, { h: h * 2.1, seed, fine: 0.4 }); else myrtle(k, x, y, z, { h: h * 1.05, r: r * 0.95, seed, leaf: [0x66794a, 0x6f7f4c, 0x5f7446][c], fine: 0.45, stems: 4 }); });
+  for (const [x, z] of [[256.6, -66], [255.2, -73], [257.4, -78], [254.6, -84.5], [257, -90]] as const) seaGrape(k, x, 2.05, z, 1.6, 0.9, 9); for (let i = 0; i < 16; i++) reeds(k, 254 + k.rand() * 8, 2.0, -92 + k.rand() * 8, 1.3, 5, 0.5);
 }
 /** Level ground people may stray onto, and the edges they may not. */
 function footing(k: Kit) { flat(k, 278.0, -13, 289.4, RISE.z0, lot('gus').y); const d = lot('dell'); flat(k, 297.3, 1.05, 309.4, 5.3, d.y); flat(k, 304.9, 0, 309.4, 1.1, d.y); flat(k, 297.3, 0, 301.2, 1.1, d.y); block(k, 297.2, RISE.z1, 297.2, 12, d.y, 2); block(k, 309.5, RISE.z1, 309.5, 12, d.y, 2.6);
