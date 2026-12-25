@@ -50,6 +50,14 @@ export class Ground {
     }
     return on ? { y, deck: on } : null;
   }
+  /** The underside of a staircase, or a floor too low to stand under. Not somewhere to walk. */
+  private low(x: number, y: number, z: number): boolean {
+    for (const d of this.decks) {
+      if (d.off) continue; const [lx, ly, lz] = inward(d, x, y, z);
+      for (const f of this.floors.get(d)!.near(lx, lz)) { const top = f.y1 === undefined ? f.y : Math.max(f.y, f.y1); if (top < ly + STEP + .04 || (f.y1 === undefined ? f.y : Math.min(f.y, f.y1)) > ly + 1.4) continue; const [a, b] = local(f, lx, lz); if (Math.abs(a) > f.w / 2 || Math.abs(b) > f.d / 2) continue; const h = f.y1 === undefined ? f.y : f.y + (f.y1 - f.y) * (a / f.w + .5); if (h > ly + STEP + .04 && h < ly + 1.4) return true; }
+    }
+    return false;
+  }
   /** Push a body out of whatever it has walked into. Returns true if it touched something. */
   clear(p: { x: number; y: number; z: number }, girth = GIRTH): boolean {
     let hit = false;
@@ -77,7 +85,7 @@ export class Ground {
     for (let i = 0; i < n; i++) {
       for (const [a, b] of [[dx / n, dz / n], [dx / n, 0], [0, dz / n]] as const) {
         if (!a && !b) continue; const q = { x: p.x + a, y: p.y, z: p.z + b }; this.clear(q);
-        const f = this.floor(q.x, q.z, p.y); if (!f || p.y - f.y > STEP + .12) continue;
+        const f = this.floor(q.x, q.z, p.y); if (!f || p.y - f.y > STEP + .12 || this.low(q.x, f.y, q.z)) continue;
         if ((q.x - p.x) * dx + (q.z - p.z) * dz <= 1e-7) continue;
         p.x = q.x; p.z = q.z; p.y = f.y; went = true; break;
       }
@@ -91,12 +99,12 @@ export class Ground {
   }
   /** Can somebody stand here, coming from about this height? */
   open(x: number, z: number, near: number): number | null {
-    const f = this.floor(x, z, near); if (!f || near - f.y > STEP + .1) return null;
+    const f = this.floor(x, z, near); if (!f || near - f.y > STEP + .1 || this.low(x, f.y, z)) return null;
     for (const d of this.decks) { if (d.off) continue; const [lx, ly, lz] = inward(d, x, f.y, z); for (const s of this.solids.get(d)!.near(lx, lz)) { if (ly + .35 > s.y1 || ly + 1.5 < s.y0) continue; const [a, b] = local(s, lx, lz); if (s.round ? Math.hypot(a, b) < s.w / 2 + GIRTH - .04 : Math.abs(a) < s.w / 2 + GIRTH - .04 && Math.abs(b) < s.d / 2 + GIRTH - .04) return null; } }
     return f.y;
   }
   /** Is the straight line between two points walkable? */
-  clearWay(a: V3, b: V3): boolean { const l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.ceil(l / .22)); let y = a[1]; for (let i = 1; i <= n; i++) { const h = this.open(a[0] + (b[0] - a[0]) * i / n, a[2] + (b[2] - a[2]) * i / n, y); if (h === null) return false; y = h; } return Math.abs(y - b[1]) < .7; }
+  clearWay(a: V3, b: V3): boolean { const l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.ceil(l / .11)); let y = a[1]; for (let i = 1; i <= n; i++) { const h = this.open(a[0] + (b[0] - a[0]) * i / n, a[2] + (b[2] - a[2]) * i / n, y); if (h === null || y - h > STEP) return false; y = h; } return Math.abs(y - b[1]) < .7; }
 
   /** A way on foot from here to there: A* over a loose grid, then pulled tight. Falls back to the straight line. */
   way(from: V3, to: V3, most = 14000): V3[] {
@@ -111,7 +119,7 @@ export class Ground {
     const known = new Map<number, number[]>(), floors = (n: N, i: number, j: number): number[] => {
       const k = (((i + 2000) * 4000 + j + 2000) * 9 + (i - n.i + 1) * 3 + (j - n.j + 1)) * 64 + ((Math.round(n.y * 4) + 32) & 63), c = known.get(k); if (c) return c;
       const out: number[] = [], a = this.open(X(i), Z(j), n.y); if (a !== null && Math.abs(a - n.y) <= STEP) out.push(a);
-      const half = this.open((X(n.i) + X(i)) / 2, (Z(n.j) + Z(j)) / 2, n.y); if (half !== null && Math.abs(half - n.y) > .08) { const y = this.open(X(i), Z(j), half); if (y !== null && Math.abs(y - half) <= STEP && (a === null || Math.abs(y - a) > .1)) out.push(y); }
+      const half = this.open((X(n.i) + X(i)) / 2, (Z(n.j) + Z(j)) / 2, n.y); if (half !== null && Math.abs(half - n.y) > .08) { const y = this.open(X(i), Z(j), half); if (y !== null && Math.abs(y - half) <= STEP && (a === null || Math.abs(a - n.y) > STEP || Math.abs(y - a) > .1)) out.push(y); }
       known.set(k, out); return out;
     };
     let best = start, spent = 0;
@@ -119,7 +127,7 @@ export class Ground {
       const n = take(); if (n.shut) continue; n.shut = true; if (guess(n.i, n.j) < guess(best.i, best.j)) best = n;
       if (Math.abs(n.i - ti) <= 1 && Math.abs(n.j - tj) <= 1 && Math.abs(n.y - to[1]) < .7) { best = n; break; }
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-        if (!a && !b) continue; const i = n.i + a, j = n.j + b;
+        if (!a && !b) continue; const i = n.i + a, j = n.j + b; if (a && b && (this.open(X(i), Z(n.j), n.y) === null || this.open(X(n.i), Z(j), n.y) === null)) continue;          // no cutting corners: shoulders are wider than feet
         for (const y of floors(n, i, j)) {
           const k = id(i, j, y), old = all.get(k); if (old?.shut) continue;
           const g = n.g + (a && b ? 1.414 : 1) + Math.abs(y - n.y) * 1.5; if (old && old.g <= g) continue;

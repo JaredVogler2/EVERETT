@@ -1,6 +1,7 @@
 // Where the boats, the bus and the freight are at any minute. The rules say
 // when something leaves and arrives. This draws the line in between.
 import { CHANNEL, LAND } from '../core/places.ts';
+import { deck, type Deck } from './ground.ts';
 import { clamp, smooth, turnBy } from './pulse.ts';
 
 export interface Trip { leaves: number; arrives: number; from: string }
@@ -37,6 +38,9 @@ const oars = new Course([[-185.8, -1.2], [-181.5, 3], [-172, 5.6], [-120, 8.2], 
 const road = new Course([[LAND.bus.x, LAND.bus.z], [228, 9.8], [222.5, 12], [220.6, 16], [223.6, 20.2], [231, 21.4], [240, 21], [246, 23.5], [249.6, 31], [250.4, 44], [250.6, 62], [250.6, 96], [252, 150], [262, 240], [300, 330]]);
 
 export type Boat = 'ferry' | 'launch' | 'rowboat';
+/** Where each gangway hinges, and the floor that is only there while the ferry is. Sloping down to her deck. */
+export const HINGE = { west: [-200.6, 1.9, 2.6], east: [199.4, 1.9, 2.6] } as const;
+export function plank(side: 'west' | 'east'): Deck { const [x, y, z] = HINGE[side]; return { ...deck('plank' + side), x, y, z, floors: [{ x: 0, z: .98, w: 2.1, d: 1.1, y: .05, y1: -.28, ry: -Math.PI / 2 }], off: true }; }
 export const BERTH: Record<Boat, { west: Pose; east: Pose }> = {
   ferry: { west: { x: LAND.berthWest.x, z: LAND.berthWest.z, ry: 0, speed: 0, under: false }, east: { x: LAND.berthEast.x, z: LAND.berthEast.z, ry: 0, speed: 0, under: false } },
   launch: { west: { x: LAND.launchWest.x, z: LAND.launchWest.z, ry: 0, speed: 0, under: false }, east: { x: LAND.launchEast.x, z: LAND.launchEast.z, ry: 0, speed: 0, under: false } },

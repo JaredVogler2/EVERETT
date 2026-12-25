@@ -12,7 +12,7 @@ import { Undertow } from '../render/under.ts';
 import { deck, Ground, type Deck } from './ground.ts';
 import { aged, ALIAS, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, TOPS, type Area, type Entry, type Now } from './layout.ts';
 import { Moving } from './moving.ts';
-import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip } from './ride.ts';
+import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank } from './ride.ts';
 import type { Shop } from './shopfront.ts';
 
 export interface Where { at: Vector3; face: number; pose: Mark['pose']; h: number; body: Body; stand: boolean }
@@ -38,7 +38,7 @@ export class TownSet {
   helm = 0; pull = 0; swing = 0;
   /** Pushed off her line by whoever has hold of her: how far round, how far to the left and how far on. */
   readonly adrift: Record<string, { yaw: number; side: number; on: number; held: boolean }> = {};
-  readonly wheel = new Object3D(); readonly cord = new Object3D(); readonly gangW = new Object3D(); readonly gangE = new Object3D();
+  readonly wheel = new Object3D(); readonly cord = new Object3D(); readonly gangW = new Object3D(); readonly gangE = new Object3D(); readonly planks = { west: plank('west'), east: plank('east') };
   /** Birds, and anything else that belongs to nobody. */
   readonly air = new Group(); readonly moving: Moving; readonly deep = new Undertow();
   /** Where the story is. Decides what is worth drawing. */
@@ -51,9 +51,9 @@ export class TownSet {
   constructor(stage: Stage, shop: Shop) {
     this.stage = stage; this.shop = shop; this.paint = paintMaterial();
     this.land = new Body('land'); this.bodies = { land: this.land, ferry: new Body('ferry', 0), launch: new Body('launch', 2.1), bus: new Body('bus', 4.4), rowboat: new Body('rowboat', 5.2), under: new Body('under', 1.3) };
-    for (const b of Object.values(this.bodies)) { stage.scene.add(b.group); this.ground.add(b.deck); if (b !== this.land) b.deck.off = true; }
+    for (const b of Object.values(this.bodies)) { stage.scene.add(b.group); this.ground.add(b.deck); if (b !== this.land) b.deck.off = true; } for (const p of Object.values(this.planks)) this.ground.add(p);
     this.bodies.ferry.group.add(this.wheel, this.cord); this.wheel.position.set(...HELM); this.cord.position.set(...CORD);
-    this.gangW.position.set(-200.6, 1.9, 2.6); this.gangE.position.set(199.4, 1.9, 2.6); stage.scene.add(this.gangW, this.gangE, this.air, this.deep.group);
+    this.gangW.position.set(...HINGE.west); this.gangE.position.set(...HINGE.east); stage.scene.add(this.gangW, this.gangE, this.air, this.deep.group);
     for (let i = 0; i < CARS; i++) { const m = new Mesh(undefined, this.paint); m.visible = false; m.castShadow = m.receiveShadow = true; m.frustumCulled = true; this.cars.push(m); stage.scene.add(m); }
     this.moving = new Moving(this, shop);
   }
@@ -167,7 +167,7 @@ export class TownSet {
     { const u = this.bodies.under; this.place(u, 120 + Math.sin(time * .05) * .3 * sway, -Undertow.DEEP - 1.5 + Math.sin(time * .19) * .09 * sway, -30 + Math.cos(time * .043) * .3 * sway, Math.sin(time * .037) * .06 * sway, 0, 0); u.deck.off = !deep; u.group.visible = deep; }
     // Gangways sit on the boat while she is alongside and lift clear when she goes.
     const f = this.trips.ferry, home = this.bodies.ferry; for (const [g, side] of [[this.gangW, 'west'], [this.gangE, 'east']] as const) {
-      const p = boatAt('ferry', f, t), at = !p.under && this.ferry && (side === 'west') === (p.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep;
+      const p = boatAt('ferry', f, t), at = !p.under && this.ferry && (side === 'west') === (p.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep; this.planks[side].off = !at || deep;
     }
     this.wheel.rotation.x = this.helm; this.cord.position.y = CORD[1] - this.pull * .17; this.cord.rotation.x = this.swing * .16; this.cord.rotation.z = this.swing * .05; this.swing *= Math.exp(-dt * .9);
     this.trainSpeed = freightAt(this.trips.freight, t, this.carList);
@@ -181,7 +181,7 @@ export class TownSet {
     if ((this.lampAge += dt) > .2) {
       this.lampAge = 0; this.lamps.length = 0;
       for (const b of Object.values(this.bodies)) { if (!b.group.visible) continue; for (const p of b.parts.values()) { if (!p.mesh.visible) continue; if (b === this.land) this.lamps.push(...p.lights); else for (const l of p.cut.lights) this.lamps.push(placeLight({ ...l, at: l.at }, b.deck.x, b.deck.y, b.deck.z, b.deck.ry)); } }
-      this.lamps.push(...this.extra);
+      this.extra(this.lamps);
     }
     chooseLamps(this.lamps, eye, ahead);
   }
@@ -192,7 +192,7 @@ export class TownSet {
   /** How many lamps are out up there, for somebody underneath. */
   lines = 14;
   /** Lamps somebody is carrying, or that a script has lit. */
-  extra: PlacedLight[] = [];
+  extra: (out: PlacedLight[]) => void = () => {};
 }
 /** Pieces that come and go inside an area that is always there. Built with the rest, shown when it is their turn. */
 const APPEARS = new Set<Area>(['fair', 'home', 'room', 'spit', 'bridge', 'under']);

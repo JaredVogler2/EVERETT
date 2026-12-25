@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { ALIAS, dress, LAYOUT, type Area } from '../src/play/layout.ts';
 import { deck, Ground, GIRTH, inward, outward, STEP, type Deck } from '../src/play/ground.ts';
-import { BERTH, boatAt, busAt, freightAt } from '../src/play/ride.ts';
+import { BERTH, boatAt, busAt, freightAt, plank } from '../src/play/ride.ts';
 import type { V3 } from '../src/render/kit.ts';
 
 function town(at: 'west' | 'east' = 'west') {
@@ -13,6 +13,7 @@ function town(at: 'west' | 'east' = 'west') {
   for (const id of Object.keys(decks)) { const parts = LAYOUT.filter(e => of(e.area) === id && PIECES[e.piece]).map(entry => ({ entry, cut: PIECES[entry.piece](entry.opt) })); dress(decks[id], parts); if (!parts.length) decks[id].off = true; }
   Object.assign(decks.ferry, { x: BERTH.ferry[at].x, z: BERTH.ferry[at].z }); Object.assign(decks.launch, { x: BERTH.launch[at].x, z: BERTH.launch[at].z }); const b = busAt(undefined, 0); Object.assign(decks.bus, { x: b.x, y: 2.1, z: b.z, ry: b.ry });
   for (const d of Object.values(decks)) g.add(d);
+  g.add({ ...plank(at), off: false });
   const where = (name: string): V3 => { for (const d of Object.values(decks)) { const m = d.marks[name] ?? d.marks[ALIAS[name] ?? '']; if (m) { const w = outward(d, ...m.at), f = g.floor(w[0], w[2], w[1] + .3); return [w[0], f?.y ?? w[1], w[2]]; } } throw new Error('Nothing is called ' + name); };
   return { g, decks, where };
 }
@@ -23,7 +24,7 @@ function walk(g: Ground, way: V3[]): V3 { const p = { x: way[0][0], y: way[0][1]
 test('every place with a name has a floor under it, and stands clear of the furniture', () => {
   const { g, decks } = town(), bad: string[] = [];
   for (const d of Object.values(decks)) for (const [name, m] of Object.entries(d.marks)) {
-    const w = outward(d, ...m.at), f = g.floor(w[0], w[2], w[1] + .3); if (!f) { bad.push(name + ' hangs in the air'); continue; } if (Math.abs(f.y - w[1]) > .34) bad.push(`${name} is ${(w[1] - f.y).toFixed(2)} m off its floor`);
+    const w = outward(d, ...m.at), f = g.floor(w[0], w[2], w[1] + .3); if (!f) { bad.push(name + ' hangs in the air'); continue; } const seat = m.pose === 'sit' || m.pose === 'perch' ? Math.abs(f.y - w[1] - m.h) : 9; if (Math.abs(f.y - w[1]) > .34 && seat > .12) bad.push(`${name} is ${(w[1] - f.y).toFixed(2)} m off its floor`);
     if (m.pose === 'stand' && g.open(w[0], w[2], f.y + .05) === null) bad.push(name + ' is inside something');
   }
   assert.deepEqual(bad, []);
