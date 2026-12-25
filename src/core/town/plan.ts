@@ -3,7 +3,7 @@
 // a new job next month cannot change where anybody was last Tuesday.
 import { DAY } from '../clock.ts';
 import { roll, word } from '../dice.ts';
-import { AT, EVERY_DAY, FIRM, hm, SPOT_IDS, TIE, WEEKDAYS_ONLY } from './codes.ts';
+import { AT, EVERY_DAY, FIRM, hm, SKILL, SPOT_IDS, TIE, WEEKDAYS_ONLY } from './codes.ts';
 import { CAUTION, CURIOSITY, TIES_EACH, WARMTH } from './state.ts';
 import type { State } from './state.ts';
 import { BOAT, BUS, CAR, FOOT, ROAD, STATION_SIDE, trip, YARD_SIDE } from './travel.ts';
@@ -76,7 +76,9 @@ const pickHaunt = (s: State, p: number, spot: number, day: boolean, able: boolea
   if (YARD_SIDE[spot] !== YARD_SIDE[h[0]] && (!able || !day)) return YARD_SIDE[spot] ? [AT.gate, h[1], h[2], ['sitting out by the gate']] : l[0];
   return h;
 };
-const LINES = new Map<number, string[]>(); for (const h of [...BY_DAY, ...BY_NIGHT, ...OUT_THERE, MARSH, [AT.gate, 0, 0, ['sitting out by the gate']] as Haunt]) LINES.set(h[0] * 2 + (h[1] >= hm(18) ? 1 : 0), h[3]);
+/** Two evenings a week, for people who are at work when the day classes are on. */
+const EVENING_CLASS: Haunt = [AT.school, hm(18, 45), hm(18, 55), ['the evening class at the school']];
+const LINES = new Map<number, string[]>(); for (const h of [...BY_DAY, ...BY_NIGHT, ...OUT_THERE, MARSH, EVENING_CLASS, [AT.gate, 0, 0, ['sitting out by the gate']] as Haunt]) LINES.set(h[0] * 2 + (h[1] >= hm(18) ? 1 : 0), h[3]);
 /** What a person would say they were doing there. */
 export const hauntSays = (seed: number, p: number, spot: number, minute: number): string => {
   const l = LINES.get(spot * 2 + (minute >= hm(18) ? 1 : 0)) ?? ['out for some air']; return l[roll(l.length, seed, SAYS, p, spot)];
@@ -87,6 +89,10 @@ const WHO = new Int32Array(64), AGE = new Int32Array(64), LEAVE = new Int32Array
 export const SCHOOL_IN = hm(8, 30), SCHOOL_OUT = hm(15, 10);
 /** Where work on your own account gets done. */
 export const OWN_SPOT = [0, AT.pump, AT.workshopRow, AT.frontSouth, AT.hall];
+/** When the county's courses are held, at the depot end. */
+export const COURSE_IN = hm(9), COURSE_OUT = hm(16);
+/** What each trade is called while you are still learning it. */
+export const LEARNS: Record<number, string> = { [SKILL.airframe]: 'an airframe apprenticeship', [SKILL.engine]: 'an engine apprenticeship', [SKILL.electrical]: 'an electrical apprenticeship', [SKILL.inspect]: 'learning inspection', [SKILL.machine]: 'a machinist’s apprenticeship', [SKILL.paint]: 'a painter’s apprenticeship', [SKILL.stores]: 'learning the stores', [SKILL.care]: 'the nursing course', [SKILL.teach]: 'the teaching course', [SKILL.office]: 'the office course', [SKILL.cook]: 'the cooking course', [SKILL.drive]: 'the driving course', [SKILL.boat]: 'the boat ticket', [SKILL.build]: 'the building course', [SKILL.farm]: 'the growing course', [SKILL.trade]: 'the shopkeeping course', [SKILL.music]: 'the music course' };
 export const OWN_SAYS = ['', 'on the plot', 'odd jobs', 'on the stall', 'giving lessons'];
 
 /** The person most worth walking across town for, who lives somewhere else. */
@@ -113,29 +119,29 @@ export function replan(s: State, h: number, from = tonight(s.now)): void {
   }
   let minder = 0, soonest = 0, by = 9999, youngest = 0, tended = 0;
   for (let i = 0; i < n; i++) {
-    const p = WHO[i], j = P.post[p]; LEAVE[i] = 9999; HOMEBY[i] = 0; MODE[i] = FOOT;
-    if (j) { const t = trip(spot, J.spot[j], J.start[j], J.end[j], p === driver, s.mask, P.early[p]); LEAVE[i] = t.leave; HOMEBY[i] = t.ok ? t.home : J.end[j]; MODE[i] = t.ok ? t.mode : BOAT; }
-    if (AGE[i] >= 18 && P.limit[p] < 3) { if (!j) { if (!minder || AGE[i] < s.age(minder)) minder = p; } else if (HOMEBY[i] < by) { by = HOMEBY[i]; soonest = p; } }
+    const p = WHO[i], j = P.post[p], c = !j && P.course[p] > 0; LEAVE[i] = 9999; HOMEBY[i] = 0; MODE[i] = FOOT;
+    if (j || c) { const out = j ? J.end[j] : COURSE_OUT, t = trip(spot, j ? J.spot[j] : AT.station, j ? J.start[j] : COURSE_IN, out, p === driver, s.mask, P.early[p]); LEAVE[i] = t.leave; HOMEBY[i] = t.ok ? t.home : out; MODE[i] = t.ok ? t.mode : BOAT; }
+    if (AGE[i] >= 18 && P.limit[p] < 3) { if (!j && !c) { if (!minder || AGE[i] < s.age(minder)) minder = p; } else if (HOMEBY[i] < by) { by = HOMEBY[i]; soonest = p; } }
     if (AGE[i] < 10) youngest = p;                                   // members come lowest number first, so this ends on the last born
     if (P.limit[p] === 3 && AGE[i] >= 18) tended = p;
   }
   const collects = minder || soonest;
   let shopper = minder; if (!shopper) for (let i = 0; i < n; i++) if (AGE[i] >= 17 && (!shopper || HOMEBY[i] < by + 1)) shopper = WHO[i];
   for (let i = 0; i < n; i++) {
-    const p = WHO[i], j = P.post[p], a = AGE[i], own = !j && P.own[p] ? P.own[p] : 0, firm = j ? J.firm[j] : NO_FIRM;
+    const p = WHO[i], j = P.post[p], a = AGE[i], learns = P.course[p] > 0, taught = learns && !j, own = !j && !taught && P.own[p] ? P.own[p] : 0, firm = j ? J.firm[j] : NO_FIRM;
     let care = 0, waits = P.partner[p] && P.house[P.partner[p]] === h ? P.partner[p] : 0;
     if (a < 10) care = collects; else if (p === collects && youngest) care = youngest; else if (tended && p !== tended && (p === minder || !minder && p === soonest)) care = tended;
     if (!waits) for (let k = 0; k < n; k++) if (WHO[k] !== p && (AGE[k] < 16) !== (a < 16)) { waits = WHO[k]; break; }
     if (!waits && n > 1) waits = WHO[0] === p ? WHO[1] : WHO[0];
     // Somewhere to go that is nobody else's idea.
-    const works = j || own, night = j ? J.end[j] > 1200 : false, able = P.limit[p] < 2, day = !works && a >= 18, ht = pickHaunt(s, p, spot, day || night, able);
+    const works = j || own || taught, night = j ? J.end[j] > 1200 : false, able = P.limit[p] < 2, day = !works && a >= 18, ht = learns && j ? EVENING_CLASS : pickHaunt(s, p, spot, day || night, able);
     const lonely = n === 1 && a >= 60, keen = lonely ? 5 : works ? 1 + (s.temperOf(p, CURIOSITY) > 6 ? 1 : 0) : a < 10 ? 0 : 2 + (s.temperOf(p, WARMTH) >> 2);
     let on = 0; for (let k = 0; k < keen; k++) on |= 1 << roll(7, s.seed, DAYS_OUT, p, k);
-    if (ht[0] === AT.kitchen) on &= WEEKDAYS_ONLY;
+    if (ht[0] === AT.kitchen) on &= WEEKDAYS_ONLY; if (ht === EVENING_CLASS) on = P.aim[p] & 1 ? 0b0001010 : 0b0010100;
     const at = ht[1] + roll(Math.max(1, ht[2] - ht[1]), s.seed, WHEN, p, day ? 1 : 0);
-    const flags = (p === shopper ? SHOPS : 0) | (own ? OWN : 0) | (P.seek[p] ? SEEKS : 0) | (P.retired[p] ? RETIRED : 0) | (a >= 16 && a < 19 && !j && !P.seek[p] && !P.retired[p] ? STUDIES : 0) | (tended && care === tended ? TENDS : 0);
-    const role = j ? J.name[j] : own ? s.words.id(OWN_SAYS[own]) : 0, start = j ? J.start[j] : own ? hm(9) : 0, end = j ? J.end[j] : own ? hm(16) : 0, days = j ? J.days[j] : own ? WEEKDAYS_ONLY : 0;
-    let work = j ? J.spot[j] : own ? OWN_SPOT[own] : 0; if (own && (YARD_SIDE[spot] || STATION_SIDE[spot] || own === 1)) work = spot;
+    const flags = (p === shopper ? SHOPS : 0) | (own ? OWN : 0) | (P.seek[p] ? SEEKS : 0) | (P.retired[p] ? RETIRED : 0) | (a >= 16 && a < 19 && !j && !taught && !P.seek[p] && !P.retired[p] ? STUDIES : 0) | (tended && care === tended ? TENDS : 0);
+    const role = j ? J.name[j] : taught ? s.words.id(LEARNS[P.aim[p] - 1] ?? 'a course') : own ? s.words.id(OWN_SAYS[own]) : 0, start = j ? J.start[j] : taught ? COURSE_IN : own ? hm(9) : 0, end = j ? J.end[j] : taught ? COURSE_OUT : own ? hm(16) : 0, days = j ? J.days[j] : taught || own ? WEEKDAYS_ONLY : 0;
+    let work = j ? J.spot[j] : taught ? AT.station : own ? OWN_SPOT[own] : 0; if (own && (YARD_SIDE[spot] || STATION_SIDE[spot] || own === 1)) work = spot;
     write(s, p, from, home, role | firm << 16 | MODE[i] << 21 | P.early[p] << 24 | flags << 26, (start | end << 11 | days << 23 | P.limit[p] << 30) >>> 0, work | ht[0] << 6 | at << 12 | on << 23, j ? (s.chief[firm] !== p ? s.chief[firm] : 0) : a >= 3 && a < 19 && (a < 16 || flags & STUDIES) ? s.chief[FIRM.school] : 0, care, a >= 10 ? closest(s, p) : 0, waits);
   }
 }

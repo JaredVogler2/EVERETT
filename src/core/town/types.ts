@@ -72,7 +72,7 @@ export interface Plate {
   leaving?: { t: number; why: string };
   /** What they have been told in the last sixty days. A story here gets less certain as it travels, never different: `true` is false only when the thing has changed since. */
   heard: { belief: Belief; true: boolean }[];
-  /** The last thirty days of anybody they have a tie to, newest first, twelve at most. Not what they were part of themselves. */
+  /** The last thirty days of anybody they have a tie to, newest first, twelve at most. Not what they were part of themselves, and not who said what to whom. */
   news: TownEvent[];
 }
 

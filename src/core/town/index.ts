@@ -17,7 +17,7 @@ import { tell } from './commands.ts';
 import { late, missed, november, schooling, timetable } from './cross.ts';
 import { Looker, T_FROM, T_MISSED, T_NEED, T_THERE, T_TO, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
 import { create } from './gen.ts';
-import { arrives, birth, die, fallIll, getWell, leaves, looks, review, split, together } from './life.ts';
+import { alone, arrives, birth, die, fallIll, getWell, leaves, looks, ON_THEIR_OWN, review, split, together } from './life.ts';
 import { evict, rentDue, repay } from './money.ts';
 import { readRow, R_PREV } from './plan.ts';
 import { State } from './state.ts';
@@ -26,7 +26,8 @@ import { lapsed, rumour } from './talk.ts';
 import { CALLS, RUNS, STOP_FROM } from './travel.ts';
 import type { Application, Belief, Census, Fact, HomeView, PersonView, Plate, Promised, Sailing, Stretch, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './types.ts';
 import * as see from './views.ts';
-import { begin, choose, courses, qualify, recruit, reopen } from './work.ts';
+import { words } from './ties.ts';
+import { applies, begin, books, choose, courses, enrol, qualify, recruit, reopen } from './work.ts';
 import { newMonth, pay, sample, week } from './year.ts';
 
 /** Living residents on the first morning. */
@@ -69,6 +70,10 @@ function wake(s: State, i: number): void {
     case WAKE.answer: choose(s, who); break;
     case WAKE.qualify: qualify(s, who, arg); break;
     case WAKE.courses: courses(s); schooling(s); break;
+    case WAKE.apply: if (arg === ON_THEIR_OWN) alone(s, who); else applies(s, who, arg); break;
+    case WAKE.enrol: enrol(s, who); break;
+    case WAKE.words: words(s, who, arg); break;
+    case WAKE.books: books(s, who); break;
     case WAKE.reopen: reopen(s); break;
     case WAKE.leave: leaves(s, who, arg); break;
     case WAKE.home: looks(s, who, arg); break;

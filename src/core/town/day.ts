@@ -10,7 +10,7 @@ import { AT, DO, DOINGS, hm, KIND, SPOT_IDS, weekday, WEEKDAYS_ONLY } from './co
 import { ABSENT, CLINIC, G_EVENT, G_FROM, G_KIND, G_OTHER, G_SPOT, G_UNTIL, gapAt, HELD, hauntSays, ILL, MOURNING, NO_FIRM, OWN, R_BOSS, R_CARE, R_FRIEND, R_HOME, R_HOMEPREV, R_FROM, R_HOURS, R_JOB, R_PID, R_PLACE, R_PREV, R_WAITS, rowAt, SCHOOL_IN, SCHOOL_OUT, SEEKS, SHOPS, STUDIES } from './plan.ts';
 import { CAUTION, PATIENCE } from './state.ts';
 import type { State } from './state.ts';
-import { aimFor, ALL_RUNNING, BACK, BOAT, BOATS, BRIDGE, BUS, CALL, CALLED, CALLS, CALL_SEATS, CAR, COMES, DARK, DOWN, DRIVE_MINUTES, FERRY_MINUTES, isBus, LAUNCH, LAUNCH_MINUTES, LAUNCH_OVER, lastRun, LIGHT, nextRun, nightsOf, NOTHING, onFoot, OVER, pier, ROAD, ROAD_MINUTES, ROUND, ROUND_BACK, RUNS, runs, SPAN, STATION_SIDE, STOP_FROM, STOP_TO, toPier, trail, UP, walk, wayOver, YARD_SIDE } from './travel.ts';
+import { aimFor, ALL_RUNNING, BACK, BOAT, BOATS, BRIDGE, BUS, CALL, CALLED, CALLS, CALL_SEATS, CAR, COMES, DARK, DOWN, DRIVE_MINUTES, FERRY_MINUTES, FOOT, isBus, LAUNCH, LAUNCH_MINUTES, LAUNCH_OVER, lastRun, LIGHT, nextRun, nightsOf, NOTHING, onFoot, OVER, pier, ROAD, ROAD_MINUTES, ROUND, ROUND_BACK, RUNS, runs, SPAN, STATION_SIDE, STOP_FROM, STOP_TO, toPier, trail, UP, walk, wayOver, YARD_SIDE } from './travel.ts';
 import type { Run } from './travel.ts';
 import type { Whereabouts } from './types.ts';
 
@@ -197,7 +197,9 @@ const A = new Int32Array(MOST), Z = new Int32Array(MOST), SPOT = new Uint8Array(
 let n = 0;
 const put = (a: number, z: number, spot: number, act: number, who = 0, say = 0, to = 255): void => { if (z > a && n < MOST) { A[n] = a; Z[n] = z; SPOT[n] = spot; ACT[n] = act; FOR[n] = who; SAY[n] = say; TO[n++] = to; } };
 /** Small phrases, by number. Above 100 it is a boat or bus that was missed; above 1000, where they like to go. */
-const SAYS = ['', 'no boat that would get there in time', 'gave up and went home', 'asleep under the coats in the yard office', 'lunch at the union kitchen', 'ill in bed', 'at the clinic', 'kept late', 'staying with the family', 'the after-school club', 'with the minder', 'a day at the county office, asking', 'the week’s shopping', 'on the long way round by the bridge', 'looking in on them', 'the school holidays', 'last night’s shift', 'nobody has come yet', 'no boat back for a while', 'the launch, as a favour'];
+/** What somebody on a course says is the name of the course. */
+const ON_COURSE = 22;
+const SAYS = ['', 'no boat that would get there in time', 'gave up and went home', 'asleep under the coats in the yard office', 'lunch at the union kitchen', 'ill in bed', 'at the clinic', 'kept late', 'staying with the family', 'the after-school club', 'with the minder', 'a day at the county office, asking', 'the week’s shopping', 'on the long way round by the bridge', 'looking in on them', 'the school holidays', 'last night’s shift', 'nobody has come yet', 'no boat back for a while', 'the launch, as a favour', 'the school gate', 'come to fetch somebody'];
 const WAKE = word('wake'), BED = word('bed'), LEAD = word('lead'), EVENING = word('evening'), VISIT_AT = word('visit at'), VISIT_DAY = word('visit day'), PLAY = word('play'), ASKS = word('asks'), TEND = word('tend'), LUNCH = word('lunch');
 const bedAt = (s: State, p: number, a: number, d: number): number => a < 5 ? hm(19) + roll(30, s.seed, BED, p) : a < 12 ? hm(19, 45) + a * 4 + roll(20, s.seed, BED, p) : a < 18 ? hm(21, 45) + roll(50, s.seed, BED, p) : hm(21, 50) + roll(100, s.seed, BED, p) + roll(25, s.seed, BED, p, d);
 const wakeAt = (s: State, p: number, a: number, d: number): number => (a < 12 ? hm(6, 40) : a > 64 ? hm(5, 50) : hm(6, 50)) + roll(65, s.seed, WAKE, p) + roll(12, s.seed, WAKE, p, d) + (weekday(d) > 4 ? 35 : 0);
@@ -218,7 +220,7 @@ function wayBy(mode: number, from: number, to: number, a: number, who: number): 
   return a + m;
 }
 /** One traveller's journey laid out as walking, waiting and riding. Returns when it was over. */
-function wayOf(day: Day, i: number, who: number): number {
+function wayOf(day: Day, i: number, who: number, kid = 0, z = 0): number {
   const R = day.rec, o = i * WIDE, from = R[o + T_FROM], to = R[o + T_TO], missed = R[o + T_MISSED], say = missed ? 100 + missed : 0;
   let at = from, t = 0;
   for (let k = 0; k < 2; k++) {
@@ -233,6 +235,7 @@ function wayOf(day: Day, i: number, who: number): number {
       const r = day.byId[ran - 1]!, gone = missed && day.byId[missed - 1]!.hop === hop ? day.byId[missed - 1]!.at : 0;
       wait(ready, r.at, stop, who, gone, say); put(r.at, r.arr, aboard(r), DO.commuting, who, gone ? say : 0); t = r.arr; at = STOP_TO[hop];
     } else return -t;                                                      // still standing there
+    if (kid) return round(t, at, to, z, kid, FOOT, who);
   }
   const end = R[o + T_THERE]; if (end >= 0) steps(t, at, to, who); return end;
 }
@@ -250,9 +253,45 @@ function trip(day: Day, from: number, to: number, a: number, z: number, act: num
   const w = day.foot(from, to); if (!day.near(from, to) || !idle(a - w, z + w)) return false;
   steps(a - w, from, to, who); put(a, z, to, act, who, say); steps(z, to, from, waits); return true;
 }
+// ---- somebody small to fetch
+/** Round by the school or the hall for them, and home together. `z` is when the two of them leave there. */
+function round(t: number, at: number, home: number, z: number, kid: number, mode: number, who: number): number {
+  const by = z > SCHOOL_OUT + 17 ? AT.hall : AT.school, there = wayBy(mode, at, by, t, kid); put(there, z, by, DO.waiting, kid, by === AT.hall ? 21 : 20); return wayBy(mode === ROAD ? CAR : mode, by, home, z, who);
+}
+/** One of the small ones at school that day who wait for `p`, as things stood that morning. 0 if there is nobody. */
+export function waiting(s: State, p: number, d: number): number {
+  const D = s.days, known = d * DAY + DAWN, r0 = rowAt(s, p, known), home = r0 ? D.get(r0, R_HOME) : 0; if (!home || !D.get(r0, R_CARE) || !term(d) || YARD_SIDE[s.homes.spot[home]] && wayOver(maskAt(s, known)) !== BRIDGE) return 0; let kid = 0;
+  for (let r = s.homes.row[home]; r && D.get(r, R_FROM) > known - 8 * YEAR; r = D.get(r, R_HOMEPREV)) { if (D.get(r, R_CARE) !== p || D.get(r, R_FROM) > known) continue; const q = D.get(r, R_PID), a = Math.floor((d * DAY - s.people.born[q]) / YEAR); if (a > 2 && a < 10 && (!kid || q < kid) && rowAt(s, q, known) === r && !gapAt(s, q, d * DAY + hm(9), known)) kid = q; }
+  return kid;
+}
+/** When somebody could be at the school or the hall on the way home from work. 0 if they are not at work, -1 if they never got away. */
+function passes(s: State, day: Day, p: number): { at: number; lost: number; mode: number } {
+  const D = s.days, R = day.rec, d = day.d, known = d * DAY + DAWN, r = rowAt(s, p, known), hours = r ? D.get(r, R_HOURS) : 0, start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127, not = { at: 0, lost: 0, mode: FOOT };
+  if (!(days >> weekday(d) & 1) || start >= hm(17) || holiday(d) && days === WEEKDAYS_ONLY || gapAt(s, p, d * DAY + start, known)) return not; const go = day.find(p, 0); if (go >= 0 && R[go * WIDE + T_THERE] < 0) return not;
+  const i = end > DAY ? -1 : day.find(p, 1), work = D.get(r, R_PLACE) & 63, mode = D.get(r, R_JOB) >>> 21 & 7, car = mode === CAR || mode === ROAD; let from = work, t = end, lost = 0;
+  if (i >= 0) { const o = i * WIDE, m = R[o + T_MISSED], hop = R[o + T_HOP1] - 1, ran = R[o + T_RUN1], ready = R[o + T_READY1]; lost = m ? day.byId[m - 1]!.at : 0; if (!ran || !R[o + T_HOP2] && R[o + T_THERE] < 0) return { at: -1, lost: lost || ready, mode: FOOT }; from = STOP_TO[hop]; t = ran < 0 ? Math.max(ready, lost) + WALK_OUT : day.byId[ran - 1]!.arr; if (lost < end) lost = 0; }
+  const by = (to: number): number => t + (i < 0 && car ? mode === CAR ? DRIVE_MINUTES : ROAD_MINUTES : day.foot(from, to)), gate = by(AT.school); return { at: gate <= SCHOOL_OUT + 15 ? gate : Math.max(SCHOOL_OUT + 16, by(AT.hall)), lost, mode: i < 0 && car ? CAR : FOOT };
+}
+/**
+ * Who comes for the small ones of a house today, and when they all leave for home. The one who always does, unless they are stuck
+ * somewhere and somebody else is home first. `who` is 0 when nobody comes, and then whoever runs the club takes them.
+ */
+export interface Fetch { who: number; leave: number; /** When it went without the one who should have come. */ lost: number; mode: number; /** Straight from work. */ straight: boolean }
+export function fetched(s: State, day: Day, care: number): Fetch {
+  const D = s.days, known = day.d * DAY + DAWN, r = rowAt(s, care, known), a = passes(s, day, care), home = D.get(r, R_HOME), spot = s.homes.spot[home], w = day.foot(spot, AT.school);
+  if (a.lost) {
+    const q = D.get(r, R_WAITS), o = q ? rowAt(s, q, known) : 0; const oh = o ? D.get(o, R_HOURS) : 0; if (o && D.get(o, R_HOME) === home && day.d * DAY - s.people.born[q] > 18 * YEAR && oh >>> 30 < 3 && !(oh >>> 23 >> weekday(day.d) & 1 && (oh & 2047) >= hm(17)) && !gapAt(s, q, day.d * DAY + hm(18), known)) { const b = passes(s, day, q), at = b.at < 0 || b.lost ? 0 : Math.max(b.at ? b.at + (b.mode === CAR ? DRIVE_MINUTES : day.foot(AT.hall, spot)) : 0, a.lost + 20) + day.foot(spot, AT.hall); if (at && (a.at < 0 || at < a.at)) return { who: q, leave: at + 2, lost: a.lost, mode: FOOT, straight: false }; }
+    if (a.at < 0) return { who: 0, leave: hm(20, 30), lost: a.lost, mode: FOOT, straight: false };
+  }
+  return a.at + (a.mode === CAR ? DRIVE_MINUTES : w) + w + 12 < SCHOOL_OUT ? { who: care, leave: SCHOOL_OUT + 4, lost: 0, mode: FOOT, straight: false } : { who: care, leave: Math.max(SCHOOL_OUT + 4, a.at + 2), lost: a.lost, mode: a.mode, straight: true };
+}
+/** Up to the school with them and back again, or up there on its own and back with them. */
+function gate(day: Day, from: number, a: number, z: number, there: number, back: number): void { const w = day.foot(from, AT.school); if (!idle(a - w, z + w)) return; steps(a - w, from, AT.school, there); put(a, z, AT.school, DO.waiting, there, 20); steps(z, AT.school, from, back); }
+
 /** When somebody gets in from today's work, if they went. */
-function backAt(s: State, day: Day, r: number, p: number): number {
+function backAt(s: State, day: Day, r: number, p: number, kid = 0): number {
   const D = s.days, hours = D.get(r, R_HOURS), end = hours >>> 11 & 4095, mode = D.get(r, R_JOB) >>> 21 & 7, i = end > DAY ? -1 : day.find(p, 1), go = day.find(p, 0); if (go >= 0 && day.rec[go * WIDE + T_THERE] < 0) return 0;
+  if (kid) { const f = fetched(s, day, p); if (f.who === p && f.straight) return f.leave + (f.mode === CAR ? DRIVE_MINUTES : day.foot(f.leave > SCHOOL_OUT + 17 ? AT.hall : AT.school, s.homes.spot[D.get(r, R_HOME)])); }
   if (i >= 0) { const t = day.rec[i * WIDE + T_THERE]; return t < 0 ? 1430 : t; }
   return end + (mode === CAR ? DRIVE_MINUTES : mode === ROAD ? ROAD_MINUTES : day.foot(D.get(r, R_PLACE) & 63, s.homes.spot[D.get(r, R_HOME)]));
 }
@@ -267,8 +306,8 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
   if (row && D.get(row, R_HOME)) {
     const from = s.homes.spot[D.get(row, R_HOME)], job = D.get(row, R_JOB), hours = D.get(row, R_HOURS), place = D.get(row, R_PLACE), mode = job >>> 21 & 7, flags = job >>> 26 & 63;
     const start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127, work = place & 63, boss = D.get(row, R_BOSS), care = D.get(row, R_CARE), waits = D.get(row, R_WAITS), friend = D.get(row, R_FRIEND);
-    const has = days !== 0, on = has && (days >> wd & 1) === 1 && !(holiday(d) && days === WEEKDAYS_ONLY), gone = on && gapAt(s, p, start0 + start, known) !== 0, nights = has && end > DAY, ht = place >>> 6 & 63, htAt = place >>> 12 & 2047;
-    const works = on && !gone, back = works ? backAt(s, day, row, p) : 0, free = !back;                       // no boat, no shift
+    const has = days !== 0, on = has && (days >> wd & 1) === 1 && !(holiday(d) && days === WEEKDAYS_ONLY), gone = on && gapAt(s, p, start0 + start, known) !== 0, nights = has && end > DAY, taught = has && (job >>> 16 & 31) === NO_FIRM && !(flags & OWN), ht = place >>> 6 & 63, htAt = place >>> 12 & 2047;
+    const small = care && age >= 16 ? waiting(s, p, d) : 0, works = on && !gone, back = works ? backAt(s, day, row, p, small) : 0, free = !back;                       // no boat, no shift
     // A small one at home, whatever else there is to do.
     if (free && age >= 18 && care && P.born[care] + 4 * YEAR > start0) put(hm(8, 45), hm(17), spot, DO.caring, care);
     // Work.
@@ -279,9 +318,9 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
       else if (there < 0) turned(day, i, from, boss, waits);
       else {
         const quit = nights ? -1 : day.find(p, 1), z = quit >= 0 && day.rec[quit * WIDE + T_WHY] === KEPT ? leaves(day, quit) : end;
-        put(there, z, work, DO.working, boss); if (z > end) put(end, z, work, DO.working, waits, 7);
+        if (taught) put(there, z, work, DO.school, waits, ON_COURSE); else put(there, z, work, DO.working, boss); if (z > end) put(end, z, work, DO.working, waits, 7);
         if (YARD_SIDE[work] && start < hm(12) && end > hm(14)) { const l = hm(12, 15) + roll(20, s.seed, LUNCH, p); if (work !== AT.kitchen) put(l, l + 30, AT.kitchen, DO.out, 0, 4); }
-        if (end <= DAY) homeward(s, day, p, from, work, mode, z, waits); else put(z, z + 30, work, DO.commuting, waits);
+        if (end <= DAY) homeward(s, day, p, from, work, mode, z, waits, small, taught ? DO.school : DO.working); else put(z, z + 30, work, DO.commuting, waits);
       }
     }
     // Last night's shift, and the sleep after it.
@@ -297,9 +336,15 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
         if (j >= 0 && y.rec[j * WIDE + T_THERE] < 0 && YARD_SIDE[y.rec[j * WIDE + T_FROM]] !== YARD_SIDE[from]) { put(-200, hm(6, 20), YARD_SIDE[ow] ? AT.office : AT.shelter, DO.sleeping, waits, 3); const f = day.next(ow, hm(6, 20)); if (day.near(ow, from)) { if (!on) steps(hm(6, 20), YARD_SIDE[ow] ? AT.office : AT.shelter, from, waits); } else if (f && !on) { put(hm(6, 20), f.at, STOP_FROM[f.hop], DO.waiting, waits); put(f.at, f.arr, aboard(f), DO.commuting, waits); steps(f.arr, STOP_TO[f.hop], from, waits); } else if (on) put(hm(6, 20), start, ow, DO.away, boss); }
       }
     }
-    // School.
+    // School, and whoever takes the small ones there and fetches them.
+    if (small) { const f = fetched(s, day, p), w = day.foot(from, AT.school); if (free || start > SCHOOL_IN + w + 60) gate(day, from, SCHOOL_IN - 6, SCHOOL_IN - 2, small, waits); if (f.who === p && !f.straight) gate(day, from, SCHOOL_OUT - 2 - roll(7, s.seed, LEAD, p, d), f.leave, small, small); }
+    else if (waits && age >= 18) { const i = day.find(waits, 1); if (i >= 0 && day.rec[i * WIDE + T_MISSED]) { const kid = waiting(s, waits, d), f = kid ? fetched(s, day, waits) : null; if (f && f.who === p) trip(day, from, AT.hall, f.leave - 2, f.leave, DO.waiting, kid, 21, kid); } }
     if (age >= 3 && age < 19 && !on && (age < 16 || flags & STUDIES)) child(s, day, p, d, age, from, care, boss, known);
-    else if (age < 3 && term(d) && care) { const cr = rowAt(s, care, known), ch = D.get(cr, R_HOURS); if (cr && ch >>> 23 & 127 && (ch >>> 23 >> wd & 1)) put(hm(8, 10), Math.max(hm(15), Math.min(hm(18, 15), backAt(s, day, cr, care) - 4)), from, DO.caring, care, 10); }
+    else if (age < 3 && term(d) && care) {
+      const cr = rowAt(s, care, known), ch = D.get(cr, R_HOURS), big = waiting(s, care, d); if (cr && ch >>> 23 & 127 && (ch >>> 23 >> wd & 1)) put(hm(8, 10), Math.max(hm(15), Math.min(hm(18, 15), backAt(s, day, cr, care, big) - 4)), from, DO.caring, care, 10);
+      // Not left alone while the others are taken to school.
+      else if (big && !gapAt(s, care, start0 + hm(9), known)) { const y = rowAt(s, care, known - DAY); if (!y || (D.get(y, R_HOURS) >>> 11 & 4095) <= DAY) gate(day, from, SCHOOL_IN - 6, SCHOOL_IN - 2, care, care); gate(day, from, SCHOOL_OUT - 2 - roll(7, s.seed, LEAD, care, d), SCHOOL_OUT + 4, care, care); }
+    }
     // A bit of the other bank, and then the wait for a boat back.
     if (age >= 16) { const i = day.find(p, 0), f = day.toSee.get(i) ?? 0; if (i >= 0 && (f || !on)) { const there = wayOf(day, i, f), j = day.find(p, 1); if (there > 0 && j >= 0 && f) { put(there, leaves(day, j), day.rec[i * WIDE + T_TO], DO.visiting, f); wayOf(day, j, waits); } else if (there > 0 && j >= 0) { const to = day.rec[i * WIDE + T_TO], z = leaves(day, j), done = to === AT.grocer ? Math.min(z, there + 35) : there; put(there, done, to, DO.shopping, 0, 12); const at = done > there ? AT.hall : to, full = Math.min(z, done + 100 + roll(60, s.seed, HAUNT_STAY, p, d)); put(done, z - full > 40 ? full : z, at, DO.out, 0, 1000 + at); if (z - full > 40) put(full, z, at, DO.waiting, 0, 18); wayOf(day, j, waits); } } }
     // Somebody who cannot manage alone, in another house.
@@ -335,6 +380,8 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
     else if (k === MOURNING) put(go(spot), z, spot, DO.home, other, 8);
     else if (k === HELD) put(a, z, at, DO.waiting, other, 7);
     else if (k === ABSENT) put(a, z, at, DO.away, other);
+    // Up again in the middle of something they never set out for, so they stay in until it would have been over.
+    if (z < bed && (k === ILL || k === MOURNING)) { let m = z; while (m < bed && there0(m) !== spot) m++; put(z, m, spot, DO.home); }
     // And home again afterwards.
     if (z < DAY && (k === CLINIC || k === HELD || k === ABSENT) && at !== spot) { const b = goes(day, at, spot, z, mode, waits); put(b, Math.max(b, bed), spot, DO.home); }
   }
@@ -357,11 +404,11 @@ function turned(day: Day, i: number, from: number, boss: number, waits: number):
   put(ready, turn, stop, DO.waiting, boss, 1); steps(turn, stop, from, waits, 2);
 }
 const HANGOUTS = [AT.square, AT.landing, AT.fishTables, AT.repair, AT.club, AT.riseTop, AT.lampTower, AT.frontSouth, AT.hall];
-function homeward(s: State, day: Day, p: number, from: number, work: number, mode: number, z: number, waits: number): number {
-  const j = day.find(p, 1);
-  if (j < 0) return wayBy(mode === BOAT || mode === BUS ? 0 : mode, work, from, z, waits);
-  const off = leaves(day, j); if (off > z) put(z, off, work, DO.working, waits);
-  const t = wayOf(day, j, waits); if (t > 0) return t;
+function homeward(s: State, day: Day, p: number, from: number, work: number, mode: number, z: number, waits: number, small = 0, till: number = DO.working): number {
+  const j = day.find(p, 1), f = small ? fetched(s, day, p) : null, kid = f && f.who === p && f.straight ? small : 0, by = kid ? f!.leave : 0;
+  if (j < 0) { const m = mode === BOAT || mode === BUS ? FOOT : mode; return kid ? round(z, work, from, by, kid, m, waits) : wayBy(m, work, from, z, waits); }
+  const off = leaves(day, j); if (off > z) put(z, off, work, till, waits);
+  const t = wayOf(day, j, waits, kid, by); if (t > 0) return t;
   put(-t, hm(23, 30), STOP_FROM[day.rec[j * WIDE + T_HOP1] - 1], DO.waiting, waits, day.rec[j * WIDE + T_MISSED] ? 100 + day.rec[j * WIDE + T_MISSED] : 1);
   put(hm(21, 30), DAY + hm(6, 20), YARD_SIDE[work] ? AT.office : AT.shelter, DO.sleeping, waits, 3); return DAY;
 }
@@ -373,7 +420,7 @@ function visit(s: State, day: Day, p: number, friend: number, d: number, from: n
 }
 function child(s: State, day: Day, p: number, d: number, age: number, from: number, care: number, teacher: number, known: number): void {
   if (!term(d) || gapAt(s, p, d * DAY + hm(9), known)) return;
-  const D = s.days, i = day.find(p, 0), w = day.foot(from, AT.school), walks = day.near(from, AT.school);
+  const i = day.find(p, 0), w = day.foot(from, AT.school), walks = day.near(from, AT.school);
   if (i >= 0) { const there = wayOf(day, i, teacher); if (there < 0) { if (day.rec[i * WIDE + T_WHY] !== NO_BOAT) turned(day, i, from, teacher, care); return; } put(there, SCHOOL_OUT, AT.school, DO.school, teacher); } else if (!walks) return; else { steps(SCHOOL_IN - 6 - w, from, AT.school, teacher); put(SCHOOL_IN - 6, SCHOOL_OUT, AT.school, DO.school, teacher); }
   if (!walks) {
     const j = day.find(p, 1); if (j < 0) return;
@@ -384,11 +431,13 @@ function child(s: State, day: Day, p: number, d: number, age: number, from: numb
   // Small ones are fetched, or wait at the club until somebody's boat is in.
   let z = SCHOOL_OUT + 4;
   if (age < 10 && care) {
-    const r = rowAt(s, care, known), hours = r ? D.get(r, R_HOURS) : 0;
-    if (hours >>> 23 >> weekday(d) & 1 && (hours & 2047) < hm(17)) { const b = backAt(s, day, r, care); if (b > SCHOOL_OUT + 15) { z = Math.max(z, Math.min(b - 2, hm(23))); const late = day.find(care, 1), lost = late >= 0 && day.rec[late * WIDE + T_MISSED]; put(SCHOOL_OUT, z, AT.hall, DO.school, care, 9); if (lost) put(Math.max(hm(18, 30), day.byId[lost - 1]!.at), z, AT.hall, DO.waiting, care, 17); } }
+    const r = rowAt(s, care, known), f = r ? fetched(s, day, care) : null; if (f) {
+      z = f.leave; if (z > SCHOOL_OUT + 17) { put(SCHOOL_OUT, z, AT.hall, DO.school, f.who || care, 9); if (f.lost) put(Math.max(hm(18, 30), f.lost), z, AT.hall, DO.waiting, f.who || care, 17); }
+      const at = z > SCHOOL_OUT + 17 ? AT.hall : AT.school; if (at === AT.school) put(SCHOOL_OUT, z, at, DO.waiting, care); wayBy(f.straight ? f.mode : FOOT, at, from, z, f.who || care); return;
+    }
   }
   if (age > 12 && roll(100, s.seed, PLAY, p, d) < 45) { const to = HANGOUTS[roll(HANGOUTS.length, s.seed, PLAY, p, d, 2)], on = z + walk(AT.school, to), end = hm(17, 10) + roll(60, s.seed, PLAY, p, d, 1); put(SCHOOL_OUT, z, AT.school, DO.out); steps(z, AT.school, to, care); put(on, end, to, DO.out, care); steps(end, to, from, care); return; }
-  const at = z > SCHOOL_OUT + 10 ? AT.hall : AT.school; if (at === AT.school) put(SCHOOL_OUT, z, at, DO.waiting, care); steps(z, at, from, care);
+  put(SCHOOL_OUT, z, AT.school, DO.waiting, care); steps(z, AT.school, from, care);
 }
 
 // ---- asking
@@ -440,7 +489,7 @@ export class Looker {
   private says(p: number, k: number, spot: number, t: number): string {
     if (k >= 1000) return hauntSays(this.s.seed, p, k - 1000, t % DAY);
     if (k > 100) { const r = this.day(Math.floor(t / DAY)).byId[k - 101]; if (!r) return ''; const h = Math.floor(r.at / 60) % 12 || 12, m = r.at % 60; return r.id >= CALLS ? 'no room in the boat' : r.hop > DOWN ? 'missed the bus round' : `missed the ${h}:${m < 10 ? '0' : ''}${m}${r.hop > BACK ? ' bus' : ''}`; }
-    return SAYS[k];
+    return k === ON_COURSE ? this.s.words.list[this.s.days.get(rowAt(this.s, p, t), R_JOB) & 0xffff] : SAYS[k];
   }
   /** Who was close enough to be with: the same rooms at home, the same bench or deck anywhere else. */
   private company(o: Snap, p: number, t: number, most: number): Pid[] {
@@ -453,7 +502,7 @@ export class Looker {
     } else {
       for (let q = 1; q < o.act.length; q++) {
         if (q === p || o.spot[q] !== spot) continue; const a = o.act[q]; if (a === DO.gone || a === DO.sleeping || a === DO.home || a === DO.visiting || a === DO.caring) continue;
-        const r = rowAt(s, q, t), f = D.get(r, R_JOB) >>> 16 & 31, same = D.get(r, R_HOME) === home; if (act === DO.working && !same && (a !== DO.working || f !== firm)) continue; if (act === DO.school && a !== DO.school && a !== DO.working) continue;
+        const r = rowAt(s, q, t), f = D.get(r, R_JOB) >>> 16 & 31, same = D.get(r, R_HOME) === home; if (act === DO.working && !same && (a !== DO.working || f !== firm)) continue; if (act === DO.school && a !== DO.school && (a !== DO.working || spot !== AT.school)) continue;
         near.push([same ? 0 : f === firm && f !== NO_FIRM ? 1 : a === act ? 2 : 3, q]);
       }
       near.sort((x, y) => x[0] - y[0] || bits(s.seed, SEAT, p, x[1]) - bits(s.seed, SEAT, p, y[1]) || x[1] - y[1]);

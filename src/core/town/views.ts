@@ -75,7 +75,7 @@ export function plate(s: State, p: number): Plate | undefined {
   const so = (b: Belief): boolean => { const f = b.fact; for (let k = F.n; k > f; k--) if (F.get(k, 0) === F.get(f, 0) && F.get(k, 1) === F.get(f, 1)) return F.get(k, 2) === b.value; return F.get(f, 2) === b.value; };
   for (const b of beliefs(s, p)) if (b.from && s.now - b.t <= 60 * DAY) out.heard.push({ belief: b, true: so(b) });
   const seen = new Set<number>(), since = s.now - 30 * DAY; for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) for (let c = P.tTo[i] ? P.tale[P.tTo[i]] : 0; c; c = s.cast.get(c, 2)) { const e = s.cast.get(c, 1); if (s.events.get(e, 0) < since) break; seen.add(e); }
-  for (const e of [...seen].sort((a, b) => b - a)) { if (out.news.length > 11) break; const x = event(s, e)!; if (!x.who.includes(p)) out.news.push(x); } return out;
+  for (const e of [...seen].sort((a, b) => b - a)) { if (out.news.length > 11) break; const x = event(s, e)!; if (!x.who.includes(p) && x.kind !== 'met' && x.kind !== 'told') out.news.push(x); } return out;
 }
 
 // ---- the crossing

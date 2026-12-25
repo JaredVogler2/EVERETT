@@ -5,6 +5,7 @@ import { DAY, dayOf } from '../clock.ts';
 import { chance, roll, word } from '../dice.ts';
 import { FIRM, FIRMS, HERE, hm, KIND, MONEY, TALK, TIE, WAKE, WANT, weekday } from './codes.ts';
 import { OWNED } from './firms.ts';
+import { FIRST } from './names.ts';
 import { adults, cot, findHome, homeSpot, jobsOf, joinHouse, moveTo, rentOf } from './roof.ts';
 import { OUTSIDE, PRIDE, TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
@@ -23,6 +24,7 @@ export function earns(s: State, p: number): number {
   if (P.own[p]) return 62000 + roll(70000, s.seed, SEASON, p, Math.floor(s.now / (30 * DAY))) + s.temperOf(p, 4) * 4000;
   if (a >= 67 || P.retired[p] && a >= 60) return 112000 + roll(62000, s.seed, PENSION, p);
   if (P.limit[p] === 3 && a >= 18) return 88000; if (P.retired[p]) return 80000;
+  if (P.course[p] && !P.seek[p]) return a < 18 ? 0 : 58000;                 // the county gives students a little
   if (P.seek[p]) return a < 18 ? 0 : s.now - P.seek[p] < 183 * DAY ? 96000 : 72000; return a < 16 ? 11000 : 0;
 }
 /** What they could count on, wages from the works included. */
@@ -85,6 +87,11 @@ function borrow(s: State, h: number, who: readonly number[], cents: number, why:
   // Nobody asks for it back from somebody who plainly has nothing coming.
   if (steady(s, h) + Math.floor(rentOf(s, h) * 7 / 10) < needs(s, h) * 95 / 100 + rentOf(s, h)) return true;
   promise(s, to, from, `to pay back $${Math.round(cents / 100)}`, (dayOf(s.now) + 150 + roll(120, s.seed, LEND, from, to, e)) * DAY + hm(19), cents); return true;
+}
+/** The money itself, when a scene says a debt is paid. Returns why not. */
+export function paysBack(s: State, v: number): string {
+  const V = s.vows, H = s.houses, g = s.people.house[V.from[v]], h = s.people.house[V.to[v]], c = V.cents[v]; if (!g || !h || g === h) return '';
+  if (H.cash[g] < c) return `${FIRST[s.people.first[V.from[v]]]} does not have $${Math.floor(c / 100)}.`; H.cash[g] -= c; H.cash[h] += c; return '';
 }
 /** The wake-up: the day a loan between friends was meant to come back. */
 export function repay(s: State, v: number): void {

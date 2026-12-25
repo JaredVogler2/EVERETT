@@ -3,24 +3,25 @@
 import { DAY, dayOf } from '../clock.ts';
 import { SPOTS } from '../places.ts';
 import type { WorksPolicy } from '../works/types.ts';
-import { AT, FIRM, HERE, KIND, TIE, WEEKDAYS_ONLY, weekday } from './codes.ts';
+import { AT, FIRM, HERE, KIND, TIE, weekday } from './codes.ts';
 import { FIRST } from './names.ts';
 import { ABSENT, addGap, replan } from './plan.ts';
-import { homeSpot, moveTo, rentOf, setUp } from './roof.ts';
+import { crowded, homeSpot, moveTo, setUp } from './roof.ts';
 import { THE_WORKS } from './state.ts';
 import type { State } from './state.ts';
 import { F_EVENT, F_WEIGHT, fact, knows, pass, promise, settle } from './talk.ts';
 import { feel, remember, slot, tie } from './ties.ts';
 import { BOATS, CALL, FROM_YARD, nightsOf, trip, wayOver, WAYS } from './travel.ts';
 import type { TownCommand, TownReply } from './types.ts';
-import { leaveJob, mates, muster, ownerGone, staff, take, worksNews } from './work.ts';
-import { die, goAway } from './life.ts';
-import { clear } from './money.ts';
-import { clockShort, crossing, timetable } from './cross.ts';
+import { declines, leaveJob, mates, muster, ownerGone, place, spoken, staff, worksNews } from './work.ts';
+import { die, goAway, party } from './life.ts';
+import { clear, paysBack } from './money.ts';
+import { clockShort, crossing, timetable, tooFar } from './cross.ts';
 
 const no = (why: string): TownReply => ({ ok: false, why });
 const yes = (event: number, id?: number): TownReply => id === undefined ? { ok: true, event } : { ok: true, event, id };
 const whole = (n: number): boolean => Number.isInteger(n);
+const POLICY = new Set(['bays', 'first', 'night', 'owner', 'push', 'ride', 'training', 'upkeep']);
 const cents = (n: number): string => `$${Math.floor(Math.abs(n) / 100)}`;
 
 export function tell(s: State, c: TownCommand): TownReply {
@@ -29,16 +30,17 @@ export function tell(s: State, c: TownCommand): TownReply {
   const live = (...l: number[]): string => { const a = about(...l); if (a) return a; for (const p of l) if (P.fate[p] !== HERE) return P.fate[p] === 1 ? `${name(p)} has died.` : `${name(p)} has left Bellwether.`; return ''; };
   switch (c.k) {
     case 'works': {
-      const bad = live(c.by); if (bad) return no(bad); const open = s.works.open, r = s.works.set(s.now, c.set, c.by); if (!r.ok) return no(r.why); const set = c.set as Partial<WorksPolicy>, note = Object.entries(set).filter(([, v]) => v !== undefined).map(([k, v]) => `${k} ${v}`).join(', ');
+      const bad = live(c.by); if (bad) return no(bad); const l = Object.entries(c.set).sort((a, b) => a[0] < b[0] ? -1 : 1); if (!l.length) return no('Nothing was decided.'); if (l.some(([k]) => !POLICY.has(k))) return no('Nobody at the works knows what that means.');
+      const set = Object.fromEntries(l) as Partial<WorksPolicy>, open = s.works.open, r = s.works.set(s.now, set, c.by); if (!r.ok) return no(r.why); const note = l.filter(([, v]) => v !== undefined).map(([k, v]) => `${k} ${v}`).join(', ');
       if (!open && s.works.open) { s.worksOpen = 1; s.worked = dayOf(s.now) - 1; s.worksWhy = s.tell(KIND.opened, [c.by], { spot: AT.gate, say: 'the works is open again', why: [s.worksWhy] }); staff(s); muster(s, mates(s, ++s.worksRev)); return yes(s.worksWhy); }
-      const e = s.tell(KIND.policy, [c.by], { spot: AT.office, say: note, why: [s.worksWhy] }); s.worksWhy = e; if (s.works.open) staff(s); return yes(e);
+      const e = s.tell(KIND.policy, [c.by], { spot: AT.office, say: spoken(note), why: [s.worksWhy] }); s.worksWhy = e; if (s.works.open) staff(s); return yes(e);
     }
     case 'loan': {
       const bad = live(c.by); if (bad) return no(bad); if (!whole(c.cents) || c.cents <= 0) return no('That is not a sum of money.'); const h = P.house[c.by]; if (H.cash[h] < c.cents) return no(`${name(c.by)} does not have ${cents(c.cents)}.`);
       const r = s.works.loan(s.now, c.cents, c.by); if (!r.ok) return no(r.why); H.cash[h] -= c.cents; s.account[THE_WORKS] += c.cents; const e = s.tell(KIND.gave, [c.by], { spot: AT.office, n: c.cents, say: 'lent to the works' }); worksNews(s, []); return yes(e);
     }
     case 'promise': { const bad = live(c.from, c.to); if (bad) return no(bad); if (c.from === c.to) return no('Nobody can promise that to themselves.'); if (!whole(c.due) || c.due <= s.now) return no('That is already past.'); if (!c.what.trim()) return no('Nothing was said.'); const v = promise(s, c.from, c.to, c.what.trim().slice(0, 120), c.due); return yes(s.vows.event[v], v); }
-    case 'settle': { if (!whole(c.promise) || c.promise < 1 || c.promise > s.vows.n) return no('No such promise was made.'); if (s.vows.state[c.promise]) return no(s.vows.state[c.promise] === 1 ? 'That one was kept.' : 'It is too late for that.'); return yes(settle(s, c.promise, c.kept), c.promise); }
+    case 'settle': { if (!whole(c.promise) || c.promise < 1 || c.promise > s.vows.n) return no('No such promise was made.'); if (s.vows.state[c.promise]) return no(s.vows.state[c.promise] === 1 ? 'That one was kept.' : 'It is too late for that.'); if (c.kept && s.vows.cents[c.promise]) { const bad = paysBack(s, c.promise); if (bad) return no(bad); } return yes(settle(s, c.promise, c.kept), c.promise); }
     case 'fact': { const bad = about(c.subject) || live(...c.seenBy); if (bad) return no(bad); if (!c.what.trim() || !whole(c.value)) return no('Nothing to know there.'); const e = s.tell(KIND.told, [c.subject, ...c.seenBy.filter(p => p !== c.subject)].slice(0, 12), { spot: P.fate[c.subject] === HERE ? homeSpot(s, P.house[c.subject]) : undefined, say: c.what.trim() }), f = fact(s, c.subject, c.what.trim().slice(0, 80), c.value, e, 8, c.seenBy); return yes(e, f); }
     case 'tell': {
       const bad = live(c.from, c.to); if (bad) return no(bad); if (c.from === c.to) return no('They know already.'); if (!whole(c.fact) || c.fact < 1 || c.fact > s.facts.n) return no('There is no such thing to tell.'); const i = knows(s, c.from, s.facts.get(c.fact, F_EVENT)); if (i < 0) return no(`${name(c.from)} does not know that.`);
@@ -49,15 +51,18 @@ export function tell(s: State, c: TownCommand): TownReply {
     case 'absent': { const bad = live(c.who); if (bad) return no(bad); if (!(c.at in SPOTS)) return no('Nobody knows where that is.'); if (!whole(c.until) || c.until <= s.now || c.until > s.now + 60 * DAY) return no('They have to come back some time in the next two months.'); const e = s.tell(KIND.met, [c.who], { spot: AT[c.at], n: c.until, say: 'away' }); addGap(s, c.who, s.now, c.until, ABSENT, AT[c.at], e); return yes(e); }
     case 'hire': {
       const bad = live(c.who); if (bad) return no(bad); if (!(c.firm in FIRM)) return no('There is no such firm.'); if (!(c.spot in SPOTS)) return no('Nobody knows where that is.'); const age = s.age(c.who); if (age < 14) return no(`${name(c.who)} is ${age}.`); if (!whole(c.start) || !whole(c.end) || c.start < 0 || c.start >= 1440 || c.end <= c.start || c.end - c.start > 960) return no('Nobody works those hours.'); if (!whole(c.wage) || c.wage < 0) return no('That is not a wage.');
-      if (c.firm === 'works' && !s.works.open) return no('The works is shut.'); if (P.coming[c.who]) return no(`${name(c.who)} has said yes to somebody else.`); const h = P.house[c.who], t = trip(homeSpot(s, h), AT[c.spot], c.start, c.end, H.car[h] > 0, s.mask); if (!t.ok) return no(`${name(c.who)} could not get there and home again. No boat fits those hours.`);
-      const J = s.posts, j = J.add(); J.firm[j] = FIRM[c.firm]; J.name[j] = s.words.id(c.role.trim().slice(0, 40) || 'hand'); J.spot[j] = AT[c.spot]; J.start[j] = c.start; J.end[j] = c.end; J.days[j] = WEEKDAYS_ONLY; J.wage[j] = c.wage; J.learner[j] = c.apprentice ? 1 : 0; J.open[j] = s.now; let d = dayOf(s.now) + 1; while (weekday(d) > 4) d++; const e = take(s, j, c.who, [], d * DAY); return yes(e, j);
+      if (c.firm === 'works' && !s.works.open) return no('The works is shut.'); if (c.firm === 'crossing' && wayOver(s.mask) !== BOATS) return no('There is no ferry to work on.'); const h = P.house[c.who], t = trip(homeSpot(s, h), AT[c.spot], c.start, c.end, H.car[h] > 0, s.mask); if (!t.ok) return no(`${name(c.who)} could not get there and home again. ${['No boat fits those hours.', '', 'Nobody answers the boat that late.', 'There is one bus a day.'][wayOver(s.mask)]}`);
+      let d = dayOf(s.now) + 1; while (weekday(d) > 4) d++; const { e, j } = place(s, c.who, FIRM[c.firm], c.role.trim().slice(0, 40) || 'hand', AT[c.spot], c.start, c.end, c.wage, c.apprentice === true, d * DAY); return yes(e, j);
     }
-    case 'quit': { const bad = live(c.who); if (bad) return no(bad); if (!P.post[c.who]) return no(`${name(c.who)} has no job to leave.`); const e = leaveJob(s, c.who, 'quit', []); ownerGone(s, c.who, e); return yes(e); }
-    case 'retire': { const bad = live(c.who); if (bad) return no(bad); if (P.retired[c.who]) return no(`${name(c.who)} stopped a while ago.`); if (P.post[c.who]) { const e = leaveJob(s, c.who, 'retired', []); ownerGone(s, c.who, e); return yes(e); } s.look(c.who, false); P.retired[c.who] = 1; P.own[c.who] = 0; replan(s, P.house[c.who]); return yes(s.tell(KIND.retired, [c.who], { spot: homeSpot(s, P.house[c.who]) })); }
+    case 'quit': { const bad = live(c.who); if (bad) return no(bad); if (!P.post[c.who]) return P.coming[c.who] ? yes(declines(s, c.who)) : no(`${name(c.who)} has no job to leave.`); const e = leaveJob(s, c.who, 'quit', []); ownerGone(s, c.who, e); return yes(e); }
+    case 'retire': { const bad = live(c.who); if (bad) return no(bad); if (P.retired[c.who]) return no(`${name(c.who)} stopped a while ago.`); if (P.post[c.who]) { const e = leaveJob(s, c.who, 'retired', []); ownerGone(s, c.who, e); return yes(e); } if (P.coming[c.who]) declines(s, c.who); s.look(c.who, false); P.retired[c.who] = 1; P.own[c.who] = 0; replan(s, P.house[c.who]); return yes(s.tell(KIND.retired, [c.who], { spot: homeSpot(s, P.house[c.who]) })); }
     case 'die': { const bad = live(c.who); if (bad) return no(bad); if (!(c.spot in SPOTS)) return no('Nobody knows where that is.'); return yes(die(s, c.who, AT[c.spot])); }
     case 'leave': { const bad = live(c.who); if (bad) return no(bad); return yes(goAway(s, [c.who], '', [])); }
     case 'house': {
-      const bad = live(c.who); if (bad) return no(bad); const B = s.homes; if (!whole(c.home) || c.home < 1 || c.home > B.n) return no('There is no such address.'); const h = P.house[c.who]; if (H.home[h] === c.home) return no(`${name(c.who)} lives there.`); if (B.house[c.home]) return no('Somebody lives there.'); if (B.owner[c.home] === c.who || H.cash[h] >= B.rent[c.home] || B.kind[c.home]) { const kids = s.members(h).filter(q => s.age(q) < 18 && (P.mother[q] === c.who || P.father[q] === c.who) && !s.members(h).some(x => x !== c.who && (P.mother[q] === x || P.father[q] === x) && s.age(x) > 17)); const who = [c.who, ...kids]; if (who.length === H.size[h]) return yes(moveTo(s, h, c.home, [])); setUp(s, who, c.home, []); return yes(P.why[c.who] = lastEvent(s, c.who)); } return no(`The rent is ${cents(rentOf(s, B.house[c.home]) || B.rent[c.home])} a month and ${name(c.who)} has not got the first.`);
+      const bad = live(c.who); if (bad) return no(bad); const B = s.homes; if (!whole(c.home) || c.home < 1 || c.home > B.n) return no('There is no such address.'); const h = P.house[c.who], age = s.age(c.who); if (H.home[h] === c.home) return no(`${name(c.who)} lives there.`); if (B.house[c.home]) return no('Somebody lives there.'); if (age < 16) return no(`${name(c.who)} is ${age}.`);
+      // Their partner comes too, and any child who would be left behind with nobody.
+      const who = party(s, c.who); if (crowded(B.rooms[c.home], who.length)) return no(`There is no room there for ${who.length}.`); if (!who.includes(B.owner[c.home]) && H.cash[h] < B.rent[c.home] && !B.kind[c.home]) return no(`The rent is ${cents(B.rent[c.home])} a month and ${name(c.who)} has not got the first.`);
+      if (who.length === H.size[h]) moveTo(s, h, c.home, []); else setUp(s, who, c.home, []); const e = lastEvent(s, c.who); for (const p of who) { P.why[p] = e; tooFar(s, p, e); } return yes(e);
     }
     case 'cash': { const bad = live(c.who); if (bad) return no(bad); const h = P.house[c.who]; if (!whole(c.cents) || !c.cents) return no('That is not a sum of money.'); if (H.cash[h] + c.cents < 0) return no(`${name(c.who)} does not have ${cents(c.cents)}.`); H.cash[h] += c.cents; s.account[s.account.length - 2] -= c.cents; const e = s.tell(KIND.gave, [c.who], { spot: homeSpot(s, h), n: c.cents, say: c.note.trim().slice(0, 80) }); if (c.cents > 0) clear(s, h); return yes(e); }
     case 'evidence': { const bad = live(c.by); if (bad) return no(bad); if (!whole(c.n) || c.n < 1 || c.n > 2000) return no('Nobody will believe that number.'); const k = ['counted', 'left behind', 'late', 'petition'].indexOf(c.crossing); if (k < 0) return no('That does not say anything about the crossing.'); const e = s.tell(KIND.told, [c.by], { spot: AT.landing, n: c.n, say: c.crossing === 'petition' ? 'a petition for the crossing' : `${c.crossing}, at the landing` }); s.asking[k] = Math.min(400, s.asking[k] + (k === 3 ? c.n : Math.min(60, c.n))); let i = 4; while (i < 24 && s.asking[i]) i++; if (i < 24) s.asking[i] = e; return yes(e); }

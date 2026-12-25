@@ -17,6 +17,7 @@ import { BOOKS, DAY_SHIFT, LEARN_SHIFT, NIGHT_SHIFT, PAY, TRADE_ROLE, TRADE_SKIL
 import { State, TIES_EACH } from './state.ts';
 import { both, slot, tie } from './ties.ts';
 import { trip, YARD_SIDE } from './travel.ts';
+import { morning } from './work.ts';
 import { startDiary } from './year.ts';
 
 const HOUSE = word('household'), AGE = word('age'), KIDS = word('children'), PAIR = word('pair'), HOME = word('home'), RENT = word('rent'), WEALTH = word('wealth'), PLACE = word('first home'), JOBS = word('first jobs'), WORKERS = word('who works'), BODIES = word('bodies'), TENURE = word('tenure'), FRIENDS = word('first friends'), CAR = word('car'), OWNER = word('owner'), HAPPY = word('expecting');
@@ -225,7 +226,7 @@ export function create(seed: number, target: number): State {
   for (let h = 1; h <= H.n; h++) replan(s, h, START - 2 * DAY);
   startDiary(s);
   for (let p = 64; p <= P.n; p++) if (P.fate[p] === HERE && P.pron[p] === SHE && P.partner[p] && s.age(p) > 19 && s.age(p) < 41 && chance(5, 100, seed, HAPPY, p)) s.diary.add(START + DAY + roll(240 * DAY, seed, HAPPY, p, 1), BODY, WAKE.birth, p, P.partner[p], P.rBody[p]);
-  for (let j = 1; j <= J.n; j++) if (!J.who[j]) s.diary.add(START + (2 + roll(20, seed, JOBS, j, 500)) * DAY + hm(10), JOB, WAKE.hire, j, 0, J.rev[j]);
+  for (let j = 1; j <= J.n; j++) if (!J.who[j]) s.diary.add(morning(s, 2 + roll(20, seed, JOBS, j, 500), j), JOB, WAKE.hire, j, 0, J.rev[j]);
   return s;
 }
 /** Something that does not mend, by age. */

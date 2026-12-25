@@ -26,7 +26,7 @@ export function startDiary(s: State): void {
   const today = new Day(s, dayOf(START)); for (let r = 0; r < RUNS; r++) { s.riders[r * 12] = today.riders[r]; s.left[r * 12] = today.left[r]; } s.tally[COUNTED] = 1;
 }
 export function newMonth(s: State, m: number): void {
-  s.diary.add(monthStart(m + 1), FIRST, WAKE.month, m + 1); levels(s); month(s); if (m % 3 === 0) quarter(s); drift(s); if (m % 12 === 9) paper(s);
+  s.diary.add(monthStart(m + 1), FIRST, WAKE.month, m + 1); levels(s); month(s); if (m % 3 === 0) quarter(s, m); drift(s); if (m % 12 === 9) paper(s);
 }
 export function week(s: State): void { s.diary.add(s.now + 7 * DAY, JOB, WAKE.week, 0); worksWeek(s); }
 export function pay(s: State, m: number): void { s.diary.add(lastWorkday(m + 1) * DAY + hm(16), MONEY, WAKE.payday, m + 1); payday(s); }

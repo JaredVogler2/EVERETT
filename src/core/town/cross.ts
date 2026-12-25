@@ -6,18 +6,20 @@ import { DAY, dayOf, YEAR } from '../clock.ts';
 import { bits, chance, roll, word } from '../dice.ts';
 import { AT, BOAT, FIRM, HEART, HERE, hm, KIND, WAKE, weekday } from './codes.ts';
 import { NEAR_WORK } from './life.ts';
-import { Day, holiday, KEPT, NO_SEAT, T_MISSED, T_NEED, T_THERE, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
-import { addGap, HELD, replan, tonight } from './plan.ts';
+import { Day, fetched, holiday, KEPT, NO_SEAT, T_MISSED, T_NEED, T_RUN1, T_RUN2, T_THERE, T_WAY, T_WHO, T_WHY, term, waiting, WIDE } from './day.ts';
+import { addGap, HELD, R_CARE, replan, rowAt, SCHOOL_OUT, tonight } from './plan.ts';
 import { homeSpot } from './roof.ts';
 import { COUNTED, OUTSIDE } from './state.ts';
 import type { State } from './state.ts';
 import { news } from './talk.ts';
-import { feel, remember } from './ties.ts';
+import { among, feel, remember } from './ties.ts';
 import { ALL_RUNNING, BACK, BOAT as BY_BOAT, BOATS, boardOf, BRIDGE, BUS_SEATS, CALL, CALLS, DOWN, FIRST_OVER, FROM_YARD, LAUNCH, LAUNCH_OVER, NOTHING, RUNS, STOP_FROM, trip, wayOver, YARD_SIDE } from './travel.ts';
-import { fit, leaveJob, openUp, started, take } from './work.ts';
+import { declines, fit, leaveJob, openUp, started, take } from './work.ts';
 
 const BUDGET = word('county budget'), CUT = word('cut'), STUCK = word('stranded'), RELIEF = word('relief'), ROTA = word('who answers'), SENIOR = word('who was first');
 export const clockShort = (m: number): string => `${Math.floor(m / 60) % 12 || 12}:${m % 60 < 10 ? '0' : ''}${m % 60}`;
+/** The club at the hall is meant to be over by half past six. */
+const CLUB_SHUT = hm(18, 45);
 /** The day as it was worked out this morning. Worked out again after a copy, to the same answer. */
 const kept = new WeakMap<State, Day>();
 export function dayFor(s: State, d: number): Day { const k = kept.get(s); if (k && k.d === d) return k; const made = new Day(s, d); kept.set(s, made); return made; }
@@ -32,7 +34,14 @@ export function count(s: State): void {
     if (m > CALLS && (day.rec[o + T_THERE] >= 0 && day.rec[o + T_THERE] <= day.rec[o + T_NEED] + (day.rec[o + T_WAY] ? 60 : 0))) continue;
     if (m) s.diary.add(d * DAY + day.byId[m - 1]!.at, BOAT, WAKE.missed, p, i, 0, p);
   }
-  for (let j = 1; j <= J.n; j++) if (J.trade[j] && started(s, j)) hands[J.trade[j] - 1]++; for (let k = 0; k < 7; k++) s.slack[k] = Math.floor(s.slack[k] / 2) + (hands[k] ? Math.floor(lost[k] / hands[k] / 2) : 0);
+  faces(s, day); for (let j = 1; j <= J.n; j++) if (J.trade[j] && started(s, j)) hands[J.trade[j] - 1]++; for (let k = 0; k < 7; k++) s.slack[k] = Math.floor(s.slack[k] / 2) + (hands[k] ? Math.floor(lost[k] / hands[k] / 2) : 0);
+}
+/** The same faces on the same boat, the same bus, and at the school gate when the bell goes. That is how people here get to know each other. */
+function faces(s: State, day: Day): void {
+  const P = s.people, d = day.d, l: number[][] = []; for (let i = 0; i < day.n; i++) for (const at of [T_RUN1, T_RUN2]) { const r = day.rec[i * WIDE + at] - 1; if (r >= 0) (l[r] ??= []).push(day.rec[i * WIDE + T_WHO]); }
+  l.forEach((who, r) => among(s, who.sort((a, b) => a - b), d, r)); if (!term(d) || s.tally[COUNTED] % 3) return; const asked = new Set<number>(), gate: number[] = [];
+  for (let q = 1; q <= P.n; q++) { if (P.fate[q] !== HERE || s.age(q) < 3 || s.age(q) > 9) continue; const r = rowAt(s, q, s.now), p = r ? s.days.get(r, R_CARE) : 0; if (!p || asked.has(p)) continue; asked.add(p); if (!waiting(s, p, d)) continue; const f = fetched(s, day, p); if (f.who && f.leave === SCHOOL_OUT + 4) gate.push(f.who); }
+  among(s, gate.sort((a, b) => a - b), d, RUNS);
 }
 /** The wake-up: it has gone without them. */
 export function missed(s: State, p: number, i: number): void {
@@ -40,11 +49,11 @@ export function missed(s: State, p: number, i: number): void {
   const run = day.byId[R[o + T_MISSED] - 1]!, why = R[o + T_WHY], j = P.post[p], what = run.id >= CALLS ? 'the small boat' : run.hop > DOWN ? 'the bus round' : `the ${clockShort(run.at)}${run.hop > BACK ? ' bus' : ''}`, there = R[o + T_THERE], need = R[o + T_NEED];
   const e = s.tell(KIND.missed, [p], { spot: STOP_FROM[run.hop], n: run.at, say: why === NO_SEAT ? `${what}, no room` : why === KEPT ? `${what}, kept late` : what, why: [why === NO_SEAT ? s.boatWhy : 0] });
   // Left standing by a full boat often enough, people live nearer or work somewhere else. There is only one bus round, so they do it sooner.
-  if (why === NO_SEAT && j) { const r = roll(100, s.seed, STUCK, p, d, 1), once = run.hop > DOWN; if (r < (once ? 25 : 7)) s.diary.add((d + 12 - weekday(d)) * DAY + hm(10, 30), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); else if (r < (once ? 60 : 11) && s.posts.wage[j] > 0 && s.chief[s.posts.firm[j]] !== p) { P.why[p] = e; leaveJob(s, p, 'quit', [e], once ? 'no seat on the bus round' : 'no room on the boat home'); return; } }
+  if (why === NO_SEAT && j) { const r = roll(100, s.seed, STUCK, p, d, 1), once = run.hop > DOWN; if (r < (once ? 25 : 7)) s.diary.add(s.saturday((d + 7) * DAY, p), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); else if (r < (once ? 60 : 11) && s.posts.wage[j] > 0 && s.chief[s.posts.firm[j]] !== p) { P.why[p] = e; leaveJob(s, p, 'quit', [e], once ? 'no seat on the bus round' : 'no room on the boat home'); return; } }
   if ((why !== NO_SEAT || run.id >= CALLS) && P.early[p] < 2 && chance(60, 100, s.seed, STUCK, p, d)) { P.early[p]++; replan(s, P.house[p], tonight(s.now)); }
   if (R[o + T_WAY] === 0) { P.late[p] = Math.min(12, P.late[p] + 1); const by = there < 0 ? hm(23, 30) : there; if (by - need >= 12 || there < 0) s.diary.add(d * DAY + Math.max(by, run.at + 1), BOAT, WAKE.late, p, e, i, p); if (j && P.late[p] >= 5 && s.chief[s.posts.firm[j]] !== p && chance(50, 100, s.seed, CUT, p, d)) { leaveJob(s, p, 'letgo', [e], 'late once too often'); } return; }
-  // Somebody small may be waiting at the hall, or somebody at the clinic may have to stay.
-  if (there < 0 || there > hm(18, 25)) s.diary.add(d * DAY + Math.max(run.at + 1, there < 0 ? hm(22, 45) : Math.min(there, 1439)), BOAT, WAKE.late, p, e, i, p);
+  // Somebody small may be waiting at the hall.
+  const kid = waiting(s, p, d), f = kid ? fetched(s, day, p) : null, by = f && f.lost && f.leave > CLUB_SHUT ? f.leave : there < 0 ? hm(22, 45) : 0; if (by) s.diary.add(d * DAY + Math.max(run.at + 1, by), BOAT, WAKE.late, p, e, i, p);
 }
 /** The wake-up: here they are at last. Who has been waiting? */
 export function late(s: State, p: number, e: number, i: number): void {
@@ -55,10 +64,12 @@ export function late(s: State, p: number, e: number, i: number): void {
     const l = s.tell(KIND.late, q ? [p, q] : boss && boss !== p ? [p, boss] : [p], { spot: J.spot[j], n, say: there < 0 ? 'never got there' : q ? 'and nobody to take over' : s.words.list[J.name[j]], why: [e] }); if (boss !== p) feel(s, boss, p, -3, 0, 3);
     if (q) { feel(s, q, p, -4, -3, 8); remember(s, q, l, -26, p); addGap(s, q, s.now + 1, s.now + 6 + (there < 0 ? 90 : 0), HELD, J.spot[j], l, p); } return;
   }
-  let kid = 0; for (const c of s.members(P.house[p])) if (s.age(c) < 10 && s.age(c) >= 3 && (P.mother[c] === p || P.father[c] === p)) { kid = c; break; }
-  if (there < 0) { const l = s.tell(KIND.late, kid ? [p, kid] : [p], { spot: YARD_SIDE[J.spot[j] || 0] ? AT.office : AT.shelter, say: 'did not get home', why: [e] }); if (kid) remember(s, kid, l, -44, p); const m = P.partner[p]; if (m && P.house[m] === P.house[p]) feel(s, m, p, -2, -2, 7); return; }
-  if (!kid || !j) return; const other = s.members(P.house[p]).some(x => x !== p && s.age(x) > 15 && !P.post[x]); if (other) return;
-  const l = s.tell(KIND.late, [p, kid], { spot: AT.hall, n: there - hm(18, 5), say: 'nobody to collect them', why: [e] }); remember(s, kid, l, -34, p); remember(s, p, l, -30, kid); feel(s, kid, p, -4, -1, 4);
+  const small = waiting(s, p, d), kid = small && s.here(small) ? small : 0, f = kid ? fetched(s, day, p) : null, m = P.partner[p], mate = m && P.house[m] === P.house[p] ? m : 0;
+  if (there < 0) { const left = f && !f.who ? kid : 0, l = s.tell(KIND.late, left ? [p, left] : mate ? [p, mate] : [p], { spot: YARD_SIDE[J.spot[j] || 0] ? AT.office : AT.shelter, say: 'did not get home', why: [e] }); if (left) remember(s, left, l, -44, p); if (mate) feel(s, mate, p, -2, -2, 7); return; }
+  if (!f || !f.lost || f.leave <= CLUB_SHUT) return; const n = f.leave - hm(18, 30);
+  // Whoever else could go has gone. That is an evening they had other ideas about.
+  if (f.who !== p) { const l = s.tell(KIND.late, [p, f.who, kid], { spot: AT.hall, n, say: 'somebody else had to fetch them', why: [e] }); feel(s, f.who, p, -1, -1, 5); remember(s, kid, l, -14, p); return; }
+  const l = s.tell(KIND.late, [p, kid], { spot: AT.hall, n, say: 'nobody to collect them', why: [e] }); remember(s, kid, l, -34, p); remember(s, p, l, -30, kid); feel(s, kid, p, -4, -1, 4);
 }
 
 // ---- November
@@ -98,7 +109,7 @@ export function timetable(s: State, arg: number, why: number, by = 0): number {
   const e = s.tell(KIND.timetable, by ? [by] : [], { spot: AT.landing, n: FROM_YARD[i], say: on ? `the ${clockShort(FROM_YARD[i])} runs again` : `no ${clockShort(FROM_YARD[i])}`, why: [why] }); s.boats.set(row, 0, s.now); s.boats.set(row, 1, mask); s.boats.set(row, 2, e); s.mask = mask; s.boatWhy = e; s.cutAt = s.now;
   const stuck: number[] = []; for (let h = 1; h <= s.houses.n; h++) if (s.houses.home[h] && s.houses.size[h]) replan(s, h, s.now); if (on) return e;
   for (let p = 1; p <= P.n; p++) { const j = P.post[p]; if (P.fate[p] !== HERE || !j) continue; const spot = homeSpot(s, P.house[p]); if (YARD_SIDE[spot] === YARD_SIDE[s.posts.spot[j]]) continue; const a = trip(spot, s.posts.spot[j], s.posts.start[j], s.posts.end[j], false, was), b = trip(spot, s.posts.spot[j], s.posts.start[j], s.posts.end[j], false, mask); if (a.ok && (!b.ok || b.idle > a.idle + 40)) stuck.push(p); }
-  s.petition += stuck.length; for (const p of stuck) { remember(s, p, e, -42, 0); P.why[p] = e; const j = P.post[p], h = P.house[p], b = trip(homeSpot(s, h), s.posts.spot[j], s.posts.start[j], s.posts.end[j], s.houses.car[h] > 0, mask); if (b.ok) continue; const r = roll(100, s.seed, STUCK, p, e); if (r < 24 && s.houses.cash[h] > 320000) { s.houses.cash[h] -= 260000; s.account[OUTSIDE] += 260000; s.houses.car[h] = 1; replan(s, h, s.now); } else if (r < 52) { P.why[p] = e; s.diary.add((dayOf(s.now) + 5) * DAY + hm(10, 30), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); } else leaveJob(s, p, 'quit', [e], 'no boat home any more'); }
+  s.petition += stuck.length; for (const p of stuck) { remember(s, p, e, -42, 0); P.why[p] = e; const j = P.post[p], h = P.house[p], b = trip(homeSpot(s, h), s.posts.spot[j], s.posts.start[j], s.posts.end[j], s.houses.car[h] > 0, mask); if (b.ok) continue; const r = roll(100, s.seed, STUCK, p, e); if (r < 24 && s.houses.cash[h] > 320000) { s.houses.cash[h] -= 260000; s.account[OUTSIDE] += 260000; s.houses.car[h] = 1; replan(s, h, s.now); } else if (r < 52) { P.why[p] = e; s.diary.add(s.saturday((dayOf(s.now) + 5) * DAY, p), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); } else leaveJob(s, p, 'quit', [e], 'no boat home any more'); }
   return e;
 }
 /** October, if anybody is still stranded: a paper by the ferry with their names on it. */
@@ -133,8 +144,8 @@ export function crossing(s: State, way: number, nights: number, by: number, why:
 }
 /** With no boat there is no way to school and back, so families on the yard side keep their children in and look for somewhere in town. */
 export function schooling(s: State): void {
-  if (wayOver(s.mask) !== NOTHING) return; const H = s.houses, on = (dayOf(s.now) + 12 - weekday(dayOf(s.now))) * DAY + hm(10, 30);
-  for (let h = 1; h <= H.n; h++) if (H.home[h] && H.size[h] && YARD_SIDE[homeSpot(s, h)] && s.members(h).some(p => s.age(p) > 3 && s.age(p) < 16)) { const p = H.head[h]; s.diary.add(on, HEART, WAKE.home, p, NEAR_WORK, s.people.rHeart[p]); }
+  if (wayOver(s.mask) !== NOTHING) return; const H = s.houses, on = (dayOf(s.now) + 7) * DAY;
+  for (let h = 1; h <= H.n; h++) if (H.home[h] && H.size[h] && YARD_SIDE[homeSpot(s, h)] && s.members(h).some(p => s.age(p) > 3 && s.age(p) < 16)) { const p = H.head[h]; s.diary.add(s.saturday(on, p), HEART, WAKE.home, p, NEAR_WORK, s.people.rHeart[p]); }
 }
 /** No ferry, no crew. */
 function paidOff(s: State, e: number): void {
@@ -147,7 +158,7 @@ function signOn(s: State, e: number, was: number): void {
   for (let j = 1; j <= J.n; j++) { if (J.firm[j] !== FIRM.crossing || !J.shut[j] || J.why[j] !== gone) continue; J.shut[j] = 0; const k = crew.findIndex(c => c.role === J.name[j] && s.here(c.p) && !P.coming[c.p] && s.age(c.p) < 68 && P.limit[c.p] < 2 && trip(homeSpot(s, P.house[c.p]), J.spot[j], J.start[j], J.end[j], s.houses.car[P.house[c.p]] > 0, s.mask).ok); if (k >= 0) take(s, j, crew.splice(k, 1)[0].p, [e]); else openUp(s, j, e); }
 }
 /** With one bus a day, the yard side starts work after it comes and stops before it goes. Put back when there is something better. */
-function hours(s: State): void { const J = s.posts, one = wayOver(s.mask) === NOTHING; for (let j = 1; j <= J.n; j++) { if (J.moved[j]) { J.start[j] -= J.moved[j]; J.end[j] -= J.moved[j]; J.moved[j] = 0; } if (one) fit(s, j); } }
+function hours(s: State): void { const J = s.posts, one = wayOver(s.mask) === NOTHING; for (let j = 1; j <= J.n; j++) { if (J.moved[j] || J.cut[j]) { J.start[j] -= J.moved[j]; J.end[j] -= J.moved[j] - J.cut[j]; J.moved[j] = J.cut[j] = 0; } if (one) fit(s, j); } }
 /** People a day the small boat and the bus round can really take to work and bring home. */
 const ROOM = [Infinity, Infinity, 50, BUS_SEATS];
 /** Who cannot get to work and back any more, or only by standing about half the day, and what each of them does about it. */
@@ -163,9 +174,14 @@ function strand(s: State, was: number, e: number): void {
   s.petition += worse.length; const say = way === CALL ? 'six seats, and everybody wants one' : way === NOTHING ? 'no way there but one bus' : 'no boat home any more';
   for (const p of worse) { remember(s, p, e, -42, 0); P.why[p] = e; if (cannot.has(p)) copes(s, p, e, say); }
 }
+/** Somebody has a new front door. If there is no way from it to their work and back, that has to come out somewhere. */
+export function tooFar(s: State, p: number, e: number): void {
+  const P = s.people, J = s.posts, h = P.house[p], can = (j: number): boolean => trip(homeSpot(s, h), J.spot[j], J.start[j], J.end[j], s.houses.car[h] > 0, s.mask).ok;
+  if (P.coming[p] && !can(P.coming[p])) declines(s, p); if (P.post[p] && !can(P.post[p])) copes(s, p, e, 'no way there from the new place');
+}
 /** A car, somewhere nearer, or something else to do. */
 function copes(s: State, p: number, e: number, say: string): void {
   const P = s.people, H = s.houses, h = P.house[p], r = roll(100, s.seed, STUCK, p, e);
-  if (r < 24 && H.cash[h] > 320000 && !H.car[h]) { H.cash[h] -= 260000; s.account[OUTSIDE] += 260000; H.car[h] = 1; replan(s, h, s.now); } else if (r < 52) s.diary.add((dayOf(s.now) + 12 - weekday(dayOf(s.now))) * DAY + hm(10, 30), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); else leaveJob(s, p, 'quit', [e], say);
+  if (r < 24 && H.cash[h] > 320000 && !H.car[h]) { H.cash[h] -= 260000; s.account[OUTSIDE] += 260000; H.car[h] = 1; replan(s, h, s.now); } else if (r < 52) s.diary.add(s.saturday((dayOf(s.now) + 7) * DAY, p), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); else leaveJob(s, p, 'quit', [e], say);
 }
 

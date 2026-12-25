@@ -8,7 +8,7 @@ export type Col = Int32Array | Float64Array | Uint8Array | Int8Array | Uint16Arr
 type Maker = new (size: number) => Col;
 type Bag = Record<string, unknown>;
 /** Columns that came later. They are left out while they are empty, so that a town that never needed one is the same town as before. */
-const LATER = new Set(['stay', 'moved']);
+const LATER = new Set(['stay', 'moved', 'cut', 'given', 'course']);
 const blank = (k: string, c: Col): boolean => LATER.has(k) && !(c as Int32Array).some(v => v !== 0);
 const columns = (t: object): string[] => Object.keys(t).filter(k => ArrayBuffer.isView((t as Bag)[k]));
 export interface PackedTable { n: number; cols: Record<string, Col> }

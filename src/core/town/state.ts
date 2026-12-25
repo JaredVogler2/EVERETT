@@ -1,8 +1,8 @@
 // Everything that is true in Bellwether, as numbers. No behaviour lives here
 // beyond keeping lists straight and writing things down.
-import { START, YEAR } from '../clock.ts';
-import { Digest } from '../dice.ts';
-import { FIRMS, HERE } from './codes.ts';
+import { DAY, dayOf, START, YEAR } from '../clock.ts';
+import { Digest, roll, word } from '../dice.ts';
+import { FIRMS, HERE, hm, weekday } from './codes.ts';
 import { Diary, Log, monthNo, Table, Words } from './store.ts';
 import type { PackedTable } from './store.ts';
 import { ALL_RUNNING, RUNS } from './travel.ts';
@@ -18,6 +18,8 @@ export class People extends Table {
   skills = new Int32Array(this.cap);
   /** The trade they would learn if somebody let them, plus one. */
   aim = new Uint8Array(this.cap);
+  /** On one of the county's courses: by day, or two evenings a week for somebody with a job. */
+  course = new Uint8Array(this.cap);
   mother = new Int32Array(this.cap); father = new Int32Array(this.cap); partner = new Int32Array(this.cap);
   house = new Int32Array(this.cap); next = new Int32Array(this.cap);
   post = new Int32Array(this.cap);
@@ -84,8 +86,10 @@ export class Posts extends Table {
   /** 1 once the place itself has gone. */
   shut = new Uint8Array(this.cap);
   why = new Int32Array(this.cap); rev = new Int32Array(this.cap);
-  /** Minutes the hours have been moved by, to suit the only bus there is. */
-  moved = new Int16Array(this.cap);
+  /** Minutes the hours have been moved by, and taken off the end, to suit the only bus there is. */
+  moved = new Int16Array(this.cap); cut = new Int16Array(this.cap);
+  /** A scene put them there. Before this minute they are not the ones to go. */
+  given = new Int32Array(this.cap);
 }
 /** Applications for training, kept for good with the reason. */
 export class Asks extends Table {
@@ -101,7 +105,7 @@ export class Vows extends Table {
 
 const TABLES = ['people', 'houses', 'homes', 'posts', 'asks', 'vows'] as const;
 const LOGS = ['events', 'cast', 'causes', 'days', 'gaps', 'facts', 'boats'] as const;
-const PLAIN = ['seed', 'now', 'mask', 'boatWhy', 'worksWhy', 'worksOpen', 'worksRev', 'budget', 'worked', 'cutAt', 'petition', 'shutBy', 'talked'] as const;
+const PLAIN = ['seed', 'now', 'mask', 'boatWhy', 'worksWhy', 'worksOpen', 'worksRev', 'budget', 'worked', 'cutAt', 'petition', 'shutBy', 'talked', 'owned'] as const;
 const SMALL = ['account', 'level', 'aimed', 'chief', 'riders', 'left', 'slack', 'asking', 'names', 'tally'] as const;
 /** Money that is nobody's here: the rest of the world, and the works, which keeps its own books. */
 export const OUTSIDE = FIRMS.length, THE_WORKS = FIRMS.length + 1;
@@ -111,6 +115,7 @@ export interface Packed {
   small: Record<string, Int32Array | Float64Array | Uint8Array>; diary: ReturnType<Diary['pack']>; works: object; seekers: Int32Array;
 }
 
+const HOUR = word('what time');
 export class State {
   seed = 0; now = START;
   /** Which sailings run, by bit, and the event that last changed them. */
@@ -122,6 +127,8 @@ export class State {
   worked = 0; cutAt = 0; petition = 0;
   /** Which of the works' outside owners have had enough of it, and the words for why the last meeting about it came to nothing. */
   shutBy = 0; talked = 0;
+  /** Whose the works is, as far as the town has been told. 0 is Gus and Linus. */
+  owned = 0;
   people = new People(1); houses = new Houses(1); homes = new Homes(1); posts = new Posts(1); asks = new Asks(1); vows = new Vows(1);
   /** t, kind|spot|counts, n, words, first in cast, first in causes */
   events = new Log(6);
@@ -159,6 +166,13 @@ export class State {
   /** People looking for work, lowest number first. */
   seekers: number[] = [];
 
+  /** A minute on day d when somebody would really do a thing like that: up, dressed, and not yet in bed. */
+  daytime(d: number, key: number, k = 0): number { return d * DAY + hm(8, 20) + roll(760, this.seed, HOUR, key, d, k); }
+  /** A minute on day d when there is somebody in the office. */
+  office(d: number, key: number, k = 0): number { return d * DAY + hm(9) + roll(450, this.seed, HOUR, key, d, k + 1000); }
+  /** People move on a Saturday, before lunch. The first one from t on. */
+  saturday(t: number, key: number): number { let d = dayOf(t); while (weekday(d) !== 5) d++; return d * DAY + hm(8, 30) + roll(240, this.seed, HOUR, key, d, 2000); }
+
   copy(): State {
     const o = new State();
     for (const k of PLAIN) o[k] = this[k];
@@ -189,7 +203,7 @@ export class State {
   /** One short text that changes if anything that matters has. */
   digest(): string {
     const d = new Digest();
-    for (const k of PLAIN) d.int(this[k]);
+    for (const k of PLAIN) if (k !== 'owned' || this[k]) d.int(this[k]);
     for (const k of TABLES) { d.text(k).int(this[k].n); this[k].each((_, c, count) => d.ints(c, count)); }
     for (const k of LOGS) { const l = this[k]; d.text(k).int(l.n); for (let i = 0, left = (l.n + 1) * l.wide; left > 0 && i < l.sheets.length; i++) { d.ints(l.sheets[i], Math.min(left, l.sheets[i].length)); left -= l.sheets[i].length; } }
     for (const k of SMALL) d.ints(this[k]);

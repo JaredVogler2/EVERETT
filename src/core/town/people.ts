@@ -37,8 +37,10 @@ export function skillsFor(s: State, p: number, age: number): number {
   for (let k = 0; k < n; k++) { let r = roll(1000, s.seed, MIND, p, k + 1); for (const [skill, w] of CAN) { r -= w; if (r < 0) { out |= 1 << skill; break; } } }
   return out;
 }
-/** What a youngster would like to do. A parent's trade counts for something. */
-export function hopesFor(s: State, p: number): number {
+/** What a youngster would like to do, or 0 once they can. */
+export function hopesFor(s: State, p: number): number { const w = wish(s, p); return s.people.skills[p] >> w - 1 & 1 ? 0 : w; }
+/** A parent's trade counts for something. */
+function wish(s: State, p: number): number {
   const P = s.people, r = roll(100, s.seed, MIND, p, 20), from = P.mother[p] && chance(50, 100, s.seed, MIND, p, 21) ? P.mother[p] : P.father[p] || P.mother[p];
   if (from && r < 28) for (let i = 0; i < 17; i++) if (P.skills[from] >> ((i + roll(17, s.seed, MIND, p, 22)) % 17) & 1) return (i + roll(17, s.seed, MIND, p, 22)) % 17 + 1;
   let w = roll(1000, s.seed, MIND, p, 23); const likes: [number, number][] = [[SKILL.airframe, 120], [SKILL.engine, 85], [SKILL.electrical, 85], [SKILL.machine, 55], [SKILL.paint, 45], [SKILL.inspect, 10], [SKILL.care, 145], [SKILL.teach, 75], [SKILL.office, 95], [SKILL.cook, 80], [SKILL.drive, 45], [SKILL.boat, 55], [SKILL.music, 50], [SKILL.build, 35], [SKILL.trade, 20]];

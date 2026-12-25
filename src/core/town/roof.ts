@@ -44,16 +44,18 @@ export function moveTo(s: State, h: number, home: number, why: number[], say = '
   const spot = s.homes.spot[home], who = s.members(h); occupy(s, h, home); s.houses.seek[h] = 0; for (const p of who) if (s.people.want[p] === WANT.move) s.people.want[p] = WANT.rest;
   const e = s.tell(KIND.moved, who, { spot, say: say || s.words.list[s.homes.name[home]], why }); s.houses.why[h] = e; replan(s, h, s.now); return e;
 }
+/** The car goes along when nobody stays behind to need it. */
+export const drives = (s: State, who: readonly number[]): boolean => who.some(p => { const h = s.people.house[p]; return h > 0 && s.houses.car[h] > 0 && s.members(h).every(q => who.includes(q)); });
 /** Some of a household, or all of it, starts somewhere on their own. */
 export function setUp(s: State, who: readonly number[], home: number, why: number[], say = '', cash = -1): number {
-  const P = s.people, c = cash >= 0 ? cash : who.reduce((n, p) => n + share(s, p, 0), 0), left = new Set(who.map(p => P.house[p]).filter(h => h));
-  for (const p of who) if (P.house[p]) goOut(s, p); const h = openHouse(s, home, who, c), e = s.tell(KIND.moved, who, { spot: s.homes.spot[home], say: say || s.words.list[s.homes.name[home]], why }); s.houses.why[h] = e;
+  const P = s.people, c = cash >= 0 ? cash : who.reduce((n, p) => n + share(s, p, 0), 0), left = new Set(who.map(p => P.house[p]).filter(h => h)), car = drives(s, who);
+  for (const p of who) if (P.house[p]) goOut(s, p); const h = openHouse(s, home, who, c); if (car) s.houses.car[h] = 1; const e = s.tell(KIND.moved, who, { spot: s.homes.spot[home], say: say || s.words.list[s.homes.name[home]], why }); s.houses.why[h] = e;
   replan(s, h, s.now); for (const o of [...left].sort((a, b) => a - b)) if (s.houses.home[o]) replan(s, o, s.now); return h;
 }
 /** Somebody goes to live with people who already have a home. */
 export function joinHouse(s: State, who: readonly number[], h: number, why: number[], say = ''): number {
-  const P = s.people, left = new Set<number>(); let cash = 0; for (const p of who) { if (P.house[p] === h) continue; if (P.house[p]) { left.add(P.house[p]); cash += share(s, p, 0); goOut(s, p, h); } s.join(p, h); }
-  s.houses.cash[h] += cash; const e = s.tell(KIND.moved, who, { spot: s.homes.spot[s.houses.home[h]], say, why }); replan(s, h, s.now); for (const o of [...left].sort((a, b) => a - b)) if (s.houses.home[o]) replan(s, o, s.now); return e;
+  const P = s.people, left = new Set<number>(), car = drives(s, who); let cash = 0; for (const p of who) { if (P.house[p] === h) continue; if (P.house[p]) { left.add(P.house[p]); cash += share(s, p, 0); goOut(s, p, h); } s.join(p, h); }
+  s.houses.cash[h] += cash; if (car) s.houses.car[h] = 1; const e = s.tell(KIND.moved, who, { spot: s.homes.spot[s.houses.home[h]], say, why }); replan(s, h, s.now); for (const o of [...left].sort((a, b) => a - b)) if (s.houses.home[o]) replan(s, o, s.now); return e;
 }
 /** The hall has a few cots behind the stage for people with nowhere. */
 export function cot(s: State): number { const B = s.homes; for (let home = 1; home <= B.n; home++) if (B.kind[home] === COT && !B.house[home]) return home; return 0; }
