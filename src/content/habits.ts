@@ -15,7 +15,7 @@ export interface HabitKind {
 }
 const did = (w: World, ...keys: string[]) => w.story.trace.find(t => keys.some(k => `${t.key.split('#')[0]}:${t.a}` === k)), MOST = 2;
 export const HABITS: readonly HabitKind[] = [
-  { id: 'listen', say: 'Listen for someone running', sign: 'boots', from: w => did(w, 'nell/look:quay') ? 'You leaned out, and there were two people behind a train.' : null },
+  { id: 'listen', say: 'Listen for somebody running', sign: 'boots', from: w => did(w, 'nell/look:quay') ? 'You leaned out, and there were two people behind a train.' : null },
   { id: 'ask', say: 'Ask who else is waiting', sign: 'timetable', from: w => did(w, 'nell/look:dell') ? 'You asked him what he was tapping for.' : did(w, 'ruth/gate:mirror') ? 'You asked him who the other half was for.' : null },
   { id: 'quiet', say: 'Let the quiet go on a bit longer', sign: 'glass', from: w => did(w, 'ruth/why:quiet') ? 'Nobody asked, and you didn’t say.' : did(w, 'wren18/lesson:wait') ? 'You let her find out.' : did(w, 'kit/breath:wait') ? 'You stood there and just breathed.' : null },
   { id: 'answer', say: 'Answer a knock', sign: 'knocker', from: w => did(w, 'wren/knock:knock') ? 'Somebody knocked, and you knocked back.' : did(w, 'wren18/crate:knock') ? 'There was only a spring in there, and you knocked back.' : null },

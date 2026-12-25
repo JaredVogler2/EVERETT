@@ -25,9 +25,9 @@ export const handedFrom = (w: World): Inheritance => {
 
 export const wren18: Script = function* (s) {
   const story = s.world.story, from = handedFrom(s.world), fit = fits(from), fair = SHIFT.fair, bell = story.bell.length ? story.bell : [...KNOCK];
-  s.cut('works', WREN, 'floor.coats', { t: THREE_PM - 9, look: 'floor.coat', title: 'Eighteen years on', sub: 'One way it could go', weather: 'fair' });
+  s.cut('works', WREN, 'floor.coats', { t: THREE_PM - 9, look: 'floor.coat', title: 'Eighteen years on', sub: 'One way it could go', weather: 'fair' }).thing('coat', 'floor.coat');
   s.set('hangarInside', { year: 18, bays: 2, four: 'shut' }).set('floor.clock', { fast: 4 });
-  s.put(HOLLIS, 'floor.machine', { act: 'read', at: 'floor.rack', gaze: null }).put(JO, 'bay2.work0', { act: 'wrench', at: 'bay2.craft' }).put(ETTA, 'floor.bench1', { gaze: `p:${WREN}` });
+  s.put(HOLLIS, 'floor.machine', { act: 'read', at: 'floor.rack', gaze: null }).put(JO, 'bay2.work0', { act: 'wrench', at: 'bay2.craft' }).put(ETTA, 'floor.prep1', { act: 'fold', gaze: `p:${WREN}` });
   if (from.hands) s.put(ARI, 'bay2.work1', { act: 'hammer', at: 'bay2.craft' });
   s.see('A long cold shed with its doors open to the river. Two airplanes with their skins off. Between them stands a machine taller than you are, with three cradles on it like a fairground wheel. At the back there’s a bay with a padlock on it, and beside the padlock a nail with nothing on it.');
   s.say(HOLLIS, 'Hallow? You’re on the board. Take the coat nobody’s using.', { to: WREN });
@@ -41,8 +41,8 @@ export const wren18: Script = function* (s) {
 
   const looks: Act[] = [
     { id: 'rings', say: 'Ask about the pencil rings', on: 'floor.rack', how: 'look', cost: 3 },
-    { id: 'job', say: 'Ask Jo what isn’t on the board', on: `p:${JO}`, how: 'talk', cost: 3 },
-    { id: 'hold', say: 'See what’s in the island plane', on: 'bay2.craft', how: 'look', cost: 3 },
+    { id: 'job', say: 'Ask Jo what isn’t on the board', on: `p:${JO}`, how: 'walk', walk: true, cost: 3 },
+    { id: 'hold', say: 'See what’s in the island plane', on: 'bay2.craft', how: 'walk', walk: true, cost: 3 },
     { id: 'phone', say: 'Look at your phone', on: 'me.pocket', how: 'take', cost: 3 },
   ];
   const seen = new Set<string>();
@@ -54,9 +54,9 @@ export const wren18: Script = function* (s) {
   s.until(THREE_PM).hear('whistle', 'The three o’clock whistle.', { at: 'floor.clock', gain: .6 }).me({ mark: 'floor.board', look: 'floor.pegs' });
 
   // The board.
-  s.thing('board', 'floor.pegs', 'laid', `Three strips of wood on three lines of pegs, each cut to the length of a job. ${CALLED.freight} is ${long(fit.freight)} on the jig, and then Hollis has to look at it for ${minutesOf(SHIFT.check.freight)}. ${CALLED.show} is ${long(fit.show)}, and ${long(SHIFT.check.show)}. Etta is ${long(fit.workshop)}, and ${long(SHIFT.check.workshop)}.`);
+  s.thing('board', 'floor.pegs', JSON.stringify(RING.flatMap(id => [-1, fit[id], -1, SHIFT.check[id]])), `Three strips of wood on three lines of pegs, each cut to the length of a job. ${CALLED.freight} is ${long(fit.freight)} on the jig, and then Hollis has to look at it for ${minutesOf(SHIFT.check.freight)}. ${CALLED.show} is ${long(fit.show)}, and ${long(SHIFT.check.show)}. Etta is ${long(fit.workshop)}, and ${long(SHIFT.check.workshop)}.`);
   if (from.hands) s.say(ARI, 'It’s an hour because there’s two of us. You’re welcome.', { to: WREN, via: 'far' }); else s.say(JO, 'It’s a two-person job, this one.', { to: WREN, via: 'far' }).say(WREN, 'Who’s the other person?', { to: JO }).say(JO, 'There isn’t one.', { via: 'far' });
-  if (from.tool) { s.put(CASS, 'floor.door', { gaze: `p:${WREN}` }).go(CASS, 'bay1.work0', { gait: 'carry', meanwhile: true }).say(CASS, 'Thirty miles with this case on my knees. Where’s my yellow airplane?'); s.thing('case', `p:${CASS}`); }
+  if (from.tool) { s.put(CASS, 'floor.door', { gaze: `p:${WREN}` }).go(CASS, 'bay1.work0', { gait: 'carry', meanwhile: true }).say(CASS, 'Thirty miles with this case on my knees. Where’s my yellow airplane?', { via: 'far' }); s.thing('case', `p:${CASS}`); }
   else s.say(HOLLIS, 'The reamer for the yellow one’s older than you are. It doesn’t like to be hurried.');
   s.say(WREN, 'Can you look at two at once?', { to: HOLLIS }).say(HOLLIS, 'No.').say(WREN, 'Can you look faster?').say(HOLLIS, 'I could look worse.');
 
@@ -65,17 +65,17 @@ export const wren18: Script = function* (s) {
   const first = (yield* s.ask('first', RING.map((id): Act => { const j = laid(id); return { id, say: id === 'workshop' ? 'Etta first' : CALLED[id] + ' first', on: `peg.${id}`, how: 'peg', weigh: true, aside: forecast(j), with: { pegs: pegs(j) } }; }), { self: () => unaided(from).first, knew, touches: ['floor'] })).a as Job;
   s.thing('board', 'floor.pegs', JSON.stringify(pegs(laid(first)))).hear('peg', undefined, { at: 'floor.pegs' });
   s.say(HOLLIS, `${CALLED[first]}${first === 'workshop' ? ' first' : ''}. All right.`).say(HOLLIS, 'You’ve hands of your own till the first one comes off. What do you want to do with them?', { to: WREN });
-  const HELP: Record<Job, [string, string]> = { freight: ['Lay out the island plane’s bolts', 'floor.prep'], show: ['Ream the yellow one’s pins', 'floor.bench2'], workshop: ['Sit down with Etta', `p:${ETTA}`] };
-  const bench = (yield* s.ask('bench', RING.map((id): Act => { const j = laid(first, id); return { id, say: HELP[id][0], on: HELP[id][1], how: id === 'workshop' ? 'sit' : 'put', weigh: true, aside: forecast(j), with: { pegs: pegs(j) } }; }), { self: () => unaided(from, { first }).bench, knew, touches: ['floor', 'teach'] })).a as Job;
+  const HELP: Record<Job, [string, string]> = { freight: ['Lay out the island plane’s bolts', 'prep.bolts'], show: ['Ream the yellow one’s pins', 'floor.bench2'], workshop: ['Sit down with Etta', `p:${ETTA}`] };
+  const bench = (yield* s.ask('bench', RING.map((id): Act => { const j = laid(first, id); return { id, say: HELP[id][0], on: HELP[id][1], how: 'signal', weigh: true, aside: forecast(j), with: { pegs: pegs(j) } }; }), { self: () => unaided(from, { first }).bench, knew, touches: ['floor', 'teach'] })).a as Job;
   const jobs = laid(first, bench); s.thing('board', 'floor.pegs', JSON.stringify(pegs(jobs))).hear('peg', undefined, { at: 'floor.pegs' });
-  if (bench === 'workshop') s.say(HOLLIS, 'That won’t get anything out the door.', { to: WREN }).say(WREN, 'No.').see('He finds an eraser in his pocket, looks at it, and puts it down on the bench by Etta where they can both see it.').thing('eraser', 'floor.bench1');
-  else s.say(HOLLIS, 'I’ll do Etta’s with her. She’ll get the watching of it.').see('Etta puts her glasses down off the top of her other glasses.');
+  if (bench === 'workshop') s.say(HOLLIS, 'That won’t get anything out the door.', { to: WREN }).say(WREN, 'No.').see('He finds an eraser in his pocket, looks at it, and puts it down on the bench by Etta where they can both see it.').thing('eraser', 'prep.rubber');
+  else s.say(HOLLIS, 'I’ll do Etta’s with her. She’ll get the watching of it.').see('Etta puts her glasses down off the top of her other glasses.').me({ mark: bench === 'freight' ? 'floor.prep' : 'floor.bench2', look: 'floor.machineWork' });
 
   // The afternoon, in the order it happens.
   const plan = { first, bench } as const, f = shift(from, { ...plan, until: 'stay' }), leave = f.leaveBy, lesson = jobs.find(j => j.id === 'workshop')!;
   type Turn = { t: number; go: () => Generator<never, void, never> | void; k: string };
   const turns: Turn[] = jobs.map(j => ({ t: j.finish, k: j.id, go: () => done(s, j.id, j.finish, bench === 'workshop') }));
-  if (f.freightAt > SHIFT.freightDue) turns.push({ t: SHIFT.freightDue, k: 'five', go: () => { s.see('Five o’clock. Two men from the island plane walk over to the jig, look at it, and walk back.').say(JO, 'They’ll fly it in the morning.', { to: WREN }); if (seen.has('hold')) s.think('That cake won’t.'); } });
+  if (f.freightAt > SHIFT.freightDue) turns.push({ t: SHIFT.freightDue, k: 'five', go: () => { s.see('Five o’clock. Two men from the island plane walk over to the jig, look at it, and walk back.').say(JO, 'They’ll fly it in the morning.', { to: WREN, via: 'far' }); if (seen.has('hold')) s.think('That cake won’t.'); } });
   if (f.showAt > SHIFT.showDue) turns.push({ t: SHIFT.showDue, k: 'quarter', go: () => { s.see('Quarter past. The man who came for the yellow one says he understands. He says it twice.'); } });
   turns.sort((a, b) => a.t - b.t || a.k.localeCompare(b.k));
   let taught = false; const teach = function* () { taught = true; s.until(THREE_PM + lesson.start); yield* theBird(s, from, bench === 'workshop'); };
@@ -112,7 +112,7 @@ export const wren18: Script = function* (s) {
 
 function beforeThree(s: Scene, a: string) {
   if (a === 'rings') {
-    s.me({ mark: 'floor.orders', look: 'floor.rack' }).see('Every job has a sheet of paper that goes round with it. On some of the sheets one line has a pencil ring drawn round it.');
+    s.me({ mark: 'floor.time', look: 'floor.rack' }).see('Every job has a sheet of paper that goes round with it. On some of the sheets one line has a pencil ring drawn round it.');
     s.say(WREN, 'What’s the ring?', { to: HOLLIS }).say(HOLLIS, 'Means I’m the only one here who can do that one.').say(WREN, 'What happens when you’re on vacation?').say(HOLLIS, 'I’ve never cared for vacations.');
     s.say(ETTA, 'When he’s taught you, he rubs it out. He’s rubbed out four.').say(HOLLIS, 'Three.').say(ETTA, 'Three and me.');
   } else if (a === 'job') {
@@ -137,14 +137,14 @@ function done(s: Scene, id: Job, finish: number, coached: boolean) {
     if (finish <= SHIFT.showDue) s.does(HOLLIS, 'write', { at: 'floor.rack' }).see('The yellow one’s signed off. The man who came for it walks all the way round, touching things, and forgets that any of you are there.').set('craft.yellow', { out: true });
     else s.does(HOLLIS, 'write', { at: 'floor.rack' }).see('The yellow one’s done. It looks very good in there on its own.').set('craft.yellow', { done: true });
   } else if (coached) {
-    s.me({ look: `p:${ETTA}` }).does(ETTA, 'write', { at: 'floor.rack' }).see('Hollis turns the paper round to face Etta and gives her the pencil. She signs for it. Then he finds the ring he drew and rubs it out, and blows away the crumbs.').say(HOLLIS, 'Four.');
+    s.me({ look: `p:${ETTA}` }).does(ETTA, 'write', { at: 'prep.top' }).see('Hollis turns the paper round to face Etta and gives her the pencil. She signs for it. Then he finds the ring he drew and rubs it out, and blows away the crumbs.').say(HOLLIS, 'Four.');
     s.feels(ETTA, 60, 90);
   } else s.see('Etta gets it on the third go, with Hollis’s hand over hers. He signs for it. He doesn’t touch the ring.');
 }
 
 /** What a bellcrank does. */
 function* theBird(s: Scene, from: Inheritance, mine: boolean) {
-  s.me({ mark: 'floor.bench1', look: `p:${ETTA}` }).put(ETTA, 'floor.bench1', { gaze: 'floor.bench1', act: 'read', at: 'floor.bench1' });
+  s.me({ mark: 'floor.prep', look: `p:${ETTA}` }).put(ETTA, 'floor.prep1', { gaze: 'prep.top', act: 'read', at: 'prep.top' });
   s.say(ETTA, 'So it pulls here, and that goes up. And if I had a bigger arm it’d go up more, and slower. No. Less.', { to: WREN });
   const { a } = yield* s.ask('lesson', [
     { id: 'bird', say: 'Show her on the bird', on: 'me.pocket', how: 'wind' },
@@ -152,10 +152,10 @@ function* theBird(s: Scene, from: Inheritance, mine: boolean) {
   ], { self: from.lesson === 'jo' ? 'wait' : 'bird' });
   s.world.story.flags['w18.taught'] = a;
   if (a === 'bird') {
-    s.thing('heron', 'floor.bench1', 'old').me({ act: 'wind', at: 'floor.bench1' }).hear('winding').hear('peck', 'Peck, peck. The bill hangs in the air. Peck.', { at: 'floor.bench1', beats: [...KNOCK], gain: .7 });
+    s.thing('heron', 'prep.top', 'old').me({ act: 'wind', at: 'prep.top' }).hear('winding').hear('peck', 'Peck, peck. The bill hangs in the air. Peck.', { at: 'prep.top', beats: [...KNOCK], gain: .7 });
     s.see('You take him out of your pocket and stand him on the bench. He used to be red. He’s still red where nobody’s held him.');
     s.say(ETTA, 'It pulls sideways and he pecks down.', { to: WREN }).say(WREN, 'That’s all it’s for. It turns a pull round a corner.', { to: ETTA });
-  } else s.rest(1.6).say(ETTA, 'Are you going to tell me?', { to: WREN }).say(WREN, 'No.').rest(1.4).does(ETTA, 'wrench', { at: 'floor.bench1' }).say(ETTA, 'Oh. It turns it round a corner.');
+  } else s.rest(1.6).say(ETTA, 'Are you going to tell me?', { to: WREN }).say(WREN, 'No.').rest(1.4).does(ETTA, 'wrench', { at: 'prep.top' }).say(ETTA, 'Oh. It turns it round a corner.');
   s.say(ETTA, 'Who showed you?', { to: WREN });
   if (from.lesson === 'kit') s.say(WREN, 'My dad. I was six. I was supposed to be asleep.');
   else if (from.lesson === 'jo') s.say(WREN, 'Jo did. She showed me by not showing me.').say(JO, 'It works.', { via: 'far' });
@@ -183,10 +183,10 @@ function* theFair(s: Scene, bell: readonly number[], fair: number) {
 
 function* theCrate(s: Scene, swept: boolean) {
   s.until(THREE_PM + SHIFT.fair + 5).out(CASS).out(ARI).thing('phone', 'me', 'empty').hear('soft').see('Odie’s sent another picture. Same square, same lamps. Everyone’s on their feet, looking at something off to the left. In front of them there’s an empty folding chair.').thing('phone', null);
-  s.go(JO, 'floor.door', { gait: 'walk', meanwhile: true }).say(JO, 'You did fine.', { to: WREN }).say(WREN, 'Did I?').say(JO, 'I’m going home, aren’t I?').out(ETTA);
-  s.until(THREE_PM + SHIFT.close).out(JO).put(HOLLIS, 'floor.bench0', { act: 'fold' }).set('hangarInside', { lamps: 'low' }).hear('switch', undefined, { at: 'floor.clock' });
+  s.me({ mark: 'floor.board', look: `p:${JO}` }).put(JO, 'floor.orders', { gaze: `p:${WREN}` }).say(JO, 'You did fine.', { to: WREN }).say(WREN, 'Did I?').say(JO, 'I’m going home, aren’t I?').out(ETTA).go(JO, 'floor.door', { gait: 'walk', meanwhile: true });
+  s.until(THREE_PM + SHIFT.close).out(JO).put(HOLLIS, 'floor.bench3', { act: 'fold' }).set('hangarInside', { lamps: 'low' }).hear('switch', undefined, { at: 'floor.clock' });
   s.me({ mark: 'floor.board', look: 'floor.pegs' }).see(swept ? 'Half the lamps are off. You’ve done the groove in the doors, all forty feet. There’s nothing left on the board but pegs.' : 'Half the lamps are off. There’s nothing left on the board but pegs.');
-  s.me({ look: 'floor.goods' }).thing('crate', 'floor.goods', 'shut', 'By the door there’s a packing crate that wasn’t there before. W. HALLOW, it says. DO NOT SHAKE.');
+  s.me({ mark: 'floor.crate', look: 'floor.goods' }).thing('crate', 'floor.goods', 'shut', 'By the door there’s a packing crate that wasn’t there before. W. HALLOW, it says. DO NOT SHAKE.');
   s.hear('peck', 'From inside it. Two taps. A pause. One more.', { at: 'floor.goods', beats: [...KNOCK], gain: .7 });
   const { a, p } = yield* s.ask('crate', [
     { id: 'knock', say: 'Knock back', on: 'floor.goods', how: 'knock', play: 'knock' },

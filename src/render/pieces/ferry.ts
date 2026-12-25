@@ -6,13 +6,13 @@ import { P } from './palette.ts';
 export const FERRY = { length: 20, deck: 1.55, roof: 3.9, wheel: { x0: 0.5, x1: 4.3, w: 3.1, h: 2.25 }, saloon: { x0: -6.4, x1: 4.5, w: 4.4 }, cord: [1.76, 5.52, 0.28] as V3, eye: [2.35, 5.5, 0.05] as V3, bench: [-0.9, -1.55, -2.2, -2.85, -3.5, -4.15, -4.8] as readonly number[] };
 
 /** Half-breadth of the hull at a station (-1 stern .. 1 bow) and height. */
-function half(t: number, y: number): number {
+export function half(t: number, y: number): number {
   const plan = t < 0 ? 3.15 * (1 - Math.pow(-t, 6) * 0.42) : 3.15 * Math.pow(Math.max(0, 1 - Math.pow(t, 2.7)), 0.78);
   const v = Math.max(0, Math.min(1, (y + 0.95) / 1.7)), tuck = 0.42 + 0.58 * Math.sqrt(v);
   return Math.max(0.03, plan * (t < 0 ? tuck + (1 - tuck) * 0.1 : tuck - 0.16 * t * (1 - v)) + Math.max(0, y - 0.9) * 0.1);
 }
 const sheer = (t: number) => 0.16 * t * t + (t > 0 ? 0.42 * Math.pow(t, 3) : 0.08 * t * t);
-const rake = (t: number, y: number) => (t > 0.5 ? (t - 0.5) * (y + 0.3) * 0.9 : t < -0.7 ? -(-0.7 - t) * (y + 0.2) * 0.8 : 0);
+export const rake = (t: number, y: number) => (t > 0.5 ? (t - 0.5) * (y + 0.3) * 0.9 : t < -0.7 ? -(-0.7 - t) * (y + 0.2) * 0.8 : 0);
 
 export function ferryHull(): Mesh {
   const k = new Kit(1187);
@@ -215,7 +215,7 @@ export function wheelhouse(): Mesh {
   k.paint({ c: 0x4a4f55, m: 13, vary: 0 }); for (let i = 0; i < 31; i++) { const g = Math.floor(i / 5), n = i % 5; k.push().move(2.35 + 0.47 - 0.055 * (g % 2) * 1.25, y + 0.9435, 1.2 - 0.19 + Math.floor(g / 2) * 0.042 + (n < 4 ? 0 : 0.0)).pitch(-Math.PI / 2); if (n < 4) k.box(0.0022, 0.022, 0.0008, n * 0.0075, 0, 0); else k.roll(1.05).box(0.0022, 0.036, 0.0008, 0.016, -0.004, 0); k.pop(); }
   k.anchor('port', 1.92, y + 1.5, -hz).anchor('eye', ...FERRY.eye).anchor('wheelHub', x1 - 0.72, y + 0.98, 0).anchor('ahead', x1 + 0.6, y + 1.5, 0);
   // What her eyes and hands go to.
-  k.anchor('ferry.cord', FERRY.cord[0], FERRY.cord[1], FERRY.cord[2]).anchor('ferry.bell', cx, by + 0.2, cz).anchor('ferry.radio', x1 - 0.42, y + 1.1, 1.08).anchor('ferry.chart', 2.4, y + 0.98, 1.22).anchor('ferry.port', 1.92, y + 1.02, -hz - 0.75).anchor('ferry.wheel', x1 - 0.72, y + 0.98, 0).anchor('ferry.ahead', x1 + 8, y + 1.2, 0).anchor('ferry.first', -14, y + 0.72, -2.3).anchor('ferry.shore', -36, 0.2, -26).anchor('ferry.door', 1.92, y + 1.4, -hz);
+  k.anchor('ferry.cord', FERRY.cord[0], FERRY.cord[1], FERRY.cord[2]).anchor('ferry.bell', cx, by + 0.2, cz).anchor('ferry.radio', x1 - 0.42, y + 1.1, 1.08).anchor('ferry.chart', 2.4, y + 0.98, 1.22).anchor('ferry.port', 1.92, y + 1.02, -hz - 0.75).anchor('ferry.wheel', x1 - 0.72, y + 0.98, 0).anchor('ferry.ahead', x1 + 8, y + 1.2, 0).anchor('ferry.first', -14, y + 0.72, -2.3).anchor('ferry.door', 1.92, y + 1.4, -hz);
   k.mark('ferry.nell', FERRY.eye[0], y + 0.02, FERRY.eye[2], Math.PI / 2).mark('ferry.nellAft', FERRY.eye[0], y + 0.02, FERRY.eye[2], -Math.PI / 2 - 0.2).mark('ferry.beside', 1.55, y + 0.02, -0.75, Math.PI / 2);
   k.floor(long - 0.12, W.w - 0.12, mid, y + 0.02, 0);
   k.solid(long, 0.1, mid, hz, y, 2.2).solid(0.1, W.w, x1, 0, y, 2.2).solid(0.1, W.w, x0, 0, y, 2.2).solid(1.9, 0.1, x1 - 0.95, -hz, y, 2.2).solid(0.95, 0.1, x0 + 0.47, -hz, y, 2.2).solid(0.5, 2.9, x1 - 0.3, 0, y, 1).solid(1.25, 0.58, 2.35, 1.2, y, 1).solid(0.5, 0.75, x1 - 0.75, 0, y, 1.4);

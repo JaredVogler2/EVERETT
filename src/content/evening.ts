@@ -63,7 +63,7 @@ export const nell: Script = function* (s) {
   learn(s, 'someone');
   const { a, p } = yield* s.ask('bell', [
     { id: 'sail', say: 'Ring off', on: 'ferry.cord', how: 'pull', weigh: true, play: 'bell', aside: knows(s, 'six') ? 'Nine minutes over. Six for the 6:20.' : 'It’s on the board as ten past.' },
-    { id: 'wait', say: 'Hold the boat', on: `p:${TOLLY}`, how: 'signal', weigh: true, aside: knows(s, 'runners') ? 'Three minutes of train and one of legs.' : 'For however long a train is.' },
+    { id: 'wait', say: 'Hold the boat', on: 'ferry.door', how: 'signal', weigh: true, aside: knows(s, 'runners') ? 'Three minutes of train and one of legs.' : 'For however long a train is.' },
   ], { self: () => knows(s, 'runners') && !knows(s, 'busCannotWait') ? 'wait' : 'sail', knew: ['the clock', 'someone behind the train', ...(['runners', 'six', 'busCannotWait', 'tally'].filter(k => knows(s, k)))], touches: ['ferry', 'bus', 'home'] });
   story.choices.pilot = a as Pilot;
 
@@ -191,8 +191,8 @@ export const kit: Script = function* (s) {
     s.hear('coupling', undefined, { at: 'crossing.train' }).see('The last car goes through. At the far end of the pier there’s a lamp, and a boat still under it.');
     s.say(JO, 'She’s still there. Kit, she’s still there.');
   }
-  yield* s.ask('run', [{ id: 'run', say: held ? 'Run' : 'Go down to the water anyway', on: 'pier.kit', how: 'walk', cost: 1, walk: true }], { self: 'run' });
-  s.until(there).me({ mark: 'pier.kit', look: held ? `p:${TOLLY}` : `p:${BRAM}` }).go(JO, 'pier.jo', { gait: held ? 'run' : 'walk', meanwhile: true });
+  yield* s.ask('run', [{ id: 'run', say: held ? 'Run' : 'Go down to the water anyway', on: held ? 'pier.kit' : 'pier.launchKit', how: 'walk', cost: 1, walk: true }], { self: 'run' });
+  s.until(there).me({ mark: held ? 'pier.kit' : 'pier.launchKit', look: held ? `p:${TOLLY}` : `p:${BRAM}` }).go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'walk', meanwhile: true });
 
   if (held) {
     s.hear('bell', `The bell, right over your head. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: 1.1 });
@@ -207,7 +207,7 @@ export const kit: Script = function* (s) {
   learn(s, 'one');
   const looked = new Set<string>();
   for (;;) {
-    const free = looked.size < 2 ? kitLooks(s).filter(x => !looked.has(x.id) && !story.flags['kit.' + x.id]) : [];
+    const free = looked.size < 2 ? kitLooks(s, true).filter(x => !looked.has(x.id) && !story.flags['kit.' + x.id]) : [];
     const to = held ? TOLLY : BRAM, late = !held;
     const { a } = yield* s.ask('token', [...free,
       { id: 'keep', say: `Give ${held ? 'Tolly' : 'Bram'} the token`, on: `p:${to}`, how: 'give', weigh: true, aside: late ? 'Her light goes out at 6:25.' : 'You said you’d be there before lights out.' },
@@ -217,7 +217,7 @@ export const kit: Script = function* (s) {
     story.choices.runner = a as Runner;
     break;
   }
-  const now = evening(chosen(s), n), keep = story.choices.runner === 'keep', boat = now.ride === 'ferry' ? 'ferry' : 'launch', goer = keep ? KIT : JO, stayer = keep ? JO : KIT;
+  const now = evening(chosen(s), n), keep = story.choices.runner === 'keep', boat = now.ride === 'ferry' ? 'ferry' : 'launch', goer = keep ? KIT : JO, stayer = keep ? JO : KIT, iron = held ? 'pier.rail' : 'launchBollard';
   hand(s.world, 'token', keep ? (held ? TOLLY : BRAM) : JO, keep ? 'Kit paid his way.' : 'Kit put it in her hand.');
   if (!keep) hand(s.world, 'token', held ? TOLLY : BRAM, 'Jo paid her way.');
   if (keep) {
@@ -225,14 +225,14 @@ export const kit: Script = function* (s) {
     s.say(JO, 'Go on. I’ll tell them you stayed.', { to: KIT }).say(KIT, 'That’s four times.').say(JO, 'I’m not counting.').say(KIT, 'You’re an electrician. You count everything.');
     s.me({ mark: held ? 'ferry.seat5' : 'launch.seat1', stance: 'sit' }).looks(JO, `p:${KIT}`);
     if (!held) s.say(BRAM, 'Sit in the middle. She doesn’t like surprises.');
-    s.does(JO, 'knock', { at: 'pier.rail' }).hear('wrenchRail', `On the pier Jo raps the rail with a wrench. ${spoken(story.bell)}.`, { at: 'pier.rail', beats: story.bell, gain: .6 });
+    s.does(JO, 'knock', { at: iron }).hear('wrenchRail', `On the pier Jo raps the ${held ? 'rail' : 'bollard'} with a wrench. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .6 });
   } else {
     s.thing('token', `p:${JO}`, 'palm').hear('tokenPass', undefined, { at: `p:${JO}` }).does(JO, 'take');
     if (held) s.say(JO, 'Kit.').say(KIT, 'Go on. It’s my name on the board anyway.').say(JO, 'Check the lamp at eight. And ten. And sign your own name this time. It’ll confuse them.');
     else s.say(JO, 'They’ll have started without me.').say(KIT, 'Then you’ll be there for the end.').say(JO, 'Lamp at eight. And ten.').say(KIT, 'I know when the lamp is. It’s my turn.');
     s.go(JO, held ? 'ferry.seat5' : 'launch.seat1', { stance: 'sit' }).looks(JO, `p:${KIT}`);
     learn(s, 'watch');
-    s.does(KIT, 'knock', { at: 'pier.rail' }).me({ act: 'knock', at: 'pier.rail' }).hear('wrenchRail', `You rap the rail for her to go. ${spoken(story.bell)}.`, { at: 'pier.rail', beats: story.bell, gain: .8 });
+    s.does(KIT, 'knock', { at: iron }).me({ act: 'knock', at: iron }).hear('wrenchRail', `You rap the ${held ? 'rail' : 'bollard'} for her to go. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .8 });
   }
   if (held) s.ride('ferry', ferryLeaves, now.ferryIn, 'west');
   flag(s, 'evening.stayed', stayer); flag(s, 'evening.crossed', goer); flag(s, 'evening.boat', boat);
@@ -241,10 +241,10 @@ export const kit: Script = function* (s) {
 /** "Half past, and a bit" */
 const lateBy = (t: number): string => { const m = t - SIX_PM; return m === 30 ? 'Half past' : m > 30 ? `Half past and ${['', 'a', 'two', 'three', 'four', 'five'][m - 30] ?? m - 30} ${m === 31 ? 'minute' : 'minutes'}`.replace('a minute', 'a bit') : `6:${m}`; };
 
-const kitLooks = (s: Scene): Act[] => [
+const kitLooks = (s: Scene, onPier = false): Act[] => [
   { id: 'heron', say: 'See if the bird survived', on: 'me.pocket', how: 'take' },
   { id: 'jo', say: 'Ask Jo what she’s running for', on: `p:${JO}`, how: 'talk' },
-  { id: 'board', say: 'Ask whose name is on the board', on: 'crossing.gate', how: 'talk' },
+  { id: 'board', say: 'Ask whose name is on the board', on: onPier ? `p:${JO}` : 'crossing.gate', how: 'talk' },
 ];
 function* breaths(s: Scene, count: number) {
   for (let i = 0; i < count; i++) {
@@ -388,7 +388,7 @@ export const wren: Script = function* (s) {
     s.say(WREN, 'That’s the Soonest.').say(INES, 'It’s late.');
     s.hear('step', 'A lot of feet come up the ramp fast, and then slow.', { at: 'landing.step', gain: .5 }).rest(1);
     s.say(EMMETT, 'Well. Who’s for a walk?', { via: 'far' });
-  } else if (now.ferryIn === now.busLeft) s.hear('spoons', 'In the kitchen drawer the last of the spoons are still going.', { at: 'wren.drawer', gain: .6 }).say(WREN, 'The Soonest was late.').say(INES, 'She waited for someone.');
+  } else if (now.ferryIn === now.busLeft) s.hear('spoons', 'In the kitchen drawer the last of the spoons are still going.', { at: 'wren.drawer', gain: .6 }).say(WREN, 'The Soonest was late.').say(INES, 'She waited for somebody.');
 
   const ask = (say: string, still: string): Act[] => [
     { id: 'knock', say, on: 'wren.wall', how: 'knock', play: 'knock' },
@@ -418,7 +418,7 @@ export const wren: Script = function* (s) {
     dark();
     if (kitIn) {
       s.until(now.crossedAt).hear('spoons', 'Much later. Only the teaspoons.', { at: 'wren.drawer', gain: .35 }).think('That’s Bram. Bram’s boat only wakes the little ones.');
-      s.until(door).hear('step', 'Someone on the stair with his boots in his hand.', { at: 'wren.outside', beats: [0, 90, 190], gain: .3 });
+      s.until(door).hear('step', 'Somebody on the stair with his boots in his hand.', { at: 'wren.outside', beats: [0, 90, 190], gain: .3 });
       s.put(KIT, 'wren.bedside', { stance: 'sit' }).thing('sketchbook', 'wren.pillow').see('The bed dips. Something thin goes under the edge of your pillow. Paper, folded small. He sits there and doesn’t say anything.');
       const { a, p } = yield* s.ask('knock', ask('Tap on the wall', 'Keep your eyes shut'), { self: 'still' }); answer(s, a, p);
       hand(s.world, 'heron', WREN, 'He stood it on the shelf in the dark.'); hand(s.world, 'sketchbook', WREN, 'He drew it on the launch, on the back of a work order.', 'HOW HE GOES');

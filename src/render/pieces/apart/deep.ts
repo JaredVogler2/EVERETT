@@ -1,0 +1,64 @@
+// Under the river. The bottom of a boat most people only know the top of, the
+// feet of the pier, and what has been dropped.
+import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
+import { half, rake } from '../ferry.ts';
+import { P } from '../palette.ts';
+import { HALF, bar, card, hash, lerp, rod, tint } from '../rise/bits.ts';
+import { bicycle, boot, bottle, bucket, chair, crate, dish, kettle, radio, shoe, telephone } from '../rise/things.ts';
+import { knocker } from './later.ts';
+
+type Opt = Record<string, string | number | boolean>;
+/** The Soonest from below, afloat at y = 0. Every plank has been out at least once. */
+export function deepHull(): Mesh {
+  const k = new Kit(5401), T = Array.from({ length: 25 }, (_, i) => -1 + i / 12), X = (t: number, y: number) => t * 9.6 + rake(t, y); k.openSky(1);
+  const ring = (y: number, inn = 1, drop = 0): ((s: number) => V3[]) => s => T.map(t => [X(t, y), y - drop * (1 - Math.abs(t) ** 3), s * Math.max(0.02, half(t, y) * inn)]), rows: [(s: number) => V3[], number][] = [[ring(0.5), 0x2c4a45], [ring(0.12), 0x7a3426], [ring(-0.3), 0x7a3426], [ring(-0.72), 0x6c2f23], [ring(-0.95), 0x6c2f23], [ring(-0.97, 0.62, 0.16), 0x63301f], [ring(-0.98, 0.28, 0.27), 0x5c2c1f], [ring(-0.99, 0.02, 0.33), 0x5c2c1f]];
+  for (let i = 0; i + 1 < rows.length; i++) for (const s of [-1, 1]) for (let b = 0; b < 3; b++) { const u = b / 3, v = (b + 1) / 3, A = rows[i][0](s), B = rows[i + 1][0](s), a = A.map((p, j): V3 => [lerp(p[0], B[j][0], u), lerp(p[1], B[j][1], u), lerp(p[2], B[j][2], u)]), c = A.map((p, j): V3 => [lerp(p[0], B[j][0], v), lerp(p[1], B[j][1], v), lerp(p[2], B[j][2], v)]); k.paint({ c: rows[i][1], m: M.wood, vary: 0.13 }); k.skin(s > 0 ? [c, a] : [a, c], { closed: false }); }
+  // Keel, stem and the shoe under the propeller.
+  k.paint(tint(P.timber, 0x4b2a1e)); const keel = T.filter(t => t > -0.82 && t < 0.97).map((t): V3 => [X(t, -1), -1.34 + 0.33 * Math.abs(t) ** 3 - 0.07, 0]); for (let i = 0; i + 1 < keel.length; i++) k.beam(keel[i], keel[i + 1], 0.16, 0.2); k.paint(P.iron).beam([-7.6, -1.36, 0], [-9.5, -1.36, 0], 0.09, 0.07); k.beam([-9.35, -1.34, 0], [-9.35, 0.1, 0], 0.09); rod(k, [-6.2, -0.96, 0], [-8.42, -0.96, 0], 0.055, 8); k.paint(tint(P.timber, 0x63301f)).box(0.75, 1.02, 0.07, -9.0 - 0.72, -1.22, 0);
+  // A copper patch over the bad plank. Two, and one.
+  k.push().move(1.4, -1.02, -1.18).turn(Math.PI).roll(Math.PI).pitch(0.28); k.paint({ c: 0xb06f42, m: M.brass, vary: 0.05 }).box(1.3, 0.02, 0.62, 0, 0, 0); k.paint({ c: 0xd9a06a, m: M.brass }); for (const x of [-0.5, -0.37, 0.42]) k.ball(0.034, 0.02, 0.034, x, 0.028, 0, 8, 5); for (const z of [-0.26, 0.26]) for (let i = 0; i < 8; i++) k.ball(0.018, 0.011, 0.018, -0.58 + i * 0.166, 0.024, z, 6, 4); k.pop();
+  for (let i = 0; i < 90; i++) { const t = hash(i, 1) * 1.7 - 0.9, s = i % 2 ? 1 : -1, y = -0.25 - 0.6 * hash(i, 2); k.paint({ c: [0x9d9a86, 0x7d8a76, 0xb0a890][i % 3], m: M.stone, vary: 0.1 }); const r = 0.025 + 0.04 * hash(i, 3); k.ball(r, r * 0.7, r, X(t, y), y, s * (half(t, y) + 0.005), 6, 4); }
+  for (let i = 0; i < 34; i++) { const t = hash(i, 5) * 1.7 - 0.9, s = i % 2 ? 1 : -1, y = -0.05 - 0.75 * hash(i, 6), l = 0.18 + 0.45 * hash(i, 7), x = X(t, y), z = s * (half(t, y) + 0.01); k.paint({ c: [0x4f6a3a, 0x3d5a36, 0x6a7a3c][i % 3], m: M.leaf, vary: 0.08, wind: 0.5 }); k.sheet([x - 0.035, y, z], [x + 0.035, y, z], [x + 0.02 - l * 0.4, y - l, z + s * 0.06], [x - 0.02 - l * 0.4, y - l, z + s * 0.06]); }
+  for (const s of [-1, 1]) for (const t of [-0.72, -0.38, -0.05, 0.28, 0.56]) { k.push().move(X(t, 0.3), 0.4, s * (half(t, 0.4) + 0.13)); k.paint(P.rubber).torus(0.33, 0.13, 0, 0, 0, 14, 6); k.pop(); }
+  return k.build();
+}
+/** Four blades. Turns about its own x. */
+export function deepProp(): Mesh { const k = new Kit(5402); k.paint({ c: 0xb98a4e, m: M.brass, vary: 0.05 }); k.push().roll(HALF).lathe([[0.02, -0.2], [0.09, -0.12], [0.1, 0.06], [0.04, 0.2]], 10).pop(); for (let i = 0; i < 4; i++) { k.push().pitch(i * HALF); k.skin([[0.08, 0.07, 0], [0.2, 0.17, 0.05], [0.36, 0.2, 0.07], [0.48, 0.1, 0.05]].map(([r, w, tw]): V3[] => [[-w * 0.55 - tw, r, -w], [w * 0.55 + tw, r, w], [w * 0.55 + tw + 0.022, r, w], [-w * 0.55 - tw + 0.022, r, -w]]), { caps: true }); k.pop(); } return k.build(); }
+/** The feet of the pier, with mussels at the waist. */
+export function deepPiles(): Mesh {
+  const k = new Kit(5403); k.openSky(1); const at: [number, number, number][] = []; for (let i = 0; i < 9; i++) for (const s of [0, 1]) at.push([-7.5 - s * 4.4 - 0.4 * hash(i, s), 2.5 - i * 4.6, 0.2 + 0.05 * hash(i, s, 2)]);
+  at.forEach(([x, z, r], i) => {
+    const tilt = (hash(i, 4) - 0.5) * 0.05; k.push().move(x, 0, z).roll(tilt); k.paint({ c: 0x5b4735, m: M.wood, vary: 0.08 }).lathe([[r * 1.12, -11], [r * 1.05, -4], [r, 0.4]], 9, 0, 0, 0, { caps: false }); for (let j = 0; j < 62; j++) { const a = hash(i, j, 1) * 6.28, y = -0.3 - 2.6 * hash(i, j, 2) ** 1.6, m = 0.03 + 0.04 * hash(i, j, 3); k.paint({ c: [0x262b38, 0x39404e, 0x8d8a78][j % 3], m: M.stone, vary: 0.1 }); k.ball(m, m * 1.5, m * 0.8, Math.cos(a) * r * 1.02, y, Math.sin(a) * r * 1.02, 5, 4); }
+    for (let j = 0; j < 9; j++) { const a = hash(i, j, 7) * 6.28, y = -0.8 - 3.8 * hash(i, j, 8), l = 0.5 + 0.9 * hash(i, j, 9), c = Math.cos(a) * r, s = Math.sin(a) * r; k.paint({ c: [0x4f6a3a, 0x35563a, 0x73803f][j % 3], m: M.leaf, vary: 0.1, wind: 0.6 }); k.sheet([c * 1.05 - 0.05, y, s * 1.05], [c * 1.05 + 0.05, y, s * 1.05], [c * 1.6 + 0.03, y - l, s * 1.6], [c * 1.6 - 0.03, y - l, s * 1.6]); } k.pop();
+  });
+  k.paint({ c: 0x4b3a2c, m: M.wood, vary: 0.08 }); for (let i = 0; i + 1 < 9; i++) { const z = 2.5 - i * 4.6; k.beam([-7.6, -0.8, z], [-12, -4.4, z], 0.16).beam([-12, -0.8, z], [-7.6, -4.4, z], 0.16); k.beam([-7.6, -0.5, z], [-7.6, -0.5, z - 4.6], 0.2, 0.26); } return k.build();
+}
+export const BED = -9.4;
+const floor = (x: number, z: number) => BED + 0.34 * Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.16 * Math.sin(x * 0.9 + z * 0.6) - 0.02 * Math.max(0, Math.hypot(x, z) - 9);
+/** What the river has been given. None of it on purpose. */
+export function deepFloor(): Mesh {
+  const k = new Kit(5404), N = 26, R = 34; k.openSky(1); const line = (z: number): V3[] => Array.from({ length: N + 1 }, (_, i) => { const x = -R + 2 * R * i / N; return [x, floor(x, z), z]; }); k.paint({ c: 0x6b6a52, m: M.ground, vary: 0.1 }); k.skin(Array.from({ length: N + 1 }, (_, j) => line(-R + 2 * R * j / N)).reverse(), { closed: false });
+  for (let i = 0; i < 70; i++) { const a = hash(i, 1) * 6.28, q = 2 + 22 * Math.sqrt(hash(i, 2)), x = Math.cos(a) * q, z = Math.sin(a) * q, r = 0.08 + 0.3 * hash(i, 3) ** 2; k.paint({ c: [0x6d6a5a, 0x565a50, 0x7c7460][i % 3], m: M.stone, vary: 0.08 }).ball(r, r * 0.6, r * 0.85, x, floor(x, z) + r * 0.2, z, 7, 5); }
+  for (let i = 0; i < 60; i++) { const a = hash(i, 11) * 6.28, q = 1.8 + 14 * Math.sqrt(hash(i, 12)), x = Math.cos(a) * q, z = Math.sin(a) * q, y = floor(x, z), l = 0.5 + 1.1 * hash(i, 13); k.paint({ c: [0x4c6b3b, 0x3a5b3a, 0x6f7f41][i % 3], m: M.leaf, vary: 0.1, wind: 0.8 }); for (let j = 0; j < 3; j++) { const b = a + j * 2.1; k.sheet([x + Math.cos(b) * 0.05 - 0.03, y, z + Math.sin(b) * 0.05], [x + Math.cos(b) * 0.05 + 0.03, y, z + Math.sin(b) * 0.05], [x + Math.cos(b) * 0.2 + 0.01, y + l, z + Math.sin(b) * 0.2], [x + Math.cos(b) * 0.2 - 0.01, y + l, z + Math.sin(b) * 0.2]); } }
+  const lay = (x: number, z: number, ry: number, f: (k: Kit) => void, up = 0, lean = 0, tip = 0) => k.at(x, floor(x, z) + up, z, ry, k => { k.push().pitch(lean).roll(tip); f(k); k.pop(); }), old = (c: number): Paint => ({ c, m: M.metal, vary: 0.12 });
+  lay(2.3, -2.5, 0.7, k => bicycle(k, old(0x8a5a3f), { basket: old(0x7c7256) }), 0.12, HALF - 0.2); lay(-1.7, -3.1, 2.4, k => kettle(k, 0, 0, 0, old(0x8b9a8e)), 0.02, 0.5, 0.3); lay(0.7, -4.3, -0.8, k => chair(k, { c: 0x86694a, m: M.wood, vary: 0.1 }), 0.1, -1.25); lay(-3.2, -1.1, 0.4, k => radio(k, 0.42, 0.27, 0.17, { c: 0x7a4a34, m: M.wood }), -0.04, 0.2, 0.3); lay(3.8, -0.7, 1.9, k => { telephone(k, { c: 0x23282a, m: M.paint }, true); }, 0.02, 0.15, 0.2); lay(-0.5, -1.9, 0.9, k => boot(k, 0x4c4437), 0.03, 0, 1.2); lay(1.4, -1.0, 3.6, k => { bucket(k, 0, 0, 0, old(0x7f8b86), 0.17, 0.3); }, 0.1, 0.6, 1.1); lay(-2.6, -5.6, 1.1, k => crate(k, 0.7, 0.5, 0.5, { c: 0x7c6446, m: M.wood, vary: 0.1 }), -0.1, 0.2, 0.15); lay(4.6, -4.7, 0.2, k => { k.paint(old(0x4c5250)); k.torus(0.34, 0.12, 0, 0, 0, 16, 7); }, 0.08, HALF - 0.15); for (let i = 0; i < 9; i++) lay(-4.6 + i * 1.13, -2.2 - 3 * hash(i, 21), i, k => i % 3 ? bottle(k, 0, 0, 0, { c: [0x5d7f63, 0x7e8f74, 0x8a6b3f][i % 3], m: M.glass, vary: 0 }, 0.26, 0.036) : dish(k, 0, 0, 0, 0.11, { c: 0xc9c6b2, m: M.stone }), 0.02, 0.4, 1.35);
+  // Some of the fares.
+  k.paint({ c: 0xe0ae58, m: M.brass, glow: 0.05, vary: 0.03 }); for (let i = 0; i < 17; i++) { const a = hash(i, 31) * 6.28, q = 0.9 + 2.6 * hash(i, 32), x = Math.cos(a) * q, z = -1.6 + Math.sin(a) * q * 0.8; k.push().move(x, floor(x, z) + 0.03, z).pitch((hash(i, 33) - 0.5) * 1.3).roll((hash(i, 34) - 0.5) * 1.3).cyl(0.055, 0.012, 0, 0, 0, 12).pop(); } return k.build();
+}
+/** One small fish, nose +x, about as long as a hand. */
+export function deepFish(): Mesh { const k = new Kit(5405); k.paint({ c: 0x8fa3a0, m: M.metal, vary: 0.05 }); k.skin([[0.1, 0.002, 0.002], [0.075, 0.016, 0.009], [0.03, 0.026, 0.014], [-0.03, 0.02, 0.01], [-0.075, 0.006, 0.004]].map(([x, h, w]): V3[] => [[x, h, 0], [x, 0, w], [x, -h, 0], [x, 0, -w]]), { caps: true }); k.sheet([-0.07, 0, 0], [-0.115, 0.032, 0], [-0.1, 0, 0], [-0.115, -0.032, 0]); return k.build(); }
+
+/** Something of theirs, hung in their light. A good deal larger than life. */
+export function sign(opt?: Opt): Mesh {
+  const kind = String(opt?.kind ?? 'oar'), k = new Kit(5410); k.openSky(1);
+  if (kind === 'oar') { k.paint({ c: 0xb8925c, m: M.wood, vary: 0.05 }); rod(k, [0, -0.5, 0], [0, 1.0, 0], 0.024, 8); k.skin([[-0.46, 0.028, 0.02], [-0.62, 0.07, 0.014], [-0.88, 0.092, 0.01], [-1.02, 0.08, 0.008]].map(([y, w, d]): V3[] => [[-w, y, d], [w, y, d], [w, y, -d], [-w, y, -d]]), { caps: true }); k.paint({ c: 0x8a3527, m: M.paint }); k.skin([[-0.84, 0.093, 0.013], [-0.92, 0.093, 0.012]].map(([y, w, d]): V3[] => [[-w, y, d], [w, y, d], [w, y, -d], [-w, y, -d]]), {}); k.paint({ c: 0x5c4330, m: M.cloth }); rod(k, [0, 0.34, 0], [0, 0.52, 0], 0.034, 8); }
+  else if (kind === 'shoes') for (const s of [-1, 1]) k.at(s * 0.17, s * 0.1, s * 0.13, HALF * 0.9, k => { k.size(2.1).roll(s * 0.5); shoe(k, s > 0 ? 0xc65a3c : 0xb9533a); k.paint(P.paper); for (let i = 0; i < 4; i++) rod(k, [-0.02 + i * 0.022, 0.088 - i * 0.008, -0.03], [-0.012 + i * 0.022, 0.09 - i * 0.008, 0.03], 0.004, 3); });
+  else if (kind === 'boots') for (const s of [-1, 1]) k.at(s * 0.15, s * 0.03, 0, HALF + s * 0.2, k => { k.size(1.7); boot(k, 0x55604a, 0.32); });
+  else if (kind === 'cup') { k.size(3.2); k.paint({ c: 0xe6dfcb, m: M.stone, vary: 0.02 }).lathe([[0.03, 0], [0.044, 0.02], [0.05, 0.085], [0.046, 0.085], [0.038, 0.02], [0.001, 0.016]], 16, 0, 0, 0, { caps: false }); k.paint({ c: 0x4a2c1a, m: M.paint, vary: 0 }).lathe([[0.043, 0.07], [0.001, 0.07]], 14, 0, 0, 0, { caps: false }); k.paint({ c: 0xe6dfcb, m: M.stone }).tube(Array.from({ length: 9 }, (_, i): V3 => { const a = -1.2 + i * 0.3; return [0.046 + Math.cos(a) * 0.03, 0.045 + Math.sin(a) * 0.028, 0]; }), 0.0065, 6, false); k.paint({ c: 0xd5cdb6, m: M.stone }).lathe([[0.03, -0.012], [0.075, 0.002], [0.078, 0.006], [0.03, -0.004], [0.001, -0.004]], 18, 0, -0.004, 0, { caps: false }); }
+  else if (kind === 'knocker') { k.push().move(0, 0.12, 0); knocker(k, 0, 3.4); k.pop(); }
+  else if (kind === 'ring') { k.paint(tint(P.paper, 0xe9e2cd)); card(k, -0.3, -0.21, 0.3, 0.21); card(k.push().turn(Math.PI), -0.3, -0.21, 0.3, 0.21, 0.001).pop(); k.paint({ c: 0x566169, m: M.paper, vary: 0 }); for (let i = 0; i < 5; i++) { const y = 0.14 - i * 0.07; bar(k, -0.24, -0.24 + 0.2 + 0.16 * hash(i, 3), y - 0.006, y + 0.006, 0, 0.002); } k.paint({ c: 0x3b3f46, m: M.paper, vary: 0 }); for (const [r, a] of [[1, 0], [0.94, 0.3]] as const) k.push().move(-0.08, 0.0, 0.004).size(1.7, 0.42 * r, 0.3).torus(0.13 * r, 0.008, 0, 0, 0, 26, 4).pop(); }
+  else if (kind === 'glass') { k.size(3); k.paint({ c: 0xb9d2cc, m: M.glass, vary: 0 }).lathe([[0.03, 0], [0.036, 0.11], [0.034, 0.11], [0.028, 0.008], [0.001, 0.008]], 16, 0, -0.05, 0, { caps: false }); k.paint({ c: 0xe8f2ec, m: M.glass, glow: 0.08, vary: 0 }).lathe([[0.033, 0.075], [0.001, 0.075]], 16, 0, -0.05, 0, { caps: false }); }
+  else { k.paint(P.brass).ball(0.12, 0.12, 0.12, 0, 0, 0, 10, 8); } return k.build();
+}
+/** Nothing to look at. It only says where you are. */
+export function under(): Mesh { const k = new Kit(1); k.mark('under.eye', 0, 0, 0, Math.PI); k.zone('under', 60, 14, 60, 0, -2, 0, 1, 'water'); k.floor(3, 3, 0, 0, 0); return k.build(); }

@@ -8,7 +8,7 @@ import { SPOTS } from '../core/places.ts';
 import { spoken } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import type { World } from '../core/world.ts';
-import { cases, did, flag, homeOf, mark, ours, person, type Slot } from './cases.ts';
+import { cases, did, flag, homeOf, mark, ours, person, type Case, type Slot } from './cases.ts';
 import { alive, called, cap, first, how, mine, myQuirk, PIMS, say1, tieTo, together, whoIam } from './folk.ts';
 import { lived } from './gus.ts';
 import { runner } from './runner.ts';
@@ -50,7 +50,9 @@ type Bit = [id: string, ok: boolean, play: (s: Scene) => void];
 /** Home, and whoever is in it, doing whatever they really are. */
 function home(s: Scene, me: Pid, evening: boolean): void {
   const w = s.world, v = person(w, me), all = v.household.filter(x => x !== me && alive(w, x)), here = all.filter(x => { const a = w.town.whereabouts(x, s.t); return a.doing === 'home' || a.doing === 'sleeping' || a.spot === v.home?.spot; }), out = all.filter(x => !here.includes(x));
-  s.cut('home', me, 'home.door', { look: 'home.table' }); homeOf(s, me); here.slice(0, 3).forEach((x, i) => s.put(x, `home.chair${i + 1}`, { stance: 'sit', act: person(w, x).age < 12 ? 'write' : 'eat', gaze: `p:${me}` })); if (here.length) s.see(`${together(w, me, here)} ${here.length > 1 || /^The /.test(together(w, me, here)) ? 'are' : 'is'} in.`);
+  // Whoever has something to say gets a chair. There are three, and room for one more to stand about.
+  const grown = here.find(x => person(w, x).age > 17), small = here.find(x => person(w, x).age < 13 && person(w, x).age > 3), sat = [...new Set([small, grown, ...[...here].sort((a, b) => Number((w.town.plate?.(me)?.ill ?? []).includes(b)) - Number((w.town.plate?.(me)?.ill ?? []).includes(a)) || person(w, b).age - person(w, a).age)].filter((x): x is Pid => x !== undefined))].slice(0, 4), all_ = here.length; here.splice(0, here.length, ...here.filter(x => sat.includes(x)));
+  s.cut('home', me, 'home.door', { look: 'home.table' }); homeOf(s, me); sat.forEach((x, i) => s.put(x, i < 3 ? `home.chair${i + 1}` : 'home.stand', { ...(i < 3 ? { stance: 'sit' as const } : {}), act: person(w, x).age < 12 ? 'write' : i < 3 ? 'eat' : 'fold', gaze: `p:${me}` })); if (all_ > here.length && here.length) s.see('Everybody’s in. It takes some counting.'); else if (here.length) s.see(`${together(w, me, here)} ${here.length > 1 || /^The /.test(together(w, me, here)) ? 'are' : 'is'} in.`);
   const kid = here.find(x => person(w, x).age < 13 && person(w, x).age > 3), baby = here.find(x => person(w, x).age < 3), teen = here.find(x => { const y = person(w, x); return y.age > 12 && y.age < 19 && tieTo(w, me, x)?.kind === 'child'; }), mate = here.find(x => person(w, x).age > 17), gone = out.find(x => person(w, x).age > 17), ill = here.find(x => (w.town.plate?.(me)?.ill ?? []).includes(x)), late = Number(flag(w, me, 'late') ?? 0), left = Number(flag(w, me, 'gone') ?? 0), old = here.find(x => person(w, x).age > 72);
   const bits: Bit[] = [
     ['late', evening && late > 0 && here.includes(late), x => { x.thing('drawing', 'home.table').think('There’s a drawing on my chair. It’s of somebody with very long arms. It says 6:00.'); mark(w, me, 'late', 0); }],
@@ -104,6 +106,9 @@ function* onward(s: Scene, me: Pid, skip: number): Part<number> {
   for (let n = 0; n < 6 && alive(w, me); n++) { const h = hours(w, me), found = cases(w, me, h ? 'work' : 'free').length + cases(w, me, h ? 'after' : 'free').length; if (found) break; const more = 4 + roll(15, w.seed, 'onward', me, dayOf(w.t)); went += more; yield* s.live((dayOf(w.t) + more) * DAY + 7 * 60 + 10); }
   return went;
 }
+/** Where people stop on Front Street, who has which chair, and what there is to look at while you make up your mind. */
+const CORNERS = ['front.c6', 'front.c9', 'front.c5'], CHAIRS = ['home.chair2', 'home.chair3', 'home.chair1'], HOOKS = ['home.coat', 'home.letter', 'home.stove', 'home.clock'];
+const SEEN: Record<string, string> = { rail: 'lantern.7', lantern: 'lantern.7', hall: 'hall.roof', shelter: 'shelter.sign', landing: 'landing.head', pier: 'landing.head', rise: 'rise.gate' };
 export const life: Script = function* (s) {
   const w = s.world, story = w.story, arg = story.arg; let me = Number(arg.life); const entry = String(arg.entry ?? 'day'), skip = Number(arg.skip ?? 0); delete arg.entry; delete arg.skip;
   let touched: Pid = 0; const from = w.t;
@@ -128,8 +133,13 @@ export const life: Script = function* (s) {
       // At work it comes to you. The rest of the time you go to it.
       if (slot === 'work' || slot === 'pier') { const c = cases(w, me, slot, 1)[0]; if (!c || slot === 'pier' && roll(3, w.seed, 'pier', me, dayOf(w.t))) { if (slot === 'work' && roll(3, w.seed, 'dull', me, dayOf(w.t)) === 0) s.think('Nothing happens at work. It takes eight hours.'); continue; } did(w, me, c); quiet = false; const t = yield* c.play(s); if (t && t !== me && alive(w, t)) touched = t; continue; }
       const list = cases(w, me, slot, slot === 'free' ? 4 : 3); if (!list.length) continue;
-      if (h && slot === 'after') s.cut('front', me, 'front.c0', { look: 'front.c1' }); else if (s.t > midnight(w) + 8 * 60) { s.cut('home', me, 'home.door', { look: 'home.window' }); homeOf(s, me); }
-      const { a } = yield* s.ask('today', [...list.map((c): Act => ({ id: c.id, say: c.say, on: c.on, how: 'walk', ...(c.aside ? { aside: c.aside } : {}) })), { id: 'nothing', say: h ? 'Go home' : 'Do nothing at all', on: h ? 'rise.foot' : 'home.window', how: h ? 'walk' : 'wait', ...(h ? {} : { aside: 'It’s allowed.' }) }], { self: list[0].id });
+      const street = !!h && slot === 'after', v = person(w, me); if (street) s.cut('front', me, 'front.c7', { look: 'lantern.7' }); else if (s.t > midnight(w) + 8 * 60) { s.cut('home', me, 'home.door', { look: 'home.window' }); homeOf(s, me); }
+      // Whoever it is about is standing there, if they could be. If not, it is on my mind, and that is a coat on a hook.
+      const spots = street ? [...CORNERS] : [...CHAIRS], hooks = [...HOOKS], seen = new Set<string>(), on = (c: Case): string => {
+        const p = /^p:(\d+)$/.exec(c.on), who = p ? Number(p[1]) : 0; if (who && !seen.has(c.on) && alive(w, who) && who !== me && (street || v.household.includes(who)) && spots.length) { const at = spots.shift()!; s.put(who, at, { ...(street ? {} : { stance: 'sit' as const }), act: pick(street ? ['fold', 'read', 'sweep', 'watch'] : ['read', 'write', 'eat'], w.seed, 'idle', who, dayOf(w.t)), gaze: null }); seen.add(c.on); return c.on; }
+        if (street) return SEEN[c.on.split('.')[0]] ?? 'square.clock'; return c.on.startsWith('home.') && !seen.has(c.on) ? (seen.add(c.on), c.on) : hooks.shift() ?? 'home.door';
+      };
+      const { a } = yield* s.ask('today', [...list.map((c): Act => ({ id: c.id, say: c.say, on: on(c), how: 'walk', walk: true, ...(c.aside ? { aside: c.aside } : {}) })), { id: 'nothing', say: h ? 'Go home' : 'Do nothing at all', on: h ? 'rise.foot' : 'home.window', how: h ? 'walk' : 'wait', ...(h ? { walk: true } : { aside: 'It’s allowed.' }) }], { self: list[0].id });
       if (a === 'nothing') { if (!h) { s.pass(240).think('A cat goes by. A bit later the same cat goes back.'); quiet = false; } continue; }
       const c = list.find(x => x.id === a)!; did(w, me, c); quiet = false; const t = yield* c.play(s); if (t && t !== me && alive(w, t)) touched = t; if (c.late) break;
     }

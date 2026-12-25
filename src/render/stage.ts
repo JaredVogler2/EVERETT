@@ -21,6 +21,8 @@ export class Stage {
   tier: Tier = 'high';
   /** Half-width of the shadow box in metres. Pull it in for a cabin, let it out for a street. */
   reach = 0;
+  /** Under the river there is no river to look at, and no sun. */
+  deep = false;
   private frame = 0;
   private focus = new Vector3();
 
@@ -33,7 +35,7 @@ export class Stage {
     this.renderer.autoClear = false;
     this.scene.add(this.sky, this.water.mesh, this.sun, this.sun.target);
     this.sun.castShadow = true;
-    this.sun.shadow.bias = -0.0012; this.sun.shadow.normalBias = 0.085; this.sun.shadow.radius = 2.4;
+    this.sun.shadow.bias = -0.00016; this.sun.shadow.normalBias = 0.06; this.sun.shadow.radius = 2.4;
     this.setTier('high');
   }
 
@@ -70,16 +72,16 @@ export class Stage {
   }
 
   render() {
-    this.camera.updateMatrixWorld();
-    this.aimSun();
+    this.camera.updateMatrixWorld(); this.sky.visible = !this.deep; this.water.mesh.visible = !this.deep;
+    if (!this.deep) this.aimSun();
     const t = TIERS[this.tier];
     const r = this.renderer;
     this.scene.updateMatrixWorld();
-    if (t.mirror && this.frame % t.mirrorEvery === 0) {
+    if (t.mirror && !this.deep && this.frame % t.mirrorEvery === 0) {
       if (this.frame === 0) { r.setRenderTarget(null); r.clear(); r.render(this.scene, this.camera); }   // first shadow map
       this.water.reflect(r, this.scene, this.camera);
     } else this.water.mesh.position.y = this.water.level;
-    r.setRenderTarget(null); r.setClearColor(0x0d1a20, 1); r.clear();
+    r.shadowMap.autoUpdate = !this.deep; r.setRenderTarget(null); r.setClearColor(0x0d1a20, 1); r.clear();
     r.render(this.scene, this.camera);
     this.frame++;
   }

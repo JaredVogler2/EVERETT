@@ -6,6 +6,7 @@ import { look, setLight, type Weather } from './render/look.ts';
 import { paintMaterial, toGeometry } from './render/paint.ts';
 import { chooseLamps, placeLight, type PlacedLight } from './render/lamps.ts';
 import { PIECES, type Options } from './render/pieces/index.ts';
+import { Undertow } from './render/under.ts';
 
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => q.has(k) ? Number(q.get(k)) : d;
@@ -34,9 +35,14 @@ for (const part of (q.get('piece') ?? 'yardPier').split('~')) {
   if (show.has('anchors')) for (const a of Object.values(m.anchors)) { const p = new AxesHelper(.25); p.position.set(...a); g.add(p); }
 }
 const built = performance.now() - t0;
+// bench.html?under=gus,wren,cord&time=20&lamps=20 shows the river from underneath.
+if (q.has('under')) {
+  const u = new Undertow(); stage.scene.add(u.group); stage.sky.visible = stage.water.mesh.visible = false; stage.water.enabled = false; await u.build(async (p, o) => PIECES[p]?.(o) ?? null);
+  u.enter(new Vector3(0, 0, 0), num('lamps', 22)); u.offer((q.get('under') ?? '').split(',').filter(Boolean).map(n => 'under.' + n)); if (q.has('notice')) u.notice('under.' + q.get('notice')); await new Promise(r => setTimeout(r, 400)); const e = vec('from', [0, -Undertow.DEEP, 0]); for (let i = 0; i < 120; i++) u.update(.1, num('time', 12) - 12 + i * .1, e);
+}
 if (q.has('nowater')) { stage.water.mesh.visible = false; stage.water.enabled = false; }
 stage.camera.fov = num('fov', 45); stage.camera.updateProjectionMatrix();
-stage.camera.position.copy(vec('from', [12, 5, 16])); stage.camera.lookAt(vec('to', [0, 1, 0]));
+stage.camera.position.copy(vec('from', q.has('under') ? [0, -Undertow.DEEP, 0] : [12, 5, 16])); stage.camera.lookAt(vec('to', q.has('under') ? [0, -4.1, -5] : [0, 1, 0]));
 look.uTime.value = num('time', 12);
 const ahead = stage.camera.getWorldDirection(new Vector3());
 chooseLamps(lamps, stage.camera.position, ahead);
