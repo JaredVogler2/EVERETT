@@ -1,0 +1,140 @@
+// Bellwether. More than two thousand people with somewhere to be.
+//
+//   Town.create(seed)      a town on the first morning
+//   town.advance(to, 6000) live up to a minute, a few thousand wake-ups at a time
+//   town.whereabouts(p, t) where somebody was, is, or by their own habits will be
+//   town.tell(command)     what a scene does to them; may be refused
+//
+// The state is a handful of typed arrays (state.ts, store.ts). A diary of dated
+// wake-ups moves it on, always in the same order. Nothing is drawn from a
+// running generator, so looking is free and never changes what happens.
+import type { Pid } from '../cast.ts';
+import { DAY } from '../clock.ts';
+import type { SpotId } from '../places.ts';
+import { Works } from '../works/index.ts';
+import { SPOT_IDS, WAKE, WAKES } from './codes.ts';
+import { tell } from './commands.ts';
+import { late, missed, november, schooling, timetable } from './cross.ts';
+import { Looker, T_FROM, T_MISSED, T_NEED, T_THERE, T_TO, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
+import { create } from './gen.ts';
+import { arrives, birth, die, fallIll, getWell, leaves, looks, review, split, together } from './life.ts';
+import { evict, rentDue, repay } from './money.ts';
+import { readRow, R_PREV } from './plan.ts';
+import { State } from './state.ts';
+import type { Packed } from './state.ts';
+import { lapsed, rumour } from './talk.ts';
+import { CALLS, RUNS, STOP_FROM } from './travel.ts';
+import type { Application, Belief, Census, Fact, HomeView, PersonView, Plate, Promised, Sailing, Stretch, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './types.ts';
+import * as see from './views.ts';
+import { begin, choose, courses, qualify, recruit, reopen } from './work.ts';
+import { newMonth, pay, sample, week } from './year.ts';
+
+/** Living residents on the first morning. */
+export const RESIDENTS = 2130, FIXTURE = 240;
+
+/** A line of the diary whose plans have changed since it was written means nothing. */
+function stale(s: State, what: number, who: number, arg: number, rev: number): boolean {
+  const P = s.people;
+  switch (what) {
+    case WAKE.review: case WAKE.ill: case WAKE.well: case WAKE.die: case WAKE.birth: return rev !== P.rBody[who];
+    case WAKE.rent: case WAKE.evict: return rev !== s.houses.rRent[who];
+    case WAKE.home: case WAKE.couple: case WAKE.part: return rev !== P.rHeart[who];
+    case WAKE.leave: return rev !== (arg < 3 ? P.rWork[who] : P.rBody[who]);
+    case WAKE.hire: return rev !== s.posts.rev[who];
+    case WAKE.reopen: return rev !== s.worksRev;
+  }
+  return false;
+}
+/** One line of the diary comes due. */
+function wake(s: State, i: number): void {
+  const D = s.diary, what = D.what[i], who = D.who[i], arg = D.arg[i], rev = D.rev[i], t = D.time(i); if (t > s.now) s.now = t; D.take(); if (stale(s, what, who, arg, rev)) return;
+  switch (what) {
+    case WAKE.review: review(s, who); break;
+    case WAKE.month: newMonth(s, who); break;
+    case WAKE.week: week(s); break;
+    case WAKE.payday: pay(s, who); break;
+    case WAKE.sample: sample(s, who); break;
+    case WAKE.november: november(s); break;
+    case WAKE.timetable: timetable(s, arg, who); break;
+    case WAKE.missed: missed(s, who, arg); break;
+    case WAKE.late: late(s, who, arg, rev); break;
+    case WAKE.rent: rentDue(s, who); break;
+    case WAKE.evict: evict(s, who); break;
+    case WAKE.ill: fallIll(s, who, arg); break;
+    case WAKE.well: getWell(s, who, arg); break;
+    case WAKE.die: if (!s.stays(who)) die(s, who); break;
+    case WAKE.birth: birth(s, who, arg); break;
+    case WAKE.hire: recruit(s, who); break;
+    case WAKE.start: begin(s, who, arg); break;
+    case WAKE.answer: choose(s, who); break;
+    case WAKE.qualify: qualify(s, who, arg); break;
+    case WAKE.courses: courses(s); schooling(s); break;
+    case WAKE.reopen: reopen(s); break;
+    case WAKE.leave: leaves(s, who, arg); break;
+    case WAKE.home: looks(s, who, arg); break;
+    case WAKE.couple: together(s, who, arg); break;
+    case WAKE.part: split(s, who, arg); break;
+    case WAKE.arrive: arrives(s, who); break;
+    case WAKE.rumour: rumour(s, who, arg); break;
+    case WAKE.vow: if (s.vows.cents[who]) repay(s, who); else lapsed(s, who); break;
+  }
+}
+
+export class Town implements TownApi {
+  private s: State;
+  private look: Looker;
+  constructor(s: State) { this.s = s; this.look = new Looker(s); }
+  static create(seed: number, o: { residents?: number } = {}): Town { return new Town(create(seed | 0, Math.max(120, o.residents ?? RESIDENTS))); }
+  static unpack(packed: object): Town { return new Town(State.open(packed as Packed, p => Works.unpack(p as ReturnType<Works['pack']>))); }
+  get seed(): number { return this.s.seed; }
+  get now(): number { return this.s.now; }
+  get works(): Works { return this.s.works; }
+
+  /** Lives up to minute `to`, or through `steps` wake-ups, whichever is sooner. True once it has arrived. */
+  advance(to: number, steps = Infinity): boolean {
+    const s = this.s, D = s.diary; if (!(to > s.now)) return true; to = Math.floor(to);
+    let i = D.next(to); if (i) this.look.stamp++;
+    while (i) { if (steps-- <= 0) return false; wake(s, i); i = D.next(to); }
+    if (to > s.now) { s.now = to; this.look.stamp++; } return true;
+  }
+  clone(): Town { return new Town(this.s.copy()); }
+  pack(): Packed { return this.s.pack(); }
+  digest(): string { return this.s.digest(); }
+  tell(c: TownCommand): TownReply { const r = tell(this.s, c); this.look.stamp++; return r; }
+
+  person(id: Pid): PersonView | undefined { return see.person(this.s, id); }
+  living(): Pid[] { return see.living(this.s); }
+  whereabouts(id: Pid, t: number): Whereabouts { t = Math.floor(t); return id > 0 && id <= this.s.people.n && this.s.people.row[id] ? this.look.whereabouts(id, t) : { pid: id, spot: 'station', doing: 'gone', since: 0, until: 2147483647, with: [], expectedBy: 0 }; }
+  present(spot: SpotId, t: number, limit?: number): Whereabouts[] { return this.look.present(spot, Math.floor(t), limit); }
+  events(q?: { since?: number; until?: number; who?: Pid; kinds?: TownEventKind[]; limit?: number }): TownEvent[] { return see.events(this.s, q); }
+  event(id: number): TownEvent | undefined { return see.event(this.s, id); }
+  beliefs(id: Pid): Belief[] { return see.beliefs(this.s, id); }
+  sailings(): Sailing[] { return see.sailings(this.s); }
+  census(): Census { return see.census(this.s); }
+
+  // ---- a little more, for the story and for the tools
+  fact(id: number): Fact | undefined { return see.fact(this.s, id); }
+  promise(id: number): Promised | undefined { return see.promised(this.s, id); }
+  applications(q?: { who?: Pid; since?: number; limit?: number }): Application[] { return see.applications(this.s, q); }
+  homes(q: { vacant?: boolean } = {}): HomeView[] { const B = this.s.homes, out: HomeView[] = []; for (let h = 1; h <= B.n; h++) if (q.vacant === undefined || q.vacant === !B.house[h]) out.push(see.home(this.s, h)!); return out; }
+  /** Somebody's whole day, as far as it is known now. */
+  day(id: Pid, t: number): Stretch[] { return this.s.people.row[id] ? this.look.timeline(id, Math.floor(t / DAY)) : []; }
+  /** Every journey made on a day, and how it went. */
+  journeys(t: number): { who: Pid; way: 'out' | 'home'; from: SpotId; to: SpotId; need: number; there: number; missed: number; why: string }[] {
+    const day = this.look.day(Math.floor(t / DAY)), R = day.rec, out = []; for (let i = 0; i < day.n; i++) { const o = i * WIDE; out.push({ who: R[o + T_WHO], way: R[o + T_WAY] ? 'home' as const : 'out' as const, from: SPOT_IDS[R[o + T_FROM]], to: SPOT_IDS[R[o + T_TO]], need: R[o + T_NEED], there: R[o + T_THERE], missed: R[o + T_MISSED] ? day.byId[R[o + T_MISSED] - 1]!.at : 0, why: ['', 'came late', 'no seat', 'kept', 'no boat'][R[o + T_WHY]] }); } return out;
+  }
+  /** Every boat and bus of a day, with who got on and who did not. */
+  runs(t: number): { id: number; from: SpotId; at: number; arrives: number; seats: number; riders: number; left: number }[] { const day = this.look.day(Math.floor(t / DAY)); return [...day.list, ...day.called].map(r => ({ id: r.id, from: SPOT_IDS[STOP_FROM[r.hop]], at: r.at, arrives: r.arr, seats: r.seats, riders: r.id < RUNS ? day.riders[r.id] : day.rowed[r.id - CALLS], left: r.id < RUNS ? day.left[r.id] : 0 })).sort((a, b) => a.at - b.at || a.id - b.id); }
+  /** The routines somebody has had, newest first. */
+  routines(id: Pid) { const s = this.s, out: ReturnType<typeof readRow>[] = []; for (let r = s.people.row[id] ?? 0; r; r = s.days.get(r, R_PREV)) out.push(readRow(s, r)); return out; }
+  /** What somebody has on their mind right now. */
+  plate(id: Pid): Plate | undefined { return see.plate(this.s, id); }
+  bridges(): Pid[] { return see.bridges(this.s); }
+  solitary(): Pid[] { return see.solitary(this.s); }
+  money() { return see.money(this.s); }
+  /** What is due next. */
+  queue(limit = 40): { t: number; what: string; who: number; arg: number; rev: number; stale: boolean }[] { return this.s.diary.list().slice(0, limit).map(d => ({ t: d.t, what: WAKES[d.what - 1], who: d.who, arg: d.arg, rev: d.rev, stale: stale(this.s, d.what, d.who, d.arg, d.rev) })); }
+  stats() { const s = this.s, b = s.bytes; return { done: s.diary.done, pending: s.diary.pending, deepest: s.diary.deepest, events: s.events.n, rows: s.days.n, gaps: s.gaps.n, facts: s.facts.n, applications: s.asks.n, promises: s.vows.n, words: s.words.list.length, posts: s.posts.n, houses: s.houses.n, bytes: b.tables + b.logs + b.diary, ...b }; }
+}
+export type { Packed };
+export type * from './types.ts';

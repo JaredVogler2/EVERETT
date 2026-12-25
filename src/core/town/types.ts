@@ -40,9 +40,41 @@ export type TownCommand =
   | { k: 'cash'; who: Pid; cents: number; note: string }
   | { k: 'evidence'; crossing: 'counted' | 'left behind' | 'late' | 'petition'; n: number; by: Pid }
   | { k: 'sailing'; at: number; running: boolean; by: Pid }
+  /** What there is for getting over the Cut from now on. `nights` is how many nights a week somebody answers the small boat after eight, 0 to 7, and only means anything with 'call'. */
+  | { k: 'crossing'; way: CrossingWay; nights?: number; by: Pid }
+  /** Until that minute nothing but a scene kills them or takes them out of Bellwether, and nobody they would have to go with goes either. */
+  | { k: 'stay'; who: Pid; until: number }
   | { k: 'remember'; who: Pid; with: Pid; tone: number; note: string };
+export type CrossingWay = 'boats' | 'bridge' | 'call' | 'none';
 export type TownReply = { ok: true; event: number; id?: number } | { ok: false; why: string };
-export interface Census { t: number; living: number; everLived: number; households: number; homes: number; vacant: number; working: number; seeking: number; children: number; retired: number; carless: number; meanTies: number; bridges: number; solitary: number; events: number; pending: number; worksOpen: boolean; sailings: number; short: number }
+export interface Census { t: number; living: number; everLived: number; households: number; homes: number; vacant: number; working: number; seeking: number; children: number; retired: number; carless: number; meanTies: number; bridges: number; solitary: number; events: number; pending: number; worksOpen: boolean; /** Ferry and launch departures that run. None unless the crossing is 'boats'. */ sailings: number; crossing: CrossingWay; short: number }
+
+/** Something true, whoever does or does not know it. `root` is the event it is about. */
+export interface Fact { id: number; subject: Pid; what: string; value: number; root: number; t: number; weight: number }
+export interface Promised { id: number; from: Pid; to: Pid; what: string; made: number; due: number; state: 'open' | 'kept' | 'broken' | 'forgiven'; event: number; answer?: number }
+/** Asking to be taught a trade. `why` is what the answer said. */
+export interface Application { id: number; who: Pid; firm: Firm; trade: Skill; t: number; state: 'waiting' | 'accepted' | 'refused' | 'withdrawn'; event: number; decided?: number; why?: string; answer?: number }
+/** One stretch of somebody's day. */
+export interface Stretch { from: number; until: number; spot: SpotId; doing: Whereabouts['doing']; expectedBy: Pid | 0; note?: string }
+/** What one person has on their mind right now. It is only what the town really holds, so most lists are empty most of the time. */
+export interface Plate {
+  /** Promises still open, by them and to them. */
+  promises: Promised[];
+  /** Work they have said yes to and not begun; `from` is the first day. People here answer on the spot, so an offer is never left open and there is no list of those. */
+  starting?: { firm: Firm; role: string; spot: SpotId; start: number; end: number; wage: number; from: number };
+  /** Asked to be taught a trade and not heard back. */
+  applied: Application[];
+  /** Cents behind on the rent. */
+  short: number;
+  /** In bed or at the clinic, in this household, themselves included. */
+  ill: Pid[];
+  /** The day they mean to leave Bellwether, or somebody they would go with does. Things can still change their mind. */
+  leaving?: { t: number; why: string };
+  /** What they have been told in the last sixty days. A story here gets less certain as it travels, never different: `true` is false only when the thing has changed since. */
+  heard: { belief: Belief; true: boolean }[];
+  /** The last thirty days of anybody they have a tie to, newest first, twelve at most. Not what they were part of themselves. */
+  news: TownEvent[];
+}
 
 export interface TownApi {
   readonly seed: number; readonly now: number;
@@ -60,4 +92,10 @@ export interface TownApi {
   census(): Census;
   digest(): string;
   pack(): object;
+  fact?(id: number): Fact | undefined;
+  promise?(id: number): Promised | undefined;
+  applications?(q?: { who?: Pid; since?: number; limit?: number }): Application[];
+  homes?(q?: { vacant?: boolean }): HomeView[];
+  day?(id: Pid, t: number): Stretch[];
+  plate?(id: Pid): Plate | undefined;
 }
