@@ -20,8 +20,9 @@ const WRONG = /undefined|NaN|\[object|null|  |‘‘|’’|\bsomeone\b|\.\.(?!\
 const KINDS = ['ask', 'keep', 'record', 'belief', 'rule', 'had', 'hadnt', 'changed', 'gain', 'loss', 'took', 'same', 'guess', 'proof'];
 /** Everything a view of the table has to be, whoever is looking. */
 function sound(v: View): View {
-  assert.equal(v.who, 0, 'nobody is anybody here'); assert.ok(v.acts.length > 0, v.key); assert.equal(new Set(v.acts.map(a => a.id)).size, v.acts.length, `${v.key}: ${v.acts.map(a => a.id)}`); assert.equal(new Set(v.acts.map(a => `${a.say}|${a.aside ?? ''}`)).size, v.acts.length, `${v.key} says the same thing twice: ${v.acts.map(a => a.say).join(' / ')}`);
-  const notes = v.beats.flatMap(b => b.b === 'note' ? b.rows : []); for (const r of notes) { assert.ok(KINDS.includes(r.k)); assert.ok(r.text.length > 0, v.key); } if (v.pair) { assert.ok(v.pair.was && v.pair.now); assert.equal(v.pair.stage.place, v.stage.place); assert.equal(v.pair.stage.you.mark, v.stage.you.mark); assert.equal(v.pair.stage.t, v.stage.t); assert.ok(pairOf(v.pair).length); } else assert.ok(v.stage.note?.length || v.key.startsWith('bench/table'), `${v.key} has nothing on it to read`);
+  // Nobody is anybody here, but for two minutes on a platform.
+  const teo = v.who === 18 && v.stage.place === 'station' && !v.pair; assert.ok(teo || v.who === 0, `${v.key}: somebody is ${v.who}`); assert.ok(v.acts.length > 0, v.key); assert.equal(new Set(v.acts.map(a => a.id)).size, v.acts.length, `${v.key}: ${v.acts.map(a => a.id)}`); assert.equal(new Set(v.acts.map(a => `${a.say}|${a.aside ?? ''}`)).size, v.acts.length, `${v.key} says the same thing twice: ${v.acts.map(a => a.say).join(' / ')}`);
+  const notes = v.beats.flatMap(b => b.b === 'note' ? b.rows : []); for (const r of notes) { assert.ok(KINDS.includes(r.k)); assert.ok(r.text.length > 0, v.key); } if (v.pair) { assert.ok(v.pair.was && v.pair.now); assert.equal(v.pair.stage.place, v.stage.place); assert.equal(v.pair.stage.you.mark, v.stage.you.mark); assert.equal(v.pair.stage.t, v.stage.t); assert.ok(pairOf(v.pair).length); } else assert.ok(teo || v.stage.note?.length || v.key.startsWith('bench/table'), `${v.key} has nothing on it to read`);
   for (const w of [...words(v), ...notes.map(r => r.text), ...(v.pair ? [v.pair.was, v.pair.now] : []), ...linesOf(v.beats, p => `n${p}`).map(l => l.text)].filter(Boolean)) { assert.doesNotMatch(w, WRONG, `${v.key}: ${w}`); assert.ok(w.length < 230, `${v.key} goes on: ${w}`); }
   for (const a of v.acts) assert.ok(a.on && a.how, `${v.key}/${a.id} is nowhere`); return v;
 }
@@ -144,4 +145,15 @@ test('through the page’s own door: sit down, stop a long look, walk into what 
   const there = await go('in'); assert.equal(there.desk, undefined); assert.notEqual(there.here, plain.here); assert.notEqual(await h.ask({ k: 'digest' }), was); const both = await h.ask({ k: 'histories' }); assert.equal(both.length, 2); assert.equal(both.find(x => x.here)!.id, there.here); assert.equal(both.find(x => x.here)!.from?.id, plain.here);
   // From there the first one is lying on the table, rolled up, and can be gone back to.
   await h.ask({ k: 'desk' }); await go('beside'); await go(plain.here); for (let i = 0; !f.view.key.startsWith('bench/after'); i++) { assert.ok(i < 40); await go(f.view.acts.some(a => a.id === 'all') ? 'all' : 'on'); } const home = await go('in'); assert.equal(home.here, plain.here); assert.equal(await h.ask({ k: 'digest' }), was); assert.equal((await h.ask({ k: 'histories' })).length, 2);
+});
+
+test('the other shore: whatever was put right at the table, somebody on that platform had half a sandwich', () => {
+  // Each way round, everything he can do, and then back to the reckoning with nothing changed.
+  let held = 0, ran = 0; const ends = new Set<string>();
+  for (const [i, choices] of [['sail', 'keep', 'leave'], ['wait', 'keep', 'leave'], ['sail', 'give', 'hold'], ['wait', 'give', 'hold']].entries()) {
+    const g = straight([...choices, 'freight', 'freight', 'stay'], i + 1), late = choices[2] === 'hold', log = JSON.stringify(g.log), d = sit(g, { at: late ? 'train' : 'ari' }); let v = say(d, 'find'); v = skip(d); assert.ok(can(v).includes('shore'), v.key); const before = JSON.stringify(rows(v));
+    const go = (path: string[]): void => { const e = sit(g, { at: late ? 'train' : 'ari' }); say(e, 'find'); skip(e); let u = say(e, 'shore', ...path); if (u.who !== 18) { ends.add(path.join(' ')); assert.equal(JSON.stringify(rows(u)), before); return; } for (const a of can(u)) go([...path, a]); };
+    go([]); if (late) ran++; else held++; assert.equal(JSON.stringify(g.log), log);
+  }
+  assert.ok(held && ran); assert.deepEqual([...ends].sort(), ['early eat down', 'early seat down', 'give down', 'off down', 'river down', 'tell eat down', 'tell seat down']);
 });

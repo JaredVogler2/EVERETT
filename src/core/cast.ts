@@ -126,6 +126,8 @@ export const CAST: readonly Principal[] = [
 export const LATER: readonly Principal[] = [
   who(39, 'etta', 'Etta', 'Lisk', 'she', -1, 39, 'frontSouth', ['airframe'], [4, 3, 7, 3, 9],
     { h: 1.6, build: .3, skin: 0xb8835f, hair: 0x2a201b, style: 'puffs', top: 'coverall', topC: 0x8f7a4e, underC: 0xd8d2c4, legs: 'coverall', legsC: 0x8f7a4e, feet: 'boots', feetC: 0x33281f, glasses: true }),
+  who(40, 'ivo', 'Ivo', 'Lisk', 'he', 38, 40, 'station', ['build'], [6, 3, 7, 3, 8],
+    { h: 1.79, build: .44, skin: 0xb8835f, hair: 0x35281f, style: 'curls', top: 'jacket', topC: 0x4a5a44, underC: 0xe2d8c3, legs: 'jeans', legsC: 0x3a4456, feet: 'boots', feetC: 0x33271f, beard: 'stubble' }),
 ];
 /** First number free for people the generator makes up. */
 export const FIRST_RESIDENT: Pid = 64;

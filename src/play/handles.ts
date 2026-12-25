@@ -23,7 +23,7 @@ export class Handles {
   get acts(): Act[] { return this.pins.map(p => p.act); }
   get count() { return this.pins.length; }
   show(acts: readonly Act[]) {
-    this.clear(); const many = acts.filter(a => /^under\.desk\.[a-z]/i.test(a.on ?? '') && !FITTINGS.test(a.on!)).length > 3, quiet = (a: Act) => many && /^under\.desk\./.test(a.on ?? '') && !FITTINGS.test(a.on!); acts.forEach((act, i) => {
+    this.clear(); const many = acts.filter(a => /^under\.desk\.[a-z]/i.test(a.on ?? '') && !FITTINGS.test(a.on!)).length > 3, quiet = (a: Act) => many && a.how === 'look' && /^under\.desk\./.test(a.on ?? '') && !FITTINGS.test(a.on!); acts.forEach((act, i) => {
       const b = el('button', 'pin edge'), say = el('span', 'pin-say', act.say), price = priceOf(act), lead = el('i', 'pin-lead'); b.type = 'button'; b.dataset.id = act.id; const dot = el('i', 'pin-dot'); b.append(dot, say, lead); if (act.walk) b.classList.add('go'); if (quiet(act)) b.classList.add('quiet');
       // Something you only thought of because of who you used to be. It has its own mark, wherever the label ends up.
       if (act.habit) { b.classList.add('habit'); dot.append(sign(act.habit)); say.prepend(sign(act.habit)); }

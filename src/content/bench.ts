@@ -12,6 +12,7 @@ import { Scene, type Act, type Ask, type Decision, type Pair, type Part, type Re
 import type { World } from '../core/world.ts';
 import { OLD_EVENING, outcome, OUTCOMES, question, SHOCKS, type Link, type Question } from './goals.ts';
 import { apart, MOMENTS, show, spot, tie, together, when } from './moments.ts';
+import { shore } from './shore.ts';
 import { say as count } from './tell.ts';
 
 /** How somebody gets up from here: back into the water, into the history they found, or into another of their own. */
@@ -61,7 +62,7 @@ const HADNT: Record<string, [codes: string[], words: string, so?: (w: World) => 
   'wren18/until': [[['w18.phone'], 'that her dad wouldn’t let anybody sit in the chair']],
   'wren18/hollis': [[['-'], 'that there was a chair with a name on it']],
 };
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), listed = (l: string[]) => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`;
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), listed = (l: string[], by = 'and') => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${by} ${l[l.length - 1]}`;
 const bare = (id: string) => id.replace('!', ''), ask = (id: string) => question(bare(id))!, shift = (q: Question) => q.touches.includes('floor');
 /** Worth a line in the reckoning. The rest are other ways of saying the same thing. */
 const loud = (q: Question) => !q.quiet || q.id === 'band' || q.id === 'sound';
@@ -106,7 +107,7 @@ const table: Room = function* (s, t) {
     ...things.map((q): Act => ({ id: q.id, say: THING[q.id], aside: outcome(q, t.w), on: `under.desk.${q.id}`, how: 'look' })),
     ...(t.want.length ? [{ id: 'find', say: 'What would it have taken?', on: 'under.desk.river', how: 'turn' } as Act] : []),
     ...(both ? [{ id: 'end', say: t.late ? 'The old evening' : 'Eighteen years along', on: 'under.desk.end', how: 'walk' } as Act] : []),
-    { id: 'who', say: 'Who can be asked', aside: t.out.size ? `Not ${listed([...t.out].map(p => s.name(p)))}` : 'Anybody', on: 'under.desk.hands', how: 'look' },
+    { id: 'who', say: 'Who can be asked', aside: t.out.size ? `Not ${listed([...t.out].map(p => s.name(p)), 'or')}` : 'Anybody', on: 'under.desk.hands', how: 'look' },
     ...(more ? [{ id: 'beside', say: 'Put another evening next to it', on: 'under.desk.other', how: 'put' } as Act] : []), UP,
   ], { self: things[0].id });
   if (a === 'up') return { k: 'up' }; if (a === 'find') return find; if (a === 'who') return who; if (a === 'beside') return evenings; if (a === 'end') { t.late = !t.late; return table; } return thing(a);
@@ -201,11 +202,12 @@ const none: Room = function* (s, t) {
   const { a } = yield* s.ask('none', [
     ...(over ? [{ id: 'more', say: 'Keep looking', on: 'under.desk.river', how: 'turn' } as Act] : []),
     ...(shut ? [...t.keep.map((x): Act => ({ id: 'keep.' + x, say: `What if ${x[0] === '!' ? 'that could change' : NOT[x]}?`, on: `under.desk.${bare(x)}`, how: 'take' })), ...[...t.out].map((p): Act => ({ id: 'out.' + p, say: `Ask ${s.name(p)} after all`, on: `under.desk.p${p}`, how: 'put' })), ...(t.want.length > 1 ? t.want.map((x): Act => ({ id: 'want.' + x, say: `Without ${THING[bare(x)].charAt(0).toLowerCase()}${THING[bare(x)].slice(1)}`, on: `under.desk.${bare(x)}`, how: 'take' })) : [])] : []),
-    ...t.want.map((x): Act => ({ id: 'thread.' + x, say: t.want.length > 1 ? `Why? ${THING[bare(x)]}` : 'Why not?', on: `under.desk.${bare(x)}`, how: 'pull' })),
+    { id: 'why', say: 'Why not?', on: 'under.desk.chart', how: 'pull' },
     { id: 'table', say: 'Something else, then', on: 'me', how: 'look' }, UP,
   ], { self: 'table' });
-  if (a === 'up') return { k: 'up' }; if (a === 'more') { t.runs *= 3; return find; } t.runs = RUNS; if (a === 'table') { t.want = []; return table; } const [k, x] = [a.slice(0, a.indexOf('.')), a.slice(a.indexOf('.') + 1)];
-  if (k === 'thread') return thread(bare(x), 0); if (k === 'keep') t.keep = t.keep.filter(y => y !== x); if (k === 'out') t.out.delete(Number(x)); if (k === 'want') t.want = t.want.filter(y => y !== x); return find;
+  // Whichever of them didn't come about has the shorter way to the reason.
+  if (a === 'up') return { k: 'up' }; if (a === 'more') { t.runs *= 3; return find; } t.runs = RUNS; if (a === 'why') return thread(bare(t.want.find(x => ask(x).met(t.w) === (x[0] === '!')) ?? t.want[0]), 0); if (a === 'table') { t.want = []; return table; } const [k, x] = [a.slice(0, a.indexOf('.')), a.slice(a.indexOf('.') + 1)];
+  if (k === 'keep') t.keep = t.keep.filter(y => y !== x); if (k === 'out') t.out.delete(Number(x)); if (k === 'want') t.want = t.want.filter(y => y !== x); return find;
 };
 
 // ---- two histories, one place to stand
@@ -253,8 +255,11 @@ const after: Room = function* (s, t) {
       ...(ties > 0 ? [{ id: 'tie', say: 'There’s another way', aside: ties > 1 ? `${cap(count(ties))} more need as few.` : 'It needs as few.', on: 'under.desk.other', how: 'turn' } as Act] : []),
       ...(!t.verdict && !t.other ? [{ id: 'and', say: 'And if somebody else had, too', on: 'under.desk.hands', how: 'take' } as Act] : []),
       ...(t.verdict && !how ? [{ id: 'how', say: 'How do you know?', on: 'under.desk.chart', how: 'look' } as Act] : []), ...(done && !shook ? [{ id: 'shake', say: 'Would it work every time?', on: 'under.desk.hands', how: 'turn' } as Act] : []), ...(extra.length ? [{ id: 'sum', say: 'What came of it', on: 'under.desk.chart', how: 'look' } as Act] : []),
+      // Three people were on that bus for the train, and one of them can be stood next to. Closer than that.
+      ...(moved.has('train') ? [{ id: 'shore', say: 'Be one of the three', aside: 'Teo Lisk, with half a sandwich', on: t.late ? 'under.desk.end' : 'under.desk.train', how: 'walk' } as Act] : []),
       { id: 'again', say: 'Show me again', on: 'me', how: 'look' }, { id: 'leave', say: 'Leave it as it was', on: 'me', how: 'put' },
     ], { self: 'leave' });
+    if (a === 'shore') { yield* shore(s, b); return after; }
     if (a === 'in') return t.other ? { k: 'visit', id: t.other } : { k: 'in', imagined: f.imagined };
     if (a === 'how') { how = true; extra = receipt(t); continue; } if (a === 'sum') { extra = []; how = shook = false; continue; }
     if (a === 'shake') { shook = true; const r = yield* through(shaken(t.game, goals(t), [...t.want, ...t.keep], Object.fromEntries(f.changes.map(c => [c.key, c.to])), SHOCKS.map(x => x.bend), t.id), 'A slightly different evening'); extra = shaky(r); continue; }
@@ -325,7 +330,7 @@ export class Desk {
     for (;;) { if (r.done) return r.value; if (r.value.k === 'work') { yield r.value; r = this.going.next(); continue; } this.waiting = r.value; return this.view = this.shown(r.value); }
   }
   private shown(ask: Ask): View {
-    const s = this.s, t = this.t, v: View = { scene: 'bench', key: ask.key, who: 0, t: s.world.t, beats: s.beats, stage: structuredClone(s.stage), acts: ask.acts, ...(t.pair ? { pair: t.pair } : {}) }; s.beats = []; t.pair = null; return v;
+    const s = this.s, t = this.t, v: View = { scene: 'bench', key: ask.key, who: s.stage.you.pid, t: s.world.t, beats: s.beats, stage: structuredClone(s.stage), acts: ask.acts, ...(t.pair ? { pair: t.pair } : {}) }; s.beats = []; t.pair = null; return v;
   }
 }
 export type { Reply };
