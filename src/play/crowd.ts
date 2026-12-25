@@ -42,8 +42,8 @@ const RAD = Math.PI / 180;
 
 const TOWN: readonly Post[] = [
   // The square, and the edge of the river.
-  ...two('sq.rose', 221.3, -5.2, 62, OPEN, { not: ['fair'] }), ...two('sq.oak', 225, -7.4, 128, OPEN, { not: ['fair'] }), ...two('sq.clock', 223.1, 3.3, 22, OPEN), ...two('sq.road', 234, -1.7, 82, OPEN), ...two('sq.north', 235.2, -10.4, 12, OPEN), ...two('sq.south', 236.9, 5.3, 152, OPEN),
-  ...two('sq.quay', 220.7, 10.4, 98, OPEN), ...two('sq.lamp', 226.1, 14.2, 41, OPEN), ...two('sq.saloon', 235.6, 15.4, 165, OPEN), ...two('sq.steps', 227.3, 21.6, 101, OPEN), ...two('sq.far', 241.8, -7.9, 96, OPEN), ...two('sq.palms', 219.4, 19.3, 73, OPEN), ...two('sq.bank', 240.7, 11.3, 58, OPEN),
+  ...two('sq.rose', 221.3, -5.2, 62, OPEN, { not: ['fair'] }), ...two('sq.oak', 225, -7.4, 128, OPEN, { not: ['fair'] }), ...two('sq.clock', 223.1, 3.3, 22, OPEN), ...two('sq.open', 228.3, -4.6, 31, OPEN, { not: ['fair'] }), ...two('sq.low', 219.5, 3.9, 118, OPEN), ...two('sq.road', 234, -1.7, 82, OPEN), ...two('sq.north', 235.2, -10.4, 12, OPEN), ...two('sq.south', 236.9, 5.3, 152, OPEN),
+  ...two('sq.quay', 220.7, 10.4, 98, OPEN), ...two('sq.lamp', 226.1, 14.2, 41, OPEN), ...two('sq.saloon', 235.6, 15.4, 165, OPEN), ...two('sq.steps', 227.3, 21.6, 101, OPEN), ...two('sq.far', 241.8, -6.2, 96, OPEN), ...two('sq.palms', 219.4, 19.3, 73, OPEN), ...two('sq.bank', 240.7, 11.3, 58, OPEN),
   p('quay.a', 215.2, 4.7, -88, QUAY, { to: WATER, not: ['fair'] }), p('quay.b', 215.1, 11.2, -94, QUAY, { to: WATER }), p('quay.c', 215.3, -21.4, -86, QUAY, { to: WATER }), p('quay.d', 215.2, 17.9, -90, QUAY, { to: WATER }), p('sq.time', 230.3, -1.2, -32, WAITING, { to: CLOCK }), p('sq.watch', 226, 11, -141, OPEN, { to: CLOCK }),
   p('sq.wall', 229.2, -10.6, -76, OPEN, { as: 'sit', pose: 'sit', h: .45, mark: 'square.c3', not: ['fair'] }), p('sq.kerb', 217.8, 16.9, -90, OPEN, { as: 'sit', pose: 'sit', h: .45, mark: 'square.c1' }), p('sq.seat', 238.2, 14.9, 180, OPEN, { as: 'sit', pose: 'sit', h: .45, mark: 'square.saloon' }),
   // On their haunches over the compass, with marbles, because it has edges.
@@ -128,14 +128,14 @@ export class Walks {
   get ready(): boolean { return this.n > 0 && this.row >= this.n; }
   /** Somewhere else, or the same place with the furniture moved. */
   lay(area: string, again = false) { if (area === this.key && !again) return; this.key = area; this.at = [...(GATES[area] ?? []), ...(CORNERS[area] ?? [])].map(([x, y, z]): V3 => [x, this.g.floor(x, z, y + .3, .7)?.y ?? y, z]); const n = this.n = this.at.length; this.row = 0; this.col = 1; this.link = new Float32Array(n * n).fill(Infinity); this.dist = new Float32Array(n); this.back = new Int16Array(n); this.shut = new Uint8Array(n); }
-  /** A few more pairs of corners: can one be seen from the other? */
-  work(most = 9) {
-    const n = this.n; for (let k = 0; k < most && this.row < n;) { if (this.col >= n) { this.row++; this.col = this.row + 1; continue; } const i = this.row, j = this.col++, a = this.at[i], b = this.at[j], l = Math.hypot(a[0] - b[0], a[2] - b[2]); if (l > 36) continue; k++; if (this.g.clearWay(a, b)) this.link[i * n + j] = this.link[j * n + i] = l; }
+  /** A few more pairs of corners: can one be seen from the other? Not for longer than this many milliseconds. */
+  work(most = 1.5) {
+    const n = this.n, t0 = performance.now(); while (this.row < n && performance.now() - t0 < most) { if (this.col >= n) { this.row++; this.col = this.row + 1; continue; } const i = this.row, j = this.col++, a = this.at[i], b = this.at[j], l = span(a[0] - b[0], a[2] - b[2]); if (l > 36) continue; if (this.g.clearWay(a, b)) this.link[i * n + j] = this.link[j * n + i] = l; }
   }
   /** Work out how far everywhere is from here. From a chair, that starts with getting up. */
   from(p: V3, face?: number): boolean {
     const g = this.g, n = this.n, { dist, back, shut } = this; if (!this.ready) return false; this.end = p; this.step = null; let a = p; if (g.open(p[0], p[2], p[1] + .3) === null) { let hit: V3 | null = null; for (let k = 0; k < 24 && !hit; k++) { const t = (face ?? 0) + (k % 2 ? 1 : -1) * Math.ceil((k % 12) / 2) * Math.PI / 6, r = k < 12 ? .54 : .8, x = p[0] + Math.sin(t) * r, z = p[2] + Math.cos(t) * r, y = g.open(x, z, p[1] + .3); if (y !== null && Math.abs(y - p[1]) < .5) hit = [x, y, z]; } if (!hit) return false; this.step = a = hit; }
-    let any = false; for (let i = 0; i < n; i++) { const b = this.at[i], l = Math.hypot(a[0] - b[0], a[2] - b[2]); dist[i] = l < .05 || l < 26 && g.clearWay(a, b) ? l : Infinity; if (dist[i] < Infinity) any = true; back[i] = -1; shut[i] = 0; } if (!any) return false;
+    let any = false; for (let i = 0; i < n; i++) { const b = this.at[i], l = span(a[0] - b[0], a[2] - b[2]); dist[i] = l < .05 || l < 26 && g.clearWay(a, b) ? l : Infinity; if (dist[i] < Infinity) any = true; back[i] = -1; shut[i] = 0; } if (!any) return false;
     for (;;) { let k = -1, d = Infinity; for (let i = 0; i < n; i++) if (!shut[i] && dist[i] < d) { d = dist[i]; k = i; } if (k < 0) break; shut[k] = 1; for (let i = 0; i < n; i++) { const l = d + this.link[k * n + i]; if (l < dist[i]) { dist[i] = l; back[i] = k; } } } return true;
   }
   /** How far it is from there to corner k, and the way. Gates come first in the list. */
@@ -144,11 +144,11 @@ export class Walks {
   /** From where `from` was asked about to anywhere at all. */
   to(q: V3, face?: number): V3[] | null {
     const g = this.g; let b = q, last: V3 | null = null; if (g.open(q[0], q[2], q[1] + .3) === null) { for (let k = 0; k < 12 && !last; k++) { const t = (face ?? 0) + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 6, x = q[0] + Math.sin(t) * .54, z = q[2] + Math.cos(t) * .54, y = g.open(x, z, q[1] + .3); if (y !== null && Math.abs(y - q[1]) < .5) { b = [x, y, z]; last = q; } } if (!last) return null; }
-    const a = this.step ?? this.end, done = (l: V3[]) => { if (last) l.push(last); return l; }; if (g.clearWay(a, b)) return done(this.step ? [this.end, a, b] : [a, b]); let best = -1, d = Infinity; for (let i = 0; i < this.n; i++) { if (this.dist[i] === Infinity) continue; const c = this.at[i], l = this.dist[i] + Math.hypot(c[0] - b[0], c[2] - b[2]); if (l < d && g.clearWay(c, b)) { d = l; best = i; } } if (best < 0) return null;
+    const a = this.step ?? this.end, done = (l: V3[]) => { if (last) l.push(last); return l; }; if (g.clearWay(a, b)) return done(this.step ? [this.end, a, b] : [a, b]); let best = -1, d = Infinity; for (let i = 0; i < this.n; i++) { if (this.dist[i] === Infinity) continue; const c = this.at[i], l = this.dist[i] + span(c[0] - b[0], c[2] - b[2]); if (l < d && g.clearWay(c, b)) { d = l; best = i; } } if (best < 0) return null;
     const l = this.way(best); l.push(b); return done(this.pull(l));
   }
   /** Nobody walks to the middle of a square to get to the other side of it. */
-  private pull(l: V3[]): V3[] { for (let i = 0; i + 2 < l.length;) { if (Math.hypot(l[i][0] - l[i + 2][0], l[i][2] - l[i + 2][2]) < 40 && this.g.clearWay(l[i], l[i + 2])) l.splice(i + 1, 1); else i++; } return l; }
+  private pull(l: V3[]): V3[] { for (let i = 0; i + 2 < l.length;) { if (span(l[i][0] - l[i + 2][0], l[i][2] - l[i + 2][2]) < 40 && this.g.clearWay(l[i], l[i + 2])) l.splice(i + 1, 1); else i++; } return l; }
 }
 
 // ---------------------------------------------------------------- who goes where
@@ -186,7 +186,7 @@ const ON: ReadonlySet<Doing> = new Set<Doing>(['fold', 'hips', 'listen', 'eat', 
 
 export const CAP: Record<Tier, { all: number; near: number }> = { high: { all: 24, near: 4 }, medium: { all: 12, near: 2 }, low: { all: 5, near: 1 } };
 /** Closer than CLOSE, a face has to be a face. Further than FAR, nobody sees one come or go. ROOM is what a player is owed, and SHY what a scripted person is. */
-export const CLOSE = 8.5, FAR = 12, ROOM = 2.5, SHY = .8;
+export const CLOSE = 7, FAR = 12, ROOM = 2.5, SHY = .8;
 const DARK = .85;
 
 type Life = 'wanted' | 'made' | 'here' | 'coming' | 'crossing' | 'going' | 'fading';
@@ -202,7 +202,7 @@ export interface Extra {
   pid: number; soul: Soul; post: Post | null; near: boolean; life: Life; fig: Figure | null; body: Body; mate: Extra | null; kid: boolean; tall: number;
   /** Where their feet are, in the world. */ at: Vector3; /** The floor there, for whoever carries it. */ base: number; ghost: number; ghostTo: number;
   /** When to think of something else. */ next: number; /** How long they have been in the way. */ odd: number; late: number; n: number; seed: number; waited: number; turn: number;
-  way: V3[] | null; /** Stopped for somebody who is talking. */ held: boolean; /** On their feet, or about to be again. */ roam: boolean; /** Finished here. Goes as soon as nobody is looking. */ over: boolean; asked: boolean;
+  way: V3[] | null; /** Stopped for somebody who is talking. */ held: boolean; /** Making room, and not stopping for anybody. */ must: boolean; /** On their feet, or about to be again. */ roam: boolean; /** Finished here. Goes as soon as nobody is looking. */ over: boolean; asked: boolean;
 }
 export interface CrowdCrew {
   stage: Stage; set: TownSet; eye: Eye; actors: Actors; performer: Performer; make: MakeFigure; sculpt: Sculptor | null;
@@ -216,12 +216,12 @@ export class Crowd {
   /** For whoever wants to know what this costs: how many are close enough for a face, about how many triangles, milliseconds a frame, and the worst frame so far. */
   near = 0; triangles = 0; ms = 0; worst = 0;
   /** Shaped, and waiting in the wings. */
-  private bodies = new Map<number, { fig: Figure; near: boolean }>(); private ahead: { soul: Soul; near: boolean }[] = []; private shaping = false;
+  private bodies = new Map<number, { fig: Figure; near: boolean }>(); private ahead: { soul: Soul; near: boolean }[] = []; /** On the table now. */ private shaping = new Set<number>();
   private asks: Asked[] = []; private now: Town | null = null; private era = 0;
   private seen: Frame | null = null; private place = ''; private scene = ''; private you = 0; private was = 0; private tier: Tier | null = null;
   private clock = 0; private round = 0; private glance = 0; private due = Infinity; private pass = 9;
-  private sight = new Frustum(); private eyes = new Matrix4(); private ball = new Sphere(new Vector3(), 1.05); private v = new Vector3(); private w = new Vector3(); private from = new Vector3(); private fore = new Vector3(0, 0, 1);
-  private mine: Vector3[] = [new Vector3()]; private theirs: Vector3[] = []; private sights: Sight[] = []; private lanes: Lane[] = []; private named = new Set<number>(); private walks: Walks; private fresh = true; private tried = false; private came = 0; private wet = false; private weather = '';
+  private sight = new Frustum(); private eyes = new Matrix4(); private ball = new Sphere(new Vector3(), 1.05); private v = new Vector3(); private w = new Vector3(); private from = new Vector3(); private fore = new Vector3(0, 0, 1); private stay = new Vector3(0, -999, 0);
+  private mine: Vector3[] = [new Vector3()]; private theirs: Vector3[] = []; private sights: Sight[] = []; private lanes: Lane[] = []; private named = new Set<number>(); private walks: Walks; private fresh = true; private tried = false; private came = 0; private short = false; private wet = false; private weather = '';
   constructor(c: CrowdCrew) { this.c = c; this.walks = new Walks(c.set.ground); }
 
   // ---- being told things
@@ -233,7 +233,7 @@ export class Crowd {
   private get placed(): boolean { const n = this.now; if (this.place !== this.c.performer.place || !this.place) return false; if (this.bare) return true; if (!n?.plan || n.place !== this.place || this.due !== Infinity) return false; for (const e of this.here) if (!e.over && e.life === 'wanted') return false; return true; }
   /** Everybody goes home. The curtain is down, or somebody has gone to another history. */
   clear() {
-    this.era++; for (let i = this.here.length - 1; i >= 0; i--) this.drop(this.here[i], true); for (const b of this.bodies.values()) b.fig.dispose(); this.bodies.clear(); this.ahead.length = this.asks.length = 0; this.now = null; this.due = Infinity; this.place = ''; this.seen = null; this.worst = 0; this.c.set.company = null;
+    this.era++; for (let i = this.here.length - 1; i >= 0; i--) this.drop(this.here[i], true); for (const b of this.bodies.values()) b.fig.dispose(); this.bodies.clear(); this.shaping = new Set(); this.ahead.length = this.asks.length = 0; this.now = null; this.due = Infinity; this.place = ''; this.seen = null; this.worst = 0; this.c.set.company = null;
   }
   get count(): number { let n = 0; for (let i = 0; i < this.here.length; i++) if (this.shown(this.here[i])) n++; return n; }
   /** Faces close enough that a label should keep off them. */
@@ -248,7 +248,7 @@ export class Crowd {
     if (perf.weather !== this.weather) { this.weather = perf.weather; this.due = Math.min(this.due, this.clock); }
     if (f && this.clock >= this.due) { this.due = Infinity; this.assign(f.view); }
     if (this.wait && (this.placed || this.clock > this.wait.till)) { const { done } = this.wait; this.wait = null; this.glance = 0; done(); }
-    this.fetch(); if (this.clock >= this.glance) { this.glance = this.dark ? 0 : this.clock + .25; this.look(); } if (!this.shaping) this.shape(); if (this.now?.plan) this.walks.work();
+    this.fetch(); if (this.clock >= this.glance) { this.glance = this.dark ? 0 : this.clock + .25; this.look(); } if (this.idle || !this.shaping.size) this.shape(); if (this.now?.plan) this.walks.work(this.dark ? 8 : 1.5);
     let near = 0, tri = 0; const eye = c.eye.at;
     for (let i = this.here.length - 1; i >= 0; i--) {
       const e = this.here[i], fig = e.fig; if (!fig || !this.shown(e)) continue; const d = e.at.distanceTo(eye); if (e.near) near++; tri += e.near ? 8200 : 1160;
@@ -262,6 +262,8 @@ export class Crowd {
   private shown(e: Extra): boolean { return e.fig !== null && e.life !== 'wanted' && e.life !== 'made'; }
   /** The curtain is down, or as good as. */
   private get dark(): boolean { return light.uFade.value > DARK || light.uTintWash.value.w > .97; }
+  /** A story is being picked up again, and there is nothing to look at until it has been. */
+  private get idle(): boolean { return this.wait !== null || this.dark && !this.c.performer.playing; }
 
   // ---- finding out who is about
   /** Something new has happened. If it ends somewhere else, find out who is there while everybody is still talking. */
@@ -294,14 +296,14 @@ export class Crowd {
   }
 
   // ---- keeping out of the way
-  /** Learn what the script is using, and what it is about to use. */
+  /** Learn what the script is using, and what it is about to use. Whatever is at the bottom of the river is not our business, and may not be there yet. And a crowd cannot be in the way of itself. */
   private heed(v: View) {
-    const set = this.c.set, cast = v.stage.cast, spots = new Map<number, string>(), you = v.who, here = (m: string | undefined | null): Vector3 | null => m && !m.startsWith('p:') && set.has(m) ? set.where(m).at : null; this.named.clear(); this.named.add(you);
+    const set = this.c.set, cast = v.stage.cast, spots = new Map<number, string>(), you = v.who, here = (m: string | undefined | null): Vector3 | null => m && !/^(p:|under\.)/.test(m) && set.has(m) ? set.where(m).at : null; this.named.clear(); this.named.add(you);
     for (const k of Object.keys(this.seen?.people ?? {})) this.named.add(Number(k)); this.mine.length = 1; this.theirs.length = this.sights.length = this.lanes.length = 0;
-    const see = (name: string, till: Vector3 | null = null) => { const old = this.sights.find(s => s.name === name); if (old) { old.till ??= till; return; } const q = /^p:(\d+)$/.exec(name); this.sights.push({ at: new Vector3(0, -999, 0), who: q ? Number(q[1]) : 0, name, till }); };
-    const to = (who: number, m: string | undefined | null, go: boolean) => { const at = here(m); if (!at) return; const from = here(spots.get(who)); spots.set(who, m!); (who === you ? this.mine : this.theirs).push(at); if (from && (go || who === you) && Math.hypot(from.x - at.x, from.z - at.z) < 40 && Math.abs(from.y - at.y) < 2) this.lanes.push({ ax: from.x, az: from.z, bx: at.x, bz: at.z, y: at.y, room: who === you ? 1 : .7 }); };
+    const see = (name: string, till: Vector3 | null = null) => { if (name.startsWith('under.') || name.endsWith('.crowd')) return; const old = this.sights.find(s => s.name === name); if (old) { old.till ??= till; return; } const q = /^p:(\d+)$/.exec(name); this.sights.push({ at: new Vector3(0, -999, 0), who: q ? Number(q[1]) : 0, name, till }); };
+    const to = (who: number, m: string | undefined | null, go: boolean) => { const at = here(m); if (!at) return; const from = here(spots.get(who)); spots.set(who, m!); (who === you ? this.mine : this.theirs).push(at); if (from && (go || who === you) && span(from.x - at.x, from.z - at.z) < 40 && Math.abs(from.y - at.y) < 2) this.lanes.push({ ax: from.x, az: from.z, bx: at.x, bz: at.z, y: at.y, room: who === you ? 1 : .7 }); };
     for (const k of Object.keys(cast)) { this.named.add(Number(k)); } for (const b of v.beats) if (b.b === 'cut') { spots.clear(); to(you, b.mark, false); if (b.look) see(b.look); } else if (b.b === 'me') { to(you, b.mark, true); if (b.look) see(b.look); } else if (b.b === 'be') to(b.who, b.mark, false); else if (b.b === 'go') to(b.who, b.to, true); else if (b.b === 'see' && b.at) see(b.at);
-    to(you, v.stage.you.mark, false); for (const k of Object.keys(cast)) { const at = here(cast[k].mark); if (at) this.theirs.push(at); see('p:' + k, at ? at.clone().setY(at.y + 1.45) : null); }
+    to(you, v.stage.you.mark, false); const last = here(v.stage.you.mark); if (last) this.stay.set(last.x, last.y + 1.55, last.z); else this.stay.y = -999; for (const k of Object.keys(cast)) { const at = here(cast[k].mark); if (at) this.theirs.push(at); see('p:' + k, at ? at.clone().setY(at.y + 1.45) : null); }
     for (const a of v.acts) { const on = a.on; if (!on || a.meta || on === 'me' || on.startsWith('me.') || on.endsWith('.crowd')) continue; see(on); const at = here(on); if (!at) continue; if (a.walk) { this.mine.push(at); const s = here(v.stage.you.mark); if (s) this.lanes.push({ ax: s.x, az: s.z, bx: at.x, bz: at.z, y: at.y, room: .9 }); } else this.theirs.push(at); } this.aim();
   }
   /** Where all of that is right now. People move about. */
@@ -309,17 +311,17 @@ export class Crowd {
     const c = this.c; this.from.copy(c.eye.at); this.fore.copy(c.eye.ahead); this.mine[0].copy(c.eye.at);
     for (let i = 0; i < this.sights.length; i++) { const s = this.sights[i]; if (s.who) { const a = c.actors.cast.get(s.who); if (s.till && (!a || this.dark)) s.at.copy(s.till); else if (a) a.fig.point('eyes', s.at); else s.at.y = -999; } else if (c.set.has(s.name)) c.performer.point(s.name, s.at); else s.at.y = -999; }
   }
-  /** Would somebody this tall, here, be in the way of anything? Sitting next to somebody is not standing in front of them. */
+  /** Would somebody this tall, here, be in the way of anything? Sitting next to somebody is not standing in front of them. Whoever is here already gets some slack: nobody stands up in the middle of a speech over a hair on their head. */
   private wrong(x: number, y: number, z: number, tall: number, sat: boolean, slack = 0): boolean {
-    for (let i = 0; i < this.mine.length; i++) { const m = this.mine[i]; if (Math.hypot(m.x - x, m.z - z) < (sat ? 1 : ROOM + slack) && Math.abs(m.y - y) < 3) return true; }
-    for (let i = 0; i < this.theirs.length; i++) { const m = this.theirs[i]; if (Math.hypot(m.x - x, m.z - z) < (sat ? .5 : SHY) && Math.abs(m.y - y) < 2.2) return true; }
+    for (let i = 0; i < this.mine.length; i++) { const m = this.mine[i]; if (span(m.x - x, m.z - z) < (sat ? 1 : ROOM + slack) && Math.abs(m.y - y) < 3) return true; }
+    for (let i = 0; i < this.theirs.length; i++) { const m = this.theirs[i]; if (span(m.x - x, m.z - z) < (sat ? .5 : SHY) && Math.abs(m.y - y) < 2.2) return true; }
     for (let i = 0; i < this.lanes.length; i++) { const l = this.lanes[i]; if (Math.abs(l.y - y) < 1.5 && near(l.ax, l.az, l.bx, l.bz, x, z) < (sat ? .4 : l.room)) return true; }
-    for (let i = 0; i < this.sights.length; i++) if (this.hides(this.sights[i].at, x, y, z, tall)) return true; return false;
+    for (let i = 0; i < this.sights.length; i++) if (this.hides(this.sights[i].at, x, y, z, tall + (sat ? slack / 2 : 0))) return true; return false;
   }
   /** Is this body between the eyes and that? */
   private hides(at: Vector3, x: number, y: number, z: number, tall: number): boolean {
     if (at.y < -900) return false; const e = this.from, dx = at.x - e.x, dz = at.z - e.z, l2 = dx * dx + dz * dz; if (l2 < .25) return false; const u = ((x - e.x) * dx + (z - e.z) * dz) / l2; if (u < .01 || u > 1 - .3 / Math.sqrt(l2)) return false;
-    if (Math.hypot(e.x + dx * u - x, e.z + dz * u - z) > .5) return false; const h = e.y + (at.y - e.y) * u; return h < y + tall + .05 && h > y - .2;
+    if (span(e.x + dx * u - x, e.z + dz * u - z) > .5) return false; const h = e.y + (at.y - e.y) * u; return h < y + tall + .05 && h > y - .2;
   }
   private inView(x: number, y: number, z: number): boolean { this.ball.center.set(x, y + .9, z); return this.sight.intersectsSphere(this.ball); }
   /** Can anybody see this person come or go? */
@@ -329,10 +331,12 @@ export class Crowd {
   /** Give everybody who is really here somewhere to be. Those who are here already stay where they are. */
   private assign(v: View) {
     const n = this.now, perf = this.c.performer, set = this.c.set, home = PLACES[perf.place]?.area; if (!n?.plan || n.place !== perf.place) return; if (set.now.place !== perf.place || home && !set.ready(home)) { this.due = this.clock + .1; return; }
-    this.heed(v); if (this.dark) { const x = v.beats.filter((b): b is Extract<Beat, { b: 'cut' }> => b.b === 'cut' && b.place === perf.place && b.t <= perf.t + 1).pop(); this.stand(v, x?.mark ?? v.stage.you.mark, x ? x.look : v.stage.you.look); }
+    this.heed(v); if (this.dark) { const x = !perf.playing ? undefined : v.beats.filter((b): b is Extract<Beat, { b: 'cut' }> => b.b === 'cut' && b.place === perf.place && b.t <= perf.t + 1).pop(); this.stand(v, x?.mark ?? v.stage.you.mark, x ? x.look : v.stage.you.look); }
     const about = new Map<number, SpotId>(), taken = new Set<string>(), out = new Set<number>(this.named), rain = this.wet = this.rains(v, perf.place, perf.t); for (const s of n.souls) about.set(s.pid, s.spot); let count = 0;
     for (const e of this.here) { out.add(e.pid); if (e.post && (!e.over || !this.unseen(e))) taken.add(e.post.id); if (e.over) continue; if (this.named.has(e.pid) || e.life !== 'crossing' && about.get(e.pid) === undefined || e.post?.of === ABOARD && about.get(e.pid) !== 'ferry' && !n.plan.gather || e.post && this.dark && !this.fits(e.post, rain, true) || e.post && rain && !e.post.dry) { e.over = true; if (this.unseen(e) && e.post) taken.delete(e.post.id); continue; } count++; }
-    for (const q of this.choose(n, taken, out, Math.min(n.plan.most, CAP[this.c.stage.tier].all) - count, true)) this.hire(q); this.pair(); this.tell(n); this.walks.lay(n.plan.area, this.fresh); this.fresh = false;
+    // Whoever is still on their way out is still there to be counted, unless nobody would see them go.
+    this.short = false; for (let i = this.here.length - 1; i >= 0; i--) { const e = this.here[i]; if (e.over && this.unseen(e)) this.drop(e); } const all = CAP[this.c.stage.tier].all, room = Math.min(n.plan.most, all) - count, left = all - this.here.length; this.short = left < room;
+    for (const q of this.choose(n, taken, out, Math.min(room, left), true)) this.hire(q); this.pair(); this.tell(n); this.walks.lay(n.plan.area, this.fresh); this.fresh = false;
   }
   /** Is it going to be raining by then? A script says so just after it says where. */
   private rains(v: View, place: string, t: number): boolean { let w: string = this.c.performer.weather, got = '', on = false; for (const b of v.beats) if (b.b === 'cut') { if (on) break; on = b.place === place && Math.abs(b.t - t) < 13; } else if (b.b === 'sky') got = b.weather; if (on && got) w = got; return w === 'rain' || w === 'storm'; }
@@ -343,9 +347,9 @@ export class Crowd {
   }
   /** Who goes where, best places first. `real` once the scenery is standing. */
   private choose(n: Town, taken: Set<string>, out: ReadonlySet<number>, room: number, real: boolean): Pick[] {
-    const plan = n.plan!, rain = this.wet, got: Pick[] = [], left = n.souls.filter(s => !out.has(s.pid)), rank = new Map<Post, number>(), side = plan.hush ? this.c.set.side : '', free = (plan.area === 'town' && (n.place === 'bus' || n.place === 'landing') ? plan.posts.concat(RAIL) : plan.posts).filter(q => !taken.has(q.id) && (side ? q.side && (side === 'both' || q.side === side || Number(q.id.slice(6)) < 4) : !q.side) && this.fits(q, rain, real, n.place)); if (room <= 0) return got;
-    let waits = 0; for (const s of left) if (s.doing === 'waiting') waits++; for (const q of free) rank.set(q, this.worth(q, n.t) - (q.of === WAITING ? Math.min(1.2, waits * .3) : 0)); const wide = plan.area === 'town' || plan.area === 'yard' || plan.area === 'rise' || plan.area === 'works', crowd = (o: Post) => { if (!wide || o.of === ABOARD) return; for (const q of free) if (q.id !== o.mate) { const d = Math.hypot(q.x - o.x, q.z - o.z); if (d < 10) rank.set(q, rank.get(q)! + (10 - d) * .035); } }; for (const e of this.here) if (real && e.post && !e.over) crowd(e.post); const cap = Math.min(CAP[this.c.stage.tier].near, Math.max(0, 24 - this.c.actors.cast.size)); let close = 0, small = 0; for (const e of this.here) if (!e.over) { if (e.near) close++; if (e.kid) small++; }
-    const add = (q: Post, i: number) => { const soul = left[i], at = this.spot(q), d = Math.hypot(at.x - this.from.x, at.z - this.from.z), n = d < CLOSE && close < cap; if (n) close++; if (soul.kid) small++; left.splice(i, 1); taken.add(q.id); got.push({ soul, post: q, near: n }); crowd(q); return soul; };
+    const plan = n.plan!, rain = this.wet, got: Pick[] = [], left = n.souls.filter(s => !out.has(s.pid)), rank = new Map<Post, number>(), side = plan.hush ? this.c.set.side : '', free = (plan.area === 'town' && (n.place === 'bus' || n.place === 'landing') ? plan.posts.concat(RAIL) : plan.posts).filter(q => !taken.has(q.id) && (side ? q.side && (side === 'both' || q.side === side || Number(q.id.slice(6)) < 4) : !q.side) && this.fits(q, rain, real, n.place)); if (room <= 0) return got; this.lens();
+    let waits = 0; for (const s of left) if (s.doing === 'waiting') waits++; for (const q of free) rank.set(q, this.worth(q, n.t) - (q.of === WAITING ? Math.min(1.2, waits * .3) : 0)); const wide = plan.area === 'town' || plan.area === 'yard' || plan.area === 'rise' || plan.area === 'works', crowd = (o: Post) => { if (!wide || o.of === ABOARD) return; for (const q of free) if (q.id !== o.mate) { const d = span(q.x - o.x, q.z - o.z); if (d < 10) rank.set(q, rank.get(q)! + (10 - d) * .035); } }; for (const e of this.here) if (real && e.post && !e.over) crowd(e.post); const cap = Math.min(CAP[this.c.stage.tier].near, Math.max(0, 24 - this.c.actors.cast.size)); let close = 0, small = 0; for (const e of this.here) if (!e.over) { if (e.near) close++; if (e.kid) small++; }
+    const add = (q: Post, i: number) => { const soul = left[i], at = this.spot(q), d = span(at.x - this.from.x, at.z - this.from.z), n = d < CLOSE && close < cap; if (n) close++; if (soul.kid) small++; left.splice(i, 1); taken.add(q.id); got.push({ soul, post: q, near: n }); crowd(q); return soul; };
     while (free.length && left.length && got.length < room) {
       // Best first, and then the best of what is not too near to that.
       let k = 0; for (let i = 1; i < free.length; i++) if (rank.get(free[i])! < rank.get(free[k])!) k = i; const q = free[k]; free.splice(k, 1); if (taken.has(q.id)) continue; const a = this.best(plan, q, left, null, small); if (a < 0) continue; const other = q.mate ? free.find(o => o.id === q.mate && !taken.has(o.id)) : undefined;
@@ -360,12 +364,13 @@ export class Crowd {
     // On the last evening there is nobody in the shelter and nobody at the boats, and somebody says so. After dark there is nobody on the pier anyway.
     const scene = this.seen?.view.scene; if (scene === 'pim3' && /^(sh|pier)\./.test(q.id) || light.uLamps.value > .97 && real && q.id.startsWith('pier.')) return false; return !this.wrong(at.x, at.y, at.z, high(q, 1.72), sat, .15);
   }
+  /** How much of the world the picture takes in, which on a phone is not a lot. With only a handful of people to spend, spend them there. */
+  private half = .76; private few = false;
+  private lens() { const { camera: c, tier } = this.c.stage; this.half = Math.cos(Math.atan(Math.tan(c.fov * RAD / 2) * c.aspect) * .92); this.few = CAP[tier].all < 24; }
   /** In front of you and not too far off is best, but there should be somebody there if you turn round. Lower is better. */
-  private worth(q: Post, t: number): number { const at = this.spot(q), dx = at.x - this.from.x, dz = at.z - this.from.z, d = Math.hypot(dx, dz) || 1, on = (dx * this.fore.x + dz * this.fore.z) / d / (Math.hypot(this.fore.x, this.fore.z) || 1); const near = d < 8 && q.pose === 'stand' && !q.only && q.as !== 'work' && q.as !== 'dance'; return d / 42 + this.roll(Math.round(q.x * 70 + q.z * 131), Math.floor(t / 90)) * .5 - (on > .76 ? near ? -.35 : .5 : on > .45 ? .28 : 0) - (q.only || q.as === 'dance' || q.as === 'work' ? .8 : q.id.startsWith('hall.c') ? .5 : 0) + (q.of !== HALL && this.behind(at, d) ? 2 : 0); }
+  private worth(q: Post, t: number): number { const at = this.spot(q), dx = at.x - this.from.x, dz = at.z - this.from.z, d = span(dx, dz) || 1, on = (dx * this.fore.x + dz * this.fore.z) / d / (span(this.fore.x, this.fore.z) || 1); const near = d < 8 && q.pose === 'stand' && !q.only && q.as !== 'work' && q.as !== 'dance'; return d / 42 + this.roll(Math.round(q.x * 70 + q.z * 131), Math.floor(t / 90)) * .5 - (near && on > .76 ? -.35 : on > this.half ? this.few ? 1.1 : .55 : on > .76 ? .5 : on > .45 ? .28 : 0) - (q.only || q.as === 'dance' || q.as === 'work' ? .8 : q.id.startsWith('hall.c') ? .5 : 0) + (q.of !== HALL && this.behind(at) ? 2 : 0); }
   /** Out of doors, a face you are talking to is better with nobody's head growing out of its ears. */
-  private behind(at: Vector3, d: number): boolean {
-    const e = this.from; for (let i = 0; i < this.sights.length; i++) { const s = this.sights[i]; if (!s.who || s.at.y < -900) continue; const x = s.at.x - e.x, z = s.at.z - e.z, f = Math.hypot(x, z); if (f < .5 || f > 4.5 || d < f) continue; if (Math.acos(Math.min(1, (x * (at.x - e.x) + z * (at.z - e.z)) / f / d)) < .35 / d + .13 / f + .02) return true; } return false;
-  }
+  private behind(at: Vector3): boolean { for (let i = 0; i < this.sights.length; i++) { const s = this.sights[i]; if (s.who && (lies(this.from, s.at, at) || s.till && lies(this.stay, s.till, at))) return true; } return false; }
   private best(plan: Plan, q: Post, from: readonly Soul[], like: Soul | null, small: number): number {
     let at = -1, top = -20; for (let i = 0; i < from.length; i++) {
       const s = from[i]; if (q.kids ? !s.kid : s.kid && (q.grown || q.as === 'work')) continue; if (q.as === 'work' && s.doing !== 'working' && !plan.gather) continue; if (s.doing === 'working' && q.as !== 'work' && plan.area === 'town') continue; if (!plan.gather && (s.spot === 'ferry') !== (q.of === ABOARD)) continue;
@@ -373,7 +378,7 @@ export class Crowd {
     } return at;
   }
   private hire(q: Pick): Extra { const e = this.somebody(q.soul, q.post, q.near); e.at.copy(this.spot(q.post)); return e; }
-  private somebody(s: Soul, post: Post | null, near: boolean): Extra { const e: Extra = { pid: s.pid, soul: s, post, near, life: 'wanted', fig: null, body: this.c.set.land, mate: null, kid: s.kid, tall: s.kid ? 1.3 : 1.75, at: new Vector3(), base: 0, ghost: 0, ghostTo: 0, next: 0, odd: 0, late: this.clock, n: s.pid % 6, seed: s.pid * 7919 + 13, waited: 0, turn: 0, way: null, held: false, roam: false, over: false, asked: false }; this.here.push(e); return e; }
+  private somebody(s: Soul, post: Post | null, near: boolean): Extra { const e: Extra = { pid: s.pid, soul: s, post, near, life: 'wanted', fig: null, body: this.c.set.land, mate: null, kid: s.kid, tall: s.kid ? 1.3 : 1.75, at: new Vector3(), base: 0, ghost: 0, ghostTo: 0, next: 0, odd: 0, late: this.clock, n: s.pid % 6, seed: s.pid * 7919 + 13, waited: 0, turn: 0, way: null, held: false, must: false, roam: false, over: false, asked: false }; this.here.push(e); return e; }
   private pair() { for (const e of this.here) if (e.post?.mate && !e.mate && !e.over) { const m = this.here.find(o => o.post?.id === e.post!.mate && !o.over); if (m && !m.mate) { e.mate = m; m.mate = e; } } }
   /** How loud the place is. */
   private tell(n: Town) {
@@ -383,12 +388,13 @@ export class Crowd {
 
   // ---- bodies
   /** Whoever is in the wings already can come straight on. A body made for the back of the crowd will do until there is time for a better one. */
-  private fetch() { for (let i = 0; i < this.here.length; i++) { const e = this.here[i], b = e.life === 'wanted' ? this.bodies.get(e.pid) : undefined; if (!b) continue; if (b.near !== e.near && !this.dark) continue; this.bodies.delete(e.pid); e.near = b.near; this.give(e, b.fig); } }
-  /** One at a time, whoever is wanted soonest, and then whoever will be wanted next. */
+  private fetch() { for (let i = 0; i < this.here.length; i++) { const e = this.here[i], b = e.life === 'wanted' ? this.bodies.get(e.pid) : undefined; if (!b || b.near !== e.near && (!this.dark || b.near && this.close() >= CAP[this.c.stage.tier].near)) continue; this.bodies.delete(e.pid); e.near = b.near; this.give(e, b.fig); } }
+  private close(): number { let n = 0; for (let i = 0; i < this.here.length; i++) if (this.here[i].near) n++; return n; }
+  /** One at a time, whoever is wanted soonest, and then whoever will be wanted next. With the curtain down and a story waiting for it to go up, four. */
   private shape() {
-    let top: Extra | null = null, best = 1e9; for (let i = 0; i < this.here.length; i++) { const e = this.here[i]; if (e.life !== 'wanted') continue; const d = e.at.distanceTo(this.from) + (this.inView(e.at.x, e.at.y, e.at.z) ? 0 : 20); if (d < best) { best = d; top = e; } }
-    const job = top ? { soul: top.soul, near: top.near } : this.ahead.shift(); if (!job || !top && this.bodies.get(job.soul.pid)?.near === job.near) return; const era = this.era, { soul, near } = job, q = this.c.who(soul.pid, soul.k), o = { look: q.look, age: q.age, seed: q.seed, pron: q.pron, detail: near ? 'near' as const : 'far' as const }; this.shaping = true;
-    void (this.c.sculpt ? this.c.sculpt(o) : Promise.resolve(null)).then(made => { if (era !== this.era) return; const fig = this.c.make(o, made ?? undefined), e = this.here.find(e => e.pid === soul.pid && e.life === 'wanted' && e.near === near); if (e) this.give(e, fig); else this.keep(soul.pid, fig, near); }).catch(() => {}).then(() => { this.shaping = false; if (era === this.era) this.shape(); });
+    const on = this.shaping; if (on.size >= (this.idle ? 4 : 1)) return; let top: Extra | null = null, best = 1e9; for (let i = 0; i < this.here.length; i++) { const e = this.here[i]; if (e.life !== 'wanted' || on.has(e.pid)) continue; const d = e.at.distanceTo(this.from) + (this.inView(e.at.x, e.at.y, e.at.z) ? 0 : 20); if (d < best) { best = d; top = e; } }
+    const job = top ? { soul: top.soul, near: top.near } : this.ahead.shift(); if (!job || on.has(job.soul.pid) || !top && this.bodies.get(job.soul.pid)?.near === job.near) return; const era = this.era, { soul, near } = job, q = this.c.who(soul.pid, soul.k), o = { look: q.look, age: q.age, seed: q.seed, pron: q.pron, detail: near ? 'near' as const : 'far' as const }; on.add(soul.pid);
+    void (this.c.sculpt ? this.c.sculpt(o) : Promise.resolve(null)).then(made => { if (era !== this.era) return; const fig = this.c.make(o, made ?? undefined), e = this.here.find(e => e.pid === soul.pid && e.life === 'wanted' && e.near === near); if (e) this.give(e, fig); else this.keep(soul.pid, fig, near); }).catch(() => {}).then(() => { on.delete(soul.pid); if (era === this.era) this.shape(); }); if (this.idle) this.shape();
   }
   private give(e: Extra, fig: Figure) { e.fig = fig; e.tall = fig.height; e.life = 'made'; e.late = this.clock; }
   /** Somebody may want them again. */
@@ -405,6 +411,7 @@ export class Crowd {
   /** Somebody is walking, or on a boat: where have they got to? */
   private follow(e: Extra) { const r = e.fig!.root.position; if (e.body.id === 'land') e.at.copy(r); else e.at.copy(r).applyMatrix4(e.body.group.matrixWorld); }
   private drop(e: Extra, gone = false) {
+    if (this.short && e.over) { this.short = false; this.due = Math.min(this.due, this.clock + 1.5); }
     const i = this.here.indexOf(e); if (i >= 0) { this.here[i] = this.here[this.here.length - 1]; this.here.pop(); } this.part(e); const f = e.fig; e.fig = null; if (!f) return; const hide = this.c.stage.water.hide, k = hide.indexOf(f.root); if (k >= 0) hide.splice(k, 1); f.root.removeFromParent(); f.ghost?.(0); f.act('idle'); f.gaze(null); if (gone) f.dispose(); else this.keep(e.pid, f, e.near);
   }
   private part(e: Extra) { if (e.mate) { e.mate.mate = null; e.mate.next = Math.min(e.mate.next, this.clock + 1); e.mate = null; } }
@@ -429,14 +436,14 @@ export class Crowd {
         }
         case 'coming': case 'crossing': this.shade(e); if (dark && e.life === 'crossing' || e.over && this.unseen(e)) { this.drop(e); break; } if (dark && e.post) { this.put(e, 0); break; } this.stroll(e, perf.playing, d); break;
         case 'going': this.shade(e); if (this.unseen(e)) this.drop(e); else if (!e.fig!.walking) { if (d > FAR) { e.life = 'fading'; e.ghostTo = 1; } else if (this.clock > e.late + 3) this.shift(e); } break;
-        default: break;
+        case 'fading': if (this.unseen(e)) this.drop(e); break; default: break;
       }
     }
     if (!still && !dark && !perf.playing && this.now?.plan && this.clock >= this.pass) this.traffic();
   }
   /** Somebody has come close who was made to be seen from a long way off, or the other way about. Changed while your back is turned. */
   private sharpen(e: Extra, d: number, cap: number) {
-    const want = d < CLOSE - 1 && this.near < cap ? true : d > CLOSE + 8 ? false : e.near; const b = this.bodies.get(e.pid); if (b && b.near !== e.near && want === b.near) { if (!this.unseen(e)) return; this.bodies.delete(e.pid); const old = e.fig!, hide = this.c.stage.water.hide, k = hide.indexOf(old.root); if (k >= 0) hide.splice(k, 1); old.dispose(); e.fig = b.fig; e.near = b.near; e.tall = b.fig.height; e.asked = false; this.put(e, 0); return; }
+    const want = d < CLOSE - 1 && this.close() < cap ? true : d > CLOSE + 8 ? false : e.near; const b = this.bodies.get(e.pid); if (b && b.near !== e.near && want === b.near) { if (!this.unseen(e)) return; this.bodies.delete(e.pid); const old = e.fig!, hide = this.c.stage.water.hide, k = hide.indexOf(old.root); if (k >= 0) hide.splice(k, 1); old.dispose(); e.fig = b.fig; e.near = b.near; e.tall = b.fig.height; e.asked = false; this.put(e, 0); return; }
     if (want !== e.near && !e.asked) { e.asked = true; this.ahead.unshift({ soul: e.soul, near: want }); }
   }
 
@@ -445,46 +452,49 @@ export class Crowd {
   private shift(e: Extra) {
     e.odd = 0; e.late = this.clock; if (this.unseen(e)) { this.drop(e); this.due = Math.min(this.due, this.clock + 2); return; } if (e.body.id !== 'land') return; if (e.at.distanceTo(this.c.eye.at) > FAR && e.life !== 'going') { this.part(e); e.life = 'fading'; e.ghostTo = 1; this.due = Math.min(this.due, this.clock + 3); return; } this.part(e);
     const w = this.walks, plan = this.now?.plan; if (!plan || !w.from([e.at.x, e.at.y, e.at.z], facing(e))) return; let best: V3[] | null = null, to: Post | null = null;
-    if (!e.over) { const near = plan.posts.filter(q => q.pose === 'stand' && q.as !== 'work' && q.as !== 'talk' && q.as !== 'dance' && !q.kids && !q.side && Math.hypot(q.x - e.at.x, q.z - e.at.z) < 22 && !this.here.some(o => o.post === q) && this.fits(q, this.wet, true)).sort((a, b) => Math.hypot(a.x - e.at.x, a.z - e.at.z) - Math.hypot(b.x - e.at.x, b.z - e.at.z)); for (let i = 0; i < Math.min(4, near.length) && !best; i++) { const s = this.spot(near[i]), l = w.to([s.x, s.y, s.z]); if (l && !this.meets(l, 1.6, e)) { best = l; to = near[i]; } } }
-    best ??= this.out(1.6, e, false); if (!best) return; e.post = to; e.life = to ? 'coming' : 'going'; this.walk(e, best, 'walk');
+    if (!e.over) { const near = plan.posts.filter(q => q.pose === 'stand' && q.as !== 'work' && q.as !== 'talk' && q.as !== 'dance' && !q.kids && !q.side && span(q.x - e.at.x, q.z - e.at.z) < 22 && !this.here.some(o => o.post === q) && this.fits(q, this.wet, true)).sort((a, b) => span(a.x - e.at.x, a.z - e.at.z) - span(b.x - e.at.x, b.z - e.at.z)); for (let i = 0; i < Math.min(4, near.length) && !best; i++) { const s = this.spot(near[i]), l = w.to([s.x, s.y, s.z]); if (l && !this.meets(l, 1.6, e)) { best = l; to = near[i]; } } }
+    best ??= this.out(1.6, e, false); if (!best) return; e.post = to; e.life = to ? 'coming' : 'going'; this.walk(e, best, 'walk'); e.must = true;
   }
   /** The nearest way out from wherever `walks` was asked about, that goes past nobody. */
-  private out(room: number, e: Extra | null, hidden: boolean): V3[] | null { const w = this.walks, gates = GATES[this.now!.plan!.area] ?? [], left = gates.map((_, i) => i).filter(i => w.far(i) < Infinity && w.far(i) > .5 && (!hidden || this.hidden(gates[i]))).sort((a, b) => w.far(a) - w.far(b)); for (const k of left) { const l = w.way(k); if (!this.meets(l, room, e)) return l; } return null; }
+  private out(room: number, e: Extra | null, hidden: boolean): V3[] | null { const w = this.walks, gates = GATES[this.now!.plan!.area] ?? [], left = gates.map((_, i) => i).filter(i => w.far(i) < Infinity && w.far(i) > .5 && (!hidden || this.hidden(gates[i]))).sort((a, b) => w.far(a) - w.far(b)); for (const k of left) { const l = w.way(k); if (!this.meets(l, room, e, hidden)) return l; } return null; }
   /** From round a corner to their place. */
   private walkIn(e: Extra) {
     if (this.tried || e.at.y > 4) return; this.tried = true; e.late = this.clock; if (this.walks.from([e.at.x, e.at.y, e.at.z], e.post!.face * RAD)) { const l = this.out(2, e, true); if (l) { this.begin(e, l.reverse(), 'coming'); this.came = this.clock + 2 + this.roll(e.pid, 6) * 2.5; } }
   }
   /** Going by, from one corner to another. */
-  private start(e: Extra) { const w = e.way; if (!w || this.clock - e.late > 4 || this.dark) { this.drop(e); return; } if (this.c.performer.playing || !this.hidden(w[0]) || this.meets(w, ROOM, e)) return; this.begin(e, w, 'crossing'); }
+  private start(e: Extra) { const w = e.way; if (!w || this.clock - e.late > 4 || this.dark) { this.drop(e); return; } if (this.c.performer.playing || !this.hidden(w[0]) || this.meets(w, ROOM, e, true)) return; this.begin(e, w, 'crossing'); }
   private begin(e: Extra, way: V3[], life: Life) {
     const fig = e.fig!, a = way[0], b = way[1], land = this.c.set.land; e.roam = true; this.house(e, land); fig.place(this.w.set(a[0], a[1], a[2]), Math.atan2(b[0] - a[0], b[2] - a[2]), 'stand'); e.at.set(a[0], a[1], a[2]); this.dress(e, this.inView(a[0], a[1], a[2]) ? .999 : 0); e.life = life; this.walk(e, way, this.wet ? 'hurry' : e.kid ? this.die(e) < .6 ? 'run' : 'walk' : e.soul.doing === 'commuting' || e.pid % 3 === 0 ? 'walk' : 'stroll');
   }
-  private walk(e: Extra, way: V3[], gait: Gait) { e.way = way; e.held = false; e.roam = true; const f = e.fig!; f.act('idle'); f.gaze(null); f.walk(way.map(q => new Vector3(q[0], q[1], q[2])), gait); e.next = this.clock + 1; }
+  private walk(e: Extra, way: V3[], gait: Gait) { e.way = way; e.held = e.must = false; e.roam = true; const f = e.fig!; f.act('idle'); f.gaze(null); f.walk(way.map(q => new Vector3(q[0], q[1], q[2])), gait); e.next = this.clock + 1; }
   /** Somebody on their way: should they wait a moment, and have they got there? */
   private stroll(e: Extra, talking: boolean, d: number) {
-    const fig = e.fig!, way = e.way!, end = way[way.length - 1], left = Math.hypot(end[0] - e.at.x, end[2] - e.at.z);
-    if (e.held) { if ((!talking || !this.crosses(e)) && this.walks.from([e.at.x, e.at.y, e.at.z])) { const w = this.walks.to(end); if (w) this.walk(e, w, 'walk'); } return; } if (talking && this.crosses(e)) { fig.stop(); e.held = true; return; }
+    const fig = e.fig!, way = e.way!, end = way[way.length - 1], left = span(end[0] - e.at.x, end[2] - e.at.z);
+    if (e.held) { if ((!talking || !this.crosses(e)) && this.walks.from([e.at.x, e.at.y, e.at.z])) { const w = this.walks.to(end); if (w) this.walk(e, w, 'walk'); } return; } if (talking && !e.must && this.crosses(e)) { fig.stop(); e.held = true; return; }
     if (e.life === 'crossing') { if (left < 2.6 && this.unseen(e)) this.drop(e); else if (left < 2.6 && d > FAR - 1) { e.life = 'fading'; e.ghostTo = 1; } else if (left < 1 || !fig.walking) { e.life = 'going'; e.late = this.clock - 9; } return; }
     if (fig.walking || !e.post) return; const q = e.post, w = q.mark ? this.c.set.where(q.mark) : null; fig.turn(w ? w.face : q.face * RAD, .7); if (q.pose !== 'stand') fig.stance(q.pose, w?.h || q.h, .9); e.base = fig.root.position.y; e.life = 'here'; e.way = null; e.roam = false; e.next = this.clock + 1; this.pair();
   }
   /** Are they about to walk between you and somebody's face? */
   private crosses(e: Extra): boolean { const r = e.at, yaw = facing(e), x = Math.sin(yaw), z = Math.cos(yaw); for (let s = .2; s < 2.4; s += .4) for (let i = 0; i < this.sights.length; i++) if (this.sights[i].who && this.hides(this.sights[i].at, r.x + x * s, r.y, r.z + z * s, e.tall)) return true; return false; }
-  /** Does this way go too close to you, or through anybody? */
-  private meets(w: V3[], room: number, me: Extra | null): boolean {
-    for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i]; for (let k = 0; k < this.mine.length; k++) if (near(a[0], a[2], b[0], b[2], this.mine[k].x, this.mine[k].z) < (k ? 1 : room)) return true; for (let k = 0; k < this.theirs.length; k++) if (near(a[0], a[2], b[0], b[2], this.theirs[k].x, this.theirs[k].z) < .7) return true;
-      for (let k = 0; k < this.here.length; k++) { const o = this.here[k]; if (o === me || !this.shown(o) || o.roam) continue; if (near(a[0], a[2], b[0], b[2], o.at.x, o.at.z) < .55) return true; } } return false;
+  /** Does this way go too close to you, or through anybody? Whoever is only passing keeps off other people's ways as well. Whoever has been asked to make room just goes, and squeezes past the knees of a full row if that is the only way out of it. */
+  private meets(w: V3[], room: number, me: Extra | null, passing = false): boolean {
+    // Whoever is in the way already has to be able to go: out of the circle, and no nearer to the middle of it than they are now.
+    const row = !passing && me?.post?.pose === 'sit', last = w[w.length - 1], blocks = (m: Vector3, r: number): boolean => { let d = Infinity; for (let i = 1; i < w.length; i++) d = Math.min(d, near(w[i - 1][0], w[i - 1][2], w[i][0], w[i][2], m.x, m.z)); if (d >= r) return false; const now = span(w[0][0] - m.x, w[0][2] - m.z); return !me || passing || now >= r || d < now - .15 || span(last[0] - m.x, last[2] - m.z) < r; };
+    for (let k = 0; k < this.mine.length; k++) if (blocks(this.mine[k], k ? 1 : room)) return true; for (let k = 0; k < this.theirs.length; k++) if (blocks(this.theirs[k], row ? .35 : .7)) return true;
+    for (let i = 1; i < w.length; i++) { const a = w[i - 1], b = w[i];
+      for (let k = 0; k < this.here.length; k++) { const o = this.here[k]; if (o === me || !this.shown(o)) continue; if (o.roam) { if (passing && o.way) for (let j = 1; j < o.way.length; j++) if (gap(a, b, o.way[j - 1], o.way[j]) < SHY) return true; continue; } if (near(a[0], a[2], b[0], b[2], o.at.x, o.at.z) < (passing || o.post?.pose !== 'sit' ? .55 : .3)) return true; } } return false;
   }
-  private hidden(g: V3): boolean { return !this.inView(g[0], g[1], g[2]) || Math.hypot(g[0] - this.c.eye.at.x, g[2] - this.c.eye.at.z) > FAR + 2; }
+  private hidden(g: V3): boolean { return !this.inView(g[0], g[1], g[2]) || span(g[0] - this.c.eye.at.x, g[2] - this.c.eye.at.z) > FAR + 2; }
   /** Now and then somebody has finished here, and goes. And now and then somebody goes by. */
   private traffic() {
     const n = this.now!, plan = n.plan!, gates = GATES[plan.area]; let busy = 0, walkers = 0, off = 0; for (const s of n.souls) { if (s.doing === 'commuting' || s.doing === 'shopping') busy++; if (s.doing === 'commuting' && s.spot === 'landing') off++; } for (const e of this.here) if (e.roam) walkers++; this.pass = this.clock + (busy > 9 ? 4 : 9) + this.roll(this.round, 9) * (busy > 9 ? 5 : 14); if (walkers > 2 || !gates || plan.hush) return;
-    for (const e of this.here) if (e.over && e.life === 'here' && e.body.id === 'land') { this.shift(e); return; } if (gates.length < 2 || plan.area === 'hall') return; let live = 0; for (const e of this.here) if (!e.over) live++; if (live >= CAP[this.c.stage.tier].all) return;
+    for (const e of this.here) if (e.over && e.life === 'here' && e.body.id === 'land') { this.shift(e); return; } if (gates.length < 2 || plan.area === 'hall') return; if (this.here.length >= CAP[this.c.stage.tier].all) return;
     let who: Soul | null = null; for (let i = 0, k = Math.floor(this.roll(this.round, 1) * n.souls.length); i < n.souls.length; i++) { const s = n.souls[(i + k) % n.souls.length]; if (s.spot === 'ferry' || s.spot === 'hall' && s.doing !== 'commuting' || this.named.has(s.pid) || this.here.some(e => e.pid === s.pid)) continue; if (s.doing === 'commuting' || s.doing === 'shopping') { who = s; break; } if (!who && (s.doing === 'out' || plan.area === 'works' || plan.area === 'yard')) who = s; } if (!who) return;
     // Off the boat first, if she has just come in.
     const l = gates.length, first = plan.area === 'town' && off > 7 && this.hidden(gates[4]) ? 4 : Math.floor(this.roll(this.round, 2) * l), turn = Math.floor(this.roll(this.round, 4) * (l - 1));
     for (let i = 0, tried = 0; i < l && tried < 3; i++) {
       const a = (first + i) % l; if (!this.hidden(gates[a]) || !this.walks.from(this.walks.at[a])) continue;
-      for (let j = 0; j < l - 1 && tried < 3; j++) { const b = (a + 1 + (j + turn) % (l - 1)) % l; if (!this.hidden(gates[b]) || this.walks.far(b) === Infinity) continue; tried++; const w = this.walks.way(b); if (this.meets(w, ROOM, null)) continue; let d = 1e9; for (let n = 1; n < w.length; n++) d = Math.min(d, near(w[n - 1][0], w[n - 1][2], w[n][0], w[n][2], this.c.eye.at.x, this.c.eye.at.z)); const e = this.somebody(who, null, d < CLOSE - 1 && this.near < CAP[this.c.stage.tier].near); e.way = w; e.at.set(w[0][0], w[0][1], w[0][2]); return; }
+      for (let j = 0; j < l - 1 && tried < 3; j++) { const b = (a + 1 + (j + turn) % (l - 1)) % l; if (!this.hidden(gates[b]) || this.walks.far(b) === Infinity) continue; tried++; const w = this.walks.way(b); if (this.meets(w, ROOM, null, true)) continue; let d = 1e9; for (let n = 1; n < w.length; n++) d = Math.min(d, near(w[n - 1][0], w[n - 1][2], w[n][0], w[n][2], this.c.eye.at.x, this.c.eye.at.z)); const e = this.somebody(who, null, d < CLOSE - 1 && this.close() < CAP[this.c.stage.tier].near); e.way = w; e.at.set(w[0][0], w[0][1], w[0][2]); return; }
     }
   }
   /** Everybody who wants it, by the piano. Everybody who does not, by the door. They get up a couple at a time, because of the chairs. */
@@ -530,12 +540,18 @@ export class Crowd {
   }
   /** Over there and back again, because it is there. */
   private romp(e: Extra): boolean {
-    const a = this.die(e) * 6.283, l = 2 + this.die(e) * 2, from: V3 = [e.at.x, e.at.y, e.at.z], to: V3 = [e.at.x + Math.sin(a) * l, e.at.y, e.at.z + Math.cos(a) * l]; if (!this.c.set.ground.clearWay(from, to) || this.wrong(to[0], to[1], to[2], e.tall, false) || this.meets([from, to], ROOM + .3, e)) return false;
+    const a = this.die(e) * 6.283, l = 2 + this.die(e) * 2, from: V3 = [e.at.x, e.at.y, e.at.z], to: V3 = [e.at.x + Math.sin(a) * l, e.at.y, e.at.z + Math.cos(a) * l]; if (!this.c.set.ground.clearWay(from, to) || this.wrong(to[0], to[1], to[2], e.tall, false) || this.meets([from, to], ROOM + .3, e, true)) return false;
     e.roam = true; e.fig!.gaze(null); e.fig!.act('idle'); const s = e.fig!.walk([new Vector3(to[0], to[1], to[2]), new Vector3(from[0], from[1], from[2])], 'run'); e.next = this.clock + s + .6; return true;
   }
 }
 const facing = (e: Extra): number => { const q = e.fig!.root.quaternion; return 2 * Math.atan2(q.y, q.w); };
 /** How far up somebody at this post comes. */
 const high = (q: Post, tall: number): number => q.pose === 'sit' ? q.h + tall * .52 : q.pose === 'kneel' ? tall * .72 : tall;
+/** From here, is that right behind a face that is near enough to be talking to? */
+const lies = (e: Vector3, face: Vector3, at: Vector3): boolean => { if (e.y < -900 || face.y < -900) return false; const x = face.x - e.x, z = face.z - e.z, f = span(x, z), u = at.x - e.x, w = at.z - e.z, d = span(u, w); return f > .5 && f < 4.5 && d > f && Math.acos(Math.min(1, (x * u + z * w) / f / d)) < .35 / d + .13 / f + .02; };
 /** How close a straight line on the ground goes to a point. */
-const near = (ax: number, az: number, bx: number, bz: number, x: number, z: number): number => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return Math.hypot(ax + dx * u - x, az + dz * u - z); };
+/** As the crow flies. `Math.hypot` leaves a number lying about every time it is asked. */
+const span = (x: number, z: number): number => Math.sqrt(x * x + z * z);
+/** How close two straight bits of way come to each other. */
+const gap = (a: V3, b: V3, c: V3, d: V3): number => { const side = (p: V3, q: V3, r: V3) => (q[0] - p[0]) * (r[2] - p[2]) - (q[2] - p[2]) * (r[0] - p[0]); return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0 ? 0 : Math.min(near(a[0], a[2], b[0], b[2], c[0], c[2]), near(a[0], a[2], b[0], b[2], d[0], d[2]), near(c[0], c[2], d[0], d[2], a[0], a[2]), near(c[0], c[2], d[0], d[2], b[0], b[2])); };
+const near = (ax: number, az: number, bx: number, bz: number, x: number, z: number): number => { const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / l2)); return span(ax + dx * u - x, az + dz * u - z); };
