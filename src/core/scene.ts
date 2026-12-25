@@ -38,8 +38,8 @@ export interface Act {
   /** Not something this person does: a door the player opens in the game itself. Never enters a history. */
   meta?: 'fork' | 'bench' | 'histories' | 'keepsakes' | 'pause';
 }
-/** An answer. `w` is how long they took over it, in tenths of a second. It is remembered but never decides anything. */
-export interface Reply { a: string; p?: unknown; w?: number }
+/** An answer. `w` is how long they took over it, in tenths of a second. It is remembered but never decides anything. `s` marks an answer the person gave by themselves, with nobody playing them. */
+export interface Reply { a: string; p?: unknown; w?: number; s?: 1 }
 
 /** How the words arrive. */
 export type Via = 'far' | 'radio' | 'phone' | 'page' | 'wall' | 'low';
@@ -49,7 +49,7 @@ export type Via = 'far' | 'radio' | 'phone' | 'page' | 'wall' | 'low';
  * words and is shown to everybody, so it is rationed.
  */
 export type Beat =
-  | { b: 'cut'; place: string; who: Pid; t: number; mark: Handle; look?: Handle; title?: string; stance?: Stance; on?: string }
+  | { b: 'cut'; place: string; who: Pid; t: number; mark: Handle; look?: Handle; title?: string; sub?: string; stance?: Stance; on?: string }
   | { b: 'say'; who: Pid; text: string; to?: Pid; how?: string; via?: Via; as?: string }
   | { b: 'see'; text: string; at?: Handle }
   | { b: 'think'; text: string }
@@ -144,12 +144,12 @@ export class Scene {
 
   // ---- staging
   /** Open on a new place, in a body. */
-  cut(place: string, who: Pid, mark: Handle, o: { t?: number; look?: Handle; title?: string; stance?: Stance; weather?: Weather; keep?: boolean; on?: string } = {}): this {
+  cut(place: string, who: Pid, mark: Handle, o: { t?: number; look?: Handle; title?: string; sub?: string; stance?: Stance; weather?: Weather; keep?: boolean; on?: string } = {}): this {
     if (o.t !== undefined) this.world.t = o.t;
     const old = this.stage;
     this.stage = { place, t: this.world.t, weather: o.weather ?? old.weather, you: { pid: who, mark, look: o.look, stance: o.stance ?? 'stand' }, cast: o.keep ? old.cast : {}, things: o.keep ? old.things : {}, rides: old.rides, sets: old.sets, ...(o.on ? { on: o.on } : {}), ...(old.music ? { music: old.music } : {}) };
     if (o.weather && o.weather !== old.weather) this.push({ b: 'sky', weather: o.weather });
-    return this.push({ b: 'cut', place, who, t: this.world.t, mark, look: o.look, title: o.title, stance: o.stance, on: o.on });
+    return this.push({ b: 'cut', place, who, t: this.world.t, mark, look: o.look, title: o.title, sub: o.sub, stance: o.stance, on: o.on });
   }
   put(who: Pid, mark: Handle, o: Omit<Placed, 'mark'> = {}): this {
     this.stage.cast[who] = clean({ mark, ...o });
@@ -207,7 +207,7 @@ export class Scene {
     if (r && !free.some(a => a.id === r!.a)) r = undefined;                         // that answer no longer exists here
     if (!r) { if (this.steer) { r = { a: self }; by = 'self'; } else r = yield ask; }
     if (!r || !free.some(a => a.id === r!.a)) throw new RangeError(`"${r?.a}" is not something ${this.name(who)} can do at ${key}`);
-    const act = free.find(a => a.id === r!.a)!;
+    const act = free.find(a => a.id === r!.a)!; if (r.s) by = 'self';
     if (by === 'you') this.world.story.trace.push({ key, a: act.id, t: this.world.t, waited: r.w ?? 0 });
     if (act.weigh) this.made.set(name, m + 1);
     if (act.weigh) this.world.decisions.push({ key: settles, ask: key, scene: this.tag, who, t: this.world.t, chosen: act.id, options: acts.filter(a => a.weigh).map(a => clean({ id: a.id, say: a.say, off: a.off })), knew: o.knew ?? [], touches: o.touches ?? [], by });

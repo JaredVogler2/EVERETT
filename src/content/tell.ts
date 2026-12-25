@@ -19,4 +19,7 @@ export const told = (w: World, who: Pid, what: string): boolean => w.story.flags
 /** Orders for the town that wait until the town is next awake. Scenes on the first evening run before it is built. */
 export function owe(w: World, c: TownCommand): void { const list = (w.story.arg.owed as TownCommand[] | undefined) ?? []; list.push(c); w.story.arg.owed = list; }
 export function settle(w: World): void { const list = (w.story.arg.owed as TownCommand[] | undefined) ?? []; delete w.story.arg.owed; for (const c of list) w.town.tell(c); }
-export const minutesOf = (n: number): string => n === 1 ? 'a minute' : `${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? n} minutes`;
+const ONES = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+/** Numbers the way people say them, up to a hundred. */
+export const say = (n: number): string => n < 20 ? ONES[n] ?? String(n) : n < 100 ? TENS[Math.floor(n / 10)] + (n % 10 ? '-' + ONES[n % 10] : '') : String(n);
+export const minutesOf = (n: number): string => n === 1 ? 'a minute' : `${say(n)} minutes`;

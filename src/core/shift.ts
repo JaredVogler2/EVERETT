@@ -29,7 +29,7 @@ export interface Inheritance {
   /** Where she learned how a bird goes: his lap, Jo's club, the book on her pillow, or alone. */
   lesson: Lesson;
 }
-export const inherit = (e: EveningFacts): Inheritance => ({ hands: e.ari, tool: e.three > 0, van: e.six === 6, lesson: e.story ? 'kit' : e.club ? 'jo' : e.crossed === KIT ? 'book' : 'own' });
+export const inherit = (e: Omit<EveningFacts, 'record'>): Inheritance => ({ hands: e.ari, tool: e.three > 0, van: e.six === 6, lesson: e.story ? 'kit' : e.club ? 'jo' : e.crossed === KIT ? 'book' : 'own' });
 
 export interface ShiftPlan { first: Job; bench: Job; until: 'home' | 'stay' }
 export interface JobTimes { id: Job; start: number; end: number; check: number; finish: number; fit: number }
@@ -57,5 +57,15 @@ export function shift(from: Inheritance, plan: ShiftPlan, n: ShiftNumbers = SHIF
     freightReleased: done(freightAt), showReleased: done(showAt), freightOnTime: done(freightAt) && freightAt <= n.freightDue, showOnTime: done(showAt) && showAt <= n.showDue,
     workshopDone: done(workshopAt), trained: plan.bench === 'workshop' && done(workshopAt), atFair: cutoff <= leaveBy,
   };
+}
+/** What a planner in a hurry would do: get both planes away on time if it can be done, and go home if they went. */
+export function unaided(from: Inheritance, soFar: Partial<ShiftPlan> = {}, n: ShiftNumbers = SHIFT): ShiftPlan {
+  let best = PLANS[0], top = -1;
+  for (const p of PLANS) {
+    if ((soFar.first && p.first !== soFar.first) || (soFar.bench && p.bench !== soFar.bench)) continue;
+    const f = shift(from, p, n), away = Number(f.freightOnTime) + Number(f.showOnTime), score = away * 8 + (f.freightReleased && f.showReleased ? 4 : 0) + (p.until === 'home' && f.freightReleased && f.showReleased ? 2 : 0) + Number(f.trained);
+    if (score > top) { top = score; best = p; }
+  }
+  return best;
 }
 export const PLANS: ShiftPlan[] = RING.flatMap(first => RING.flatMap(bench => (['home', 'stay'] as const).map(until => ({ first, bench, until }))));

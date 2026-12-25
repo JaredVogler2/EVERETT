@@ -5,10 +5,13 @@ import type { TownApi } from './town/types.ts';
 import { Scene, type Ask, type Beat, type Decision, type Reply, type Script, type View, type Work } from './scene.ts';
 import { newWorld, packWorld, RULES, unpackWorld, type PackedWorld, type World } from './world.ts';
 
-export interface Cmd { k: string; a: string; p?: unknown; w?: number }
-export interface Branch { id: string; name: string; from?: { id: string; at: number }; log: Cmd[] }
+export interface Cmd { k: string; a: string; p?: unknown; w?: number; /** Nobody was playing them. They did it themselves. */ s?: 1 }
+export interface Branch { id: string; name: string; from?: { id: string; at: number }; log: Cmd[]; /** Things other people did differently here, by decision. */ fixed?: Record<string, string> }
+/** A history nobody has walked into yet. */
+export interface Imagined { world: World; changes: Record<string, string>; log: Cmd[]; stops: Stop[]; from: string }
+const clean = <T extends object>(o: T): T => { for (const k of Object.keys(o) as (keyof T)[]) if (o[k] === undefined) delete o[k]; return o; };
 /** The world as a scene was about to begin. */
-interface Stop { at: number; scene: string; tag: string; world: World }
+export interface Stop { at: number; scene: string; tag: string; world: World }
 const tagOf = (w: World, id: string): string => { const n = w.story.seen.filter(x => x === id).length + 1; return n > 1 ? `${id}~${n}` : id; };
 export interface Rig {
   scenes: Record<string, Script>;
@@ -65,7 +68,7 @@ class Run {
       if (now.k === 'work') { yield now; now = this.take(this.going.next()); continue; }
       if (this.used < this.log.length) {
         const c: Cmd = this.log[this.used]; if (c.k !== now.key) throw new Error(`This history says ${c.k} where the scene asks ${now.key}`);
-        this.used++; this.scene.beats = []; this.tail = []; now = this.take(this.going.next({ a: c.a, p: c.p, w: c.w })); continue;
+        this.used++; this.scene.beats = []; this.tail = []; now = this.take(this.going.next({ a: c.a, p: c.p, w: c.w, s: c.s })); continue;
       }
       this.ask = now; this.view = this.show(now); return this.view;
     }
@@ -102,7 +105,7 @@ export class Game {
   private *wake(id: string): Generator<Work, Run, void> {
     const live = this.runs.get(id); if (live) return live;
     const b = this.branches.get(id)!, stops = this.stops.get(id)!;
-    const run = new Run(this.rig, stops[stops.length - 1], b.log, stops);
+    const run = new Run(this.rig, stops[stops.length - 1], b.log, stops); if (b.fixed) run.world.changes = { ...b.fixed };
     yield* run.go(); this.runs.set(id, run);
     // One other life can stay warm. The rest can be told again.
     for (const k of [...this.runs.keys()]) if (this.runs.size > 2 && k !== id && k !== this.here) this.runs.delete(k);
@@ -132,7 +135,7 @@ export class Game {
     const b = this.branches.get(from); if (!b) throw new RangeError('No such history');
     if (!Number.isInteger(at) || at < 0 || at > b.log.length) throw new RangeError('That moment is not in this history');
     const id = this.fresh(), stops = this.stops.get(from)!.filter(s => s.at <= at);
-    this.branches.set(id, { id, name, from: { id: from, at }, log: b.log.slice(0, at).map(c => ({ ...c })) }); this.stops.set(id, stops.slice());
+    this.branches.set(id, { id, name, from: { id: from, at }, log: b.log.slice(0, at).map(c => ({ ...c })), ...(b.fixed ? { fixed: { ...b.fixed } } : {}) }); this.stops.set(id, stops.slice());
     yield* this.wake(id); this.here = id; return id;
   }
   private fresh(): string { let n = this.count++, s = ''; do { s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0); return s; }
@@ -143,25 +146,41 @@ export class Game {
 
   /** Where a decision, or the answer to one exact question, sits in the log, for going back to it. */
   find(key: string, id = this.here): number { const k = this.decisions(id).find(d => d.key === key)?.ask ?? key; return this.branches.get(id)!.log.findIndex(c => c.k === k); }
-  decisions(id = this.here): Decision[] { return finish(this.wake(id)).world.decisions; }
+  decisions(id = this.here): Decision[] { return this.lived(id).decisions; }
+  /** The world as it stands at the end of a history. To be read, never changed. */
+  lived(id = this.here): World { return finish(this.wake(id)).world; }
 
   /**
-   * What if. Runs this history again from before the first change, keeping every
+   * What if. Runs a history again from before the first change, keeping every
    * answer that still makes sense and letting people decide for themselves where
-   * one does not. Nothing here is saved.
+   * one does not. Nothing here is saved. The result can be gone on from, with one
+   * more change, or walked into with `adopt`.
    */
-  *suppose(changes: Record<string, string>, until: (w: World, scene: string) => boolean, id = this.here): Generator<Work, World, void> {
-    const b = this.branches.get(id)!, world = finish(this.wake(id)).world, first = world.decisions.findIndex(d => d.key in changes);
-    const stops = this.stops.get(id)!; let stop = stops[0];
-    if (first >= 0) { const scene = world.decisions[first].scene; for (const s of stops) { if (s.tag === scene) { stop = s; break; } } }
-    const said = new Map(b.log.map(c => [c.k, c])), meant = new Map(world.decisions.map(d => [d.key, said.get(d.ask)])), run = new Run(this.rig, stop, [], []);
-    run.world.changes = { ...changes };
-    return yield* run.alone(ask => {
-      const can = (a?: string) => ask.acts.some(x => x.id === a && !x.off && !x.meta), change = changes[ask.settles], was = said.get(ask.key), then = meant.get(ask.settles);
+  *imagine(changes: Record<string, string>, until: (w: World, scene: string) => boolean, o: { id?: string; after?: Imagined; bend?: Record<string, number> } = {}): Generator<Work, Imagined, void> {
+    const id = o.id ?? this.here, b = this.branches.get(id)!, was = finish(this.wake(id)).world, known = (o.after?.world ?? was).decisions, stops = o.after?.stops ?? this.stops.get(id)!, all = { ...b.fixed, ...o.after?.changes, ...changes };
+    const first = o.bend ? undefined : known.find(d => d.key in changes); let i = 0; if (first) for (let n = 0; n < stops.length; n++) if (stops[n].tag === first.scene) i = n;
+    const stop: Stop = o.bend ? { ...stops[0], world: stops[0].world.clone() } : stops[i]; if (o.bend) Object.assign(stop.world.story.flags, o.bend);
+    const said = new Map(b.log.map(c => [c.k, c])), meant = new Map(was.decisions.map(d => [d.key, said.get(d.ask)])), log = (o.after?.log ?? b.log).slice(0, stop.at).map(c => ({ ...c })), run = new Run(this.rig, stop, [], stops.slice(0, i + 1));
+    run.world.changes = { ...all };
+    const answer = (ask: Ask): Reply => {
+      const can = (a?: string) => ask.acts.some(x => x.id === a && !x.off && !x.meta), change = all[ask.settles], old = said.get(ask.key), then = meant.get(ask.settles);
+      const again = (c: Cmd): Reply => c.s ? { a: ask.self, s: 1 } : { a: c.a, p: c.p, w: c.w };   // left to themselves then, left to themselves now
       // They look around as they did before, and then do the other thing.
-      if (change !== undefined) { if (was && was !== then && can(was.a) && !ask.acts.find(x => x.id === was.a)!.weigh) return was; if (can(change)) return { a: change, p: then?.p }; }
-      return was && can(was.a) ? was : then && can(then.a) ? then : undefined;
-    }, until);
+      if (change !== undefined) { if (old && old !== then && can(old.a) && !ask.acts.find(x => x.id === old.a)!.weigh) return again(old); if (can(change)) return { a: change, p: then?.p }; }
+      return old && can(old.a) ? again(old) : then && can(then.a) ? again(then) : { a: ask.self, s: 1 };
+    };
+    const world = yield* run.alone(ask => { const r = answer(ask); log.push(clean({ k: ask.key, a: r.a, p: r.p, w: r.w, s: r.s })); run.used++; return r; }, until);
+    return { world, changes: all, log, stops: run.stops, from: id };
+  }
+  *suppose(changes: Record<string, string>, until: (w: World, scene: string) => boolean, id = this.here): Generator<Work, World, void> { return (yield* this.imagine(changes, until, { id })).world; }
+  /** Go and live there. The history it grew from is left alone. */
+  *adopt(x: Imagined, name = ''): Generator<Work, string, void> {
+    const from = this.branches.get(x.from); if (!from) throw new RangeError('No such history'); let at = 0; while (at < x.log.length && at < from.log.length && x.log[at].k === from.log[at].k && x.log[at].a === from.log[at].a) at++;
+    const id = this.fresh(); this.branches.set(id, { id, name, from: { id: x.from, at }, log: x.log.map(c => ({ ...c })) });
+    // What was fixed in advance while imagining is, from here on, simply what happened.
+    this.stops.set(id, x.stops.filter(s => s.at <= at).map(s => { if (!Object.keys(s.world.changes).length) return s; const world = s.world.clone(); world.changes = {}; return { ...s, world }; }));
+    const minds = x.world.decisions.filter(d => d.by === 'self' && d.key in x.changes && !x.log.some(c => c.k === d.ask)); if (minds.length) this.branches.get(id)!.fixed = Object.fromEntries(minds.map(d => [d.key, x.changes[d.key]]));
+    yield* this.wake(id); this.here = id; return id;
   }
 
   /** Old towns are heavy. Keep the recent ones and the first, and rebuild the rest if anyone asks. */

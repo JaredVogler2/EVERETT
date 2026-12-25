@@ -17,6 +17,7 @@ export function lineOf(b: Beat, name: Namer): Line | null {
     case 'do': return b.text ? { kind: 'see', text: b.text } : null;
     case 'thing': return b.text ? { kind: 'see', text: b.text } : null;
     case 'clock': return { kind: 'time', text: clockText(b.t) };
+    case 'cut': return b.title ? { kind: 'card', text: b.title + (b.sub ? '\n' + b.sub : '') } : null;
     case 'card': return { kind: 'card', text: b.title + (b.sub ? '\n' + b.sub : '') };
     default: return null;
   }

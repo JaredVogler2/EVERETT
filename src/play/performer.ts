@@ -209,7 +209,7 @@ export class Performer {
     }
     if (gone()) return; c.actors.only(here); c.actors.you = x.who; const me = c.actors.cast.get(x.who); if (me) c.actors.out(x.who);
     this.t = Math.max(this.t, x.t); this.limit = x.t + .85; this.lastMark = x.mark; if (x.look) c.eye.attend(() => this.point(x.look!), { force: true, hold: false });
-    if (x.title) await c.curtain.card(x.title, undefined, first ? 0 : 3); else if (!near) await c.curtain.fade(0, .9); c.captions.tick(clockText(x.t));
+    if (x.title) await c.curtain.card(x.title, x.sub, first ? 0 : 3); else if (!near) await c.curtain.fade(0, .9); c.captions.tick(clockText(x.t));
   }
   private lastMark: Handle | null = null;
   /** The same minute, from the other side. The camera goes with the sound that both of them heard. */

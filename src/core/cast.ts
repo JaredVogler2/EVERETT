@@ -122,10 +122,15 @@ export const CAST: readonly Principal[] = [
   who(38, 'bix', 'Bix', 'Amara', 'he', 27, 24, 'frontSouth', ['music', 'build'], [6, 4, 7, 4, 7],
     { h: 1.88, build: .54, skin: 0x5a3829, hair: 0x17110f, style: 'locs', top: 'shirt', topC: 0xb9862e, underC: 0xe2d8c3, legs: 'trousers', legsC: 0x37332f, feet: 'shoes', feetC: 0x3f2d20 }, day('repair', 'repairer', 'repair', 600, 1080)),
 ];
+/** People who only turn up later, in scenes written for them. The generator never uses these numbers. */
+export const LATER: readonly Principal[] = [
+  who(39, 'etta', 'Etta', 'Lisk', 'she', -1, 39, 'frontSouth', ['airframe'], [4, 3, 7, 3, 9],
+    { h: 1.6, build: .3, skin: 0xb8835f, hair: 0x2a201b, style: 'puffs', top: 'coverall', topC: 0x8f7a4e, underC: 0xd8d2c4, legs: 'coverall', legsC: 0x8f7a4e, feet: 'boots', feetC: 0x33281f, glasses: true }),
+];
 /** First number free for people the generator makes up. */
 export const FIRST_RESIDENT: Pid = 64;
 export type CastKey = (typeof CAST)[number]['key'];
-const byKey = new Map(CAST.map(p => [p.key, p])), byId = new Map(CAST.map(p => [p.id, p]));
+const ALL = [...CAST, ...LATER], byKey = new Map(ALL.map(p => [p.key, p])), byId = new Map(ALL.map(p => [p.id, p]));
 export const castId = (key: string): Pid => { const p = byKey.get(key); if (!p) throw new Error('Nobody here called ' + key); return p.id; };
 export const principal = (id: Pid): Principal | undefined => byId.get(id);
 
