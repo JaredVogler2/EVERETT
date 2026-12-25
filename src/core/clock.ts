@@ -1,5 +1,5 @@
 // Time in Bellwether is whole minutes since midnight at the start of Year 0.
-// Years have 365 days. The first evening is Friday 14 October, Year 0.
+// Years have 365 days. The first evening is Friday, October 14, Year 0.
 export const HOUR = 60, DAY = 1440, YEAR = 365 * DAY;
 export const FIRST_DAY = 286;
 /** Midnight at the start of the first evening. */
@@ -27,5 +27,5 @@ export const clockText = (t: number): string => {
   const m = minuteOf(t), h = Math.floor(m / 60), n = h % 12 || 12;
   return `${n}:${String(m % 60).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
 };
-export const dateText = (t: number): string => `${WEEKDAYS[weekdayOf(t)]} ${dateOf(t)} ${MONTHS[monthOf(t)]}`;
+export const dateText = (t: number): string => `${WEEKDAYS[weekdayOf(t)]}, ${MONTHS[monthOf(t)]} ${dateOf(t)}`;
 export const seasonOf = (t: number): 'winter' | 'spring' | 'summer' | 'autumn' => { const m = monthOf(t); return m < 2 || m === 11 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn'; };

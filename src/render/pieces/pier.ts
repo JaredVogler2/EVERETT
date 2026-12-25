@@ -41,12 +41,25 @@ export function yardPier(): Mesh {
   k.at(x1 - 9.6, y, -z + 0.55, 0, k => { k.paint(P.pale); for (let i = 0; i < 3; i++) k.box(1.7, 0.04, 0.12, 0, 0.44, -0.14 + i * 0.14); k.box(1.7, 0.1, 0.035, 0, 0.66, -0.25).box(1.7, 0.1, 0.035, 0, 0.82, -0.28); k.paint(P.iron); for (const x of [-0.7, 0.7]) k.beam([x, 0, 0.12], [x, 0.44, 0.12], 0.045).beam([x, 0, -0.2], [x, 0.9, -0.29], 0.045); k.anchor('pierBench', 0, 0.48, 0); });
   // Timetable board.
   k.at(x1 - 17.5, y, -z + 0.2, 0, k => { k.paint(P.river).box(1.25, 0.95, 0.06, 0, 1.15, 0); k.paint(P.white).box(1.35, 0.06, 0.1, 0, 2.1, 0); k.paint(P.timber).box(0.09, 2.1, 0.09, -0.6, 0, -0.03).box(0.09, 2.1, 0.09, 0.6, 0, -0.03); k.paint(P.cream).letters('FERRY', 0.17, 0, 1.86, 0.035, { weight: 0.03 }); k.paint(P.paper).box(0.72, 0.5, 0.012, -0.17, 1.24, 0.034); k.paint(P.black); for (let i = 0; i < 6; i++) k.letters(['6:40', '8:10', '12:20', '4:30', '6:10', '7:40'][i], 0.05, -0.36, 1.655 - i * 0.075, 0.042, { weight: 0.009, align: 'left' }); k.paint(P.vermilion).box(0.3, 0.01, 0.004, -0.27, 1.34, 0.043); k.anchor('timetable', -0.17, 1.5, 0.06); });
+  // Walking, stopping, and what is in the way.
+  k.floor(w + 4, z * 2, mid - 2, y + 0.05, 0).floor(13, 3.1, x1 - 6.5, y + 0.05, -z - 1.55);
+  k.solid(w - 15, 0.14, x0 + (w - 15) / 2 + 0.6, -z + 0.12, y, 1.1);
+  for (const [x, zz, a, b, h] of [[x0 + 16.3, -z + 0.75, 1.5, 0.6, 0.8], [x0 + 33, -z + 0.7, 0.7, 0.55, 0.4], [x0 + 29.3, -z + 0.9, 1.7, 0.7, 0.7], [x1 - 9.6, -z + 0.5, 1.75, 0.5, 0.9], [x1 - 17.5, -z + 0.2, 1.35, 0.2, 2.1], [x1 - 10.2, -z - 2, 0.75, 0.75, 0.35]] as const) k.solid(a, b, x, zz, y, h);
+  for (const [x, zz] of [[LAND.berthWest.x + 8.6, z - 0.42], [LAND.berthWest.x - 7.4, z - 0.42], [LAND.launchWest.x - 2.6, -z - 2.5], [LAND.launchWest.x + 2.8, -z - 2.5]] as const) k.solid(0.4, 0.4, x, zz, y, 0.5, true);
+  for (const x of [x0 + 8, x0 + 24, x0 + 40, x1 - 1.4]) { const zz = -z + (x > x1 - 5 ? -2.7 : 0.32), arm = x > x1 - 5 ? -1 : 1; k.solid(0.22, 0.22, x, zz, y, 3, true).light(x + 0.52 * arm, y + 3.02, zz, { r: 8.5, p: 1 }); }
+  const GX = LAND.berthWest.x - 0.6, quarter = Math.PI / 2;
+  k.mark('pier.head', GX - 1.6, y + 0.05, 0.6, 0.5).mark('pier.kit', GX - 0.95, y + 0.05, 1.05, 0.42).mark('pier.jo', GX - 2.05, y + 0.05, 1.5, quarter + 0.35).mark('pier.tolly', GX + 0.35, y + 0.05, 2.12, -quarter - 0.55).mark('pier.gang', GX, y + 0.05, 2.3, 0);
+  k.mark('pier.launch', LAND.launchWest.x - 0.6, y + 0.05, -z - 2.35, Math.PI).mark('pier.launchKit', LAND.launchWest.x - 1.0, y + 0.05, -z - 1.75, Math.PI - 0.1).mark('pier.launchJo', LAND.launchWest.x - 2.15, y + 0.05, -z - 1.55, quarter + 0.6).mark('pier.bench', x1 - 9.9, y + 0.05, -z + 0.5, 0, 'sit', 0.44).mark('pier.bench1', x1 - 9.2, y + 0.05, -z + 0.5, 0, 'sit', 0.44);
+  for (let i = 0; i < 5; i++) k.mark('pier.run' + i, x0 + 3 + i * 9.4, y + 0.05, (i % 2 ? 0.5 : -0.4), quarter);
+  // The other side of the rails, where a train makes you wait.
+  k.mark('crossing.kit', LAND.track - 3.5, 2.1, -0.55, quarter).mark('crossing.jo', LAND.track - 3.9, 2.1, 1.05, quarter + 0.3).mark('crossing.clear', LAND.track + 3.4, 2.1, 0, quarter);
+  k.anchor('crossing.train', LAND.track, 3.3, 0.4).anchor('crossing.gate', LAND.gate + 0.4, 3.1, -2.6).anchor('pier.rail', GX - 2.6, y + 1.05, -z + 0.12).anchor('pier.end', x1 - 2, y + 1.3, 0).anchor('pier.board', x1 - 17.5, y + 1.5, -z + 0.25).anchor('pier.water', x1 + 60, 1.5, -10);
   return k.build();
 }
 
 /** The gangway: hinged on the pier, resting on the boat, and never quite still. */
 export function gangway(): Mesh {
-  const k = new Kit(31);
+  const k = new Kit(31); k.floor(1.95, 1.2, 0, 0.05, 0.95);
   k.paint(P.deck).boards(1.25, 1.9, 0, 0.03, 0.95, { board: 0.24, along: 'x', gap: 0.012 }); k.paint(P.timber).box(0.08, 0.12, 1.95, -0.6, -0.12, 0.95).box(0.08, 0.12, 1.95, 0.6, -0.12, 0.95);
   k.paint(P.pale); for (let i = 1; i < 6; i++) k.box(1.1, 0.025, 0.035, 0, 0.03, i * 0.32); k.paint(P.iron).push().move(0, 0.0, 0).roll(Math.PI / 2).cyl(0.03, 1.3, 0, -0.65, 0, 8).pop();
   for (const x of [-0.6, 0.6]) { k.paint(P.iron).beam([x, 0, 0.15], [x, 0.98, 0.15], 0.035).beam([x, 0, 1.75], [x, 0.98, 1.75], 0.035); k.paint(P.rope).sag([x, 0.95, 0.15], [x, 0.95, 1.75], 0.09, 0.017, 8); }

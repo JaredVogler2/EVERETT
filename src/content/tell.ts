@@ -1,0 +1,22 @@
+// Small things every script needs.
+import { castId, type Pid } from '../core/cast.ts';
+import { EVENING, type EveningNumbers } from '../core/evening.ts';
+import type { Scene } from '../core/scene.ts';
+import type { World } from '../core/world.ts';
+import type { TownCommand } from '../core/town/types.ts';
+
+export const who = castId;
+/** The evening's numbers for this world. Tests and later histories can move the weather or the clock. */
+export function numbers(w: World): EveningNumbers {
+  const over = w.story.flags; const n = { ...EVENING };
+  for (const k of Object.keys(n) as (keyof EveningNumbers)[]) { const v = over['evening.' + k]; if (typeof v === 'number') n[k] = v; }
+  return n;
+}
+/** A fact this person now holds. Used to pick what they can say, never to tell them something. */
+export const knows = (s: Scene, what: string): boolean => s.world.story.flags[`k:${s.you}:${what}`] === true;
+export const learn = (s: Scene, what: string, who: Pid = s.you): void => { s.world.story.flags[`k:${who}:${what}`] = true; };
+export const told = (w: World, who: Pid, what: string): boolean => w.story.flags[`k:${who}:${what}`] === true;
+/** Orders for the town that wait until the town is next awake. Scenes on the first evening run before it is built. */
+export function owe(w: World, c: TownCommand): void { const list = (w.story.arg.owed as TownCommand[] | undefined) ?? []; list.push(c); w.story.arg.owed = list; }
+export function settle(w: World): void { const list = (w.story.arg.owed as TownCommand[] | undefined) ?? []; delete w.story.arg.owed; for (const c of list) w.town.tell(c); }
+export const minutesOf = (n: number): string => n === 1 ? 'a minute' : `${['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'][n] ?? n} minutes`;

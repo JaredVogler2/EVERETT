@@ -23,7 +23,7 @@ export const RUN = 150;            // flat out in work boots
 export const LAND = {
   westShore: -240, eastShore: 214, bankTop: 2.1, pierDeck: 1.9,
   yardPier: { x0: -246, x1: -188, z: 2.6 }, townPier: { x0: 188, x1: 216, z: 2.6 },
-  berthWest: { x: -200, z: 7.2 }, berthEast: { x: 200, z: 7.2 }, launchWest: { x: -194, z: -5.6 }, launchEast: { x: 195, z: -5.6 },
+  berthWest: { x: -200, z: 7.2 }, berthEast: { x: 200, z: 7.2 }, launchWest: { x: -194, z: -7.3 }, launchEast: { x: 195, z: -5.6 },
   track: -249.5, gate: -255,
   hangar: { x0: -312, x1: -272, z0: -34, z1: 8, eave: 9, ridge: 13.5 },
   kitchen: { x0: -292, x1: -277, z0: 14, z1: 25 },
@@ -65,7 +65,7 @@ export const SPOTS: Record<SpotId, Spot> = Object.fromEntries([
   // On the water
   s('ferry', 'the Soonest', -200, 7.2, 1.55, 'water', 'landing'),
   s('wheelhouse', 'the wheelhouse', -198, 7.2, 3.9, 'water', 'landing', true),
-  s('launch', 'the Otherwise', -194, -5.6, 0.6, 'water', 'landing'),
+  s('launch', 'the Otherwise', -194, -7.3, 0.6, 'water', 'landing'),
   // The town side
   s('landing', 'the town landing', 203, 0.8, 1.9, 'town', 'landing'),
   s('lanterns', 'the lantern rail', 217, -9, 2.1, 'town', 'landing'),
