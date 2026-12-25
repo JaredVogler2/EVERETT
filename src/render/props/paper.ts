@@ -63,7 +63,7 @@ export function sketchbook(o?: Options): Mesh {
 
 /** The same form for thirty years. Kit fills it in, somebody else circles things. */
 export function workOrder(o?: Options): Mesh {
-  const three = o?.state === 'three', pages = three ? 1 : int(o, 'pages', 3, 1, 4), mark = three ? 0 : int(o, 'line', 5, 0, 9), rows = three ? 5 : 9, w = 150, h = 208, k = new Shop(26), L = -w / 2 + 9, R = w / 2 - 9, T = h / 2;
+  const signed = o?.state === 'signed', three = signed || o?.state === 'three', pages = three ? 1 : int(o, 'pages', 3, 1, 4), mark = three ? 0 : int(o, 'line', 5, 0, 9), rows = three ? 5 : 9, w = 150, h = 208, k = new Shop(26), L = -w / 2 + 9, R = w / 2 - 9, T = h / 2;
   const sheet = (q: Shop, c = S.white) => q.paint(c).paper([-w / 2, -10, w / 2], cuts(-h / 2, h / 2, 8), { back: c });
   sheet(k); k.anchor('grip', w / 2 - 9, -h * 0.2, 0).anchor('grip2', -w / 2 + 9, -h * 0.2, 0);
   k.paint(S.print).fill([[-w / 2 + 6, T - 6], [-w / 2 + 6, T - 21], [w / 2 - 6, T - 21], [w / 2 - 6, T - 6]], 0.06); k.paint(S.white).text('BELLWETHER AIR WORKS', 5.6, L + 2, T - 16.4, { align: 'left', weight: 0.95 });
@@ -73,8 +73,8 @@ export function workOrder(o?: Options): Mesh {
   for (let i = 0; i <= rows; i++) line(k, L, top - 8 - i * row, R, i === rows ? 0.6 : 0.28); for (const x of cols) k.ink([[x, top], [x, top - 8 - rows * row]], 0.35, { z: 0.1, step: 26 });
   for (let i = 0; i < Math.min(rows, 7); i++) { const y = top - 8 - (i + 1) * row + 3; k.paint(S.print).text(String((i + 1) * 10), 3.8, L + 6.5, y, { weight: 0.5 }); k.paint(S.carbon).scrawl(cols[1] + 3, y, [70, 54, 75, 48, 66, 73, 38][i], 4.6, 0.62, { loose: 1.25 }); k.text(['2.0', '1.5', '6.0', '.5', '4.0', '3.0', '1.0'][i], 4.4, cols[2] + 9, y, { weight: 0.62, hand: 0.1 }); k.scrawl(cols[3] + 3, y, 12, 4.4); }
   if (mark) { const y = top - 8 - mark * row + 5.4; k.anchor('tip', 0, y, 0); k.paint(S.crimson).ink(curve([[L + 30, y + 7.4], [L + 4, y + 5], [L - 3, y - 1], [L + 12, y - 7], [L + 60, y - 8.4], [L + 112, y - 6.6], [R + 3, y - 0.6], [L + 118, y + 6.8], [L + 66, y + 8.2], [L + 18, y + 6.8], [L - 1, y + 1.6], [L + 8, y - 5.4]], 4), 1.25, { z: 0.2, soft: 0.3 }); }
-  // Three lines, for three people. The last one has a pencil ring round it.
-  if (three) { for (let i = 0; i < 3; i++) { const y = -h / 2 + 53 - i * 18; k.paint(S.print); line(k, L + 34, y, R - 4, 0.45); k.words(L, y + 0.6, [24, 28, 21][i], 1.3); } k.paint(S.pencil).ink(curve([[L + 70, -h / 2 + 27], [L + 34, -h / 2 + 24], [L + 27, -h / 2 + 18], [L + 40, -h / 2 + 11], [L + 84, -h / 2 + 9.4], [R - 4, -h / 2 + 13], [R + 1, -h / 2 + 20], [R - 14, -h / 2 + 26], [L + 80, -h / 2 + 28.4], [L + 44, -h / 2 + 26]], 4), 1, { z: 0.2, soft: 0.4 }); }
+  // Three lines, for three people. Until somebody has signed on the last one it has a pencil ring round it.
+  if (three) { for (let i = 0; i < 3; i++) { const y = -h / 2 + 53 - i * 18; k.paint(S.print); line(k, L + 34, y, R - 4, 0.45); k.words(L, y + 0.6, [24, 28, 21][i], 1.3); if (signed) k.paint(i ? S.carbon : S.pencil).scrawl(L + 46, y + 2, [44, 52, 30][i], 6.4, 0.8); } if (!signed) k.paint(S.pencil).ink(curve([[L + 70, -h / 2 + 27], [L + 34, -h / 2 + 24], [L + 27, -h / 2 + 18], [L + 40, -h / 2 + 11], [L + 84, -h / 2 + 9.4], [R - 4, -h / 2 + 13], [R + 1, -h / 2 + 20], [R - 14, -h / 2 + 26], [L + 80, -h / 2 + 28.4], [L + 44, -h / 2 + 26]], 4), 1, { z: 0.2, soft: 0.4 }); }
   else { k.paint(S.print); line(k, L, -h / 2 + 15, L + 56, 0.3); k.words(L, -h / 2 + 11, 16, 1.1); k.paint(S.carbon).scrawl(L + 4, -h / 2 + 17, 40, 6, 0.8); }
   if (!three) k.push().move(R - 21, -h / 2 + 19, 0).roll(0.12).paint(S.carbonPale).ink(oblong(40, 15, 2, 1), 0.9, { closed: true, z: 0.1 }).text('BAY 4', 7, 0, -3.4, { weight: 1.1 }).pop();
   thumb(k, w / 2 - 14, 4, 1.05, 0.5, recolor(S.grey, 0xa39a89), 0.1);
