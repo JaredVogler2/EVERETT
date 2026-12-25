@@ -27,6 +27,8 @@ function plan(y: number, d: number): V3[] {
   return Array.from({ length: N }, (_, i) => i <= LAST ? at(SIDE[i], -1) : at(SIDE[N - i], 1));
 }
 const LEVELS: [number, number][] = [[0.3, 0.035], [0.62, 0.012], [0.98, 0], [1.37, 0.0], [1.47, 0.006], [2.2, 0.055], [2.31, 0.075], [2.45, 0.15], [2.58, 0.3], [2.69, 0.55], [2.75, 0.86]];
+/** The lining, a hand's breadth in at the sides and two fingers down at the crown. */
+const LINING = LEVELS.map(([y, d]): [number, number] => [y - 0.03 * Math.max(0, y - 2.31) / 0.44, d + 0.05]);
 /** A few places where the world has pressed back. */
 const DENTS: [V3, number, number][] = [[[-2.7, 0.75, 1.08], 0.42, 0.06], [[0.1, 0.95, -1.08], 0.34, 0.035], [[-3.28, 0.9, -0.4], 0.35, 0.05], [[-1.0, 2.6, 0.7], 0.4, 0.04]];
 function dent(p: V3): V3 { let [x, y, z] = p; for (const [c, r, deep] of DENTS) { const d = Math.hypot(x - c[0], y - c[1], z - c[2]); if (d < r) { const f = deep * (1 - d / r); x -= Math.sign(c[0] + 0.8) * (Math.abs(c[0]) > 3 ? f : 0); y -= c[1] > 2.4 ? f : 0; z -= Math.abs(c[2]) > 0.9 ? Math.sign(c[2]) * f : 0; } } return [x, y, z]; }
@@ -36,7 +38,7 @@ const OPEN = (i: number) => { const j = i < LAST ? i : N - 1 - i; return j < 3 |
 const DOORCELL = N - 5;                                             // between the points at x0 and x1 on the door side
 
 function shell(k: Kit) {
-  const out = LEVELS.map(([y, d]) => plan(y, d).map(dent)), inn = LEVELS.map(([y, d]) => plan(y, d + 0.05));
+  const out = LEVELS.map(([y, d]) => plan(y, d).map(dent)), inn = LINING.map(([y, d]) => plan(y, d));
   // Strips run from the back edge of the door round to its front edge.
   const from = DOORCELL + 1, order = Array.from({ length: N }, (_, i) => (from + i) % N), strip = (ring: V3[]) => order.map(i => ring[i]);
   const band = (a: number, b: number, paint: Paint) => k.paint(paint).skin(out.slice(a, b + 1).map(strip), { closed: false });
@@ -264,7 +266,7 @@ export function bus(opt: { door?: number; wheel?: boolean; tyres?: boolean } = {
   for (const s of [-1, 1]) k.solid(s > 0 ? DOOR.x0 + 3.3 : 4.8, 0.1, s > 0 ? (DOOR.x0 - 3.3) / 2 : -0.9, s * 1.06, 0.2, 2.5); k.solid(1.7, 1.9, 2.4, 0, 0, 1.4).solid(0.1, 2, -3.28, 0, 0.2, 2.5);
   k.zone('bus', 4.9, 2.0, 2.1, -0.8, F, 0, 0.4, 'iron');
   // A batten along the middle of the ceiling, over the joint nobody could get to meet.
-  k.openSky(0.32).paint(tint(CREAM, 0xc9b893)); for (const [a, h, b, g] of [[-2.74, 2.68, -0.911, 2.716], [-0.911, 2.716, 0.9, 2.713]]) k.quad([a, h, -0.028], [b, g, -0.028], [b, g, 0.028], [a, h, 0.028]); k.openSky(1);
+  const crown = plan(...LINING[LINING.length - 1]), mid = crown.reduce((q, v) => [q[0] + v[0] / N, q[1] + v[1] / N], [0, 0]); k.openSky(0.32).paint(tint(CREAM, 0xc9b893)); for (const [a, b] of [[crown[LAST], mid], [mid, crown[0]]]) k.quad([a[0], a[1] - 0.004, -0.028], [b[0], b[1] - 0.004, -0.028], [b[0], b[1] - 0.004, 0.028], [a[0], a[1] - 0.004, 0.028]); k.openSky(1);
   k.anchor('bus.doors', 1.05, 1.45, 1.05).mark('bus.door', 1.05, F, 0.2, 0).mark('bus.step', 1.05, 0.52, 0.62, Math.PI).mark('bus.outside', 1.05, 0.1, 1.85, Math.PI);
   return finish(k, []);
 }

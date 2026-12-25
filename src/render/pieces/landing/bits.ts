@@ -34,15 +34,16 @@ export function finish(k: Kit, on?: readonly number[], seen: readonly View[] = [
   return { ...m, position: pack(p, 3), normal: pack(m.normal, 4), color: pack(m.color, 4), aux: pack(m.aux, 4), uv: pack(m.uv, 2), index: idx.slice(0, n).map(q => at[q]) };
 }
 type Box = readonly [V3, V3];
-/** Where eyes can be when they look at a part of a piece, as boxes. `sun`: the sun gets in, so what is over open floor keeps its underside to throw a shadow with. */
-export interface View { room: Box; eyes: readonly Box[]; sun?: boolean }
+/** Where eyes can be when they look at a part of a piece, as boxes, and the opening they have to look through if there is one. `sun`: the sun gets in, so whatever is higher than this keeps its underside to throw a shadow with. The first view whose room holds a triangle is the one that counts. */
+export interface View { room: Box; eyes: readonly Box[]; through?: Box; sun?: number }
 /** A triangle shows only to somebody in front of it. Leaves out those that look away from every place an eye can be: the backs of pictures, the tops of cupboards. A box of eyes is in front of a plane if one of its corners is, so this is exact. */
 function faced(m: Mesh, views: readonly View[]): Mesh['index'] {
   const p = m.position, idx = m.index, out: number[] = [];
   for (let i = 0; i < idx.length; i += 3) {
     const v = [0, 1, 2].map(j => [0, 1, 2].map(a => p[idx[i + j] * 3 + a])), [a, b, c] = v, view = views.find(w => v.every(q => q.every((x, j) => x >= w.room[0][j] && x <= w.room[1][j]))); if (!view) { out.push(idx[i], idx[i + 1], idx[i + 2]); continue; }
     const u = b.map((x, j) => x - a[j]), w = c.map((x, j) => x - a[j]), n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n);
-    if ((view.sun && n[1] < -0.2 * l) || view.eyes.some(([lo, hi]) => n.reduce((s, x, j) => s + x * ((x > 0 ? hi[j] : lo[j]) - a[j]), 0) > 1e-5 * l)) out.push(idx[i], idx[i + 1], idx[i + 2]);
+    const faces = ([lo, hi]: Box) => n.reduce((s, x, j) => s + x * ((x > 0 ? hi[j] : lo[j]) - a[j]), 0) > 1e-5 * l;
+    if ((view.sun !== undefined && n[1] < -0.2 * l && Math.min(a[1], b[1], c[1]) > view.sun) || (view.eyes.some(faces) && (!view.through || faces(view.through)))) out.push(idx[i], idx[i + 1], idx[i + 2]);
   }
   return Uint32Array.from(out);
 }
@@ -57,10 +58,10 @@ function settle(m: Mesh, on: readonly number[]): Mesh['index'] {
   }
   for (const t of down) {
     const i = [idx[t * 3] * 3, idx[t * 3 + 1] * 3, idx[t * 3 + 2] * 3], h = p[i[0] + 1]; if (on.some(y => h < y + 0.012 && h > y - 0.4)) { keep[t] = 0; continue; }
-    // Held up over every bit of it, a finger's width off at most. The two sides of a sheet of paper do not hold each other up.
+    // Held up over every bit of it, a hair off at most. The two sides of a sheet of paper do not hold each other up.
     const held = (x: number, z: number): boolean => {
       for (const list of [near.get(cell(x, z)) ?? [], wide]) for (const o of list) {
-        const A = idx[o * 3] * 3, B = idx[o * 3 + 1] * 3, C = idx[o * 3 + 2] * 3, gap = h - p[A + 1]; if (gap < -0.0008 || gap > 0.012) continue;
+        const A = idx[o * 3] * 3, B = idx[o * 3 + 1] * 3, C = idx[o * 3 + 2] * 3, gap = h - p[A + 1]; if (gap < -0.0008 || gap > 0.0015) continue;
         const d = (p[B + 2] - p[C + 2]) * (p[A] - p[C]) + (p[C] - p[B]) * (p[A + 2] - p[C + 2]), u = ((p[B + 2] - p[C + 2]) * (x - p[C]) + (p[C] - p[B]) * (z - p[C + 2])) / d, v = ((p[C + 2] - p[A + 2]) * (x - p[C]) + (p[A] - p[C]) * (z - p[C + 2])) / d; if (!(u > -1e-4 && v > -1e-4 && u + v < 1.0001)) continue;
         if (gap < 0.0008) { let same = 0; for (const e of [A, B, C]) for (const f of i) if (Math.abs(p[e] - p[f]) + Math.abs(p[e + 1] - p[f + 1]) + Math.abs(p[e + 2] - p[f + 2]) < 0.001) same++; if (same > 1) return false; }
         return true;

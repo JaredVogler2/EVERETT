@@ -23,8 +23,11 @@ export function hallInside(opt: { use?: Use; kept?: number } = {}): Mesh {
   k.openSky(0.42).ground(F, 0.9, 0.6);
   shell(k, kept, lit); trusses(k, use, kept); stage(k, use, kept); seating(k, full, kept); piano(k, kept, lit); tape(k, use); hatch(k, use, lit); entrance(k, use, kept); wallThings(k, kept); lights(k, use, kept); body(k, full); wings(k, lit);
   // Four windows to the landing and three to the river. The back of the room gets what is left.
-  const pane: V3 = [X0 - 0.35, F, Z0 - 0.35]; const seen = [{ room: [[X0 - 0.02, F - 0.02, Z0 - 0.02], [X1 + 0.02, 12, Z1 + 0.001]] as const, sun: true, eyes: [[[X0 + 0.12, F + 0.45, Z0 + 0.12], [X1 - 0.12, S.y + 1.8, Z1 - 0.12]], [pane, [X1, 6.8, Z0 + 0.03]], [pane, [X0 + 0.03, 6.8, Z1]]] }];
-  return daylight(finish(k, [F], seen as unknown as View[]), [...H.north.map(o => ({ at: [(o.x0 + o.x1) / 2, (H.sill + H.head) / 2, Z0] as V3, to: [0, 0, 1] as V3, area: (o.x1 - o.x0) * (H.head - H.sill) })), ...H.west.map(o => ({ at: [X0, (H.sill + o.head) / 2, (o.z0 + o.z1) / 2] as V3, to: [1, 0, 0] as V3, area: (o.z1 - o.z0) * (o.head - H.sill) }))], 3, 0.13, (x, _, z) => z < Z1 + 0.03 && x < S.x + 0.35);
+  // Who can see what. Nobody gets behind the piano, and the kitchen and the cupboard are only ever looked into.
+  const pane: V3 = [X0 - 0.35, F, Z0 - 0.35], low: V3 = [X0 + 0.12, F + 0.45, Z0 + 0.12], sun = F + 0.3, hall: View['eyes'] = [[low, [S.x, F + 1.68, Z1]], [[S.x - 1, F + 0.45, Z0 + 0.12], [X1, S.y + 1.68, Z1]]], O = H.hatch;
+  const seen: View[] = [{ room: [[X0 - 0.2, F - 0.02, Z1 + 0.35], [S.x - 4, 12, 41]], eyes: hall, through: [[O.x0, O.y0, Z1 - 0.1], [O.x1, O.y1, Z1 + 0.2]] }, { room: [[223, F, Z1 + 0.001], [224.8, 5, Z1 + 0.9]], eyes: hall, through: [[223.1, F, Z1 - 0.02], [224.7, 4.75, Z1 + 0.02]] },
+    { room: [[233.9, F + 0.02, 35.55], [235.62, 4.4, Z1 + 0.001]], sun, eyes: [[low, [X1 - 0.12, S.y + 1.8, 35.5]]] }, { room: [[X0 - 0.02, F - 0.02, Z0 - 0.02], [X1 + 0.02, 12, Z1 + 0.001]], sun, eyes: [[low, [X1 - 0.12, S.y + 1.8, Z1 - 0.12]], [pane, [X1, 6.8, Z0 + 0.03]], [pane, [X0 + 0.03, 6.8, Z1]]] }];
+  return daylight(finish(k, [F], seen), [...H.north.map(o => ({ at: [(o.x0 + o.x1) / 2, (H.sill + H.head) / 2, Z0] as V3, to: [0, 0, 1] as V3, area: (o.x1 - o.x0) * (H.head - H.sill) })), ...H.west.map(o => ({ at: [X0, (H.sill + o.head) / 2, (o.z0 + o.z1) / 2] as V3, to: [1, 0, 0] as V3, area: (o.z1 - o.z0) * (o.head - H.sill) }))], 3, 0.13, (x, _, z) => z < Z1 + 0.03 && x < S.x + 0.35);
 }
 
 function shell(k: Kit, kept: number, lit: boolean) {

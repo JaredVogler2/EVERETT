@@ -13,7 +13,7 @@ const GREY: Paint = tint(P.pier, 0x776a5d, { vary: 0.16 }), NEW: Paint = tint(P.
 
 function pile(k: Kit, x: number, z: number, top: number, r = 0.15, lean = (k.rand() - 0.5) * 0.07, cap = false) {
   const tilt = (k.rand() - 0.5) * 0.04, ring = (y: number, q: number): V3[] => Array.from({ length: 8 }, (_, i) => { const a = -i / 8 * Math.PI * 2; return [x + lean * (y - top) + q * Math.cos(a), y, z + tilt * (y - top) + q * Math.sin(a)]; }), wet = 0.4 + k.rand() * 0.2;
-  k.paint(P.slime).skin([ring(-2.3, r * 1.2), ring(wet, r * 1.06)]); k.paint(P.pile).skin([ring(wet, r), ring(top, r * 0.95)], { caps: true });
+  k.paint(P.slime).skin([ring(-2.3, r * 1.2), ring(wet, r * 1.06)]); k.paint(P.pile).skin([ring(wet, r), ring(top, r * 0.95)]).fan(ring(top, r * 0.95));
   if (cap) k.paint(P.white).skin([ring(top - 0.07, r * 1.02), ring(top + 0.03, r * 0.9), ring(top + 0.055, r * 0.45)], { caps: true });
 }
 

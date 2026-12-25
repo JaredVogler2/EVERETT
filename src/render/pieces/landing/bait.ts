@@ -50,7 +50,9 @@ export function baitShop(opt: { shut?: boolean; wren?: boolean } = {}): Mesh {
   flat(k, x + 0.12, -21.2, B.x1 - 0.1, B.z1 - 0.05, B.shop); flat(k, x + DOOR.x, B.z1 - 0.1, x + DOOR.x + DOOR.w, B.z1 + 0.2, B.shop);
   k.zone('bait', 6.6, 2.9, 4.1, B.mid, Y, -19.1, 0.3, 'wood');
   k.mark('bait.counter', 228.9, Y, -16.12, Math.PI).mark('bait.door', x + DOOR.x + DOOR.w / 2 - 0.05, Y, -16.35, 0.2).mark('bait.keeper', 228.75, B.shop, -17.95, 0).mark('bait.inside', 226.6, B.shop, -18.7, 0.9).mark('stair.top', 222.92, B.floor, -24.62, -HALF, 'lean').mark('stair.foot', 222.95, Y, -18.75, -HALF * 0.6).mark('stair.under', 223.0, Y, -23.9, -HALF).mark('ice.door', 232.7, Y, -17.4, 0.2);
-  return finish(k, [Y]);
+  k.openSky(0.9).paint(TRIM).box(B.x1 - B.x0 + 0.06, 0.14, 0.05, (B.x0 + B.x1) / 2, B.belt - 0.07, B.z0 - 0.025);
+  // The shop is seen from the floor of it, and in at the door and the counter. Nobody is ever behind the tanks.
+  const F = B.shop, a = B.x0 + W, b = B.x1 - W, c = B.z1 - W; return finish(k, [Y], [{ room: [[a - 0.02, Y, -21.22], [b + 0.02, 5.14, c + 0.02]], sun: F + 0.3, eyes: [[[a + 0.12, F + 0.45, -21.08], [229.9, F + 1.75, c - 0.12]], [[224.5, Y + 0.3, c - 0.03], [230.25, 4.38, B.z1 + 0.1]]] }]);
 }
 
 function front(k: Kit, shut: boolean) {

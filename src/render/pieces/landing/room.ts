@@ -36,7 +36,10 @@ export function wrenRoom(opt: { year?: number; door?: number | boolean } = {}): 
   k.mark('wren.bed', 224.62, F, -20.56, Math.PI, 'lie', 0.5).mark('wren.bedside', 224.98, F, -21.34, 0.95, 'sit', 0.48).mark('wren.window', 224.66, F, -19.62, -HALF + 0.35).mark('wren.door', 224.78, F, -24.16, 0.7).mark('wren.outside', 223.22, F, -24.2, HALF).mark('wren.tam', 230.24, F, -22.72, Math.PI, 'lie', 0.48).mark('wren.odie', 230.24, F, -24.12, 0, 'lie', 1.38);
   k.mark('wren.table0', 227.06, F, -20.62, HALF, 'sit', 0.455).mark('wren.table1', 228.86, F, -20.06, -HALF, 'sit', 0.455).mark('wren.table2', 227.98, F, -18.94, Math.PI, 'sit', 0.455).mark('wren.table3', 228.86, F, -20.86, -HALF, 'sit', 0.6).mark('wren.sink', 228.85, F, -18.05, 0).mark('wren.stove', 229.55, F, -18.75, HALF).mark('wren.rug', 227.1, F, -22.9, 0.6, 'kneel').mark('wren.chair', 224.72, F, -18.2, HALF + 0.4, 'sit', 0.42);
   k.anchor('wren.shelf', 224.28, 6.6, -21.95).anchor('wren.wall', X0 + 0.015, 6.16, -21.14).anchor('wren.lamp', 224.4, 6.42, -21.5).anchor('wren.view', 214.7, 6.1, -20.16).anchor('wren.page', 224.78, 6.02, -21.2).anchor('wren.stain', 224.98, ceil(224.98), -22.3).anchor('wren.hinge', X0 - 0.05, F, B.door.z0 + 0.02);
-  const eyes: V3 = [X0 + 0.12, F + 0.42, Z0 + 0.12]; return finish(k, [], [{ room: [[X0 - 0.02, F - 0.02, Z0 - 0.02], [X1 + 0.02, 12, Z1 + 0.02]], sun: true, eyes: [[eyes, [X1 - 0.12, F + 1.95, Z1 - 0.12]], [[X0 - 0.6, F, Z0], [X0 + 0.03, B.door.top, B.bay.z1]], [[B.south[0].x0, B.sill, Z1 - 0.03], [B.south[1].x1, B.head, Z1 + 0.2]]] }]);
+  // Who can see what: spoons only from above, the stove never from behind, the rest from anywhere a head fits and in at the door and the windows.
+  const low: V3 = [X0 + 0.12, F + 0.42, Z0 + 0.12], high: V3 = [X1 - 0.12, F + 1.95, Z1 - 0.12], sun = F + 0.3;
+  return finish(k, [], [{ room: [[227, F + 0.63, -17.95], [227.6, F + 0.82, -17.3]], eyes: [[[low[0], F + 0.86, low[2]], high]] }, { room: [[229.95, F, -19.05], [X1 + 0.02, F + 2.1, -18.2]], sun, eyes: [[low, [230.3, high[1], high[2]]]] },
+    { room: [[X0 - 0.02, F - 0.02, Z0 - 0.02], [X1 + 0.02, 12, Z1 + 0.02]], sun, eyes: [[low, high], [[X0 - 0.6, F, B.door.z0], [X0 + 0.03, B.door.top, B.bay.z1]], [[B.south[0].x0, B.sill, Z1 - 0.03], [B.south[1].x1, B.head, Z1 + 0.2]]] }]);
 }
 
 function shell(k: Kit, old: boolean) {
