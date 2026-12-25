@@ -15,7 +15,7 @@ const flag = (s: Scene, k: string, v: number | string | boolean = true) => { s.w
 /** Six people and a deckhand, sitting the way they always sit. */
 function aboard(s: Scene) {
   s.put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' });
-  s.put(DELL, 'ferry.dell', { stance: 'lean', gaze: 'landing.clock' });
+  s.put(DELL, 'ferry.dell', { stance: 'sit', gaze: 'landing.clock' });
   s.put(EMMETT, 'ferry.seat0', { stance: 'sit', gaze: `p:${DELL}`, mood: [70, 40] });
   s.put(MAGS, 'ferry.seat1', { stance: 'sit', act: 'hide', at: 'pie' });
   s.put(OSRIC, 'ferry.seat4', { stance: 'sit' });
@@ -33,7 +33,7 @@ export const nell: Script = function* (s) {
   aboard(s);
   s.put(KIT, 'crossing.kit', { act: 'breathless' }).put(JO, 'crossing.jo', { act: 'breathless' });
   s.hear('drumRim', 'Tap. Tap-tap. Tap.', { at: 'ferry.dellRail', beats: [0, 42, 63, 104], gain: .5 });
-  s.does(DELL, 'tap', { at: 'ferry.dellRail', loop: true });
+  s.does(DELL, 'drum', { at: 'ferry.dellRail', loop: true });
   s.say(TOLLY, 'Three minutes, Nell.', { via: 'far' });
 
   const seen = new Set<string>();
@@ -129,7 +129,7 @@ function tapping(s: Scene) {
   s.say(DELL, 'I’m not tapping. I’m counting us in.', { to: NELL }).say(NELL, 'To what?');
   s.say(DELL, 'The 6:20. We’re all for the 6:20. I play at seven, out past the station, and if I’m late they’ve got a man with a machine.');
   s.say(EMMETT, 'I’m only going for the ride. But I’d hate to be the odd one out.');
-  s.looks(DELL, 'landing.clock').does(DELL, 'tap', { at: 'ferry.dellRail', loop: true });
+  s.looks(DELL, 'landing.clock').does(DELL, 'drum', { at: 'ferry.dellRail', loop: true });
   learn(s, 'six');
 }
 function* radio(s: Scene) {
@@ -185,7 +185,7 @@ export const kit: Script = function* (s) {
     s.until(clear).hear('coupling', undefined, { at: 'crossing.train' }).see('The last car goes through and takes the noise with it. There’s the pier. There’s no ferry on the end of it.');
   } else {
     s.cut('yardPier', KIT, 'crossing.kit', { t: clear, look: 'pier.head', stance: 'stand' });
-    s.put(JO, 'crossing.jo', { act: 'breathless' }).put(TOLLY, 'ferry.tolly', {}).put(DELL, 'ferry.dell', { stance: 'lean', act: 'tap', at: 'ferry.dellRail' }).put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'crossing.kit' }).put(BRAM, 'launch.helm', { stance: 'sit' });
+    s.put(JO, 'crossing.jo', { act: 'breathless' }).put(TOLLY, 'ferry.tolly', {}).put(DELL, 'ferry.dell', { stance: 'sit', act: 'drum', at: 'ferry.dellRail' }).put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'crossing.kit' }).put(BRAM, 'launch.helm', { stance: 'sit' });
     for (const [p, m] of [[EMMETT, 'ferry.seat0'], [MAGS, 'ferry.seat1'], [LOTTIE, 'ferry.seat3'], [OSRIC, 'ferry.seat4'], [PRIYA, 'ferry.seat6']] as const) s.put(p, m, { stance: 'sit' });
     s.thing('token', 'me', 'palm').thing('heron', 'me', 'pocket').thing('tuba', `p:${OSRIC}`).thing('pie', `p:${MAGS}`);
     s.hear('coupling', undefined, { at: 'crossing.train' }).see('The last car goes through. At the far end of the pier there’s a lamp, and a boat still under it.');

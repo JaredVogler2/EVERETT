@@ -1,0 +1,61 @@
+// The things you could do, pinned to the things you would do them to. Real
+// buttons, so a keyboard, a finger and a screen reader all find them.
+import type { Act } from '../core/scene.ts';
+import { priceOf } from './print.ts';
+import { clamp } from './pulse.ts';
+
+export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number }
+interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; x: number; y: number; vx: number; vy: number; w: number; h: number; mode: 'near' | 'edge'; born: number; order: number }
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+export class Handles {
+  readonly root = el('div', 'handles'); private pins: Pin[] = []; private now = 0;
+  /** Something was chosen. `turned` is false when it is out of sight and should be looked at first. */
+  onpick: (act: Act, visible: boolean) => void = () => {};
+  onpoint: (act: Act | null) => void = () => {};
+  taken: Act | null = null;
+  constructor(root: HTMLElement) { root.append(this.root); this.root.setAttribute('role', 'group'); this.root.setAttribute('aria-label', 'What you could do'); }
+  get acts(): Act[] { return this.pins.map(p => p.act); }
+  get count() { return this.pins.length; }
+  show(acts: readonly Act[]) {
+    this.clear(); acts.forEach((act, i) => {
+      const b = el('button', 'pin edge'), say = el('span', 'pin-say', act.say), price = priceOf(act); b.type = 'button'; b.dataset.id = act.id; b.append(el('i', 'pin-dot'), say);
+      if (price) b.append(el('span', 'pin-cost', price)); if (act.aside && act.weigh) b.append(el('span', 'pin-aside', act.aside)); if (act.off) { b.setAttribute('aria-disabled', 'true'); b.append(el('span', 'pin-off', act.off)); } if (act.weigh) b.classList.add('weigh'); if (act.meta) b.classList.add('meta');
+      b.setAttribute('aria-label', act.say + (price ? `. Takes ${price.replace('min', act.cost === 1 ? 'minute' : 'minutes').replace(/ h$/, act.cost! < 90 ? ' hour' : ' hours')}` : '') + (act.aside ? `. ${act.aside}` : '') + (act.off ? `. ${act.off}` : '')); b.setAttribute('aria-keyshortcuts', String(i + 1));
+      const pin: Pin = { act, el: b, say, x: -1, y: -1, vx: 0, vy: 0, w: 0, h: 0, mode: 'edge', born: this.now + i * .07, order: i };
+      b.addEventListener('click', e => { e.stopPropagation(); this.pick(pin); }); b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
+      this.root.append(b); this.pins.push(pin);
+    });
+  }
+  clear() { for (const p of this.pins) p.el.remove(); this.pins = []; this.taken = null; this.onpoint(null); }
+  private pick(p: Pin) { if (p.act.off) { p.el.classList.remove('no'); void p.el.offsetWidth; p.el.classList.add('no'); return; } this.onpick(p.act, p.mode === 'near'); }
+  key(n: number): boolean { const p = this.pins[n - 1]; if (!p) return false; p.el.focus({ preventScroll: true }); this.pick(p); return true; }
+  by(id: string): Act | undefined { return this.pins.find(p => p.act.id === id)?.act; }
+  focusFirst() { this.pins[0]?.el.focus({ preventScroll: true }); }
+
+  /** Lay them out round what they belong to, without covering one another. */
+  update(dt: number, find: (a: Act) => Seen | null, w: number, h: number, quick = false, avoid: readonly { x: number; y: number; r: number }[] = []) {
+    this.now += dt; const tall = w < 620, foot = tall ? 118 : 96, near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
+    for (const p of this.pins) {
+      const s = p.act.on ? find(p.act) : null; if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
+      const ok = s && s.front && s.x > 26 && s.x < w - 26 && s.y > 30 && s.y < h - 40; const was = p.mode; p.mode = ok ? 'near' : 'edge';
+      if (ok) { p.vx = s.x; p.vy = s.y; near.push(p); } else if (s) (s.side < 0 ? left : right).push(p); else none.push(p);
+      if (was !== p.mode) { p.el.classList.toggle('edge', !ok); p.w = 0; } p.el.classList.toggle('toLeft', !ok && !!s && s.side < 0); p.el.classList.toggle('toRight', !ok && !!s && s.side > 0);
+    }
+    // What is out of sight waits at the side it is on. Everything else stands by its object and keeps clear of the rest.
+    const put: { x: number; y: number; w: number; h: number }[] = [], keep = (p: Pin, x: number, y: number) => { const W = Math.max(p.w, 44), H = Math.max(p.h, 44); this.move(p, x, y, dt, quick); put.push({ x, y, w: W, h: H }); };
+    const stack = (list: Pin[], side: -1 | 1) => { const whole = list.reduce((s, p) => s + Math.max(p.h, 44) + 6, 0); let y = Math.max(60, h - foot - (tall ? 8 : -30) - whole); for (const p of list) { keep(p, side < 0 ? 10 : w - Math.max(p.w, 44) - 10, y); y += Math.max(p.h, 44) + 6; } };
+    stack(left, -1); stack(right, 1); if (none.length) { let x = w / 2 - none.reduce((s, p) => s + Math.max(p.w, 44) + 10, 0) / 2, y = h - foot - 52 - (tall ? (none.length - 1) * 50 : 0); for (const p of none) { keep(p, tall ? w / 2 - p.w / 2 : x, y); if (tall) y += 50; else x += Math.max(p.w, 44) + 10; } }
+    near.sort((a, b) => a.vy - b.vy || a.order - b.order);
+    for (const p of near) {
+      const W = Math.max(p.w, 44), H = Math.max(p.h, 44), over = p.vx + W > w - 10, right = clamp(p.vx - 16, 8, w - W - 8), left = clamp(p.vx - W + 16, 8, w - W - 8), y0 = clamp(p.vy - H / 2, 8, h - H - foot); let best = { x: over ? left : right, y: y0, flip: over }, cost = Infinity;
+      // The nearest gap, tried above, below and then to either side, and not over anybody's face.
+      const hits = (x: number, y: number) => put.some(q => x < q.x + q.w + 6 && x + W + 6 > q.x && y < q.y + q.h + 5 && y + H + 5 > q.y);
+      const rude = (x: number, y: number) => { let c = 0; for (const f of avoid) { const dx = Math.max(x - f.x, 0, f.x - x - W), dy = Math.max(y - f.y, 0, f.y - y - H); if (dx * dx + dy * dy < f.r * f.r) c += 46; } for (const o of near) if (o !== p && o.vx > x && o.vx < x + W && o.vy > y && o.vy < y + H) c += 30; return c; };
+      for (const flip of over ? [true, false] : [false, true]) for (const dx of [0, W * .55, -W * .55]) for (let k = 0; k < 9; k++) for (const s of k ? [1, -1] : [1]) { const x0 = flip ? left : right, x = clamp(x0 + dx, 8, w - W - 8), y = y0 + s * k * 22; if (y < 8 || y > h - H - foot) continue; let c = k * 22 + Math.abs(x - x0) * .5 + (flip === over ? 0 : 14) + (p.x < 0 ? 0 : Math.min(40, Math.hypot(x - p.x, y - p.y) * .2)); if (c >= cost || hits(x, y)) continue; c += rude(x, y); if (c < cost) { best = { x, y, flip }; cost = c; } }
+      p.el.classList.toggle('flip', best.flip); keep(p, best.x, best.y);
+    }
+    for (const p of this.pins) p.el.classList.toggle('on', this.now >= p.born);
+  }
+  private move(p: Pin, x: number, y: number, dt: number, quick: boolean) { const k = p.x < 0 || quick ? 1 : 1 - Math.exp(-dt * 16); p.x += (x - p.x) * k; p.y += (y - p.y) * k; if (p.x < 0) { p.x = x; p.y = y; } p.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }
+}
