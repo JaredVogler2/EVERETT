@@ -1,39 +1,41 @@
 // Turns a script into something that happens in front of you. The script only
 // ever says what; how long, from which side and with which hand is up to here.
-import { Vector3 } from 'three';
-import { DAY } from '../core/clock.ts';
-import { clockText } from '../core/clock.ts';
+import { Vector3, type Object3D } from 'three';
+import { clockText, DAY, yearOf } from '../core/clock.ts';
 import type { Act, Beat, Gesture, Handle, Tableau, View, Weather } from '../core/scene.ts';
 import { setLight } from '../render/look.ts';
 import type { Stage } from '../render/stage.ts';
 import { look as light } from '../render/look.ts';
 import type { Sound, Cue, XYZ } from '../audio/types.ts';
-import type { Gait, Grip, OwnHands } from '../render/people/types.ts';
+import type { Hands } from '../render/people/own.ts';
+import type { Gait, Grip } from '../render/people/types.ts';
+import type { Options } from '../render/pieces/index.ts';
 import type { Actors, Person } from './actors.ts';
 import { Captions } from './captions.ts';
 import type { Eye } from './eye.ts';
 import type { Handles } from './handles.ts';
-import type { Area } from './layout.ts';
 import { clamp, ease, Pulse, smooth, turnBy } from './pulse.ts';
 import { inward } from './ground.ts';
 import type { TownSet } from './set.ts';
-import { Strike, type Tool } from './strike.ts';
-import type { Things } from './things.ts';
+import type { Bench, Toy } from './toys.ts';
+import { pecking, type Things } from './things.ts';
+import { PECK } from '../render/props/rigs.ts';
 
-export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: OwnHands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void }
+export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void }
 export interface Curtain { fade(to: number, s: number): Promise<void>; lids(open: number, s: number): Promise<void>; card(title: string, sub?: string, s?: number): Promise<void> }
 type Of<K extends Beat['b']> = Extract<Beat, { b: K }>;
 const SETUP = new Set<Beat['b']>(['be', 'thing', 'ride', 'set', 'sky', 'music']);
-/** Which parts of the town each place needs before the curtain goes up, and which can follow. */
-const NEEDS: Record<string, [Area[], Area[]]> = {
-  ferry: [['ferry', 'yard'], ['launch', 'freight', 'landing', 'rise']], yardPier: [['yard', 'ferry', 'launch', 'freight'], ['landing', 'bus']], bus: [['bus', 'landing'], ['rise', 'ferry', 'yard', 'launch']], wrenRoom: [['landing'], ['bus', 'ferry', 'yard', 'launch', 'rise']],
-};
+/** Rooms that are nowhere near where they say they are. Nobody flies in or out through the wall. */
+const SEALED = new Set(['home', 'room', 'under']);
+/** Cold river, and a lamp from very close up. */
+const DEEP: V3 = [.004, .02, .03], WARM: V3 = [1.5, 1.02, .52];
+type V3 = [number, number, number];
 const GRIP: Partial<Record<Gesture, Grip>> = { pull: 'wrap', hold: 'wrap', take: 'wrap', put: 'wrap', give: 'pinch', knock: 'fist', turn: 'rest', wind: 'pinch', write: 'pinch', light: 'pinch', peg: 'pinch', tune: 'wrap', crank: 'wrap', steer: 'rest' };
 
 export class Performer {
   private c: Crew; private cut = 0;
   /** Story minutes, moving smoothly. The rules only ever know whole ones. */
-  t = 0; private limit = 0; private weather: Weather = 'fair'; private wash = 0; private strike: Strike | null = null;
+  t = 0; private limit = 0; weather: Weather = 'fair'; private started = false;
   playing = false; you = 0; place = ''; scene = '';
   /** Used when something should be looked at while it speaks. */
   private last: View | null = null;
@@ -51,20 +53,26 @@ export class Performer {
 
   // ---- curtain up in the middle of a scene
   async open(v: View, people: Record<number, Person>) {
-    this.stop(); const mine = ++this.cut, c = this.c, s = v.stage; c.actors.people = { ...c.actors.people, ...people }; this.enter(s.you.pid, s.place, v.scene); this.t = v.t; this.limit = v.t + .85; this.weather = s.weather;
-    const [now, soon] = NEEDS[s.place] ?? [['landing', 'yard', 'ferry'], []]; await c.set.need(...now); if (mine !== this.cut) return; void c.set.need(...soon);
+    this.stop(); const mine = ++this.cut, c = this.c, s = v.stage; c.actors.people = { ...c.actors.people, ...people }; this.started = true; this.enter(s.you.pid, s.place, v.scene); this.t = v.t; this.limit = v.t + .85; this.weather = s.weather; this.signs(v);
+    await Promise.all([c.set.scene(s.place, yearOf(v.t), Object.entries(s.sets)), c.actors.ready(Object.keys(s.cast).map(Number))]); if (mine !== this.cut) return; void c.set.soon(s.place);
     for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, this.t, 0, c.eye.at, c.eye.ahead);
     c.actors.only(new Set(Object.keys(s.cast).map(Number))); for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p);
     c.things.clear(new Set(Object.keys(s.things))); for (const [id, x] of Object.entries(s.things)) void c.things.put(id, x.at, x.state);
-    const w = c.set.where(s.you.mark); c.eye.settle(w, s.you.stance, s.you.look ? this.point(s.you.look) : undefined); if (s.you.look) c.eye.attend(() => this.point(s.you.look!), { force: true });
-    c.sound.theme((s.music?.theme ?? null) as never, { voices: s.music?.voices }); this.last = v;
+    const w = c.set.where(s.you.mark), deep = s.place === 'under'; c.eye.settle(w, s.you.stance, deep ? c.set.deep.where('under.ahead') : s.you.look ? this.point(s.you.look) : undefined); if (s.you.look && !deep) c.eye.attend(() => this.point(s.you.look!), { force: true });
+    this.lastMark = s.you.mark; c.sound.theme((s.music?.theme ?? null) as never, { voices: s.music?.voices }); this.last = v;
   }
   private stand(pid: number, mark: Handle, p: Tableau['cast'][string]) { if (this.c.actors.people[pid]) this.c.actors.put(pid, mark, p); }
-  private enter(pid: number, place: string, scene: string) { this.you = pid; this.place = place; this.scene = scene; const c = this.c, p = c.actors.people[pid]; c.actors.you = pid; if (p) { const h = height(p); c.eye.build = { stand: h * .935, torso: h * .45 }; c.hands?.dress(p.look, p.age); } }
+  private enter(pid: number, place: string, scene: string) {
+    this.you = pid; this.place = place; this.scene = scene; const c = this.c, p = c.actors.people[pid]; c.actors.you = pid; if (c.hands) c.hands.root.visible = !!p;
+    // Between people there is no body to speak of: a pair of eyes, a little under two metres of them.
+    if (p) { const h = height(p); c.eye.build = { stand: h * .935, torso: h * .45 }; c.hands?.dress(p.look, p.age, p.seed); } else c.eye.build = { stand: 1.5, torso: .7 };
+  }
+  /** Down there, whatever could be taken hold of is already hanging in the light before anybody says so. */
+  private signs(v: View) { this.c.set.deep.offer(v.acts.map(a => a.on ?? '').filter(on => on.startsWith('under.') && on !== 'under.hull')); }
 
   // ---- playing it through
   async play(v: View, people: Record<number, Person>): Promise<boolean> {
-    const mine = ++this.cut, c = this.c, b = v.beats; c.actors.people = { ...c.actors.people, ...people }; this.playing = true; this.last = v; c.captions.hold(false);
+    const mine = ++this.cut, c = this.c, b = v.beats; c.actors.people = { ...c.actors.people, ...people }; this.playing = true; this.last = v; c.captions.hold(false); if (this.place === 'under') this.signs(v);
     const gone = () => mine !== this.cut;
     for (let i = 0; i < b.length; i++) {
       const x = b[i]; if (gone()) return false;
@@ -76,7 +84,7 @@ export class Performer {
     if (gone()) return false; this.t = Math.max(this.t, v.t); this.limit = v.t + .85; this.playing = false; return true;
   }
   /** Stop everything at once. Used when the player leaves for another history. */
-  stop() { this.cut++; this.passing = false; this.strike = null; this.c.pulse.clear(); this.c.eye.land(); this.c.captions.clear(); this.c.handles.clear(); this.playing = false; }
+  stop() { this.clearWash(); this.cut++; this.passing = false; this.loose(); this.c.pulse.clear(); this.c.eye.land(); this.c.captions.clear(); this.c.handles.clear(); this.playing = false; }
 
   private async beat(x: Beat, gone: () => boolean): Promise<void> {
     const c = this.c;
@@ -104,7 +112,7 @@ export class Performer {
       case 'rest': return c.pulse.wait(x.s);
       case 'card': return c.curtain.card(x.title, x.sub);
       case 'music': c.sound.theme(x.theme as never, { voices: x.voices }); return;
-      case 'fade': return x.to === 'clear' ? c.curtain.fade(0, x.s) : x.to === 'under' ? this.sink(x.s) : c.curtain.fade(1, x.s);
+      case 'fade': return x.to === 'clear' ? c.curtain.fade(0, x.s) : x.to === 'under' ? this.sink(x.s) : this.place === 'under' ? this.rise(x.s) : c.curtain.fade(1, x.s);
       default: return;
     }
   }
@@ -116,7 +124,7 @@ export class Performer {
       // Heads turn to people near enough to talk to. A shout from the deck below does not need a face.
       const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (off > wide && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7 });
     } else { c.captions.from(0); if (mine && x.to) { const t = c.actors.cast.get(x.to); if (t) { c.actors.gaze(x.to, 'me'); const p = () => this.point(`p:${x.to}`); if (c.eye.off(p()) > .5) c.eye.attend(p, { rate: 1.9 }); } } }
-    await c.pulse.wait(s); if (!gone()) await c.pulse.wait(.14);
+    c.sound.hush?.(1, .25); await c.pulse.wait(s); if (!gone()) await c.pulse.wait(.14); c.sound.hush?.(0, 1.1);
   }
   private side(p: Vector3): -1 | 1 | 2 { const e = this.c.eye, d = turnBy(e.yaw, e.toward(p).yaw); return Math.abs(d) > 2.4 ? 2 : d > 0 ? -1 : 1; }
   private async hear(x: Of<'hear'>) {
@@ -125,6 +133,7 @@ export class Performer {
       span = (x.beats[x.beats.length - 1] ?? 0) / 100;
       if (!own) { c.sound.rhythm(x.cue as Cue, x.beats.map(b => b / 100), { at, gain: x.gain, force: x.force }); x.beats.forEach(b => { void c.pulse.wait(b / 100, false).then(() => { if (x.cue === 'bell') { c.set.swing = 1; } if (x.at) c.ring(this.point(x.at), x.gain ?? 1); if (x.at === 'office.window') this.blink('officeLamp'); if (x.at === 'wren.lamp') this.blink('wrenLamp'); }); }); }
     } else c.sound.play(x.cue as Cue, { at, gain: x.gain, force: x.force });
+    if (x.cue === 'peck' && x.beats) { const beats = x.beats.map(b => b / 100); if (x.at === 'fair.stand') void c.pulse.tween(span + .7, k => { const s = k * (span + .7); c.set.moving.beak = pecking(s, beats) / PECK; }, false).then(() => { c.set.moving.beak = null; }); else c.things.peck(x.at, beats); }
     if (own) { this.rung = false; return c.pulse.wait(.3); }
     await c.pulse.wait(Math.max(s, x.beats ? Math.min(span + .5, 3.4) : .12));
   }
@@ -134,52 +143,97 @@ export class Performer {
 
   private async me(x: Of<'me'>) {
     const c = this.c; const legs: Promise<unknown>[] = [];
-    if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) legs.push(this.walk(x.mark, d > 12 ? 4.4 : 1.8, x.stance)); else if (x.stance) c.eye.pose(x.stance, w); }
+    if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) { legs.push(this.walk(x.mark, d > 12 ? 4.4 : 1.8, x.stance, x.look)); if (x.look) { this.lookedAt = x.look; x = { ...x, look: undefined }; } } else if (x.stance) c.eye.pose(x.stance, w); }
     else if (x.stance) c.eye.pose(x.stance);
     if (x.stance === 'lean' && x.at) c.eye.leanOut(c.set.where(x.at)); else if (x.stance || x.mark) c.eye.leanOut(null);
-    if (x.look) { const l = x.look; c.eye.attend(() => this.point(l), { force: true, rate: x.mark ? 1.6 : 2.6 }); legs.push(c.pulse.wait(.7)); }
+    if (x.look) { const l = x.look; this.lookedAt = l; c.eye.attend(() => this.point(l), { force: true, rate: x.mark ? 1.6 : 2.6 }); legs.push(c.pulse.wait(.7)); }
     if (x.act && x.at && !this.holding) legs.push(this.reach(x.act, x.at, x.s ?? 1.1)); else if (x.act === 'signal') legs.push(this.signal());
     await Promise.all(legs);
   }
+  private lookedAt = '';
   /** Your own legs, along the floor, at the pace the moment needs. */
-  async walk(mark: Handle, speed: number, stance?: Tableau['you']['stance']) {
+  async walk(mark: Handle, speed: number, stance?: Tableau['you']['stance'], look?: Handle) {
     const c = this.c, w = c.set.where(mark), from = c.eye.world(), f = c.set.ground.floor(from.x, from.z, from.y + .1), end = c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = c.set.ground.way([from.x, f?.y ?? from.y, from.z], [w.at.x, end?.y ?? w.at.y, w.at.z]);
     let l = 0; for (let i = 1; i < way.length; i++) l += Math.hypot(way[i][0] - way[i - 1][0], way[i][2] - way[i - 1][2]);
     const frame = c.eye.body === w.body ? w.body : c.set.land, start = c.eye.world(); c.eye.yaw += c.eye.body.deck.ry - frame.deck.ry; c.eye.body = frame; c.eye.feet.set(...inward(frame.deck, start.x, start.y, start.z));
-    const s = clamp(l / speed, .5, 11); this.step_ = speed > 3 ? 'run' : 'walk'; await c.eye.travel(way.map(p => inward(frame.deck, ...p)), frame, s); this.step_ = null;
-    const n = c.set.where(mark), sit = stance ?? (n.pose === 'sit' ? 'sit' : undefined); if (c.eye.body !== n.body) { c.eye.yaw += c.eye.body.deck.ry - n.body.deck.ry; c.eye.body = n.body; } c.eye.feet.set(...inward(n.body.deck, n.at.x, n.at.y, n.at.z)); if (sit) c.eye.pose(sit, n);
+    const s = clamp(l / speed, .5, 11); this.step_ = speed > 3 ? 'run' : 'walk'; const see = () => { if (look) c.eye.attend(() => this.point(look), { force: true, rate: 2.2, hold: true }); }; if (look) void c.pulse.wait(s * .62, false).then(() => { if (this.step_) see(); }); await c.eye.travel(way.map(p => inward(frame.deck, ...p)), frame, s); this.step_ = null;
+    const n = c.set.where(mark), sit = stance ?? (n.pose === 'sit' ? 'sit' : undefined); if (c.eye.body !== n.body) { c.eye.yaw += c.eye.body.deck.ry - n.body.deck.ry; c.eye.body = n.body; } c.eye.feet.set(...inward(n.body.deck, n.at.x, n.at.y, n.at.z)); if (sit) c.eye.pose(sit, n); if (look) { c.eye.attend(() => this.point(look), { force: true, rate: 2.6 }); await c.pulse.wait(.45); }
   }
   step_: 'run' | 'walk' | null = null;
 
   // ---- hands
   holding: Act | null = null;
-  private async reach(how: Gesture, at: Handle, s: number) { const h = this.c.hands; if (!h || !this.c.motion()) { await this.c.pulse.wait(Math.min(s, .5)); return; } const side = this.handFor(at); await Promise.race([h.reach(side, this.point(at), GRIP[how] ?? 'rest', { seconds: .42 }), this.c.pulse.wait(.7, false)]); await this.c.pulse.wait(s * .5); void h.leave(side, .5); }
-  private handFor(at: Handle): 'L' | 'R' { const d = turnBy(this.c.eye.yaw, this.c.eye.toward(this.point(at)).yaw); return d > .12 ? 'L' : 'R'; }
-  private async signal() { const h = this.c.hands; if (!h) return this.c.pulse.wait(.5); const p = this.c.eye.at.clone().addScaledVector(this.c.eye.ahead, .52).addScaledVector(UPWARD, -.06); await Promise.race([h.reach('L', p, 'open', { seconds: .34 }), this.c.pulse.wait(.6, false)]); await this.c.pulse.wait(.8); void h.leave('L', .5); }
+  /** What a name is fastened to, so that a hand on it goes where it goes. */
+  private on(at: Handle): Object3D | undefined { if (at === 'ferry.cord') return this.c.set.cord; if (at === 'ferry.wheel') return this.c.set.wheel; const p = /^p:(\d+)$/.exec(at); if (p) return this.c.actors.cast.get(Number(p[1]))?.fig.root; return this.c.set.where(at).body.group; }
+  /** An arm is as long as it is. Further off than that, a hand goes out toward it and stops. */
+  private within(at: Handle, most = 1.05): { p: Vector3; near: boolean } { const p = this.point(at), d = p.clone().sub(this.c.eye.at), l = d.length(); if (/^p:/.test(at)) p.y -= .34; if (l <= most) return { p, near: true }; return { p: this.c.eye.at.clone().addScaledVector(d, .56 / l).addScaledVector(UPWARD, -.1), near: false }; }
+  private async reach(how: Gesture, at: Handle, s: number) {
+    const c = this.c, h = c.hands; if (!h || !c.motion() || at === 'me' || at.startsWith('me.') || how === 'look' || how === 'listen' || how === 'wait' || how === 'walk') { await c.pulse.wait(Math.min(s, .5)); return; }
+    const { p, near } = this.within(at), side = this.handFor(at), grip = near ? GRIP[how] ?? 'rest' : 'open'; await Promise.race([h.reach(side, p, grip, { seconds: .42, on: near ? this.on(at) : c.eye.body.group }), c.pulse.wait(.7, false)]); await c.pulse.wait(s * .5); void h.leave(side, .5);
+  }
+  private handFor(at: Handle): 'L' | 'R' { const free = this.c.things.mine; if (free.R && !free.L) return 'L'; if (free.L && !free.R) return 'R'; const d = turnBy(this.c.eye.yaw, this.c.eye.toward(this.point(at)).yaw); return d > .12 ? 'L' : 'R'; }
+  private async signal() { const h = this.c.hands; if (!h || !this.c.motion()) return this.c.pulse.wait(.5); const p = this.c.eye.at.clone().addScaledVector(this.c.eye.ahead, .52).addScaledVector(UPWARD, -.06); await Promise.race([h.reach('L', p, 'open', { seconds: .34, on: this.c.eye.body.group }), this.c.pulse.wait(.6, false)]); await this.c.pulse.wait(.8); void h.leave('L', .5); }
 
   /** Take hold of something you might not go through with. */
   async take(a: Act) {
-    this.holding = a; const c = this.c, h = c.hands, at = a.on; c.eye.focus(1); if (at) c.eye.attend(() => this.point(at), { force: true, rate: 3 });
-    if (h && at && c.motion()) {
-      if (a.how === 'give' && c.things.mine.R) { const p = () => this.c.eye.at.clone().addScaledVector(this.c.eye.ahead, .5).addScaledVector(UPWARD, -.2); await Promise.race([h.reach('R', p(), 'palm', { seconds: .5 }), c.pulse.wait(.8, false)]); const pid = /^p:(\d+)$/.exec(at); if (pid) { c.actors.gaze(Number(pid[1]), 'me'); } }
-      else if (a.how === 'signal' || a.how === 'talk') { if (a.on?.includes('radio')) await Promise.race([h.reach('R', this.point(at), 'wrap', { seconds: .5 }), c.pulse.wait(.8, false)]); }
-      else await Promise.race([h.reach(a.play === 'bell' ? 'R' : this.handFor(at), this.point(at), GRIP[a.how ?? 'hold'] ?? 'wrap', { seconds: .5 }), c.pulse.wait(.8, false)]);
+    this.holding = a; if (Array.isArray(a.with?.pegs)) this.c.things.plan?.think(a.with.pegs as number[]); const c = this.c, h = c.hands, at = a.on; c.eye.focus(1); if (at) c.eye.attend(() => this.point(at), { force: true, rate: 3 });
+    if (!h || !at || !c.motion() || at.startsWith('under.')) return; const soon = (p: Promise<unknown>) => Promise.race([p, c.pulse.wait(.8, false)]), pid = /^p:(\d+)$/.exec(at);
+    if (a.how === 'give' && c.things.mine.R) { const p = c.eye.at.clone().addScaledVector(c.eye.ahead, .5).addScaledVector(UPWARD, -.2); await soon(h.reach('R', p, 'palm', { seconds: .5, on: c.eye.body.group })); if (pid) c.actors.gaze(Number(pid[1]), 'me'); return; }
+    if (a.how === 'look' || a.how === 'listen' || a.how === 'wait' || a.how === 'walk' || ((a.how === 'signal' || a.how === 'talk') && !at.includes('radio'))) return;
+    if (a.play) { const both = this.fit(a); if (both) { await soon(both); return; } }
+    const { p, near } = this.within(at); await soon(h.reach(a.play === 'bell' ? 'R' : this.handFor(at), p, near ? GRIP[a.how ?? 'hold'] ?? 'wrap' : 'open', { seconds: .5, on: near ? this.on(at) : c.eye.body.group, ...(a.play === 'bell' ? { size: .024 } : {}) }));
+  }
+  /** Where two hands go on something made for two hands. */
+  private fit(a: Act): Promise<unknown> | null {
+    const c = this.c, h = c.hands!, m = c.set.moving, s = .5, r = this.sides(), at = (o: Object3D, x: number, y: number, z: number) => { o.updateWorldMatrix(true, false); return o.localToWorld(new Vector3(x, y, z)); };
+    if (a.play === 'steer' && a.with?.oars) {
+      if (this.place === 'row') { if (m.oars.length < 2) return null; m.oar = 1; return Promise.all(m.oars.map((o, i) => h.reach(i ? 'L' : 'R', at(o, 0, 0, -.45), 'wrap', { seconds: s, on: o, size: .021 }))); }
+      m.scull = 0; return Promise.all([h.reach('L', at(m.big, 0, 0, -1.5), 'wrap', { seconds: s, on: m.big, size: .034 }), h.reach('R', at(m.big, 0, 0, -1.05), 'wrap', { seconds: s, on: m.big, size: .034 })]);
     }
+    if (a.play === 'steer') { const w = c.set.wheel, R = .43; return Promise.all([h.reach('L', at(w, -.02, R * .62, -R * .78), 'wrap', { seconds: s, on: w, size: .018 }), h.reach('R', at(w, -.02, R * .62, R * .78), 'wrap', { seconds: s, on: w, size: .018 })]); }
+    if (a.play === 'crank') { const o = m.handle; return h.reach('R', at(o, Math.cos(-.6) * .17, Math.sin(-.6) * .17, .07), 'wrap', { seconds: s, on: o, size: .02 }); }
+    if (a.play === 'tune') { const o = c.things.get('hammer'); if (!o?.parent || a.with?.hands === 'pim') return null; this.pinned = o.rotation.y; return h.reach('R', at(o, -.04, 0, 0), 'wrap', { seconds: s, on: o, size: .014 }); }
+    if (a.play === 'left') { const p = this.point(a.on!), on = this.on(a.on!); return h.reach('L', p.clone().addScaledVector(r, a.on === 'gus.arm' ? 0 : -.14).addScaledVector(UPWARD, .02), 'rest', { seconds: s, on }); }
+    if (a.play === 'drum') { const p = this.point(a.on!), on = c.eye.body.group; return Promise.all((['L', 'R'] as const).map(k => h.reach(k, p.clone().addScaledVector(r, k === 'R' ? .15 : -.15).addScaledVector(UPWARD, .22), 'wrap', { seconds: s, on }))); }
+    return null;
   }
   /** Changed your mind. */
-  release() { this.holding = null; this.strike = null; this.c.eye.focus(0); void this.c.hands?.leave(undefined, .45); }
-  done() { this.holding = null; this.c.eye.focus(0); void this.c.pulse.wait(.5, false).then(() => { if (!this.holding) void this.c.hands?.leave(undefined, .6); }); }
+  release() { this.holding = null; this.loose(); this.c.eye.focus(0); void this.c.hands?.leave(undefined, .45); }
+  /** Whatever was being worked goes back to doing what it does by itself. */
+  private loose() { this.toy = null; const m = this.c.set.moving; m.oar = m.scull = m.beak = null; this.c.things.water = null; for (const o of Object.values(this.c.set.adrift)) o.held = false; this.c.things.plan?.think(null); }
+  done() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.pulse.wait(.5, false).then(() => { if (!this.holding) void this.c.hands?.leave(undefined, .6); }); }
 
-  /** Something played with the hands. Resolves with the rhythm once it falls quiet. */
-  beatOut(a: Act, lead: readonly number[] | undefined, ondone: (beats: number[]) => void): Strike {
-    const c = this.c, tool: Tool = a.play === 'bell' ? 'bell' : a.on === 'wren.lamp' ? 'lamp' : a.play === 'drum' ? 'drum' : 'knock';
-    this.strike = new Strike({ tool, lead, quiet: tool === 'bell' ? 1.7 : 1.3, onstrike: (n, by) => {
-      const at = a.on ? this.point(a.on) : c.eye.at, p: XYZ = [at.x, at.y, at.z];
-      if (tool === 'bell') { c.sound.play('bell', { at: this.xyz('ferry.bell'), force: by === 'hand' ? .8 : .5, seed: n }); c.set.swing = by === 'hand' ? 1 : .6; if (by === 'hand') this.tug = 1; c.ring(this.point('ferry.bell'), 1); this.rung = true; }
-      else if (tool === 'lamp') { c.sound.play('switch', { at: p }); this.blink('wrenLamp'); c.ring(at, .8); }
-      else { c.sound.play('knock', { at: p, force: by === 'hand' ? .6 : .4, seed: n }); this.tug = 1; c.ring(at, .8); }
-    }, ondone: beats => { this.strike = null; ondone(beats); } }); return this.strike;
+  /** Something being worked by hand, and the hands on it. */
+  toy: Toy | null = null;
+  /** The room, as whatever you have hold of knows it. */
+  bench(a: Act): Bench {
+    const c = this.c, here: Handle = a.on ?? 'me.hands', m = c.set.moving, boat = this.place === 'row' ? 'rowboat' : 'ferry', off = c.set.adrift;
+    const spot = (w?: string): Handle => w === 'west' ? 'spit.west' : w === 'east' ? 'spit.east' : w === 'piano' ? 'hall.piano' : a.play === 'bell' ? here === 'bridge.cord' ? 'bridge.bell' : 'ferry.bell' : a.play === 'steer' && a.with?.oars ? 'me.hands' : here;
+    return {
+      still: !c.motion(), play: (cue, o = {}) => { const { where, ...rest } = o; c.sound.play(cue, { ...rest, at: this.xyz(spot(where)) }); }, ring: (k, w) => c.ring(this.point(spot(w)), k),
+      show: (what, v, w = 0) => {
+        switch (what) {
+          case 'strike': if (a.play === 'bell') { c.set.swing = w ? 1 : .6; if (w) this.tug = 1; this.rung = true; } else if (here === 'wren.lamp') this.blink('wrenLamp'); else if (a.play === 'drum') this.beat_(v); else this.rap(here); return;
+          case 'note': this.key_(here, v); return;
+          case 'glass': c.things.water = { a: v, hz: w }; return;
+          case 'pin': { const h = c.things.get('hammer'); if (h) h.rotation.y = this.pinned + v / 30 * .5; return; }
+          case 'helm': c.set.helm = v * .46; return;
+          case 'yaw': off[boat] = { yaw: v, side: w, on: 0, held: true }; return;
+          case 'home': if (off[boat]) off[boat].held = false; void c.pulse.tween(1.6, k => { c.set.helm *= 1 - k * .2; }, false); return;
+          case 'oar': if (this.place === 'row') m.oar = v; else m.scull = v; return;
+          case 'surge': { const o = off[boat] ??= { yaw: 0, side: 0, on: 0, held: true }; o.on = Math.min(14, o.on + v); return; }
+          case 'crank': m.handle.rotation.z = -v; return;
+          case 'beak': m.beak = v; return;
+        }
+      },
+    };
   }
+  private pinned = 0;
+  /** One hand and then the other. */
+  private beat_(n: number) { const c = this.c, h = c.hands; if (!h || !c.motion()) return; const side = n % 2 ? 'R' : 'L', r = this.sides(), on = c.eye.body.group, p = this.point(this.holding?.on ?? 'me.hands').clone().addScaledVector(r, side === 'R' ? .1 : -.1).addScaledVector(UPWARD, .05), up = p.clone().addScaledVector(UPWARD, .17).addScaledVector(r, side === 'R' ? .05 : -.05); void h.reach(side, p, 'wrap', { seconds: .06, on }).then(() => { if (this.toy) void h.reach(side, up, 'wrap', { seconds: .2, on }); }); }
+  private rap(at: Handle) { const c = this.c, h = c.hands; this.tug = 1; if (!h || !c.motion()) return; const { p, near } = this.within(at); if (!near) return; const side = this.handFor(at), on = this.on(at), away = p.clone().addScaledVector(c.eye.at.clone().sub(p).normalize(), .09); void h.reach(side, p, 'fist', { seconds: .05, on }).then(() => { if (this.toy) void h.reach(side, away, 'fist', { seconds: .16, on }); }); }
+  private key_(at: Handle, semis: number) { const c = this.c, h = c.hands; if (!h || !c.motion()) return; const q = this.point(at), r = this.sides(), p = q.clone().addScaledVector(r, at === 'gus.arm' ? semis * .005 + .03 : semis * .0137 - .02), on = this.on(at); void h.reach('L', p.clone().addScaledVector(UPWARD, -.008), 'rest', { seconds: .12, on }).then(() => { if (this.toy) void h.reach('L', p.clone().addScaledVector(UPWARD, .02), 'rest', { seconds: .3, on }); }); }
+  private sides(): Vector3 { const y = this.c.eye.yaw + this.c.eye.body.deck.ry; return new Vector3(-Math.cos(y), 0, Math.sin(y)); }
   private tug = 0;
 
   // ---- time and light
@@ -191,25 +245,26 @@ export class Performer {
   }
   /** Leaving one pair of eyes for another. */
   private async change(x: Of<'cut'>, setup: Beat[], v: View, gone: () => boolean) {
-    const c = this.c, first = this.you === 0, before = { you: this.you, t: this.t, at: c.eye.at.clone(), ahead: c.eye.ahead.clone(), body: c.eye.body, feet: c.eye.feet.clone(), yaw: c.eye.yaw, stance: c.eye.stance };
-    const [now, soon] = NEEDS[x.place] ?? [['landing', 'yard', 'ferry'], []], near = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && this.place !== 'under' && x.place !== 'under';
-    c.captions.clear(); if (!near && !first) await c.curtain.fade(1, .8);
-    await c.set.need(...now); if (gone()) return; void c.set.need(...soon);
-    for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
+    const c = this.c, first = !this.started, under = this.place === 'under', into = x.place === 'under', before = { you: this.you, t: this.t, at: c.eye.at.clone(), ahead: c.eye.ahead.clone(), body: c.eye.body, feet: c.eye.feet.clone(), yaw: c.eye.yaw, stance: c.eye.stance };
+    const near = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && !SEALED.has(this.place) && !SEALED.has(x.place), said = setup.filter((s): s is Of<'set'> => s.b === 'set').map((s): [string, Options] => [s.piece, s.opt]); this.started = true;
+    c.captions.clear(); if (!near && !first && !this.washed) await c.curtain.fade(1, .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
     const here = new Set<number>([x.who]); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
-    this.enter(x.who, x.place, v.scene); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
+    await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])])]); if (gone()) return;
+    for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
+    this.enter(x.who, x.place, v.scene); if (into) this.signs(v); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
     if (near) {
       // Whoever we were stays where they are, and can be seen from outside.
       if (c.actors.people[before.you]) { const a = c.actors.put(before.you, this.lastMark ?? x.mark, { stance: before.stance }); const p = before.feet; before.body.group.add(a.fig.root); a.body = before.body; a.fig.place(p, before.yaw, before.stance, c.eye.seated ? .46 : 0); a.fig.gaze(null); c.actors.you = 0; }
-      for (const s of setup) if (s.b === 'be' && s.mark && !(s.who === before.you)) this.stand(s.who, s.mark, s as never); this.stand(x.who, x.mark, { mark: x.mark, stance: x.stance }); for (const s of setup) if (s.b !== 'ride') { if (s.b === 'be' && s.mark && s.who !== before.you) continue; await this.beat(s, gone); }
-      await this.fly(x, before, gone);
+      for (const s of setup) if (s.b === 'be' && s.mark && !(s.who === before.you)) this.stand(s.who, s.mark, s as never); this.stand(x.who, x.mark, { mark: x.mark, stance: x.stance }); for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') { if (s.b === 'be' && s.mark && s.who !== before.you) continue; await this.beat(s, gone); }
+      c.things.reseat(); await this.fly(x, before, gone);
     } else {
-      this.t = x.t; this.limit = x.t + .85; c.actors.only(here); for (const s of setup) if (s.b !== 'ride') await this.beat(s, gone);
-      const w = c.set.where(x.mark); c.eye.settle(w, x.stance ?? 'stand', x.look ? this.point(x.look) : undefined);
+      this.t = x.t; this.limit = x.t + .85; c.actors.only(here); for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') await this.beat(s, gone);
+      const w = c.set.where(x.mark); c.eye.settle(w, x.stance ?? 'stand', into ? c.set.deep.where('under.ahead') : x.look ? this.point(x.look) : undefined);
     }
-    if (gone()) return; c.actors.only(here); c.actors.you = x.who; const me = c.actors.cast.get(x.who); if (me) c.actors.out(x.who);
-    this.t = Math.max(this.t, x.t); this.limit = x.t + .85; this.lastMark = x.mark; if (x.look) c.eye.attend(() => this.point(x.look!), { force: true, hold: false });
-    if (x.title) await c.curtain.card(x.title, x.sub, first ? 0 : 3); else if (!near) await c.curtain.fade(0, .9); c.captions.tick(clockText(x.t));
+    if (gone()) return; c.actors.only(here); c.actors.you = x.who; const me = c.actors.cast.get(x.who); if (me) c.actors.out(x.who); c.things.reseat();
+    this.t = Math.max(this.t, x.t); this.limit = x.t + .85; this.lastMark = x.mark; if (x.look && !into) c.eye.attend(() => this.point(x.look!), { force: true, hold: false }); void c.set.soon(x.place);
+    if (into) { if (first) this.setWash(DEEP, 1); void c.curtain.fade(0, .01); await this.arrive(gone); return; }
+    if (x.title && !first) { await c.curtain.fade(1, .9); this.clearWash(); await c.curtain.card(x.title, x.sub, 3); } else if (x.title) await c.curtain.card(x.title, x.sub, 0); else if (under && this.washed) await this.tint(WARM, 0, 1.9); else { this.clearWash(); if (!near) await c.curtain.fade(0, .9); } if (!gone()) c.captions.tick(clockText(x.t));
   }
   private lastMark: Handle | null = null;
   /** The same minute, from the other side. The camera goes with the sound that both of them heard. */
@@ -228,18 +283,43 @@ export class Performer {
     const ahead = eyes.clone().addScaledVector(facing, 7); looks.push(...(lying ? [eyes.clone()] : [eyes.clone(), ahead, ahead])); points.push(eyes);
     const s = clamp(3 + span / 95, 3.4, 8.2), t0 = this.t, d = Math.max(0, x.t - t0); this.limit = Math.max(x.t, this.limit); c.sound.play('soft', { gain: .4 });
     await c.eye.fly(points, looks, s, k => {
-      this.t = t0 + d * k; const me = c.actors.cast.get(x.who); if (me) { const e = me.fig.point('eyes'); me.fig.root.visible = e.distanceTo(c.stage.camera.position) > .55 && k < .985; } const old = c.actors.cast.get(from.you); if (old && old.pid !== x.who) old.fig.root.visible = c.stage.camera.position.distanceTo(from.at) > .8;
+      this.t = t0 + d * k; const me = c.actors.cast.get(x.who), eye = c.stage.camera.position; if (me) { const d = me.fig.point('eyes').distanceTo(eye), g = Math.max(smooth(clamp((1.15 - d) / .65, 0, 1)), smooth(clamp((k - .9) / .08, 0, 1))); me.fig.root.visible = g < .995; me.fig.ghost?.(g); } const old = c.actors.cast.get(from.you); if (old && old.pid !== x.who) { const g = smooth(clamp((1.1 - eye.distanceTo(from.at)) / .6, 0, 1)); old.fig.root.visible = g < .995; old.fig.ghost?.(g); }
       if (lying && k > .93) light.uFade.value = clamp((k - .93) / .06, 0, 1);
     });
-    if (gone()) return; if (lying) { light.uFade.value = 1; await c.curtain.lids(1, 1.6); }
+    c.actors.cast.get(from.you)?.fig.ghost?.(0); c.actors.cast.get(x.who)?.fig.ghost?.(0); if (gone()) return; if (lying) { light.uFade.value = 1; await c.curtain.lids(1, 1.6); }
   }
-  private async sink(s: number) { await this.c.pulse.tween(s, k => { light.uTintWash.value.set(.004, .02, .03, smooth(k)); }); }
+
+  // ---- down, and back up into somebody
+  /** The whole picture is one colour, so what is behind it can be changed. */
+  private washed = false;
+  private setWash(c: V3, k: number) { light.uTintWash.value.set(c[0], c[1], c[2], k); this.washed = k > .97; }
+  private clearWash() { light.uTintWash.value.w = 0; this.washed = false; }
+  private async tint(c: V3, to: number, s: number) { const from = light.uTintWash.value.w; await this.c.pulse.tween(s, k => this.setWash(c, from + (to - from) * smooth(k))); this.setWash(c, to); }
+  private flat(): Vector3 { const f = this.c.eye.ahead.clone().setY(0); return f.lengthSq() < 1e-4 ? new Vector3(0, 0, -1) : f.normalize(); }
+  /** Through the floor, and whatever is under the floor, into the river. */
+  private async sink(s: number) {
+    const c = this.c; c.captions.clear(); c.sound.play('undertow', { gain: .9 }); void c.hands?.leave(undefined, .5); if (!c.motion()) { await this.tint(DEEP, 1, Math.max(.9, s)); return; }
+    const a = c.eye.at.clone(), f = this.flat(), at = (on: number, up: number) => a.clone().addScaledVector(f, on).addScaledVector(UPWARD, up);
+    await c.eye.fly([a, at(.05, -.35), at(.12, -1.6), at(.2, -4.4)], [a.clone().addScaledVector(c.eye.ahead, 6), at(5, -1.4), at(3.4, .6), at(1.6, 1.4)], s + .8, k => this.setWash(DEEP, smooth(clamp(k * 1.9, 0, 1))), false); this.setWash(DEEP, 1);
+  }
+  /** It takes a moment to see anything. Then there are the lines. */
+  private async arrive(gone: () => boolean) {
+    const c = this.c; if (!c.motion()) { await this.tint(DEEP, 0, 1.4); return; }
+    const e = c.eye.at.clone(), f = this.flat(), at = (on: number, up: number) => e.clone().addScaledVector(f, on).addScaledVector(UPWARD, up);
+    await c.eye.fly([at(-.5, 3.7), at(-.3, 2.1), at(-.06, .5), e], [at(3.2, 5.4), at(6, 3.4), at(9, 1), at(12, .4)], 5.2, k => { if (!gone()) this.setWash(DEEP, 1 - smooth(clamp(k * 1.35, 0, 1))); }); if (!gone()) this.clearWash();
+  }
+  /** Up along one of the lines, and into the lamp at the top of it. */
+  private async rise(s: number) {
+    const c = this.c, d = c.set.deep, on = this.lookedAt.startsWith('under.') ? this.lookedAt : ''; c.captions.clear(); c.sound.play('undertow', { gain: .5, pitch: 5 }); if (!on || !c.motion()) { await this.tint(WARM, 1, Math.max(.9, s)); return; }
+    const a = c.eye.at.clone(), sign = d.where(on), lamp = d.lamp(on), back = a.clone().sub(sign).setY(0).normalize(), by = (y: number, off: number) => new Vector3(lamp.x, y, lamp.z).addScaledVector(back, off);
+    await c.eye.fly([a, sign.clone().addScaledVector(back, 1.5).addScaledVector(UPWARD, .1), by(-1.7, .8), by(-.12, .12)], [sign, sign.clone().addScaledVector(UPWARD, .5), lamp.clone().addScaledVector(UPWARD, .6), lamp.clone().addScaledVector(UPWARD, 3)], s + 2.4, k => this.setWash(WARM, smooth(clamp((k - .42) / .5, 0, 1))), false); this.setWash(WARM, 1);
+  }
 
   // ---- every frame
   step(dt: number) {
     // Between questions the world drifts on, but never as far as the next minute.
     if (!this.passing && this.t < this.limit) this.t = Math.min(this.limit, this.t + dt / 60 * (this.holding ? .35 : 1));
-    this.tug *= Math.exp(-dt * 7); this.c.set.pull += (this.tug - this.c.set.pull) * ease(24, dt); if (this.strike) { this.strike.tick(performance.now()); if (this.holding?.play === 'bell' && this.c.hands && this.tug > .02) void 0; }
+    this.tug *= Math.exp(-dt * 7); this.c.set.pull += (this.tug - this.c.set.pull) * ease(24, dt); this.toy?.tick(performance.now(), dt);
     const day = Math.floor(this.t / DAY); setLight(this.t - day * DAY, day % 365, this.weather);
   }
 }

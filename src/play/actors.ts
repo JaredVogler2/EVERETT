@@ -1,27 +1,36 @@
 // Everybody else. Finds them a body, gets them to their mark, and keeps their
 // hands and eyes on the right things while boats move under them.
 import { Object3D, Vector3 } from 'three';
-import type { Look } from '../core/cast.ts';
+import type { Look, Pronoun } from '../core/cast.ts';
 import type { Placed, Stance } from '../core/scene.ts';
-import type { Doing, Figure, FigureOptions, Gait } from '../render/people/types.ts';
+import type { Sculpted, SculptOptions } from '../render/people/sculpt.ts';
+import type { Doing, Figure, Gait } from '../render/people/types.ts';
 import { inward } from './ground.ts';
 import type { Body, TownSet, Where } from './set.ts';
 
-export interface Person { first: string; last: string; age: number; look: Look; seed: number }
+export interface Person { first: string; last: string; age: number; look: Look; seed: number; pron?: Pronoun }
 export interface Actor { pid: number; fig: Figure; body: Body; mark: string; stance: Stance; loop: string | null; gaze: string | null; busy: Promise<void> | null; trip: number; bound: string | null; fade: number; extra?: boolean }
-export type MakeFigure = (o: FigureOptions) => Figure;
+export type MakeFigure = (o: SculptOptions, made?: Sculpted) => Figure;
+/** Somebody who can shape a body out of sight, so that nobody waits for it. */
+export type Sculptor = (o: SculptOptions) => Promise<Sculpted | null>;
 const LOOPS = new Set(['breathless', 'tap', 'coil', 'hide', 'write', 'eat', 'read', 'sleep', 'hop', 'palm', 'talk', 'watch', 'type', 'sand', 'hammer', 'wrench', 'stir', 'sweep', 'drum', 'crank', 'clap', 'lift', 'drink', 'piano', 'hips', 'fold']);
 
 export class Actors {
-  readonly cast = new Map<number, Actor>(); private set: TownSet; private make: MakeFigure; people: Record<number, Person> = {}; private spare = new Map<number, Figure>();
+  readonly cast = new Map<number, Actor>(); private set: TownSet; private make: MakeFigure; people: Record<number, Person> = {}; private spare = new Map<number, Figure>(); private shaped = new Map<number, Promise<Sculpted | null>>(); private clay = new Map<number, Sculpted>(); private sculptor: Sculptor | null;
+  /** A foot has come down, at this many metres a second. */
+  onstep: (at: Vector3, speed: number, pid: number) => void = () => {};
   /** Whose eyes the player is behind. That body is not drawn. */
   you = 0; wait: (s: number) => Promise<void>; look: (name: string) => Vector3; until: (f: () => boolean, most?: number) => Promise<void>;
-  constructor(set: TownSet, make: MakeFigure, time: { wait: (s: number) => Promise<void>; until: (f: () => boolean, most?: number) => Promise<void> }, look: (name: string) => Vector3) { this.set = set; this.make = make; this.wait = time.wait; this.until = time.until; this.look = look; }
+  constructor(set: TownSet, make: MakeFigure, time: { wait: (s: number) => Promise<void>; until: (f: () => boolean, most?: number) => Promise<void> }, look: (name: string) => Vector3, sculptor: Sculptor | null = null) { this.set = set; this.make = make; this.sculptor = sculptor; this.wait = s => time.wait(s); this.until = (f, most) => time.until(f, most); this.look = look; }
 
+  /** Have these people's bodies ready before anybody has to look at them. */
+  async ready(pids: readonly number[]): Promise<void> {
+    if (!this.sculptor) return; await Promise.all(pids.filter(p => p !== this.you && this.people[p] && !this.cast.has(p) && !this.spare.has(p) && !this.clay.has(p)).map(pid => { let j = this.shaped.get(pid); const p = this.people[pid]; if (!j) this.shaped.set(pid, j = this.sculptor!({ look: p.look, age: p.age, seed: p.seed, pron: p.pron, detail: 'near' }).then(m => { this.shaped.delete(pid); if (m) this.clay.set(pid, m); return m; })); return j; }));
+  }
   private body(pid: number): Figure {
     const old = this.spare.get(pid); if (old) { this.spare.delete(pid); return old; }
     const p = this.people[pid]; if (!p) throw new Error('Nobody knows person ' + pid);
-    const f = this.make({ look: p.look, age: p.age, seed: p.seed, detail: 'near' });
+    const made = this.clay.get(pid); this.clay.delete(pid); const f = this.make({ look: p.look, age: p.age, seed: p.seed, pron: p.pron, detail: 'near' }, made); f.footfall = (_, at, speed) => this.onstep(at, speed, pid);
     f.groundAt = (x, z, near) => { const g = this.set.ground, a = f.root.parent; if (!a) return near; const b = Object.values(this.set.bodies).find(o => o.group === a); if (!b) return near; const w = b.world([x, near, z]), hit = g.floor(w.x, w.z, w.y); return hit ? inward(b.deck, w.x, hit.y, w.z)[1] : near; };
     return f;
   }
@@ -30,7 +39,7 @@ export class Actors {
   put(pid: number, mark: string, o: Omit<Placed, 'mark'> = {}, extra = false): Actor {
     const w = this.set.where(mark), l = inward(w.body.deck, w.at.x, w.at.y, w.at.z), stance = o.stance ?? (w.pose === 'sit' || w.pose === 'lie' || w.pose === 'lean' ? w.pose : 'stand');
     let a = this.cast.get(pid); if (!a) { a = { pid, fig: this.body(pid), body: w.body, mark, stance, loop: null, gaze: null, busy: null, trip: 0, bound: null, fade: 1, ...(extra ? { extra } : {}) }; this.cast.set(pid, a); }
-    this.seat(a, w.body); a.fig.place(new Vector3(...l), w.face - w.body.deck.ry, stance, w.h); a.mark = mark; a.stance = stance; a.bound = null; a.trip++; a.busy = null; a.fig.root.visible = pid !== this.you;
+    this.seat(a, w.body); a.fig.place(new Vector3(...l), w.face - w.body.deck.ry, stance, w.h); a.mark = mark; a.stance = stance; a.bound = null; a.trip++; a.busy = null; a.fig.root.visible = pid !== this.you; a.fig.ghost?.(0);
     if (o.mood) a.fig.mood({ ease: o.mood[0] / 100, joy: o.mood[1] / 100 });
     this.gaze(pid, o.gaze ?? null); if (o.act) this.act(pid, o.act, o.at, true); else if (a.loop) { a.fig.act('idle'); a.loop = null; }
     return a;
@@ -68,6 +77,8 @@ export class Actors {
       a.fig.update(far > 60 ? dt : dt);
     }
   }
+  /** Where the player's own feet are. Filled in by whoever owns the eyes. */
+  me: () => { body: Body; feet: Vector3; yaw: number } = () => ({ body: this.set.land, feet: new Vector3(), yaw: 0 });
   point(pid: number, name: 'eyes' | 'handL' | 'handR' | 'chest' | 'pocket' | 'crown'): Vector3 | null { const a = this.cast.get(pid); return a ? a.fig.point(name) : null; }
   hold(pid: number, thing: Object3D | null, hand: 'L' | 'R' = 'R') { this.cast.get(pid)?.fig.hold(hand, thing); }
   dispose() { for (const a of this.cast.values()) a.fig.dispose(); for (const f of this.spare.values()) f.dispose(); this.cast.clear(); this.spare.clear(); }

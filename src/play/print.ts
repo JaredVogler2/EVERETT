@@ -28,7 +28,10 @@ export function linesOf(beats: readonly Beat[], name: Namer): Line[] {
   for (const b of beats) { const l = lineOf(b, name); if (!l) continue; if (l.kind === 'time' && out.length && out[out.length - 1].kind === 'time') out.pop(); out.push(l); }
   return out;
 }
-export const priceOf = (a: Act): string => a.cost ? a.cost === 1 ? '1 min' : a.cost < 180 ? a.cost + ' min' : Math.round(a.cost / 60) + ' h' : '';
+/** What it costs in time, short enough for a label. Nobody plans an afternoon to the minute, so long ones are rounded. */
+export function priceOf(a: Act): string { const c = a.cost ?? 0; if (!c) return ''; if (c < 60) return `${c} min`; const m = c < 180 ? Math.round(c / 5) * 5 : Math.round(c / 30) * 30; return `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`; }
+/** The same, for somebody who is being read to. */
+export function priceSaid(a: Act): string { const p = priceOf(a), [, h, m] = /^(?:(\d+) h)? ?(\d+)?(?: min)?$/.exec(p) ?? []; return [h ? `${h} hour${h === '1' ? '' : 's'}` : '', m ? `${m} minute${m === '1' ? '' : 's'}` : ''].filter(Boolean).join(' '); }
 
 const VIA: Record<string, string> = { far: 'some way off', radio: 'on the radio', phone: 'on the phone', page: 'written', wall: 'through the wall', low: 'quietly' };
 export function print(v: View, name: Namer, color = true): string {

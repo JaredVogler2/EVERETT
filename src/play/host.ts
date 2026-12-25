@@ -7,8 +7,11 @@ import { yearOf } from '../core/clock.ts';
 import type { SpotId } from '../core/places.ts';
 import type { View, Work } from '../core/scene.ts';
 import type { World } from '../core/world.ts';
+import { Town } from '../core/town/index.ts';
 import type { Whereabouts } from '../core/town/types.ts';
-import { rig } from '../content/rig.ts';
+import { rig, settleTown } from '../content/rig.ts';
+
+settleTown(seed => Town.create(seed), p => Town.unpack(p));
 
 /** Enough to draw somebody and to say their name. */
 export interface Known { first: string; last: string; age: number; pron: Pronoun }
@@ -22,11 +25,13 @@ export type Request =
   | { k: 'fork'; at: number | string; name?: string; from?: string }
   | { k: 'visit'; id: string } | { k: 'rename'; id: string; name: string } | { k: 'drop'; id: string }
   | { k: 'histories' } | { k: 'save' } | { k: 'digest' }
+  /** What this person would do if nobody were being them. */
+  | { k: 'habit' }
   | { k: 'crowd'; spots: SpotId[]; t: number; most: number };
 export interface Crowd { people: Record<Pid, Known>; at: Record<string, Whereabouts[]> }
 export interface Saved { doc: GameDoc; shelves: Record<string, PackedStop> }
 /** What comes back, by what was asked. */
-export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; visit: Frame; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd }
+export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; visit: Frame; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd; habit: string }
 export type Answer<R extends Request> = Answers[R['k']];
 export type Step = (done: number, of: number) => void;
 
@@ -72,6 +77,7 @@ export class Host {
       case 'histories': return this.histories();
       case 'save': return { doc: this.g.save(), shelves: this.g.shelves() };
       case 'digest': return this.g.digest();
+      case 'habit': return this.g.suggest();
       case 'crowd': return this.crowd(r.spots, r.t, r.most);
     }
   }

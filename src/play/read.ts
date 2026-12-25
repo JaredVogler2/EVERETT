@@ -5,14 +5,16 @@ import type { Act } from '../core/scene.ts';
 import type { Frame } from './host.ts';
 import { linesOf, priceOf, type Line } from './print.ts';
 import { dress } from './captions.ts';
-import { Strike } from './strike.ts';
+import type { Sound } from '../audio/types.ts';
+import { Grip } from './grip.ts';
+import { toyFor } from './toys.ts';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 const VIA: Record<string, string> = { far: 'some way off', radio: 'on the radio', phone: 'on the phone', page: 'written down', wall: 'through the wall', low: 'quietly' };
 export class Reader {
-  readonly root = el('main', 'read'); private page = el('div', 'read-page'); private acts = el('div', 'read-acts'); private frame: Frame | null = null; private strike: Strike | null = null; private clock = 0;
-  onact: (a: Act, p?: unknown) => Promise<void> = async () => {}; ondoor: (a: Act) => void = () => {}; onstrike: (a: Act, n: number) => void = () => {};
-  constructor(root: HTMLElement) { this.root.hidden = true; this.page.setAttribute('role', 'log'); this.page.setAttribute('aria-live', 'polite'); this.acts.setAttribute('role', 'group'); this.acts.setAttribute('aria-label', 'What you could do'); this.root.append(this.page, this.acts); root.append(this.root); }
+  readonly root = el('main', 'read'); private page = el('div', 'read-page'); private acts = el('div', 'read-acts'); private frame: Frame | null = null; private grip = new Grip('grip r-grip'); private beats = el('div', 'r-beats'); private last = 0; sound: Sound | null = null;
+  onact: (a: Act, p?: unknown) => Promise<void> = async () => {}; ondoor: (a: Act) => void = () => {};
+  constructor(root: HTMLElement) { this.root.hidden = true; this.page.setAttribute('role', 'log'); this.page.setAttribute('aria-live', 'polite'); this.acts.setAttribute('role', 'group'); this.acts.setAttribute('aria-label', 'What you could do'); this.beats.setAttribute('aria-hidden', 'true'); this.grip.onno = () => { const id = this.grip.act?.id; this.offer(this.frame!.view.acts); this.acts.querySelector<HTMLButtonElement>(`[data-id="${id}"]`)?.focus(); }; this.grip.onyes = () => { const a = this.grip.act; if (a) { this.grip.close(); void this.onact(a); } }; this.grip.onpress = () => void this.sound?.unlock(); this.root.append(this.page, this.acts); root.append(this.root); }
   get open() { return !this.root.hidden; }
   show(on: boolean) { this.root.hidden = !on; }
   clear() { this.page.textContent = ''; }
@@ -30,21 +32,18 @@ export class Reader {
     while (this.page.childElementCount > 500) this.page.firstElementChild!.remove(); this.offer(f.view.acts); (at ?? this.page.lastElementChild)?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
   private offer(acts: readonly Act[]) {
-    this.acts.textContent = ''; this.strike = null; acts.forEach((a, i) => {
+    this.acts.textContent = ''; this.grip.close(); acts.forEach((a, i) => {
       const b = el('button', 'r-act' + (a.weigh ? ' weigh' : '') + (a.meta ? ' meta' : '')); b.type = 'button'; b.dataset.id = a.id; const price = priceOf(a); b.append(el('span', 'r-n', String(i + 1)), el('span', 'r-say', a.say)); if (price) b.append(el('span', 'r-cost', price)); if (a.aside) b.append(el('span', 'r-aside', a.aside)); if (a.off) { b.append(el('span', 'r-aside', a.off)); b.setAttribute('aria-disabled', 'true'); }
       b.addEventListener('click', () => this.choose(a)); this.acts.append(b);
     });
   }
-  choose(a: Act) { if (a.off) return; if (a.meta) { this.ondoor(a); return; } if (a.play === 'bell' || a.play === 'knock') { this.play(a); return; } if (a.weigh) { this.weigh(a); return; } void this.onact(a); }
+  choose(a: Act) { if (a.off) return; if (a.meta) { this.ondoor(a); return; } if (a.play || a.weigh) { this.take(a); return; } void this.onact(a); }
   key(n: number): boolean { const b = this.acts.querySelectorAll<HTMLButtonElement>('button')[n - 1]; if (!b) return false; b.click(); b.focus(); return true; }
-  /** Once to take hold of it, once to mean it. */
-  private weigh(a: Act) { this.acts.textContent = ''; const yes = el('button', 'r-act weigh held', a.say), no = el('button', 'r-act', 'Not yet'); yes.type = no.type = 'button'; yes.dataset.id = a.id + '!'; no.dataset.id = 'back'; yes.addEventListener('click', () => void this.onact(a)); no.addEventListener('click', () => { this.offer(this.frame!.view.acts); this.acts.querySelector<HTMLButtonElement>(`[data-id="${a.id}"]`)?.focus(); }); this.acts.append(yes, no); yes.focus(); }
-  private play(a: Act) {
-    this.acts.textContent = ''; const row = el('div', 'r-beats'), hit = el('button', 'r-act weigh held strike', a.play === 'bell' ? 'Pull' : 'Knock'), no = el('button', 'r-act', a.play === 'bell' ? 'Let go of the cord' : 'Leave it'); hit.type = no.type = 'button'; hit.dataset.id = a.id + '!'; no.dataset.id = 'back';
-    const s = new Strike({ tool: a.play === 'bell' ? 'bell' : 'knock', onstrike: n => { row.append(el('i', 'r-beat')); no.hidden = true; this.onstrike(a, n); }, ondone: beats => { this.strike = null; void this.onact(a, { beats }); } }); this.strike = s;
-    hit.addEventListener('pointerdown', e => { e.preventDefault(); s.press(performance.now()); }); hit.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); s.press(performance.now()); } }); hit.addEventListener('click', e => { if (e.detail === 0 && !s.begun) s.press(performance.now()); });
-    no.addEventListener('click', () => { this.strike = null; this.offer(this.frame!.view.acts); }); this.acts.append(hit, no, row); hit.focus();
+  /** Once to take hold of it, once to mean it. Anything with a rhythm in it is played here as well. */
+  private take(a: Act) {
+    this.acts.textContent = ''; this.beats.textContent = ''; const toy = toyFor(a, { still: true, show: () => {}, ring: (k, w) => { if (w || k < 0) return; const i = el('i', 'r-beat'); i.style.setProperty('--k', String(k)); this.beats.append(i); while (this.beats.childElementCount > 24) this.beats.firstElementChild!.remove(); }, play: (cue, o = {}) => { const { where, ...rest } = o; void where; this.sound?.play(cue, rest); } }, p => { if (this.grip.act !== a) return; this.grip.close(); void this.onact(a, p); });
+    this.acts.append(this.grip.root, this.beats); this.grip.show(a, toy);
   }
   wait(on: boolean) { this.acts.classList.toggle('busy', on); }
-  tick(ms: number) { this.clock = ms; this.strike?.tick(ms); }
+  tick(ms: number) { const dt = Math.min(.1, (ms - this.last) / 1000); this.last = ms; if (this.open && this.grip.toy) { this.grip.toy.tick(ms, dt); this.grip.update(); } }
 }

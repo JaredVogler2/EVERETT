@@ -33,19 +33,26 @@ const run = (u: number, up = .16, down = .2): { s: number; v: number } => {
   return { s: top * (u - up / 2), v: top };
 };
 
-const channel = new Course(CHANNEL), narrow = new Course([[LAND.launchWest.x, LAND.launchWest.z], [-176, -13], [-120, -44], [-40, -66], [44, -60], [118, -34], [170, -12], [LAND.launchEast.x, LAND.launchEast.z]]);
+const oars = new Course([[-185.8, -1.2], [-181.5, 3], [-172, 5.6], [-120, 8.2], [-50, 9], [30, 7.4], [110, 8], [172, 5.6], [181.5, 3], [185.8, -1.2]]), channel = new Course(CHANNEL), narrow = new Course([[LAND.launchWest.x, LAND.launchWest.z], [-176, -13], [-120, -44], [-40, -66], [44, -60], [118, -34], [170, -12], [LAND.launchEast.x, LAND.launchEast.z]]);
 const road = new Course([[LAND.bus.x, LAND.bus.z], [228, 9.8], [222.5, 12], [220.6, 16], [223.6, 20.2], [231, 21.4], [240, 21], [246, 23.5], [249.6, 31], [250.4, 44], [250.6, 62], [250.6, 96], [252, 150], [262, 240], [300, 330]]);
 
-export const BERTH: Record<'ferry' | 'launch', { west: Pose; east: Pose }> = {
+export type Boat = 'ferry' | 'launch' | 'rowboat';
+export const BERTH: Record<Boat, { west: Pose; east: Pose }> = {
   ferry: { west: { x: LAND.berthWest.x, z: LAND.berthWest.z, ry: 0, speed: 0, under: false }, east: { x: LAND.berthEast.x, z: LAND.berthEast.z, ry: 0, speed: 0, under: false } },
   launch: { west: { x: LAND.launchWest.x, z: LAND.launchWest.z, ry: 0, speed: 0, under: false }, east: { x: LAND.launchEast.x, z: LAND.launchEast.z, ry: 0, speed: 0, under: false } },
+  /** Under the head of either pier, by the ladder, nose to the north. */
+  rowboat: { west: { x: -185.8, z: -1.2, ry: Math.PI / 2, speed: 0, under: false }, east: { x: 185.8, z: -1.2, ry: Math.PI / 2, speed: 0, under: false } },
 };
 
 /** A boat on its way, or tied up at whichever end it belongs. */
-export function boatAt(id: 'ferry' | 'launch', trip: Trip | undefined, t: number): Pose {
+export function boatAt(id: Boat, trip: Trip | undefined, t: number): Pose {
   const home = BERTH[id], from = trip?.from === 'east' ? 'east' : 'west', to = from === 'west' ? 'east' : 'west';
   if (!trip || t <= trip.leaves) return home[from];
   if (t >= trip.arrives) return home[to];
+  if (id === 'rowboat') {
+    // Pulled, not driven: she surges on every stroke. The nose goes where she is going, whichever way that is.
+    const u = clamp((t - trip.leaves) / (trip.arrives - trip.leaves), 0, 1), r = run(u, .08, .08), s = r.s * oars.length, d = from === 'east' ? oars.length - s : s, p = oars.point(d), near = Math.min(s, oars.length - s), square = smooth(clamp(1 - (near - .6) / 5, 0, 1)); let ry = oars.bearing(d, 2.6) + (from === 'east' ? Math.PI : 0); ry += turnBy(ry, Math.PI / 2) * square; return { ...p, ry, speed: r.v * oars.length / ((trip.arrives - trip.leaves) * 60), under: true };
+  }
   const way = id === 'ferry' ? channel : narrow, u = (t - trip.leaves) / (trip.arrives - trip.leaves), r = run(u), s = r.s * way.length, back = from === 'east', d = back ? way.length - s : s, p = way.point(d);
   let ry = way.bearing(d, id === 'ferry' ? 9 : 4);
   // Alongside until she is clear, and square to the pier before she touches.

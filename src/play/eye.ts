@@ -22,15 +22,17 @@ export class Eye {
   /** Seconds since the player last moved their own head. */
   idle = 99; still = false; fov = 58; private zoom = 0; private zoomTo = 0;
   private stride = 0; private pace = 0; moving = false;
-  private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; pass?: (k: number) => void; done: () => void } | null = null;
+  private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; home: boolean; pass?: (k: number) => void; done: () => void } | null = null;
   private route: { way: V3[]; i: number; v: number; body: Body; done: () => void } | null = null;
   readonly at = new Vector3(); readonly ahead = new Vector3(0, 0, 1); private dt = 0;
+  /** One of your own feet has come down, at so many metres a second. */
+  onstep: (at: Vector3, speed: number) => void = () => {}; private trod = 0;
 
   constructor(camera: PerspectiveCamera, set: TownSet) { this.camera = camera; this.set = set; this.body = set.land; }
 
   // ---- arriving in a body
   settle(w: Where, stance: Stance, look?: Vector3) {
-    this.body = w.body; const l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); this.feet.set(...l); this.route = null; this.turnTo = null; this.leanTo = null; this.lean.set(0, 0, 0);
+    this.flight = null; this.body = w.body; const l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); this.feet.set(...l); this.route = null; this.turnTo = null; this.leanTo = null; this.lean.set(0, 0, 0);
     this.pose(stance, w); this.high = this.height(); this.yaw = w.face - w.body.deck.ry; this.pitch = stance === 'lie' ? .55 : 0;
     this.place(0); if (look) { const d = this.toward(look); this.yaw = d.yaw; this.pitch = d.pitch; } this.fence(w); this.place(0);
   }
@@ -64,7 +66,7 @@ export class Eye {
     this.seat = 0; this.limit = null; this.stance = 'stand'; this.leanTo = null; return new Promise(done => { this.route = { way, i: 0, v: l / Math.max(.3, seconds), body, done }; });
   }
   /** Leave this body, go through the air, and come in behind somebody else's eyes. */
-  fly(points: Vector3[], look: Vector3[], seconds: number, pass?: (k: number) => void): Promise<void> { return new Promise(done => { this.flight = { curve: new CatmullRomCurve3(points, false, 'centripetal'), look, k: 0, s: seconds, pass, done }; }); }
+  fly(points: Vector3[], look: Vector3[], seconds: number, pass?: (k: number) => void, home = true): Promise<void> { return new Promise(done => { this.flight = { curve: new CatmullRomCurve3(points, false, 'centripetal'), look, k: 0, s: seconds, home, pass, done }; }); }
   land() { const f = this.flight; this.flight = null; if (f) { f.pass?.(1); f.done(); } const r = this.route; this.route = null; r?.done(); }
   /** The player's own legs. f forward, s to the side, metres. */
   step(f: number, s: number): boolean {
@@ -81,7 +83,8 @@ export class Eye {
   // ---- every frame
   update(dt: number, time: number) {
     this.dt = dt; this.idle += dt; this.pace *= Math.exp(-dt * 6);
-    if (this.route) this.follow(dt);
+    const went = this.stride; if (this.route) this.follow(dt);
+    { const n = Math.floor(this.stride / .74 + .5); if (n !== this.trod) { this.trod = n; if (this.pace > .2 && dt > 0) this.onstep(this.world(), this.route ? this.route.v : Math.max(1.4, (this.stride - went) / dt)); } }
     const high = this.height(); this.high += (high - this.high) * ease(5, dt);
     if (this.turnTo) {
       const t = this.turnTo, d = this.toward(t.at()), dy = turnBy(this.yaw, d.yaw), dp = d.pitch - this.pitch, k = t.k = Math.min(1, t.k + dt * 1.7), e = ease(t.rate * smooth(k), dt);
@@ -116,9 +119,9 @@ export class Eye {
   private glide(dt: number) {
     const f = this.flight!; f.k = Math.min(1, f.k + dt / f.s); const u = f.k, k = u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, cam = this.camera;
     const home = this.quat2.copy(cam.quaternion), goal = this.eyeTo.copy(cam.position);
-    f.curve.getPoint(k, this.spot); const near = smooth(clamp((k - .86) / .14, 0, 1)); cam.position.copy(this.spot).lerp(goal, near);
+    f.curve.getPoint(k, this.spot); const near = f.home ? smooth(clamp((k - .86) / .14, 0, 1)) : 1 - smooth(clamp(k / .12, 0, 1)); cam.position.copy(this.spot).lerp(goal, near);
     const n = f.look.length - 1, q = clamp(k * n, 0, n - 1e-6), i = Math.floor(q), look = this.spot.copy(f.look[i]).lerp(f.look[i + 1] ?? f.look[i], smooth(q - i));
     cam.up.copy(UP); cam.lookAt(look); this.quat.copy(cam.quaternion).slerp(home, near); cam.quaternion.copy(this.quat); this.ahead.set(0, 0, -1).applyQuaternion(cam.quaternion); this.at.copy(cam.position);
-    f.pass?.(k); if (f.k >= 1) { this.flight = null; f.done(); }
+    f.pass?.(k); if (f.k >= 1) { if (f.home) this.flight = null; f.done(); }
   }
 }

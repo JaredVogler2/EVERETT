@@ -5,20 +5,39 @@ import type { Handle } from '../core/scene.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { OwnHands } from '../render/people/types.ts';
 import { toGeometry } from '../render/paint.ts';
+import { heronCamTurn, heronKeyTurn, heronPose, PECK, RIGS } from '../render/props/rigs.ts';
+import { staged } from '../render/props/staged.ts';
 import { inward } from './ground.ts';
 import type { Actors } from './actors.ts';
+import { clamp } from './pulse.ts';
 import type { Shop } from './shopfront.ts';
 import type { TownSet } from './set.ts';
+import { Plan } from './plan.ts';
+import { Ripples } from './ripples.ts';
 
 type State = string | number | undefined;
-interface Kind { piece: (s: State) => string; opt?: (s: State) => Options; hand?: 'L' | 'R'; near?: boolean; /** Sits beside the person instead of in a hand. */ beside?: string; size?: number; tilt?: [number, number, number] }
-const plain = (piece: string, more: Partial<Kind> = {}): Kind => ({ piece: () => piece, ...more });
-export const KINDS: Record<string, Kind> = {
-  pie: plain('pie', { hand: 'L' }), tuba: plain('tubaCase', { beside: 'ferry.tuba' }), timetable: plain('folded', { hand: 'R' }), sock: plain('sock', { near: true }), token: plain('token', { near: true, tilt: [.5, 0, 0] }), heron: plain('heron', { near: true }),
-  sandwich: plain('sandwich', { opt: s => ({ state: s === undefined ? 'halves' : String(s) }), hand: 'L' }), case: plain('worksCase', { beside: 'lap' }), strip: plain('strip', { opt: s => ({ holes: s === 'three' ? 3 : Number(s) || 0 }) }),
-  book: plain('busBook', { opt: s => ({ open: s === 'open' ? 1 : 0 }), hand: 'L' }), sketchbook: plain('sketchbook', { opt: s => ({ open: s === 'open' ? 1 : 0 }), near: true }), work: plain('workOrder', { near: true, hand: 'L' }), key: plain('bayKey', { near: true }), hands: plain('handsBook', { near: true }), drum: plain('spinnerDrum'), spinner: plain('spinner'),
+/** How it's carried. What it looks like is the prop shop's business. */
+interface Kind {
+  hand?: 'L' | 'R'; /** Worth holding up to look at. */ near?: boolean; tilt?: [number, number, number];
+  /** Too big for a hand. It stands by the person: a mark, or how far off to their right, up and in front. */
+  beside?: string | [number, number, number];
+}
+const LOOK: Kind = { near: true }, LEFT: Kind = { hand: 'L' }, BOTH: Kind = { near: true, hand: 'L' };
+const KINDS: Record<string, Kind> = {
+  pie: LEFT, sandwich: LEFT, book: LEFT, parcel: LEFT, shopping: LEFT, lantern: LEFT, tin: LEFT, flour: LEFT, coat: LEFT,
+  sock: LOOK, heron: LOOK, sketchbook: LOOK, key: LOOK, letter: LOOK, postcard: LOOK, note: LOOK, paper: LOOK, envelope: LOOK, sheet: LOOK, drawing: LOOK, chart: LOOK, hammer: LOOK, token: { near: true, tilt: [.5, 0, 0] },
+  work: BOTH, workOrder: BOTH, hands: BOTH, handsBook: BOTH, notebook: BOTH, ledger: BOTH,
+  tuba: { beside: 'ferry.tuba' }, case: { beside: [.42, 0, .1] }, drum: { beside: [0, 0, .55] }, chair: { beside: [.5, 0, .2] }, box: { beside: [0, .9, .42] },
 };
-interface Thing { id: string; kind: Kind; at: Handle | null; state: State; obj: Group; parts: Map<string, Object3D>; key: string }
+/** Things a person puts on instead of carrying. */
+const WORN = new Set(['coat', 'hat']);
+interface Joint { name: string; axis: [number, number, number]; obj: Object3D }
+interface Thing { id: string; kind: Kind; at: Handle | null; state: State; obj: Group; parts: Map<string, Object3D>; joints: Joint[]; key: string; page: boolean }
+/** Any rhythm he hasn't got a cam for: down on the beat, up again as far as there's time for. */
+export function pecking(s: number, beats: readonly number[]): number {
+  let last = -9, next = 99; for (const b of beats) if (b <= s) last = b; else { next = b; break; }
+  const down = clamp((s - next + .13) / .13, 0, 1), up = clamp((s - last) / .22, 0, 1); return PECK * Math.max(down * down, 1 - up * up * (3 - 2 * up));
+}
 
 export class Things {
   private all = new Map<string, Thing>(); private set: TownSet; private shop: Shop; private actors: Actors; private paint: ShaderMaterial; hands: OwnHands | null = null;
@@ -32,28 +51,64 @@ export class Things {
   state(id: string): State { return this.all.get(id)?.state; }
 
   async put(id: string, at: Handle | null, state?: State): Promise<void> {
+    if (id === 'board') { if (at && typeof state === 'string') { this.plan ??= new Plan(this.shop, this.set); await this.plan.show(state); } return; }
     if (id === 'lamp' || id === 'yardLamp') { this.lit[id === 'lamp' ? 'wrenLamp' : 'officeLamp'] = state === 'off' ? 0 : 1; return; }
-    const kind = KINDS[id] ?? plain(id); let t = this.all.get(id); if (!t) { t = { id, kind, at: null, state: undefined, obj: new Group(), parts: new Map(), key: '' }; this.all.set(id, t); }
-    t.at = at; t.state = state; const piece = kind.piece(state), opt = kind.opt?.(state), key = piece + JSON.stringify(opt ?? {});
+    let t = this.all.get(id); if (!t) { t = { id, kind: KINDS[id] ?? {}, at: null, state: undefined, obj: new Group(), parts: new Map(), joints: [], key: '', page: false }; this.all.set(id, t); }
+    t.at = at; t.state = state; const want = staged(id, at, state); if (!want) { this.seat(t); return; }
+    const rig = RIGS[want.piece] && !/^phone/.test(want.piece) ? RIGS[id === 'heron' && state === 'old' ? 'heronOld' : want.piece] : undefined, opt: Options = rig ? { ...want.opt, whole: 0 } : want.opt, key = want.piece + JSON.stringify(opt);
     if (t.key !== key) {
-      const cut = await this.shop.cut(piece, opt, true); if (t.at !== at) return; t.key = key; t.obj.clear(); t.parts.clear();
-      if (cut) { const m = new Mesh(toGeometry(cut), this.paint); m.castShadow = m.receiveShadow = true; t.obj.add(m); for (const [k, v] of Object.entries(cut.anchors)) { const o = new Object3D(); o.position.set(...v); t.obj.add(o); t.parts.set(k, o); } }
+      const [cut, ...limbs] = await Promise.all([this.shop.cut(want.piece, opt, true), ...(rig?.parts ?? []).map(p => this.shop.cut(p.piece, state === undefined ? {} : { state }, true))]); if (t.at !== at || t.state !== state) return; t.key = key; t.obj.clear(); t.parts.clear(); t.joints = []; t.page = !!want.opt.down && !want.opt.turn;
+      if (cut) {
+        const mesh = (g: typeof cut) => { const m = new Mesh(toGeometry(g), this.paint); m.castShadow = m.receiveShadow = true; return m; }; t.obj.add(mesh(cut)); for (const [k, v] of Object.entries(cut.anchors)) { const o = new Object3D(); o.position.set(...v); t.obj.add(o); t.parts.set(k, o); }
+        // Laid down, everything has moved by as much as the place you'd hold it.
+        const g = want.opt.down ? cut.anchors.grip ?? [0, 0, 0] : [0, 0, 0]; limbs.forEach((l, i) => { const p = rig!.parts[i]; if (!l) return; const o = new Object3D(); o.position.set(p.at[0] + g[0], p.at[1] + g[1], p.at[2] + g[2]); o.add(mesh(l)); t.obj.add(o); t.joints.push({ name: p.name, axis: p.axis as [number, number, number], obj: o }); });
+      }
     }
     this.seat(t);
   }
   private seat(t: Thing) {
     for (const h of ['L', 'R'] as const) if (this.mine[h] === t.id) { this.mine[h] = null; this.hands?.hold(h, null); }
     t.obj.removeFromParent(); t.obj.position.set(0, 0, 0); t.obj.rotation.set(0, 0, 0); t.obj.visible = true; const at = t.at; if (!at) return;
-    if (at === 'me' || at === `p:${this.actors.you}`) { if (t.state === 'pocket') return; const h = t.kind.hand ?? 'R'; this.mine[h] = t.id; this.hands?.hold(h, t.obj, { near: t.kind.near ?? false, tilt: t.kind.tilt }); return; }
+    if (at === 'me' || at === `p:${this.actors.you}`) {
+      if (t.state === 'pocket' || t.state === 'worn' || t.state === 'off' && WORN.has(t.id)) return; if (Array.isArray(t.kind.beside)) { const e = this.actors.me(), [r, u, f] = t.kind.beside, s = Math.sin(e.yaw), c = Math.cos(e.yaw); e.body.group.add(t.obj); t.obj.position.set(e.feet.x - c * r + s * f, e.feet.y + u, e.feet.z + s * r + c * f); t.obj.rotation.y = e.yaw; return; }
+      const h = t.kind.hand ?? 'R'; this.mine[h] = t.id; this.show(t, h, t.kind.near ?? false); return;
+    }
     const pid = /^p:(\d+)$/.exec(at); if (pid) {
-      const a = this.actors.cast.get(Number(pid[1])); if (!a || t.state === 'pocket') return;
-      if (t.kind.beside) { const w = t.kind.beside === 'lap' ? null : this.set.where(t.kind.beside); if (w) { const l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); w.body.group.add(t.obj); t.obj.position.set(...l); return; } }
+      const a = this.actors.cast.get(Number(pid[1])); if (!a || t.state === 'pocket' || WORN.has(t.id)) return; const b = t.kind.beside;
+      if (typeof b === 'string') { const w = this.set.where(b), l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); w.body.group.add(t.obj); t.obj.position.set(...l); return; }
+      if (b) { a.fig.root.add(t.obj); t.obj.position.set(-b[0], b[1], b[2]); return; }
       a.fig.hold(t.kind.hand ?? 'R', t.obj, t.id === 'token' ? 'palm' : undefined); return;
     }
-    const w = this.set.where(at); w.body.group.add(t.obj); t.obj.position.set(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)); t.obj.rotation.y = w.face - w.body.deck.ry;
+    const w = this.set.top(at); w.body.group.add(t.obj); t.obj.position.set(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)); t.obj.rotation.y = w.face - w.body.deck.ry;
+    // A place on a table has no front. Whoever sits down at it does.
+    if (!w.stand && t.page) { const e = this.actors.me(), l = t.obj.position, dx = e.feet.x - l.x, dz = e.feet.z - l.z; if (e.body === w.body && Math.hypot(dx, dz) < 3.2) t.obj.rotation.y = Math.atan2(dx, dz); }
   }
+  /** Held up to be looked at, and then out of the way of whoever is talking. */
+  private show(t: Thing, h: 'L' | 'R', near: boolean) { this.hands?.hold(h, t.obj, { near, tilt: t.kind.tilt }); if (near) { const at = t.at, state = t.state, mine = ++this.shown; void this.later(3.6).then(() => { if (mine === this.shown && t.at === at && t.state === state && this.mine[h] === t.id) this.hands?.hold(h, t.obj, { near: false, tilt: t.kind.tilt }); }); } }
+  private shown = 0; /** Waits on the story's clock. */ later: (s: number) => Promise<void> = () => new Promise(() => {});
+  /** Look at it again. */
+  raise(h: 'L' | 'R') { const id = this.mine[h], t = id ? this.all.get(id) : undefined; if (t) this.show(t, h, true); }
   /** Someone has just appeared: give them back what they were carrying. */
   reseat() { for (const t of this.all.values()) if (t.at) this.seat(t); }
   clear(keep: Set<string> = new Set()) { for (const [id, t] of [...this.all]) if (!keep.has(id)) { t.at = null; this.seat(t); this.all.delete(id); } }
   point(id: string, out = new Vector3()): Vector3 | null { const t = this.all.get(id); if (!t || !t.obj.parent) return null; t.obj.updateWorldMatrix(true, false); return t.obj.getWorldPosition(out); }
+
+  // ---- clockwork
+  /** The strips on the planning board. */
+  plan: Plan | null = null;
+  /** What a wrong note does to a glass of water: how much, and how many times a second it changes its mind. */
+  water: { a: number; hz: number } | null = null; private rings: Ripples | null = null;
+  private spring: { id: string; beats: number[]; s: number; own: boolean } | null = null;
+  /** The bird is let go. Seconds of each strike, from now. Says whether there was a bird there to do it. */
+  peck(at: Handle | undefined, beats: readonly number[]): boolean {
+    for (const t of this.all.values()) if (t.id === 'heron' && t.joints.length && t.at && t.state !== 'pocket' && (t.at === at || t.at === 'me' && (!at || at.startsWith('me')))) {
+      const k = beats.length === 3 ? beats[2] / 1.76 : 0, own = k > .5 && Math.abs(beats[1] - .34 * k) < .02; this.spring = { id: t.id, beats: own ? [k] : [...beats], s: 0, own }; const h = this.mine.R === t.id ? 'R' : this.mine.L === t.id ? 'L' : null; if (h) this.show(t, h, true); return true;
+    }
+    return false;
+  }
+  update(dt: number) {
+    this.plan?.update(dt); const g = this.all.get('glass'); if (g && g.at && g.parts.has('water')) { this.rings ??= new Ripples(this.paint, this.shop); const w = this.water ?? (g.state === 'ripple' ? { a: .55 + .45 * Math.sin(this.rings.time * .9), hz: 2.4 } : null); this.rings.update(dt, g.parts.get('water')!, w); } else this.rings?.root.removeFromParent();
+    const p = this.spring, t = p && this.all.get(p.id); if (!p || !t || !t.joints.length) { this.spring = null; return; } p.s += dt; const k = p.own ? p.beats[0] : 1, s = p.s / k, end = p.own ? 4.1 : p.beats[p.beats.length - 1] + .6;
+    for (const j of t.joints) { const a = s > end ? 0 : j.name === 'neck' ? p.own ? heronPose(s) : pecking(s, p.beats) : j.name === 'cam' ? heronCamTurn(s) : j.name === 'key' ? heronKeyTurn(s) : 0; j.obj.rotation.set(j.axis[0] * a, j.axis[1] * a, j.axis[2] * a); } if (s > end) this.spring = null;
+  }
 }
