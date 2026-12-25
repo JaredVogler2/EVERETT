@@ -35,6 +35,8 @@ export class Door {
     if (w.more.length) { const d = el('div', 'door-more'); for (const m of w.more) d.append(this.way(m, 'row')); of.push(d); } if (w.other) of.push(this.way(w.other, 'act'));
     const had = this.words.contains(document.activeElement); this.root.classList.toggle('known', !!w.where); this.words.replaceChildren(...of); if (w.where || had) this.words.querySelector<HTMLElement>('.yes')?.focus();
   }
+  /** One more way in, that nobody could know of until the town was there. Whoever has their finger on another one keeps it. */
+  add(w: Way) { this.words.querySelector('.door-more')?.firstElementChild?.after(this.way(w, 'row')); }
   private way(w: Way, cls: string): HTMLButtonElement {
     const b = button(cls, '', async () => { this.root.classList.add('going'); this.slowly(); try { await w.go(); } finally { this.soon(); this.root.classList.remove('going'); } });
     b.append(el('span', '', w.text)); if (w.aside) b.append(el('span', 'aside', w.aside)); return b;

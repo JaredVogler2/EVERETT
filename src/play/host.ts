@@ -20,7 +20,7 @@ settleTown(seed => Town.create(seed), p => Town.unpack(p));
 /** Enough to draw somebody and to say their name. */
 export interface Known { first: string; last: string; age: number; pron: Pronoun }
 export interface History { id: string; name: string; from?: { id: string; at: number }; length: number; here: boolean }
-export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true }
+export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true }
 export type Request =
   | { k: 'start'; seed: number; scene?: string; /** For looking at one moment: what they already have in their pockets. */ carry?: string[] }
   | { k: 'open'; doc: GameDoc; shelves?: Record<string, PackedStop> }
@@ -115,7 +115,7 @@ export class Host {
   }
   private frame(at?: View): Frame {
     const g = this.g, view = at ?? g.view, people: Record<Pid, Known> = {}; for (const pid of mentioned(view)) people[pid] = this.known(g.world, pid, at?.t);
-    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}) };
+    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}), ...(!at && Desk.ready(g.world) ? { asks: true } : {}) };
   }
   private histories(): History[] { return this.g.list().map(b => ({ ...b, here: b.id === this.g.here })); }
   private crowd(spots: SpotId[], t: number, most: number): Crowd {

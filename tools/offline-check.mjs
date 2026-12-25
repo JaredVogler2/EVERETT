@@ -208,7 +208,7 @@ if(existsSync(join(game,'index.html')))for(const at of ['/','/everett/'])await c
   const page=watch(await ctx.newPage()); await page.goto(host.base+at); await pause(1500);
   // The game starts its worker when it is ready to. If this build does not do so yet, it is done here.
   const own=await page.evaluate(async at=>{const own=!!(await navigator.serviceWorker.getRegistration(at)); await navigator.serviceWorker.register(at+'everett-sw.js',{scope:at}); let r; do{await new Promise(r=>setTimeout(r,100)); r=await navigator.serviceWorker.getRegistration(at);}while(!r?.active); return own;},at);
-  assert.equal(await page.evaluate(async at=>{const w=(await navigator.serviceWorker.getRegistration(at)).active, c=new MessageChannel(); w.postMessage('everett check',[c.port2]); return new Promise(r=>{c.port1.onmessage=e=>r(e.data);});},at),true);
+  assert.equal(await page.evaluate(async at=>{const w=(await navigator.serviceWorker.getRegistration(at)).active, c=new MessageChannel(); w.postMessage('everett check',[c.port2]); return new Promise(r=>{c.port1.onmessage=e=>r(e.data);});},at),listOf(dir).version,'it has every file, and says which version of them');
   const title=await page.title(); await host.stop(); const failed=[]; page.on('requestfailed',r=>failed.push(r.url())); await page.reload(); await pause(1500);
   assert.equal(await page.title(),title); assert.ok(await page.evaluate(()=>document.body.childElementCount>0)); assert.deepEqual(failed,[]);
   return `${made}${listed?'':', which the build did not write itself'}${own?'':', and nothing in the game calls startOffline() yet'}`;

@@ -65,8 +65,8 @@ self.addEventListener('fetch', event => {
 });
 self.addEventListener('message', event => {
   const reply = event.ports[0]; if (!reply) return;
-  // "Is everything here?" Looks at every file again, and mends what is missing if it can.
-  if (event.data === 'everett check') event.waitUntil(stage().then(() => settle().catch(() => {}).then(() => true), () => false).then(ok => reply.postMessage(ok)));
+  // "Is everything here?" Looks at every file again, and mends what is missing if it can. A yes is the name of the version.
+  if (event.data === 'everett check') event.waitUntil(stage().then(() => settle().catch(() => {}).then(() => LIST.version), () => false).then(which => reply.postMessage(which)));
   // "May the new version start?" Only if the page that asks is the only one with the game in it.
   if (event.data === 'everett switch') event.waitUntil(pages().then(list => {
     const alone = list.filter(c => c.type === 'window' && ours(c.url)).every(c => c.id === event.source?.id);

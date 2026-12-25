@@ -140,21 +140,31 @@ export class Edge {
 
   /** The place somebody left, on its way up. Nothing else may move the town until it is there. */
   private rising: Promise<unknown> = Promise.resolve();
+  /** A new version coming in. Whoever wants to come in just then waits until that is decided. */
+  private turning: Promise<unknown> = Promise.resolve();
+  /** A page that is still here some time after it should have gone has been forgotten by the browser on the way. Then it is asked once more. */
+  private again() { const go = () => location.reload(); for (const s of [6, 20]) setTimeout(go, s * 1000); this.turning = new Promise(() => {}); go(); }
   /** Somebody coming back. The place they left is already there behind the words. */
   private async back(door: Door, auto: Entry, list: Entry[], note?: string) {
     const app = this.app, there = await this.towns.busy(); let up: Promise<Back> | null = null;
-    const raise = (): Promise<Back> => up ??= this.towns.resume().then(async b => { if (b.ok) { await (app.drawn ? this.stir(b.prev?.frame ?? b.frame, () => door.open) : this.enter(b.frame, false)); door.lit(); } return b; });
-    const open = async (): Promise<Back> => { if (this.towns.taken) { up = null; await this.towns.open(); } const b = await raise(); if (!b.ok) { up = null; draw(b.why); } return b; };
+    const mystery: Way = { text: 'A saved mystery', go: async () => { await go(); app.doors.bench?.(null); } }; let asks = false;
+    const raise = (): Promise<Back> => up ??= this.towns.resume().then(async b => { if (b.ok) { if (b.frame.asks && app.doors.bench && !asks) { asks = true; door.add(mystery); } await (app.drawn ? this.stir(b.prev?.frame ?? b.frame, () => door.open) : this.enter(b.frame, false)); door.lit(); } return b; });
+    const open = async (): Promise<Back> => { await this.turning; if (this.towns.taken) { up = null; await this.towns.open(); } const b = await raise(); if (!b.ok) { up = null; draw(b.why); } return b; };
     const go = async () => { const b = await open(); if (!b.ok) return; this.begun(); void this.rest(b); await door.lift(false); this.also(b.note); };
     const draw = (said?: string) => {
-      const r = auto.reminder, more: Way[] = [{ text: 'The first evening again', go: async () => { if (!(await open()).ok) return; this.begun(); void this.anew(); await door.lift(true); } }], bench = app.doors.bench, before = list.find(e => e.slot === 'before' && e.good && !(e.id === auto.id && e.turn === auto.turn));
-      if (bench) more.push({ text: 'A saved mystery', go: async () => { await go(); bench(null); } }); if (before) more.push(this.earlier(door, before, draw));
+      const r = auto.reminder, more: Way[] = [{ text: 'The first evening again', go: async () => { if (!(await open()).ok) return; this.begun(); void this.anew(); await door.lift(true); } }], before = list.find(e => e.slot === 'before' && e.good && !(e.id === auto.id && e.turn === auto.turn));
+      if (asks) more.push(mystery); if (before) more.push(this.earlier(door, before, draw));
       this.show(door, { where: placeLine({ ...r, when: '' }), when: [r.when && r.when + '.', r.did].filter(Boolean).join(' '), note: said, first: { text: 'Go on', go }, more, other: this.other(go) });
     };
     draw(there ? 'It is open in another tab. That one will stop if you go on here.' : note); void startOffline();
     // A new version may have been waiting for a moment when nobody is in the middle of anything. This is one.
-    const fresh = async () => { if (offlineState() === 'update' && door.open && door.untouched && this.once() && await takeUpdate()) location.reload(); }; onOffline(() => void fresh()); void fresh(); if (!there) { this.rising = raise().catch(() => {}); await this.rising; }
+    // It says no while any other page has the game open, and right after a reload the page that was here before may still count as one. So it is asked a few times.
+    let asking = false; const fresh = async () => {
+      if (asking) return; asking = true;
+      for (const wait of [0, 400, 1500, 4000]) { if (wait) await new Promise(n => setTimeout(n, wait)); const s = offlineState(); if (s !== 'update' && s !== 'behind' || !door.open || !door.untouched || this.lately()) break; if (s === 'behind' || await (this.turning = takeUpdate(() => door.open && door.untouched))) { this.lately(true); this.again(); return; } }
+      asking = false;
+    }; onOffline(() => void fresh()); void fresh(); if (!there) { this.rising = raise().catch(() => {}); await this.rising; }
   }
-  /** One reload is enough. If there is another new version a moment later, something else is wrong. */
-  private once(): boolean { try { const k = named('updated'), was = Number(sessionStorage.getItem(k)); sessionStorage.setItem(k, String(Date.now())); return Date.now() - was > 60_000; } catch { return false; } }
+  /** One reload is enough, or two if the browser was slow to change over. If there is still something new after that, something else is wrong. */
+  private lately(now = false): boolean { try { const k = named('updated'), t = Date.now(), last = (sessionStorage.getItem(k) ?? '').split(' ').map(Number).filter(v => t - v < 60_000); if (now) sessionStorage.setItem(k, [...last, t].join(' ')); return last.length > 1; } catch { return true; } }
 }
