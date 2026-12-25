@@ -63,7 +63,8 @@ export function* smallest(game: Game, goals: readonly Goal[], wish: Wish, onto: 
   const early = new Set(goals.filter(g => needs.includes(g)).flatMap(g => g.touches)), done = (v: Omit<Verdict, 'layers' | 'checked'>): Verdict => ({ ...v, layers, checked });
   if (good(was)) return done({ finding: null, why: 'already', changes: 0, ties: [], exact: true, needed: [] });
 
-  let front: Node[] = [{ changes: [], imagined: null, decisions: base.decisions, last: -1 }];
+  // Whatever anybody decided after all of that was settled cannot have had anything to do with it.
+  let front: Node[] = [{ changes: [], imagined: null, decisions: (yield* game.imagine({}, until, { id })).world.decisions, last: -1 }];
   for (let depth = 1; depth <= most; depth++) {
     // Try the likeliest first. It changes what turns up early, never what is tried.
     const tries = front.flatMap(node => node.decisions.flatMap((d, i) => i > node.last && !wish.fixed?.(d) ? others(d).map(o => ({ node, d, to: o.id })) : []));

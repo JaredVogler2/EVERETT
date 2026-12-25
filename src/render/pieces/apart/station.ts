@@ -96,7 +96,7 @@ export function station(opt?: Opt): Mesh {
     k.anchor('station.train', 40, 1.3, TRACK);
   }
   k.mark('station.view', 0.15, 0, 4.55, Math.PI).mark('station.a', -1.25, 0, 1.15, 2.5).mark('station.b', 0.05, 0, 0.95, 2.62).mark('station.c', 1.4, 0, 1.2, 2.75).mark('station.bench', -3.0, 0, 2.62, Math.PI, 'sit', 0.47).mark('station.bench1', -3.7, 0, 2.62, Math.PI, 'sit', 0.47).mark('station.edge', -2.1, 0, 0.75, 2.4).mark('station.shed', 1.2, 0, 6.4, Math.PI)
-    .mark('station.in0', -1.32, FLOOR, TRACK + 0.72, HALF, 'sit', 0.45).mark('station.in1', 0.28, FLOOR, TRACK + 0.72, -HALF, 'sit', 0.45).mark('station.in2', 1.2, FLOOR, TRACK + 0.72, HALF, 'sit', 0.45).mark('station.door', -2.9, FLOOR, TRACK + 1.02, 0.1); k.anchor('station.seat', -3.35, 0.5, 2.6); void lerp;
+    .mark('station.in0', -1.32, FLOOR, TRACK + 0.72, HALF, 'sit', 0.45).mark('station.in1', 0.28, FLOOR, TRACK + 0.72, -HALF, 'sit', 0.45).mark('station.in2', 1.2, FLOOR, TRACK + 0.72, HALF, 'sit', 0.45).mark('station.door', -2.9, FLOOR, TRACK + 1.02, 0.1); k.anchor('station.seat', -3.35, 0.5, 2.6);
   return here ? weldAll([k.build(), shifted(locomotive(), 37.6, G, TRACK)]) : k.build();
 }
 /** Moved over, with what it carries. */

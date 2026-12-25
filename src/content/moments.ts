@@ -13,6 +13,8 @@ export interface Shot { place: string; mark: Handle; look: Handle; on?: string; 
 export interface Moment {
   /** When to look, if all you want is to see how it came out. */
   t: number;
+  /** When to look at two of them, if that depends on which two. */
+  both?: (a: World, b: World) => number;
   /** Near enough to see whose doing it was. */
   near: (w: World, t: number) => Shot;
   /** Far enough back to see what difference it made. The same spot in every history. */
@@ -110,6 +112,8 @@ function lastBoat(s: Scene, w: World, t: number): void {
 const shot = (place: string, mark: Handle, look: Handle, o: Partial<Shot> = {}): Shot => ({ place, mark, look, ...o });
 const eve = (side: Side) => (s: Scene, w: World, t: number) => evening(s, w, t, side), work = (s: Scene, w: World, t: number) => afternoon(s, w, t);
 const FLOOR = shot('works', 'floor.lockers', 'floor.machineWork');
+/** What Hollis has in front of him, so as to find a minute when it isn't the same thing. */
+const looking = (w: World, m: number) => planned(w).jobs.find(j => m >= j.check && m <= j.finish)?.id ?? '', unlike = (a: World, b: World) => { for (let m = 0; m < 180; m++) if (looking(a, m) !== looking(b, m) && looking(a, m + 1) !== looking(b, m + 1)) return THREE_PM + m + 1; return THREE_PM + 90; };
 const signing = (id: Job): Moment => ({ t: THREE_PM + 120, near: () => shot('works', 'floor.stores', `p:${HOLLIS}`), wide: id === 'show' ? shot('works', 'yard.outside', 'bay1.craft') : shot('works', 'yard.outside', 'bay2.craft'), knot: 'floor.rack', stage: work });
 export const MOMENTS: Record<string, Moment> = {
   bell: { t: at(12), near: () => shot('ferry', 'ferry.beside', 'ferry.cord', { on: 'ferry' }), wide: shot('yardPier', 'pier.run2', 'pier.head'), knot: 'ferry.cord', stage: eve('west') },
@@ -124,18 +128,20 @@ export const MOMENTS: Record<string, Moment> = {
   story: { t: at(25), near: () => shot('wrenRoom', 'wren.table0', 'wren.page'), wide: shot('wrenRoom', 'wren.table0', 'wren.page'), knot: 'wren.lamp', stage: eve('room') },
   robotics: { t: at(25), near: () => shot('hall', 'hall.back', 'hall.robot'), wide: shot('hall', 'hall.back', 'hall.robot'), knot: 'hall.robot', stage: eve('hall') },
   signed: signing('freight'), freight: { ...signing('freight'), t: THREE_PM + 120 }, show: { ...signing('show'), t: THREE_PM + 135 },
-  apprentice: { t: THREE_PM + 150, near: () => shot('works', 'floor.prep', `p:${ETTA}`), wide: FLOOR, knot: 'prep.top', stage: work },
-  queue: { t: THREE_PM + 90, near: () => shot('works', 'floor.lockers', 'floor.machineWork'), wide: FLOOR, knot: 'floor.machineWork', stage: work },
+  apprentice: { t: THREE_PM + 150, near: () => shot('works', 'floor.aisle', `p:${ETTA}`), wide: FLOOR, knot: 'prep.top', stage: work },
+  queue: { t: THREE_PM + 90, both: unlike, near: () => shot('works', 'floor.lockers', 'floor.machineWork'), wide: FLOOR, knot: 'floor.machineWork', stage: work },
   order: { t: THREE_PM, near: () => shot('works', 'floor.time', 'floor.pegs'), wide: shot('works', 'floor.time', 'floor.pegs'), knot: 'floor.pegs', stage: work },
-  help: { t: THREE_PM + 10, near: w => shot('works', flag(w, 'w18.bench') === 'show' ? 'floor.stores' : 'floor.prep0', `p:${WREN}`), wide: FLOOR, knot: 'prep.top', stage: work },
-  stayed: { t: THREE_PM + 145, near: () => shot('works', 'floor.lockers', 'floor.coat'), wide: shot('works', 'floor.lockers', 'floor.board'), knot: 'floor.coat', stage: work },
+  help: { t: THREE_PM + 10, near: w => shot('works', flag(w, 'w18.bench') === 'show' ? 'floor.stores' : 'floor.aisle', `p:${WREN}`), wide: FLOOR, knot: 'prep.top', stage: work },
+  stayed: { t: THREE_PM + 145, both: (a, b) => THREE_PM + Math.max(planned(a).leaveBy, planned(b).leaveBy) + 5, near: () => shot('works', 'floor.lockers', 'floor.coat'), wide: shot('works', 'floor.lockers', 'floor.board'), knot: 'floor.coat', stage: work },
   pair: { t: THREE_PM + 5, near: () => shot('works', 'bay2.work2', 'bay2.craft'), wide: shot('works', 'bay2.work2', 'bay2.craft'), knot: 'bay2.craft', stage: work },
-  reamer: { t: THREE_PM + 5, near: () => shot('works', 'bay1.work1', 'bay1.craft'), wide: shot('works', 'bay1.work1', 'bay1.craft'), knot: 'floor.bench2', stage: work },
-  lesson: { t: THREE_PM + 60, near: () => shot('works', 'floor.prep0', 'prep.top'), wide: FLOOR, knot: 'prep.top', stage: work },
+  reamer: { t: THREE_PM + 5, near: () => shot('works', 'bay1.work1', 'bay1.craft'), wide: shot('works', 'bay1.work1', 'bay1.craft'), knot: 'bay1.work0', stage: work },
+  lesson: { t: THREE_PM + 60, near: () => shot('works', 'floor.aisle', 'prep.top'), wide: FLOOR, knot: 'prep.top', stage: work },
   boat: { t: THREE_PM + 155, near: () => shot('yardPier', 'pier.run4', 'pier.head'), wide: shot('yardPier', 'pier.run3', 'pier.head'), knot: 'pier.rail', stage: lastBoat },
   child: { t: THREE_PM + 180, near: () => shot('fair', 'fair.crowd8', 'fair.stand'), wide: shot('fair', 'fair.crowd8', 'fair.chair'), knot: 'fair.stand', stage: fair },
   band: { t: at(60), near: () => shot('yardPier', 'pier.run4', 'pier.head'), wide: shot('yardPier', 'pier.run3', 'pier.head'), knot: 'pier.rail', stage: eve('west') },
 };
+/** A minute when two histories can be told apart from the same spot. */
+export const together = (id: string, a: World, b: World): number => MOMENTS[id].both?.(a, b) ?? MOMENTS[id].t;
 /** Put a moment up, seen from one spot. */
 export function show(s: Scene, w: World, id: string, t: number, from: Shot, wide: boolean, o: { title?: string; sub?: string } = {}): void {
   const m = MOMENTS[id]; s.cut(from.place, 0, from.mark, { t, look: from.look, weather: t < SIX_PM + 1440 ? 'haze' : 'fair', ...(from.on ? { on: from.on } : {}), ...(from.stance ? { stance: from.stance } : {}), ...o }); m.stage(s, w, t, wide);

@@ -12,6 +12,7 @@ import type { Decision } from '../src/core/scene.ts';
 import { OUTCOMES } from '../src/content/goals.ts';
 import { MOMENTS } from '../src/content/moments.ts';
 import { EVERY, inStudy, KEYS, straight } from './histories.ts';
+import { wander } from './wander.ts';
 
 const GAMES = EVERY.map((c, i) => straight(c, i + 1)), MAIN = ['freight', 'show', 'apprentice', 'child'];
 /** The study has six commitments in it. The game has a seventh, which is how hard Hollis looks. */
@@ -100,4 +101,15 @@ test('trying an idea counts for what it does, not for what it was meant to do', 
   const f = quickly(attempt(g, QUESTIONS, { 'nell/bell': 'sail' })); assert.deepEqual(f.changes.map(c => [c.key, c.from, c.to]), [['nell/bell', 'wait', 'sail']]);
   assert.deepEqual(f.facts, timeline(['sail', 'give', 'leave', 'workshop', 'coach', 'stay']).facts);
   const r = quickly(shaken(g, QUESTIONS, ['child'], { 'wren18/until': 'home' }, SHOCKS.map(s => s.bend))); assert.equal(r.of, SHOCKS.length); assert.equal(r.held + r.broke.length, r.of);
+});
+
+test('whatever was decided after it was settled is never tried, and makes no difference to what is found', () => {
+  let more = 0;
+  for (const i of [9, 58, 101]) {
+    const g = straight(EVERY[i], i + 1), wants = QUESTIONS.filter(q => !q.met(g.world)).slice(0, 3).map(q => q.id), short = wants.map(id => quickly(smallest(g, OUTCOMES, { want: [id] }))), had = g.world.decisions.length;
+    // The same game, lived on through a day or two of somebody else's, with everything they settled in it.
+    wander(i, 'under', x => x.world.decisions.length >= had + 2, { game: g }); more += g.world.decisions.length - had;
+    for (const [k, id] of wants.entries()) { const v = quickly(smallest(g, OUTCOMES, { want: [id] })); assert.deepEqual([v.why, v.changes, v.layers, v.checked, v.ties.length, v.finding?.changes], [short[k].why, short[k].changes, short[k].layers, short[k].checked, short[k].ties.length, short[k].finding?.changes], id); }
+  }
+  assert.ok(more >= 6);
 });
