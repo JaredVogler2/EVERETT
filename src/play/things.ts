@@ -1,12 +1,13 @@
 // The small objects that change hands. Each keeps one identity wherever it
 // goes: a palm, a pocket, a shelf, somebody else's coat.
-import { Group, Mesh, Object3D, Vector3, type ShaderMaterial } from 'three';
+import { Color, Group, Matrix4, Mesh, Object3D, Vector3, type ShaderMaterial } from 'three';
 import type { Handle } from '../core/scene.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { OwnHands } from '../render/people/types.ts';
 import { toGeometry } from '../render/paint.ts';
 import { heronCamTurn, heronKeyTurn, heronPose, PECK, RIGS } from '../render/props/rigs.ts';
 import { staged } from '../render/props/staged.ts';
+import type { PlacedLight } from '../render/lamps.ts';
 import { inward } from './ground.ts';
 import type { Actors } from './actors.ts';
 import { clamp } from './pulse.ts';
@@ -31,6 +32,7 @@ const KINDS: Record<string, Kind> = {
 };
 /** Things a person puts on instead of carrying. */
 const WORN = new Set(['coat', 'hat']);
+const LAMPS = /^(lantern|lamp)\d*$/, FLAME = new Color(0xffcf9a);
 interface Joint { name: string; axis: [number, number, number]; obj: Object3D }
 interface Thing { id: string; kind: Kind; at: Handle | null; state: State; obj: Group; parts: Map<string, Object3D>; joints: Joint[]; key: string; page: boolean }
 /** Any rhythm he hasn't got a cam for: down on the beat, up again as far as there's time for. */
@@ -39,6 +41,8 @@ export function pecking(s: number, beats: readonly number[]): number {
   const down = clamp((s - next + .13) / .13, 0, 1), up = clamp((s - last) / .22, 0, 1); return PECK * Math.max(down * down, 1 - up * up * (3 - 2 * up));
 }
 
+/** Socket to the pin, butt to the ceiling. */
+const PINNED = new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(0, 0, -1), new Vector3(1, 0, 0));
 export class Things {
   private all = new Map<string, Thing>(); private set: TownSet; private shop: Shop; private actors: Actors; private paint: ShaderMaterial; hands: OwnHands | null = null;
   /** What is in the player's own hands: thing id by hand. */
@@ -54,7 +58,7 @@ export class Things {
     if (id === 'board') { if (at && typeof state === 'string') { this.plan ??= new Plan(this.shop, this.set); await this.plan.show(state); } return; }
     if (id === 'lamp' || id === 'yardLamp') { this.lit[id === 'lamp' ? 'wrenLamp' : 'officeLamp'] = state === 'off' ? 0 : 1; return; }
     let t = this.all.get(id); if (!t) { t = { id, kind: KINDS[id] ?? {}, at: null, state: undefined, obj: new Group(), parts: new Map(), joints: [], key: '', page: false }; this.all.set(id, t); }
-    t.at = at; t.state = state; const want = staged(id, at, state); if (!want) { this.seat(t); return; }
+    t.at = at; t.state = state; const want = staged(id, at, id === 'hammer' && state === 'on' ? undefined : state); if (!want) { this.seat(t); return; }
     const rig = RIGS[want.piece] && !/^phone/.test(want.piece) ? RIGS[id === 'heron' && state === 'old' ? 'heronOld' : want.piece] : undefined, opt: Options = rig ? { ...want.opt, whole: 0 } : want.opt, key = want.piece + JSON.stringify(opt);
     if (t.key !== key) {
       const [cut, ...limbs] = await Promise.all([this.shop.cut(want.piece, opt, true), ...(rig?.parts ?? []).map(p => this.shop.cut(p.piece, state === undefined ? {} : { state }, true))]); if (t.at !== at || t.state !== state) return; t.key = key; t.obj.clear(); t.parts.clear(); t.joints = []; t.page = !!want.opt.down && !want.opt.turn;
@@ -79,6 +83,8 @@ export class Things {
       if (b) { a.fig.root.add(t.obj); t.obj.position.set(-b[0], b[1], b[2]); return; }
       a.fig.hold(t.kind.hand ?? 'R', t.obj, t.id === 'token' ? 'palm' : undefined); return;
     }
+    // On the pin, with its handle in the air. Turned, it goes round the pin and not round itself.
+    if (t.id === 'hammer' && t.state === 'on') { const w = this.set.where('hall.pin'); w.body.group.add(t.obj); t.obj.position.set(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)); t.obj.quaternion.setFromRotationMatrix(PINNED); for (const o of t.obj.children) if (o instanceof Mesh) o.position.set(-.17, .044, 0); return; }
     const w = this.set.top(at); w.body.group.add(t.obj); t.obj.position.set(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)); t.obj.rotation.y = w.face - w.body.deck.ry;
     // A place on a table has no front. Whoever sits down at it does.
     if (!w.stand && t.page) { const e = this.actors.me(), l = t.obj.position, dx = e.feet.x - l.x, dz = e.feet.z - l.z; if (e.body === w.body && Math.hypot(dx, dz) < 3.2) t.obj.rotation.y = Math.atan2(dx, dz); }
@@ -92,6 +98,9 @@ export class Things {
   reseat() { for (const t of this.all.values()) if (t.at) this.seat(t); }
   clear(keep: Set<string> = new Set()) { for (const [id, t] of [...this.all]) if (!keep.has(id)) { t.at = null; this.seat(t); this.all.delete(id); } }
   point(id: string, out = new Vector3()): Vector3 | null { const t = this.all.get(id); if (!t || !t.obj.parent) return null; t.obj.updateWorldMatrix(true, false); return t.obj.getWorldPosition(out); }
+
+  /** Lanterns are only any use if they light something. */
+  lamps(out: PlacedLight[]) { for (const t of this.all.values()) if (t.state === 'lit' && t.at && t.obj.parent && LAMPS.test(t.id)) { const p = this.point(t.id)!; out.push({ x: p.x, y: p.y + .1, z: p.z, r: 6, p: .52, c: FLAME, name: t.id }); } }
 
   // ---- clockwork
   /** The strips on the planning board. */

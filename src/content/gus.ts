@@ -217,7 +217,7 @@ function* theNoonBoat(s: Scene, slept: Pid, late: boolean) {
   s.rest(.8).say(NELL, late ? 'I was four minutes behind on the ten past.' : 'Quiet, last night. Ten past on the dot.');
   const { a } = yield* s.ask('nell', [
     { id: 'tell', say: `Tell her where ${name} slept`, on: `p:${NELL}`, how: 'talk', cost: 1 },
-    { id: 'wheel', say: 'Ask for a go of the wheel', on: 'ferry.wheel', how: 'steer', play: 'steer', cost: 1 },
+    { id: 'wheel', say: 'Ask for a go of the wheel', on: 'ferry.wheel', how: 'talk', cost: 1 },
     { id: 'water', say: 'Watch the water', on: 'ferry.ahead', how: 'look', cost: 1 },
   ], { self: 'water' });
   put(s, 'nell', a);
@@ -226,7 +226,11 @@ function* theNoonBoat(s: Scene, slept: Pid, late: boolean) {
     if (late) s.say(NELL, 'I held it for them.').say(GUS, 'There were two of them and one token.').say(NELL, 'I’d have had them both for nothing. They only had to say.').say(GUS, 'They never say.');
     else s.say(NELL, 'What time did they get to the pier?').say(GUS, 'Fourteen minutes past.').say(NELL, 'So that’s who that was.').rest(.8).see('She takes a pencil stub from behind the clock and makes a mark in the margin of the chart. There are quite a few there already.');
     learn(s, 'leftBehind', NELL); w.town.tell({ k: 'fact', subject: slept, what: 'was left at the pier', value: 1, seenBy: [GUS] });
-  } else if (a === 'wheel') s.say(NELL, 'Mind the spit.').say(GUS, 'What’s it called?').say(NELL, 'It’s called PLEASE LET ME DRIVE.').say(GUS, 'That’s a good name.').say(NELL, 'It’s his. He was six.');
+  } else if (a === 'wheel') {
+    s.say(GUS, 'Can I have a go?').looks(NELL, `p:${GUS}`).rest(.7).say(NELL, 'You can have the bit in the middle. There’s nothing in it.').go(NELL, 'ferry.wing', { gaze: 'ferry.ahead' }).me({ mark: 'ferry.nell', look: 'ferry.ahead', stance: 'helm' });
+    yield* s.ask('steer', [{ id: 'steer', say: 'Take hold of it', on: 'ferry.wheel', how: 'steer', play: 'steer' }], { self: 'steer' });
+    s.say(NELL, 'Mind the spit.').say(GUS, 'What’s it called?').say(NELL, 'It’s called PLEASE LET ME DRIVE.').say(GUS, 'That’s a good name.').say(NELL, 'It’s his. He was six.');
+  }
   else s.see('Under the haze, the spit’s just showing. A heron stands on the very end of it as if it had paid.');
   s.until(SATURDAY + 12 * 60 + 15);
 }
@@ -234,7 +238,7 @@ function* theNoonBoat(s: Scene, slept: Pid, late: boolean) {
 /** The piano that will not stay in tune, and who gets shown how to ask it to. */
 function* theLeftHand(s: Scene): Part {
   const w = s.world, shown = w.story.evening?.club ?? false;
-  s.set('hall', { use: 'club' }).cut('hall', GUS, 'hall.pianoSide', { t: SATURDAY + 13 * 60, look: 'hall.piano' }).put(FINCH, 'hall.finch', { stance: 'sit', gaze: `p:${GUS}` }).put(PIM, 'hall.pim', { act: 'watch', gaze: 'hall.piano' });
+  s.set('hall', { use: 'club' }).cut('hall', GUS, 'hall.pianoSide', { t: SATURDAY + 13 * 60, look: 'hall.glass' }).put(FINCH, 'hall.finch', { stance: 'sit', gaze: `p:${GUS}` }).put(PIM, 'hall.pim', { act: 'watch', gaze: 'hall.piano' });
   s.thing('robot', 'hall.robot', shown ? 'collar' : 'tape').hear('pianoNote', 'One note. It leans.', { at: 'hall.piano', force: .4 });
   s.see('Upright piano, lid off. A little cart on wheels has parked itself underneath and is pressing one key with a wooden finger. It’s wearing a paper collar.');
   s.say(FINCH, 'It’s been doing that since last night. We think it’s proud.', { to: GUS }).say(PIM, 'It isn’t proud. There isn’t an instruction to stop.').say(GUS, 'Same thing.');
@@ -242,7 +246,7 @@ function* theLeftHand(s: Scene): Part {
   s.thing('hammer', 'hall.piano', 'on').thing('glass', 'hall.glass', 'ripple').see('There’s a glass of water on the lid. When the note sounds, rings go across it, and the rings are breathing.');
   const { a, p } = yield* s.ask('tuner', [
     { id: 'pim', say: 'Give Pim the hammer', on: `p:${PIM}`, how: 'give', play: 'tune', with: { off: 14, hands: 'pim' }, aside: 'She’ll go past it twice. Everybody does.' },
-    { id: 'me', say: 'Bring it up yourself', on: 'hall.piano', how: 'tune', play: 'tune', with: { off: 14, hands: 'gus' } },
+    { id: 'me', say: 'Bring it up yourself', on: 'hall.pins', how: 'tune', play: 'tune', with: { off: 14, hands: 'gus' } },
   ], { self: 'me' });
   const off = Math.max(-30, Math.min(30, Math.round(typeof (p as { cents?: unknown })?.cents === 'number' ? (p as { cents: number }).cents : 0)));
   put(s, 'tuner', a); put(s, 'cents', off);
@@ -567,14 +571,14 @@ export const gus3: Script = function* (s) {
 
 function* theNote(s: Scene, learned: boolean): Part {
   const w = s.world, TAM = who('tam'), off = Number(get(w, 'cents') ?? 0);
-  s.cut('hall', GUS, 'hall.pianoSide', { look: 'hall.piano', weather: 'fair' }).put(FINCH, 'hall.finch', { stance: 'sit', gaze: `p:${GUS}` });
+  s.cut('hall', GUS, 'hall.pianoSide', { look: 'hall.glass', weather: 'fair' }).put(FINCH, 'hall.finch', { stance: 'sit', gaze: `p:${GUS}` });
   if (learned) {
     s.put(PIM, 'hall.tuner', { act: 'wrench', at: 'hall.pins' }).put(TAM, 'hall.pim', { act: 'watch', gaze: 'hall.glass' }).thing('glass', 'hall.glass', 'ripple').hear('pianoNote', undefined, { at: 'hall.piano', force: .4 });
     s.see('Pim’s twelve now, and has her whole arm in the piano. Tam Hallow’s on a chair, being in charge of the water.').say(TAM, 'It’s wobbling.').say(PIM, 'Slower. Slower than you think slow is.', { to: TAM }).say(TAM, 'How do I know when it stops?').say(PIM, 'You’ll think you’ve gone deaf.');
     s.thing('glass', 'hall.glass', 'still').hear('pianoNote', 'One note. It stands up straight.', { at: 'hall.piano' }).rest(1.4).looks(FINCH, `p:${GUS}`).say(FINCH, 'I didn’t say anything.', { via: 'low' });
   } else {
     s.put(PIM, 'hall.pim', { act: 'read' }).thing('glass', 'hall.glass', 'ripple').hear('pianoNote', 'One note. It leans, the way it always does.', { at: 'hall.piano', force: .4 });
-    const { p } = yield* s.ask('note', [{ id: 'tune', say: 'Bring it up', on: 'hall.piano', how: 'tune', play: 'tune', with: { off: 14, hands: 'gus', shake: 1 } }], { self: 'tune' });
+    const { p } = yield* s.ask('note', [{ id: 'tune', say: 'Bring it up', on: 'hall.pins', how: 'tune', play: 'tune', with: { off: 14, hands: 'gus', shake: 1 } }], { self: 'tune' });
     const c = Math.round(typeof (p as { cents?: unknown })?.cents === 'number' ? (p as { cents: number }).cents : -6), at = Math.max(-30, Math.min(30, c)) || off; put(s, 'cents', at);
     s.thing('glass', 'hall.glass', at > -3 && at < 3 ? 'still' : 'ripple').hear('pianoNote', at > -3 && at < 3 ? 'One note. It stands up straight.' : 'One note. It’s nearly standing up.', { at: 'hall.piano' }).say(FINCH, 'That’s it.', { to: GUS }).say(GUS, at > -3 && at < 3 ? 'That’s it.' : 'It isn’t.').say(FINCH, at > -3 && at < 3 ? 'I’ll have to take your word for it.' : 'No. But it’s nearer than I am.');
   }

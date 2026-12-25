@@ -34,13 +34,15 @@ export class Actors {
     f.groundAt = (x, z, near) => { const g = this.set.ground, a = f.root.parent; if (!a) return near; const b = Object.values(this.set.bodies).find(o => o.group === a); if (!b) return near; const w = b.world([x, near, z]), hit = g.floor(w.x, w.z, w.y); return hit ? inward(b.deck, w.x, hit.y, w.z)[1] : near; };
     return f;
   }
+  /** How much daylight gets to where somebody is. */
+  private shade(a: Actor) { const p = a.fig.root.getWorldPosition(this.tmp); a.fig.sky?.(this.set.zone(this.tmp.set(p.x, p.y + .9, p.z))?.sky ?? 1); }
   private seat(a: Actor, body: Body) { if (a.body !== body || a.fig.root.parent !== body.group) { body.group.add(a.fig.root); a.body = body; } }
   /** Put somebody on their mark at once. */
   put(pid: number, mark: string, o: Omit<Placed, 'mark'> = {}, extra = false): Actor {
     const w = this.set.where(mark), l = inward(w.body.deck, w.at.x, w.at.y, w.at.z), stance = o.stance ?? (w.pose === 'sit' || w.pose === 'lie' || w.pose === 'lean' ? w.pose : 'stand');
     let a = this.cast.get(pid); if (!a) { a = { pid, fig: this.body(pid), body: w.body, mark, stance, loop: null, gaze: null, busy: null, trip: 0, bound: null, fade: 1, ...(extra ? { extra } : {}) }; this.cast.set(pid, a); }
     this.seat(a, w.body); a.fig.place(new Vector3(...l), w.face - w.body.deck.ry, stance, w.h); a.mark = mark; a.stance = stance; a.bound = null; a.trip++; a.busy = null; a.fig.root.visible = pid !== this.you; a.fig.ghost?.(0);
-    if (o.mood) a.fig.mood({ ease: o.mood[0] / 100, joy: o.mood[1] / 100 });
+    if (o.mood) a.fig.mood({ ease: o.mood[0] / 100, joy: o.mood[1] / 100 }); this.shade(a);
     this.gaze(pid, o.gaze ?? null); if (o.act) this.act(pid, o.act, o.at, true); else if (a.loop) { a.fig.act('idle'); a.loop = null; }
     return a;
   }
@@ -69,11 +71,13 @@ export class Actors {
   async aboard(id: string) { await Promise.all([...this.cast.values()].filter(a => a.bound === id && a.busy).map(a => a.busy!)); }
   busy(): Promise<unknown> { return Promise.all([...this.cast.values()].map(a => a.busy)); }
 
-  private tmp = new Vector3();
+  private tmp = new Vector3(); private round = 0;
   update(dt: number, eye: Vector3) {
+    this.round++;
     for (const a of this.cast.values()) {
       const far = a.fig.root.getWorldPosition(this.tmp).distanceTo(eye); a.fig.root.visible = a.pid !== this.you && far < 170; if (!a.fig.root.visible) continue;
       if (a.gaze && (a.gaze.startsWith('p:') || a.gaze === 'me')) a.fig.gaze(this.look(a.gaze));
+      if ((this.round + a.pid) % 14 === 0) this.shade(a);
       a.fig.update(far > 60 ? dt : dt);
     }
   }

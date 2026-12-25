@@ -63,13 +63,13 @@ export const pim1: Script = function* (s) {
   s.hear('knock', `From the other side of the water, late and small. ${spoken(ours(w))}.`, { at: 'pier.post', beats: ours(w), gain: .3 }).think('That’s the post.').see('Last summer you screwed a brass knocker to the last post on the yard pier. It was for the children.');
   const { a: got } = yield* s.ask('post', [{ id: 'row', say: 'Get your boots', on: 'hall.door', how: 'walk' }, { id: 'again', say: 'See if they do it again', on: 'hall.sill', how: 'wait', cost: 3 }], { self: 'row' });
   if (got === 'again') { s.rest(2).hear('knock', 'Slower. Whoever it is doesn’t really think there’s anybody.', { at: 'pier.post', beats: ours(w).map(x => Math.round(x * 1.4)), gain: .28 }); yield* s.ask('boots', [{ id: 'row', say: 'Get your boots', on: 'hall.door', how: 'walk' }], { self: 'row' }); }
-  const off = s.t + 6; s.ride('rowboat', off, off + 14, 'east').cut('row', PIM, 'row.oars', { t: off, look: 'row.stern', stance: 'sit', on: 'rowboat', weather: 'fair' });
-  s.see('A quarter of a mile, and no moon. You row with your back to where you’re going, so all you’ve got to look at is the lights you’ve left.');
-  yield* s.ask('row', [{ id: 'row', say: 'Row', on: 'row.oars', how: 'pull', play: 'steer', with: { oars: 1 }, cost: 14 }], { self: 'row' });
+  const off = s.t + 6; s.ride('rowboat', off, off + 14, 'east').cut('row', PIM, 'row.oars', { t: off, look: 'row.stern', stance: 'sit', on: 'rowboat', weather: 'fair' }).thing('lantern', 'row.lamp', 'lit');
+  s.see('A quarter of a mile, and no moon. There’s a lantern by your boots. You row with your back to where you’re going, so all you’ve got to look at is the lights you’ve left.');
+  yield* s.ask('row', [{ id: 'row', say: 'Row', on: 'me.hands', how: 'pull', play: 'steer', with: { oars: 1 }, cost: 14 }], { self: 'row' });
   s.moor('rowboat', 'west').cut('pier', PIM, 'pier.boat', { look: 'pier.post', weather: 'fair' }).put(KIT, 'pier.end', { act: 'hold', at: 'pier.post', gaze: `p:${PIM}` });
   s.see('Kit Hallow’s on the end of the pier with his collar up. He’s still holding the knocker, as if he’s been caught with it.').say(KIT, 'I didn’t think anybody’d *come*.', { to: PIM }).say(PIM, 'Then what did you knock for?').say(KIT, 'It had a knocker on it.');
   s.say(KIT, open(w) ? 'We had a float to skin. I looked up and it was twenty-five to.' : g(w, 'bay') === 'sell' ? 'I was rehanging Corvin’s doors. I looked up and it was twenty-five to.' : 'I went to lock up. I got to looking at things.');
-  const back = s.t + 1; s.ride('rowboat', back, back + 16, 'west').cut('row', PIM, 'row.oars', { t: back, look: 'row.stern', stance: 'sit', on: 'rowboat', weather: 'fair' }).put(KIT, 'row.stern', { stance: 'sit', gaze: `p:${PIM}` });
+  const back = s.t + 1; s.ride('rowboat', back, back + 16, 'west').cut('row', PIM, 'row.oars', { t: back, look: 'row.stern', stance: 'sit', on: 'rowboat', weather: 'fair' }).thing('lantern', 'row.lamp', 'lit').put(KIT, 'row.stern', { stance: 'sit', gaze: `p:${PIM}` });
   const { a: talk } = yield* s.ask('kit', [
     { id: 'first', say: 'Ask if it’s happened to him before', on: `p:${KIT}`, how: 'talk', cost: 8 },
     { id: 'bird', say: 'Ask what’s ticking', on: 'row.pocket', how: 'listen', cost: 8 },

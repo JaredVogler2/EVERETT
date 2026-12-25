@@ -59,7 +59,7 @@ export class App {
   light(tier?: Tier): boolean {
     try { this.stage = new Stage(this.canvas); } catch { this.stage = null; this.settings.mode = 'read'; document.documentElement.classList.add('no-stage'); return false; }
     const s = this.stage, shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => void this.sound.unlock(); this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
-    this.actors = new Actors(this.set, this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, this.pulse, n => this.performer.point(n), this.parts.figure ? o => shop.person(o) : null); this.things = new Things(this.set, shop, this.actors);
+    this.actors = new Actors(this.set, this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, this.pulse, n => this.performer.point(n), this.parts.figure ? o => shop.person(o) : null); this.things = new Things(this.set, shop, this.actors); this.set.extra = out => this.things.lamps(out);
     if (this.parts.hands) { this.hands = this.parts.hands(); this.hands.camera = s.camera; s.scene.add(this.hands.root); this.things.hands = this.hands; } this.things.later = s => this.pulse.wait(s, false);
     this.actors.me = () => ({ body: this.eye.body, feet: this.eye.feet, yaw: this.eye.yaw }); this.ambience = new Ambience(this.sound); this.actors.onstep = (at, v) => { const d = at.distanceTo(this.eye.at); if (d < 26) this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .7 }); }; this.eye.onstep = (at, v) => this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .5 });
     this.performer = new Performer({ stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, hands: this.hands, captions: this.captions, handles: this.handles, sound: this.sound, pulse: this.pulse, curtain: this.curtain, motion: () => !this.still, turns: this.settings.turn, ring: (at, k) => this.ripple(at, k) });
@@ -104,14 +104,17 @@ export class App {
   async leap(f: Frame) { this.performer?.stop(); this.busy = false; if (this.drawn) await this.curtain.fade(1, .6); await this.begin(f, false); }
 
   // ---- choosing
+  /** When a label was last touched. It moves off at once, and the second half of a double tap should not land on the floor behind it. */
+  private chose = -9e9;
   private pick(a: Act, seen: boolean) {
+    this.chose = performance.now();
     if (this.busy || this.performer.playing) return; if (a.meta) { this.ondoor(a); return; }
     if (!seen && a.on) { const on = a.on; this.eye.attend(() => this.performer.point(on), { force: true, rate: 3.4 }); return; }
     if (a.play || a.weigh) void this.hold(a); else { if (a.on) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
   }
   /** You have hold of it now. Go through with it, or let go. */
   private async hold(a: Act) {
-    this.held = a; this.handles.clear(); const toy = toyFor(a, this.performer.bench(a), p => { if (this.held !== a) return; this.performer.toy = null; this.gripOff(); void this.submit(a, p); }); this.performer.toy = toy; this.grip.show(a, toy); await this.performer.take(a);
+    this.held = a; this.looked = true; this.hint.classList.remove('on'); this.handles.clear(); const toy = toyFor(a, this.performer.bench(a), p => { if (this.held !== a) return; this.performer.toy = null; this.gripOff(); void this.submit(a, p); }); this.performer.toy = toy; this.grip.show(a, toy); await this.performer.take(a);
   }
   private gripOff() { this.grip.close(); }
   private back() { if (!this.held || this.grip.toy?.begun) return; const id = this.held.id; this.performer.release(); this.held = null; this.gripOff(); if (this.frame) { this.handles.show(this.frame.view.acts); this.ui.querySelector<HTMLButtonElement>(`.pin[data-id="${id}"]`)?.focus({ preventScroll: true }); } }
@@ -126,7 +129,7 @@ export class App {
   }
   /** Touching the picture: hurry the talk along, or walk to that spot. */
   private tap(x: number, y: number) {
-    if (this.performer.playing) { this.pulse.hurry(); return; } if (this.held || !this.eye.free) return;
+    if (performance.now() - this.chose < 900) return; if (this.performer.playing) { this.pulse.hurry(); return; } if (this.held || !this.eye.free) return;
     const r = this.canvas.getBoundingClientRect(), dir = new Vector3((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2, .5).unproject(this.stage!.camera).sub(this.eye.at).normalize(), p = this.eye.at.clone();
     for (let s = 0; s < 260; s++) {
       p.addScaledVector(dir, .16); const f = this.set.ground.floor(p.x, p.z, p.y + .1, .3); if (f && p.y - f.y < .12) {
@@ -142,7 +145,7 @@ export class App {
   // ---- drawing
   private v = new Vector3();
   private see(a: Act): Seen | null {
-    if (!a.on) return null; const cam = this.stage!.camera; this.performer.point(a.on, this.v); if (/^p:/.test(a.on)) this.v.y -= .42; const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); const front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
+    if (!a.on) return null; if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6 }; const cam = this.stage!.camera; this.performer.point(a.on, this.v); if (/^p:/.test(a.on)) this.v.y -= .42; const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); const front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far };
   }
   /** What a label should not cover: faces, and the clock. */
@@ -158,7 +161,7 @@ export class App {
     requestAnimationFrame(t => this.tick(t)); const raw = this.last ? now - this.last : 16; this.last = now; if (this.paused) return; const dt = Math.min(this.rush > 1 ? .4 : .1, raw / 1000), fast = dt * this.rush; this.reader.tick(performance.now()); if (!this.drawn) { this.pulse.tick(fast); return; }
     this.govern(raw); this.time += dt; this.input.update(dt); if ((this.input.forward || this.input.side) && this.eye.travelling && !this.performer.playing) this.eye.land();
     if (!this.performer.playing && (this.input.forward || this.input.side) && !this.held) { const v = (this.input.quick ? 3.7 : 1.75) * dt; if (this.eye.step(this.input.forward * v, this.input.side * v)) this.arrive(); } else if (this.eye.travelling && !this.performer.playing) this.arrive();
-    this.pulse.tick(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.hands?.update(fast); if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
+    this.pulse.tick(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h)); this.captions.update(fast); this.hold2(w, h);
     this.hear(); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; this.stage!.render(); this.frames++;
   }
@@ -168,7 +171,7 @@ export class App {
     const minute = minuteOf(t), shift = minute > 435 && minute < 1005, car = this.set.train(e); const here: Here = { at, facing, room, minute, day: dayOfYear(t), weather: this.performer.weather, ferry: on('ferry'), launch: on('launch'), bus: on('bus') ?? (this.set.trips.bus && !this.set.bodies.bus.deck.off && t > this.set.trips.bus.leaves - 6 && t < this.set.trips.bus.leaves ? [b.bus.group.position.x, 2.8, b.bus.group.position.z] : undefined), ...(car ? { train: car } : {}), ...(shift ? { works: this.set.busy, machine: this.set.busy > 0 ? Math.min(1, this.set.busy * 1.4) : 0 } : {}), ...(this.set.company ? { crowd: this.set.company } : {}) }; this.ambience.update(here, performance.now() / 1000);
   }
   /** The two buttons stay by whatever you have hold of. */
-  private hold2(w: number, h: number) { if (!this.held) return; const s = this.see(this.held); let x = w / 2, y = h * .62; if (s?.front) { x = Math.max(130, Math.min(w - 130, s.x)); y = Math.max(90, Math.min(h - (this.grip.toy ? 176 : 150), s.y + 84)); } this.grip.root.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translateX(-50%)`; }
+  private hold2(w: number, h: number) { if (!this.held) return; const s = this.see(this.held); let x = w / 2, y = h * .62; if (this.grip.toy) { y = h - this.grip.root.offsetHeight - Math.max(14, h * .03); if (w > 700) x = this.held.play === 'crank' ? w * .2 : this.held.play === 'drum' ? w * .76 : x; } else if (s?.front) { x = Math.max(130, Math.min(w - 130, s.x)); y = Math.max(90, Math.min(h - 150, s.y + 84)); } this.grip.root.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translateX(-50%)`; }
   /** What day it is where you are, for a save. */
   get when(): number { return this.frame ? this.frame.view.t : 0; }
 }

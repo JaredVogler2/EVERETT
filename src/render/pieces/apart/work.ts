@@ -22,13 +22,16 @@ export function sweep(): Mesh { const k = new Kit(5502); k.openSky(1); oar(k, 1.
 /** A block between two strakes for the big oar to turn on. Pivot at the origin. */
 export function crutch(): Mesh { const k = new Kit(5503); k.openSky(1); k.paint(P.timber).box(0.12, 0.16, 0.34, 0, -0.24, 0); k.paint(P.iron).beam([0, -0.1, -0.065], [0, 0.05, -0.085], 0.022).beam([0, -0.1, 0.065], [0, 0.05, 0.085], 0.022).torus(0.066, 0.012, 0, -0.1, 0, 10, 5, 3.4); return k.build(); }
 
+/** Nothing to see. Where a lantern stands in the bottom of a rowboat, by the feet of whoever is in the stern. */
+export function boatLamp(): Mesh { return new Kit(5504).anchor('row.lamp', -0.86, 0.13, 0.36).build(); }
+
 /** Where a peg is, across the board, for a minute after three. Twenty minutes to a peg. */
 export const PEG = 0.2, MINUTES = 20, along = (minute: number) => minute / MINUTES * PEG;
 const JOB: Record<string, { say: string; c: number; ink: number }> = { freight: { say: 'ISLAND MAIL', c: 0x8fa39a, ink: 0x263430 }, show: { say: 'YELLOW', c: 0xd3a43a, ink: 0x4a3512 }, workshop: { say: 'ETTA', c: 0xb98a6a, ink: 0x3a2318 } };
 /** A strip as long as its job: `long` in minutes. It hangs by its left end from the origin and lies along +X, facing +Z. */
 export function jobStrip(o?: Opt): Mesh {
   const k = new Kit(5510), j = JOB[String(o?.job)] ?? JOB.freight, l = along(Number(o?.long ?? 60)) - 0.012, h = 0.092, look = !!o?.look, body: Paint = look ? { c: 0xd9ceb2, m: M.wood, vary: 0.06 } : { c: j.c, m: M.wood, vary: 0.06 }; k.openSky(1);
-  k.paint(body).soft(Math.max(0.03, l), h, 0.014, l / 2 + 0.006, -h / 2, 0.012, 0.004); k.paint({ c: 0x6f5536, m: M.wood }).box(0.004, h * 0.96, 0.0145, 0.008, -h * 0.98 + h / 2 - h / 2 + 0.002, 0.012);
+  k.paint(body).soft(Math.max(0.03, l), h, 0.014, l / 2 + 0.006, -h, 0.012, 0.004); k.paint({ c: 0x6f5536, m: M.wood }).box(0.004, h * 0.96, 0.0145, 0.008, -h * 0.98 + h / 2 - h / 2 + 0.002, 0.012);
   const ink: Paint = { c: look ? 0x4d5a5e : j.ink, m: M.paint, vary: 0 }; k.paint(ink); if (look) { if (l > 0.12) k.letters('H.C.', 0.034, l / 2 + 0.006, -0.066, 0.0195, { weight: 0.0052, hand: 0.4 }); else k.letters('H', 0.034, l / 2 + 0.006, -0.066, 0.0195, { weight: 0.0052, hand: 0.4 }); }
   else { const size = Math.min(0.044, l / (j.say.length * 0.78)); k.letters(j.say, size, l / 2 + 0.006, -h / 2 - size / 2, 0.0195, { weight: size * 0.15, track: 0.08 }); }
   // A screw in each end, and a wear mark where thumbs go.

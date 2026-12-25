@@ -28,7 +28,7 @@ vec3 airColor(vec3 d){
   vec3 rim=mix(uFarside,uSunside,smoothstep(.28,1.,toward));
   vec3 c=mix(rim,uHigh,smoothstep(0.,.34,pow(up,.82)));
   c=mix(c,uZenith,smoothstep(.12,.86,pow(up,.74)));
-  float s=max(dot(d,uSun),0.);
+  float s=clamp(dot(d,uSun),0.,1.);   // a hair over one, to the 4200th, is a black pixel
   float low=1.-smoothstep(.0,.5,uSun.y);
   c+=uSunColor*uDisc*(.055*pow(s,4.)+.17*pow(s,22.)*(.35+.65*low)+.36*pow(s,130.)*(.35+.65*low)+.52*pow(s,900.)+.9*pow(s,4200.));
   return c;

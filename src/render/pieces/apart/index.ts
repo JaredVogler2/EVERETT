@@ -4,6 +4,6 @@ import { room } from './county.ts';
 import { deepFish, deepFloor, deepHull, deepPiles, deepProp, sign, under } from './deep.ts';
 import { home } from './home.ts';
 import { callBoats, crossingBridge, lastPost } from './later.ts';
-import { crutch, dueFlag, hours, jobStrip, rowOar, sweep, waitLine } from './work.ts';
+import { boatLamp, crutch, dueFlag, hours, jobStrip, rowOar, sweep, waitLine } from './work.ts';
 
-export const PIECES: Record<string, Piece> = { home, room, lastPost, callBoats, crossingBridge, deepFish, deepFloor, deepHull, deepPiles, deepProp, sign, under, rowOar, sweep, crutch, jobStrip, waitLine, hours, dueFlag };
+export const PIECES: Record<string, Piece> = { home, room, lastPost, callBoats, crossingBridge, deepFish, deepFloor, deepHull, deepPiles, deepProp, sign, under, boatLamp, rowOar, sweep, crutch, jobStrip, waitLine, hours, dueFlag };

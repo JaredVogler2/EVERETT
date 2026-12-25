@@ -1,6 +1,6 @@
 // Turns a script into something that happens in front of you. The script only
 // ever says what; how long, from which side and with which hand is up to here.
-import { Vector3, type Object3D } from 'three';
+import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { clockText, DAY, yearOf } from '../core/clock.ts';
 import type { Act, Beat, Gesture, Handle, Tableau, View, Weather } from '../core/scene.ts';
 import { setLight } from '../render/look.ts';
@@ -176,12 +176,24 @@ export class Performer {
 
   /** Take hold of something you might not go through with. */
   async take(a: Act) {
-    this.holding = a; if (Array.isArray(a.with?.pegs)) this.c.things.plan?.think(a.with.pegs as number[]); const c = this.c, h = c.hands, at = a.on; c.eye.focus(1); if (at) c.eye.attend(() => this.point(at), { force: true, rate: 3 });
+    this.holding = a; if (Array.isArray(a.with?.pegs)) this.c.things.plan?.think(a.with.pegs as number[]); const c = this.c, h = c.hands, at = a.on; const v = a.play ? this.sight(a) : null; c.eye.focus(v ? v.zoom : 1); if (v?.lean) c.eye.leanOut(c.set.where(v.lean)); if (v || at) c.eye.attend(v ? v.at : () => this.point(at!), { force: true, rate: 3 });
     if (!h || !at || !c.motion() || at.startsWith('under.')) return; const soon = (p: Promise<unknown>) => Promise.race([p, c.pulse.wait(.8, false)]), pid = /^p:(\d+)$/.exec(at);
     if (a.how === 'give' && c.things.mine.R) { const p = c.eye.at.clone().addScaledVector(c.eye.ahead, .5).addScaledVector(UPWARD, -.2); await soon(h.reach('R', p, 'palm', { seconds: .5, on: c.eye.body.group })); if (pid) c.actors.gaze(Number(pid[1]), 'me'); return; }
     if (a.how === 'look' || a.how === 'listen' || a.how === 'wait' || a.how === 'walk' || ((a.how === 'signal' || a.how === 'talk') && !at.includes('radio'))) return;
     if (a.play) { const both = this.fit(a); if (both) { await soon(both); return; } }
     const { p, near } = this.within(at); await soon(h.reach(a.play === 'bell' ? 'R' : this.handFor(at), p, near ? GRIP[a.how ?? 'hold'] ?? 'wrap' : 'open', { seconds: .5, on: near ? this.on(at) : c.eye.body.group, ...(a.play === 'bell' ? { size: .024 } : {}) }));
+  }
+  /** What you watch while your hands are busy. It's hardly ever your hands. */
+  private sight(a: Act): { at: () => Vector3; zoom: number; lean?: Handle } | null {
+    const b = this.c.eye.body, at = a.on!, over = (x: number, y: number, z: number) => () => b.world([x, y, z]), here = this.c.eye.at;
+    if (a.play === 'steer' && a.with?.oars) return this.place === 'row' ? { at: over(-9, -1.1, 0), zoom: 0 } : { at: over(-15, .9, 1.4), zoom: 0 };
+    if (a.play === 'steer') return { at: () => this.point('ferry.ahead'), zoom: 0 };
+    if (a.play === 'tune' && a.with?.hands !== 'pim') return { at: () => this.point('hall.pin').clone().lerp(this.point('hall.glass'), .5), zoom: .7, lean: 'hall.pinLean' };
+    if (a.play === 'tune') return { at: () => this.point('hall.glass').clone().add(new Vector3(-.3, 0, 0)), zoom: .7 };
+    if (a.play === 'left') return at === 'gus.arm' ? { at: () => new Vector3(here.x - 9, here.y - 2.3, here.z), zoom: 0 } : { at: () => this.point(at).clone().addScaledVector(UPWARD, .06), zoom: .35 };
+    if (a.play === 'crank') return { at: () => this.point('fair.stand').clone().addScaledVector(UPWARD, .1), zoom: 0 };
+    if (a.play === 'drum') return { at: () => { const p = this.point(at), d = p.clone().sub(here).setY(0); return p.clone().addScaledVector(d.lengthSq() > .01 ? d.normalize() : this.flat(), 2.1).addScaledVector(UPWARD, -.02); }, zoom: 0 };
+    return null;
   }
   /** Where two hands go on something made for two hands. */
   private fit(a: Act): Promise<unknown> | null {
@@ -192,15 +204,15 @@ export class Performer {
     }
     if (a.play === 'steer') { const w = c.set.wheel, R = .43; return Promise.all([h.reach('L', at(w, -.02, R * .62, -R * .78), 'wrap', { seconds: s, on: w, size: .018 }), h.reach('R', at(w, -.02, R * .62, R * .78), 'wrap', { seconds: s, on: w, size: .018 })]); }
     if (a.play === 'crank') { const o = m.handle; return h.reach('R', at(o, Math.cos(-.6) * .17, Math.sin(-.6) * .17, .07), 'wrap', { seconds: s, on: o, size: .02 }); }
-    if (a.play === 'tune') { const o = c.things.get('hammer'); if (!o?.parent || a.with?.hands === 'pim') return null; this.pinned = o.rotation.y; return h.reach('R', at(o, -.04, 0, 0), 'wrap', { seconds: s, on: o, size: .014 }); }
+    if (a.play === 'tune') { const o = c.things.get('hammer'); if (!o?.parent || a.with?.hands === 'pim') return null; this.pin(-num(a.with?.off, 14)); return h.reach('R', at(o, -.235, .044, 0), 'wrap', { seconds: s, on: o, size: .014 }); }
     if (a.play === 'left') { const p = this.point(a.on!), on = this.on(a.on!); return h.reach('L', p.clone().addScaledVector(r, a.on === 'gus.arm' ? 0 : -.14).addScaledVector(UPWARD, .02), 'rest', { seconds: s, on }); }
     if (a.play === 'drum') { const p = this.point(a.on!), on = c.eye.body.group; return Promise.all((['L', 'R'] as const).map(k => h.reach(k, p.clone().addScaledVector(r, k === 'R' ? .15 : -.15).addScaledVector(UPWARD, .22), 'wrap', { seconds: s, on }))); }
     return null;
   }
   /** Changed your mind. */
-  release() { this.holding = null; this.loose(); this.c.eye.focus(0); void this.c.hands?.leave(undefined, .45); }
+  release() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.hands?.leave(undefined, .45); }
   /** Whatever was being worked goes back to doing what it does by itself. */
-  private loose() { this.toy = null; const m = this.c.set.moving; m.oar = m.scull = m.beak = null; this.c.things.water = null; for (const o of Object.values(this.c.set.adrift)) o.held = false; this.c.things.plan?.think(null); }
+  private loose() { this.toy = null; if (this.holding?.play === 'tune') this.c.eye.leanOut(null); const m = this.c.set.moving; m.oar = m.scull = m.beak = null; this.c.things.water = null; for (const o of Object.values(this.c.set.adrift)) o.held = false; this.c.things.plan?.think(null); }
   done() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.pulse.wait(.5, false).then(() => { if (!this.holding) void this.c.hands?.leave(undefined, .6); }); }
 
   /** Something being worked by hand, and the hands on it. */
@@ -216,7 +228,7 @@ export class Performer {
           case 'strike': if (a.play === 'bell') { c.set.swing = w ? 1 : .6; if (w) this.tug = 1; this.rung = true; } else if (here === 'wren.lamp') this.blink('wrenLamp'); else if (a.play === 'drum') this.beat_(v); else this.rap(here); return;
           case 'note': this.key_(here, v); return;
           case 'glass': c.things.water = { a: v, hz: w }; return;
-          case 'pin': { const h = c.things.get('hammer'); if (h) h.rotation.y = this.pinned + v / 30 * .5; return; }
+          case 'pin': this.pin(v); return;
           case 'helm': c.set.helm = v * .46; return;
           case 'yaw': off[boat] = { yaw: v, side: w, on: 0, held: true }; return;
           case 'home': if (off[boat]) off[boat].held = false; void c.pulse.tween(1.6, k => { c.set.helm *= 1 - k * .2; }, false); return;
@@ -228,7 +240,8 @@ export class Performer {
       },
     };
   }
-  private pinned = 0;
+  /** Clockwise is sharp. The hand goes round with it. */
+  private pin(cents: number) { const h = this.c.things.get('hammer'); if (h && this.c.things.state('hammer') === 'on') h.quaternion.setFromAxisAngle(ALONG, (cents - 14) / 30 * .42).multiply(UPRIGHT); }
   /** One hand and then the other. */
   private beat_(n: number) { const c = this.c, h = c.hands; if (!h || !c.motion()) return; const side = n % 2 ? 'R' : 'L', r = this.sides(), on = c.eye.body.group, p = this.point(this.holding?.on ?? 'me.hands').clone().addScaledVector(r, side === 'R' ? .1 : -.1).addScaledVector(UPWARD, .05), up = p.clone().addScaledVector(UPWARD, .17).addScaledVector(r, side === 'R' ? .05 : -.05); void h.reach(side, p, 'wrap', { seconds: .06, on }).then(() => { if (this.toy) void h.reach(side, up, 'wrap', { seconds: .2, on }); }); }
   private rap(at: Handle) { const c = this.c, h = c.hands; this.tug = 1; if (!h || !c.motion()) return; const { p, near } = this.within(at); if (!near) return; const side = this.handFor(at), on = this.on(at), away = p.clone().addScaledVector(c.eye.at.clone().sub(p).normalize(), .09); void h.reach(side, p, 'fist', { seconds: .05, on }).then(() => { if (this.toy) void h.reach(side, away, 'fist', { seconds: .16, on }); }); }
@@ -324,5 +337,6 @@ export class Performer {
   }
 }
 const UPWARD = new Vector3(0, 1, 0);
+const ALONG = new Vector3(0, 0, 1), UPRIGHT = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(0, 0, -1), new Vector3(1, 0, 0))), num = (v: unknown, d: number) => typeof v === 'number' ? v : d;
 /** Children are smaller. Kept in step with the figures. */
 export const height = (p: Person): number => p.age >= 18 ? p.look.h : p.look.h * (.42 + .58 * Math.min(1, (p.age + 1) / 18));
