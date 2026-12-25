@@ -9,6 +9,7 @@ import { quickly, type Game } from '../src/core/game.ts';
 import type { View } from '../src/core/scene.ts';
 import { Desk, type Laid, type Leave } from '../src/content/bench.ts';
 import { outcome, OUTCOMES, question } from '../src/content/goals.ts';
+import { Host } from '../src/play/host.ts';
 import { linesOf, pairOf } from '../src/play/print.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { EVERY, straight } from './histories.ts';
@@ -127,4 +128,20 @@ test('every spot anybody is stood in, to look at it, has a view', { timeout: 240
     say(d, 'desk', 'find'); while (d.view.pair) { await look(d.view); await look({ ...d.view, stage: d.view.pair.stage }); say(d, 'on'); }
   }
   assert.deepEqual([...th.set.missing], []); assert.deepEqual(th.slips.map(s => `${s.what}: ${s.key}: ${s.detail}`), []); assert.ok(n > 30, `${n} views`);
+});
+
+test('through the page’s own door: sit down, stop a long look, walk into what was found, and go back', async () => {
+  const g = straight(['sail', 'keep', 'leave', 'freight', 'workshop', 'home'], 6), h = new Host(), said: string[] = []; const plain = await h.ask({ k: 'open', doc: g.save(), shelves: g.shelves() }), was = await h.ask({ k: 'digest' }); assert.equal(plain.desk, undefined);
+  let f = await h.ask({ k: 'desk' }); assert.equal(f.desk, true); assert.equal(f.view.scene, 'bench'); assert.equal(f.here, plain.here); sound(f.view); const thing = OUTCOMES.find(q => !q.quiet && q.settled(g.world) && !q.met(g.world) && f.view.acts.some(a => a.id === q.id))!.id;
+  const go = async (a: string, id = 0, step?: (n: number, of: number, say?: string) => void) => { const x = await h.ask({ k: 'desk', a }, id, step); for (const p of Object.keys(x.view.stage.cast)) assert.ok(x.people[Number(p)], `nobody said who ${p} is`); return f = x; };
+  // Somebody who has had enough of looking gets told how far it had got, and can go on from there. Two things that never come together take every history there is, so there is time to say so.
+  await go('up'); f = await h.ask({ k: 'desk', open: { want: ['story', 'robotics'] } }); await go('find', 7, (n, of, say) => { said.push(`${n}/${of} ${say}`); h.stop(7); }); assert.ok(said.length > 0); assert.match(said[0], /done differently|Looking/); assert.match(f.view.key, /bench\/none/); assert.match(f.view.stage.note!.at(-1)!.text, /so far/);
+  await go('more'); assert.match(f.view.key, /bench\/none/); assert.match(f.view.stage.note!.at(-1)!.text, /^No\. There are .+ ways it could have gone/); await go('up');
+  f = await h.ask({ k: 'desk' }); await go(thing); await go('find'); for (let i = 0; !f.view.key.startsWith('bench/after'); i++) { assert.ok(i < 40, f.view.key); await go(f.view.acts.some(a => a.id === 'all') ? 'all' : 'on'); }
+  // Getting up leaves everything where it was. Walking in does not.
+  const up = await (async () => { await go('leave'); return go('up'); })(); assert.equal(up.desk, undefined); assert.equal(up.view.key, plain.view.key); assert.equal(await h.ask({ k: 'digest' }), was); await assert.rejects(h.ask({ k: 'desk', a: 'up' }), /Nobody is sitting/);
+  await h.ask({ k: 'desk', open: { want: [thing] } }); await go('find'); for (let i = 0; !f.view.key.startsWith('bench/after'); i++) { assert.ok(i < 40); await go(f.view.acts.some(a => a.id === 'all') ? 'all' : 'on'); }
+  const there = await go('in'); assert.equal(there.desk, undefined); assert.notEqual(there.here, plain.here); assert.notEqual(await h.ask({ k: 'digest' }), was); const both = await h.ask({ k: 'histories' }); assert.equal(both.length, 2); assert.equal(both.find(x => x.here)!.id, there.here); assert.equal(both.find(x => x.here)!.from?.id, plain.here);
+  // From there the first one is lying on the table, rolled up, and can be gone back to.
+  await h.ask({ k: 'desk' }); await go('beside'); await go(plain.here); for (let i = 0; !f.view.key.startsWith('bench/after'); i++) { assert.ok(i < 40); await go(f.view.acts.some(a => a.id === 'all') ? 'all' : 'on'); } const home = await go('in'); assert.equal(home.here, plain.here); assert.equal(await h.ask({ k: 'digest' }), was); assert.equal((await h.ask({ k: 'histories' })).length, 2);
 });

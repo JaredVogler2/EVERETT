@@ -23,7 +23,11 @@ export const SEALED = new Set(['home', 'room', 'under', 'station']);
 
 export class Between {
   readonly thread = new Thread(); private p: Performer;
-  constructor(p: Performer) { this.p = p; p.c.stage.scene.add(this.thread.mesh); }
+  constructor(p: Performer) {
+    this.p = p; p.c.stage.scene.add(this.thread.mesh);
+    // Small things put down on a thick table, a long way under water.
+    this.table.onset = (at, heavy) => p.c.sound.play('peg', { at: [at.x, at.y, at.z], gain: heavy ? .7 : .32, pitch: heavy ? -8 : -3 });
+  }
   private get table() { return this.p.c.set.deep.desk; }
   /** Sitting at it. */
   get here(): boolean { return this.p.place === 'under' && this.table.open; }
