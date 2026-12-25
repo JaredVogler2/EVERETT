@@ -74,6 +74,8 @@ export class Clay {
   bi = new Uint8Array(4 * 6000); bw = new Float32Array(4 * 6000);
   /** Vertices that share a normal although they are painted apart. Points at the first of them. */
   same = new Int32Array(6000);
+  /** How far a corner should take the light as its neighbours do, 0..1. For creases that would otherwise glint. */
+  calm = new Float32Array(6000);
   idx = new Uint32Array(3 * 12000);
   // brush
   private r = 1; private g = 1; private b = 1; private m = 0; private gl = 0; private wd = 0;
@@ -81,14 +83,14 @@ export class Clay {
   brush(c: RGB, m: number, glow = 0, wind = 0): this { this.r = c[0]; this.g = c[1]; this.b = c[2]; this.m = m; this.gl = Math.round(glow * 255); this.wd = Math.round(wind * 255); return this; }
   private grow() {
     const up = <T extends Float64Array | Float32Array | Uint8Array | Int32Array>(a: T): T => { const b = new (a.constructor as new (n: number) => T)(a.length * 2); b.set(a as never); return b; };
-    this.p = up(this.p); this.c = up(this.c); this.ao = up(this.ao); this.uv = up(this.uv); this.mat = up(this.mat); this.glow = up(this.glow); this.wind = up(this.wind); this.bi = up(this.bi); this.bw = up(this.bw); this.same = up(this.same);
+    this.p = up(this.p); this.c = up(this.c); this.ao = up(this.ao); this.uv = up(this.uv); this.mat = up(this.mat); this.glow = up(this.glow); this.wind = up(this.wind); this.bi = up(this.bi); this.bw = up(this.bw); this.same = up(this.same); this.calm = up(this.calm);
   }
   vert(x: number, y: number, z: number, u = 0, v = 0): number {
     const i = this.n++;
     if (i >= this.ao.length) this.grow();
     this.p[i * 3] = x; this.p[i * 3 + 1] = y; this.p[i * 3 + 2] = z;
     this.c[i * 3] = this.r; this.c[i * 3 + 1] = this.g; this.c[i * 3 + 2] = this.b;
-    this.ao[i] = 1; this.uv[i * 2] = u; this.uv[i * 2 + 1] = v; this.mat[i] = this.m; this.glow[i] = this.gl; this.wind[i] = this.wd; this.same[i] = i;
+    this.ao[i] = 1; this.uv[i * 2] = u; this.uv[i * 2 + 1] = v; this.mat[i] = this.m; this.glow[i] = this.gl; this.wind[i] = this.wd; this.same[i] = i; this.calm[i] = 0;
     this.bi.fill(0, i * 4, i * 4 + 4); this.bw.fill(0, i * 4, i * 4 + 4);
     return i;
   }
@@ -136,8 +138,8 @@ export class Clay {
   /** Throw away faces with nothing in them, and then the corners nothing uses any more. */
   pack(): void {
     { const { p, idx } = this; let m = 0; for (let t = 0; t < this.ni; t += 3) { const a = idx[t] * 3, b = idx[t + 1] * 3, c = idx[t + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (x * x + y * y + z * z < 1e-6) continue; if (m !== t) { idx[m] = idx[t]; idx[m + 1] = idx[t + 1]; idx[m + 2] = idx[t + 2]; } m += 3; } this.ni = m; }
-    const to = new Int32Array(this.n).fill(-1), root = new Map<number, number>(), { p, c, ao, uv, mat, glow, wind, bi, bw, same, idx } = this; let n = 0; for (let t = 0; t < this.ni; t++) to[idx[t]] = 0;
-    for (let i = 0; i < this.n; i++) { if (to[i] < 0) continue; const j = n++; to[i] = j; for (let e = 0; e < 3; e++) { p[j * 3 + e] = p[i * 3 + e]; c[j * 3 + e] = c[i * 3 + e]; } for (let e = 0; e < 4; e++) { bi[j * 4 + e] = bi[i * 4 + e]; bw[j * 4 + e] = bw[i * 4 + e]; } uv[j * 2] = uv[i * 2]; uv[j * 2 + 1] = uv[i * 2 + 1]; ao[j] = ao[i]; mat[j] = mat[i]; glow[j] = glow[i]; wind[j] = wind[i]; const r = same[i], had = root.get(r); if (had === undefined) { root.set(r, j); same[j] = j; } else same[j] = had; }
+    const to = new Int32Array(this.n).fill(-1), root = new Map<number, number>(), { p, c, ao, uv, mat, glow, wind, bi, bw, same, calm, idx } = this; let n = 0; for (let t = 0; t < this.ni; t++) to[idx[t]] = 0;
+    for (let i = 0; i < this.n; i++) { if (to[i] < 0) continue; const j = n++; to[i] = j; for (let e = 0; e < 3; e++) { p[j * 3 + e] = p[i * 3 + e]; c[j * 3 + e] = c[i * 3 + e]; } for (let e = 0; e < 4; e++) { bi[j * 4 + e] = bi[i * 4 + e]; bw[j * 4 + e] = bw[i * 4 + e]; } uv[j * 2] = uv[i * 2]; uv[j * 2 + 1] = uv[i * 2 + 1]; ao[j] = ao[i]; mat[j] = mat[i]; glow[j] = glow[i]; wind[j] = wind[i]; calm[j] = calm[i]; const r = same[i], had = root.get(r); if (had === undefined) { root.set(r, j); same[j] = j; } else same[j] = had; }
     for (let t = 0; t < this.ni; t++) idx[t] = to[idx[t]]; this.n = n;
   }
 
@@ -155,8 +157,12 @@ export class Clay {
       const i = same[idx[t]] * 3, j = same[idx[t + 1]] * 3, k = same[idx[t + 2]] * 3;
       out[i] += nx * A; out[i + 1] += ny * A; out[i + 2] += nz * A; out[j] += nx * B; out[j + 1] += ny * B; out[j + 2] += nz * B; out[k] += nx * C; out[k + 1] += ny * C; out[k + 2] += nz * C;
     }
-    for (let i = 0; i < this.n; i++) { const s = same[i] * 3; if (s !== i * 3) { out[i * 3] = out[s]; out[i * 3 + 1] = out[s + 1]; out[i * 3 + 2] = out[s + 2]; } }
-    for (let i = 0; i < this.n * 3; i += 3) { const l = Math.sqrt(out[i] * out[i] + out[i + 1] * out[i + 1] + out[i + 2] * out[i + 2]) || 1; out[i] /= l; out[i + 1] /= l; out[i + 2] /= l; }
+    const level = () => { for (let i = 0; i < this.n; i++) { const s = same[i] * 3; if (s !== i * 3) { out[i * 3] = out[s]; out[i * 3 + 1] = out[s + 1]; out[i * 3 + 2] = out[s + 2]; } } for (let i = 0; i < this.n * 3; i += 3) { const l = Math.sqrt(out[i] * out[i] + out[i + 1] * out[i + 1] + out[i + 2] * out[i + 2]) || 1; out[i] /= l; out[i + 1] /= l; out[i + 2] /= l; } };
+    level(); const calm = new Float32Array(this.n); let some = false; for (let i = 0; i < this.n; i++) if (this.calm[i] > 0) { some = true; calm[same[i]] = Math.max(calm[same[i]], this.calm[i]); }
+    if (some) for (let pass = 0, sum = new Float32Array(this.n * 3); pass < 2; pass++) {
+      sum.fill(0); for (let t = 0; t < this.ni; t++) { const a = same[idx[t]], b = same[idx[t % 3 === 2 ? t - 2 : t + 1]]; if (calm[a] > 0) for (let e = 0; e < 3; e++) sum[a * 3 + e] += out[b * 3 + e]; if (calm[b] > 0) for (let e = 0; e < 3; e++) sum[b * 3 + e] += out[a * 3 + e]; }
+      for (let i = 0; i < this.n; i++) if (calm[i] > 0) { const l = Math.hypot(sum[i * 3], sum[i * 3 + 1], sum[i * 3 + 2]); if (l > 1e-6) for (let e = 0; e < 3; e++) out[i * 3 + e] = mix(out[i * 3 + e], sum[i * 3 + e] / l, calm[i]); } level();
+    }
     return out;
   }
   fire(nor = this.normals(), sky = 255): Lump {

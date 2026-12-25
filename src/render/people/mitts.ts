@@ -10,13 +10,13 @@ const RAD = Math.PI / 180;
 /** index knuckle, index middle, the rest knuckle, the rest middle, thumb across, thumb bent. Degrees, then radians. */
 const TABLE = {
   rest: [15, 24, 23, 32, 8, 9], open: [-3, 4, -3, 4, -9, 0], fist: [80, 96, 85, 100, 34, 44], pinch: [51, 58, 46, 56, 58, -3], palm: [5, 9, 7, 11, -3, 4], point: [0, 3, 82, 96, 32, 40], wrap: [58, 62, 62, 66, 36, 34], hook: [32, 76, 32, 78, 0, 6], press: [8, 7, 46, 56, 24, 24], cradle: [18, 24, 25, 28, 10, 10],
-  /** Fingers behind a page and the thumb on its face. */ page: [12, 12, 12, 13, 26, -4], loose: [34, 44, 40, 50, 16, 18], flat: [0, 0, 0, 0, 2, 0], key: [34, 30, 34, 30, 4, 4], claw: [20, 34, 22, 36, 6, 8],
+  /** Fingers flat behind a page, not through it, and the thumb on its face. */ page: [4, 6, 4, 6, 40, -4], loose: [34, 44, 40, 50, 16, 18], flat: [0, 0, 0, 0, 2, 0], key: [34, 30, 34, 30, 4, 4], claw: [20, 34, 22, 36, 6, 8],
 } as const;
 export type Hold = keyof typeof TABLE;
 export const CURL: Record<Hold, Arr> = Object.fromEntries(Object.entries(TABLE).map(([k, v]) => [k, Float64Array.from(v, x => x * RAD)])) as Record<Hold, Arr>;
 export const curlFor = (g: Grip): Hold => g;
 /** bar and pen: the far end of what is being held. */
-export type Tool = 'bar' | 'pen' | 'palm' | 'grip' | 'tip' | 'tips' | 'pinch' | 'knuckle' | 'heel' | 'edge' | 'wrist' | 'arm';
+export type Tool = 'bar' | 'pen' | 'page' | 'palm' | 'grip' | 'tip' | 'tips' | 'pinch' | 'knuckle' | 'heel' | 'edge' | 'wrist' | 'arm';
 /** Which way a pencil points out of a pinch: along the fingers, thumbwards, out of the back. */
 export const PEN = [0.80, -0.10, -0.59] as const;
 const T = new Float64Array(32), O = new Float64Array(24);
@@ -66,6 +66,7 @@ export class Mitt {
         this.digit(this.at + ARM.in1, this.at + ARM.in2, this.endI, g[i], g[i + 1], false, 0, o, j); this.digit(this.at + ARM.fi1, this.at + ARM.fi2, this.endF, g[i + 2], g[i + 3], false, 0, T, 20); const n = this.n; let u = 0, v = 0; for (let k = 0; k < 3; k++) { u += o[j + k] * n[k]; v += T[20 + k] * n[k]; } const low = Math.min(u, v) - (u + v) / 2 - 7.5 * this.K; for (let k = 0; k < 3; k++) o[j + k] = (o[j + k] + T[20 + k]) / 2 + n[k] * low; break;
       }
        case 'pinch': this.indexTip(g, i, o, j); this.thumbTip(g, i, T, 20); for (let k = 0; k < 3; k++) o[j + k] = (o[j + k] + T[20 + k]) / 2; break;
+      case 'page': this.plan(len || 88, 22, -26, o, j); break; // between the thumb and the fingers behind
       case 'bar': this.plan(80, 0, -29, o, j); for (let k = 0; k < 3; k++) o[j + k] += this.c[k] * len; break;
       case 'pen': this.indexTip(g, i, o, j); this.thumbTip(g, i, T, 20); for (let k = 0; k < 3; k++) o[j + k] = (o[j + k] + T[20 + k]) / 2 + (this.a[k] * PEN[0] + this.c[k] * PEN[1] + this.n[k] * PEN[2]) * len; break;
       case 'arm': this.plan(-70, 0, -36, o, j); break; default: o[j] = o[j + 1] = o[j + 2] = 0;

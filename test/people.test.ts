@@ -109,6 +109,24 @@ test('the same person does the same thing the same way; nobody else does', () =>
   const a = play(3, 3); assert.deepEqual(play(3, 3), a); const other = play(3, 4); assert.ok(other.some((v, i) => Math.abs(v - a[i]) > .003), 'the seed makes no difference');
 });
 
+test('somebody who has just been put somewhere is already in the right pose, before anything is updated', () => {
+  for (const id of [1, 13, 24]) for (const st of STANCES) for (const used of [false, true]) {
+    const f = somebody(id), M = f.mesh.skeleton.boneMatrices!, joints = f.mesh.skeleton as unknown as { fresh: boolean }, J = f.puppet.rig.J, spots = () => Array.from({ length: 60 }, (_, b) => { const m = b * 16, x = J[b * 3], y = J[b * 3 + 1], z = J[b * 3 + 2]; return new Vector3(M[m] * x + M[m + 4] * y + M[m + 8] * z + M[m + 12], M[m + 1] * x + M[m + 5] * y + M[m + 9] * z + M[m + 13], M[m + 2] * x + M[m + 6] * y + M[m + 10] * z + M[m + 14]); });
+    if (used) { f.place(new Vector3(5, 0, 5), 1); f.walk([new Vector3(5, 0, 5), new Vector3(5, 0, 9)]); for (let i = 0; i < 80; i++) f.update(1 / 60); f.act('wave'); for (let i = 0; i < 20; i++) f.update(1 / 60); joints.fresh = false; }
+    f.place(new Vector3(), .4, st, SEATS[st]); assert.ok(joints.fresh, 'the new pose is never sent to be drawn'); const shown = spots(); f.update(1 / 60); const then = spots(); for (let b = 0; b < 60; b++) assert.ok(shown[b].distanceTo(then[b]) < .045, `${principal(id)!.key}, ${used ? 'used' : 'new'}, ${st}: bone ${b} jumps ${mm(shown[b].distanceTo(then[b]))} after one frame`);
+  }
+});
+
+test('two hands hold a page by its two edges, whichever hand has it', () => {
+  const sheet = () => { const g = new Group(), m = new Mesh(new BoxGeometry(.21, .29, .002)), far = new Group(); m.position.set(-.096, .05, 0); far.name = 'grip2'; far.position.set(-.192, 0, 0); g.add(m, far); return g; };
+  for (const id of [1, 13]) for (const s of ['L', 'R'] as Side[]) for (const st of ['stand', 'sit'] as Stance[]) {
+    const f = somebody(id), skin = new Skin(f), page = sheet(); f.place(new Vector3(), 0, st, SEATS[st]); f.hold(s, page); f.act('read', { loop: true }); for (let i = 0; i < 150; i++) f.update(1 / 60); f.root.updateMatrixWorld(true); const inv = page.matrixWorld.clone().invert(), who = `${principal(id)!.key}, ${st}, page in ${s}`;
+    assert.ok(f.point('eyes').applyMatrix4(inv).z > .1, `${who}: it is the back of it they are reading`);
+    for (const h of ['L', 'R'] as Side[]) { const own = skin.of(handBones(h)), thumb = new Set(skin.of([ARM.th1, ARM.th2].map(b => armAt(h) + b), .5)), edge = h === 'L' ? -.192 : 0, o = [0, 0, 0], v = new Vector3(); let through = 0, on = 0, near = 9; for (const i of own) { skin.at(i, o); v.set(o[0], o[1], o[2]).applyMatrix4(inv); near = Math.min(near, Math.abs(v.x - edge)); if (v.z < .003 || v.x < -.196 || v.x > .004) continue; if (!thumb.has(i)) through = Math.max(through, Math.abs(v.x - edge)); else on = Math.max(on, Math.abs(v.x - edge)); }
+      assert.ok(near < .012, `${who}: the ${h} hand is ${mm(near)} from its edge`); assert.ok(on > .003 && on < .045, `${who}: the ${h} thumb lies ${mm(on)} in on the page`); assert.ok(through < .02, `${who}: something of the ${h} hand other than the thumb shows in front of the page, ${mm(through)} in`); }
+  }
+});
+
 test('a figure faded to nothing is not drawn, and a head can be put away', () => {
   const f = somebody(5), skin = new Skin(f), head = skin.of([B.head], .9), o = [0, 0, 0]; f.ghost(1); assert.equal(f.mesh.visible, false); f.ghost(0); assert.equal(f.mesh.visible, true); f.hideHead(true); f.update(1 / 60); let r = 0, m = [0, 0, 0]; for (const v of head) { skin.at(v, o); m = m.map((x, i) => x + o[i] / head.length); } for (const v of head) { skin.at(v, o); r = Math.max(r, Math.hypot(o[0] - m[0], o[1] - m[1], o[2] - m[2])); } assert.ok(r < .012, `the head is still ${mm(r)} across`); f.hideHead(false); f.update(1 / 60); r = 0; for (const v of head) { skin.at(v, o); r = Math.max(r, Math.abs(o[1] - m[1])); } assert.ok(r > .08);
 });

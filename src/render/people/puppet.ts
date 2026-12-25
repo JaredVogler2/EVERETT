@@ -171,7 +171,7 @@ export class Puppet {
   curls(s: 0 | 1, g: Arr, c: Hold) { const h = this.held[s]; g.set(CURL[h ? h.curl : c], 10); }
   /** Bring a part of a hand to a point in root space. Directions are in root space too. */
   touch(s: 0 | 1, w: number, px: number, py: number, pz: number, tool: Tool, ax: number, ay: number, az: number, nx: number, ny: number, nz: number, ex: number, ey: number, ez: number, curl: Hold, g: Arr = this.A[s], stiff = 0.9): void {
-    const m = this.mitts[s], S = this.S0, i = s * 3, L = this.rig.arms[s]; this.curls(s, g, curl); m.tool(tool, g, 10, V2, 0, this.held[s]?.tip ?? 0); let l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= l; ay /= l; az /= l; g[3] = ex; g[4] = ey; g[5] = ez;
+    const m = this.mitts[s], S = this.S0, i = s * 3, L = this.rig.arms[s]; this.curls(s, g, curl); m.tool(tool, g, 10, V2, 0, (tool === 'page' ? this.held[s] ?? this.held[1 - s] : this.held[s])?.tip ?? 0); let l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= l; ay /= l; az /= l; g[3] = ex; g[4] = ey; g[5] = ez;
     for (let e = 0; ; e++) {
       m.lay(ax, ay, az, nx, ny, nz, g, 6); qput(g, 6, V2[0], V2[1], V2[2], V2, 3); const wx = px - V2[3] - S[i], wy = py - V2[4] - S[i + 1], wz = pz - V2[5] - S[i + 2]; g[0] = wx; g[1] = wy; g[2] = wz; if (e === 2) break;
       // A wrist only bends so far. If this asks for more, give way towards the forearm and try again.
@@ -300,9 +300,10 @@ const hump = (u: number, at: number) => { const t = u < at ? u / at : (1 - u) / 
 const hump1 = (t: number) => 4 * t * (1 - t);
 export const upright = (p: Stance) => p === 'stand' || p === 'lean' || p === 'helm';
 
+const MINE = new Float64Array(GOAL);
 /** How a thing is carried when nothing else is going on. */
 function carry(p: Puppet, s: 0 | 1, h: Held, g: Arr): void {
-  const sit = p.pose === 'sit' || p.pose === 'drive' || p.pose === 'perch', b = p.body, k = s ? -1 : 1, still = sit ? 0.1 : 0, other = p.held[1 - s], A = p.A[s], keep = p.Aw[s], firm = p.firm[s]; void other; void k;
+  const sit = p.pose === 'sit' || p.pose === 'drive' || p.pose === 'perch', b = p.body, k = s ? -1 : 1, still = sit ? 0.1 : 0, A = p.A[s], keep = p.Aw[s], firm = p.firm[s]; void k; MINE.set(A);
   switch (h.kind) {
     case 'hook': p.hang(s, g, 0.02, 0.13 + b.b * 0.05, 0.1, 0.1, 0.15, 0, 'hook'); return;
     case 'tool': p.hang(s, g, 0.1 + still, 0.12, 0.62 + still * 4, 0.2, 0.1, 0, 'wrap'); return;
@@ -312,5 +313,5 @@ function carry(p: Puppet, s: 0 | 1, h: Held, g: Arr): void {
     case 'box': p.hand(s, 1, h.half / p.arm - 0.34, -0.7, 0.62, -0.25, -0.1, 0.9, 0.5, -0.8, 0, 0.6, -0.7, -0.4, 'palm'); break;
     default: p.hand(s, 1, -0.2, -0.56, 0.62, -0.5, 0.05, 0.85, 0.1, -1, 0.05, 0.4, -0.9, -0.3, 'palm');
   }
-  g.set(A); p.Aw[s] = keep; p.firm[s] = firm;
+  g.set(A); A.set(MINE); p.Aw[s] = keep; p.firm[s] = firm; // whatever the gesture wanted of this arm still stands
 }

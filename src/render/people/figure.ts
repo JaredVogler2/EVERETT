@@ -53,12 +53,14 @@ class Grasp {
   constructor() { this.node.matrixAutoUpdate = false; }
   take(thing: Object3D | null, grip: Grip | undefined, p: Puppet, s: 0 | 1): Held | null {
     if (this.thing && this.thing !== thing && this.thing.parent === this.node) this.node.remove(this.thing); this.thing = thing; this.held = null; if (!thing) return null;
-    this.node.add(thing); this.node.matrix.identity(); this.node.matrixWorld.identity(); const G = gauge(thing, grip), { x, box } = G, slip = G.sort === 'slip', coin = G.sort === 'coin', m = p.mitts[s], k: HeldKind = slip ? 'page' : coin ? (grip === 'palm' ? 'palm' : 'small') : G.sort as HeldKind;
-    const h: Held = { kind: k, curl: grip && grip !== 'open' && k !== 'page' && k !== 'pen' ? grip : HELD[k], both: k === 'box' || k === 'page' && !slip && (x > 0.3 || !!G.grip2), half: x / 2, tip: k === 'tool' || k === 'pen' ? Math.max(0, box.max.x) : 0 }; this.held = h;
+    this.node.add(thing); this.node.matrix.identity(); this.node.matrixWorld.identity(); const G = gauge(thing, grip), { x, box } = G, slip = G.sort === 'slip', coin = G.sort === 'coin', m = p.mitts[s], /** a sheet or a book, made with one edge at its origin and the other at grip2 */ leaf = !!G.grip2 && !slip && (G.sort === 'page' || G.sort === 'cup' && !grip && G.z < 0.05 && Math.min(x, G.y) > G.z * 3), far = box.min.x + 0.012, wide = -far * 190000 / p.body.hand, k: HeldKind = slip || leaf ? 'page' : coin ? (grip === 'palm' ? 'palm' : 'small') : G.sort as HeldKind;
+    const h: Held = { kind: k, curl: grip && grip !== 'open' && k !== 'page' && k !== 'pen' ? grip : HELD[k], both: k === 'box' || k === 'page' && !slip && (leaf ? wide > 150 : x > 0.3), half: leaf ? -far / 2 : x / 2, tip: k === 'tool' || k === 'pen' ? Math.max(0, box.max.x) : 0 }; this.held = h;
+    // How far along the hand the edge lies: in the crook of the thumb, or a little further out so that the fingers of two hands do not meet behind it.
+    if (leaf) h.tip = h.both ? clamp(195 - wide / 2, 88, 106) : 88;
     // Which way its axes go, on the hand as it is modelled: along the fingers a, towards the thumb c, out of the back n.
     const { a, c, n } = m, S = m.s, set = (xa: number, xc: number, xn: number, ya: number, yc: number, yn: number) => { for (let i = 0; i < 3; i++) { D[i] = a[i] * xa + c[i] * xc + n[i] * xn; D[3 + i] = a[i] * ya + c[i] * yc + n[i] * yn; } const l = Math.hypot(D[0], D[1], D[2]); for (let i = 0; i < 3; i++) D[i] /= l; const d = D[0] * D[3] + D[1] * D[4] + D[2] * D[5]; for (let i = 0; i < 3; i++) D[3 + i] -= d * D[i]; const e = Math.hypot(D[3], D[4], D[5]); for (let i = 0; i < 3; i++) D[3 + i] /= e; qxy(this.q, 0, D[0], D[1], D[2], D[3], D[4], D[5]); }, at = (A: number, C: number, N: number) => m.plan(A, C, N, this.o, 0);
     switch (k) {
-      case 'tool': set(0, 1, 0, -1, 0, 0); at(80, 0, -29); break; case 'cup': set(0, 0, 1, 0, 1, 0); at(84, 4, -30); break; case 'page': if (slip) set(0.86, 0.5, 0, -0.5, 0.86, 0); else set(S, 0, 0, 0, 1, 0); at(104, 22, -26); break;
+      case 'tool': set(0, 1, 0, -1, 0, 0); at(80, 0, -29); break; case 'cup': set(0, 0, 1, 0, 1, 0); at(84, 4, -30); break; case 'page': if (slip) set(0.86, 0.5, 0, -0.5, 0.86, 0); else set(S, 0, 0, 0, 1, 0); at(h.tip || 104, 22, -26); if (leaf && !s) for (let i = 0; i < 3; i++) this.o[i] -= far * S * a[i] - G.grip2!.position.z * n[i]; /* a left hand has the left edge */ break;
       case 'pen': set(PEN[0], PEN[1], PEN[2], 0.5, 0.2, 0.8); at(128, 14, -52); break; case 'small': set(S, 0, 0, 0, 1, 0); at(132, 16, -50); break; case 'hook': set(S, 0, 0, 0, 1, 0); at(92, 0, -26); break; default: if (coin) { set(0, -S, 0, 1, 0, 0); at(70, -4, -16); } else { set(1, 0, 0, 0, 0, -1); at(74, -4, -15 - Math.max(0, -box.min.y * 1000) * 190 / p.body.hand); } }
     return h;
   }
@@ -104,9 +106,9 @@ class Somebody implements Person {
   private rider(at: Vector3, opt: Riding | undefined, within: number): Object3D | null { if (opt?.on) return opt.on; const q = this.root.parent; if (!q) return null; this.root.updateWorldMatrix(true, false); W.setFromMatrixPosition(this.root.matrixWorld); return Math.hypot(at.x - W.x, at.z - W.z) < within ? q : null; }
 
   // ---- the contract
-  place(at: Vector3, face: number, stance: Stance = 'stand', seat?: number) { this.adopt(); const p = this.puppet, d = Math.hypot(at.x - p.x, at.z - p.z); p.place(at.x, at.y, at.z, face, stance, seat ?? SEAT[stance] ?? 0, p.since < 1.4 && d < 0.95 && Math.abs(at.y - p.y) < 0.6); if (p.since >= 1.4 || d >= 0.95) { this.at.drop(); p.at.on = false; } this.seat(); }
+  place(at: Vector3, face: number, stance: Stance = 'stand', seat?: number) { this.adopt(); const p = this.puppet, d = Math.hypot(at.x - p.x, at.z - p.z); p.place(at.x, at.y, at.z, face, stance, seat ?? SEAT[stance] ?? 0, p.since < 1.4 && d < 0.95 && Math.abs(at.y - p.y) < 0.6); if (p.since >= 1.4 || d >= 0.95) { this.at.drop(); p.at.on = false; } this.update(0); /* pose them now: somebody may look before the next update */ }
   stance(s: Stance, seat?: number, seconds = 0.8) { this.adopt(); this.puppet.stance(s, seat ?? SEAT[s] ?? 0, seconds); }
-  walk(path: Vector3[], gait: Gait = 'walk', metresPerSecond?: number): number { this.adopt(); if (!path.length) return 0; const l: number[] = []; for (const p of path) l.push(p.x, p.y, p.z); const t = this.puppet.walk(l, gait, metresPerSecond); this.seat(); return t; }
+  walk(path: Vector3[], gait: Gait = 'walk', metresPerSecond?: number): number { this.adopt(); if (!path.length) return 0; const l: number[] = []; for (const p of path) l.push(p.x, p.y, p.z); const t = this.puppet.walk(l, gait, metresPerSecond); this.update(0); return t; }
   get walking() { return this.puppet.mode !== 0 && !this.puppet.spinning; }
   stop() { this.adopt(); this.puppet.halt(); }
   turn(face: number, seconds = 0.6) { this.adopt(); this.puppet.face(face, seconds); }

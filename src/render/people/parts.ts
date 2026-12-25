@@ -22,4 +22,4 @@ export function arc(o: Arr, a: Arr, b: Arr, t: number): void {
 export interface Aim { on: boolean; p: Arr }
 export const aim = (): Aim => ({ on: false, p: new Float64Array(3) });
 export type HeldKind = 'page' | 'tray' | 'tool' | 'pen' | 'cup' | 'small' | 'hook' | 'palm' | 'box';
-export interface Held { kind: HeldKind; curl: Hold; /** needs the other hand too */ both: boolean; /** half its width, metres */ half: number; /** how far its working end is from the hand, along the thumb side */ tip: number }
+export interface Held { kind: HeldKind; curl: Hold; /** needs the other hand too */ both: boolean; /** half its width, metres; for a page, half the way from one hand to the other */ half: number; /** how far its working end is from the hand, along the thumb side; for a page, how far along the hand its edge lies, in millimetres of a hand 190 long */ tip: number }

@@ -147,12 +147,14 @@ export class Tailor {
     const lead = near ? 1.5 : 0.5, dt = TAU / n, long = o.end > 1, F = (o.folds ?? 1) * this.b.h / 1750;
     const us = near ? (long ? [0.34, 0.56, 0.78, 0.92, 1.02, 1.14, 1.34, 1.62, 1.86].filter(u => u < o.end - 0.05) : [0.32].filter(u => u < o.end - 0.08)) : (long ? [0.42, 0.98, 1.5].filter(u => u < o.end - 0.1) : []); us.push(o.end);
     const rows: Loop[] = [hole], E0 = [0, 0, 0], E1 = [0, 0, 0];
+    // Where sleeve meets coat is a crease all the way round, but for the top of the shoulder.
+    const crease = (tau: number) => ease(-0.8, 0.25, -Math.cos(tau)); hole.forEach((j, i) => { const c = crease((i - lead) * dt); k.ao[j] *= 1 - 0.42 * c; if (near) k.calm[j] = 0.9 * c; });
     const place = (u: number, tau: number, extra: number): number => {
       this.armLine(s, u, a); const [cx, cy, cz, dx, dy, dz, r] = a, m = dy; E0[0] = -m * dx; E0[1] = 1 - m * dy; E0[2] = -m * dz; const l = Math.hypot(E0[0], E0[1], E0[2]); E0[0] /= l; E0[1] /= l; E0[2] /= l; E1[0] = E0[1] * dz - E0[2] * dy; E1[1] = E0[2] * dx - E0[0] * dz; E1[2] = E0[0] * dy - E0[1] * dx;
       const front = E1[2] * Math.sin(tau) + E0[2] * Math.cos(tau), under = -Math.cos(tau);
       // Cloth bunches in the crook of the elbow and hangs a little underneath.
       const crook = F * (bump(u, 0.92, 0.07) * 3 - bump(u, 1.02, 0.07) * 3.4 + bump(u, 1.13, 0.09) * 3.6) * (0.35 + 0.65 * Math.max(0, front)) + F * 1.6 * Math.sin(u * 17 + tau * 2 + s + this.rnd(60) * 6) * bump(u, 1, 0.75) , rr = r + o.off(u, tau) + extra + crook + 2.2 * under * bump(u, 0.6, 0.6), x = cx + rr * (E0[0] * Math.cos(tau) + E1[0] * Math.sin(tau)), y = cy + rr * (E0[1] * Math.cos(tau) + E1[1] * Math.sin(tau)), z = cz + rr * (E0[2] * Math.cos(tau) + E1[2] * Math.sin(tau));
-      const j = k.vert(x, y, z, tau * 0.05, u * 0.3); bindArm(k, j, this.b, s, x, y, z); k.ao[j] = 1 - 0.4 * ease(0.75, 0.1, u) * Math.max(0, under) - 0.12 * bump(u, 1.02, 0.08) * Math.max(0, front); o.paint?.(j, u, tau); return j;
+      const j = k.vert(x, y, z, tau * 0.05, u * 0.3); bindArm(k, j, this.b, s, x, y, z); k.ao[j] = 1 - Math.max(0.4 * ease(0.75, 0.1, u) * Math.max(0, under), 0.3 * ease(0.3, 0.08, u) * crease(tau)) - 0.12 * bump(u, 1.02, 0.08) * Math.max(0, front); if (near) k.calm[j] = 0.7 * ease(0.3, 0.12, u) * crease(tau); o.paint?.(j, u, tau); return j;
     };
     // The sleeve head: a ball about the joint on the outside, running into the arm. [how far back over the ball, how far down the inside]
     const U = R / this.b.upper;
