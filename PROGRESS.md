@@ -23,7 +23,32 @@ Branch `claude/magical-ptolemy-q0w3l1`. The study in `study/` is untouched and s
 2. *The town is decoration.* Falsified if two histories that differ by one early act never lead an uncast resident to do something different within ten years, across at least 20 seeds, or if outcomes collapse into one shape regardless of play. Tested in 04, 07 and 18.
 3. *It will not run where people are.* A river that mirrors a town is expensive. Falsified if draw calls exceed 220 or triangles 450k in the busiest view, if the core takes over 5 s for 30 years, or if real devices miss 22 ms p95. The first two can be tested here. The last cannot, because this machine has no GPU, and will be reported as unverified rather than estimated. Tested in 04 and 19.
 
-**Next action** · Build the walking crossing (00–03) while the town, works, art, figures and sound are built in parallel against the contracts.
+**Next action** · See the two sections below. The 22 phases are playable in part and none is proved yet. The visual program runs alongside them from now on.
+
+## Where the phases stand
+
+Built and tested, with the proof still to be written up: the first evening from three bodies and a child's bed (00, 01, 03), both banks (02), the town (04), beliefs and the ride (05, 06), the works and its economy (07), Gus, Dell, Pim and anybody (08, 09, 10), the space between lives and its habits (11), meeting yourself (12), the table where "what would it have taken" is worked out by replay (13), saves and settings (15). Being written now: twelve afternoons in other people's lives (14). Still to do: hostile runs over 100 towns on the final rules (18), measurements (19), the showcase package (20), the audit (21).
+
+## The visual program
+
+The owner asked on 25 December for the whole game to be raised to a console-quality look on real browsers and phones: [the directive](directors-book/visual-excellence.md). The decisions and the inspection routine are in [docs/LOOK.md](docs/LOOK.md). The state is kept here.
+
+| Piece | State | Proof |
+| --- | --- | --- |
+| Directive saved word for word, standing rules in AGENTS.md | done | this file |
+| Repeatable pictures: 46 places, any screen, even steps, flicker map, side by side | done | `tools/look.mjs`, `tools/views.mjs` |
+| "Before" pictures on desktop, phone and phone on its side | done | to be put in `evidence/look/` with the first comparison |
+| Light, surfaces, sky, water, air | started | |
+| People | started | |
+| The first evening's real consequences, and what they do to buildings | started | |
+| Marsh, trees, streets, works, homes, and forty years of wear | open | |
+| Transitions between lives, cause and chance made visible | open | |
+| Refinement pass 1, 2, 3, each with reviewers, pictures, tests, results | open | |
+| Seventeen scores with evidence | open | |
+
+**What the "before" pictures show.** The staging is good and stays. What gives it away: flat light with no shade where things meet, razor-sharp edges, bare surfaces, leaves cut from paper, plastic color, thick-necked people with drawn-on faces, plain ground, a sky without depth, water without a bottom, and towns that look the same in every history.
+
+**Next action** · Rebuild the light and the surfaces first, because everything else is judged by them.
 
 ## Commands
 

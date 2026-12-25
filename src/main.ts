@@ -19,7 +19,7 @@ async function open() {
   const app = new App(document.querySelector('canvas')!, document.querySelector('#ui')!, parts);
   // A machine that cannot draw, or an address that asks for words, is not somebody changing how they like it.
   lend(app.settings.mode); if (q.has('read')) { app.settings.mode = 'read'; app.wear(); }
-  app.rush = Number(q.get('rush')) || 1; if (app.light((q.get('tier') as Tier | null) ?? undefined) && !q.has('read')) lend(null); app.start();
+  app.rush = Number(q.get('rush')) || 1; app.byHand = q.has('hand'); if (app.light((q.get('tier') as Tier | null) ?? undefined) && !q.has('read')) lend(null); app.start();
   (window as unknown as { everett: App }).everett = app;
   app.doors.bench = a => void app.sit(a, a ? { at: 'child' } : undefined); const edge = new Edge(app, idle); if (!idle) { await edge.comeIn(); return; }
   let f = await app.link.ask({ k: 'start', seed: Number(q.get('seed')) || 1, ...(q.has('from') ? { scene: q.get('from')! } : {}), ...(q.has('carry') ? { carry: q.get('carry')!.split(',') } : {}) });

@@ -9,6 +9,8 @@ export class Shop {
   private worker: Worker | null = null; private next = 1; private waiting = new Map<number, (m: Made) => void>(); private done = new Map<string, Mesh>();
   private near: Promise<typeof import('../worker/shop.ts')> | null = null;
   built = 0; ms = 0;
+  /** How many orders have not come back yet. */
+  get owing(): number { return this.waiting.size; }
   constructor(start: (() => Worker) | null) {
     try { this.worker = start ? start() : null; } catch { this.worker = null; }
     if (this.worker) { this.worker.onmessage = (e: MessageEvent<Made>) => { const f = this.waiting.get(e.data.id); this.waiting.delete(e.data.id); f?.(e.data); }; this.worker.onerror = () => { this.worker = null; for (const [id, f] of this.waiting) f({ id, mesh: null, ms: 0 }); this.waiting.clear(); }; }
