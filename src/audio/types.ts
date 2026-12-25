@@ -24,6 +24,10 @@ export interface CueOptions {
   seed?: number;
   /** How the thing is struck, 0 gentle .. 1 hard */
   force?: number;
+  /** pianoNote, pianoRoll: how far out the hall piano is, in cents. 12 if nobody says, 0 when it has been seen to. */
+  detune?: number;
+  /** step, stepRun, clap: how many people. Applause is a hall unless a number is given; feet are one foot unless a number is given. */
+  crowd?: number;
 }
 export interface Held { set(o: { gain?: number; at?: XYZ; pitch?: number; busy?: number }, seconds?: number): void; stop(seconds?: number): void }
 export interface Sound {
@@ -31,12 +35,16 @@ export interface Sound {
   unlock(): Promise<boolean>;
   readonly ready: boolean;
   play(cue: Cue, opt?: CueOptions): void;
-  /** Beats in seconds: the Knock, a run on the rail, a drum fill. */
+  /** The Knock, a run on the rail, a drum fill. Each beat is a moment, in seconds from the first: [0, 0.34, 1.76]. */
   rhythm(cue: Cue, beats: readonly number[], opt?: CueOptions): void;
   bed(name: Bed, opt?: { at?: XYZ; gain?: number; busy?: number }): Held;
-  theme(name: Theme | null, opt?: { voices?: number; seconds?: number; detune?: number }): void;
+  /** `seconds`: the longest anybody will wait for a bar line on the way out (4.8 if nobody says, 0 for at once).
+   *  `at`: where the band is, with whatever walls are in between. `beats`: somebody's own Knock, as for `rhythm`; the tune takes it up. */
+  theme(name: Theme | null, opt?: { voices?: number; seconds?: number; detune?: number; at?: XYZ; beats?: readonly number[] }): void;
   listen(at: XYZ, facing: XYZ, room: Room): void;
   volume(all: number, music?: number): void;
+  /** Somebody is talking: 0 nobody, 1 everything that stays steps well back. */
+  hush?(amount: number, seconds?: number): void;
   readonly muted: boolean;
   mute(on: boolean): void;
   /** Tab hidden, phone call, headphones pulled. */
