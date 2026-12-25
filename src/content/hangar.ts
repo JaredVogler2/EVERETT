@@ -7,6 +7,7 @@ import { KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Scene, Script } from '../core/scene.ts';
 import { checks, fits, inherit, lay, orderFrom, RING, shift, SHIFT, unaided, type Inheritance, type Job, type JobTimes, type ShiftFacts } from '../core/shift.ts';
 import { hand, type World } from '../core/world.ts';
+import { noted } from './afternoons/noon.ts';
 import { inclined, used } from './habits.ts';
 import { minutesOf, numbers, say, who } from './tell.ts';
 
@@ -125,6 +126,8 @@ function beforeThree(s: Scene, a: string, from: Inheritance) {
     s.me({ mark: 'floor.time', look: 'floor.rack' }).see('Every job has a sheet of paper that goes round with it. On some of the sheets one line has a pencil ring drawn round it.');
     s.say(WREN, 'What’s the ring?', { to: HOLLIS }).say(HOLLIS, 'Means I’m the only one here who can do that one.').say(WREN, 'What happens when you’re on vacation?').say(HOLLIS, 'I’ve never cared for vacations.');
     s.say(ETTA, 'When he’s taught you, he rubs it out. He’s rubbed out four.').say(HOLLIS, 'Three.').say(ETTA, 'Three and me.');
+    // Somebody came in one night when she was ten, and nobody has ever seen it go home.
+    const card = noted(s.world, 'cabinet.card'); if (card) s.me({ look: 'floor.clockcard' }).see(`Next to that there’s the rack with the time cards. One of them ${card === 'PELICAN' ? 'says PELICAN' : 'hasn’t got a name on it'}. It clocked in at ${clockText(Number(noted(s.world, 'cabinet.punched')))} one morning fourteen years ago, and it hasn’t clocked out.`);
   } else if (a === 'job') {
     s.me({ mark: 'bay2.work2', look: `p:${JO}` }).say(WREN, 'Show me the job you do every day that nobody put on there.', { to: JO }).looks(JO, `p:${WREN}`).rest(1);
     s.go(JO, 'floor.door', { gait: 'walk' }).does(JO, 'sweep', { loop: true, text: 'Jo thinks about it. Then she gets a broom and does the groove the big doors run in, all forty feet.' });
@@ -177,7 +180,7 @@ function* theBird(s: Scene, from: Inheritance, mine: boolean) {
     s.say(ETTA, 'It pulls sideways and he pecks down.', { to: WREN }).say(WREN, 'That’s all it’s for. It turns a pull round a corner.', { to: ETTA });
   } else s.rest(1.6).say(ETTA, 'Are you going to tell me?', { to: WREN }).say(WREN, 'No.').rest(1.4).does(ETTA, 'wrench', { at: 'prep.top' }).say(ETTA, 'Oh. It turns it round a corner.');
   s.say(ETTA, 'Who showed you?', { to: WREN });
-  if (from.lesson === 'kit') s.say(WREN, 'My dad. I was six. I was supposed to be asleep.');
+  if (from.lesson === 'kit') s.say(WREN, `My dad. I was six. I was supposed to be asleep.${noted(s.world, 'knees.showed') ? ' He let me hold the file.' : ''}`);
   else if (from.lesson === 'jo') s.say(WREN, 'Jo did. She showed me by not showing me.').say(JO, 'It works.', { via: 'far' });
   else if (from.lesson === 'book') s.say(WREN, 'I’ve got a drawing. He did it on a boat in the dark. There’s a thumbprint on every page.');
   else s.say(WREN, 'Nobody. There’s a book. It’s all pictures of his hands, and it never says what they’re doing.');
@@ -196,6 +199,8 @@ function* theFair(s: Scene, bell: readonly number[], fair: number) {
   s.me({ act: 'crank', at: 'fair.stand' }).hear('crank', undefined, { at: 'fair.stand' }).thing('contestBird', 'fair.stand', 'peck').hear('peck', `The big bill comes down on the board. ${spoken(bell)}.`, { at: 'fair.stand', beats: [...bell], gain: 1.2 });
   s.say(KIT, 'I cut the cam by ear. That’s how the boat went.', { to: WREN }).say(WREN, 'Boats don’t go like that.').say(KIT, 'One did.');
   s.rest(1).say(PIM, 'Fourth.', { to: WREN }).say(ODIE, 'Out of how many?').say(PIM, 'Don’t ask me that, Odie.');
+  // There were two of them for years. The other one always went early.
+  const spare = String(noted(s.world, 'knees.bird') ?? 'him'); if (spare !== 'him') s.say(TAM, `We put ${spare} in as well.`, { to: WREN }).say(PIM, 'Third.', { to: WREN }).say(WREN, 'He goes *early*.', { to: PIM }).say(PIM, 'There isn’t a rule.');
   s.hear('flap', 'Then somebody’s kid lets theirs go before they’re told to, and that’s it. All of them go at once. They whir and clack and walk off the end of the table.', { at: 'fair.table' }).does(KIT, 'laugh').does(TAM, 'laugh');
   s.me({ mark: 'fair.chair', stance: 'sit', look: 'fair.table' }).hear('peck', 'In your pocket something goes off by itself. Two taps. A pause. One more.', { at: 'me.pocket', beats: [...KNOCK], gain: .8 });
   hand(s.world, 'heron', WREN, 'She had it in her pocket at the fair.'); story.flags['w18.crank'] = true;

@@ -35,13 +35,22 @@ export const SIGNS: Record<string, Hung> = Object.fromEntries(([
   { name: 'cord', piece: 'bellCord', size: 1.9, down: 3.9, tint: [1.5, .55, .30], spin: .06 }, { name: 'boots', piece: 'sign', opt: { kind: 'boots' }, size: .9, down: 5.7, tint: [.85, .95, .7] }, { name: 'timetable', piece: 'folded', size: 3.6, down: 5.6, tilt: [HALF(), 0, 0], tint: [.9, .95, .72] }, { name: 'glass', piece: 'sign', opt: { kind: 'glass' }, size: 1, down: 5.7, tint: [.75, 1.0, .9] },
   { name: 'knocker', piece: 'sign', opt: { kind: 'knocker' }, size: 1, down: 5.6, tint: [1.1, .85, .45] }, { name: 'pencil', piece: 'pencil', size: 5.5, down: 5.6, tilt: [.2, 0, 1.1], tint: [1.05, .9, .5] }, { name: 'ring', piece: 'sign', opt: { kind: 'ring' }, size: 1, down: 5.6, tint: [.95, .95, .75] },
   { name: 'beside', piece: 'sock', size: 3.1, down: 5.2, tint: [.86, .98, 1.02], spin: .16 },
+  // What people have dropped. All of it hangs a little lower than anything anybody meant.
+  { name: 'shelf', piece: 'crate', size: .82, down: 6.3, tint: [.80, .92, .74], spin: .08 },
+  { name: 'lost.count', piece: 'clipboard', size: 2.5, down: 5.4, tilt: [.12, 0, .16], tint: [.95, .98, .80] }, { name: 'lost.door', piece: 'robot', opt: { state: 'collar' }, size: 1.05, down: 5.5, tint: [1.2, .74, .42] }, { name: 'lost.hidden', piece: 'keycap', size: 1, down: 5.4, tilt: [.9, .3, .1], tint: [.78, .98, .84] },
+  { name: 'lost.knees', piece: 'heron', size: 5.6, down: 5.5, tilt: [0, 0, 1.35], tint: [1.3, .66, .40] }, { name: 'lost.thousand', piece: 'cakeBox', size: 2.1, down: 5.6, tilt: [.24, 0, 0], tint: [1.2, .92, .72] }, { name: 'lost.exclusive', piece: 'folded', size: 3.4, down: 5.5, tilt: [HALF(), 0, .12], tint: [.95, .95, .74] },
+  { name: 'lost.mudflat', piece: 'softSign', size: 1, down: 5.5, tilt: [.06, 0, -.10], tint: [1.05, .86, .48] }, { name: 'lost.circle', piece: 'pencil', size: 7.5, down: 5.4, tilt: [.2, 0, .9], tint: [1.05, .9, .5] }, { name: 'lost.cabinet', piece: 'blueDrawer', size: 1, down: 5.6, tilt: [.35, 0, 0], tint: [.72, .92, 1.06] },
+  { name: 'lost.flat', piece: 'soonerBoard', size: 1, down: 5.5, tilt: [.05, 0, .07], tint: [1.1, .9, .52] }, { name: 'lost.lowwater', piece: 'oneShoe', size: 1, down: 5.4, tilt: [.2, 0, .25], tint: [1.22, .74, .44] }, { name: 'lost.overnight', piece: 'battery', size: 2.1, down: 5.6, tint: [.86, .96, .86] },
 ] as Hung[]).map(h => [h.name, h]));
 function HALF() { return Math.PI / 2; }
 /** Seats in the dark, nearest the middle first. Bearing from straight ahead, and how far. */
 const PEOPLE: [number, number][] = [[-.30, 4.6], [.36, 4.9], [-.86, 5.2], [.92, 5.4], [0.02, 6.6], [-1.4, 5.8], [1.45, 6]], SMALL: [number, number][] = [[-.60, 3.5], [.66, 3.6], [1.18, 3.5], [-1.14, 3.6], [.14, 3.7], [-1.7, 3.6]];
 const TINY = new Set(['boots', 'timetable', 'glass', 'knocker', 'pencil', 'ring']);
+/** The crate hangs under the bell cord. What was in it hangs around it, some high and some low, where all of it can be read at once. The third number is how much lower than its sign says. */
+const CRATE: [number, number] = [.06, 5], ROW: [number, number, number][] = [[-.22, 4.2, .3], [.31, 4.3, -.25], [-.53, 3.9, -.4], [.56, 4, .35], [.02, 5.6, -.8]];
+const lost = (n?: string): boolean => !!n?.startsWith('lost.');
 
-interface Line { x: number; z: number; long: number; phase: number; tint: Vector3; /** Now, and where it is going. */ on: number; to: number; wide: number; name?: string; obj?: Object3D; rate: number }
+interface Line { x: number; z: number; /** How much lower it hangs than its sign says. */ dip?: number; long: number; phase: number; tint: Vector3; /** Now, and where it is going. */ on: number; to: number; wide: number; name?: string; obj?: Object3D; rate: number }
 export class Undertow {
   readonly group = new Group(); private lines: Line[] = []; private byName = new Map<string, Line>(); private strips: Mesh; private lineAt: InstancedBufferAttribute; private hue: InstancedBufferAttribute; private hull = new Group(); private prop: Object3D | null = null; private fish: InstancedMesh | null = null; private solid: ShaderMaterial;
   private own = { uHang: { value: Array.from({ length: LINES }, () => new Vector4(0, 0, 0, 0)) }, uHangTint: { value: Array.from({ length: LINES }, () => new Vector3()) }, uHull: { value: new Vector4(0, 9999, 0, 0) } };
@@ -116,10 +125,10 @@ export class Undertow {
   /** Which of them you could get hold of just now. */
   offer(names: readonly string[]) {
     this.asked = names; this.desk.offer(names); if (!this.group.visible) return;
-    const now = new Set(names.filter(n => n.startsWith('under.') && n.slice(6) in SIGNS).map(n => n.slice(6))); for (const [n, l] of this.byName) if (!now.has(n)) l.to = 0;
+    const now = new Set(names.filter(n => n.startsWith('under.') && n.slice(6) in SIGNS).map(n => n.slice(6))); for (const [n, l] of this.byName) if (!now.has(n)) { l.to = 0; if (lost(n)) l.rate = 2.6; }
     for (const n of now) {
-      let l = this.byName.get(n); if (!l) { const taken = new Set([...this.byName.values()].filter(o => o.to > 0).map(o => o.long === 0 ? '' : `${o.x.toFixed(2)},${o.z.toFixed(2)}`)), seats = n === 'cord' ? [[-.02, 3.9] as [number, number], ...PEOPLE] : TINY.has(n) ? SMALL : PEOPLE; let x = 0, z = -5; for (const [a, d] of seats) { x = Math.sin(a) * d; z = -Math.cos(a) * d; if (!taken.has(`${x.toFixed(2)},${z.toFixed(2)}`) && ![...this.byName.values()].some(o => o.to > 0 && Math.abs(Math.atan2(o.x, -o.z) - a) < .2)) break; } const s = SIGNS[n], t = s.tint ?? [1.2, .8, .45]; l = { x, z, long: 9.2, phase: bits(43, n.length, n.charCodeAt(0), n.charCodeAt(1)) / 683565276, tint: new Vector3(t[0], t[1], t[2]), on: 0, to: 1, wide: .46, rate: .8, name: n }; this.byName.set(n, l); this.lines.push(l); void this.fetch(l, s); }
-      l.to = 1;
+      let l = this.byName.get(n); if (!l) { const taken = new Set([...this.byName.values()].filter(o => o.to > 0).map(o => o.long === 0 ? '' : `${o.x.toFixed(2)},${o.z.toFixed(2)}`)), seats = n === 'cord' ? [[-.02, 3.9] as [number, number], ...PEOPLE] : TINY.has(n) ? SMALL : PEOPLE, row = lost(n) ? ROW.find(([a, d]) => !taken.has(`${(Math.sin(a) * d).toFixed(2)},${(-Math.cos(a) * d).toFixed(2)}`)) : undefined, own = n === 'shelf' ? CRATE : row; let x = 0, z = -5; if (own) { x = Math.sin(own[0]) * own[1]; z = -Math.cos(own[0]) * own[1]; } else for (const [a, d] of seats) { x = Math.sin(a) * d; z = -Math.cos(a) * d; if (!taken.has(`${x.toFixed(2)},${z.toFixed(2)}`) && ![...this.byName.values()].some(o => o.to > 0 && o.name !== 'shelf' && !lost(o.name) && Math.abs(Math.atan2(o.x, -o.z) - a) < .2)) break; } const s = SIGNS[n], t = s.tint ?? [1.2, .8, .45]; l = { x, z, dip: row?.[2], long: 9.2, phase: bits(43, n.length, n.charCodeAt(0), n.charCodeAt(1)) / 683565276, tint: new Vector3(t[0], t[1], t[2]), on: 0, to: 1, wide: .46, rate: .8, name: n }; this.byName.set(n, l); this.lines.push(l); void this.fetch(l, s); }
+      l.to = 1; if (lost(n)) l.rate = .8;
     } this.want = now;
   }
   private async fetch(l: Line, s: Hung) {
@@ -132,7 +141,7 @@ export class Undertow {
   where(name: string, out = new Vector3()): Vector3 {
     if (name === 'under.hull') { const p = this.hull.position; out.set(Math.max(-7, Math.min(7, p.x)), -1.1, Math.max(-9, Math.min(-3, p.z))); return out.add(this.group.position); }
     if (name.startsWith('under.desk')) return this.desk.where(name.slice(11), out);
-    const l = this.byName.get(name.slice(6)); if (!l) return out.set(0, -Undertow.DEEP, -5).add(this.group.position); return sway(l.x, l.z, l.phase, SIGNS[l.name!].down, this.swing, out).add(this.group.position);
+    const l = this.byName.get(name.slice(6)); if (!l) return out.set(0, -Undertow.DEEP, -5).add(this.group.position); return sway(l.x, l.z, l.phase, SIGNS[l.name!].down + (l.dip ?? 0), this.swing, out).add(this.group.position);
   }
   /** The lamp at the top of a line. */
   lamp(name: string, out = new Vector3()): Vector3 { const l = this.byName.get(name.slice(6)); return out.set(l?.x ?? 0, 0, l?.z ?? -5).add(this.group.position); }
@@ -148,7 +157,7 @@ export class Undertow {
     this.lines.forEach((l, i) => { const f = this.flare.get(i); if (f !== undefined) { if (f < .03) this.flare.delete(i); else this.flare.set(i, f * Math.exp(-dt * 2.6)); }
       const wake = l.name ? this.seen > .9 : this.seen > .2 + i * .085, to = wake ? l.to * (l.name && this.noticed ? l.name === this.noticed ? 1.75 : .7 : 1) : 0; l.on += (to - l.on) * (1 - Math.exp(-dt * (l.name && this.noticed ? 3.6 : l.rate * 1.6))); if (l.on < .004 && l.to === 0) { if (l.obj) l.obj.visible = false; }
       if (n < 96) { at.set([l.x, l.z, l.long, l.phase], n * 4); hue.set([l.tint.x, l.tint.y, l.tint.z, l.on * (l.name ? 1.15 : desk.open ? .42 : .62) + (f ?? 0) * 1.3], n * 4); w[n] = l.wide * (l.name ? .9 + .35 * l.on : 1); n++; }
-      if (l.obj) { l.obj.visible = l.on > .02; const s = SIGNS[l.name!]; sway(l.x, l.z, l.phase, s.down, t, l.obj.position); l.obj.rotation.y = Math.atan2(eye.x - this.group.position.x - l.x, eye.z - this.group.position.z - l.z) + Math.sin(t * (s.spin ?? .22) + l.phase) * .75; l.obj.rotation.z = Math.sin(t * .31 + l.phase * 2) * .07; if (l.name === 'pim') l.obj.rotation.x = Math.sin(t * .9) * .34; if (l.name === 'dell') l.obj.position.y += Math.abs(Math.sin(t * 2.1)) * .02; const k = Math.min(1, l.on * 1.15); l.obj.scale.setScalar(.72 + .28 * k); }
+      if (l.obj) { l.obj.visible = l.on > .02; const s = SIGNS[l.name!]; sway(l.x, l.z, l.phase, s.down + (l.dip ?? 0), t, l.obj.position); l.obj.rotation.y = Math.atan2(eye.x - this.group.position.x - l.x, eye.z - this.group.position.z - l.z) + Math.sin(t * (s.spin ?? .22) + l.phase) * .75; l.obj.rotation.z = Math.sin(t * .31 + l.phase * 2) * .07; if (l.name === 'pim') l.obj.rotation.x = Math.sin(t * .9) * .34; if (l.name === 'dell') l.obj.position.y += Math.abs(Math.sin(t * 2.1)) * .02; const k = Math.min(1, l.on * 1.15); l.obj.scale.setScalar(lost(l.name) ? k : .72 + .28 * k); }
     }); this.lineAt.needsUpdate = this.hue.needsUpdate = this.wide.needsUpdate = true; (this.strips.geometry as InstancedBufferGeometry).instanceCount = n;
     // The two dozen that light their surroundings: the ones you could hold, then the nearest.
     const o = this.group.position, order = [...this.lines].filter(l => l.on > .02).sort((a, b) => (b.name ? 1 : 0) - (a.name ? 1 : 0) || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z)); const lit = desk.beams.length; for (let i = 0; i < LINES; i++) { const b = desk.beams[i], a = this.own.uHang.value[i], c = this.own.uHangTint.value[i]; if (b) { a.set(D.x + b.x + o.x, D.z + b.z + o.z, b.on, b.tight); c.set(b.tint[0], b.tint[1], b.tint[2]); continue; } const l = order[i - lit]; if (!l) { a.set(0, 9999, 0, 0); continue; } const d = l.name ? SIGNS[l.name].down : 5; sway(l.x, l.z, l.phase, d * .5, t, this.v); a.set(this.v.x + o.x, this.v.z + o.z, l.on * (l.name ? .9 : .55), 0); c.copy(l.tint); }

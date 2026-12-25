@@ -187,7 +187,7 @@ export class Performer {
   /** An arm is as long as it is. Further off than that, a hand goes out toward it and stops. */
   private within(at: Handle, most = 1.05): { p: Vector3; near: boolean } { const p = this.point(at), d = p.clone().sub(this.c.eye.at), l = d.length(); if (/^p:/.test(at)) p.y -= .34; if (l <= most) return { p, near: true }; return { p: this.c.eye.at.clone().addScaledVector(d, .56 / l).addScaledVector(UPWARD, -.1), near: false }; }
   private async reach(how: Gesture, at: Handle, s: number) {
-    const c = this.c, h = c.hands; if (!h || !c.motion() || at === 'me' || at.startsWith('me.') || how === 'look' || how === 'listen' || how === 'wait' || how === 'walk') { await c.pulse.wait(Math.min(s, .5)); return; }
+    const c = this.c, h = c.hands; if (!h || !c.motion() || at === 'me' || at.startsWith('me.') || at.startsWith('under.') || how === 'look' || how === 'listen' || how === 'wait' || how === 'walk') { await c.pulse.wait(Math.min(s, .5)); return; }
     const { p, near } = this.within(at), side = this.handFor(at), grip = near ? GRIP[how] ?? 'rest' : 'open'; await Promise.race([h.reach(side, p, grip, { seconds: .42, on: near ? this.on(at) : c.eye.body.group }), c.pulse.wait(.7, false)]); await c.pulse.wait(s * .5); void h.leave(side, .5);
   }
   private handFor(at: Handle): 'L' | 'R' { const free = this.c.things.mine; if (free.R && !free.L) return 'L'; if (free.L && !free.R) return 'R'; const d = turnBy(this.c.eye.yaw, this.c.eye.toward(this.point(at)).yaw); return d > .12 ? 'L' : 'R'; }
@@ -310,6 +310,8 @@ export class Performer {
     { const m = said.filter(([p]) => p === 'memory').pop(); if (!near) light.uMemory.value = m?.[1].on ? 1 : 0; else void this.remember(!!m?.[1].on, 2.4); }
     for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
     this.enter(x.who, x.place, v.scene); if (into) this.signs(v); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
+    // A cut forgets everything that was put out before it, unless it's said again. What's in sight stays till it's out of sight, but it isn't in your hands any more.
+    { const kept = new Set(setup.flatMap(s => s.b === 'thing' ? [s.id] : [])); if (!near) c.things.clear(kept); else for (const id of [c.things.mine.L, c.things.mine.R]) if (id && !kept.has(id)) void c.things.put(id, null); }
     if (near) {
       // Whoever we were stays where they are, and can be seen from outside.
       if (c.actors.people[before.you]) { const a = c.actors.put(before.you, this.lastMark ?? x.mark, { stance: before.stance }); const p = before.feet; before.body.group.add(a.fig.root); a.body = before.body; a.fig.place(p, before.yaw, before.stance, c.eye.seated ? .46 : 0); a.fig.gaze(null); c.actors.you = 0; }

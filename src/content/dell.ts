@@ -8,6 +8,7 @@ import { DELL, GUS, HOLLIS, JO, LINUS, NELL, PIM, TOLLY } from '../core/evening.
 import { KNOCK, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
+import { island } from './afternoons/lowwater.ts';
 import { linger, lived, SUNDAY } from './gus.ts';
 import { inclined, used } from './habits.ts';
 import { somebody } from './runner.ts';
@@ -263,7 +264,7 @@ export const dell3: Script = function* (s) {
   yield* s.live(LOWTIDE + 19 * 60 + 50); lived(s, DELL);
   s.ride('ferry', dry - 14, dry, 'east').set('spit', { height: 1 }).cut('ferry', DELL, 'ferry.wing', { t: dry - 6, look: 'ferry.ahead', on: 'ferry', title: 'Low water', sub: 'Six summers on', weather: 'fair' });
   s.put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'ferry.ahead' }).put(JUNE, 'ferry.first', { gaze: 'ferry.ahead' }).put(OSRIC, 'ferry.seat4', { stance: 'sit' }).put(BIX, 'ferry.seat3', { stance: 'sit' }).put(CASS, 'ferry.seat5', { stance: 'sit' }).thing('tuba', `p:${OSRIC}`).thing('drumkit', 'ferry.deck', kitName);
-  s.say(NELL, 'There she is.', { to: DELL }).see('Out in the middle of the Cut there’s forty yards of sand that wasn’t there at supper. A heron’s standing on it. It looks at the boat, and at the tuba, and leaves.');
+  const isle = island(w); s.say(NELL, `There she is.${isle ? ` ${isle}.` : ''}`, { to: DELL }).see('Out in the middle of the Cut there’s forty yards of sand that wasn’t there at supper. A heron’s standing on it. It looks at the boat, and at the tuba, and leaves.');
   s.say(DELL, 'How long have we got?').say(NELL, 'It’s dry till ten to ten. I’ll be back at ten to ten.').say(DELL, 'What if we’re not finished?').say(NELL, 'Then you’ll be the first band I’ve ever had to *steer round*.');
   yield* s.ask('off', [{ id: 'off', say: 'Get your boots off', on: 'me', how: 'leave' }], { self: 'off' });
   s.cut('spit', DELL, 'spit.edge', { t: dry + 6, look: 'spit.stage', stance: 'stand', weather: 'fair' }).put(JUNE, 'spit.mike', { gaze: `p:${DELL}` }).put(BIX, 'spit.b', {}).put(CASS, 'spit.c', {}).put(OSRIC, 'spit.o', {}).thing('tuba', `p:${OSRIC}`).thing('drumkit', 'spit.drum', kitName).moor('ferry', 'east');

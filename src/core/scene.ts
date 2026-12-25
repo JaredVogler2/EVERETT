@@ -164,7 +164,8 @@ export class Scene {
     if (o.t !== undefined) this.world.t = o.t;
     const old = this.stage;
     this.stage = { place, t: this.world.t, weather: o.weather ?? old.weather, you: { pid: who, mark, look: o.look, stance: o.stance ?? 'stand' }, cast: o.keep ? old.cast : {}, things: o.keep ? old.things : {}, rides: old.rides, sets: old.sets, ...(o.on ? { on: o.on } : {}), ...(old.music ? { music: old.music } : {}) };
-    if (o.weather && o.weather !== old.weather) this.push({ b: 'sky', weather: o.weather });
+    // The first of a scene always says what the sky is doing, or it would still be raining from somebody else's day.
+    if (!old.place || (o.weather && o.weather !== old.weather)) this.push({ b: 'sky', weather: this.stage.weather });
     this.push({ b: 'cut', place, who, t: this.world.t, mark, look: o.look, title: o.title, sub: o.sub, stance: o.stance, on: o.on });
     // Whoever and whatever is still here is said again, so that a cut never depends on what came before it.
     if (o.keep) { for (const [pid, p] of Object.entries(this.stage.cast)) if (Number(pid) !== who) { this.push({ b: 'be', who: Number(pid), mark: p.mark, stance: p.stance, gaze: p.gaze, mood: p.mood }); if (p.act) this.push({ b: 'do', who: Number(pid), act: p.act, at: p.at, loop: true }); } for (const [id, x] of Object.entries(this.stage.things)) this.push({ b: 'thing', id, at: x.at, state: x.state }); }

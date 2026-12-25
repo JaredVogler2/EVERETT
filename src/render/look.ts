@@ -98,7 +98,7 @@ let row = SKY_H, job = { up: 9, sort: 'fair' as Weather }, done = { up: 9, sort:
 function rows(from: number, to: number) {
   const s = SORT[job.sort], air = airFor(s.dust), up = job.up, g = lift(up), sun = air.sun(up); air.sky(up, wip, from, to);
   // Under cloud the brightness goes by how high you look and nothing else.
-  const flux = (lum(sun) * max(0, up) * .30 + .03 + .10 * smooth(-.14, .25, up)) * g, night = smooth(-.06, -.17, up);
+  const flux = (lum(sun) * max(0, up) * .30 + .03 + .10 * smooth(-.14, .25, up)) * min(g, 8), night = smooth(-.06, -.17, up);
   for (let j = from; j < to; j++) { const v = (j + .5) / SKY_H * 2 - 1, y = sin(Math.sign(v) * v * v * PI / 2), over = flux * (y < 0 ? .30 : (1 + 2 * y) / 3 * .62 + .16) * (1 - .82 * night);
     // The night has a color of its own: a little moon in it everywhere, and the glow of a county.
     const moon = night * (y < 0 ? .2 : 1), n0 = moon * lerp(.0125, .0042, smooth(0, .8, y)), n1 = moon * lerp(.0185, .0078, smooth(0, .8, y)), n2 = moon * lerp(.0315, .0178, smooth(0, .8, y));

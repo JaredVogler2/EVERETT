@@ -17,6 +17,7 @@ import { copierSheet, envelope, folded, map, petition, sketchbook, strip, workOr
 import { RIGS } from './rigs.ts';
 import { about, gather, putDown } from './shop.ts';
 import { thin } from './thin.ts';
+import { battery, blueDrawer, cakeBox, cardTable, dots, dots2, dynamo, keycap, offer, oneShoe, pole, softSign, soonerBoard, timecard, trashCan } from './noon.ts';
 import { arisGame, bedLamp, phone, phoneBase, pocketPhone, radioHandset } from './wired.ts';
 
 const ALL: Record<string, Piece> = {
@@ -35,6 +36,7 @@ const ALL: Record<string, Piece> = {
   robot, robotWheel, robotArm, printer, spool, barbell, plate, keys, bikeBell, dominoes, eraser, chalk,
   contestBird, contestBirdPart, birdCrank,
   letter, postcard, note, drawing, parcel, shopping, paper, flask, box, envelopes, names, sheet, notebook, labels, chairTape, chart, chair, tin, drumkit,
+  battery, cakeBox, cardTable, dots, dots2, dynamo, offer, pole, timecard, trashCan, blueDrawer, keycap, oneShoe, softSign, soonerBoard,
   // What a scene calls some of them.
   hammer: tuningHammer, lamp1: o => lantern({ kind: 2, ...o }), lantern3: o => lantern({ kind: 3, ...o }),
 };

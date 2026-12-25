@@ -8,6 +8,7 @@ import { DELL, HOLLIS, JO, KIT, NELL, PIM, TOLLY, went } from '../core/evening.t
 import { KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
+import { noted } from './afternoons/noon.ts';
 import { trade, worksOpen } from './dell.ts';
 import { linger, lived } from './gus.ts';
 import { SPOTS } from '../core/places.ts';
@@ -38,7 +39,7 @@ export const pim1: Script = function* (s) {
   yield* s.live(LETTER20 + 17 * 60 + 58); lived(s, PIM);
   s.moor('ferry', 'west').cut('ferry', PIM, 'ferry.nell', { t: LETTER20 + 18 * 60, look: 'ferry.cord', on: 'ferry', stance: 'helm', title: 'Friday', sub: 'Five winters on', weather: 'rain' });
   s.put(NELL, 'ferry.beside', { stance: 'perch', act: 'fold', gaze: 'ferry.ahead' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' }).thing('flask', 'ferry.chart');
-  s.see('The wheelhouse of the Soonest, in the rain. Your hand’s on the bell cord. There’s somebody else’s flask on your chart.');
+  s.see('The wheelhouse of the Soonest, in the rain. Your hand’s on the bell cord. There’s somebody else’s flask on your chart.' + (noted(w, 'count.clock') ? ' The county’s clock says NOT DEPARTED. It’s said that since somebody put a cracker in it.' : noted(w, 'count.nights') === 5 ? ' There’s somebody else’s hat on your plaque.' : ''));
   s.say(NELL, 'I’m not saying anything.', { to: PIM }).say(PIM, 'You’re breathing.').say(NELL, 'I’m allowed to *breathe*.').rest(.6).say(NELL, 'You’re a foot to the left.').say(PIM, 'We’re tied up, Nell.');
   if (ear) {
     s.hear('soft', undefined, { at: 'ferry.deck' }).think('It’s wobbling.');
@@ -50,7 +51,7 @@ export const pim1: Script = function* (s) {
   s.thing('letter', `p:${PRIYA}`).say(PRIYA, 'It’s the crossing review. They’ve got money for one thing.', { to: PIM }).say(PIM, 'Which thing?').say(PRIYA, 'That’s what the letter asks.');
   s.thing('letter', 'ferry.chart', 'box').see('A letter from the county. CROSSING REVIEW. At the bottom there’s a box, and there’s nothing in the box.');
   s.say(PRIYA, 'One way over the Cut, made to last. Or it goes on the clinic roof, and there’s a bus round by the rail bridge.').say(PIM, 'By when?').say(PRIYA, 'They’d like it settled in four years.').say(NELL, 'That’s quick, for the county.');
-  s.say(PRIYA, 'I’ve counted everybody you’ve carried.', { to: PIM }).say(PIM, 'What did it come to?').say(PRIYA, 'Not enough.').rest(1).say(PRIYA, 'I can’t count the ones you didn’t. Nobody writes those down.').looks(NELL, 'ferry.chart').see('Nell looks at the chart, and then very quickly at nothing.');
+  s.say(PRIYA, 'I’ve counted everybody you’ve carried.', { to: PIM }).say(PIM, 'What did it come to?').say(PRIYA, 'Not enough.').rest(1).say(PRIYA, noted(w, 'count.forged') ? 'I can’t count the ones you didn’t. I did try that once.' : noted(w, 'count.shown') ? 'I can’t count the ones you didn’t. Somebody used to do those for me.' : 'I can’t count the ones you didn’t. Nobody writes those down.').looks(NELL, 'ferry.chart').see('Nell looks at the chart, and then very quickly at nothing.');
   const seen = new Set<string>();
   while (s.t < LETTER20 + 18 * 60 + 10) {
     const { a, p: ring } = yield* s.ask('ten', ([
@@ -333,7 +334,7 @@ function* chairs(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
 
 function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
   const w = s.world, story = w.story, wit = Number(p(w, 'witness') ?? 0) as Pid, stands = terms.has('witness') && here(w, wit), n = yes.size, call = plan === 'knock', mother = here(w, NESSA) ? NESSA : here(w, EMELINE) ? EMELINE : LOTTIE, mom = mother === NESSA;
-  s.cut('hall', PIM, 'hall.lectern', { t: MEETING + 18 * 60 + 25, look: 'hall.crowd', weather: 'fair' }).set('hall', { use: 'meeting' }).put(PRIYA, 'hall.table', { stance: 'sit', act: 'write' }).put(mother, 'hall.row1', { stance: 'sit', gaze: `p:${PIM}` }); let i = 0; for (const x of [...yes].filter(x => x !== mother).slice(0, 6)) s.put(x, `hall.row${2 + i++}`, { stance: 'sit', gaze: `p:${PIM}` });
+  s.cut('hall', PIM, 'hall.lectern', { t: MEETING + 18 * 60 + 25, look: 'hall.crowd', weather: 'fair' }).set('hall', { use: 'meeting' }).put(PRIYA, 'hall.table', { stance: 'sit', act: 'write' }).put(mother, 'hall.row1', { stance: 'sit', gaze: `p:${PIM}` }); const kept = new Map<Pid, number>([[NELL, 4], [CORVIN, 6], ...(stands ? [[wit, 5] as const] : [])]), chairs = [2, 3, 8, 9, 10, ...(stands ? [] : [5])]; for (const x of [...yes].filter(x => x !== mother).slice(0, 6)) s.put(x, `hall.row${kept.get(x) ?? chairs.shift()}`, { stance: 'sit', gaze: `p:${PIM}` });
   s.thing('robot', 'hall.robot', 'collar').see('Every chair’s got somebody in it. Somebody’s stood the little cart on the stage behind you, with its paper collar on. You were eight, and it was this floorboard.').hear('cough', undefined, { at: 'hall.crowd' });
   const tried = new Set<string>(); let knocked = false;
   while (!knocked) {
@@ -422,7 +423,7 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
     { id: 'chairs', say: 'Stack the chairs', on: 'hall.row3', how: 'carry', cost: 10 }, ...(here(w, NELL) ? [{ id: 'nell', say: 'Ask Nell how it went', on: `p:${NELL}`, how: 'talk', cost: 5 } as Act] : []), { id: 'rail', say: 'Go and look at the lamps', on: 'hall.door', how: 'walk', cost: 6 },
     ...(theirs ? inclined(s, 'answer', { id: 'ours', say: 'Answer whoever’s knocking', on: 'hall.out', how: 'answer', cost: 4 }) : []),
   ], x => {
-    if (x === 'chairs') { s.put(mother, 'hall.row2', { act: 'carry', gaze: `p:${PIM}` }); if (mom) s.say(NESSA, 'I meant it about the roof.', { to: PIM }).say(PIM, 'I know you did.').say(NESSA, 'You were very good.').say(PIM, 'I knocked on a box, Mom.').say(NESSA, 'It was a very good knock.'); else s.say(mother, 'No hard feelings.', { to: PIM }).say(PIM, 'I’ve got a few.').say(mother, 'Pass me that chair.'); }
+    if (x === 'chairs') { s.put(mother, 'hall.row1', { act: 'carry', gaze: `p:${PIM}` }); if (mom) s.say(NESSA, 'I meant it about the roof.', { to: PIM }).say(PIM, 'I know you did.').say(NESSA, 'You were very good.').say(PIM, 'I knocked on a box, Mom.').say(NESSA, 'It was a very good knock.'); else s.say(mother, 'No hard feelings.', { to: PIM }).say(PIM, 'I’ve got a few.').say(mother, 'Pass me that chair.'); }
     else if (x === 'nell') s.say(NELL, 'I’m not saying anything.', { to: PIM }).say(PIM, 'Go on.').say(NELL, 'No. I’m *not saying anything*.').see('She’s got her cap in both hands. She’s looking at it very hard.');
     else if (x === 'ours') {
       used(s, 'answer', false, 4); s.cut('landing', PIM, 'landing.head', { look: 'rail.post', weather: 'fair' }).hear('knock', undefined, { at: 'rail.post', beats: ours(w) }).rest(1.2).put(KIT, 'landing.root', { act: 'breathless', gaze: `p:${PIM}` }).say(KIT, 'It’s *Friday*.', { to: PIM }).say(PIM, 'I know.').say(KIT, 'It’s *mine*. I’ve had my boots on since six.').rest(.8).say(KIT, 'They’ll think it’s you coming.'); back();
@@ -434,7 +435,7 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
 
 // ================================================================ Ten past six
 export const pim3: Script = function* (s) {
-  const w = s.world, story = w.story, way = String(p(w, 'way')), held = p(w, 'back') === 'hold' ? Number(p(w, 'backWho')) as Pid : 0, let_ = p(w, 'back') === 'let' ? Number(p(w, 'backWho')) as Pid : 0, t0 = AGAIN + 17 * 60 + 8;
+  const w = s.world, story = w.story, way = String(p(w, 'way') ?? 'boats'), held = p(w, 'back') === 'hold' ? Number(p(w, 'backWho')) as Pid : 0, let_ = p(w, 'back') === 'let' ? Number(p(w, 'backWho')) as Pid : 0, t0 = AGAIN + 17 * 60 + 8;
   yield* s.live(t0); lived(s, PIM);
   if (way === 'boats' || way === 'bridge') s.moor('ferry', 'east'); s.set('lanternRail', { hooks: 7, lit: way === 'none' ? 2 : 5, year: 34 }).set('town', { year: 34, way }); if (way === 'call') s.set('callBoats', { n: p(w, 'two') ? 3 : 2 });
   s.cut('landing', PIM, 'landing.kerb', { t: t0, look: 'landing.water', title: 'Friday', sub: 'Ten autumns on', weather: 'haze' });

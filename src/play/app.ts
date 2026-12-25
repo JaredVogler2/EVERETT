@@ -117,7 +117,11 @@ export class App {
     try {
       const f = await job.answer; this.looking.end(); this.frame = f; this.meet(f.people); this.onframe(f, a); this.reader.add(f, a ?? undefined); this.busy = false; this.reader.wait(false);
       if (this.drawn) { this.performer.done(); if (f.view.pair && f.view.pair.k !== 'changed' && !(this.other?.k === 'gain' && f.view.key.startsWith('watch'))) this.other = f.view.pair; const over = was?.desk && !f.desk ? await this.performer.surface(f.view, this.people, a?.id === 'in' ? this.other : null) : await this.performer.play(f.view, this.people); if (over && this.frame === f) this.offer(f.view); }
-    } catch (e) { this.looking.end(); this.busy = false; this.reader.wait(false); if (this.frame && this.drawn) this.offer(this.frame.view); console.error(e); }
+    } catch (e) {
+      this.looking.end(); this.busy = false; this.reader.wait(false); console.error(e); const f = this.frame; if (!f || !this.drawn) return;
+      // Something broke halfway to the next question. Put the picture where that question is asked, so that nobody has to answer it from the last place.
+      try { await this.performer.open(f.view, this.people); void this.curtain.fade(0, .4); } catch (again) { console.error(again); } if (this.frame === f) this.offer(f.view);
+    }
   }
   /** What came of something, told from the beginning. For somebody who left in the middle of it. */
   async tell(f: Frame, a: Act): Promise<void> { this.handles?.clear(); this.frame = f; this.meet(f.people); this.onframe(f, a); this.reader.add(f, a); if (!this.drawn) return; this.performer.done(); if (await this.performer.play(f.view, this.people) && this.frame === f) this.offer(f.view); }

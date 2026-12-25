@@ -60,7 +60,9 @@ export class Handles {
     const deep = rows.reduce((s, r) => s + high(r), 0), broad = Math.max(0, ...rows.map(wide)); let at = h - foot - deep; for (const r of rows) { let x = w / 2 - wide(r) / 2; for (const p of r) { keep(p, x, at); x += Math.max(p.w, 44) + 10; } at += high(r); }
     const stack = (list: Pin[], side: -1 | 1) => { if (!list.length) return; const whole = list.reduce((s, p) => s + Math.max(p.h, 44) + 6, 0), out = Math.max(...list.map(p => Math.max(p.w, 44))) + 18, up = broad && w / 2 - broad / 2 < out ? deep : 0; let y = Math.max(60, h - foot - (tall || up ? 8 : -30) - up - whole); for (const p of list) { keep(p, side < 0 ? 10 : w - Math.max(p.w, 44) - 10, y); y += Math.max(p.h, 44) + 6; } };
     stack(left, -1); stack(right, 1);
-    near.sort((a, b) => a.vy - b.vy || a.order - b.order);
+    // The first of a pile lands just under its point, the next above it, and so on outward. Begun in the middle, a pile reads downward in the order it was written.
+    const rank = (p: Pin) => { const pile = near.filter(q => q.vx === p.vx && q.vy === p.vy).sort((a, b) => a.order - b.order), i = pile.indexOf(p) - (pile.length >> 1); return i < 0 ? -2 * i - 1 : 2 * i; }, ranks = new Map(near.map(p => [p, rank(p)]));
+    near.sort((a, b) => a.vy - b.vy || ranks.get(a)! - ranks.get(b)!);
     for (const p of near) {
       if (p.quiet) { const open = p.el.matches(':hover, :focus-visible'); if (open !== p.el.classList.contains('open')) { p.el.classList.toggle('open', open); p.el.classList.remove('flip'); p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; } if (!open) { this.move(p, clamp(p.vx - 22, 0, w - 44), clamp(p.vy - 22, 0, h - 44), dt, quick); put.push({ x: p.vx - 9, y: p.vy - 9, w: 18, h: 18 }); continue; } }
       const W = Math.max(p.w, 44), H = Math.max(p.h, 44), over = p.vx + W > w - 10, right = clamp(p.vx - 16, 8, w - W - 8), left = clamp(p.vx - W + 16, 8, w - W - 8), y0 = clamp(p.vy - H / 2, 8, h - H - foot); let best = { x: over ? left : right, y: y0, flip: over }, cost = Infinity;
