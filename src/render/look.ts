@@ -1,53 +1,40 @@
-// The light over Bellwether. One set of uniforms is shared by the sky, the
-// water and every painted surface, so an evening always agrees with itself.
-import { Color, Vector3, Vector4 } from 'three';
+// The light over Bellwether. One set of values is shared by the sky, the water
+// and every painted surface, so an evening always agrees with itself. The
+// colors come from air.ts: nobody mixes a sunset by hand.
+import { ClampToEdgeWrapping, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, RGBAFormat, Vector3, Vector4, type Texture } from 'three';
+import { Air, gather, SKY_H, SKY_W, skyAt, SUN, type RGB, seen } from './air.ts';
 
 export type Weather = 'fair' | 'haze' | 'rain' | 'storm' | 'fog';
 
-interface Key {
-  at: number;            // minutes after midnight for a mid-October day
-  zenith: number; high: number; sunside: number; farside: number;
-  sun: number; sunPower: number;
-  shade: number; shadePower: number;   // light from the open sky
-  bounce: number;                      // light coming back up from water and ground
-  cloudLit: number; cloudShade: number;
-  sea: number;
-  lamps: number;         // how much the lamps count for
-  haze: number;          // metres to 63% haze
-  exposure: number;
-}
-
-// Honey, lavender and a dark green river. Hand-mixed, then checked on screen.
-const KEYS: Key[] = [
-  { at: 0,    zenith: 0x05080f, high: 0x0a1120, sunside: 0x142033, farside: 0x101a2b, sun: 0x9db4dd, sunPower: .10, shade: 0x24334f, shadePower: .42, bounce: 0x0b1118, cloudLit: 0x26334a, cloudShade: 0x0c1220, sea: 0x04090d, lamps: 1.0, haze: 620, exposure: 1.36 },
-  { at: 330,  zenith: 0x101a33, high: 0x24345a, sunside: 0x8d6f78, farside: 0x34456a, sun: 0xa8b6dd, sunPower: .12, shade: 0x43557f, shadePower: .55, bounce: 0x161c26, cloudLit: 0x9a7a86, cloudShade: 0x27314d, sea: 0x07130f, lamps: .95, haze: 480, exposure: 1.3 },
-  { at: 385,  zenith: 0x2c4470, high: 0x6a7fae, sunside: 0xffb98a, farside: 0x9aa0c4, sun: 0xffb27a, sunPower: 1.15, shade: 0x7f92c4, shadePower: .82, bounce: 0x4a443f, cloudLit: 0xffc3a0, cloudShade: 0x6d7299, sea: 0x0c241f, lamps: .55, haze: 420, exposure: 1.12 },
-  { at: 470,  zenith: 0x3f6fae, high: 0x86b0d8, sunside: 0xffe6bf, farside: 0xb9cfe3, sun: 0xffe0b0, sunPower: 2.1, shade: 0x9db8df, shadePower: .92, bounce: 0x6d6a5c, cloudLit: 0xfff3df, cloudShade: 0x9fb2ca, sea: 0x0f322c, lamps: .06, haze: 760, exposure: .98 },
-  { at: 720,  zenith: 0x2f6aa9, high: 0x79aed4, sunside: 0xe6efe9, farside: 0xb8d3dc, sun: 0xfff1d6, sunPower: 2.65, shade: 0xa5c3df, shadePower: .92, bounce: 0x807c69, cloudLit: 0xfffaf0, cloudShade: 0xa3b8c8, sea: 0x10403a, lamps: 0, haze: 1100, exposure: .9 },
-  { at: 930,  zenith: 0x35679f, high: 0x86aecb, sunside: 0xffe9bd, farside: 0xb9c9d3, sun: 0xffe3ad, sunPower: 2.5, shade: 0x9fb6d8, shadePower: .9, bounce: 0x7f7460, cloudLit: 0xfff1d8, cloudShade: 0xa0aebf, sea: 0x103a33, lamps: .02, haze: 900, exposure: .94 },
-  { at: 1040, zenith: 0x3b5b8e, high: 0x8795b8, sunside: 0xffc983, farside: 0xb5aebd, sun: 0xffc37a, sunPower: 2.5, shade: 0x8d9ccb, shadePower: .86, bounce: 0x77624e, cloudLit: 0xffd9a6, cloudShade: 0x8d8fab, sea: 0x0e2f2b, lamps: .22, haze: 640, exposure: 1.02 },
-  { at: 1090, zenith: 0x31467a, high: 0x7c78a0, sunside: 0xffa65c, farside: 0xb091a4, sun: 0xffa552, sunPower: 2.45, shade: 0x7c86bd, shadePower: .86, bounce: 0x6b5145, cloudLit: 0xffb681, cloudShade: 0x6f6c92, sea: 0x0b2624, lamps: .62, haze: 520, exposure: 1.08 },
-  { at: 1106, zenith: 0x27386a, high: 0x6a6391, sunside: 0xff8a4b, farside: 0x957a99, sun: 0xff8843, sunPower: 1.75, shade: 0x6a74ae, shadePower: .84, bounce: 0x553f40, cloudLit: 0xff9a70, cloudShade: 0x57557d, sea: 0x091f20, lamps: .86, haze: 480, exposure: 1.16 },
-  { at: 1122, zenith: 0x182650, high: 0x434a7c, sunside: 0xe06a4a, farside: 0x5f5680, sun: 0xc66a58, sunPower: .5, shade: 0x4f5b95, shadePower: .78, bounce: 0x2c2833, cloudLit: 0xb76670, cloudShade: 0x343a60, sea: 0x07171a, lamps: 1, haze: 460, exposure: 1.28 },
-  { at: 1160, zenith: 0x0b1330, high: 0x1b2850, sunside: 0x5a4a64, farside: 0x27304f, sun: 0x8fa5d6, sunPower: .16, shade: 0x34457a, shadePower: .6, bounce: 0x141a26, cloudLit: 0x4a4b6c, cloudShade: 0x161f3a, sea: 0x050f13, lamps: 1, haze: 520, exposure: 1.36 },
-  { at: 1230, zenith: 0x060a16, high: 0x0d162a, sunside: 0x1b2840, farside: 0x142036, sun: 0x9db4dd, sunPower: .11, shade: 0x283a5c, shadePower: .46, bounce: 0x0d131c, cloudLit: 0x2a3650, cloudShade: 0x0e1526, sea: 0x040a0f, lamps: 1, haze: 600, exposure: 1.36 },
-  { at: 1440, zenith: 0x05080f, high: 0x0a1120, sunside: 0x142033, farside: 0x101a2b, sun: 0x9db4dd, sunPower: .10, shade: 0x24334f, shadePower: .42, bounce: 0x0b1118, cloudLit: 0x26334a, cloudShade: 0x0c1220, sea: 0x04090d, lamps: 1.0, haze: 620, exposure: 1.36 },
+/** What no physics decides: when lamps are lit, how far one can see through the damp, and how wide the eye is open. Minutes after midnight for a mid-October day. */
+const KEYS: readonly { at: number; lamps: number; haze: number; exposure: number }[] = [
+  { at: 0, lamps: 1, haze: 1500, exposure: 1.9 }, { at: 330, lamps: .95, haze: 900, exposure: 1.7 }, { at: 385, lamps: .55, haze: 700, exposure: 1.2 }, { at: 470, lamps: .06, haze: 1500, exposure: .92 }, { at: 720, lamps: 0, haze: 3200, exposure: .82 },
+  { at: 930, lamps: .02, haze: 2900, exposure: .86 }, { at: 1040, lamps: .22, haze: 2100, exposure: .96 }, { at: 1090, lamps: .62, haze: 1700, exposure: 1.04 }, { at: 1106, lamps: .86, haze: 1500, exposure: 1.12 }, { at: 1122, lamps: 1, haze: 1400, exposure: 1.25 }, { at: 1160, lamps: 1, haze: 1400, exposure: 1.7 }, { at: 1230, lamps: 1, haze: 1500, exposure: 1.9 }, { at: 1440, lamps: 1, haze: 1500, exposure: 1.9 },
 ];
-
 const LAMPS = 8, OUTS = 4;
+
+const halves = new Uint16Array(SKY_W * SKY_H * 4), skyTexture = new DataTexture(halves, SKY_W, SKY_H, RGBAFormat, HalfFloatType);
+skyTexture.minFilter = skyTexture.magFilter = LinearFilter; skyTexture.wrapS = skyTexture.wrapT = ClampToEdgeWrapping; skyTexture.generateMipmaps = false;
+const one = (v: number[]): DataTexture => { const t = new DataTexture(new Uint8Array(v), 1, 1, RGBAFormat); t.needsUpdate = true; return t; };
 
 /** Uniform objects, shared by reference with every material. */
 export const look = {
   uTime: { value: 0 },
+  /** Toward whatever is lighting the place: the sun, and once it has gone the moon. */
   uSun: { value: new Vector3(-0.9, 0.1, 0.3) },
   uSunColor: { value: new Color() },
+  /** Toward the sun itself, wherever it has got to. The sky goes on glowing round it. */
+  uDay: { value: new Vector3(-0.9, 0.1, 0.3) },
+  uSky: { value: skyTexture as Texture },
+  /** The open sky as light: how much, and which way it leans (up, and toward the sun). */
+  uAirAll: { value: new Vector3() }, uAirUp: { value: new Vector3() }, uAirSide: { value: new Vector3() },
   uZenith: { value: new Color() }, uHigh: { value: new Color() }, uSunside: { value: new Color() }, uFarside: { value: new Color() },
   uShade: { value: new Color() }, uBounce: { value: new Color() },
   uCloudLit: { value: new Color() }, uCloudShade: { value: new Color() },
   uCloud: { value: 0.5 },          // cover
-  uSea: { value: new Color() },
+  uSea: { value: new Color(0x0b2624) },
   uLamps: { value: 0 },
-  uHaze: { value: 1 / 600 },
+  uHaze: { value: 1 / 900 },
   uExposure: { value: 1 },
   uNight: { value: 0 },            // stars
   uDisc: { value: 1 },             // sun disc visibility
@@ -62,67 +49,100 @@ export const look = {
   uTintWash: { value: new Vector4(0, 0, 0, 0) },  // rgb, amount. Undertow and memory washes.
   uStill: { value: 0 },            // 1 when motion should rest
   uMemory: { value: 0 },           // 1 when this has already happened
+  /** The clouds as one wide picture of the whole sky, and the sun as it reaches them. */
+  uClouds: { value: null as unknown as Texture }, uCloudSun: { value: new Color() }, uCloudTop: { value: new Color() },
+  /** 1 when a material has to turn its light into a picture itself, because nothing after it will. */
+  uDirect: { value: 0 },
 };
 export const LAMP_COUNT = LAMPS, OUT_COUNT = OUTS;
+/** The clock the sky is set by. Clouds go by it. */
+export const hour: { minute: number; day: number; weather: Weather } = { minute: 1088, day: 286, weather: 'fair' };
+/** A plain gray pixel, for anything that has not been fetched yet. */
+export const blank = one([128, 128, 128, 128]), none = one([0, 0, 0, 0]);
+look.uClouds.value = none;
 
-const tmpA = new Color(), tmpB = new Color();
-const mixTo = (out: Color, a: number, b: number, t: number) => out.copy(tmpA.setHex(a)).lerp(tmpB.setHex(b), t);
-const smooth = (t: number) => t * t * (3 - 2 * t);
+const { sin, cos, tan, acos, asin, max, min, abs, PI } = Math;
+const smooth = (a: number, b: number, v: number) => { const t = max(0, min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lum = (c: ArrayLike<number>) => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 
-/** Sunrise and sunset in minutes for a day of the year. A southern estuary, roughly 31° north. */
+/** Sunrise and sunset in minutes for a day of the year. A southern estuary, a little under 33° north. */
 export function sunTimes(dayOfYear: number): { rise: number; set: number } {
-  // A cosine approximation. The game only needs seasons to feel right.
-  const swing = Math.cos(((dayOfYear - 172) / 365) * Math.PI * 2);
-  return { rise: Math.round(400 - 58 * swing), set: Math.round(1104 + 68 * swing) };
+  const swing = cos(((dayOfYear - 172) / 365) * PI * 2);
+  return { rise: Math.round(400 - 58 * swing), set: Math.round(1132 + 68 * swing) };
+}
+const NORTH = 32.6 * PI / 180, MOON = new Vector3(.35, .72, -.52).normalize();
+/** Where the sun stands. Its path is the real one for the place and the season; the clock is stretched to meet it. */
+export function sunAt(minute: number, dayOfYear: number, out: Vector3): Vector3 {
+  const { rise, set } = sunTimes(dayOfYear), tilt = -.4093 * cos((dayOfYear + 10) / 365 * 2 * PI), half = acos(max(-1, min(1, -tan(NORTH) * tan(tilt)))), noon = (rise + set) / 2, m = ((minute % 1440) + 1440) % 1440, span = (set - rise) / 2;
+  const away = m - noon, side = Math.sign(away) || 1, d = abs(away), h = side * (d <= span ? d / span * half : half + (d - span) / (720 - min(span, 719)) * (PI - half));
+  return out.set(-cos(tilt) * sin(h), sin(NORTH) * sin(tilt) + cos(NORTH) * cos(tilt) * cos(h), sin(NORTH) * cos(tilt) * cos(h) - cos(NORTH) * sin(tilt)).normalize();
 }
 
-/** Set the whole sky for a clock time. Returns the sun's height as a fraction. */
+// ---- how bright a day is let get. Real light falls ten thousand times over between noon and seven o'clock. A film's falls about ten.
+const BRIGHT: readonly [number, number][] = [[-14, 5e-5], [-9, 1.2e-4], [-7, 4e-4], [-4, 3.1e-3], [-2, .0197], [0, .1], [1.5, .40], [4, .91], [10, 1.75], [25, 2.7], [50, 3.05], [90, 3.2]];
+function lift(up: number): number { const d = asin(max(-1, min(1, up))) * 180 / PI; let i = 0; while (i < BRIGHT.length - 2 && BRIGHT[i + 1][0] <= d) i++; const [a, b] = [BRIGHT[i], BRIGHT[i + 1]], t = max(0, min(1, (d - a[0]) / (b[0] - a[0]))), k = Math.exp(lerp(Math.log(a[1]), Math.log(b[1]), t)); return (3.05 / k) ** .6; }
+/** How much each weather keeps of the sun, how much of the sky it covers, how thick the air near the ground is, and how much dust is in it. */
+const SORT: Record<Weather, { sun: number; over: number; haze: number; dust: number; cloud: number; tone: RGB }> = {
+  fair: { sun: 1, over: 0, haze: 1, dust: 1.7, cloud: .5, tone: [1, 1, 1] }, haze: { sun: .74, over: .16, haze: .6, dust: 4.2, cloud: .42, tone: [1.02, 1, .96] },
+  rain: { sun: .05, over: .93, haze: .36, dust: 2.4, cloud: .92, tone: [.93, 1, 1.08] }, storm: { sun: .01, over: 1, haze: .3, dust: 2.4, cloud: 1, tone: [.90, 1, 1.1] }, fog: { sun: .16, over: .86, haze: .085, dust: 5, cloud: .75, tone: [.98, 1, 1.03] },
+};
+const airs = new Map<number, Air>(), airFor = (dust: number): Air => { let a = airs.get(dust); if (!a) airs.set(dust, a = new Air({ dust })); return a; };
+/** Real sunsets are redder than anybody remembers them. */
+const calm = (c: RGB, k = .80): RGB => { const l = max(1e-6, lum(c)); return [l * (c[0] / l) ** k, l * (c[1] / l) ** k, l * (c[2] / l) ** k]; };
+
+/** One sky, worked out a few rows at a time: what it is being painted for, how far it has got, and the last whole one. */
+const N = SKY_W * SKY_H * 4, wip = new Float32Array(N), whole = new Float32Array(N), shown = new Float32Array(N);
+let row = SKY_H, job = { up: 9, sort: 'fair' as Weather }, done = { up: 9, sort: '' as Weather | '' }, ask = { up: 0, sort: 'fair' as Weather }, settled = true;
+
+function rows(from: number, to: number) {
+  const s = SORT[job.sort], air = airFor(s.dust), up = job.up, g = lift(up), sun = air.sun(up); air.sky(up, wip, from, to);
+  // Under cloud the brightness goes by how high you look and nothing else.
+  const flux = (lum(sun) * max(0, up) * .30 + .03 + .10 * smooth(-.14, .25, up)) * g, night = smooth(-.06, -.17, up);
+  for (let j = from; j < to; j++) { const v = (j + .5) / SKY_H * 2 - 1, y = sin(Math.sign(v) * v * v * PI / 2), over = flux * (y < 0 ? .30 : (1 + 2 * y) / 3 * .62 + .16) * (1 - .82 * night);
+    // The night has a color of its own: a little moon in it everywhere, and the glow of a county.
+    const moon = night * (y < 0 ? .2 : 1), n0 = moon * lerp(.0125, .0042, smooth(0, .8, y)), n1 = moon * lerp(.0185, .0078, smooth(0, .8, y)), n2 = moon * lerp(.0315, .0178, smooth(0, .8, y));
+    for (let i = 0; i < SKY_W; i++) { const q = (j * SKY_W + i) * 4, c = calm([wip[q] * g, wip[q + 1] * g, wip[q + 2] * g], .92); wip[q] = lerp(c[0], over * s.tone[0], s.over) + n0; wip[q + 1] = lerp(c[1], over * s.tone[1], s.over) + n1; wip[q + 2] = lerp(c[2], over * s.tone[2], s.over) + n2; wip[q + 3] = 1; } }
+}
+function send() { for (let i = 0; i < N; i++) halves[i] = DataUtils.toHalfFloat(min(60000, shown[i])); skyTexture.needsUpdate = true; tell(); }
+const at = (y: number, turn: number, out: Color) => { const [u, v] = skyAt(y, turn), i = min(SKY_W - 1, u * SKY_W | 0), j = min(SKY_H - 1, v * SKY_H | 0), q = (j * SKY_W + i) * 4; out.setRGB(shown[q], shown[q + 1], shown[q + 2]); };
+/** What one direction of the open sky sends down. Cloud counts as sky. */
+export function skyToward(x: number, y: number, z: number, out: Float32Array, o: number): void { const d = look.uDay.value, l = Math.hypot(x, z) * Math.hypot(d.x, d.z) || 1, turn = max(-1, min(1, (x * d.x + z * d.z) / l)); const [u, v] = skyAt(y, turn), i = min(SKY_W - 1, u * SKY_W | 0), j = min(SKY_H - 1, v * SKY_H | 0), q = (j * SKY_W + i) * 4; for (let k = 0; k < 3; k++) out[o + k] = shown[q + k]; }
+/** Everything that is read off the sky once it is painted. */
+function tell() {
+  const g = gather(shown), a = look.uAirAll.value, u = look.uAirUp.value, s = look.uAirSide.value; a.set(g.all[0], g.all[1], g.all[2]).multiplyScalar(1 / (4 * PI)); u.set(g.y[0], g.y[1], g.y[2]).multiplyScalar(1 / (2 * PI)); s.set(g.x[0], g.x[1], g.x[2]).multiplyScalar(1 / (2 * PI));
+  look.uShade.value.setRGB(a.x + u.x, a.y + u.y, a.z + u.z); look.uBounce.value.setRGB(max(0, a.x - u.x), max(0, a.y - u.y), max(0, a.z - u.z));
+  at(.95, 1, look.uZenith.value); at(.5, 0, look.uHigh.value); at(.03, .96, look.uSunside.value); at(.05, -.9, look.uFarside.value);
+  const sc = sunNow, sh = look.uShade.value; look.uCloudLit.value.setRGB(sc[0] * .62 + sh.r * .9, sc[1] * .62 + sh.g * .9, sc[2] * .62 + sh.b * .9); look.uCloudShade.value.copy(sh).multiplyScalar(.72);
+}
+let sunNow: RGB = [0, 0, 0];
+const near = (a: number, b: number) => abs(a - b) < .0011;
+/** A little more of the next sky. The stage calls this once for every picture. `ms` is how long since the last. */
+export function tendSky(ms = 16): void {
+  if (row >= SKY_H && (!near(ask.up, done.up) || ask.sort !== done.sort)) { job = { ...ask }; row = 0; }
+  if (row < SKY_H) { rows(row, min(SKY_H, row + 6)); row += 6; if (row >= SKY_H) { whole.set(wip); done = { ...job }; settled = false; } }
+  if (!settled) { const k = min(1, ms / 260); let far = 0; for (let i = 0; i < N; i++) { const d = whole[i] - shown[i]; shown[i] += d * k; if (abs(d) > far) far = abs(d); } if (far < 2e-4 || k >= 1) { shown.set(whole); settled = true; } send(); }
+}
+
+/** Set the whole sky for a clock time. */
 export function setLight(minute: number, dayOfYear = 286, weather: Weather = 'fair'): void {
-  const { rise, set } = sunTimes(dayOfYear);
-  // The palette is keyed to an October day. Stretch the clock so golden hour
-  // lands at golden hour in every season.
-  const m = ((minute % 1440) + 1440) % 1440;
-  const RISE = 386, SET = 1106;
+  const { rise, set } = sunTimes(dayOfYear), s = SORT[weather], m = ((minute % 1440) + 1440) % 1440, RISE = 386, SET = 1106;
   const t = m < rise ? m / rise * RISE : m < set ? RISE + (m - rise) / (set - rise) * (SET - RISE) : SET + (m - set) / (1440 - set) * (1440 - SET);
-  let i = 0;
-  while (i < KEYS.length - 2 && KEYS[i + 1].at <= t) i++;
-  const a = KEYS[i], b = KEYS[i + 1], k = smooth(Math.max(0, Math.min(1, (t - a.at) / (b.at - a.at))));
+  let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1].at <= t) i++; const a = KEYS[i], b = KEYS[i + 1], k = smooth(0, 1, (t - a.at) / (b.at - a.at));
+  hour.minute = m; hour.day = dayOfYear; hour.weather = weather;
+  look.uLamps.value = lerp(a.lamps, b.lamps, k); look.uExposure.value = lerp(a.exposure, b.exposure, k); look.uHaze.value = 1 / (lerp(a.haze, b.haze, k) * s.haze); look.uCloud.value = s.cloud;
 
-  mixTo(look.uZenith.value, a.zenith, b.zenith, k); mixTo(look.uHigh.value, a.high, b.high, k);
-  mixTo(look.uSunside.value, a.sunside, b.sunside, k); mixTo(look.uFarside.value, a.farside, b.farside, k);
-  mixTo(look.uSunColor.value, a.sun, b.sun, k).multiplyScalar(lerp(a.sunPower, b.sunPower, k));
-  mixTo(look.uShade.value, a.shade, b.shade, k).multiplyScalar(lerp(a.shadePower, b.shadePower, k));
-  mixTo(look.uBounce.value, a.bounce, b.bounce, k);
-  mixTo(look.uCloudLit.value, a.cloudLit, b.cloudLit, k); mixTo(look.uCloudShade.value, a.cloudShade, b.cloudShade, k);
-  mixTo(look.uSea.value, a.sea, b.sea, k);
-  look.uLamps.value = lerp(a.lamps, b.lamps, k);
-  look.uExposure.value = lerp(a.exposure, b.exposure, k);
-  let haze = lerp(a.haze, b.haze, k), cloud = 0.5;
+  const day = sunAt(m, dayOfYear, look.uDay.value), up = day.y, air = airFor(s.dust), sun = calm(air.sun(up)), g = lift(up) * s.sun, moon = smooth(-.07, -.15, up) * (weather === 'fair' ? 1 : s.sun * .6 + .06);
+  sunNow = [sun[0] * g, sun[1] * g, sun[2] * g]; const lit = lum(sunNow) > 1e-4;
+  if (lit) { look.uSun.value.copy(day); if (look.uSun.value.y < .012) { look.uSun.value.y = .012; look.uSun.value.normalize(); } look.uSunColor.value.setRGB(sunNow[0], sunNow[1], sunNow[2]); }
+  else { look.uSun.value.copy(MOON); look.uSunColor.value.setRGB(.068 * moon, .088 * moon, .135 * moon); }
+  // Up there the sun is still shining when it has gone from the street, and it is whiter.
+  const high = (km: number, out: Color, night: number) => { const c = seen(air.through(6360 + km, up, [0, 0, 0]), .6), q = calm([c[0] * SUN, c[1] * SUN, c[2] * SUN], .9), w = lift(up) * lerp(1, .42, s.over); out.setRGB(q[0] * w + .068 * moon * night, q[1] * w + .088 * moon * night, q[2] * w + .135 * moon * night); }; high(1.9, look.uCloudSun.value, 1); high(8.4, look.uCloudTop.value, 1);
+  look.uDisc.value = lit ? 1 : 0; look.uNight.value = smooth(-.08, -.2, up) * (weather === 'fair' ? 1 : weather === 'haze' ? .5 : weather === 'storm' ? 0 : .06);
+  look.uRain.value = weather === 'rain' ? .6 : weather === 'storm' ? 1 : 0; if (weather !== 'fair' && weather !== 'haze') look.uLamps.value = max(look.uLamps.value, weather === 'storm' ? .75 : .5);
+  const sea = look.uSea.value, sh = look.uShade.value; sea.setRGB(.030, .052, .036).multiplyScalar(1); void sh;
 
-  // Sun by day. By night the same vector carries a high, soft moon.
-  const day = (t - RISE) / (SET - RISE), up = Math.sin(Math.max(0, Math.min(1, day)) * Math.PI);
-  const daylit = day > -0.012 && day < 1.016;
-  if (daylit) {
-    const az = Math.PI * (-0.02 + day * 1.06);                     // east, through south, to west
-    const el = Math.max(0.028, up * 0.98 + 0.005) * 0.94;
-    look.uSun.value.set(Math.cos(az) * Math.cos(el), Math.sin(el), Math.sin(az) * Math.cos(el) * 0.82 + 0.16 * (1 - up)).normalize();
-  } else look.uSun.value.set(0.35, 0.72, -0.52).normalize();
-  look.uDisc.value = daylit ? 1 : 0;
-  // Stars wait until the light is properly gone.
-  look.uNight.value = daylit ? 0 : t > SET ? Math.min(1, Math.max(0, (t - SET - 14) / 46)) : Math.min(1, Math.max(0, (RISE - t - 14) / 46));
-
-  const wash = (tone: number, amount: number, sunCut: number) => {
-    const grey = tmpA.setHex(tone).multiplyScalar(0.25 + 0.75 * up);
-    for (const u of [look.uZenith, look.uHigh, look.uSunside, look.uFarside]) u.value.lerp(grey, amount);
-    look.uCloudLit.value.lerp(grey, amount * .9); look.uCloudShade.value.lerp(tmpB.copy(grey).multiplyScalar(.62), amount);
-    look.uSunColor.value.multiplyScalar(sunCut); look.uShade.value.lerp(tmpB.copy(grey).multiplyScalar(1.35), amount * .7);
-  };
-  look.uRain.value = 0;
-  if (weather === 'haze') { haze *= .62; cloud = .42; wash(0xcfc4b4, .22, .82); }
-  else if (weather === 'rain') { haze *= .42; cloud = .92; wash(0x8b98a3, .72, .16); look.uRain.value = .6; look.uNight.value *= .06; look.uLamps.value = Math.max(look.uLamps.value, .5); }
-  else if (weather === 'storm') { haze *= .34; cloud = 1; wash(0x5c6672, .86, .06); look.uRain.value = 1; look.uNight.value = 0; look.uLamps.value = Math.max(look.uLamps.value, .75); look.uExposure.value *= 1.06; }
-  else if (weather === 'fog') { haze *= .16; cloud = .75; wash(0xc3c9cb, .74, .26); look.uNight.value *= .1; look.uLamps.value = Math.max(look.uLamps.value, .45); }
-  look.uHaze.value = 1 / haze;
-  look.uCloud.value = cloud;
+  ask = { up, sort: weather };
+  // A cut is a different time of day at once. Otherwise the sky catches up by itself.
+  if (done.sort === '' || abs(up - done.up) > .012 || weather !== done.sort) { job = { ...ask }; rows(0, SKY_H); row = SKY_H; whole.set(wip); shown.set(wip); done = { ...job }; settled = true; send(); }
 }

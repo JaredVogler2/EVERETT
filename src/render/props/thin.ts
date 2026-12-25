@@ -43,7 +43,7 @@ export function thin(m: Mesh, most: number, opt: Thin = {}): Mesh {
   // Shade may not creep across a face in small steps either, so each point remembers how far it has already been asked to stretch.
   const crept = new Float32Array(V); let step = 0;
   // Ink lies a tenth of a millimetre off the page, so a page may hardly move at all.
-  const sheet = new Uint8Array(V); for (let i = 0; i < n; i++) if (m.aux[i * 4] === M.paper) sheet[pid[i]] = 1;
+  const sheet = new Uint8Array(V); for (let i = 0; i < n; i++) if ((m.aux[i * 4] & 15) === M.paper) sheet[pid[i]] = 1;
   let near = opt.within === undefined ? 0 : (opt.within / 1000 / size) ** 2, price = (u: number, v: number) => { let paint = 0; step = 0; for (const t of of[u]) { const o = t * 3; if (tri[o] === v || tri[o + 1] === v || tri[o + 2] === v) continue; const c = corner[o + (tri[o] === u ? 0 : tri[o + 1] === u ? 1 : 2)]; let least = 1e9; for (const s of of[v]) for (let j = 0; j < 3; j++) if (tri[s * 3 + j] === v) least = Math.min(least, hue(c, corner[s * 3 + j])); if (near) { step = Math.max(step, crept[u] + Math.sqrt(least)); if (step > 0.055) return -1; } paint += normal(tri[o], tri[o + 1], tri[o + 2]) * least; } const e = Math.max(0, off(u, v) + off(v, v)); if (near && e > near * (sheet[u] ? 0.006 : 1) * (Q[u * 11 + 10] + Q[v * 11 + 10])) return -1; return e + paint * 0.0012; };
   const ask = (u: number, v: number) => { const c = price(u, v); if (c >= 0) push([c, u, v, stamp[u], stamp[v], step]); }, offer = (u: number) => { for (const v of around(u)) ask(u, v); };
   for (let p = 0; p < V; p++) if (of[p].length) offer(p);

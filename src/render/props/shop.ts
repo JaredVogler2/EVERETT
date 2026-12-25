@@ -4,6 +4,7 @@
 //
 // A Shop is a Kit that works in MILLIMETRES. finish() hands back an ordinary
 // Mesh in metres. +X long axis, +Y up, grip at the origin.
+import { kindOf } from '../surfaces.ts';
 import { Kit, M, add, cross, dot, len, scale, sub, unit, weld, type Mesh, type Paint, type V2, type V3 } from '../kit.ts';
 
 export const TAU = Math.PI * 2;
@@ -157,7 +158,7 @@ export class Shop extends Kit {
   /** Raw surface: triples of point numbers, counter-clockwise from outside. */
   patch(pts: V3[], uv: V2[], faces: number[], opt: Skin = {}): this {
     if (this.most) { const r = refine(pts, uv, faces, this.most); pts = r.p; uv = r.u; faces = r.f; }
-    const { c, m = 0, glow = 0, wind = 0, vary = 0.06 } = this.now, k = 1 + (this.rand() - 0.5) * 2 * vary, sides = opt.both ? 2 : 1;
+    const { c, m = 0, glow = 0, wind = 0, vary = 0.06, v: kind = kindOf(m, c) } = this.now, k = 1 + (this.rand() - 0.5) * 2 * vary, sides = opt.both ? 2 : 1;
     const o = this.apply([0, 0, 0]), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1]].map(e => sub(this.apply(e as V3), o)), flip = (dot(cross(ax[0], ax[1]), ax[2]) < 0) !== !!opt.inside;
     const W = pts.map(p => this.apply(opt.lift ? opt.lift(p) : p)), keep: number[] = [];
     for (let i = 0; i < faces.length; i += 3) { const [a, b, d] = [W[faces[i]], W[faces[i + 1]], W[faces[i + 2]]]; if (len(cross(sub(b, a), sub(d, a))) > 1e-13) keep.push(faces[i], faces[flip ? i + 2 : i + 1], faces[flip ? i + 1 : i + 2]); }
@@ -165,7 +166,7 @@ export class Shop extends Kit {
     const hue = pts.map((p, i) => { const h = opt.tint?.(p, uv[i][0], uv[i][1], i) ?? c; return [Math.min(255, ((h >> 16) & 255) * k), Math.min(255, ((h >> 8) & 255) * k), Math.min(255, (h & 255) * k)]; }), warm = pts.map(p => Math.round(clamp(opt.glow?.(p) ?? glow) * 255));
     for (let s = 0; s < sides; s++) for (let i = 0; i < n; i += 3) {
       const t = s ? [keep[i], keep[i + 2], keep[i + 1]] : [keep[i], keep[i + 1], keep[i + 2]], N = unit(cross(sub(W[t[1]], W[t[0]]), sub(W[t[2]], W[t[0]])));
-      for (let j = 0; j < 3; j++) { const q = s * n + i + j, v = t[j]; out.position.set(W[v], q * 3); for (let e = 0; e < 3; e++) { out.normal[q * 4 + e] = Math.round(N[e] * 127); out.color[q * 4 + e] = hue[v][e]; } out.color[q * 4 + 3] = 255; out.aux[q * 4] = m; out.aux[q * 4 + 1] = warm[v]; out.aux[q * 4 + 2] = Math.round(wind * 255); out.aux[q * 4 + 3] = Math.round(this.open * 255); out.uv[q * 2] = uv[v][0]; out.uv[q * 2 + 1] = uv[v][1]; out.index[q] = q; }
+      for (let j = 0; j < 3; j++) { const q = s * n + i + j, v = t[j]; out.position.set(W[v], q * 3); for (let e = 0; e < 3; e++) { out.normal[q * 4 + e] = Math.round(N[e] * 127); out.color[q * 4 + e] = hue[v][e]; } out.color[q * 4 + 3] = 255; out.aux[q * 4] = m + 16 * kind; out.aux[q * 4 + 1] = warm[v]; out.aux[q * 4 + 2] = Math.round(wind * 255); out.aux[q * 4 + 3] = Math.round(this.open * 255); out.uv[q * 2] = uv[v][0]; out.uv[q * 2 + 1] = uv[v][1]; out.index[q] = q; }
     }
     this.patches.push(out); return this;
   }
@@ -310,8 +311,8 @@ export class Shop extends Kit {
   // ---- done
 
   finish(opt: Finish = {}): Mesh {
-    let m = weld([this.build(), ...this.patches]); const g = opt.grain ?? 1, [xs, ys] = this.lines.map(l => l.sort((a, b) => a - b).filter((v, i) => !i || v - l[i - 1] > 0.02));
-    for (let i = 0; i < m.uv.length / 2; i++) { const s = 0.001 * (GRAIN[m.aux[i * 4]] ?? 3) * g; m.uv[i * 2] *= s; m.uv[i * 2 + 1] *= s; }
+    let m = weld([this.build(), ...this.patches]); m.edge = m.more = undefined; const g = opt.grain ?? 1, [xs, ys] = this.lines.map(l => l.sort((a, b) => a - b).filter((v, i) => !i || v - l[i - 1] > 0.02));
+    for (let i = 0; i < m.uv.length / 2; i++) { const s = 0.001 * (GRAIN[m.aux[i * 4] & 15] ?? 3) * g; m.uv[i * 2] *= s; m.uv[i * 2 + 1] *= s; }
     if (xs.length > 1 && ys.length > 1 && opt.bend) m = split(m, xs, ys, opt.bend);
     soften(m, opt.crease ?? 50);
     if (opt.bend) bend(m, opt.bend, xs, ys);
@@ -393,7 +394,7 @@ export function soften(m: Mesh, crease = 50): Mesh {
   return m;
 }
 /** What the nozzle left. Plastic borrows the twist of a rope, laid level and pulled very fine. */
-function layers(m: Mesh, pitch: number) { for (let i = 0; i < m.position.length / 3; i++) if (m.aux[i * 4] === M.paint) { m.aux[i * 4] = M.rope; m.uv[i * 2] = 0; m.uv[i * 2 + 1] = m.position[i * 3 + 1] * 1000 / pitch * Math.PI / 30; } }
+function layers(m: Mesh, pitch: number) { for (let i = 0; i < m.position.length / 3; i++) if ((m.aux[i * 4] & 15) === M.paint) { m.aux[i * 4] = M.rope; m.uv[i * 2] = 0; m.uv[i * 2 + 1] = m.position[i * 3 + 1] * 1000 / pitch * Math.PI / 30; } }
 
 const DIRS: V3[] = Array.from({ length: 18 }, (_, i) => { const y = Math.sqrt(1 - (i + 0.5) / 18), r = Math.sqrt(1 - y * y), a = i * 2.399963; return [r * Math.cos(a), y, r * Math.sin(a)]; });
 /** Work shade into the corners by walking a few short rays through a coarse model of the thing. */
@@ -424,7 +425,7 @@ export function corners(m: Mesh, depth = 0.85, opt: { cell?: number; stand?: boo
 }
 /** Thumbs, sunlight, spilled tea. */
 export function wear(m: Mesh, spots: Wear[]): Mesh {
-  for (const s of spots) { const r = typeof s.r === 'number' ? [s.r, s.r, s.r] : s.r, k = s.k ?? 1; for (let i = 0; i < m.position.length / 3; i++) { if (s.only !== undefined && m.aux[i * 4] !== s.only) continue; if (s.n && (m.normal[i * 4] * s.n[0] + m.normal[i * 4 + 1] * s.n[1] + m.normal[i * 4 + 2] * s.n[2]) / 127 < 0.2) continue; const d = Math.hypot(...[0, 1, 2].map(a => (m.position[i * 3 + a] * 1000 - s.at[a]) / r[a])); if (d >= 1) continue; const t = k * (1 - d * d) ** 1.5; for (let a = 0; a < 3; a++) m.color[i * 4 + a] = Math.round(mix(m.color[i * 4 + a], (s.c >> (16 - a * 8)) & 255, t)); } }
+  for (const s of spots) { const r = typeof s.r === 'number' ? [s.r, s.r, s.r] : s.r, k = s.k ?? 1; for (let i = 0; i < m.position.length / 3; i++) { if (s.only !== undefined && (m.aux[i * 4] & 15) !== s.only) continue; if (s.n && (m.normal[i * 4] * s.n[0] + m.normal[i * 4 + 1] * s.n[1] + m.normal[i * 4 + 2] * s.n[2]) / 127 < 0.2) continue; const d = Math.hypot(...[0, 1, 2].map(a => (m.position[i * 3 + a] * 1000 - s.at[a]) / r[a])); if (d >= 1) continue; const t = k * (1 - d * d) ** 1.5; for (let a = 0; a < 3; a++) m.color[i * 4 + a] = Math.round(mix(m.color[i * 4 + a], (s.c >> (16 - a * 8)) & 255, t)); } }
   return m;
 }
 /** Curl along X (or Y). `slope` is how far the sheet has turned towards you, in radians, at a distance along it. Zero stays put. */

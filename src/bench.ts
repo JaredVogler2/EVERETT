@@ -3,7 +3,11 @@
 import { AxesHelper, BoxGeometry, ConeGeometry, Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3 } from 'three';
 import { Stage, type Tier } from './render/stage.ts';
 import { look, setLight, type Weather } from './render/look.ts';
+import { patchesOf } from './render/bounce/patches.ts';
+import { careOf } from './render/care.ts';
+import { usually } from './render/kit.ts';
 import { paintMaterial, toGeometry } from './render/paint.ts';
+import MillWorker from './worker/bounce.ts?worker';
 import { chooseLamps, placeLight, type PlacedLight } from './render/lamps.ts';
 import { PIECES, type Options } from './render/pieces/index.ts';
 import { Undertow } from './render/under.ts';
@@ -11,7 +15,7 @@ import { Undertow } from './render/under.ts';
 const q = new URLSearchParams(location.search);
 const num = (k: string, d: number) => q.has(k) ? Number(q.get(k)) : d;
 const vec = (k: string, d: number[]) => new Vector3(...(q.get(k)?.split(',').map(Number) ?? d) as [number, number, number]);
-const stage = new Stage(document.querySelector('canvas')!, { preserve: true });
+const stage = new Stage(document.querySelector('canvas')!, { preserve: true, mill: q.has('nobounce') ? null : () => new MillWorker() });
 stage.setTier((q.get('tier') ?? 'high') as Tier);
 setLight(num('t', 1088), num('day', 286), (q.get('weather') ?? 'fair') as Weather);
 const mat = paintMaterial({ double: q.has('double') });
@@ -23,11 +27,11 @@ for (const part of (q.get('piece') ?? 'yardPier').split('~')) {
   const hit = /^([\w.]+)(?:\(([^)]*)\))?(?:@(.*))?$/.exec(part);
   const make = hit && PIECES[hit[1]]; if (!make) { document.querySelector('#log')!.textContent = 'no piece ' + part + '\n' + Object.keys(PIECES).join(' '); continue; }
   const opt: Options = Object.fromEntries((hit[2] ?? '').split(';').filter(Boolean).map(s => { const [k, v] = s.split('='); return [k, v === undefined ? true : v === 'true' ? true : v === 'false' ? false : isNaN(Number(v)) ? v : Number(v)]; }));
-  const m = make(opt); tris += m.index.length / 3;
+  usually(...careOf(hit[1], opt)); const m = make(opt); tris += m.index.length / 3;
   const g = new Group(), mesh = new Mesh(toGeometry(m), mat); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
   const [x, y, z, r] = hit[3] ? hit[3].split(',').map(Number) : [0, 0, 0, 0], ry = (r || 0) * Math.PI / 180;
   g.position.set(x, y, z); g.rotation.y = ry; stage.scene.add(g);
-  for (const l of m.lights) lamps.push(placeLight(l, x, y, z, ry));
+  for (const l of m.lights) lamps.push(placeLight(l, x, y, z, ry)); mesh.updateMatrix(); g.updateMatrix(); if (stage.bounce.on) stage.bounce.part(part, 'land', null, patchesOf(m), m.zones, mesh.geometry.boundingBox!.clone().applyMatrix4(g.matrix), x, y, z, ry);
   const flat = (c: number, o = .35) => new MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: false });
   if (show.has('floors')) for (const f of m.floors) { const p = new Mesh(new PlaneGeometry(f.w, f.d).rotateX(-Math.PI / 2), flat(0x33ff88, .3)); const rise = (f.y1 ?? f.y) - f.y; p.geometry.rotateZ(Math.atan2(rise, f.w)); p.position.set(f.x, (f.y + (f.y1 ?? f.y)) / 2 + .03, f.z); p.rotation.y = f.ry; g.add(p); }
   if (show.has('solids')) for (const f of m.solids) { const p = new Mesh(new BoxGeometry(f.w, f.y1 - f.y0, f.d), flat(0xff3355, .28)); p.position.set(f.x, (f.y0 + f.y1) / 2, f.z); p.rotation.y = f.ry; g.add(p); }
@@ -48,6 +52,8 @@ const ahead = stage.camera.getWorldDirection(new Vector3());
 chooseLamps(lamps, stage.camera.position, ahead);
 stage.reach = num('reach', 0);
 stage.resize();
-stage.render(); stage.render();
+await stage.dress(); while (stage.matter.waiting) stage.matter.tend(8);
+if (stage.bounce.on) { if (q.has('open')) { const [x, z, w, d, h] = q.get('open')!.split(',').map(Number); stage.bounce.open({ id: 'out', body: 'land', x, y: 0, z, w, d, h: h || 24, ry: 0, cells: 1, closed: false, open: true }); } const t = performance.now(); do { stage.bounce.update(stage.camera.position, lamps, .3); await new Promise(r => setTimeout(r, 40)); } while (stage.bounce.waiting && performance.now() - t < 60000); stage.bounce.update(stage.camera.position, lamps, 0); stage.bounce.tag(); console.log('light', (performance.now() - t).toFixed(0), 'ms', stage.bounce.stats.join(' ')); }
+for (let i = 0; i < 4; i++) { look.uFade.value = i < 2 ? 1 : 0; look.uTime.value += 1 / 60; stage.post.cut(); stage.render(); }
 (window as unknown as { ready: boolean }).ready = true;
 if (!q.has('quiet')) document.querySelector('#log')!.textContent = `${q.get('piece')}  ${tris} tris  ${built.toFixed(0)}ms`;

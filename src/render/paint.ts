@@ -1,23 +1,27 @@
-// One material for the whole town. Surfaces declare a family (wood, brick,
-// cloth ...) per vertex and the grain is worked out here, so a street of
-// houses is a single draw call and nothing needs a texture.
+// One material for the whole town. Every corner of every shape says what it is
+// made of; what that looks like comes from the scans (surfaces.ts, matter.ts)
+// and from how old, how worn and how damp it is. A street of houses is a
+// single draw call.
 import { BufferAttribute, BufferGeometry, DoubleSide, FrontSide, ShaderMaterial, UniformsLib, UniformsUtils, Vector3, Vector4 } from 'three';
-import { COMMON, CLOUDS } from './glsl.ts';
-import { look, LAMP_COUNT, OUT_COUNT } from './look.ts';
+import { around } from './around.ts';
+import { bounced } from './bounce/bounce.ts';
+import { CLOUDS, COMMON, LIGHT, MATTER } from './glsl.ts';
+import { look, OUT_COUNT } from './look.ts';
+import { matter } from './matter.ts';
 import type { Mesh } from './kit.ts';
 
 const VERT = /* glsl */`
 #include <common>
-#include <shadowmap_pars_vertex>
 #include <skinning_pars_vertex>
-attribute vec4 aColor, aAux;
+attribute vec4 aColor, aAux, aEdge, aMore;
 attribute vec2 aUv;
 #ifdef USE_INSTANCING
 attribute vec4 aTint;
 #endif
 uniform float uTime, uStill;
 uniform vec3 uWind;
-varying vec4 vPaint; varying vec3 vAt; varying vec3 vN; varying vec4 vSurf; varying vec2 vGrain;
+uniform highp sampler2D uKinds;
+varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
 void main(){
   vec3 objectNormal=normal;
   vec3 transformed=position;
@@ -38,21 +42,18 @@ void main(){
     worldPosition.xyz+=uWind*(a*.055+.05)*loose*loose*gust*3.2;
     worldPosition.y-=abs(a)*.02*loose;
   }
-  vec4 mvPosition=viewMatrix*worldPosition;
-  gl_Position=projectionMatrix*mvPosition;
-  vec3 worldN=normalize(mat3(modelMatrix)*objectNormal);
-  vec3 transformedNormal=mat3(viewMatrix)*worldN;
-  #ifdef FLIP_SIDED
-    transformedNormal=-transformedNormal;
-  #endif
+  gl_Position=projectionMatrix*(viewMatrix*worldPosition);
   vPaint=aColor;
   #ifdef USE_INSTANCING
     vPaint.rgb*=aTint.rgb;
   #endif
-  vAt=worldPosition.xyz; vN=worldN; vSurf=aAux; vSurf.x=floor(aAux.x*255.+.5); vGrain=aUv;
-  #if NUM_DIR_LIGHT_SHADOWS > 0
-  #include <shadowmap_vertex>
-  #endif
+  vAt=worldPosition.xyz; vOwn=position; vN=normalize(mat3(modelMatrix)*objectNormal); vSurf=aAux; vEdge=aEdge*32.767; vMore=aMore;
+  int id=int(aAux.x*255.+.5); vSurf.x=float(id);
+  // Some patterns run down each part. Bricks and shingles run level round the house, and the ground lies where it lies.
+  float how=texelFetch(uKinds,ivec2(id*6,0),0).w; vec3 on=normalize(objectNormal);
+  if(how<.5){ int m=id&15; vGrain=aUv; if(m<3||m==5||m==14) vGrain.y+=aMore.y*7.31; }
+  else if(how<1.5&&abs(on.y)<.985){ vec3 t=normalize(cross(vec3(0.,1.,0.),on)); vGrain=vec2(dot(t,transformed),dot(cross(on,t),transformed)); }
+  else vGrain=transformed.xz*vec2(1.,-1.);
 }`;
 
 const FRAG = /* glsl */`
@@ -62,129 +63,141 @@ const FRAG = /* glsl */`
 #include <shadowmap_pars_fragment>
 ${COMMON}
 ${CLOUDS}
-uniform vec4 uLampAt[${LAMP_COUNT}]; uniform vec3 uLampTint[${LAMP_COUNT}];
-uniform float uIndoor, uGlow, uWet, uClipY, uLift; uniform vec4 uAccent, uOutAt[${OUT_COUNT}]; uniform vec3 uOutBy[${OUT_COUNT}];
-varying vec4 vPaint; varying vec3 vAt; varying vec3 vN; varying vec4 vSurf; varying vec2 vGrain;
-// An even nine-tap tent. No noise in the penumbra, and it lets go softly at the edge of the box.
-float castShade(){
-  #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
-    if(!receiveShadow) return 1.;
-    vec3 q=vDirectionalShadowCoord[0].xyz/vDirectionalShadowCoord[0].w; q.z+=directionalLightShadows[0].shadowBias;
-    vec2 e=abs(q.xy-.5)*2.; float gone=smoothstep(.86,.99,max(e.x,e.y)); if(gone>=1.||q.z>1.) return 1.;
-    vec2 t=1./directionalLightShadows[0].shadowMapSize; float r=directionalLightShadows[0].shadowRadius*.62; float s=0.;
-    s+=texture(directionalShadowMap[0],q)*4.;
-    s+=(texture(directionalShadowMap[0],q+vec3(t.x*r,0.,0.))+texture(directionalShadowMap[0],q-vec3(t.x*r,0.,0.))+texture(directionalShadowMap[0],q+vec3(0.,t.y*r,0.))+texture(directionalShadowMap[0],q-vec3(0.,t.y*r,0.)))*2.;
-    s+=texture(directionalShadowMap[0],q+vec3(t*r,0.))+texture(directionalShadowMap[0],q-vec3(t*r,0.))+texture(directionalShadowMap[0],q+vec3(t.x*r,-t.y*r,0.))+texture(directionalShadowMap[0],q+vec3(-t.x*r,t.y*r,0.));
-    return mix(s/16.,1.,gone);
-  #else
-    return 1.;
-  #endif
+${MATTER}
+${LIGHT}
+uniform float uCave;
+uniform float uIndoor, uGlow, uWet, uLift; uniform vec4 uAccent, uOutAt[${OUT_COUNT}]; uniform vec3 uOutBy[${OUT_COUNT}];
+varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
+/** A room nobody will ever stand in, seen through its window. e is where on the window, h half its size, d the way in: across, up and away from the street. Its walls, its lamp and whatever stands about in it go by the dice. */
+vec3 parlor(vec2 e,vec2 h,vec3 d,vec3 s,float dice,float on,vec3 lampC,vec3 day,vec3 sun){
+  vec4 z=fract(dice*vec4(7.13,13.71,29.37,53.91)+vec4(.11,.37,.71,.93)); float left=-h.x-.45-1.7*z.x, right=h.x+.45+1.7*z.y, low=-max(h.y+.55,1.42), top=max(h.y+.30,.92), deep=2.7+1.5*z.z;
+  d.z=max(d.z,.02); float tx=((d.x>0.?right:left)-e.x)/(abs(d.x)<1e-4?1e-4:d.x), ty=((d.y>0.?top:low)-e.y)/(abs(d.y)<1e-4?1e-4:d.y), tz=deep/d.z, t=min(tx,min(ty,tz)); vec3 p=vec3(e,0.)+d*t, n, c;
+  float k=z.w*5.; vec3 wall=k<1.?vec3(.60,.52,.38):k<2.?vec3(.36,.43,.38):k<3.?vec3(.55,.38,.30):k<4.?vec3(.34,.42,.48):vec3(.64,.60,.51);
+  if(t==tz){ n=vec3(0.,0.,-1.); c=wall; float q=mix(left,right,.24+.2*z.x); vec2 f=abs(p.xy-vec2(q,.22+.12*z.y))-vec2(.24+.1*z.z,.17+.1*z.x); float m=max(f.x,f.y); c=mix(c,m<-.035?mix(vec3(.62,.58,.48),wall.brg*.5,step(.5,fract(p.x*3.7+p.y*2.9+z.w))):vec3(.10,.06,.035),step(m,0.)); float w=right-.28-p.x; if(w>0.&&w<.86&&p.y<low+2.04) c=w<.07||w>.79||p.y>low+1.97?vec3(.52,.48,.40):vec3(.30,.20,.12)*(.8+.4*step(.3,abs(fract((p.y-low)*1.05)-.5)*2.)); }
+  else if(t==tx){ n=vec3(d.x>0.?-1.:1.,0.,0.); c=wall*.94; float u=p.z-deep*.55; if(z.y>.4&&abs(u)<.55&&p.y<low+1.75){ float v=fract((p.y-low)*2.9), b=hash12(floor(vec2(u*21.,(p.y-low)*2.9))+dice*17.); c=v<.12||abs(u)>.51?vec3(.20,.12,.07):v<.55+.4*b?mix(vec3(.30,.13,.09),vec3(.16,.24,.27),step(.45,b))*(.6+.8*fract(b*7.)):vec3(.045,.032,.022); } }
+  else { n=vec3(0.,d.y>0.?-1.:1.,0.); c=d.y>0.?vec3(.66,.63,.55):vec3(.27,.165,.09)*(.86+.28*hash12(vec2(floor(p.x*7.),dice))); if(d.y<0.){ vec2 r=(p.xz-vec2((left+right)*.5,deep*.52))/vec2(1.15,.85); float m=dot(r,r); c=mix(c,mix(vec3(.38,.13,.09),vec3(.42,.34,.20),step(.66,m)*step(m,.84)),step(m,1.)); } }
+  if(p.y<low+.13&&n.y==0.) c=vec3(.50,.46,.38);
+  // Something to sit at, and the lamp on it.
+  vec3 at=vec3(mix(left+.75,right-.75,.25+.5*z.x),low+.74,1.15+.7*z.y), half_=vec3(.62,.03,.42), a=(at-half_-vec3(e,0.))/d, b=(at+half_-vec3(e,0.))/d, u0=min(a,b), u1=max(a,b); float near=max(u0.x,max(u0.y,u0.z)), far=min(u1.x,min(u1.y,u1.z)); if(near<far&&near>0.&&near<t){ t=near; p=vec3(e,0.)+d*t; n=u0.y>=max(u0.x,u0.z)?vec3(0.,-sign(d.y),0.):vec3(0.,0.,-1.); c=vec3(.30,.18,.095); }
+  for(int i=0;i<2;i++){ vec3 g=vec3(at.x+(i==0?-.46:.46),0.,at.z-.2); float v=g.z/d.z; vec2 q=e+d.xy*v; if(v<t&&abs(q.x-g.x)<.028&&q.y<at.y&&q.y>low){ t=v; p=vec3(q,g.z); n=vec3(0.,0.,-1.); c=vec3(.22,.13,.07); } }
+  vec3 L=vec3(at.x-.3+.6*z.w,at.y+.44,at.z); float v=L.z/d.z; vec2 q=e+d.xy*v-L.xy; float shade=0.; if(v<t){ if(abs(q.y)<.12&&abs(q.x)<.155-.42*(q.y+.12)*.5) shade=1.; else if(q.y<0.&&q.y>-.42&&abs(q.x)<.02+.05*smoothstep(-.34,-.42,q.y)){ p=vec3(e,0.)+d*v; n=vec3(0.,0.,-1.); c=vec3(.42,.29,.12); } }
+  // The day comes in by the window and goes no further than it has to. So does the sun.
+  float size=h.x*h.y*4.; vec3 light=day*size/(size+3.6*(p.z*p.z*.55+dot(p.xy,p.xy)*.25+.35))*(.62+.38*max(-n.z,0.)+.25*max(n.y,0.));
+  if(s.z<-.02){ vec2 w=p.xy+s.xy*(p.z/-s.z); vec2 i=smoothstep(h,h-.05,abs(w)); light+=sun*i.x*i.y*max(dot(n,vec3(s.xy,s.z)),0.); }
+  vec3 l=L-p; float d2=dot(l,l); light+=lampC*on*(1.25*(max(dot(n,l/sqrt(d2+1e-4)),0.)*.8+.2)/(d2+.35)+.10);
+  return mix(c*light,mix(vec3(.62,.55,.42)*light+lampC*on*1.9,vec3(1.,.93,.80)*lampC*on*3.1,smoothstep(.13,.0,abs(q.x))*smoothstep(.14,-.06,q.y)),shade);
 }
-float line(float x,float w){ float f=abs(fract(x)-.5); float a=fwidth(x)*.75; return 1.-smoothstep(w-a,w+a,f); }
 void main(){
-  if(vAt.y<uClipY) discard;
-  int m=int(vSurf.x+.5);
-  vec3 albedo=pow(vPaint.rgb,vec3(2.2));
-  vec3 n=normalize(vN);
+  /*first*/
+  int id=int(vSurf.x+.5), m=id&15;
+  vec3 eye=cameraPosition, V=normalize(eye-vAt); float dist=length(eye-vAt);
+  Surf s; s.ng=normalize(vN);
   #ifdef DOUBLE_SIDED
-    if(!gl_FrontFacing) n=-n;
+    if(!gl_FrontFacing) s.ng=-s.ng;
   #endif
-  vec3 eye=cameraPosition, V=normalize(eye-vAt);
-  float dist=length(eye-vAt);
-  float near=1.-smoothstep(9.,52.,dist);        // fine grain fades before it can shimmer
-  float mid=1.-smoothstep(40.,190.,dist);
-  vec2 g=vGrain;
-  float rough=.9, shine=0., soft=0., thin=0., metal=0.;
-  float broad=vnoise3(vAt*.62)*.6+vnoise3(vAt*2.3)*.4;
-  float tone=mix(1.,.86+.28*broad,mid);
-  if(m==1){ // sawn and painted timber
-    float gr=vnoise(vec2(g.x*2.1,g.y*46.))*.6+vnoise(vec2(g.x*7.,g.y*120.))*.4;
-    tone*=mix(1.,.80+.40*gr,near); tone*=mix(1.,.90+.2*vnoise(vec2(g.x*.7,g.y*9.)),mid);
-    float wear=smoothstep(.70,.93,vnoise3(vAt*vec3(3.1,1.7,3.1)+7.)*.7+gr*.4)*near; albedo=mix(albedo,vec3(.23,.19,.155),wear*.22);
-    shine=.05;
-  } else if(m==2){ shine=.55; rough=.42; metal=.6; tone*=mix(1.,.90+.2*vnoise(vec2(g.x*3.,g.y*70.)),near);
-  } else if(m==3){ shine=1.; rough=.06;
-  } else if(m==5){ soft=.35; tone*=mix(1.,.93+.07*sin(g.x*640.)*sin(g.y*640.)+.08*vnoise(g*60.),near*near);
-  } else if(m==6){ soft=.55; thin=.18; tone=mix(1.,.965+.07*broad,mid); shine=.10; rough=.5;
-  } else if(m==7){ soft=.45; thin=.6; tone*=.78+.44*vnoise3(vAt*1.9);
-  } else if(m==8){ // brick
-    vec2 b=vec2(g.x/.225,g.y/.078); float row=floor(b.y); b.x+=.5*mod(row,2.);
-    float cell=hash12(floor(vec2(b.x,row))+3.); float mortar=max(line(b.x+.5,.032),line(b.y+.5,.075));
-    albedo*=mix(1.,.76+.46*cell,mid); albedo=mix(albedo,vec3(.36,.33,.30),mortar*.62*near); tone*=mix(1.,.92+.16*vnoise(g*36.),near);
-  } else if(m==9){ // corrugated iron
-    float w=g.x*TAU/.115, ribs=1.-smoothstep(.16,.44,fwidth(g.x)/.115); float c=cos(w)*ribs;                 // gone before there are too few pixels to a rib
-    vec3 side=normalize(cross(vec3(0.,1.,0.),n)+1e-4); n=normalize(n+side*c*.62); shine=.22; rough=.55;
-    float rust=smoothstep(.54,.80,vnoise3(vAt*vec3(.9,.42,.9))*.7+mix(.5,vnoise(vec2(g.x*9.,g.y*.8)),ribs)*.4); albedo=mix(albedo,vec3(.20,.083,.036),rust*.62);
-  } else if(m==10){ // shingles
-    vec2 b=vec2(g.x/.31,g.y/.21); float row=floor(b.y); b.x+=.5*mod(row,2.)+.13*hash12(vec2(row,2.));
-    float cell=hash12(floor(vec2(b.x,row))+11.); albedo*=mix(1.,.70+.56*cell,mid); albedo*=1.-.45*line(b.y,.07)*near-.25*line(b.x,.03)*near;
-  } else if(m==11){ // yard, road and shore
-    float a=vnoise(vAt.xz*1.7)*.5+vnoise(vAt.xz*6.3)*.3+vnoise(vAt.xz*27.)*.2; tone*=mix(1.,.66+.68*a,mid);
-    float grit=smoothstep(.80,.97,vnoise(vAt.xz*64.)); albedo=mix(albedo,albedo*1.9+.02,grit*.3*near);
-    float puddle=smoothstep(.60,.70,vnoise(vAt.xz*.34+4.)*.75+vnoise(vAt.xz*1.3)*.25)*uWet*smoothstep(.42,.86,vSurf.w); if(n.y>.8&&puddle>.01){ shine=mix(shine,1.,puddle); rough=mix(rough,.05,puddle); albedo*=1.-.55*puddle; }
-  } else if(m==12){ tone*=mix(1.,.72+.42*abs(sin((g.x*62.+g.y*30.))),near);
-  } else if(m==13){ soft=.3; thin=.35; tone=1.;
-  } else if(m==14){ shine=1.; rough=.24; metal=1.; tone*=.9+.2*vnoise3(vAt*21.);
-  } else if(m==15){ tone*=mix(1.,.74+.5*(vnoise3(vAt*5.)*.6+vnoise3(vAt*17.)*.4),mid);
-  } else { float st=vnoise(vec2(g.x*5.,g.y*38.)); tone*=mix(1.,.93+.14*st,near); shine=.07; rough=.6; }
-  albedo*=tone;
-  albedo=mix(albedo,uAccent.rgb,uAccent.a);
-
-  float sky=vSurf.w*uIndoor;
-  // Rain, on whatever has nothing over it. It all goes darker, and what lies flat has the sky in it, and every lamp standing on its head.
-  float sheen=0.; vec3 mir=vec3(0.,1.,0.);
-  if(uWet>.004&&m!=3&&m!=6&&m!=7){
-    float wet=uWet*smoothstep(.42,.86,sky), flatly=smoothstep(.55,.96,n.y), pool=smoothstep(.34,.62,vnoise(vAt.xz*.55+3.)*.65+vnoise(vAt.xz*2.1)*.35);
-    albedo*=1.-(m==2||m==4||m==9||m==14?.22:.54)*wet*mix(.5,1.,smoothstep(-.2,.5,n.y));
-    if(flatly>0.&&m!=5&&m!=12&&m!=13){ sheen=wet*flatly*(m==11?mix(.07,.9,pool*pool):mix(.30,1.,pool)); vec2 q=vAt.xz*5.+uTime*.9*(1.-uStill); mir=reflect(-V,normalize(n+vec3(vnoise(q)-.5,0.,vnoise(q.yx+9.)-.5)*.09*mid)); }
-  }
-  float occl=vPaint.a;
-  float facing=dot(n,uSun);
-  float shadow=1.;
-  if(facing>-.25||thin>0.) shadow=castShade();
-  float wrap=soft*.5;
-  float sunlit=clamp((facing+wrap)/(1.+wrap),0.,1.);
-  vec3 light=uSunColor*sunlit*shadow*smoothstep(-.03,.045,uSun.y);
-  light+=uSunColor*thin*shadow*pow(clamp(dot(-V,uSun),0.,1.),3.)*1.1;           // light through a leaf or an ear
-  float upness=n.y*.5+.5;
-  vec3 open=mix(uBounce,uShade,smoothstep(0.,1.,upness));
-  // The bright side of the sky leaks around corners.
-  vec2 sz=normalize(uSun.xz+1e-5); open+=uSunside*.13*clamp(dot(n.xz,sz)*.5+.5,0.,1.);
-  light+=open*mix(.12,1.,sky)*mix(.42,1.,occl);
-  vec3 warm=vec3(0.), gleam=vec3(0.);
-  for(int i=0;i<${LAMP_COUNT};i++){
-    vec3 l=uLampAt[i].xyz-vAt; float r=uLampAt[i].w, d2=dot(l,l);
-    if(d2<r*r){ float d=sqrt(d2); float f=1.-d/r; warm+=uLampTint[i]*f*f/(1.+d2*.16)*clamp((dot(n,l/max(d,.01))+.35)/1.35,0.,1.); }
-    if(sheen>.01&&d2<r*r*9.){ vec3 L=l/max(sqrt(d2),.01); float q=1.-d2/(r*r*9.), e=mir.y-L.y; gleam+=uLampTint[i]*q*q*smoothstep(0.,.05,L.y)*exp(170.*dot(normalize(mir.xz+1e-4),normalize(L.xz+1e-4))-170.-e*e*11.); }
-  }
-  light+=warm*mix(.55,1.,occl);
-  vec3 c=albedo*light*mix(1.,.93,occl);
-  if(shine>0.){
-    vec3 h=normalize(uSun+V); float p=mix(260.,9.,rough);
-    float s=pow(max(dot(n,h),0.),p)*(p+8.)*.022*shadow; float f=pow(1.-max(dot(n,V),0.),5.);
-    vec3 F=mix(vec3(.04+.5*f),albedo*1.3+.06,metal);
-    c+=uSunColor*F*s*shine*(m==3?2.4:1.);
-    vec3 r=reflect(-V,n);
-    if(m==3){ // window glass: a little sky by day, a lamp behind it by night
-      vec3 up=vec3(r.x,abs(r.y)+.02,r.z); vec3 a=airColor(up); vec4 cl=cloudSoft(normalize(up)); a=mix(a,cl.rgb,cl.a);
-      c=mix(c*.55,a,(.16+.66*f)*mix(.22,1.,sky));
-    } else c+=airColor(vec3(r.x,abs(r.y),r.z))*F*shine*(1.-rough)*mix(.15,.8,sky)*occl;
-  }
-  if(sheen>.01) c+=sheen*(gleam*.34+airColor(vec3(mir.x,abs(mir.y)+.04,mir.z))*(.05+.44*pow(1.-max(dot(n,V),0.),3.))*occl);
-  float rimlight=pow(1.-max(dot(n,V),0.),3.);
-  c+=(uShade*.16+uSunside*.09)*rimlight*soft*mix(.2,1.,sky);
-  float glow=vSurf.y;
-  if(glow>.003){
-    float on=mix(clamp(uLamps*1.25-.04,0.,1.),1.,uGlow);
-    for(int i=0;i<${OUT_COUNT};i++){ vec3 q=abs(vAt-uOutAt[i].xyz)-uOutBy[i]; if(max(q.x,max(q.y,q.z))<0.) on*=1.-uOutAt[i].w; }
-    float flick=.96+.04*sin(uTime*2.3+vAt.x*3.1+vAt.z*5.7)*(1.-uStill);
-    c+=albedo*glow*on*(m==3?1.35:5.2)*flick;
-  }
-  c+=uAccent.rgb*uLift;
-  c=hazeOver(c,vAt,eye);
-  // The mirror keeps linear light. The river grades it once, with everything else.
+  s.n=s.ng; s.thin=0.; s.soft=0.; airAt(vAt,s.ng,step(.75,vSurf.w)); s.sky=vSurf.w*mix(uIndoor,1.,airKnown); s.occ=vPaint.a;
+  vec3 tint=pow(vPaint.rgb,vec3(2.2));
   known=smoothstep(.994,.998,dot(normalize(vPaint.rgb+1e-4),vec3(.9536,.2702,.1313)));
-  gl_FragColor=vec4(uClipY>-50.?c:grade(c,gl_FragCoord.xy),1.);
+  { // Nothing dyed, painted or grown is as pure as a number. The bell cord comes close.
+    float hi=max(tint.r,max(tint.g,tint.b)), sat=1.-min(tint.r,min(tint.g,tint.b))/max(hi,1e-4), lid=m==1&&(id<16||id>32)?.60:.68; if(sat>lid) tint=mix(hi-(hi-tint)*((lid+(sat-lid)*.42)/sat),tint,known*.75); }
+  s.albedo=tint;
+  vec4 k0=kind(id,0),k1=kind(id,1),k2=kind(id,2),k3=kind(id,3),k4=kind(id,4),k5=kind(id,5);
+  s.rough=k2.x; s.metal=k2.w;
+  vec3 px=dFdx(vAt),py=dFdy(vAt); vec2 g=vGrain,gx=dFdx(g),gy=dFdy(g); float foot=max(length(gx),length(gy));
+  vec3 ox=dFdx(vOwn),oy=dFdy(vOwn),face=normalize(cross(ox,oy)+1e-12);
+  vec2 wall=abs(face.y)>.7?vOwn.xz:vec2(abs(face.x)>abs(face.z)?vOwn.z:vOwn.x,vOwn.y);
+  float age=vMore.x*3.3, dice=vMore.y;
+
+  // The top of it.
+  vec4 A,B; vec2 r0=k0.yz;
+  if(k0.w>1.5){ // the ground never shows the same yard twice
+    float w=vnoise(vAt.xz*.21)*5.+vnoise(vAt.xz*.9)*1.4,i=floor(w),f=smoothstep(.25,.75,fract(w)); vec2 a=sin(vec2(3.,7.)*i)*3.7,b=sin(vec2(3.,7.)*(i+1.))*3.7;
+    A=mix(textureGrad(uMatA,vec3(g*r0+a,k0.x),gx*r0,gy*r0),textureGrad(uMatA,vec3(g*r0+b,k0.x),gx*r0,gy*r0),f); B=mix(textureGrad(uMatB,vec3(g*r0+a,k0.x),gx*r0,gy*r0),textureGrad(uMatB,vec3(g*r0+b,k0.x),gx*r0,gy*r0),f);
+  } else { A=textureGrad(uMatA,vec3(g*r0,k0.x),gx*r0,gy*r0); B=textureGrad(uMatB,vec3(g*r0,k0.x),gx*r0,gy*r0); }
+  vec3 grunge=textureGrad(uMatA,vec3(wall*.29+dice,36.),vec2(length(ox)*.29,0.),vec2(0.,length(oy)*.29)).rgb;
+  vec3 how=A.rgb*A.rgb*4.; vec2 slope=(B.xy*2.-1.)*k2.z; float rough=s.rough+(B.z-.5)*k2.y, high=B.w, rise=k5.z*k2.z*k2.z, coat=1.;
+  float blurry=clamp(log2(foot*r0.x*512.)*.22,0.,1.);
+  // Up close there is always something finer.
+  float close=smoothstep(.0011,.00025,foot);
+  if(close>.01&&m!=3&&m!=4){ vec2 q=g*r0*5.7+.31; vec4 f=textureGrad(uMatB,vec3(q,k0.x),gx*r0*5.7,gy*r0*5.7); slope+=(f.xy*2.-1.)*k2.z*.55*close; how*=1.+(f.w-.5)*.22*close; }
+  s.albedo*=how;
+
+  // Every edge has been knocked, leaned on and painted over.
+  vec2 bend=vec2(0.); float rim=0.; vec3 ET=vec3(0.),EB=vec3(0.);
+  if(vEdge.z>.0005){
+    vec2 e=vEdge.xy,ex=dFdx(e),ey=dFdy(e),d=max(vEdge.zw-abs(e),0.),each=max(vec2(length(vec2(ex.x,ey.x)),length(vec2(ex.y,ey.y))),1e-6);
+    vec2 round=min(vec2(.0045+.004*grunge.r),vEdge.zw*.3), wide=max(round,each*1.1); vec2 t=1.-clamp(d/wide,0.,1.); bend=t*t*sign(e)*min(vec2(1.),round/each)*.95;
+    grainOf(s.ng,px,py,ex,ey,ET,EB); vec2 far=exp(-d/(.010+.030*grunge.g)); rim=max(far.x,far.y)*smoothstep(.12,.7,vnoise(e*vec2(9.,9.)+dice*37.)+.25);
+  }
+  // Paint that has gone, and what was under it.
+  if(k1.x>=0.){
+    float gone=textureGrad(uMatA,vec3(g*k5.xy+dice,k1.w),gx*k5.xy,gy*k5.xy).a;
+    float bad=age*age*(.55+.45*age), out1=smoothstep(.25,.80,vSurf.w), w=k3.w*bad*(.35+1.3*grunge.r)*mix(.08,1.,out1)*mix(.82,1.5,smoothstep(.35,.9,s.ng.y))+k4.x*rim*mix(age,bad,.5)*mix(.35,1.,out1)+(1.-vPaint.a)*.06*bad; w=clamp(w,0.,.94);
+    float soft=mix(.035,.5,smoothstep(.15,.9,blurry)); coat=w<.004?1.:smoothstep(w-soft,w+soft,gone);
+    if(coat<.995){
+      vec2 r1=k1.yz; vec4 A1=textureGrad(uMatA,vec3(g*r1,k1.x),gx*r1,gy*r1),B1=textureGrad(uMatB,vec3(g*r1,k1.x),gx*r1,gy*r1);
+      vec3 under=(k3.r<0.?tint:k3.rgb*mix(vec3(1.),tint/max(light_(tint),.02)*.5+.5,.25))*A1.rgb*A1.rgb*4.; float lip=coat*(1.-coat)*4.*(1.-blurry);
+      s.albedo=mix(under,s.albedo,coat)*(1.-lip*.18); slope=mix((B1.xy*2.-1.)*k4.w,slope,coat); rough=mix(k4.y+(B1.z-.5)*.8,rough,coat); s.metal=mix(k4.z,s.metal,coat); rise=mix(k5.w,rise,coat); high=mix(B1.w,high,coat);
+    }
+  }
+  vec3 T,BT; grainOf(s.ng,px,py,gx,gy,T,BT);
+
+  // Things that no scan will tell you.
+  if(m==9){ // the wave in the iron
+    float w=g.x*TAU/.115, ribs=1.-smoothstep(.16,.44,foot/.115), c=cos(w)*ribs; slope.x+=c*.60; s.occ*=mix(1.,.72+.28*(sin(w)*.5+.5),ribs*.8); rise+=.17*(1.-ribs);
+  } else if(m==7){ s.soft=.35; s.thin=id==7?.55:0.; s.albedo*=mix(vec3(.72,.80,.74),vec3(1.22,1.12,.92),dice)*(.80+.40*vnoise3(vAt*1.9)); }
+  else if(m==5){ s.soft=.40; } else if(m==6){ s.soft=.55; s.thin=.12; } else if(m==13){ s.soft=.3; s.thin=.30; }
+  else if(id==91){ // grass: sun-bleached here, green where the water lies
+    float dry=vnoise(vAt.xz*.17)*.6+vnoise(vAt.xz*.71)*.4; s.albedo*=mix(vec3(.78,.94,.62),vec3(1.42,1.22,.80),dry); s.soft=.3;
+  }
+  // Weather and hands. Water runs down a wall and takes the dirt with it, and lies along the bottom.
+  if(m!=3&&m!=4&&m!=6&&m!=7&&m!=13){
+    float up=face.y, wallish=1.-smoothstep(.2,.7,abs(up)), out_=smoothstep(.25,.8,vSurf.w);
+    float run=grunge.g*wallish*out_, spots=grunge.r; float dirt=clamp((run*.55+max(spots-.42,0.)*.55)*min(age,1.6)*mix(.30,1.,out_),0.,.75);
+    s.albedo=mix(s.albedo,s.albedo*vec3(.52,.47,.40)+vec3(.006,.005,.0035),dirt*.62); rough=mix(rough,min(rough+.16,1.),dirt);
+    rough+=(spots-.5)*.10; if(m==2||m==14||id==81) rough+=grunge.b*.18*age;
+    s.albedo*=mix(1.,.90+.2*vnoise3(vAt*.62),1.-smoothstep(60.,260.,dist));
+  }
+  // Where it never quite dries something lives on it, and the river has left a line on everything that stands in it.
+  if(vMore.z>.02&&m!=3&&m!=4){
+    float lives=vnoise3(vAt*1.3)*.55+vnoise3(vAt*4.7)*.30+grunge.r*.35, lies=smoothstep(.25,.9,s.ng.y), moss=vMore.z*smoothstep(.52,.86,lives+lies*.16+(1.-vPaint.a)*.22-.10*vMore.x)*.55, tide=smoothstep(.10,.30,vMore.z)*(1.-smoothstep(.25,1.05,vAt.y+(lives-.5)*.9))*step(m==11?9.:0.,1.);
+    s.albedo=mix(s.albedo,s.albedo*vec3(.42,.50,.30)+vec3(.008,.012,.003),moss); s.albedo=mix(s.albedo,vec3(.036,.038,.022)*(.55+.9*lives),tide*.86); rough=mix(rough,mix(.40,.72,lives),tide*.8); s.metal*=1.-max(tide,moss);
+  }
+  s.albedo=mix(s.albedo,uAccent.rgb,uAccent.a);
+
+  // Rain, on whatever has nothing over it. It all goes darker, and what lies flat has the sky in it.
+  if(uWet>.004&&m!=3&&m!=6){
+    float wet=uWet*smoothstep(.42,.86,s.sky*mix(1.,min(1.,openTo(vec3(0.,1.,0.))*1.6),airKnown)), flatly=smoothstep(.55,.96,s.ng.y), pool=flatly*smoothstep(.36,.62,vnoise(vAt.xz*.55+3.)*.62+vnoise(vAt.xz*2.1)*.30+(.5-high)*.25)*(m==11||m==8||m==15?1.:.55), soak=(1.-s.metal)*smoothstep(.2,.8,rough);
+    s.albedo*=1.-.52*wet*soak*mix(.55,1.,smoothstep(-.2,.5,s.ng.y)); rough=mix(rough,mix(.34,.06,pool),wet*mix(.55,1.,max(flatly,pool))); slope*=1.-wet*pool*.96; s.metal*=1.-wet*pool;
+    if(pool*wet>.05){ vec2 q=vAt.xz*5.+uTime*.9*(1.-uStill); slope+=(vec2(vnoise(q),vnoise(q.yx+9.))-.5)*.05*uRain; }
+  }
+  float fade=1.-blurry*.85; slope*=fade; vec3 n=normalize(s.ng+T*slope.x+BT*slope.y+ET*bend.x+EB*bend.y); if(dot(n,V)<.02) n=normalize(n+V*(.04-dot(n,V))); s.n=n;
+  // What a pixel can't show as shape it shows as shine.
+  vec3 nx=dFdx(n),ny=dFdy(n); float var=min((dot(nx,nx)+dot(ny,ny))*.30+rise*(1.-fade*fade)*.7,.20);
+  rough=clamp(rough,.045,1.); s.rough=sqrt(sqrt(clamp(rough*rough*rough*rough+var,0.,1.)));
+  s.occ*=mix(1.,smoothstep(-.15,.55,high),.45*fade*min(k2.z,1.));
+
+  float glow=vSurf.y, on=mix(clamp(uLamps*1.25-.04,0.,1.),1.,uGlow);
+  if(glow>.003) for(int i=0;i<${OUT_COUNT};i++){ vec3 q=abs(vAt-uOutAt[i].xyz)-uOutBy[i]; if(max(q.x,max(q.y,q.z))<0.) on*=1.-uOutAt[i].w; }
+  vec3 soft=vec3(0.), c;
+  if(m==3&&vEdge.z>.12&&vEdge.w>.12){ // a window, and whoever lives behind it
+    vec3 X,Y,ex=dFdx(vec3(vEdge.xy,0.)),ey=dFdy(vec3(vEdge.xy,0.)); grainOf(s.ng,px,py,ex.xy,ey.xy,X,Y); vec3 d=vec3(dot(-V,X),dot(-V,Y),dot(V,s.ng)), sd=vec3(dot(uSun,X),dot(uSun,Y),-dot(uSun,s.ng)); float open=mix(mix(.10,1.,s.sky),mix(.62,1.,s.sky),airKnown);
+    vec3 in_=parlor(vEdge.xy,vEdge.zw,d,sd,vMore.y,glow>.003?on*smoothstep(0.,.5,glow+.12):0.,vec3(1.,.60,.27)*1.25,page(s.ng)*open,sd.z<-.02?uSunColor*castShade(vAt,s.ng)*.82:vec3(0.));
+    // Old glass is never quite flat, and no two panes hang alike.
+    vec2 q=vOwn.xy+vOwn.zz; vec3 wave=(vec3(vnoise(q*2.3+dice*9.),vnoise(q*2.3+dice*9.+5.),vnoise(q*2.3+17.))-.5)*.026+(vec3(hash13(floor(vOwn*2.7)),hash13(floor(vOwn*2.7)+3.),hash13(floor(vOwn*2.7)+7.))-.5)*.017;
+    s.albedo=vec3(0.); s.rough=.06; s.metal=0.; s.n=normalize(s.ng+wave); if(dot(s.n,V)<.02) s.n=s.ng; vec3 f=fresnel(vec3(.04),max(dot(s.n,V),0.)); c=lightIt(s,vAt,V,soft)*1.6; float dust=.06+.16*grunge.r*min(age,1.5); c+=in_*(1.-f)*.86*(1.-dust)+page(s.ng)*open*vec3(.42,.38,.31)*dust*.45; soft*=1.6; glow=0.;
+  } else if(m==3){ // glass with nothing much behind it: what is out here, and by night the lamp
+    vec3 r=reflect(-V,s.ng); r=normalize(vec3(r.x,abs(r.y)+.004,r.z)+(vnoise3(vOwn*2.1)-.5)*vec3(.02)); float f=.045+.955*pow(1.-max(dot(s.ng,V),0.),5.); vec3 a=airColor(r); vec4 cl=cloudSoft(r); a=mix(a,cl.rgb,cl.a);
+    c=lightIt(s,vAt,V,soft)*.35; soft*=.35; c+=a*f*mix(.18,1.,s.sky);
+  } else c=lightIt(s,vAt,V,soft);
+  if(glow>.003){
+    float flick=.96+.04*sin(uTime*2.3+vAt.x*3.1+vAt.z*5.7)*(1.-uStill);
+    c+=s.albedo*glow*on*(m==3?1.1:m==4?9.:4.2)*flick*(uDirect>2.5?.12:1.); // a lamp's own light is seen to elsewhere
+  }
+  c+=uAccent.rgb*uLift/max(uExposure,.05);
+  vec4 h=hazeAt(vAt,eye); if(airRoom>-.5) h.rgb=mix(h.rgb,vec3(airL[0].x,airL[1].x,airL[2].x)*2.,uCave); c=mix(c,h.rgb,h.a); soft*=1.-h.a;
+  // How much of it a corner could still keep out goes along with the light. The mirror wants to know only that something is there.
+  gl_FragColor=vec4(grade(c,gl_FragCoord.xy),uDirect>.5?1.:1.-clamp(light_(soft)/max(light_(c),1e-4),0.,1.));
 }`;
 
 export interface PaintOptions { double?: boolean; indoor?: number }
@@ -194,16 +207,13 @@ export function paintMaterial(opt: PaintOptions = {}): ShaderMaterial {
   const mat = new ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG, lights: true, side: opt.double ? DoubleSide : FrontSide,
     uniforms: {
-      ...UniformsUtils.clone(UniformsLib.lights), ...look,
-      uIndoor: { value: opt.indoor ?? 1 }, uGlow: { value: 0 }, uClipY: shared.uClipY,
+      ...UniformsUtils.clone(UniformsLib.lights), ...look, ...matter, ...bounced, ...around,
+      uIndoor: { value: opt.indoor ?? 1 }, uGlow: { value: 0 },
       uAccent: { value: new Vector4(0, 0, 0, 0) }, uLift: { value: 0 },
     },
   });
   return mat;
 }
-/** Shared by the reflection pass so nothing under the river shows in it. */
-export const shared = { uClipY: { value: -100 } };
-
 export function toGeometry(m: Mesh): BufferGeometry {
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(m.position, 3));
@@ -211,6 +221,8 @@ export function toGeometry(m: Mesh): BufferGeometry {
   g.setAttribute('aColor', new BufferAttribute(m.color, 4, true));
   g.setAttribute('aAux', new BufferAttribute(m.aux, 4, true));
   g.setAttribute('aUv', new BufferAttribute(m.uv, 2));
+  if (m.edge) g.setAttribute('aEdge', new BufferAttribute(m.edge, 4, true));
+  if (m.more) g.setAttribute('aMore', new BufferAttribute(m.more, 4, true));
   g.setIndex(new BufferAttribute(m.position.length / 3 < 65536 ? new Uint16Array(m.index) : m.index, 1));
   g.computeBoundingSphere(); g.computeBoundingBox();
   g.userData.anchors = Object.fromEntries(Object.entries(m.anchors).map(([k, v]) => [k, new Vector3(...v)]));

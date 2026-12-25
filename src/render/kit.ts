@@ -5,15 +5,12 @@
 // Conventions: metres, Y up, right handed. A set piece is built around its own
 // origin with the ground (or deck) at y = 0.
 
+import type { Patches } from './bounce/patches.ts';
+import { kindOf, M, type Mat } from './surfaces.ts';
+export { M, type Mat };
+
 export type V3 = [number, number, number];
 export type V2 = [number, number];
-
-/** Surface families understood by the paint shader. */
-export const M = {
-  paint: 0, wood: 1, metal: 2, glass: 3, lamp: 4, cloth: 5, skin: 6, leaf: 7,
-  brick: 8, corrugated: 9, shingle: 10, ground: 11, rope: 12, paper: 13, brass: 14, stone: 15,
-} as const;
-export type Mat = (typeof M)[keyof typeof M];
 
 export interface Paint {
   /** sRGB hex, e.g. 0x8d4026 */
@@ -25,6 +22,8 @@ export interface Paint {
   wind?: number;
   /** Random value shift per primitive, 0..1. Default .06 */
   vary?: number;
+  /** Which kind of its family this is. Left out, the color decides. See surfaces.ts. */
+  v?: number;
 }
 
 /** A warm point in the evening. p is brightness, r is reach in metres. */
@@ -46,9 +45,16 @@ export interface Mesh {
   position: Float32Array;
   normal: Int8Array;
   color: Uint8Array;
+  /** Family and sixteen times the kind; glow; wind; open sky. */
   aux: Uint8Array;
   uv: Float32Array;
   index: Uint32Array;
+  /** Where on its own face each corner of a flat-sided thing is, and half the size of that face, in millimetres. Lets the shader take the sharpness and the paint off every edge. */
+  edge?: Int16Array;
+  /** How worn; a number of this part's own; damp; spare. */
+  more?: Uint8Array;
+  /** The same thing boiled down to flat parts, for working out what light comes back off it. Only when asked for. */
+  flat?: Patches;
   /** Named points in the piece's own space. */
   anchors: Record<string, V3>;
 }
@@ -77,19 +83,26 @@ export const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const len = (a: V3) => Math.hypot(a[0], a[1], a[2]);
 export const unit = (a: V3): V3 => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+let usual: readonly [number, number] = [.09, 0];
+/** How worn everything is from here on, unless it says otherwise. See care.ts. */
+export const usually = (v: number, damp = 0): void => { usual = [v, damp]; };
+
 export class Kit {
   private pos = new Float32Array(3 * 4096);
   private nor = new Int8Array(4 * 4096);
   private col = new Uint8Array(4 * 4096);
   private aux = new Uint8Array(4 * 4096);
   private tex = new Float32Array(2 * 4096);
+  private rim = new Int16Array(4 * 4096);
+  private mor = new Uint8Array(4 * 4096);
+  private eased = false; private span: readonly [number, number] = [0, 1]; private lot = 0; private age = 77; private damp = 0;
   private idx = new Uint32Array(3 * 8192);
   private nv = 0;
   private ni = 0;
   private m: Mat34 = IDENTITY;
   private stack: Mat34[] = [];
   private seed: number;
-  private cur: Required<Paint> = { c: 0x999999, m: 0, glow: 0, wind: 0, vary: 0.06 };
+  private cur: Required<Paint> = { c: 0x999999, m: 0, glow: 0, wind: 0, vary: 0.06, v: 0 };
   private rgb: [number, number, number] = [153, 153, 153];
   private ao = { level: 0, height: 0, floor: 1 };
   private sky = 1;
@@ -100,7 +113,7 @@ export class Kit {
   readonly zones: Zone[] = [];
   readonly marks: Record<string, Mark> = {};
 
-  constructor(seed = 1) { this.seed = seed >>> 0 || 1; }
+  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.worn(...usual); }
 
   // ---- small deterministic dice, local to this piece of set dressing
   rand(): number {
@@ -113,11 +126,13 @@ export class Kit {
   // ---- state
   paint(p: Paint | number): this {
     const q = typeof p === 'number' ? { c: p } : p;
-    this.cur = { c: q.c, m: q.m ?? 0, glow: q.glow ?? 0, wind: q.wind ?? 0, vary: q.vary ?? 0.06 };
+    const m = q.m ?? 0; this.cur = { c: q.c, m, glow: q.glow ?? 0, wind: q.wind ?? 0, vary: q.vary ?? 0.06, v: q.v ?? kindOf(m, q.c) };
     return this;
   }
   /** Darken surfaces near the floor, the way dirt and shade collect there. */
   ground(level: number, height = 0.5, floor = 0.62): this { this.ao = { level, height, floor }; return this; }
+  /** How many years of weather and hands these surfaces have had, 0..1, and how damp the place is. */
+  worn(v: number, damp = 0): this { this.age = Math.round(Math.max(0, Math.min(1, v)) * 255); this.damp = Math.round(Math.max(0, Math.min(1, damp)) * 255); return this; }
   noGround(): this { this.ao = { level: 0, height: 0, floor: 1 }; return this; }
   /** How much open sky reaches these surfaces, 0..1. Use ~.35 inside a big shed, .2 in a cabin. */
   openSky(v: number): this { this.sky = v; return this; }
@@ -152,18 +167,23 @@ export class Kit {
     return [m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3], m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7], m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11]];
   }
 
+  /** How much bigger than written things come out just now. */
+  private girth() { const m = this.m; return Math.cbrt(Math.abs(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]))); }
+  /** Enough sides for something this big round to look round. Small things keep what they were given. */
+  private round(seg: number, r: number, k = 1) { const m = this.cur.m; r *= this.girth(); return r < .035 || m === M.leaf || m === M.ground ? seg : Math.max(seg, Math.min(44, Math.round((6 + 31 * Math.sqrt(r)) * k))); }
+
   // ---- raw geometry
   private grow(v: number, i: number) {
     if ((this.nv + v) * 3 > this.pos.length) {
-      const up = <T extends Float32Array | Int8Array | Uint8Array>(a: T): T => { const b = new (a.constructor as new (n: number) => T)(a.length * 2); b.set(a as never); return b; };
-      while ((this.nv + v) * 3 > this.pos.length) { this.pos = up(this.pos); this.nor = up(this.nor); this.col = up(this.col); this.aux = up(this.aux); this.tex = up(this.tex); }
+      const up = <T extends Float32Array | Int8Array | Uint8Array | Int16Array>(a: T): T => { const b = new (a.constructor as new (n: number) => T)(a.length * 2); b.set(a as never); return b; };
+      while ((this.nv + v) * 3 > this.pos.length) { this.pos = up(this.pos); this.nor = up(this.nor); this.col = up(this.col); this.aux = up(this.aux); this.tex = up(this.tex); this.rim = up(this.rim); this.mor = up(this.mor); }
     }
     while (this.ni + i > this.idx.length) { const b = new Uint32Array(this.idx.length * 2); b.set(this.idx); this.idx = b; }
   }
   /** Settle this primitive's exact shade of the current paint. */
   private shade() {
     const { c, vary } = this.cur;
-    const k = 1 + (this.rand() - 0.5) * 2 * vary;
+    const r = this.rand(), k = 1 + (r - 0.5) * 2 * vary; this.lot = Math.floor(r * 97.31 % 1 * 256);
     this.rgb = [Math.min(255, ((c >> 16) & 255) * k), Math.min(255, ((c >> 8) & 255) * k), Math.min(255, (c & 255) * k)];
   }
   /** Append a vertex in local space and return its number. */
@@ -183,8 +203,9 @@ export class Kit {
       shade *= this.ao.floor + (1 - this.ao.floor) * t;
     }
     this.col[i * 4] = this.rgb[0]; this.col[i * 4 + 1] = this.rgb[1]; this.col[i * 4 + 2] = this.rgb[2]; this.col[i * 4 + 3] = Math.round(Math.max(0, Math.min(1, shade)) * 255);
-    this.aux[i * 4] = this.cur.m; this.aux[i * 4 + 1] = Math.round(this.cur.glow * 255); this.aux[i * 4 + 2] = Math.round(this.cur.wind * 255); this.aux[i * 4 + 3] = Math.round(this.sky * 255);
-    this.tex[i * 2] = u; this.tex[i * 2 + 1] = v;
+    this.aux[i * 4] = this.cur.m + 16 * this.cur.v; this.aux[i * 4 + 1] = Math.round(this.cur.glow * 255); this.aux[i * 4 + 2] = Math.round(this.cur.wind * 255); this.aux[i * 4 + 3] = Math.round(this.sky * 255);
+    this.tex[i * 2] = u; this.tex[i * 2 + 1] = v; this.mor[i * 4] = this.age; this.mor[i * 4 + 1] = this.lot; this.mor[i * 4 + 2] = this.damp; this.mor[i * 4 + 3] = 0;
+    this.rim[i * 4] = this.rim[i * 4 + 1] = this.rim[i * 4 + 2] = this.rim[i * 4 + 3] = 0;
     return i;
   }
   private face(a: number, b: number, c: number) { this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c; }
@@ -206,18 +227,30 @@ export class Kit {
     const uv: [number, number][] = long ? [[0, 0], [w, 0], [w, h], [0, h]] : [[0, 0], [0, w], [h, w], [h, 0]];
     const o = this.rand() * 40;
     const i = this.vert(a, n, uv[0][0] + o, uv[0][1]); this.vert(b, n, uv[1][0] + o, uv[1][1]); this.vert(c, n, uv[2][0] + o, uv[2][1]); this.vert(d, n, uv[3][0] + o, uv[3][1]);
-    this.face(i, i + 1, i + 2); this.face(i, i + 2, i + 3);
+    this.face(i, i + 1, i + 2); this.face(i, i + 2, i + 3); if (this.eased) this.ease(i);
     return this;
+  }
+  /** Write down where the corners of the face that starts at vertex i are, so its edges can be found again. */
+  private ease(i: number) {
+    const P = this.pos, far = (a: number, b: number) => Math.hypot(P[a * 3] - P[b * 3], P[a * 3 + 1] - P[b * 3 + 1], P[a * 3 + 2] - P[b * 3 + 2]) * 1000, [lo, hi] = this.span;
+    const w = (far(i, i + 1) + far(i + 3, i + 2)) / 4, h = (far(i, i + 3) + far(i + 1, i + 2)) / 4 / (hi - lo); if (w > 32700 || h > 32700 || w < .1 || h < .1) return;
+    const y0 = (lo * 2 - 1) * h, y1 = (hi * 2 - 1) * h; for (const [j, x, y] of [[0, -w, y0], [1, w, y0], [2, w, y1], [3, -w, y1]] as const) { const q = (i + j) * 4; this.rim[q] = x; this.rim[q + 1] = y; this.rim[q + 2] = w; this.rim[q + 3] = h; }
+  }
+  /** One pane of a window that has a room behind it, in the local XY plane. `o` is the whole opening. All the panes of a window look into the same room. */
+  pane(x0: number, y0: number, x1: number, y1: number, z: number, o: { x: number; y: number; w: number; h: number }, tilt = 0): this {
+    const i = this.nv, X = o.x + o.w / 2, Y = o.y + o.h / 2, s = this.girth(), q = this.apply([X, Y, 0]), lot = Math.floor(Math.abs(Math.sin(q[0] * 12.99 + q[1] * 39.35 + q[2] * 78.23) * 43758.55) % 1 * 256); this.quad([x0, y0, z], [x1, y0, z + tilt], [x1, y1, z + tilt], [x0, y1, z]);
+    for (const [j, x, y] of [[0, x0, y0], [1, x1, y0], [2, x1, y1], [3, x0, y1]] as const) { const a = (i + j) * 4; this.rim[a] = (x - X) * s * 1000; this.rim[a + 1] = (y - Y) * s * 1000; this.rim[a + 2] = o.w * s * 500; this.rim[a + 3] = o.h * s * 500; this.mor[a + 1] = lot; } return this;
   }
   /** Same as quad, visible from behind as well. */
   sheet(a: V3, b: V3, c: V3, d: V3): this { this.quad(a, b, c, d); return this.quad(d, c, b, a, true); }
 
   /** Centred on x and z, sitting on y. */
   box(w: number, h: number, d: number, x = 0, y = 0, z = 0, open: { top?: boolean; bottom?: boolean } = {}): this {
-    this.shade();
+    this.shade(); this.eased = true;
     const X = w / 2, Z = d / 2;
     const p = (sx: number, sy: number, sz: number): V3 => [x + sx * X, y + sy * h, z + sz * Z];
     const ring = (lo: number, hi: number) => {
+      this.span = [lo, hi];
       this.quad(p(-1, lo, 1), p(1, lo, 1), p(1, hi, 1), p(-1, hi, 1), true);
       this.quad(p(1, lo, -1), p(-1, lo, -1), p(-1, hi, -1), p(1, hi, -1), true);
       this.quad(p(1, lo, 1), p(1, lo, -1), p(1, hi, -1), p(1, hi, 1), true);
@@ -226,20 +259,24 @@ export class Kit {
     // A tall wall gets an extra edge where the grime stops.
     const base = this.apply([x, y, z])[1], cut = this.ao.height > 0 ? (this.ao.level + this.ao.height - base) / h : 0;
     if (cut > 0.02 && cut < 0.7 && h > 0.7) { ring(0, cut); ring(cut, 1); } else ring(0, 1);
+    this.span = [0, 1];
     if (open.top !== true) this.quad(p(-1, 1, 1), p(1, 1, 1), p(1, 1, -1), p(-1, 1, -1), true);
     if (open.bottom !== true) this.quad(p(-1, 0, -1), p(1, 0, -1), p(1, 0, 1), p(-1, 0, 1), true);
+    this.eased = false;
     return this;
   }
   /** A box with its long edges eased, for anything a hand might rest on. */
   soft(w: number, h: number, d: number, x = 0, y = 0, z = 0, bevel = 0.02): this {
     const b = Math.min(bevel, w / 2.2, h / 2.2, d / 2.2);
     this.shade();
-    const X = w / 2, Z = d / 2;
-    const ring = (inset: number, yy: number): V3[] => {
-      const a = X - inset, c = Z - inset;
-      return [[x - a + b, yy, z + c], [x + a - b, yy, z + c], [x + a, yy, z + c - b], [x + a, yy, z - c + b], [x + a - b, yy, z - c], [x - a + b, yy, z - c], [x - a, yy, z - c + b], [x - a, yy, z + c - b]];
-    };
-    this.skin([ring(b, y), ring(0, y + b), ring(0, y + h - b), ring(b, y + h)], { caps: true, flat: true, keep: true });
+    // The faces are flat and only the turn between them is round, as on anything that was ever sanded, molded or stuffed.
+    const X = w / 2 - b, Z = d / 2 - b, steps = b * this.girth() > .028 && Math.max(w, h, d) > .28 ? 2 : 1, turns: { a: number; at: V2 }[] = [];
+    for (const [q, cx, cz] of [[0, X, Z], [1, X, -Z], [2, -X, -Z], [3, -X, Z]] as const) for (let i = 0; i <= steps; i++) turns.push({ a: Math.PI / 2 * (1 - q - i / steps), at: [cx, cz] });
+    const n = turns.length, rows: { y: number; r: number; up: number }[] = []; for (let i = 0; i <= steps; i++) { const t = Math.PI / 2 * i / steps; rows.push({ y: b - b * Math.cos(t), r: Math.sin(t), up: -Math.cos(t) }); } for (let i = 0; i <= steps; i++) { const t = Math.PI / 2 * i / steps; rows.push({ y: h - b + b * Math.sin(t), r: Math.cos(t), up: Math.sin(t) }); }
+    this.grow(rows.length * (n + 1) + 2 * n, (rows.length - 1) * n * 6 + 6 * n); const base = this.nv, o = this.rand() * 40, tall = h > Math.max(w, d), wide = w >= d;
+    let v = 0; rows.forEach((q, j) => { if (j) v += Math.hypot(q.y - rows[j - 1].y, (q.r - rows[j - 1].r) * b); let u = 0, was: V3 | null = null; for (let i = 0; i <= n; i++) { const c = turns[i % n], cs = Math.cos(c.a), sn = Math.sin(c.a), p: V3 = [x + c.at[0] + cs * b * q.r, y + q.y, z + c.at[1] + sn * b * q.r]; if (was) u += len(sub(p, was)); was = p; this.vert(p, unit([cs * q.r, q.up, sn * q.r]), tall ? v + o : u + o, tall ? u : v); } });
+    const m = n + 1; for (let r = 0; r + 1 < rows.length; r++) for (let i = 0; i < n; i++) { const a = base + r * m + i; this.face(a, a + 1, a + m + 1); this.face(a, a + m + 1, a + m); }
+    for (const up of [0, 1]) { const q = rows[up ? rows.length - 1 : 0], s = this.nv; for (const c of turns) { const px = c.at[0] + Math.cos(c.a) * b * q.r, pz = c.at[1] + Math.sin(c.a) * b * q.r; this.vert([x + px, y + q.y, z + pz], [0, up ? 1 : -1, 0], (wide ? px : pz) + o, wide ? pz : px); } for (let i = 1; i + 1 < n; i++) if (up) this.face(s, s + i, s + i + 1); else this.face(s, s + i + 1, s + i); }
     return this;
   }
   /** A straight square timber between two points. */
@@ -252,19 +289,21 @@ export class Kit {
     s = len(s) < 1e-3 ? [1, 0, 0] : unit(s);
     const u = cross(s, f);
     const c = (e: V3, i: number, j: number): V3 => [e[0] + s[0] * i * w / 2 + u[0] * j * h / 2, e[1] + s[1] * i * w / 2 + u[1] * j * h / 2, e[2] + s[2] * i * w / 2 + u[2] * j * h / 2];
+    this.eased = true;
     this.quad(c(a, -1, 1), c(b, -1, 1), c(b, -1, -1), c(a, -1, -1), true);
     this.quad(c(a, 1, -1), c(b, 1, -1), c(b, 1, 1), c(a, 1, 1), true);
     this.quad(c(a, 1, 1), c(b, 1, 1), c(b, -1, 1), c(a, -1, 1), true);
     this.quad(c(a, -1, -1), c(b, -1, -1), c(b, 1, -1), c(a, 1, -1), true);
     this.quad(c(a, 1, -1), c(a, 1, 1), c(a, -1, 1), c(a, -1, -1), true);
     this.quad(c(b, -1, -1), c(b, -1, 1), c(b, 1, 1), c(b, 1, -1), true);
+    this.eased = false;
     return this;
   }
   /**
    * Stitch a skin over a series of rings. Every ring has the same number of
    * points, counter-clockwise when seen from the far end looking back.
    */
-  skin(rings: V3[][], opt: { caps?: boolean; closed?: boolean; flat?: boolean; keep?: boolean; dim?: (ring: number, point: number) => number; paint?: (ring: number, point: number) => Paint | number | undefined } = {}): this {
+  skin(rings: V3[][], opt: { crisp?: boolean; caps?: boolean; closed?: boolean; flat?: boolean; keep?: boolean; dim?: (ring: number, point: number) => number; paint?: (ring: number, point: number) => Paint | number | undefined } = {}): this {
     const n = rings[0].length, closed = opt.closed !== false, span = closed ? n : n - 1;
     if (!opt.keep) this.shade();
     if (opt.flat || opt.paint) {
@@ -277,31 +316,35 @@ export class Kit {
       this.cur = saved; this.rgb = rgb;
     } else {
       // Smooth normals from the neighbouring points on the surface.
-      this.grow(rings.length * (span + 1), (rings.length - 1) * span * 6);
-      const base = this.nv;
+      this.grow(rings.length * 2 * (span + 1), (rings.length - 1) * span * 6);
+      const from: number[] = [], to: number[] = [];
       let v = 0;
       for (let r = 0; r < rings.length; r++) {
         if (r) v += len(sub(rings[r][0], rings[r - 1][0]));
+        // A corner somebody turned on a lathe stays a corner.
+        const edge = !!opt.crisp && r > 0 && r < rings.length - 1 && this.turns(rings[r - 1], rings[r], rings[r + 1]);
+        for (const side of edge ? [-1, 1] : [0]) { if (side <= 0) from[r] = to[r] = this.nv; if (side > 0) to[r] = this.nv;
         let u = 0;
         for (let i = 0; i <= span; i++) {
           const k = i % n;
           if (i) u += len(sub(rings[r][k], rings[r][(i - 1) % n]));
           const prev = closed ? rings[r][(k + n - 1) % n] : rings[r][Math.max(0, k - 1)], next = closed ? rings[r][(k + 1) % n] : rings[r][Math.min(n - 1, k + 1)];
-          const down = rings[Math.max(0, r - 1)][k], up = rings[Math.min(rings.length - 1, r + 1)][k];
+          const down = rings[side > 0 ? r : Math.max(0, r - 1)][k], up = rings[side < 0 ? r : Math.min(rings.length - 1, r + 1)][k];
           let nn = cross(sub(next, prev), sub(up, down));
           if (len(nn) < 1e-9) nn = sub(rings[r][k], this.middle(rings[r]));
           this.vert(rings[r][k], unit(nn), v, u, opt.dim?.(r, k) ?? 1);
-        }
+        } }
       }
-      const w = span + 1;
       for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < span; i++) {
-        const a = base + r * w + i;
-        this.face(a, a + 1, a + w + 1); this.face(a, a + w + 1, a + w);
+        const a = to[r] + i, b = from[r + 1] + i;
+        this.face(a, a + 1, b + 1); this.face(a, b + 1, b);
       }
     }
     if (opt.caps) { this.fan(rings[0], true); this.fan(rings[rings.length - 1], false); }
     return this;
   }
+  /** Whether the way up a turned thing bends sharply at this ring. */
+  private turns(a: V3[], b: V3[], c: V3[]): boolean { let sum = 0, n = 0; for (let i = 0; i < b.length; i += Math.max(1, b.length >> 2)) { const p = sub(b[i], a[i]), q = sub(c[i], b[i]), l = len(p) * len(q); if (l < 1e-9) continue; sum += (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / l; n++; } return n > 0 && sum / n < .80; }
   private middle(ring: V3[]): V3 { const c: V3 = [0, 0, 0]; for (const p of ring) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; } return scale(c, 1 / ring.length); }
   /** Close a ring with a flat fan. */
   fan(ring: V3[], flip = false): this {
@@ -317,16 +360,16 @@ export class Kit {
   }
   /** Turned on a vertical axis. The profile runs from bottom to top as [radius, y]. */
   lathe(profile: V2[], seg = 12, x = 0, y = 0, z = 0, opt: { caps?: boolean; flat?: boolean; arc?: number } = {}): this {
-    const arc = opt.arc ?? Math.PI * 2, closed = arc >= Math.PI * 2 - 1e-6, n = closed ? seg : seg + 1;
+    const arc = opt.arc ?? Math.PI * 2, closed = arc >= Math.PI * 2 - 1e-6; if (!opt.flat && seg > 4) seg = this.round(seg, Math.max(...profile.map(p => p[0])), arc / (Math.PI * 2)); const n = closed ? seg : seg + 1;
     const rings = profile.map(([r, h]) => Array.from({ length: n }, (_, i): V3 => { const a = -i / seg * arc; return [x + Math.max(r, 1e-4) * Math.cos(a), y + h, z + Math.max(r, 1e-4) * Math.sin(a)]; }));
-    return this.skin(rings, { closed, flat: opt.flat, caps: opt.caps !== false && closed });
+    return this.skin(rings, { closed, flat: opt.flat, crisp: true, caps: opt.caps !== false && closed });
   }
   cyl(r: number, h: number, x = 0, y = 0, z = 0, seg = 10, top = r): this {
     // Straight sides and a crisp rim.
     return this.lathe([[r, 0], [top, h]], seg, x, y, z);
   }
   ball(rx: number, ry = rx, rz = rx, x = 0, y = 0, z = 0, seg = 10, rows = 7): this {
-    const rings: V3[][] = [];
+    const rings: V3[][] = [], big = Math.max(rx, rz); if (seg > 5 && this.cur.m !== M.stone) { const s = this.round(seg, big, .92); rows = Math.max(rows, Math.round(rows * Math.min(1.8, s / seg))); seg = s; }
     for (let j = 0; j <= rows; j++) {
       const t = -Math.PI / 2 + Math.PI * j / rows, c = Math.max(Math.cos(t), 1e-3), s = Math.sin(t);
       rings.push(Array.from({ length: seg }, (_, i): V3 => { const a = -i / seg * Math.PI * 2; return [x + rx * c * Math.cos(a), y + ry * s, z + rz * c * Math.sin(a)]; }));
@@ -336,7 +379,7 @@ export class Kit {
   /** A round section swept along a path. Radius can vary from end to end. */
   tube(path: V3[], r: number | ((t: number) => number), seg = 6, caps = true): this {
     if (path.length < 2) return this;
-    const rad = typeof r === 'number' ? () => r : r;
+    const rad = typeof r === 'number' ? () => r : r; if (seg > 4) seg = Math.max(seg, Math.min(16, this.round(seg, Math.max(rad(0), rad(.5), rad(1)), .82)));
     let up: V3 = Math.abs(unit(sub(path[1], path[0]))[1]) > 0.94 ? [1, 0, 0] : [0, 1, 0];
     const rings = path.map((p, i) => {
       const f = unit(sub(path[Math.min(i + 1, path.length - 1)], path[Math.max(i - 1, 0)]));
@@ -352,7 +395,7 @@ export class Kit {
   }
   /** A ring lying in the local XY plane. Tyres, hoops, lifebelts. */
   torus(R: number, r: number, x = 0, y = 0, z = 0, seg = 16, sides = 7, arc = Math.PI * 2): this {
-    const closed = arc >= Math.PI * 2 - 1e-6;
+    const closed = arc >= Math.PI * 2 - 1e-6; if (seg > 8) seg = this.round(seg, R, 1.12 * arc / (Math.PI * 2)); if (sides > 4) sides = Math.max(sides, Math.min(14, this.round(sides, r, .8)));
     const path = Array.from({ length: seg + (closed ? 0 : 1) }, (_, i) => i / seg * arc);
     const rings = path.map(a => Array.from({ length: sides }, (_, j): V3 => { const b = j / sides * Math.PI * 2, q = R + r * Math.cos(b); return [x + q * Math.cos(a), y + q * Math.sin(a), z - r * Math.sin(b)]; }));
     if (closed) rings.push(rings[0]);
@@ -364,7 +407,7 @@ export class Kit {
     const lo = poly.map(([a, b]): V3 => [a, y, b]), hi = poly.map(([a, b]): V3 => [a, y + h, b]);
     const flip = area(poly) > 0;
     const A = flip ? [...lo].reverse() : lo, B = flip ? [...hi].reverse() : hi;
-    this.skin([A, B], { flat: true, keep: true });
+    this.eased = poly.length < 9; this.skin([A, B], { flat: true, keep: true }); this.eased = false;
     this.fan(B, false); this.fan(A, true);
     return this;
   }
@@ -403,7 +446,7 @@ export class Kit {
   build(): Mesh {
     return {
       position: this.pos.slice(0, this.nv * 3), normal: this.nor.slice(0, this.nv * 4), color: this.col.slice(0, this.nv * 4),
-      aux: this.aux.slice(0, this.nv * 4), uv: this.tex.slice(0, this.nv * 2), index: this.idx.slice(0, this.ni), anchors: { ...this.anchors },
+      aux: this.aux.slice(0, this.nv * 4), uv: this.tex.slice(0, this.nv * 2), edge: this.rim.slice(0, this.nv * 4), more: this.mor.slice(0, this.nv * 4), index: this.idx.slice(0, this.ni), anchors: { ...this.anchors },
       lights: this.lights.slice(), floors: this.floors.slice(), solids: this.solids.slice(), zones: this.zones.slice(), marks: { ...this.marks },
     };
   }
@@ -438,10 +481,10 @@ const measure = (t: string, track: number) => { let w = 0; for (const ch of t.to
 export function weld(parts: Mesh[]): Mesh {
   let v = 0, i = 0;
   for (const p of parts) { v += p.position.length / 3; i += p.index.length; }
-  const out: Mesh = { position: new Float32Array(v * 3), normal: new Int8Array(v * 4), color: new Uint8Array(v * 4), aux: new Uint8Array(v * 4), uv: new Float32Array(v * 2), index: new Uint32Array(i), anchors: {}, lights: [], floors: [], solids: [], zones: [], marks: {} };
+  const out: Mesh = { position: new Float32Array(v * 3), normal: new Int8Array(v * 4), color: new Uint8Array(v * 4), aux: new Uint8Array(v * 4), uv: new Float32Array(v * 2), edge: new Int16Array(v * 4), more: new Uint8Array(v * 4), index: new Uint32Array(i), anchors: {}, lights: [], floors: [], solids: [], zones: [], marks: {} };
   let a = 0, b = 0;
   for (const p of parts) {
-    out.position.set(p.position, a * 3); out.normal.set(p.normal, a * 4); out.color.set(p.color, a * 4); out.aux.set(p.aux, a * 4); out.uv.set(p.uv, a * 2);
+    out.position.set(p.position, a * 3); out.normal.set(p.normal, a * 4); out.color.set(p.color, a * 4); out.aux.set(p.aux, a * 4); out.uv.set(p.uv, a * 2); if (p.edge) out.edge!.set(p.edge, a * 4); if (p.more) out.more!.set(p.more, a * 4);
     for (let j = 0; j < p.index.length; j++) out.index[b + j] = p.index[j] + a;
     a += p.position.length / 3; b += p.index.length;
     Object.assign(out.anchors, p.anchors); Object.assign(out.marks, p.marks); out.lights.push(...p.lights); out.floors.push(...p.floors); out.solids.push(...p.solids); out.zones.push(...p.zones);

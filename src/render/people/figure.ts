@@ -27,12 +27,10 @@ export class Joints extends Skeleton {
 }
 const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 
-/** The town's paint, with four things only people need: they can fade out, grain by grain; their own sleeves keep out of their eyes; their mottling travels with them; and the light round their edges takes the colour of their skin instead of lying on it like chalk. */
+/** The town's paint, with two things only people need: they can fade out, grain by grain, and their own sleeves keep out of their eyes. */
 export function skinMaterial(indoor = 1): ShaderMaterial {
   const m = paintMaterial({ indoor }); m.uniforms.uGone = { value: 0 }; m.uniforms.uShy = { value: 0 };
-  m.fragmentShader = m.fragmentShader.replace('if(vAt.y<uClipY) discard;', 'if(vAt.y<uClipY) discard;\n  float gone=uGone; if(uShy>0.) gone=max(gone,1.-smoothstep(uShy*.62,uShy,distance(vAt,cameraPosition)));\n  if(gone>.004&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<gone) discard;').replace('uniform float uIndoor,', 'uniform float uGone,uShy; varying vec3 vRest; uniform float uIndoor,').replace('float broad=vnoise3(vAt*.62)*.6+vnoise3(vAt*2.3)*.4;', 'float broad=vnoise3(vRest*.9)*.6+vnoise3(vRest*3.1)*.4;')
-    .replace('*rimlight*soft*mix(.2,1.,sky);', '*rimlight*soft*mix(.2,1.,sky)*occl*(m==6?mix(vec3(.9),min(albedo*2.4,vec3(1.)),.72):mix(vec3(1.),min(albedo*2.6+.08,vec3(1.)),.86));');
-  m.vertexShader = m.vertexShader.replace('varying vec4 vPaint;', 'varying vec3 vRest; varying vec4 vPaint;').replace('vec3 transformed=position;', 'vec3 transformed=position; vRest=position;'); return m;
+  m.fragmentShader = m.fragmentShader.replace('/*first*/', 'float gone=uGone; if(uShy>0.) gone=max(gone,1.-smoothstep(uShy*.62,uShy,distance(vAt,cameraPosition)));\n  if(gone>.004&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<gone) discard;').replace('uniform float uIndoor,', 'uniform float uGone,uShy; uniform float uIndoor,'); return m;
 }
 
 /** A place somebody else named. Kept in the space of whatever it is on. */

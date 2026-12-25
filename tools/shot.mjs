@@ -18,7 +18,7 @@ let bad=0; const seen=new Set(); const gripe=(where,text)=>{bad++; const t=text.
 const run=async s=>{
   const page=await browser.newPage({viewport:{width:s.w??w,height:s.h??h},deviceScaleFactor:s.dpr??dpr});
   page.on('pageerror',e=>gripe('PAGE ERROR',e.message));
-  page.on('console',m=>{if(m.type()==='error')gripe('CONSOLE',m.text());});
+  page.on('console',m=>{if(m.type()==='error')gripe('CONSOLE',m.text()); else if(/^light /.test(m.text()))console.log(m.text());});
   await page.goto(base+'/bench.html?'+s.q);
   await page.waitForFunction(()=>window.ready,null,{timeout:90000}).catch(()=>{bad++;console.error('TIMEOUT',s.out);});
   await page.screenshot({path:s.out}); await page.close(); console.log(s.out);

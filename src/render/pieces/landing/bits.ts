@@ -30,8 +30,8 @@ export function finish(k: Kit, on?: readonly number[], seen: readonly View[] = [
   const knot = (r: number) => { const b = box.get(r)!; return Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < 0.004; }, at = new Int32Array(count).fill(-1); let n = 0, v = 0;
   for (let i = 0; i < count; i++) { const r = root(i), b = box.get(r)!; if (knot(r)) for (let j = 0; j < 3; j++) if (b[j] !== b[j + 3]) p[i * 3 + j] = (b[j] + b[j + 3]) / 2; }
   for (let i = 0; i < idx.length; i += 3) { const a = idx[i], b = idx[i + 1], c = idx[i + 2], A = root(a), B = root(b), C = root(c); if ((A === B && knot(A)) || (B === C && knot(B)) || (C === A && knot(C))) continue; for (const q of [a, b, c]) { if (at[q] < 0) at[q] = v++; idx[n++] = q; } }
-  const pack = <T extends Float32Array | Int8Array | Uint8Array>(from: T, w: number): T => { const to = new (from.constructor as new (n: number) => T)(v * w); for (let q = 0; q < count; q++) if (at[q] >= 0) for (let j = 0; j < w; j++) to[at[q] * w + j] = from[q * w + j]; return to; };
-  return { ...m, position: pack(p, 3), normal: pack(m.normal, 4), color: pack(m.color, 4), aux: pack(m.aux, 4), uv: pack(m.uv, 2), index: idx.slice(0, n).map(q => at[q]) };
+  const pack = <T extends Float32Array | Int8Array | Uint8Array | Int16Array>(from: T, w: number): T => { const to = new (from.constructor as new (n: number) => T)(v * w); for (let q = 0; q < count; q++) if (at[q] >= 0) for (let j = 0; j < w; j++) to[at[q] * w + j] = from[q * w + j]; return to; };
+  return { ...m, position: pack(p, 3), normal: pack(m.normal, 4), color: pack(m.color, 4), aux: pack(m.aux, 4), uv: pack(m.uv, 2), edge: m.edge && pack(m.edge, 4), more: m.more && pack(m.more, 4), index: idx.slice(0, n).map(q => at[q]) };
 }
 type Box = readonly [V3, V3];
 /** Where eyes can be when they look at a part of a piece, as boxes, and the opening they have to look through if there is one. `sun`: the sun gets in, so whatever is higher than this keeps its underside to throw a shadow with. The first view whose room holds a triangle is the one that counts. */

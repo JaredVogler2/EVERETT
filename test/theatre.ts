@@ -16,7 +16,7 @@ export class Theatre {
   readonly set: TownSet; readonly slips: Slip[] = []; private cuts = new Map<string, Cut | null>(); private ray = new Raycaster(); private you: At = { mark: '', stance: 'stand', pid: 0 }; private cast = new Map<number, At>(); private place = ''; private standing = ''; private said = new Set<string>(); asks = 0; lines = 0;
   constructor(PIECES: Record<string, Piece>) {
     const shop = { cut: async (piece: string, opt?: Options) => { const k = piece + JSON.stringify(opt ?? {}); if (!this.cuts.has(k)) this.cuts.set(k, PIECES[piece]?.(opt) ?? null); return this.cuts.get(k) ?? null; }, person: async () => null };
-    const stage = { scene: new Scene(), water: { hide: [], level: 0, setWake() {} }, deep: false, reach: 0 }; this.set = new TownSet(stage as never, shop as never); this.set.still = true;
+    const stage = { scene: new Scene(), water: { hide: [], level: 0, setWake() {} }, deep: false, reach: 0, bounce: { on: false, part() {}, stand() {}, open() {}, update() {}, tag() {} } }; this.set = new TownSet(stage as never, shop as never); this.set.still = true;
   }
   private slip(key: string, what: Slip['what'], detail: string) { const k = `${key.replace(/[~#]\d+/g, '')}|${what}|${detail.replace(/[\d.]+ m/g, '')}`; if (this.said.has(k)) return; this.said.add(k); this.slips.push({ key, what, detail }); }
   private eyes(a: At): Vector3 { const w = this.set.where(a.mark), p = w.at.clone(); p.y += a.stance === 'sit' || a.stance === 'drive' || w.pose === 'sit' ? w.h + .72 : a.stance === 'crouch' ? .95 : a.stance === 'lie' ? .5 : 1.5; return p; }

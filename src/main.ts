@@ -1,7 +1,6 @@
 // Opens the door.
 import './play/ui.css';
-import GameWorker from './worker/host.ts?worker&inline';
-import ShopWorker from './worker/shop.ts?worker&inline';
+import { FoundryWorker, GameWorker, MillWorker, ShopWorker } from './threads.ts';
 import { createSound } from './audio/index.ts';
 import { App, type Parts } from './play/app.ts';
 import { Edge } from './play/pause/index.ts';
@@ -15,7 +14,7 @@ const q = new URLSearchParams(location.search);
 const idle = ['from', 'until', 'do', 'seed'].some(k => q.has(k));
 async function open() {
   if (idle) document.querySelector('#door')?.remove();
-  const parts: Parts = { sound: q.has('silent') ? silence() : createSound(), figure: q.has('standins') ? undefined : makeFigure, hands: makeHands, look: lookFor, shop: q.has('nothreads') ? null : () => new ShopWorker(), game: q.has('nothreads') ? null : () => new GameWorker() };
+  const parts: Parts = { sound: q.has('silent') ? silence() : createSound(FoundryWorker ? { worker: () => new FoundryWorker!() } : {}), figure: q.has('standins') ? undefined : makeFigure, hands: makeHands, look: lookFor, shop: q.has('nothreads') ? null : () => new ShopWorker(), game: q.has('nothreads') ? null : () => new GameWorker(), mill: q.has('nothreads') || q.has('nobounce') ? null : () => new MillWorker() };
   const app = new App(document.querySelector('canvas')!, document.querySelector('#ui')!, parts);
   // A machine that cannot draw, or an address that asks for words, is not somebody changing how they like it.
   lend(app.settings.mode); if (q.has('read')) { app.settings.mode = 'read'; app.wear(); }

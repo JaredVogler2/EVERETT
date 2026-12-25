@@ -21,7 +21,7 @@ const copy = (v: unknown): unknown => Array.isArray(v) ? v.map(copy) : v instanc
 function evening(): Light {
   const all = look as unknown as Light, now = Object.fromEntries(Object.entries(all).map(([k, u]) => [k, copy(u.value)])); setLight(17 * 60 + 25); const out: Light = Object.fromEntries(Object.entries(all).map(([k, u]) => [k, { value: copy(u.value) }]));
   for (const [k, v] of Object.entries(now)) { const u = all[k]; if (Array.isArray(v)) v.forEach((x, i) => (u.value as Vector4[])[i].copy(x as Vector4)); else if (typeof v === 'number') u.value = v; else (u.value as Vector3).copy(v as Vector3); }
-  out.uFade.value = 0; if (out.uMemory) out.uMemory.value = 0; out.uTintWash.value = new Vector4(0, 0, 0, 0); out.uTime.value = 12; out.uStill.value = 1; out.uSun.value = new Vector3(-.62, .5, .6).normalize(); out.uLamps.value = 1; out.uHaze.value = 0;
+  out.uFade.value = 0; out.uDirect.value = 1; if (out.uMemory) out.uMemory.value = 0; out.uTintWash.value = new Vector4(0, 0, 0, 0); out.uTime.value = 12; out.uStill.value = 1; out.uSun.value = new Vector3(-.62, .5, .6).normalize(); out.uLamps.value = 1; out.uHaze.value = 0;
   out.uLampAt.value = Array.from({ length: LAMP_COUNT }, (_, i) => i ? new Vector4(0, -999, 0, 1) : new Vector4(2.4, 1.4, 2.6, 9)); out.uLampTint.value = Array.from({ length: LAMP_COUNT }, (_, i) => i ? new Color(0, 0, 0) : new Color(1.1, .72, .36)); return out;
 }
 

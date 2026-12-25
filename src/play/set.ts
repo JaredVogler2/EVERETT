@@ -1,12 +1,13 @@
 // The standing set: builds the town a piece at a time, keeps track of what is
 // where, and moves the boats. Everything a script can name is found here.
-import { Group, Mesh, Object3D, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { Box3, Group, Mesh, Object3D, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import type { SpotId } from '../core/places.ts';
 import { SPOTS } from '../core/places.ts';
 import { Kit, type Mark, type Mesh as Cut, type V3, type Zone } from '../render/kit.ts';
 import { chooseLamps, placeLight, type PlacedLight } from '../render/lamps.ts';
 import { look } from '../render/look.ts';
 import { paintMaterial, toGeometry } from '../render/paint.ts';
+import type { Room } from '../render/bounce/mill.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
@@ -77,10 +78,11 @@ export class TownSet {
   private raise(e: Entry): Promise<void> {
     const id = idOf(e), opt = this.options(e), at = this.seat.get(id) ?? e.at, key = JSON.stringify([opt, at ?? 0]); if (this.standing.get(id) === key) return Promise.resolve(); const c = this.coming.get(id); if (c?.key === key) return c.job;
     const job = (async () => {
-      const cut = await this.shop.cut(e.piece, opt); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const body = this.body(e.area), old = body.parts.get(id); if (old) { body.group.remove(old.mesh); old.mesh.geometry.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== old.mesh); }
+      const cut = await this.shop.cut(e.piece, opt, false, this.stage.bounce.on); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const body = this.body(e.area), old = body.parts.get(id); if (old) { body.group.remove(old.mesh); old.mesh.geometry.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== old.mesh); }
       const mesh = new Mesh(toGeometry(cut), this.paint), [x, y, z] = at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = id; mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; if (!cut.index.length) mesh.visible = false; else { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); } body.group.add(mesh);
       if (body === this.land) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); } if (e.inside) this.stage.water.hide.push(mesh);
       const ball = cut.index.length ? mesh.geometry.boundingSphere! : null; body.parts.set(id, { entry: e, cut, mesh, lights: cut.lights.map(l => placeLight(l, x, y, z, ry)), mid: ball ? ball.center.clone().applyAxisAngle(new Vector3(0, 1, 0), ry).add(new Vector3(x, y, z)) : new Vector3(x, y, z), size: ball?.radius ?? 0 }); this.standing.set(id, key); body.stale = true; this.lampAge = 99;
+      if (cut.flat) { mesh.updateMatrix(); this.stage.bounce.part(id, body.id, body === this.land ? null : body.group, cut.flat, cut.zones, (mesh.geometry.boundingBox ?? new Box3()).clone().applyMatrix4(mesh.matrix), x, y, z, ry); delete cut.flat; }
     })(); this.coming.set(id, { key, job }); return job;
   }
   /** Work out again who can stand where, once, however many pieces went up. */
@@ -181,7 +183,7 @@ export class TownSet {
     this.land.group.visible = !deep; this.air.visible = !deep && !inland; this.stage.deep = deep; if (deep) { if (!this.deep.group.visible) this.deep.enter(this.bodies.under.group.position, this.lines); this.deep.still = this.still; this.deep.update(dt, time, eye); } else if (this.deep.group.visible) this.deep.leave();
     // Both banks in outline from the middle of the river, only the near one in full, and no rooms nobody could see into.
     const near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };
-    for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (!inland || a === 'station') && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); }
+    for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (!inland || a === 'station') && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); if (e.when) this.stage.bounce.stand(idOf(e), e.when(this.now)); }
     for (const a of ['yard', 'landing', 'rise'] as const) { const m = this.far.get(a); if (m) m.visible = !deep && !inland && (!near[a] || !full[a]); }
     if (this.pane) this.pane.visible = this.far.get('yard')?.visible ?? false;
     { const p = this.land.parts.get('hallPanes'), r = this.land.parts.get('hallInside'); if (p && r?.mesh.visible) p.mesh.visible = false; }
@@ -193,6 +195,7 @@ export class TownSet {
       this.extra(this.lamps);
     }
     chooseLamps(this.lamps, eye, ahead);
+    { const b = this.stage.bounce; b.open(deep || inland ? null : near.yard && full.yard ? YARD : near.landing && full.landing ? TOWN : null); b.update(eye, this.lamps, dt); b.tag(); }
   }
   /** Somebody is standing at Wren's front door, or on the stair outside it. */
   ajar = false; private swung = 0;
@@ -224,5 +227,7 @@ export class TownSet {
 }
 /** The way in to Wren's, and which way her door hangs when it is shut. */
 const THRESHOLD: V3 = [224.5, 5.5, -24.2], HUNG = -Math.PI / 2;
+/** Everything out of doors on either bank that light comes back off. */
+const YARD: Room = { id: 'out.yard', body: 'land', x: -254, y: 0, z: -9, w: 150, d: 110, h: 24, ry: 0, cells: 1, closed: false, open: true }, TOWN: Room = { id: 'out.town', body: 'land', x: 264, y: 0, z: -20, w: 156, d: 156, h: 34, ry: 0, cells: 1, closed: false, open: true };
 /** Pieces that come and go inside an area that is always there. Built with the rest, shown when it is their turn. */
 const APPEARS = new Set<Area>(['fair', 'home', 'room', 'spit', 'bridge', 'under']);

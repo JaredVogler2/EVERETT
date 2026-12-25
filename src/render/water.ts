@@ -1,108 +1,105 @@
 // The Cut. A mirror pass is broken into strips by the ripples, the way a river
 // does it, with foam where the boats have been and glitter toward the sun.
-import { HalfFloatType, LinearFilter, Matrix4, Mesh, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Vector4, WebGLRenderTarget } from 'three';
+import { CustomBlending, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, Plane, PlaneGeometry, ShaderMaterial, UniformsLib, UniformsUtils, Vector4, WebGLRenderTarget } from 'three';
 import type { Object3D, Scene, WebGLRenderer } from 'three';
-import { CLOUDS, COMMON } from './glsl.ts';
-import { look } from './look.ts';
-import { shared } from './paint.ts';
+import { CLOUDS, COMMON, LIGHT } from './glsl.ts';
+import { look, LAMP_COUNT } from './look.ts';
+import { PATCH, Waves } from './waves.ts';
 
 export interface Wake { x: number; z: number; heading: number; speed: number; length: number }
 
 export class Water {
   readonly mesh: Mesh;
   private target: WebGLRenderTarget;
-  private cam = new PerspectiveCamera();
+  readonly cam = new PerspectiveCamera(); /** Whether there is a mirror to look in at all. */ get mirrored() { return this.mat.uniforms.uHasMirror as { value: number }; }
   private mat: ShaderMaterial;
-  private m = new Matrix4();
+  private m = new Matrix4(); private plane = new Plane();
   enabled = true;
   /** Level of the river, metres. Moves with the tide. */
   level = 0;
   hide: Object3D[] = [];
 
+  private waves = new Waves();
   constructor(size = 640) {
-    this.target = new WebGLRenderTarget(size, size, { minFilter: LinearFilter, magFilter: LinearFilter, type: HalfFloatType, samples: 0 });
+    this.target = new WebGLRenderTarget(size, size, { minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, type: HalfFloatType, samples: 0, generateMipmaps: true });
     this.mat = new ShaderMaterial({
+      lights: true,
+      // It is laid over whatever is under it, and nothing of the river is ever in a corner's shade.
+      transparent: true, depthWrite: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor,
       uniforms: {
-        ...look, uMirror: { value: this.target.texture }, uMirrorMat: { value: new Matrix4() }, uHasMirror: { value: 1 },
+        ...UniformsUtils.clone(UniformsLib.lights), ...look, uMirror: { value: this.target.texture }, uMirrorMat: { value: new Matrix4() }, uHasMirror: { value: 1 },
         uWakeAt: { value: [new Vector4(0, 9999, 0, 0), new Vector4(0, 9999, 0, 0)] }, uWakeLen: { value: [10, 5] },
-        uShore: { value: new Vector4(-240, 214, 0, 0) },
+        uShore: { value: new Vector4(-240, 214, 0, 0) }, uWaveA: { value: this.waves.maps[0].texture }, uWaveB: { value: this.waves.maps[1].texture },
+        uLampAt: look.uLampAt, uLampTint: look.uLampTint,
       },
       vertexShader: /* glsl */`
-        uniform mat4 uMirrorMat; varying vec3 vAt; varying vec4 vMir;
-        void main(){ vec4 w=modelMatrix*vec4(position,1.); vAt=w.xyz; vMir=uMirrorMat*w; gl_Position=projectionMatrix*viewMatrix*w; }`,
+        varying vec3 vAt;
+        void main(){ vec4 w=modelMatrix*vec4(position,1.); vAt=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }`,
       fragmentShader: /* glsl */`
+        #include <common>
+        #include <packing>
+        #include <lights_pars_begin>
+        #include <shadowmap_pars_fragment>
         ${COMMON}
         ${CLOUDS}
-        uniform sampler2D uMirror; uniform float uHasMirror; uniform vec4 uWakeAt[2]; uniform float uWakeLen[2]; uniform vec4 uShore;
-        varying vec3 vAt; varying vec4 vMir;
+        ${LIGHT}
+        uniform sampler2D uMirror, uWaveA, uWaveB; uniform mat4 uMirrorMat; uniform float uHasMirror; uniform vec4 uWakeAt[2]; uniform float uWakeLen[2]; uniform vec4 uShore;
+        varying vec3 vAt;
+        /** What the river shows of the world when it is tilted this way here. */
+        vec3 shown(vec3 V,vec3 n,vec3 at,float far,float blur){
+          vec3 R=reflect(V,n); R.y=abs(R.y)+.003; R=normalize(R); vec3 c=airColor(R); vec4 cl=cloudSoft(R); c=mix(c,cl.rgb,cl.a);
+          if(uHasMirror>.5){ vec4 q=uMirrorMat*vec4(at+R*far,1.); vec2 uv=q.xy/q.w; vec2 e=smoothstep(vec2(0.),vec2(.03),uv)*smoothstep(vec2(0.),vec2(.03),1.-uv); vec4 m=textureLod(uMirror,clamp(uv,.002,.998),blur); c=mix(c,m.rgb/max(m.a,.004),m.a*mix(.0,1.,min(e.x,e.y))); }
+          return c;
+        }
         void main(){
-          vec3 eye=cameraPosition, v=vAt-eye; float dist=length(v); vec3 V=v/dist;
-          vec2 p=vAt.xz; float t=uTime*.62*(1.-uStill);
-          float calm=1./(1.+dist*.0105), fine=1./(1.+dist*.045);
-          vec2 w=normalize(uWind.xz);
-          vec2 q=vec2(dot(p,w),dot(p,vec2(-w.y,w.x)));
-          // Swell, chop and riffle. Each set is longer across the wind than along it.
-          vec2 e=vec2(.35,0.);
-          #define SURF(P) ( vnoise((P)*vec2(.34,.085)+vec2(-t*.55,t*.05))*1.05 + vnoise((P)*vec2(1.15,.31)+vec2(-t*.95,3.+t*.13))*.42*calm + vnoise((P)*vec2(3.6,1.35)+vec2(-t*1.7,t*.4))*.145*fine )
-          float h=SURF(q), hx=SURF(q+e.xy), hy=SURF(q+e.yx);
-          vec2 slopeQ=vec2(h-hx,h-hy)/e.x*(1.+.9*uRain);
-          vec2 slope=vec2(slopeQ.x*w.x-slopeQ.y*w.y,slopeQ.x*w.y+slopeQ.y*w.x);
-          float flat_=mix(.62,.30,smoothstep(10.,260.,dist));
-          vec3 n=normalize(vec3(slope.x*flat_,1.,slope.y*flat_));
-          if(uRain>.01){ vec2 c=floor(p*2.6); vec2 f=fract(p*2.6)-.5; float r=hash12(c), a=fract(uTime*1.1+r); float ring=smoothstep(.06,.0,abs(length(f)-a*.5))*(1.-a); n.xz+=normalize(f+1e-4)*ring*.32*uRain*fine; n=normalize(n); }
-          vec3 R=reflect(V,n); R.y=abs(R.y)+.004;
-          float cosv=clamp(-V.y,0.,1.);
-          float fres=.035+.965*pow(1.-clamp(dot(-V,n),0.,1.),5.);
-          fres=clamp(fres*(1.-.18*smoothstep(0.,.2,cosv)),0.,1.);
-          vec3 air=airColor(R); vec4 cl=cloudSoft(normalize(vec3(R.x,R.y+.012,R.z))); { float far_=smoothstep(.05,.36,R.y); cl.a=mix(.34,cl.a,far_)*mix(.42,1.,smoothstep(6.,70.,dist)); cl.rgb=mix(mix(uCloudShade,uCloudLit,.55),cl.rgb,.35+.65*far_); }
-          air=mix(air,cl.rgb,cl.a*.92);
-          vec3 mirror=air;
-          if(uHasMirror>.5){
-            vec2 uv=vMir.xy/vMir.w;
-            // Broken into strips: long vertical smears, short sideways shifts.
-            vec2 shift=vec2(n.x*.055,n.z*.05+abs(n.x)*.03)*(.35+1.4*calm)*vec2(1.,2.1);
-            vec4 s=texture2D(uMirror,clamp(uv+shift,vec2(.002),vec2(.998)));
-            vec4 s2=texture2D(uMirror,clamp(uv+shift*1.9+vec2(0.,.012),vec2(.002),vec2(.998)));
-            s=mix(s,s2,.42);
-            mirror=mix(air,s.rgb,s.a);
-          }
-          // Down into the green. The shallows by each bank are paler.
-          float bank=min(p.x-uShore.x,uShore.y-p.x);
-          float shoal=1.-smoothstep(-2.,26.,bank);
-          float day=dot(uSunColor,vec3(.3,.5,.2))+dot(uShade,vec3(.2,.3,.2));
-          vec3 body=uSea*(.75+.6*h)+uSea*vec3(1.5,1.45,.9)*shoal*.8;
-          body+=vec3(.0035,.0190,.0145)*day*(.55+.75*smoothstep(.45,1.1,h));
-          float through=pow(clamp(dot(normalize(vec3(V.x,0.,V.z)),normalize(vec3(uSun.x,0.,uSun.z))),0.,1.),3.);
-          body+=vec3(.010,.052,.030)*day*through*smoothstep(.62,1.15,h);
-          vec3 c=mix(body,mirror,fres*.94);
-          // Sun path.
-          vec3 H=normalize(uSun-V); float nh=max(dot(n,H),0.);
-          float s=max(dot(R,uSun),0.);
-          float path=pow(s,90.)*1.1+pow(s,900.)*7.;
-          float spark=smoothstep(.62,.9,vnoise(q*vec2(6.2,2.1)+vec2(-t*3.1,t))); 
-          c+=uSunColor*uDisc*path*(.30+1.5*spark*mix(1.,.4,smoothstep(60.,400.,dist)))*(1.-uRain);
-          c+=uSunColor*(1.-uDisc)*pow(s,240.)*2.2*(1.-uRain);
-          // Foam behind each hull.
+          vec3 eye=cameraPosition, v=vAt-eye; float dist=length(v); vec3 V=v/dist; vec2 p=vAt.xz; float t=uTime*(1.-uStill*.85);
+          vec2 w=normalize(uWind.xz), q=vec2(dot(p,w),dot(p,vec2(-w.y,w.x)));
+          // The wind comes in patches. Between them the river is nearly glass.
+          float gust=vnoise(vec2(q.x*.016-t*.035,q.y*.031))*.62+vnoise(vec2(q.x*.052-t*.06,q.y*.085)+7.)*.38, breeze=mix(.34,1.30,smoothstep(.30,.70,gust))*(1.+.9*uRain);
+          float bank=min(p.x-uShore.x,uShore.y-p.x), lee=mix(.55,1.,smoothstep(0.,22.,bank)); breeze*=lee;
+          vec4 a=texture2D(uWaveA,q/${PATCH[0].size}); vec2 qb=mat2(.921,.390,-.390,.921)*q; vec4 b=texture2D(uWaveB,qb/${PATCH[1].size}); vec2 bs=vec2(dot(b.xy,vec2(.921,.390)),dot(b.xy,vec2(-.390,.921)));
+          float ga=mix(.62,1.,breeze)*breeze, gb=breeze; vec2 s=a.xy*ga+bs*gb; float h=a.z*ga, rest=max(a.w-dot(a.xy,a.xy),0.)*ga*ga+max(b.w-dot(b.xy,b.xy),0.)*gb*gb+.0004;
+          s=vec2(s.x*w.x-s.y*w.y,s.x*w.y+s.y*w.x);
+          // Behind each hull: the wash, and the two long arms that every boat trails at the same angle, whatever its speed.
+          float white=0.;
           for(int i=0;i<2;i++){
-            vec4 k=uWakeAt[i]; vec2 r=p-k.xy; vec2 dir=vec2(cos(k.z),sin(k.z)); float along=dot(r,dir), side=dot(r,vec2(-dir.y,dir.x)); float L=uWakeLen[i];
-            if(abs(along)>140.||abs(side)>60.) continue;
-            float back=-(along+L*.42), sp=k.w;
-            float lace=vnoise(p*vec2(2.1,2.1)+vec2(0.,uTime*.3))*.6+vnoise(p*6.3)*.4;
-            float churn=exp(-abs(side)/(L*.09+max(back,0.)*.04))*smoothstep(-1.5,1.5,back)*exp(-max(back,0.)/(16.+44.*sp));
-            float vee=exp(-abs(abs(side)-L*.14-max(back+L*.86,0.)*.24)*1.15)*smoothstep(-L*.94,-L*.80,-along-L*.0)*exp(-max(back+L*.8,0.)/(12.+30.*sp));
-            float skirt=exp(-max(abs(side)-L*.155,0.)*2.6)*(1.-smoothstep(L*.46,L*.53,abs(along)));
-            float f=(churn*1.25+vee*.8)*sp+skirt*(.10+.26*sp);
-            float foam=smoothstep(.36,.86,lace*.8+f*.75)*clamp(f*1.7,0.,1.);
-            c=mix(c,(uShade*.75+uSunColor*.24*max(uSun.y+.2,.0)+uSunside*.12)*(.62+.5*lace),foam*.82);
+            vec4 k=uWakeAt[i]; vec2 r=p-k.xy, dir=vec2(cos(k.z),sin(k.z)), out_=vec2(-dir.y,dir.x); float along=dot(r,dir), side=dot(r,out_), L=uWakeLen[i], sp=k.w;
+            if(abs(along)>170.||abs(side)>70.) continue;
+            float back=-(along-L*.40), aft=-(along+L*.42), lace=vnoise(p*2.1+vec2(0.,t*.3))*.55+vnoise(p*6.3)*.45;
+            if(back>0.&&sp>.02){
+              float sgn=sign(side), arm=abs(side)-L*.13-back*.354, wide=.7+back*.055, env=exp(-arm*arm/(wide*wide))*exp(-back/(26.+70.*sp))*smoothstep(0.,2.,back); vec2 go=normalize(dir*.574+out_*sgn*-.819); float ph=dot(r,go)*(2.9/(.5+1.6*sp)); float am=.30*sp*env*cos(ph+arm*.8); s+=go*am;
+              float inn=smoothstep(back*.354+L*.13,back*.2,abs(side))*exp(-back/(34.+50.*sp)); s+=dir*inn*.055*sp*cos(back*(.72/(.25+sp*sp)));
+              s+=(vec2(vnoise(p*1.7+t*.5),vnoise(p*1.7+9.-t*.4))-.5)*.5*sp*exp(-abs(side)/(L*.10+back*.03))*exp(-max(aft,0.)/40.)*smoothstep(-1.,1.,aft);
+            }
+            float churn=exp(-abs(side)/(L*.075+max(aft,0.)*.030))*smoothstep(-1.2,1.2,aft)*exp(-max(aft,0.)/(10.+38.*sp)), vee=exp(-abs(abs(side)-L*.14-max(back,0.)*.20)*1.5)*smoothstep(-.4,1.,back)*exp(-max(back,0.)/(7.+18.*sp)), skirt=exp(-max(abs(side)-L*.155,0.)*3.4)*(1.-smoothstep(L*.46,L*.52,abs(along)));
+            float f=(churn*1.2+vee*.75)*sp+skirt*(.06+.22*sp); white=max(white,smoothstep(.40,.88,lace*.82+f*.72)*clamp(f*1.7,0.,1.));
           }
-          // A thin restless line where the river meets the wall.
-          float lap=smoothstep(2.4,.0,abs(bank-1.0-.6*sin(p.y*.31+t)))*smoothstep(.45,.8,vnoise(p*vec2(1.2,.9)+t*.4)); c+=(uShade*.35+uSunside*.12)*lap*.32;
-          c=hazeOver(c,vAt,eye);
-          gl_FragColor=vec4(grade(c,gl_FragCoord.xy),1.);
+          if(uRain>.01){ for(int i=0;i<2;i++){ vec2 g=p*(i==0?2.3:3.7)+float(i)*13.7, c=floor(g), f=fract(g)-.5; float r=hash12(c), a1=fract(t*(.9+.3*float(i))+r); f-=(vec2(hash12(c+floor(t*(.9+.3*float(i))+r)),hash12(c+3.3+floor(t*(.9+.3*float(i))+r)))-.5)*.5; float l=length(f), ring=sin((l-a1*.42)*62.)*exp(-pow((l-a1*.42)*17.,2.))*(1.-a1); s+=f/max(l,.02)*ring*.55*uRain/(1.+dist*.09); } rest+=.010*uRain; }
+          vec3 n=normalize(vec3(-s.x,1.,-s.y)); float cosv=max(-V.y,.0015), nv=max(dot(n,-V),.02), sig=sqrt(rest);
+          // Seen low across the river, the waves that face you hide the ones that don't.
+          n=normalize(n+vec3(-V.x,0.,-V.z)*sig*(1.-smoothstep(0.,.45,cosv))*.85);
+          float F=.02+.98*pow(1.-nv,5.*exp(-2.69*sig))/(1.+22.7*pow(sig,1.5)); F=clamp(F,.02,1.);
+          float far=4.+dist*.16+34.*smoothstep(20.,260.,dist), blur=clamp(log2(1.+sig*46.)*.9,0.,3.6); vec3 lean=vec3(V.x,0.,V.z)/max(length(V.xz),.05)*sig*.85;
+          vec3 mirror=shown(V,n,vAt,far,blur)*.46+shown(V,normalize(n+lean),vAt,far,blur)*.27+shown(V,normalize(n-lean),vAt,far,blur)*.27;
+          // Down into it. River water here is the color of strong tea with a little green in it, and you can see about as far as your elbow.
+          float shade=castShade(vAt,vec3(0.,1.,0.)); vec3 day=uSunColor*shade*max(uSun.y,0.)*(1.-.45*pow(1.-max(uSun.y,0.),3.))+skyLight(vec3(0.,1.,0.));
+          float silt=vnoise(p*.021+3.)*.6+vnoise(p*.083)*.4, shoal=1.-smoothstep(-1.,16.,bank); vec3 stain=mix(vec3(.0165,.0215,.0120),vec3(.040,.036,.020),clamp(silt*.55+shoal*.75,0.,1.));
+          vec3 body=day*stain; vec2 to=normalize(uSun.xz+1e-5); float toward=max(dot(normalize(V.xz+1e-5),to),0.);
+          body+=uSunColor*shade*vec3(.010,.013,.0045)*pow(toward,3.)*smoothstep(-.01,.055,h)*smoothstep(.02,.25,uSun.y+.12);
+          vec3 c=body*(1.-F)+mirror*F;
+          // The sun, once for every little wave that happens to be facing right.
+          { vec3 H=normalize(uSun-V); float hy=max(H.y,.05); vec2 k=-H.xz/hy+s*0.; vec2 dk=k+s; float m2=max(rest*2.1,.0011), D=exp(-dot(dk,dk)/m2)/(3.14159*m2*hy*hy*hy*hy); float vh=max(dot(-V,H),0.), Fs=.02+.98*pow(1.-vh,5.); c+=uSunColor*shade*3.14159*Fs*min(D,2600.)/max(4.*(cosv+.045),.05)*uDisc; if(uDisc<.5) c+=uSunColor*3.14159*Fs*min(D,900.)/max(4.*(cosv+.05),.05); }
+          for(int i=0;i<${LAMP_COUNT};i++){ vec3 l=uLampAt[i].xyz-vAt; float R=uLampAt[i].w*2.6, d2=dot(l,l); if(d2>R*R) continue; vec3 L=l/sqrt(d2), H=normalize(L-V); float hy=max(H.y,.05); vec2 dk=-H.xz/hy+s; float m2=max(rest*2.1,.0011)+.02/(1.+d2); float D=exp(-dot(dk,dk)/m2)/(3.14159*m2*hy*hy*hy*hy); c+=uLampTint[i]*reachOf(d2,R)*3.14159*(.02+.98*pow(1.-max(dot(-V,H),0.),5.))*min(D,300.)/max(4.*(cosv+.05),.05); }
+          c=mix(c,(uSunColor*shade*max(uSun.y+.05,0.)*.9+skyLight(vec3(0.,1.,0.)))*.62,white*.80);
+          // Where it laps at the bank it is thin, and has bubbles in it.
+          float edge=bank+(vnoise(p*vec2(.9,.55)+t*.11)-.5)*.5+.10*sin(p.y*.21+t*.55), thin=smoothstep(-.35,1.1,edge), lap=smoothstep(.55,.0,abs(edge-.12))*smoothstep(.42,.72,vnoise(p*vec2(3.1,2.2)+t*.2)*.6+vnoise(p*8.7)*.4); c=mix(c,(uSunColor*shade*max(uSun.y+.05,0.)+skyLight(vec3(0.,1.,0.)))*.40,lap*.35);
+          float whole=clamp(max(max(thin,F),max(white,lap*.5)),0.,1.);
+          vec4 hz=hazeAt(vAt,eye); c=mix(c,hz.rgb,hz.a); whole=max(whole,hz.a);
+          gl_FragColor=vec4(grade(c,gl_FragCoord.xy)*whole,whole);
         }`,
     });
     this.mesh = new Mesh(new PlaneGeometry(2600, 2600, 1, 1).rotateX(-Math.PI / 2), this.mat);
-    this.mesh.name = 'water'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = false;
+    this.mesh.name = 'water'; this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.renderOrder = -1;
   }
 
   resize(size: number) { this.target.setSize(size, size); }
@@ -111,6 +108,8 @@ export class Water {
     if (w) { v.set(w.x, w.z, w.heading, w.speed); (this.mat.uniforms.uWakeLen.value as number[])[slot] = w.length; } else v.set(0, 9999, 0, 0);
   }
 
+  /** Move the waves on. */
+  tick(renderer: WebGLRenderer) { this.waves.draw(renderer, look.uTime.value * (1 - look.uStill.value * .85)); }
   /** Draw the mirrored town. Call before the main pass. */
   reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera) {
     this.mesh.position.y = this.level;
@@ -128,19 +127,19 @@ export class Water {
     c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
     const bias = MIRROR_BIAS;
     (this.mat.uniforms.uMirrorMat.value as Matrix4).copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
+    // Nothing from under the water may show in it: tip the near side of the view until it lies along the surface. (Lengyel's way. A discard in every shader would cost phones their early depth test.)
+    const w = this.plane.setComponents(0, 1, 0, .02 - this.level).applyMatrix4(c.matrixWorldInverse), n = w.normal, sx = (Math.sign(n.x / px[0]) + px[8]) / px[0], sy = (Math.sign(n.y / px[5]) + px[9]) / px[5], k = 2 / (n.x * sx + n.y * sy - n.z + w.constant * (1 + px[10]) / px[14]);
+    px[2] = n.x * k; px[6] = n.y * k; px[10] = n.z * k + 1; px[14] = w.constant * k; c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
 
     const seen = this.mesh.visible, states = this.hide.map(o => o.visible);
     this.mesh.visible = false; for (const o of this.hide) o.visible = false;
     const sky = scene.getObjectByName('sky'), skySeen = sky?.visible ?? false; if (sky) sky.visible = false;
-    shared.uClipY.value = this.level - 0.02;
-    const auto = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
     const old = renderer.getRenderTarget();
     renderer.setRenderTarget(this.target); renderer.setClearColor(0x000000, 0); renderer.clear();
     renderer.render(scene, c);
-    renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = auto;
-    shared.uClipY.value = -100;
+    renderer.setRenderTarget(old);
     this.mesh.visible = seen; this.hide.forEach((o, i) => { o.visible = states[i]; }); if (sky) sky.visible = skySeen;
   }
-  dispose() { this.target.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
+  dispose() { this.waves.dispose(); this.target.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
 }
 const MIRROR_BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);

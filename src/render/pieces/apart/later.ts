@@ -29,8 +29,8 @@ export function callBoats(opt?: Opt): Mesh {
   k.paint(P.rope); k.sag([192.6, 2.12, -4.0], [193.6, 0.55, -5.1], 0.22, 0.011, 8, 4); if (!one) k.sag([192.6, 2.12, -4.0], [193.3, 0.55, -6.7], 0.35, 0.011, 9, 4); if (Number(opt?.n ?? 2) > 2) k.sag([192.6, 2.12, -4.0], [193.4, 0.55, -8.35], 0.5, 0.011, 10, 4); k.paint(P.iron).lathe([[0.09, 0], [0.07, 0.1], [0.1, 0.17], [0.05, 0.22]], 9, 192.6, 1.92, -4.0); k.anchor('landing.boat', 191.9, 0.75, -5.0); return weldAll([k.build(), ...parts]);
 }
 export function weldAll(ms: Mesh[]): Mesh {
-  const v = ms.reduce((s, m) => s + m.position.length / 3, 0), n = ms.reduce((s, m) => s + m.index.length, 0), o: Mesh = { ...ms[0], position: new Float32Array(v * 3), normal: new Int8Array(v * 4), color: new Uint8Array(v * 4), aux: new Uint8Array(v * 4), uv: new Float32Array(v * 2), index: new Uint32Array(n) }; let a = 0, b = 0;
-  for (const m of ms) { const c = m.position.length / 3; o.position.set(m.position, a * 3); o.normal.set(m.normal, a * 4); o.color.set(m.color, a * 4); o.aux.set(m.aux, a * 4); o.uv.set(m.uv, a * 2); for (let i = 0; i < m.index.length; i++) o.index[b + i] = m.index[i] + a; a += c; b += m.index.length; } return o;
+  const v = ms.reduce((s, m) => s + m.position.length / 3, 0), n = ms.reduce((s, m) => s + m.index.length, 0), o: Mesh = { ...ms[0], position: new Float32Array(v * 3), normal: new Int8Array(v * 4), color: new Uint8Array(v * 4), aux: new Uint8Array(v * 4), uv: new Float32Array(v * 2), edge: new Int16Array(v * 4), more: new Uint8Array(v * 4), index: new Uint32Array(n) }; let a = 0, b = 0;
+  for (const m of ms) { const c = m.position.length / 3; o.position.set(m.position, a * 3); o.normal.set(m.normal, a * 4); o.color.set(m.color, a * 4); o.aux.set(m.aux, a * 4); o.uv.set(m.uv, a * 2); if (m.edge) o.edge!.set(m.edge, a * 4); if (m.more) o.more!.set(m.more, a * 4); for (let i = 0; i < m.index.length; i++) o.index[b + i] = m.index[i] + a; a += c; b += m.index.length; } return o;
 }
 
 // ---- the footbridge

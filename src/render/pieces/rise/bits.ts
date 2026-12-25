@@ -167,7 +167,7 @@ export function sash(k: Kit, paint: Paint, o: Hole, opt: { nx?: number; ny?: num
 }
 /** Old glass, no two panes quite in the same plane. */
 export function panes(k: Kit, paint: Paint, o: Hole, nx = 2, ny = 2, z = -0.075, odd?: (i: number, j: number) => Paint | undefined) {
-  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const e = () => z + (k.rand() - 0.5) * 0.012, x0 = o.x + o.w * i / nx, x1 = o.x + o.w * (i + 1) / nx, y0 = o.y + o.h * j / ny, y1 = o.y + o.h * (j + 1) / ny; k.paint(odd?.(i, j) ?? paint).quad([x0, y0, e()], [x1, y0, e()], [x1, y1, e()], [x0, y1, e()]); }
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const e = () => z + (k.rand() - 0.5) * 0.012, x0 = o.x + o.w * i / nx, x1 = o.x + o.w * (i + 1) / nx, y0 = o.y + o.h * j / ny, y1 = o.y + o.h * (j + 1) / ny; const other = odd?.(i, j); if (other) k.paint(other).quad([x0, y0, e()], [x1, y0, e()], [x1, y1, e()], [x0, y1, e()]); else k.paint(paint).pane(x0, y0, x1, y1, e(), o, e() - z); }
 }
 /** Hanging cloth with folds in it. `gather` narrows it at the bottom, tied back. */
 export function curtain(k: Kit, paint: Paint, x0: number, x1: number, y0: number, y1: number, z: number, opt: { folds?: number; deep?: number; both?: boolean; gather?: number; tie?: 'l' | 'r' } = {}) {
@@ -254,7 +254,7 @@ export function post(k: Kit, x: number, y0: number, y1: number, z: number, paint
 
 // ---- light and paper
 
-export const bulb = (k: Kit, x: number, y: number, z: number, r = 0.05, paint: Paint = P.lamp) => k.paint(paint).lathe([[0.002, -r], [r * 0.98, -r * 0.05], [r * 0.4, r * 1.2]], 7, x, y, z, { caps: false });
+export const bulb = (k: Kit, x: number, y: number, z: number, r = 0.05, paint: Paint = P.lamp) => k.paint(paint).ball(r, r, r, x, y - r * 0.05, z, 10, 6).lathe([[r * 0.8, r * 0.45], [r * 0.42, r * 1.2]], 9, x, y, z, { caps: false });
 /** A shade on a flex, with its bulb. y is the rim. */
 export function pendant(k: Kit, x: number, y: number, z: number, top: number, shade: Paint, r = 0.17, light?: { r?: number; p?: number; c?: number; name?: string }) {
   k.paint(P.black); rod(k, [x, y + 0.1, z], [x, top, z], 0.007, 3); k.paint(shade).lathe([[r, 0], [r * 0.93, 0.03], [r * 0.4, 0.09], [0.03, 0.12]], 11, x, y, z, { caps: false }); k.paint(lit(tint(P.cream, 0xf0e2bf), 0.3)).lathe([[r * 0.3, 0.09], [r * 0.985, 0]], 11, x, y, z, { caps: false }); bulb(k, x, y + 0.02, z, 0.04);

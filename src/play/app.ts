@@ -8,7 +8,8 @@ import { DAY, dayOfYear, minuteOf } from '../core/clock.ts';
 import { Ambience, type Here } from '../audio/ambience.ts';
 import type { Sound } from '../audio/types.ts';
 import type { Hands } from '../render/people/own.ts';
-import type { SculptOptions } from '../render/people/sculpt.ts';
+import { PEOPLE } from '../render/around.ts';
+import type { Sculpted, SculptOptions } from '../render/people/sculpt.ts';
 import { look as light } from '../render/look.ts';
 import { Stage, type Tier } from '../render/stage.ts';
 import { Actors, type MakeFigure, type Person } from './actors.ts';
@@ -30,13 +31,14 @@ import { TownSet } from './set.ts';
 import { keepSettings, loadSettings, type Settings } from './settings.ts';
 import { Shop } from './shopfront.ts';
 import { makeStandin } from './standin.ts';
+import { Governor } from './govern.ts';
 import { Grip, isDoor } from './grip.ts';
 import { toyFor } from './toys.ts';
 import { Things } from './things.ts';
 import { inward } from './ground.ts';
 
 /** The parts other workshops make. Anything missing is simply left out. */
-export interface Parts { sound: Sound; figure?: MakeFigure; hands?: () => Hands; look?: (id: number, age: number, seed: number, pron?: Pronoun, kin?: number) => Look; shop: (() => Worker) | null; game: (() => Worker) | null }
+export interface Parts { sound: Sound; figure?: MakeFigure; hands?: () => Hands; look?: (id: number, age: number, seed: number, pron?: Pronoun, kin?: number) => Look; shop: (() => Worker) | null; game: (() => Worker) | null; /** Works out the light in rooms. Without it they are lit by rule of thumb. */ mill?: (() => Worker) | null }
 const PLAIN = principal(18)!.look;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
@@ -74,16 +76,16 @@ export class App {
   // ---- getting ready
   /** Build the stage. False if this machine cannot draw it, in which case the words still work. */
   light(tier?: Tier): boolean {
-    try { this.stage = new Stage(this.canvas); } catch { this.stage = null; this.settings.mode = 'read'; document.documentElement.classList.add('no-stage'); return false; }
-    const s = this.stage, shop = this.shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.plate = new Plate(this.ui); this.seam = new Seam(this.ui); this.looking.onstep = done => this.set.deep.looking(done); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => { this.chose = performance.now(); void this.sound.unlock(); }; this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
-    this.actors = new Actors(this.set, this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, this.pulse, n => this.performer.point(n), this.parts.figure ? o => shop.person(o) : null); this.things = new Things(this.set, shop, this.actors); this.set.extra = out => this.things.lamps(out);
-    if (this.parts.hands) { this.hands = this.parts.hands(); this.hands.camera = s.camera; s.scene.add(this.hands.root); this.things.hands = this.hands; } this.things.later = s => this.pulse.wait(s, false);
+    try { this.stage = new Stage(this.canvas, { mill: this.parts.mill }); } catch { this.stage = null; this.settings.mode = 'read'; document.documentElement.classList.add('no-stage'); return false; }
+    const s = this.stage, shop = this.shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.plate = new Plate(this.ui); this.seam = new Seam(this.ui); this.looking.onstep = done => this.set.deep.looking(done); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.curtain.ready = () => !s.waiting(false); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => { this.chose = performance.now(); void this.sound.unlock(); }; this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
+    const make = ((o: SculptOptions, made?: Sculpted) => { const f = (this.parts.figure ?? makeStandin as MakeFigure)(o, made); f.root.traverse(q => q.layers.set(PEOPLE)); return f; }) as MakeFigure; this.actors = new Actors(this.set, make, this.pulse, n => this.performer.point(n), this.parts.figure ? o => shop.person(o) : null); this.things = new Things(this.set, shop, this.actors); this.set.extra = out => this.things.lamps(out);
+    if (this.parts.hands) { this.hands = this.parts.hands(); this.hands.camera = s.camera; s.me = this.hands.root; s.scene.add(this.hands.root); this.things.hands = this.hands; } this.things.later = s => this.pulse.wait(s, false);
     this.actors.me = () => ({ body: this.eye.body, feet: this.eye.feet, yaw: this.eye.yaw }); this.ambience = new Ambience(this.sound); this.actors.onstep = (at, v) => { const d = at.distanceTo(this.eye.at); if (d < 26) this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .7 }); }; this.eye.onstep = (at, v) => this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .5 });
     this.performer = new Performer({ stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, hands: this.hands, captions: this.captions, handles: this.handles, sound: this.sound, pulse: this.pulse, curtain: this.curtain, motion: () => !this.still, turns: this.settings.turn, ring: (at, k) => this.ripple(at, k), plate: this.plate, seam: this.seam });
-    this.crowd = new Crowd({ stage: s, set: this.set, eye: this.eye, actors: this.actors, performer: this.performer, make: this.parts.figure ?? makeStandin as (o: SculptOptions) => ReturnType<MakeFigure>, sculpt: this.parts.figure ? o => shop.person(o) : null, ask: (spots, t, most) => this.link.ask({ k: 'crowd', spots, t, most }), who: (pid, k) => this.known(pid, k), frame: () => this.frame?.desk ? null : this.frame, still: () => this.still });
+    this.crowd = new Crowd({ stage: s, set: this.set, eye: this.eye, actors: this.actors, performer: this.performer, make, sculpt: this.parts.figure ? o => shop.person(o) : null, ask: (spots, t, most) => this.link.ask({ k: 'crowd', spots, t, most }), who: (pid, k) => this.known(pid, k), frame: () => this.frame?.desk ? null : this.frame, still: () => this.still });
     this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.sight(a.on!), { rate: 2 }); };
     this.input = new Input(this.canvas, { look: (x, y) => { if (this.grip.drag(-x / 2.2)) return; this.eye.drag(x, y); this.hint.classList.remove('on'); this.looked = true; }, tap: (x, y) => this.tap(x, y), key: (k, e) => this.key(k, e), press: () => {}, first: () => void this.sound.unlock(), pick: d => this.cycle(d), choose: () => { if (this.performer.playing) { this.pulse.hurry(); return; } const b = document.activeElement; if (b instanceof HTMLButtonElement) b.click(); else this.handles.focusFirst(); }, back: () => this.back() });
-    s.setTier(tier ?? (this.settings.tier === 'auto' ? 'high' : this.settings.tier)); this.auto = !tier && this.settings.tier === 'auto'; let fitted: ReturnType<typeof setTimeout> | undefined; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; if (this.seam.on) { clearTimeout(fitted); fitted = setTimeout(() => this.performer.refit(), 260); } }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
+    s.setTier(tier ?? (this.settings.tier === 'auto' ? 'high' : this.settings.tier)); void s.dress(); this.auto = !tier && this.settings.tier === 'auto'; let fitted: ReturnType<typeof setTimeout> | undefined; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; if (this.seam.on) { clearTimeout(fitted); fitted = setTimeout(() => this.performer.refit(), 260); } }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
     this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.sound.rest(); else if (!this.shut) { this.last = 0; this.sound.wake(); } }); return true;
   }
@@ -182,13 +184,14 @@ export class App {
   }
   /** Sound you can see. */
   private ripple(at: Vector3, k = 1) { const cam = this.stage!.camera, p = at.clone().project(cam), w = this.canvas.clientWidth, h = this.canvas.clientHeight, r = el('i', 'ring'), front = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; let x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h; if (!front) { x = turnBy(this.eye.yaw, this.eye.toward(at).yaw) > 0 ? 0 : w; y = h * .45; } r.style.left = x + 'px'; r.style.top = y + 'px'; r.style.setProperty('--k', String(Math.abs(k))); if (k < 0) r.classList.add('in'); this.rings.append(r); r.addEventListener('animationend', () => r.remove()); if (this.rings.childElementCount > 14) this.rings.firstElementChild!.remove(); }
-  private slow = 0;
-  private govern(ms: number) { if (!this.auto || document.hidden) return; this.slow += ms > 24 ? 1 : ms < 18 ? -1 : 0; this.slow = Math.max(-60, this.slow); if (this.slow > 80 && this.stage!.tier !== 'low') { this.stage!.setTier(this.stage!.tier === 'high' ? 'medium' : 'low'); this.slow = -40; } }
+  /** Sharpness first, then the finer light, then every second picture. */
+  private pace: Governor | null = null; private skip = false;
+  private govern(ms: number) { const s = this.stage!; if (!this.auto || document.hidden || this.shop.owing) return; const g = this.pace ??= new Governor(s.tier); if (!g.frame(ms)) return; if (g.tier !== s.tier) s.setTier(g.tier); s.sharpen(g.scale); }
   /** A tool that takes pictures moves the clock itself, in even steps, however long each one takes to draw. `view` stands the camera somewhere nobody is. */
   byHand = false; view: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   private tick(now: number) {
     requestAnimationFrame(t => this.tick(t)); if (this.byHand) return; const raw = this.last ? now - this.last : 16; this.last = now; if (this.paused && this.drawn) return; if (this.shut) { if (this.stale && this.drawn) { this.stale = false; this.stage!.render(); } return; }
-    if (this.drawn) this.govern(raw); this.step(Math.min(this.rush > 1 ? .4 : .1, raw / 1000));
+    if (this.pace?.half && this.drawn && (this.skip = !this.skip)) { this.last = now - raw; return; } if (this.drawn) this.govern(raw); this.step(Math.min(this.rush > 1 ? .4 : .1, raw / 1000));
   }
   /** One step of so many seconds, and a picture of it if wanted. */
   step(dt: number, draw = true) {

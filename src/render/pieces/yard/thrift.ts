@@ -48,8 +48,8 @@ export function thrift(m: Mesh, opt: { eyes?: Eyes; floor?: number; inside?: boo
   // Close up the gaps.
   const nv = P.length / 3, to = new Int32Array(nv).fill(-1); let kept = 0, v = 0; for (let t = 0; t < n; t++) if (!gone[t]) { kept++; for (let j = 0; j < 3; j++) to[I[t * 3 + j]] = 0; }
   for (let i = 0; i < nv; i++) if (to[i] === 0) to[i] = v++;
-  const out: Mesh = { ...m, position: new Float32Array(v * 3), normal: new Int8Array(v * 4), color: new Uint8Array(v * 4), aux: new Uint8Array(v * 4), uv: new Float32Array(v * 2), index: new Uint32Array(kept * 3) };
-  for (let i = 0; i < nv; i++) { const j = to[i]; if (j < 0) continue; for (let k = 0; k < 3; k++) out.position[j * 3 + k] = P[i * 3 + k]; for (let k = 0; k < 4; k++) { out.normal[j * 4 + k] = m.normal[i * 4 + k]; out.color[j * 4 + k] = m.color[i * 4 + k]; out.aux[j * 4 + k] = m.aux[i * 4 + k]; } out.uv[j * 2] = m.uv[i * 2]; out.uv[j * 2 + 1] = m.uv[i * 2 + 1]; }
+  const out: Mesh = { ...m, position: new Float32Array(v * 3), normal: new Int8Array(v * 4), color: new Uint8Array(v * 4), aux: new Uint8Array(v * 4), uv: new Float32Array(v * 2), edge: new Int16Array(v * 4), more: new Uint8Array(v * 4), index: new Uint32Array(kept * 3) };
+  for (let i = 0; i < nv; i++) { const j = to[i]; if (j < 0) continue; for (let k = 0; k < 3; k++) out.position[j * 3 + k] = P[i * 3 + k]; for (let k = 0; k < 4; k++) { out.normal[j * 4 + k] = m.normal[i * 4 + k]; out.color[j * 4 + k] = m.color[i * 4 + k]; out.aux[j * 4 + k] = m.aux[i * 4 + k]; } out.uv[j * 2] = m.uv[i * 2]; out.uv[j * 2 + 1] = m.uv[i * 2 + 1]; if (m.edge) for (let k = 0; k < 4; k++) out.edge![j * 4 + k] = m.edge[i * 4 + k]; if (m.more) for (let k = 0; k < 4; k++) out.more![j * 4 + k] = m.more[i * 4 + k]; }
   let q = 0; for (let t = 0; t < n; t++) if (!gone[t]) for (let j = 0; j < 3; j++) out.index[q++] = to[I[t * 3 + j]];
   return out;
 }

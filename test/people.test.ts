@@ -163,7 +163,7 @@ function holes(m: Sculpted, rays: number, head = false): { seen: number; open: s
 
 test("the town's paint still has the seams that people need to open", () => {
   // The words of paint.ts are matched exactly. If they change there, somebody has to look at skinMaterial again.
-  const m = skinMaterial(); for (const [what, where, word] of [['fading out', m.fragmentShader, 'gone=uGone'], ['its uniforms', m.fragmentShader, 'uniform float uGone,uShy'], ['mottling that travels with them', m.fragmentShader, 'vnoise3(vRest*.9)'], ['the light round their edges', m.fragmentShader, 'albedo*2.4'], ['the place at rest, declared', m.vertexShader, 'varying vec3 vRest'], ['the place at rest, passed on', m.vertexShader, 'vRest=position']] as const) assert.ok(where.includes(word), `skinMaterial lost ${what}`); m.dispose();
+  const m = skinMaterial(); for (const [what, where, word] of [['fading out', m.fragmentShader, 'gone=uGone'], ['its uniforms', m.fragmentShader, 'uniform float uGone,uShy'], ['mottling that travels with them', m.vertexShader, 'vOwn=position']] as const) assert.ok(where.includes(word), `skinMaterial lost ${what}`); m.dispose();
 });
 
 test('every way of dressing somebody makes a whole body, near and far', () => {

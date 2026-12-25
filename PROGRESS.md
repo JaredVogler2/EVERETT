@@ -36,19 +36,21 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | Piece | State | Proof |
 | --- | --- | --- |
 | Directive saved word for word, standing rules in AGENTS.md | done | this file |
-| Repeatable pictures: 46 places, any screen, even steps, flicker map, side by side | done | `tools/look.mjs`, `tools/views.mjs` |
+| Repeatable pictures: 45 places, any screen, even steps, flicker map, side by side | done | `tools/look.mjs`, `tools/views.mjs` |
 | "Before" pictures on desktop, phone and phone on its side | done | to be put in `evidence/look/` with the first comparison |
-| Light, surfaces, sky, water, air | started | |
+| Light that bounces, surfaces from scans, a sky worked out from air, clouds, waves, river mirror, film | first version in | [how it works](docs/RENDERER.md), `test/light.test.ts`, `test/surfaces.test.ts`, `test/govern.test.ts` |
 | People | started | |
 | The first evening's real consequences, and what they do to buildings | started | |
-| Marsh, trees, streets, works, homes, and forty years of wear | open | |
+| Marsh, trees, streets, works, homes, and forty years of wear | started: leaves and grasses drawn | |
 | Transitions between lives, cause and chance made visible | open | |
 | Refinement pass 1, 2, 3, each with reviewers, pictures, tests, results | open | |
 | Seventeen scores with evidence | open | |
 
 **What the "before" pictures show.** The staging is good and stays. What gives it away: flat light with no shade where things meet, razor-sharp edges, bare surfaces, leaves cut from paper, plastic color, thick-necked people with drawn-on faces, plain ground, a sky without depth, water without a bottom, and towns that look the same in every history.
 
-**Next action** · Rebuild the light and the surfaces first, because everything else is judged by them.
+**Still wrong with the light, seen in pictures.** Warm pools painted into floors by hand still sit under the real light. The tide line on piles is too sharp. White paint in the wheelhouse reads tan at sunset. No rain falls. Turning vehicles keep the light they were baked with until they stop. Speed on a real phone is not known.
+
+**Next action** · The landscape: live oaks, palmettos and pines made of real leaves, marsh with creeks in it, a flat horizon. The hills behind the works and the flat-topped trees are wrong for this coast.
 
 ## Commands
 
