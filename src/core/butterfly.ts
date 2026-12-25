@@ -21,6 +21,8 @@ export interface Wish {
   fixed?: (d: Decision) => boolean;
   /** Most changes to consider, and most replays to spend. */
   most?: number; runs?: number;
+  /** Somebody has had enough. Whatever has been found by then is what there is. */
+  halt?: () => boolean;
 }
 export interface Change { key: string; ask: string; who: number; t: number; from: string; to: string }
 export interface Finding { changes: Change[]; facts: Record<string, boolean>; lost: string[]; gained: string[]; imagined: Imagined }
@@ -69,12 +71,12 @@ export function* smallest(game: Game, goals: readonly Goal[], wish: Wish, onto: 
     if (Number.isFinite(runs)) tries.sort((a, b) => likely(b.d, early) - likely(a.d, early));
     const wins: Finding[] = [], next: Node[] = []; layers.push(0);
     for (const [n, x] of tries.entries()) {
-      if (checked >= runs) { const best = wins.sort(better)[0] ?? null; return done({ finding: best, why: 'budget', changes: null, ties: wins.slice(1), exact: false, needed: best ? yield* necessary(game, goals, needs, best, id, until) : [] }); }
+      if (checked >= runs || wish.halt?.()) { const best = wins.sort(better)[0] ?? null; return done({ finding: best, why: 'budget', changes: null, ties: wins.slice(1), exact: false, needed: best ? yield* necessary(game, goals, needs, best, id, until) : [] }); }
       const change: Change = { key: x.d.key, ask: x.d.ask, who: x.d.who, t: x.d.t, from: x.d.chosen, to: x.to }, all = [...x.node.changes, change];
       const imagined = yield* game.imagine({ [change.key]: change.to }, until, { id, ...(x.node.imagined ? { after: x.node.imagined } : {}) }); checked++; layers[depth]++;
       const f = weigh(goals, was, all, imagined); if (good(f.facts)) wins.push(f);
       if (!wins.length) { const last = imagined.world.decisions.findIndex(d => d.key === change.key); if (last >= 0) next.push({ changes: all, imagined, decisions: imagined.world.decisions, last }); }
-      onto({ depth, checked: n + 1, of: tries.length, best: wins.length ? [...wins].sort(better)[0] : null }); yield { k: 'work', done: n + 1, of: tries.length };
+      onto({ depth, checked: n + 1, of: tries.length, best: wins.length ? [...wins].sort(better)[0] : null }); yield { k: 'work', done: n + 1, of: tries.length, say: String(depth) };
     }
     if (wins.length) { wins.sort(better); return done({ finding: wins[0], why: 'found', changes: depth, ties: wins.slice(1), exact: true, needed: yield* necessary(game, goals, needs, wins[0], id, until) }); }
     front = next;

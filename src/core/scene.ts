@@ -116,7 +116,7 @@ export interface AskOptions {
   touches?: string[];
 }
 export interface Ask { k: 'ask'; key: string; /** The decision this question would settle. */ settles: string; acts: Act[]; who: Pid; self: string }
-export interface Work { k: 'work'; done: number; of: number }
+export interface Work { k: 'work'; done: number; of: number; /** What is being gone through, when it’s worth saying. */ say?: string }
 /** Part of a scene, split off, that still gets to ask things. */
 export type Part<T = void> = Generator<Ask | Work, T, Reply | undefined>;
 export type Script = (s: Scene) => Generator<Ask | Work, void, Reply | undefined>;

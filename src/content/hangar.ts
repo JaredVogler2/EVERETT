@@ -5,7 +5,7 @@ import { at, clockText } from '../core/clock.ts';
 import { ARI, evening, HOLLIS, INES, JO, KIT, PIM, WREN } from '../core/evening.ts';
 import { KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Scene, Script } from '../core/scene.ts';
-import { fits, inherit, lay, orderFrom, RING, shift, SHIFT, unaided, type Inheritance, type Job, type JobTimes } from '../core/shift.ts';
+import { checks, fits, inherit, lay, orderFrom, RING, shift, SHIFT, unaided, type Inheritance, type Job, type JobTimes, type ShiftFacts } from '../core/shift.ts';
 import { hand, type World } from '../core/world.ts';
 import { inclined, used } from './habits.ts';
 import { minutesOf, numbers, say, who } from './tell.ts';
@@ -23,6 +23,9 @@ const forecast = (jobs: readonly JobTimes[]) => jobs.map(j => `${SHORT[j.id]} ${
 export const handedFrom = (w: World): Inheritance => {
   const c = w.story.choices; return inherit(w.story.evening ?? evening({ pilot: c.pilot ?? 'sail', runner: c.runner ?? 'keep', driver: c.driver ?? 'leave' }, numbers(w)));
 };
+
+/** That shift as it was planned in this history, all the way through. */
+export const planned = (w: World): ShiftFacts => { const f = w.story.flags; return shift(handedFrom(w), { first: f['w18.first'] as Job, bench: f['w18.bench'] as Job, until: f['w18.until'] as 'home' | 'stay', look: f['w18.look'] === 'quick' ? 'quick' : 'close' }); };
 
 export const wren18: Script = function* (s) {
   const story = s.world.story, from = handedFrom(s.world), fit = fits(from), fair = SHIFT.fair, bell = story.bell.length ? story.bell : [...KNOCK];
@@ -58,26 +61,28 @@ export const wren18: Script = function* (s) {
   }
   s.until(THREE_PM).hear('whistle', 'The three o’clock whistle.', { at: 'floor.clock', gain: .6 }).me({ mark: 'floor.board', look: 'floor.pegs' });
 
-  // The board.
-  s.thing('board', 'floor.pegs', JSON.stringify(RING.flatMap(id => [-1, fit[id], -1, SHIFT.check[id]])), `Three strips of wood on three lines of pegs, each cut to the length of a job. ${CALLED.freight} is ${long(fit.freight)} on the jig, and then Hollis has to look at it for ${minutesOf(SHIFT.check.freight)}. ${CALLED.show} is ${long(fit.show)}, and ${long(SHIFT.check.show)}. Etta is ${long(fit.workshop)}, and ${long(SHIFT.check.workshop)}.`);
+  // The board. Hollis makes up his own mind how hard to look, and has been asked before.
+  const look = s.mind('hollis', HOLLIS, [{ id: 'close', say: 'Look as long as it takes' }, { id: 'quick', say: 'Sign a bit sooner' }], () => 'close', { knew: ['five o’clock', 'quarter past five', 'the ring in pencil'], touches: ['floor'] }) as 'close' | 'quick', check = checks(look);
+  s.thing('board', 'floor.pegs', JSON.stringify(RING.flatMap(id => [-1, fit[id], -1, check[id]])), `Three strips of wood on three lines of pegs, each cut to the length of a job. ${CALLED.freight} is ${long(fit.freight)} on the jig, and then Hollis has to look at it for ${minutesOf(check.freight)}. ${CALLED.show} is ${long(fit.show)}, and ${long(check.show)}. Etta is ${long(fit.workshop)}, and ${long(check.workshop)}.`);
   if (from.hands) s.say(ARI, 'It’s an hour because there’s two of us. You’re welcome.', { to: WREN, via: 'far' }); else s.say(JO, 'It’s a two-person job, this one.', { to: WREN, via: 'far' }).say(WREN, 'Who’s the other person?', { to: JO }).say(JO, 'There isn’t one.', { via: 'far' });
   if (from.tool) { s.put(CASS, 'floor.door', { gaze: `p:${WREN}` }).go(CASS, 'bay1.work0', { gait: 'carry', meanwhile: true }).say(CASS, 'Thirty miles with this case on my knees. Where’s my yellow airplane?', { via: 'far' }); s.thing('case', `p:${CASS}`); }
   else s.say(HOLLIS, 'The reamer for the yellow one’s older than you are. It doesn’t like to be hurried.');
   s.say(WREN, 'Can you look at two at once?', { to: HOLLIS }).say(HOLLIS, 'No.').say(WREN, 'Can you look faster?').say(HOLLIS, 'I could look worse.');
+  if (look === 'quick') s.rest(1.6).looks(HOLLIS, 'bay2.craft').say(HOLLIS, 'All right. I’ll look worse.');
 
-  const laid = (first: Job, bench?: Job) => { const f = { ...fit }; if (bench) f[bench] = Math.max(0, f[bench] - SHIFT.help); return lay(orderFrom(first), f, SHIFT.check); };
+  const laid = (first: Job, bench?: Job) => { const f = { ...fit }; if (bench) f[bench] = Math.max(0, f[bench] - SHIFT.help); return lay(orderFrom(first), f, check); };
   const knew = ['the board', 'five o’clock', 'quarter past five', 'six o’clock', ...[...seen].map(x => 'w18.' + x)];
-  const first = (yield* s.ask('first', RING.map((id): Act => { const j = laid(id); return { id, say: id === 'workshop' ? 'Etta first' : CALLED[id] + ' first', on: `peg.${id}`, how: 'peg', weigh: true, aside: forecast(j), with: { pegs: pegs(j) } }; }), { self: () => unaided(from).first, knew, touches: ['floor'] })).a as Job;
+  const first = (yield* s.ask('first', RING.map((id): Act => { const j = laid(id); return { id, say: id === 'workshop' ? 'Etta first' : CALLED[id] + ' first', on: `peg.${id}`, how: 'peg', weigh: true, aside: forecast(j), with: { pegs: pegs(j) } }; }), { self: () => unaided(from, { look }).first, knew, touches: ['floor'] })).a as Job;
   s.thing('board', 'floor.pegs', JSON.stringify(pegs(laid(first)))).hear('peg', undefined, { at: 'floor.pegs' });
   s.say(HOLLIS, `${CALLED[first]}${first === 'workshop' ? ' first' : ''}. All right.`).say(HOLLIS, 'You’ve hands of your own till the first one comes off. What do you want to do with them?', { to: WREN });
   const HELP: Record<Job, [string, string]> = { freight: ['Lay out the island plane’s bolts', 'prep.bolts'], show: ['Ream the yellow one’s pins', 'floor.bench2'], workshop: ['Sit down with Etta', `p:${ETTA}`] };
-  const bench = (yield* s.ask('bench', RING.map((id): Act => { const j = laid(first, id); return { id, say: HELP[id][0], on: HELP[id][1], how: 'signal', weigh: true, aside: forecast(j), with: { pegs: pegs(j) } }; }), { self: () => unaided(from, { first }).bench, knew, touches: ['floor', 'teach'] })).a as Job;
+  const bench = (yield* s.ask('bench', RING.map((id): Act => { const j = laid(first, id); return { id, say: HELP[id][0], on: HELP[id][1], how: 'signal', weigh: true, aside: forecast(j), with: { pegs: pegs(j) } }; }), { self: () => unaided(from, { first, look }).bench, knew, touches: ['floor', 'teach'] })).a as Job;
   const jobs = laid(first, bench); s.thing('board', 'floor.pegs', JSON.stringify(pegs(jobs))).hear('peg', undefined, { at: 'floor.pegs' });
   if (bench === 'workshop') s.say(HOLLIS, 'That won’t get anything out the door.', { to: WREN }).say(WREN, 'No.').see('He finds an eraser in his pocket, looks at it, and puts it down on the bench by Etta where they can both see it.').thing('eraser', 'prep.rubber');
   else s.say(HOLLIS, 'I’ll do Etta’s with her. She’ll get the watching of it.').see('Etta puts her glasses down off the top of her other glasses.').me({ mark: bench === 'freight' ? 'floor.prep' : 'floor.bench2', look: 'floor.machineWork' });
 
   // The afternoon, in the order it happens.
-  const plan = { first, bench } as const, f = shift(from, { ...plan, until: 'stay' }), leave = f.leaveBy, lesson = jobs.find(j => j.id === 'workshop')!;
+  const plan = { first, bench, look } as const, f = shift(from, { ...plan, until: 'stay' }), leave = f.leaveBy, lesson = jobs.find(j => j.id === 'workshop')!;
   type Turn = { t: number; go: () => Generator<never, void, never> | void; k: string };
   const turns: Turn[] = jobs.map(j => ({ t: j.finish, k: j.id, go: () => done(s, j.id, j.finish, bench === 'workshop') }));
   if (f.freightAt > SHIFT.freightDue) turns.push({ t: SHIFT.freightDue, k: 'five', go: () => { s.see('Five o’clock. Two men from the island plane walk over to the jig, look at it, and walk back.').say(JO, 'They’ll fly it in the morning.', { to: WREN, via: 'far' }); if (seen.has('hold')) s.think('That cake won’t.'); } });
@@ -100,7 +105,7 @@ export const wren18: Script = function* (s) {
     { id: 'stay', say: left.length ? 'Stay till they’re done' : 'Stay and sweep up', on: 'floor.board', how: 'peg', weigh: true, aside: left.length ? `Last one’s off at ${hm(last)}. The birds are at six.` : 'The birds are at six.' },
   ], { self: () => unaided(from, plan).until, knew: [...knew, 'the last boat'], touches: ['fair', 'floor'] })).a as 'home' | 'stay';
   const facts = shift(from, { ...plan, until }); void facts.jobs;
-  Object.assign(story.flags, { 'w18.first': first, 'w18.bench': bench, 'w18.until': until, 'w18.freight': facts.freightOnTime, 'w18.show': facts.showOnTime, 'w18.trained': facts.trained, 'w18.fair': facts.atFair, 'w18.freightReady': facts.freightReleased, 'w18.showReady': facts.showReleased, 'w18.workshop': facts.workshopDone });
+  Object.assign(story.flags, { 'w18.first': first, 'w18.bench': bench, 'w18.until': until, ...(look === 'quick' ? { 'w18.look': look } : {}), 'w18.freight': facts.freightOnTime, 'w18.show': facts.showOnTime, 'w18.trained': facts.trained, 'w18.fair': facts.atFair, 'w18.freightReady': facts.freightReleased, 'w18.showReady': facts.showReleased, 'w18.workshop': facts.workshopDone });
 
   if (until === 'home') {
     s.thing('coat', 'floor.coat');
@@ -201,6 +206,7 @@ function* theCrate(s: Scene, swept: boolean) {
   s.me({ mark: 'floor.board', look: `p:${JO}` }).put(JO, 'floor.orders', { gaze: `p:${WREN}` }).say(JO, 'You did fine.', { to: WREN }).say(WREN, 'Did I?').say(JO, 'I’m going home, aren’t I?').out(ETTA).go(JO, 'floor.door', { gait: 'walk', meanwhile: true });
   s.until(THREE_PM + SHIFT.close).out(JO).put(HOLLIS, 'floor.bench3', { act: 'fold' }).set('hangarInside', { lamps: 'low' }).hear('switch', undefined, { at: 'floor.clock' });
   s.me({ mark: 'floor.board', look: 'floor.pegs' }).see(swept ? 'Half the lamps are off. You’ve done the groove in the doors, all forty feet. There’s nothing left on the board but pegs.' : 'Half the lamps are off. There’s nothing left on the board but pegs.');
+  if (s.world.story.flags['w18.look'] === 'quick') s.say(HOLLIS, 'I never looked at the tail pins. I said I had.', { to: WREN }).rest(1.4).say(HOLLIS, 'I’ll come in early.');
   s.me({ mark: 'floor.crate', look: 'floor.goods' }).thing('crate', 'floor.goods', 'shut', 'By the door there’s a packing crate that wasn’t there before. W. HALLOW, it says. DO NOT SHAKE.');
   s.hear('peck', 'From inside it. Two taps. A pause. One more.', { at: 'floor.goods', beats: [...KNOCK], gain: .7 });
   const { a, p } = yield* s.ask('crate', [

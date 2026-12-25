@@ -8,9 +8,14 @@ import { OLD_EVENING, question, QUESTIONS, SHOCKS } from '../src/content/goals.t
 import { shaken } from '../src/core/butterfly.ts';
 import { butterfly, timeline } from '../study/butterfly.mjs';
 import type { World } from '../src/core/world.ts';
+import type { Decision } from '../src/core/scene.ts';
+import { OUTCOMES } from '../src/content/goals.ts';
+import { MOMENTS } from '../src/content/moments.ts';
 import { EVERY, inStudy, KEYS, straight } from './histories.ts';
 
 const GAMES = EVERY.map((c, i) => straight(c, i + 1)), MAIN = ['freight', 'show', 'apprentice', 'child'];
+/** The study has six commitments in it. The game has a seventh, which is how hard Hollis looks. */
+const HOLLIS = 'wren18/hollis', asStudied = (lockPast: boolean) => ({ fixed: (d: Decision) => d.key === HOLLIS || (lockPast && OLD_EVENING.includes(d.key)) });
 const study = (id: string) => id;
 /** Everything but which scene is on now. */
 const core = (w: World) => { const { seen, next, ...story } = w.story; void seen; void next; return JSON.parse(JSON.stringify({ t: w.t, story, decisions: w.decisions })) as unknown; };
@@ -27,7 +32,7 @@ test('the smallest change is the smallest change, from anywhere', () => {
     const want = MAIN.filter((_, j) => i % 16 & (1 << j)), extra = QUESTIONS[4 + i % 10].id; if (i % 3 === 0) want.push(extra);
     const before = g.digest(), log = JSON.stringify(g.log);
     for (const lockPast of [false, true]) {
-      const v = quickly(smallest(g, QUESTIONS, { want, ...(lockPast ? { fixed: d => OLD_EVENING.includes(d.key) } : {}) })), ref = butterfly(inStudy(EVERY[i]), want.map(study), { lockPast });
+      const v = quickly(smallest(g, QUESTIONS, { want, ...asStudied(lockPast) })), ref = butterfly(inStudy(EVERY[i]), want.map(study), { lockPast });
       assert.equal(v.exact, true); assert.equal(v.changes, ref.distance, `${EVERY[i].join(' ')} wants ${want.join('+')}${lockPast ? ' with the evening kept' : ''}`);
       if (!ref.distance) { if (ref.distance === null) { impossible++; assert.equal(v.finding, null); } continue; }
       const mine = [v.finding!, ...v.ties].map(f => inStudy(chosen(f.imagined.world)).join()), theirs = ref.wins.map((w: { other: { actions: string[] } }) => w.other.actions.join());
@@ -38,6 +43,21 @@ test('the smallest change is the smallest change, from anywhere', () => {
     assert.equal(g.digest(), before); assert.equal(JSON.stringify(g.log), log);
   }
   assert.ok(ties > 10 && impossible > 10 && deep > 3, `${ties} ties, ${impossible} impossible, ${deep} of three or more`);
+});
+
+test('and with Hollis in it, checked against every history there is', () => {
+  // All 288, counted out one by one, with no search in it anywhere.
+  const keys = [...KEYS, HOLLIS], all = EVERY.flatMap(c => ['close', 'quick'].map(h => [...c, h])), from = GAMES[0];
+  const facts = all.map(c => factsOf(OUTCOMES, quickly(from.imagine(Object.fromEntries(keys.map((k, i) => [k, c[i]])), w => OUTCOMES.every(q => q.settled(w)))).world)), far = (a: string[], b: string[]) => a.filter((x, i) => x !== b[i]).length;
+  let blame = 0, spared = 0;
+  for (let i = 0; i < GAMES.length; i += 5) for (const id of ['freight', 'show', 'child']) {
+    const g = GAMES[i], me = [...EVERY[i], 'close'], v = quickly(smallest(g, OUTCOMES, { want: [id] })), hits = all.map((c, k) => ({ c, k, d: far(me, c) })).filter(x => facts[x.k][id]), near = Math.min(...hits.map(x => x.d));
+    assert.equal(v.exact, true); assert.equal(v.changes, near, `${me.join(' ')} wants ${id}`); if (!near) continue; const best = hits.filter(x => x.d === near); assert.equal(1 + v.ties.length, best.length);
+    const mine = [v.finding!, ...v.ties].map(f => keys.map(k => f.imagined.world.decisions.find(d => d.key === k)!.chosen).join()).sort(); assert.deepEqual(mine, best.map(x => x.c.join()).sort());
+    // It is only his fault when looking less hard would have been enough by itself.
+    const rushed = facts[all.findIndex(c => far(me, c) === 1 && c[6] === 'quick')]; if (rushed[id]) { blame++; assert.equal(rushed.sound, false); } else spared++;
+  }
+  assert.ok(blame > 0 && spared > blame, `${blame} afternoons were down to Hollis and ${spared} were not`);
 });
 
 test('a thing worth keeping can rule an answer out', () => {
@@ -68,9 +88,9 @@ test('a found history can be walked into, and then it is simply what happened', 
 });
 
 test('the thread back is made of what happened and how things work', () => {
-  for (const g of GAMES) for (const q of QUESTIONS) {
+  for (const g of GAMES) for (const q of OUTCOMES) {
     const t = q.thread(g.world); assert.ok(t.length >= 1 && t.length <= 14, `${q.id} has ${t.length}`); assert.equal(new Set(t.map(l => l.say)).size, t.length);
-    for (const l of t) { assert.doesNotMatch(l.say, /undefined|NaN|null|\[object|  /); assert.ok(l.say.split(/\s+/).length < 48, l.say); if (l.key) assert.ok(g.world.decisions.some(d => d.key === l.key), l.key); }
+    for (const l of t) { assert.ok(MOMENTS[l.at], l.at); assert.ok(Number.isFinite(l.t)); assert.doesNotMatch(l.say, /undefined|NaN|null|\[object|  /); assert.ok(l.say.split(/\s+/).length < 48, l.say); if (l.key) assert.ok(g.world.decisions.some(d => d.key === l.key), l.key); }
     assert.ok(t.some(l => l.key), q.id + ' leads to nobody');
   }
 });

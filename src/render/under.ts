@@ -103,11 +103,14 @@ export class Undertow {
       const r = (j: number) => bits(41, i, j) / 4294967296, row = i < 18, a = (r(0) - .5) * 5.4, q = 9 + 26 * Math.sqrt(r(1)), x = row ? (i % 2 ? 3.4 : -3.6) + (r(2) - .5) * 1.3 : Math.sin(a) * q, z = row ? -7.6 - Math.floor(i / 2) * 3.5 - r(3) * 1.4 : -Math.cos(a) * q, warm = r(4);
       this.lines.push({ x, z, long: 7.4 + r(5) * 2.2, phase: r(6) * 6.28, tint: new Vector3(1.05 + .25 * warm, .72 + .16 * r(7), .34 + .16 * r(8)), on: 0, to: .42 + .4 * r(9), wide: .26 + .1 * r(10), rate: .25 + .5 * r(11) });
     }
-    this.seen = 0; this.group.visible = true;
+    this.seen = 0; this.group.visible = true; this.offer(this.asked);
   }
-  leave() { this.group.visible = false; }
+  leave() { this.group.visible = false; this.asked = []; }
+  /** What is wanted, even when it is said before anybody has got down here. */
+  private asked: readonly string[] = [];
   /** Which of them you could get hold of just now. */
   offer(names: readonly string[]) {
+    this.asked = names; if (!this.group.visible) return;
     const now = new Set(names.filter(n => n.startsWith('under.') && n.slice(6) in SIGNS).map(n => n.slice(6))); for (const [n, l] of this.byName) if (!now.has(n)) l.to = 0;
     for (const n of now) {
       let l = this.byName.get(n); if (!l) { const taken = new Set([...this.byName.values()].filter(o => o.to > 0).map(o => o.long === 0 ? '' : `${o.x.toFixed(2)},${o.z.toFixed(2)}`)), seats = n === 'cord' ? [[-.02, 3.9] as [number, number], ...PEOPLE] : TINY.has(n) ? SMALL : PEOPLE; let x = 0, z = -5; for (const [a, d] of seats) { x = Math.sin(a) * d; z = -Math.cos(a) * d; if (!taken.has(`${x.toFixed(2)},${z.toFixed(2)}`) && ![...this.byName.values()].some(o => o.to > 0 && Math.abs(Math.atan2(o.x, -o.z) - a) < .2)) break; } const s = SIGNS[n], t = s.tint ?? [1.2, .8, .45]; l = { x, z, long: 9.2, phase: bits(43, n.length, n.charCodeAt(0), n.charCodeAt(1)) / 683565276, tint: new Vector3(t[0], t[1], t[2]), on: 0, to: 1, wide: .46, rate: .8, name: n }; this.byName.set(n, l); this.lines.push(l); void this.fetch(l, s); }
