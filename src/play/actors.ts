@@ -54,7 +54,7 @@ export class Actors {
     const w = this.set.where(mark), l = inward(w.body.deck, w.at.x, w.at.y, w.at.z), stance = o.stance ?? (w.pose === 'sit' || w.pose === 'lie' || w.pose === 'lean' ? w.pose : 'stand');
     let a = this.cast.get(pid); if (!a) { a = { pid, fig: this.body(pid), body: w.body, mark, stance, loop: null, gaze: null, busy: null, trip: 0, bound: null, fade: 1, ...(extra ? { extra } : {}) }; this.cast.set(pid, a); }
     this.seat(a, w.body); a.fig.place(new Vector3(...l), w.face - w.body.deck.ry, stance, w.h); a.mark = mark; a.stance = stance; a.bound = null; a.trip++; a.busy = null; a.fig.root.visible = pid !== this.you; a.fig.ghost?.(0);
-    a.mood = undefined; if (o.mood) this.mood(pid, o.mood); this.shade(a);
+    a.mood = undefined; if (o.mood) this.mood(pid, o.mood); else a.fig.mood({ ease: 0, joy: 0, feel: null }); this.shade(a);
     this.gaze(pid, o.gaze ?? null); if (o.act) this.act(pid, o.act, o.at, true); else if (a.loop) { a.fig.act('idle'); a.loop = null; }
     return a;
   }

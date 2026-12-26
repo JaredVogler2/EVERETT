@@ -13,9 +13,10 @@ import { Head, Style, STYLES, pack as packStyle } from './hair.mjs';
 import { strands } from './strands.mjs';
 import { ground, masks, settle, sheet, SKINS } from './skin.mjs';
 import { packBody, packWear, packHair } from './pack.mjs';
+import { own } from './own.mjs';
 import { writePix, spread, halve } from './pix.mjs';
 
-const [dir, to = 'public/people', only] = process.argv.slice(2).filter(a => !a.startsWith('--')); if (!dir) { console.error('node tools/people/build.mjs <source folder> [public/people] [body,hair,strands,skin,<garment>…]'); process.exit(1); }
+const [dir, to = 'public/people', only] = process.argv.slice(2).filter(a => !a.startsWith('--')); if (!dir) { console.error('node tools/people/build.mjs <source folder> [public/people] [body,own,hair,strands,skin,<garment>…]'); process.exit(1); }
 const want = n => !only || only.split(',').includes(n) || only.split(',').includes('wear') && n in WARDROBE, out = resolve(to), log = (...a) => console.log(...a), kb = b => (b.length / 1024).toFixed(1) + ' KB', t0 = Date.now(); mkdirSync(join(out, 'wear'), { recursive: true });
 const save = (name, b) => { writeFileSync(join(out, name), b); log(name, kb(b)); };
 
@@ -26,6 +27,8 @@ const T = template(new Source(resolve(dir)), () => {}), O = order(T), rows = row
 const W = skinning(T, J), tl = new Tailor(T, O, W, J), head = new Head(tl); head.J.lipU ??= [0, head.eye - .066, .12]; log('ready', Date.now() - t0, 'ms');
 
 if (want('body')) save('body.bin', packBody(T, O, W, basis(T, O, {}, log), features(T, O, log), units(T, O, log), process.argv.includes('--weigh') ? log : undefined));
+
+if (want('own')) save('own.bin', own(T, W, log));
 
 /** How much of each garment hangs free of the legs, below the hips. */
 const FREE = { skirt: 1, nightshirt: 1, raincoat: 1, peacoat: 1, blouse: 0, jumper: 0, cardigan: 0, apron: 1 };

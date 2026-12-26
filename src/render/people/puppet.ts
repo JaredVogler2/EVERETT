@@ -2,6 +2,7 @@
 // settled first, the pelvis is hung from them, the back rises out of the
 // pelvis, the head finds what it is looking at, and the hands go last because
 // they have the most to say. Nothing is a recording. No three.js here.
+import { TURNING } from './feel.ts';
 import { ARM, B, BONES } from './bones.ts';
 import { section } from './measure.ts';
 import { mannerOf, paceOf, temperOf, type Self, type Style } from './gaits.ts';
@@ -10,6 +11,7 @@ import { clamp, glide, luck, mix, qaxis, qmix, qmul, qput, qturn, ramp, Rig, wra
 import type { Sculpted } from './model.ts';
 import { AX, AY, AZ, FOOT, FPITCH, FROLL, FYAW, HOLD, PRINT, Stride, TOE, type Ground } from './stride.ts';
 import type { Gait, Side, Stance } from './types.ts';
+import type { Mood } from './feel.ts';
 import { Mind } from './mind.ts';
 import { poseBody, poseArm, riseTime } from './stances.ts';
 import { ACTS, type Move } from './acts.ts';
@@ -41,6 +43,8 @@ class CarryArm {
 }
 const Q1 = new Float64Array(16), V1 = new Float64Array(24), V2 = new Float64Array(24);
 
+/** What people do again and again without anybody counting. Whatever has a sound or a crank to keep time with is not in it. */
+const ROUNDS = new Set(['eat', 'drink', 'read', 'write', 'type', 'stir', 'sand', 'sweep', 'fold']);
 export class Puppet {
   readonly rig: Rig; readonly me: Self; readonly body: Sculpted['body']; readonly mitts: [Mitt, Mitt]; readonly mind: Mind;
   /** Metres to a person of 1.7 m. */ readonly u: number;
@@ -50,6 +54,7 @@ export class Puppet {
   x = 0; y = 0; z = 0; yaw = 0; clock = 0;
   // ---- going
   readonly st: Stride; style: Style; gait: Gait = 'walk'; /** 0 still, 1 getting up first, 2 on the move */ mode: 0 | 1 | 2 = 0; spinning = false; private wait = 0; private beat = 0; private after: { stance: Stance; seat: number; seconds: number } | null = null; private afterFace: number | null = null; since = 99;
+  /** Seconds into the walk when somebody else is running the film, or null. */ private film: number | null = null; /** the plan in hand is a walk, and how long they took to get up for it */ private track = false; private late = 0; private pull = 0;
   readonly prints: [Arr, Arr] = [new Float64Array(PRINT), new Float64Array(PRINT)]; private swivel = { on: false, from: 0, by: 0, t: 0, T: 1 };
   stepped: ((s: 0 | 1, x: number, y: number, z: number, speed: number) => void) | null = null; /** asked, once the root has moved, to say where everything outside has got to */ sense: (() => void) | null = null;
   // ---- standing, sitting and the rest
@@ -61,14 +66,14 @@ export class Puppet {
   /** The frame gestures are made in: the way the chest faces, with a little of its lean. */
   readonly F = new Float64Array(4); readonly S0 = new Float64Array(6);
   // ---- what the hands have been asked to do
-  act: Move = ACTS.idle; actName = 'idle'; actT = 0; actLen = 0; actLoop = false; actHand: 0 | 1 = 1; actK = 1; env = 0; readonly at = aim(); readonly A: [Arr, Arr] = [new Float64Array(GOAL), new Float64Array(GOAL)]; readonly Aw = new Float64Array(2); /** 1 where a hand is really touching something */ readonly firm = new Float64Array(2);
+  act: Move = ACTS.idle; actName = 'idle'; actT = 0; actLen = 0; actLoop = false; /** where in a round they began, and how quickly they go round: nobody at a table lifts a spoon when their neighbor does */ private lead = 0; private pace = 1; actHand: 0 | 1 = 1; actK = 1; env = 0; readonly at = aim(); /** the two sides of what is carried in front, how high to take it, and how far out: metres from the root */ load: Arr | null = null; readonly A: [Arr, Arr] = [new Float64Array(GOAL), new Float64Array(GOAL)]; readonly Aw = new Float64Array(2); /** 1 where a hand is really touching something */ readonly firm = new Float64Array(2);
   /** Room for a gesture to remember something. */ readonly own = new Float64Array(10); /** up on the toes by this much, asked for afresh each frame */ lift = 0; hat = false;
   readonly go: [Aim, Aim] = [aim(), aim()]; readonly goW = new Float64Array(2); private goT = [0.6, 0.6]; private goU = new Float64Array(2); private goL: [Arr, Arr] = [new Float64Array(3), new Float64Array(3)];
   readonly held: [Held | null, Held | null] = [null, null]; private heldW = new Float64Array(2);
   /** Extra from leaning after something: bend, twist, side, x, z, drop, shoulders forward L R, up L R. */
   private H = new Float64Array(10); private Hw = 0;
   readonly look = aim(); /** for a wheel that is not where wheels usually are, and how far it is turned */ wheel: { y: number; z: number; r: number; tilt: number } | null = null; steer = 0;
-  readonly mood = { ease: 0, joy: 0, tired: 0, wary: 0 };
+  readonly mood: Mood = { ease: 0, joy: 0, tired: 0, wary: 0, feel: null, much: 1 };
   // ---- small motions of loose things
   private swing = new Float64Array(8); private was = new Float64Array(6); hideHead = false;
 
@@ -88,8 +93,10 @@ export class Puppet {
   }
   /** Distance between the feet when there is nothing to do. */
   standing() { const b = this.body; return 2 * this.rig.J[B.footL * 3] + (4 + 26 * b.b * (1 - 0.6 * b.fem) + 20 * b.r + 22 * b.kid) * this.u / 1000 + (this.me.old > 0.5 ? 0.03 : 0); }
+  /** when they were last put somewhere */ placed = 0;
   place(x: number, y: number, z: number, face: number, pose: Stance, seat: number, soft: boolean) {
-    const ox = this.x, oy = this.y, oz = this.z, ow = this.yaw; this.mode = 0; this.st.on = false; this.spinning = false; this.after = null; this.afterFace = null; this.swivel.on = false; this.x = x; this.y = y; this.z = z; this.yaw = face; this.posed = this.clock; this.pose = pose; this.seat = seat;
+    if (!soft) this.placed = this.clock;
+    const ox = this.x, oy = this.y, oz = this.z, ow = this.yaw; this.mode = 0; this.st.on = false; this.spinning = false; this.after = null; this.afterFace = null; this.swivel.on = false; this.film = null; this.track = false; this.x = x; this.y = y; this.z = z; this.yaw = face; this.posed = this.clock; this.pose = pose; this.seat = seat;
     if (soft) { this.rebase(ox, oy, oz, ow); this.begin(0.8); this.stepOut(x, y, z, face); }
     else { this.stepOut(x, y, z, face); this.turnover = 1; this.tt = this.tT = 1; this.easeC.fresh = this.easeG[0].fresh = this.easeG[1].fresh = true; this.act = ACTS.idle; this.actName = 'idle'; this.env = 0; this.Hw = 0; this.goW.fill(0); this.goU.fill(0); this.go[0].on = this.go[1].on = false; this.swing.fill(0); this.mind.wake(); }
   }
@@ -117,45 +124,59 @@ export class Puppet {
   }
   /** line is x y z ... in the space of the deck. Returns seconds. */
   walk(line: number[], gait: Gait, v?: number, face: number | null = null): number {
-    const n = line.length / 3; if (!n) return 0; this.line = { go: line.slice(), gait, v, face }; const st = this.st, far = Math.hypot(line[0] - this.x, line[2] - this.z) > 1.2 || Math.abs(line[1] - this.y) > 1.2, pace = Math.max(0.15, v ?? paceOf(gait, this.me, this.weary())), { m, s } = mannerOf(gait, pace, this.me, this.weary(), !!(this.held[0]?.both || this.held[1]?.both)); this.after = null; this.afterFace = null; this.swivel.on = false;
+    const n = line.length / 3; if (!n) return 0; const film = this.film !== null; this.film = null; this.line = { go: line.slice(), gait, v, face, from: [this.x, this.y, this.z, this.yaw] }; const st = this.st, far = Math.hypot(line[0] - this.x, line[2] - this.z) > 1.2 || Math.abs(line[1] - this.y) > 1.2, pace = Math.max(0.15, v ?? paceOf(gait, this.me, this.weary())), { m, s } = mannerOf(gait, pace, this.me, this.weary(), !!(this.held[0]?.both || this.held[1]?.both)); this.after = null; this.afterFace = null; this.swivel.on = false;
     if (far) this.place(line[0], line[1], line[2], n > 1 ? Math.atan2(line[3] - line[0], line[5] - line[2]) : this.yaw, 'stand', 0, false); const go = line.slice(), now = this.now; this.wait = 0;
-    if (this.mode === 2) { st.current(this.prints); st.velocity(V1); now.x = this.x; now.z = this.z; now.vx = V1[0]; now.vz = V1[1]; }
+    if (this.mode === 2) { const k = film ? this.pull : 1; st.current(this.prints); st.velocity(V1); now.x = this.x; now.z = this.z; now.vx = V1[0] * k; now.vz = V1[1] * k; }
     else {
       now.vx = now.vz = 0; const up = upright(this.pose); if (!up) { this.grounded(); this.wait = riseTime(this.pose, this.me); } else if (this.pose === 'lean' || this.pose === 'helm') this.grounded(); if (this.pose !== 'stand') { this.pose = 'stand'; this.posed = this.clock; this.begin(up ? 0.45 : this.wait); }
       const c = Math.cos(this.yaw), sn = Math.sin(this.yaw); if (up) { now.x = this.x + this.Cs[X] * c + this.Cs[Z] * sn; now.z = this.z - this.Cs[X] * sn + this.Cs[Z] * c; } else { now.x = (this.prints[0][0] + this.prints[1][0]) / 2; now.z = (this.prints[0][2] + this.prints[1][2]) / 2; } for (let i = 0; i < 2; i++) { st.stance(this.prints[i], 0, 0, st.feet[i]); st.feet[i][HOLD] = 1; }
     }
-    go[0] = now.x; go[2] = now.z; go[1] = this.y; const T = st.plan(go, m, this.yaw, now, this.prints, this.standing(), face, this.me.lefty); this.gait = gait; this.style = s; this.spinning = false; this.beat = Math.floor(st.phi0at() + 1e-6); this.mode = 1; if (this.wait <= 0) this.depart(); return T + this.wait;
+    go[0] = now.x; go[2] = now.z; go[1] = this.y; const T = st.plan(go, m, this.yaw, now, this.prints, this.standing(), face, this.me.lefty); this.gait = gait; this.style = s; this.spinning = false; this.beat = Math.floor(st.phi0at() + 1e-6); this.mode = 1; this.track = true; this.late = this.wait; if (this.wait <= 0) this.depart(); return T + this.wait;
   }
   /** The last line anybody asked them to walk, for whoever has to go on with it. */
-  private line: { go: number[]; gait: Gait; v: number | undefined; face: number | null } | null = null;
+  private line: { go: number[]; gait: Gait; v: number | undefined; face: number | null; from: [number, number, number, number] } | null = null;
   /** Go on from where somebody else was: the same person, in the body they were waiting for. */
   become(o: Puppet): void {
     this.clock = o.clock; this.wheel = o.wheel; this.steer = o.steer; this.hideHead = o.hideHead; Object.assign(this.mood, o.mood); const l = o.line, going = (o.mode === 1 || o.mode === 2 && !o.spinning) && l; this.place(o.x, o.y, o.z, o.yaw, o.pose, o.seat, false);
     for (const [a, b] of [[this.at, o.at], [this.look, o.look], [this.go[0], o.go[0]], [this.go[1], o.go[1]]] as const) { a.on = b.on; for (let i = 0; i < 3; i++) a.p[i] = b.p[i]; } for (let i = 0; i < 2; i++) { this.goU[i] = o.goU[i]; this.goT[i] = o.goT[i]; }
-    if (going) { let best = 1e9, k = 0; for (let i = 0; i < l.go.length; i += 3) { const d = Math.hypot(l.go[i] - o.x, l.go[i + 2] - o.z); if (d < best) { best = d; k = i; } } const rest = l.go.slice(Math.min(k + 3, l.go.length - 3)); this.walk([o.x, o.y, o.z, ...rest], l.gait, l.v, l.face); this.after = o.after; this.afterFace = o.afterFace; }
-    else if (o.actName !== 'idle' && !o.actName.startsWith('i.')) { this.do(o.actName, { hand: o.actHand ? 'R' : 'L', seconds: o.actLen, loop: o.actLoop, strength: o.actK }); this.actT = o.actT; } if (o.mind.talking) this.mind.speak(o.mind.left, o.mind.energy);
+    if (going && o.film !== null) { this.place(...l.from, 'stand', 0, false); this.walk(l.go, l.gait, l.v, l.face); this.along(o.film); }
+    else if (going) { let best = 1e9, k = 0; for (let i = 0; i < l.go.length; i += 3) { const d = Math.hypot(l.go[i] - o.x, l.go[i + 2] - o.z); if (d < best) { best = d; k = i; } } const rest = l.go.slice(Math.min(k + 3, l.go.length - 3)); this.walk([o.x, o.y, o.z, ...rest], l.gait, l.v, l.face); this.after = o.after; this.afterFace = o.afterFace; }
+    else if (o.actName !== 'idle' && !o.actName.startsWith('i.')) { this.do(o.actName, { hand: o.actHand ? 'R' : 'L', seconds: o.actLen, loop: o.actLoop, strength: o.actK }); this.actT = o.actT; this.lead = o.lead; this.pace = o.pace; } if (o.mind.talking) this.mind.goOn(o.mind); this.mind.moved(true);
   }
   private now = { x: 0, z: 0, vx: 0, vz: 0 };
-  weary() { return clamp(this.mood.tired * 0.6 + this.mind.puff * 0.15 - this.mood.joy * 0.12, -0.3, 1); }
+  weary() { const m = this.mood, f = m.feel; return clamp((m.tired + (f === 'tired' ? m.much : f === 'grieving' ? m.much * 0.8 : 0)) * 0.6 + this.mind.puff * 0.15 - (f ? f === 'glad' ? m.much : f === 'angry' ? m.much * 1.4 : 0 : m.joy) * 0.12, -0.3, 1); }
   /** Off the mark. The root goes under the pelvis and stays there. */
   private depart() { const ox = this.x, oy = this.y, oz = this.z, ow = this.yaw; this.mode = 2; this.turnover = 1; this.tt = this.tT; this.st.at(0); this.x = this.st.x; this.z = this.st.z; this.y = this.st.y; this.yaw = this.st.yaw; this.rebase(ox, oy, oz, ow); this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; }
   halt() { if (this.mode === 1) { this.mode = 0; this.st.on = false; return; } if (this.mode !== 2 || this.spinning) return; const st = this.st, d = st.speed * st.speed / (2 * st.m.dec) + 0.12 * st.m.step; this.walk(st.rest(d, []), this.gait, Math.max(st.m.v, 0.3)); }
   face(to: number, seconds: number) {
     if (this.mode === 2 && !this.spinning || this.mode === 1) { this.afterFace = to; return; } const by = wrapPi(to - this.yaw), stands = this.pose === 'stand' || this.pose === 'helm' || this.pose === 'lean';
-    if (stands && Math.abs(by) > 0.24) { if (this.mode === 2) this.st.current(this.prints); const { m, s } = mannerOf('stroll', 1, this.me, 0, false), st = this.st; if (this.mode !== 2) for (let i = 0; i < 2; i++) { st.stance(this.prints[i], 0, 0, st.feet[i]); st.feet[i][HOLD] = 1; } st.spin(this.x, this.y, this.z, this.yaw, this.yaw + by, seconds, m, this.prints, this.standing(), this.me.lefty); this.style = s; this.gait = 'stroll'; this.spinning = true; this.beat = 0; if (this.mode !== 2) { this.easeC.cut = true; this.mode = 2; } this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; return; }
+    if (stands && Math.abs(by) > 0.24) { if (this.mode === 2) this.st.current(this.prints); const { m, s } = mannerOf('stroll', 1, this.me, 0, false), st = this.st; if (this.mode !== 2) for (let i = 0; i < 2; i++) { st.stance(this.prints[i], 0, 0, st.feet[i]); st.feet[i][HOLD] = 1; } this.track = false; st.spin(this.x, this.y, this.z, this.yaw, this.yaw + by, seconds, m, this.prints, this.standing(), this.me.lefty, clamp(this.mind.heart.pace(TURNING), 0.78, 1.7)); this.style = s; this.gait = 'stroll'; this.spinning = true; this.beat = 0; if (this.mode !== 2) { this.easeC.cut = true; this.mode = 2; } this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; return; }
     const w = this.swivel; w.on = true; w.from = this.yaw; w.by = by; w.t = 0; w.T = Math.max(0.2, seconds);
+  }
+  /** Be so many seconds into the last walk, whichever way time is running. null: go on from there. */
+  along(seconds: number | null): void {
+    if (seconds === null || !this.track) { this.film = null; return; } if (this.film === null) this.pull = 0; this.film = seconds; if (this.mode === 2) return;
+    // Still getting up, or there already: into the walk, at once.
+    this.wait = 0; this.pose = 'stand'; this.posed = this.clock; this.swivel.on = false; this.spinning = false; this.st.on = true; this.depart();
+  }
+  /** One picture of the film. Legs, pelvis and root are where that moment of the walk has them and remember nothing of the picture before. */
+  private frame(dt: number): void {
+    const st = this.st, was = this.yaw, t = clamp(this.film! - this.late, 0, Math.max(0, st.T - 1e-6)), k = dt > 0 ? (t - st.t) / dt : 0, live = k > 0.3 && k < 1.7; /* only somebody who is really walking has a swing to carry over into the next walk */ if (live) st.note(dt); st.at(t); if (!live) st.note(0); if (dt > 0) this.pull = live ? k : 0;
+    this.x = st.x; this.y = st.y; this.z = st.z; this.yaw = st.yaw; this.mind.spun(was - this.yaw); this.beat = Math.floor(st.phi + 1e-6); this.easeC.fresh = true;
   }
   private arrive() {
     const st = this.st, ox = this.x, oy = this.y, oz = this.z, ow = this.yaw; st.leave(this.prints); this.mode = 0; this.x = st.ends(0); this.z = st.ends(1); this.yaw = st.ends(2); this.rebase(ox, oy, oz, ow); this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; this.since = 0; this.spinning = false; this.mind.settle(); const f = this.afterFace, a = this.after; this.afterFace = null; if (f !== null) { this.after = null; this.face(f, 0.5); this.after = a; } if (a && this.mode === 0) { this.after = null; this.stance(a.stance, a.seat, a.seconds); }
   }
 
   // ---- gestures
+  /** The time an act goes by. Everyday rounds have a beat of their own, which wanders a little. */
+  private get when(): number { return this.pace === 1 ? this.actT : this.lead + this.pace * this.actT + 0.5 * Math.sin(0.37 * this.actT + this.lead); }
   do(name: string, opt: { hand?: Side; seconds?: number; loop?: boolean; strength?: number }): number {
-    const m = ACTS[name] ?? ACTS.idle; this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; this.easeG[0].w = this.easeG[1].w = 11; this.act = m; this.actName = name; this.actT = 0; this.actK = opt.strength ?? 1; this.firm.fill(0); this.own.fill(0); this.actLoop = opt.loop ?? !!m.loop; const h = opt.hand ?? this.handy(m); this.actHand = h === 'L' ? 0 : 1; const len = m.len + (this.at.on ? 0.15 : 0); this.actLen = opt.seconds ?? len; return m === ACTS.idle ? 0.4 : this.actLen;
+    const m = ACTS[name] ?? ACTS.idle; this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; this.easeG[0].w = this.easeG[1].w = 11; this.act = m; this.actName = name; this.actT = 0; this.actK = opt.strength ?? 1; this.firm.fill(0); this.own.fill(0); this.actLoop = opt.loop ?? !!m.loop; this.lead = 0; this.pace = 1; if (this.actLoop && ROUNDS.has(name)) { this.lead = this.mind.whim() * 7.4; this.pace = 0.861 + 0.28 * this.mind.whim(); } const h = opt.hand ?? this.handy(m); this.actHand = h === 'L' ? 0 : 1; const len = m.len + (this.at.on ? 0.15 : 0); this.actLen = opt.seconds ?? len; return m === ACTS.idle ? 0.4 : this.actLen;
   }
   /** Talk for a while. Most people's hands join in; some people's hardly do. */
-  speak(seconds: number, energy: number) {
-    this.mind.speak(seconds, energy); const free = this.actName === 'idle' || this.actName.startsWith('i.'), t = this.me.temper, keen = 0.55 * energy + 0.22 * t.warmth - 0.22 * t.caution + 0.35 * this.mind.whim(); if (seconds < 0.9 || !free || this.mode !== 0 || keen < 0.3 || this.held[0] && this.held[1] || this.pose === 'lie' || this.pose === 'drive' || this.pose === 'helm') return; this.at.on = false; this.do('chat', { seconds: seconds + 0.5, strength: clamp(0.2 + 0.55 * energy + 0.12 * t.warmth, 0.25, 1), loop: false });
+  speak(seconds: number, energy: number, text?: string) {
+    this.mind.speak(seconds, energy, text); const free = this.actName === 'idle' || this.actName.startsWith('i.'), t = this.me.temper, keen = 0.55 * energy + 0.22 * t.warmth - 0.22 * t.caution + 0.35 * this.mind.whim(); if (seconds < 0.9 || !free || this.mode !== 0 || keen < 0.3 || this.held[0] && this.held[1] || this.pose === 'lie' || this.pose === 'drive' || this.pose === 'helm') return; this.at.on = false; this.do('chat', { seconds: seconds + 0.5, strength: clamp(0.2 + 0.55 * energy + 0.12 * t.warmth, 0.25, 1), loop: false });
   }
   /** Which hand somebody would use. */
   private handy(m: Move): Side {
@@ -176,7 +197,7 @@ export class Puppet {
   hand(s: 0 | 1, w: number, x: number, y: number, z: number, ax: number, ay: number, az: number, nx: number, ny: number, nz: number, ex: number, ey: number, ez: number, curl: Hold): void {
     const g = this.A[s], k = this.arm; this.dir(s, x * k, y * k, z * k, g, 0); this.dir(s, ex, ey, ez, g, 3); this.dir(s, ax, ay, az, V1, 0); this.dir(s, nx, ny, nz, V1, 3); this.mitts[s].lay(V1[0], V1[1], V1[2], V1[3], V1[4], V1[5], g, 6); this.curls(s, g, curl); this.Aw[s] = w; this.firm[s] = 0;
   }
-  curls(s: 0 | 1, g: Arr, c: Hold) { const h = this.held[s]; g.set(CURL[h ? h.curl : c], 10); }
+  curls(s: 0 | 1, g: Arr, c: Hold) { const h = this.held[s]; g.set(h ? h.close ?? CURL[h.curl] : CURL[c], 10); }
   /** Bring a part of a hand to a point in root space. Directions are in root space too. */
   touch(s: 0 | 1, w: number, px: number, py: number, pz: number, tool: Tool, ax: number, ay: number, az: number, nx: number, ny: number, nz: number, ex: number, ey: number, ez: number, curl: Hold, g: Arr = this.A[s], stiff = 0.9): void {
     const m = this.mitts[s], S = this.S0, i = s * 3, L = this.rig.arms[s]; this.curls(s, g, curl); m.tool(tool, g, 10, V2, 0, (tool === 'page' ? this.held[s] ?? this.held[1 - s] : this.held[s])?.tip ?? 0); let l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= l; ay /= l; az /= l; g[3] = ex; g[4] = ey; g[5] = ez;
@@ -215,16 +236,14 @@ export class Puppet {
     this.actT += dt; const inn = m.in ?? 0.4, out = m.out ?? 0.45; this.env = m === ACTS.idle ? 0 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT)); if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
     this.lift = 0; C.fill(0); C[LEVEL] = 1; poseBody(this, C, this.L);
     if (this.turnover < 1) this.changeOver(dt); this.Cs.set(C); for (let i = 0; i < 2; i++) this.Lf[i].set(this.L[i]);
-    this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.actT, this.env * this.actK); this.easeC.run(C, dt, 7.5);
+    this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.when, this.env * this.actK); this.easeC.run(C, dt, 7.5);
     // Hands that want something out of reach take the shoulders with them.
     this.trunk(); this.wants(dt); this.trunk(); this.hangPelvis(); this.legs(); this.mind.head(dt); this.arms(dt); this.mind.expression(dt); this.loose(dt); this.rig.write(); this.tuck();
   }
 
-  /** Where in their walk they are, when somebody else is saying so. */
-  along: number | null = null;
   private travel(dt: number) {
+    if (this.film !== null) { this.frame(dt); return; }
     const w = this.swivel; if (w.on) { w.t += dt; const u = ramp(0, 1, w.t / w.T), to = w.from + w.by * u; this.mind.spun(this.yaw - to); this.yaw = to; if (w.t >= w.T) { w.on = false; this.yaw = wrapPi(this.yaw); } }
-    if (this.along !== null && (this.mode === 1 || this.mode === 2 && !this.spinning)) { if (this.mode === 1) { this.wait = 0; this.depart(); } const st = this.st, was = this.yaw; if (dt > 0) st.note(dt); st.at(clamp(this.along, 0, Math.max(0, st.T - 1e-6))); this.x = st.x; this.y = st.y; this.z = st.z; this.yaw = st.yaw; this.mind.spun(was - this.yaw); this.beat = Math.floor(st.phi + 1e-6); return; }
     if (this.mode === 1) { this.wait -= dt; if (this.wait <= 0) this.depart(); return; } if (this.mode !== 2) return; const st = this.st; if (dt > 0) st.note(dt); st.at(st.t + dt); const was = this.yaw; this.x = st.x; this.y = st.y; this.z = st.z; this.yaw = st.yaw; this.mind.spun(was - this.yaw);
     while (this.beat + 1 <= st.phi + 1e-6 && this.beat < st.N) { this.beat++; const s = st.fall(this.beat, V1); this.stepped?.(s, V1[0], V1[1], V1[2], st.speed); } if (st.t >= st.T - 1e-9) this.arrive();
   }
@@ -245,7 +264,7 @@ export class Puppet {
   private wants(dt: number) {
     const H = this.H; let need = 0; for (let i = 0; i < 2; i++) { const s = i as 0 | 1; if (this.go[i].on) { this.goU[i] = Math.min(1, this.goU[i] + dt / this.goT[i]); } else this.goU[i] = Math.max(0, this.goU[i] - dt / this.goT[i]); this.goW[i] = glide(0, 1, this.goU[i]); if (this.goW[i] > 0) need = Math.max(need, this.goW[i]); void s; }
     const act = this.act, body = act.arms && this.at.on && act.stretch !== 0 ? this.env : 0; need = Math.max(need, body); this.Hw = 0; if (need <= 0) { H.fill(0); return; } H.fill(0); this.Hw = 1;
-    const sit = this.pose === 'sit' || this.pose === 'drive' || this.pose === 'perch', lie = this.pose === 'lie', top = lie ? 0.2 : sit ? 0.75 : 0.95; if (body > 0) { this.Aw.fill(0); act.arms!(this, this.actT, this.env * this.actK); }
+    const sit = this.pose === 'sit' || this.pose === 'drive' || this.pose === 'perch', lie = this.pose === 'lie', top = lie ? 0.2 : sit ? 0.75 : 0.95; if (body > 0) { this.Aw.fill(0); act.arms!(this, this.when, this.env * this.actK); }
     for (let pass = 0; pass < 7; pass++) {
       let worst = 0; if (pass) this.trunk(); for (let i = 0; i < 2; i++) {
         const s = i as 0 | 1, reach = this.goW[i] > 0; let g: Arr; if (reach) { if (!pass) this.settleOn(s, 1, this.go[i].on ? this.go[i].p : this.go[i].p, 0, this.G[i]); g = this.G[i]; } else if (body > 0 && this.Aw[i] > 0 && this.firm[i] > 0) g = this.A[i]; else continue;
@@ -273,7 +292,7 @@ export class Puppet {
   }
 
   private arms(dt: number) {
-    const rig = this.rig, act = this.act; if (this.env > 0 && act.arms) { this.Aw.fill(0); act.arms(this, this.actT, this.env * this.actK); } else this.Aw.fill(0);
+    const rig = this.rig, act = this.act; if (this.env > 0 && act.arms) { this.Aw.fill(0); act.arms(this, this.when, this.env * this.actK); } else this.Aw.fill(0);
     const u = glide(0.04, 0.94, this.turnover); for (let i = 0; i < 2; i++) {
       const s = i as 0 | 1, g = this.G[i], h = this.held[i]; poseArm(this, s, g); if (this.turnover < 1) arc(g, this.G0[i], g, u); this.Gs[i].set(g);
       if (h) { this.heldW[i] = Math.min(1, this.heldW[i] + dt / 0.5); carry(this, s, h, G1); arc(g, g, G1, glide(0, 1, this.heldW[i])); } else this.heldW[i] = 0;
@@ -318,12 +337,12 @@ const MINE = new Float64Array(GOAL);
 function carry(p: Puppet, s: 0 | 1, h: Held, g: Arr): void {
   const sit = p.pose === 'sit' || p.pose === 'drive' || p.pose === 'perch', b = p.body, k = s ? -1 : 1, still = sit ? 0.1 : 0, A = p.A[s], keep = p.Aw[s], firm = p.firm[s]; void k; MINE.set(A);
   switch (h.kind) {
-    case 'hook': p.hang(s, g, 0.02, 0.13 + b.b * 0.05, 0.1, 0.1, 0.15, 0, 'hook'); return;
+    case 'hook': if (h.half < 0.13 && h.tip) { p.hand(s, 1, 0.06, -0.44, 0.60, -0.15, 0.10, 1, 0.30, 1, 0, 0.45, -0.85, -0.3, 'hook'); break; } p.hang(s, g, 0.02, 0.13 + b.b * 0.05, 0.1, 0.1, 0.15, 0, 'hook'); return;
     case 'tool': p.hang(s, g, 0.1 + still, 0.12, 0.62 + still * 4, 0.2, 0.1, 0, 'wrap'); return;
     case 'pen': case 'small': p.hang(s, g, 0.12 + still, 0.1, 1.05 + still * 2, 0.35, 0.45, 0, 'pinch'); return;
     case 'cup': p.hang(s, g, 0.16, 0.1, 1.35, 0.42, 0, 0, 'wrap'); return;
-    case 'page': p.hand(s, 1, h.both ? 0.02 - 0.3 + h.half / p.arm : 0.0, sit ? -0.62 : -0.66, 0.6, -0.9, 0.12, 0.3, 0.1, -0.55, 0.9, 0.55, -0.8, -0.1, 'page'); break;
-    case 'box': p.hand(s, 1, h.half / p.arm - 0.34, -0.7, 0.62, -0.25, -0.1, 0.9, 0.5, -0.8, 0, 0.6, -0.7, -0.4, 'palm'); break;
+    case 'page': if (h.slip) { p.hang(s, g, 0.12 + still, 0.1, 1.05 + still * 2, 0.35, 0.45, 0, 'pinch'); return; } p.hand(s, 1, h.both ? 0.02 - 0.3 + h.half / p.arm : 0.0, sit ? -0.62 : -0.66, 0.6, -0.9, 0.12, 0.3, 0.1, -0.55, 0.9, 0.55, -0.8, -0.1, 'page'); break;
+    case 'box': { const S = p.S0; p.dir(s, h.half + 0.019 * p.u, -0.52 * p.arm, 0.60 * p.arm, V1, 0); p.dir(s, -0.2, 0.06, 1, V1, 3); p.dir(s, 1, -0.05, 0.2, V2, 6); p.dir(s, 0.75, -0.65, -0.3, V2, 9); p.touch(s, 1, (S[0] + S[3]) / 2 + V1[0], (S[1] + S[4]) / 2 + V1[1], (S[2] + S[5]) / 2 + V1[2], 'palm', V1[3], V1[4], V1[5], V2[6], V2[7], V2[8], V2[9], V2[10], V2[11], 'flat'); break; }
     default: p.hand(s, 1, -0.2, -0.56, 0.62, -0.5, 0.05, 0.85, 0.1, -1, 0.05, 0.4, -0.9, -0.3, 'palm');
   }
   g.set(A); A.set(MINE); p.Aw[s] = keep; p.firm[s] = firm; // whatever the gesture wanted of this arm still stands

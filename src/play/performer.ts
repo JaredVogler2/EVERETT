@@ -146,7 +146,7 @@ export class Performer {
   private async speak(x: Of<'say'>, gone: () => boolean) {
     const c = this.c, mine = x.who === this.you, who = x.as ?? c.actors.people[x.who]?.first; const s = c.captions.show({ kind: 'say', text: x.text, who, mine, via: x.via }), a = c.actors.cast.get(x.who);
     if (!mine && a) {
-      const p = () => this.point(`p:${x.who}`); a.fig.speak(s * .86, x.via === 'far' ? .9 : x.via === 'low' ? .35 : .6); if (!a.gaze || a.gaze === 'me') c.actors.gaze(x.who, x.to && x.to !== this.you ? `p:${x.to}` : 'me');
+      const p = () => this.point(`p:${x.who}`); a.fig.speak(s * .86, x.via === 'far' ? .9 : x.via === 'low' ? .35 : .6, x.text); if (!a.gaze || a.gaze === 'me') c.actors.gaze(x.who, x.to && x.to !== this.you ? `p:${x.to}` : 'me');
       const off = c.eye.off(p()), wide = c.stage.camera.fov * Math.PI / 360 * .82; c.captions.from(off < wide * Math.max(1, c.stage.camera.aspect * .8) ? 0 : this.side(p()));
       // Heads turn to people near enough to talk to. A shout from the deck below does not need a face.
       const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (off > wide && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7 });

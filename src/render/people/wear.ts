@@ -8,10 +8,13 @@ import type { Who } from './who.ts';
 /** What a surface is made of. The shader knows these by number. */
 export const STUFF = { skin: 0, eye: 1, teeth: 2, gum: 3, hair: 4, cap: 5, cotton: 6, denim: 7, wool: 8, knit: 9, leather: 10, coated: 11, metal: 12, glass: 13, straw: 14, plastic: 15 } as const;
 export type Stuff = keyof typeof STUFF;
+export const MARK = { none: 0, bands: 1, stripes: 2, name: 3, tape: 4, odd: 5 } as const;
+/** The brown shop coat with GUS on its pocket is a coat of this color, whoever has it on. */
+export const SHOP_COAT = 0x5e4b3b;
 export interface Worn {
   name: string; /** what lies further out has the larger number */ layer: number; color: number; of: Stuff; /** the second color of the picture: buttons, soles, a band */ two: number; twoOf: Stuff;
   /** how worn and washed out, 0 new to 1 */ used: number; /** hangs in the wind, 0..1 */ loose: number;
-  /** a name sewn on the breast */ label?: string;
+  /** what is knitted, woven or sewn into it, and in which color */ mark?: { kind: keyof typeof MARK; ink: number; /** bands: where the lowest is, how far apart they are, how many. 0 at the hip, 1 at the shoulder */ at?: readonly [number, number, number] };
 }
 
 const lum = (c: number) => ((c >> 16 & 255) * .3 + (c >> 8 & 255) * .59 + (c & 255) * .11) / 255;
@@ -33,28 +36,31 @@ export function dressed(look: Look, who: Who, age: number): Worn[] {
     case 'wellies': add('wellies', 3.5, look.feetC, 'coated', { two: tone(look.feetC, lum(look.feetC) > .35 ? .45 : 1.5), twoOf: 'coated', used: used(1) }); break;
     default: break;
   }
+  if (who.id === 2) add('socks', 1, 0x6f7d5b, 'knit', { used: .6, mark: { kind: 'odd', ink: 0x8a8f94 } }); // one green, one gray
   // ---- on the legs
   const whole = look.top === 'coverall' || look.legs === 'coverall', legsC = whole ? look.topC : look.top === 'dress' ? look.topC : look.legsC;
   if (look.top === 'dress' || look.legs === 'skirt') add('skirt', 3, legsC, look.top === 'dress' ? 'cotton' : wool(legsC), { loose: .7, used: used(2) });
   else if (look.legs === 'jeans') add('jeans', 3, legsC, 'denim', { two: 0x4a3322, twoOf: 'leather', used: used(2, .35, .95) });
   else if (look.legs === 'shorts') add('shorts', 3, legsC, 'cotton', { loose: .25, used: used(2) });
-  else add('trousers', 3, legsC, look.legs === 'pyjamas' || whole ? 'cotton' : who.rnd(77) < .5 ? 'wool' : 'cotton', { loose: look.legs === 'pyjamas' ? .3 : .08, used: used(2, whole ? .5 : .2, whole ? .95 : .7) });
+  else add('trousers', 3, legsC, look.legs === 'pyjamas' || whole ? 'cotton' : who.rnd(77) < .5 ? 'wool' : 'cotton', { ...(look.legs === 'pyjamas' && { mark: { kind: 'stripes', ink: lum(legsC) > .5 ? tone(legsC, .66) : blendHex(legsC, 0xf3ead6, .62) } }), loose: look.legs === 'pyjamas' ? .3 : .08, used: used(2, whole ? .5 : .2, whole ? .95 : .7) });
   // ---- and above. A shirt that shows only its collar is still a whole shirt: what cannot be seen is taken away later.
   const shirt = (c: number, layer = 2, o: Partial<Worn> = {}) => she && !worky ? add('blouse', layer, c, 'cotton', { loose: .06, ...o }) : add('shirt', layer, c, 'cotton', { loose: .05, two: lum(c) > .5 ? BONE : 0xb8ac93, ...o });
-  const jumper = (c: number, layer = 2) => add('jumper', layer, c, 'knit', { used: used(4) });
+  const lighter = (c: number) => lum(c) > .42 ? tone(c, .42) : blendHex(c, 0xeadfc8, .72);
+  const jumper = (c: number, layer = 2) => { const n = Math.floor(r(16) * 4), on = layer === 4 && (who.id > 0 && who.id < 64 ? [13, 15, 22, 32].includes(who.id) : r(15) < .42); add('jumper', layer, c, 'knit', { used: used(4), ...(on && { mark: { kind: 'bands', ink: lighter(c), at: ([[.52, .085, 1], [.44, .095, 2], [.36, .10, 3], [.40, .055, 3]] as const)[n] } }) }); };
   const tucked = look.legs === 'skirt' || age > 44 || look.feet === 'shoes';
   switch (look.top) {
     case 'shirt': if (look.underC !== undefined && !she) add('longtee', 1.5, look.underC, 'cotton'); shirt(look.topC, tucked ? 2 : 4, { used: used(3) }); break;
-    case 'tee': add('tee', tucked ? 2 : 4, look.topC, 'cotton', { loose: .1, used: used(3, .3, .9) }); break;
+    case 'tee': add('tee', tucked ? 2 : 4, look.topC, 'cotton', { ...((who.id === 6 || (who.id < 1 || who.id > 63) && r(15) < .34) && { mark: { kind: 'bands', ink: lum(look.topC) > .5 ? 0x33475c : 0xe9e0cc, at: [.06, .078, 12] } }), loose: .1, used: used(3, .3, .9) }); break;
     case 'coverall': add('longtee', 1.5, under, 'cotton'); add('shirt', 2, look.topC, 'cotton', { two: STEEL, twoOf: 'metal', used: used(2, .5, .95) }); break;
     case 'jumper': jumper(look.topC, 4); break;
     case 'cardigan': shirt(under); add('cardigan', 5, look.topC, 'knit', { two: button(look.topC), used: used(3) }); break;
     case 'jacket': if (look.hat === 'driver') { shirt(under); add('uniform', 5, look.topC, 'wool', { two: BRASS, twoOf: 'metal', used: used(3, .1, .4) }); break; }
+      if (look.topC === SHOP_COAT) { shirt(under); add('jacket', 5, look.topC, 'cotton', { two: STEEL, twoOf: 'metal', used: .9, mark: { kind: 'name', ink: 0x24344f } }); break; }
       if (worky) { if (r(5) < .4 || look.underC === undefined) add('longtee', 2, under, 'cotton'); else shirt(under); add('jacket', 5, look.topC, lum(look.topC) < .17 && r(6) < .8 ? 'leather' : 'cotton', { two: STEEL, twoOf: 'metal', used: used(3, .3, .9) }); } else { shirt(under); add('suit', 5, look.topC, 'wool', { used: used(3, .1, .5) }); } break;
     case 'peacoat': jumper(under); add('peacoat', 5, look.topC, 'wool', { two: 0x11151b, loose: .12, used: used(3, .3, .8) }); break;
     case 'dress': add('blouse', 4, look.topC, 'cotton', { loose: .06, two: BONE, used: used(3) }); break;
     case 'apron': if (she) add('blouse', 2, under, 'cotton', { used: .4 }); else shirt(under); add('apron', 6, look.topC, 'cotton', { loose: .3, used: used(3, .5, .95) }); break;
-    case 'vest': shirt(under); if (worky) add('fieldvest', 5, look.topC, 'cotton', { two: STEEL, twoOf: 'metal', used: used(3, .4, .9) }); else add('waistcoat', 5, look.topC, 'wool', { used: used(3, .1, .5) }); break;
+    case 'vest': shirt(under); if (worky) add('fieldvest', 5, look.topC, 'cotton', { mark: { kind: 'tape', ink: 0xaeb3b0 }, two: STEEL, twoOf: 'metal', used: used(3, .4, .9) }); else add('waistcoat', 5, look.topC, 'wool', { used: used(3, .1, .5) }); break;
     case 'raincoat': if (r(5) < .55) jumper(under); else shirt(under); add('raincoat', 5, look.topC, 'coated', { two: HORN, twoOf: 'plastic', loose: .22, used: used(3, .2, .7) }); break;
     case 'nightshirt': add('nightshirt', 4, look.topC, 'cotton', { loose: .45, used: .6 }); break;
   }
