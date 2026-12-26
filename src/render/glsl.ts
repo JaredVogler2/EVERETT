@@ -88,12 +88,13 @@ uniform vec4 uLampAt[${LAMP_COUNT}]; uniform vec3 uLampTint[${LAMP_COUNT}]; unif
 uniform highp sampler3D uRooms, uOpen; uniform sampler2D uOpenFloor; uniform vec4 uRoomAt[${ROOMS}], uRoomBy[${ROOMS}], uRoomTo[${ROOMS}], uRoomWay[${ROOMS}], uOpenAt; uniform float uOpenOn;
 mat4 airL=mat4(0.); float airRoom=-1., airKnown=0.;
 void open_(){ vec2 s=uDay.xz/max(length(uDay.xz),1e-4)*.5; airL=mat4(uAirAll.r,uAirSide.r*s.x,uAirUp.r*.5,uAirSide.r*s.y,uAirAll.g,uAirSide.g*s.x,uAirUp.g*.5,uAirSide.g*s.y,uAirAll.b,uAirSide.b*s.x,uAirUp.b*.5,uAirSide.b*s.y,.5,0.,.25,0.); }
-/** Find out what the light is like round a point. out_ is 1 for something that can only be out of doors, like the top of a roof. */
+bool roomy_(vec3 d,vec4 a,vec4 b,float out_){ vec2 l=abs(vec2(d.x*a.w-d.z*b.w,d.x*b.w+d.z*a.w)); return l.x<=b.x+.05&&l.y<=b.z+.05&&d.y>=-.30&&d.y<=b.y+mix(.45,0.,out_); }
+/** Find out what the light is like round a point. out_ is 2 for the outside of something with a room in it, and 1 for something that can only be out of doors, like the top of a roof. A room is a box, and what is round it need not be: so whatever is out of doors has to be a good way in, and looking in, to be taken for something that somebody has carried indoors. */
 void airAt(vec3 at,vec3 ng,float out_){
   airRoom=-1.; airKnown=0.;
   int hit=-1; for(int i=0;i<${ROOMS};i++){
-    vec4 a=uRoomAt[i],b=uRoomBy[i]; if(uRoomTo[i].w<.5) continue; vec3 d=at+ng*.10-a.xyz; vec2 l=abs(vec2(d.x*a.w-d.z*b.w,d.x*b.w+d.z*a.w));
-    if(l.x>b.x+.05||l.y>b.z+.05||d.y<-.30||d.y>b.y+mix(.45,0.,out_)) continue; hit=i; if(d.y>0.&&d.y<b.y) break; // really in it; otherwise it may yet be in the one upstairs
+    vec4 a=uRoomAt[i],b=uRoomBy[i]; if(uRoomTo[i].w<.5||out_>1.5) continue; vec3 d=at+ng*.10-a.xyz;
+    if(!roomy_(d,a,b,out_)||out_>.5&&!roomy_(d+ng*.28,a,b,1.)) continue; hit=i; if(d.y>0.&&d.y<b.y) break; // really in it; otherwise it may yet be in the one upstairs
   }
   if(hit>=0){
     vec4 a=uRoomAt[hit],b=uRoomBy[hit],t=uRoomTo[hit]; vec3 d=at+ng*.10-a.xyz, l=vec3(d.x*a.w-d.z*b.w,d.y,d.x*b.w+d.z*a.w), n=vec3(ng.x*a.w-ng.z*b.w,ng.y,ng.x*b.w+ng.z*a.w); l+=n*.22;

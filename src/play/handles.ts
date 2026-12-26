@@ -2,11 +2,14 @@
 // buttons, so a keyboard, a finger and a screen reader all find them.
 import type { Act } from '../core/scene.ts';
 import { priceOf, priceSaid } from './print.ts';
+import { lineTo, place, type Disc, type Rect } from './labels.ts';
 import { clamp } from './pulse.ts';
 import { sign } from './signs.ts';
 
-export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number }
-interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; quiet: boolean; /** For so many seconds it says what it is all the same. */ told: number; x: number; y: number; vx: number; vy: number; w: number; h: number; mode: 'near' | 'edge'; born: number; order: number }
+/** Where a thing is on the screen, and how far it reaches to either side of that. `free` is nothing you could point at, `hem` is a person. */
+export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number; rx?: number; ry?: number; free?: boolean; hem?: boolean }
+interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; quiet: boolean; /** For so many seconds it says what it is all the same. */ told: number; x: number; y: number; vx: number; vy: number; rx: number; ry: number; free: boolean; hem: boolean; /** From the thing to the words: where they are, and where they are going. */ off: [number, number] | null; aim: [number, number] | null; w: number; h: number; mode: 'near' | 'edge'; born: number }
+const GAP = 4;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 /** Parts of the table itself. Everything else on it is there to be asked about. */
@@ -33,7 +36,7 @@ export class Handles {
       if (act.habit) { b.classList.add('habit'); dot.append(sign(act.habit)); say.prepend(sign(act.habit)); }
       if (price) b.append(el('span', 'pin-cost', price)); if (act.aside && act.weigh) b.append(el('span', 'pin-aside', act.aside)); if (act.off) { b.setAttribute('aria-disabled', 'true'); b.append(el('span', 'pin-off', act.off)); } if (act.weigh) b.classList.add('weigh'); if (act.meta) b.classList.add('meta');
       b.setAttribute('aria-label', act.say + (price ? `. Takes ${priceSaid(act)}` : '') + (act.aside ? `. ${act.aside}` : '') + (act.off ? `. ${act.off}` : '')); b.setAttribute('aria-keyshortcuts', String(i + 1));
-      const pin: Pin = { act, el: b, say, lead, led: false, quiet, told: 0, x: -1, y: -1, vx: 0, vy: 0, w: 0, h: 0, mode: 'edge', born: this.now + i * .07, order: i };
+      const pin: Pin = { act, el: b, say, lead, led: false, quiet, told: 0, x: -1, y: -1, vx: 0, vy: 0, rx: 10, ry: 10, free: false, hem: false, off: null, aim: null, w: 0, h: 0, mode: 'edge', born: this.now + i * .07 };
       // A finger that was still drumming when this appeared did not mean this one.
       b.addEventListener('click', e => { e.stopPropagation(); if (e.detail && this.now < pin.born + .3) return; this.pick(pin); });
       b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
@@ -42,47 +45,65 @@ export class Handles {
   clear() { for (const p of this.pins) p.el.remove(); this.pins = []; this.taken = null; this.onpoint(null); }
   private pick(p: Pin) { if (p.act.off) { p.el.classList.remove('no'); void p.el.offsetWidth; p.el.classList.add('no'); return; } this.onpick(p.act, p.mode === 'near'); }
   key(n: number): boolean { const p = this.pins[n - 1]; if (!p) return false; p.el.focus({ preventScroll: true }); this.pick(p); return true; }
-  /** A finger that lands beside a label meant the label. */
-  nudge(x: number, y: number, slack = 26): boolean { let best: Pin | null = null, far = slack; for (const p of this.pins) { const dx = Math.max(p.x - x, 0, x - p.x - Math.max(p.w, 44)), dy = Math.max(p.y - y, 0, y - p.y - Math.max(p.h, 44)), d = Math.hypot(dx, dy); if (d < far) { far = d; best = p; } } if (best) this.pick(best); return best !== null; }
+  /** A finger that lands beside a label meant the label, and one that lands on the thing itself meant the thing, if there is only one thing to do with it. */
+  nudge(x: number, y: number, slack = 26): boolean {
+    let best: Pin | null = null, far = slack; for (const p of this.pins) { const dx = Math.max(p.x - x, 0, x - p.x - Math.max(p.w, 44)), dy = Math.max(p.y - y, 0, y - p.y - Math.max(p.h, 44)), d = Math.hypot(dx, dy); if (d < far) { far = d; best = p; } }
+    if (!best) for (const p of this.pins) if (p.mode === 'near' && !p.free && !this.pins.some(q => q !== p && q.mode === 'near' && q.vx === p.vx && q.vy === p.vy)) { const d = Math.max(Math.abs(p.vx - x) / Math.max(24, Math.min(70, p.rx)), Math.abs(p.vy - y) / Math.max(24, Math.min(70, p.ry))); if (d < 1 && d * slack < far) { far = d * slack; best = p; } }
+    if (best) this.pick(best); return best !== null;
+  }
   by(id: string): Act | undefined { return this.pins.find(p => p.act.id === id)?.act; }
   focusFirst() { this.pins[0]?.el.focus({ preventScroll: true }); }
 
-  /** Lay them out round what they belong to, without covering one another. */
-  update(dt: number, find: (a: Act) => Seen | null, w: number, h: number, quick = false, avoid: readonly { x: number; y: number; r: number }[] = [], card: { x: number; y: number; w: number; h: number } | null = null) {
+  /** Lay them out beside what they belong to, clear of it, of one another and of everybody's face. */
+  update(dt: number, find: (a: Act) => Seen | null, w: number, h: number, quick = false, avoid: readonly Disc[] = [], card: Rect | null = null, bodies: readonly Rect[] = []) {
     this.now += dt; const tall = w < 620, foot = this.foot || (tall ? 118 : 96), near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
     for (const p of this.pins) {
       const s = p.act.on ? find(p.act) : null; if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
-      const ok = s && s.front && s.x > 26 && s.x < w - 26 && s.y > 30 && s.y < h - 40; const was = p.mode; p.mode = ok ? 'near' : 'edge';
-      if (ok) { p.vx = s.x; p.vy = s.y; near.push(p); } else if (s) (s.side < 0 ? left : right).push(p); else none.push(p);
-      if (was !== p.mode) { p.el.classList.toggle('edge', !ok); if (p.quiet) p.el.classList.toggle('open', !ok); p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; if (!ok) { p.led = false; p.el.classList.remove('led'); } } p.el.classList.toggle('toLeft', !ok && !!s && s.side < 0); p.el.classList.toggle('toRight', !ok && !!s && s.side > 0);
+      // Once it is in sight it stays a little longer, so a rocking boat does not make it come and go.
+      const was = p.mode, give = was === 'near' ? 16 : 0, ok = s && s.front && s.x > 26 - give && s.x < w - 26 + give && s.y > 30 - give && s.y < h - 40 + give; p.mode = ok ? 'near' : 'edge';
+      if (ok) { p.vx = s.x; p.vy = s.y; p.rx = s.rx ?? 10; p.ry = s.ry ?? 10; p.free = !!s.free; p.hem = !!s.hem; near.push(p); } else if (s) (s.side < 0 ? left : right).push(p); else none.push(p);
+      if (was !== p.mode) { p.el.classList.toggle('edge', !ok); if (p.quiet) p.el.classList.toggle('open', !ok); p.off = p.aim = null; p.el.style.minWidth = ''; if (!ok) this.unlead(p); } const l = !ok && !!s && s.side < 0, r = !ok && !!s && s.side > 0; if (was !== p.mode || l !== p.el.classList.contains('toLeft') || r !== p.el.classList.contains('toRight')) { p.el.classList.toggle('toLeft', l); p.el.classList.toggle('toRight', r); p.el.style.minWidth = ''; p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
     }
     // What is out of sight waits at the side it is on. Everything else stands by its object and keeps clear of the rest.
-    const put: { x: number; y: number; w: number; h: number }[] = [{ x: w - 62, y: 0, w: 62, h: 62 }, ...(card ? [card] : [])], keep = (p: Pin, x: number, y: number) => { const W = Math.max(p.w, 44), H = Math.max(p.h, 44); this.move(p, x, y, dt, quick); put.push({ x, y, w: W, h: H }); };
+    const put: Rect[] = [{ x: w - 62, y: 0, w: 62, h: 62 }, ...(card ? [card] : [])], keep = (p: Pin, x: number, y: number, W = Math.max(p.w, 44)) => { const H = Math.max(p.h, 44); this.move(p, x, y, dt, quick); put.push({ x, y, w: W, h: H }); };
     // Belonging to nothing in particular, some stand in a row along the bottom, or in as many rows as it takes.
     const rows: Pin[][] = [], wide = (l: Pin[]) => l.reduce((s, p) => s + Math.max(p.w, 44) + 10, -10), high = (l: Pin[]) => Math.max(...l.map(p => Math.max(p.h, 44))) + 8; for (const p of none) { const r = rows[rows.length - 1]; if (!r || wide([...r, p]) > w - 16) rows.push([p]); else r.push(p); }
     const deep = rows.reduce((s, r) => s + high(r), 0), broad = Math.max(0, ...rows.map(wide)); let at = h - foot - deep; for (const r of rows) { let x = w / 2 - wide(r) / 2; for (const p of r) { keep(p, x, at); x += Math.max(p.w, 44) + 10; } at += high(r); }
-    const stack = (list: Pin[], side: -1 | 1) => { if (!list.length) return; const whole = list.reduce((s, p) => s + Math.max(p.h, 44) + 6, 0), out = Math.max(...list.map(p => Math.max(p.w, 44))) + 18, up = broad && w / 2 - broad / 2 < out ? deep : 0; let y = Math.max(60, h - foot - (tall || up ? 8 : -30) - up - whole); for (const p of list) { keep(p, side < 0 ? 10 : w - Math.max(p.w, 44) - 10, y); y += Math.max(p.h, 44) + 6; } };
+    // All of a list is as wide as its longest line, so it reads as one thing.
+    // Where the two sides would run into each other, as they do on a phone, the shorter list stands on top of the longer.
+    const span = (l: Pin[]) => Math.max(0, ...l.map(p => Math.max(p.w, 44))), tower = (l: Pin[]) => l.reduce((s, p) => s + Math.max(p.h, 44), 0), clash = left.length > 0 && right.length > 0 && span(left) + span(right) - 60 > w, low = tower(left) >= tower(right) ? left : right;
+    const stack = (list: Pin[], side: -1 | 1) => { if (!list.length) return; const whole = list.reduce((s, p) => s + Math.max(p.h, 44), 0), W = Math.max(44, ...list.map(p => p.w)), out = W + 8, up = broad && w / 2 - broad / 2 < out ? deep : 0; let y = Math.max(60, h - foot - (tall || up ? 8 : -30) - up - whole - (clash && list !== low ? tower(low) : 0)); for (const p of list) { const m = `${Math.ceil(W)}px`; if (p.el.style.minWidth !== m) p.el.style.minWidth = m; keep(p, side < 0 ? 0 : w - W, y, W); y += Math.max(p.h, 44); } };
     stack(left, -1); stack(right, 1);
-    // The first of a pile lands just under its point, the next above it, and so on outward. Begun in the middle, a pile reads downward in the order it was written.
-    const rank = (p: Pin) => { const pile = near.filter(q => q.vx === p.vx && q.vy === p.vy).sort((a, b) => a.order - b.order), i = pile.indexOf(p) - (pile.length >> 1); return i < 0 ? -2 * i - 1 : 2 * i; }, ranks = new Map(near.map(p => [p, rank(p)]));
-    near.sort((a, b) => a.vy - b.vy || ranks.get(a)! - ranks.get(b)!);
-    for (const p of near) {
-      if (p.quiet) { const open = p.el.matches(':hover, :focus-visible') || p.told > 0 && this.now < p.born + p.told; if (open !== p.el.classList.contains('open')) { p.el.classList.toggle('open', open); p.el.classList.remove('flip'); p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; } if (!open) { this.move(p, clamp(p.vx - 22, 0, w - 44), clamp(p.vy - 22, 0, h - 44), dt, quick); put.push({ x: p.vx - 9, y: p.vy - 9, w: 18, h: 18 }); continue; } }
-      const W = Math.max(p.w, 44), H = Math.max(p.h, 44), over = p.vx + W > w - 10, right = clamp(p.vx - 16, 8, w - W - 8), left = clamp(p.vx - W + 16, 8, w - W - 8), y0 = clamp(p.vy - H / 2, 8, h - H - foot); let best = { x: over ? left : right, y: y0, flip: over }, cost = Infinity;
-      // The nearest gap, tried above, below and then to either side, and not over anybody's face.
-      const hits = (x: number, y: number) => put.some(q => x < q.x + q.w + 6 && x + W + 6 > q.x && y < q.y + q.h + 5 && y + H + 5 > q.y);
-      const rude = (x: number, y: number) => { let c = 0; for (const f of avoid) { const dx = Math.max(x - f.x, 0, f.x - x - W), dy = Math.max(y - f.y, 0, f.y - y - H); if (dx * dx + dy * dy < f.r * f.r) c += 170; } for (const o of near) if (o !== p && o.vx > x && o.vx < x + W && o.vy > y && o.vy < y + H) c += 30; return c; };
-      for (const flip of over ? [true, false] : [false, true]) for (const dx of [0, W * .5, -W * .5, W, -W]) for (let k = 0; k < 9; k++) for (const s of k ? [1, -1] : [1]) { const x0 = flip ? left : right, x = clamp(x0 + dx, 8, w - W - 8), y = y0 + s * k * 22; if (y < 8 || y > h - H - foot) continue; let c = k * 22 + (s < 0 && y < h * .3 ? k * 9 : 0) + Math.abs(x - x0) * .42 + (flip === over ? 0 : 14) + (p.x < 0 ? 0 : Math.min(40, Math.hypot(x - p.x, y - p.y) * .2)); if (c >= cost || hits(x, y)) continue; c += rude(x, y); if (c < cost) { best = { x, y, flip }; cost = c; } }
-      // Nothing free anywhere near. Then the nearest gap there is, however far off, and a longer thread.
-      if (cost === Infinity) for (let y = 8; y <= h - H - foot; y += 14) for (const x of [8, w - W - 8, (w - W) / 2, right, left]) { const c = Math.hypot(x + W / 2 - p.vx, y + H / 2 - p.vy); if (c < cost && !hits(x, y)) { best = { x, y, flip: x + W / 2 > p.vx === false }; cost = c; } }
-      p.el.classList.toggle('flip', best.flip); keep(p, best.x, best.y); this.lead(p, best.flip);
-    }
+    // On a crowded table a thing says what it is only when it is pointed at.
+    const words = near.filter(p => {
+      if (!p.quiet) return true; const open = p.el.matches(':hover, :focus-visible') || p.told > 0 && this.now < p.born + p.told; if (open !== p.el.classList.contains('open')) { p.el.classList.toggle('open', open); p.off = p.aim = null; p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; } if (open) return true;
+      this.unlead(p); this.move(p, clamp(p.vx - 22, 0, w - 44), clamp(p.vy - 22, 0, h - 44), dt, true); put.push({ x: p.vx - 9, y: p.vy - 9, w: 18, h: 18 }); return false;
+    });
+    // Whatever can be done with one thing is one list, in the order it was written.
+    const lists: Pin[][] = []; for (const p of words) { const l = lists.find(l => l[0].vx === p.vx && l[0].vy === p.vy); if (l) l.push(p); else lists.push([p]); }
+    // Think it over when something new is said, and once more when the picture has come to rest.
+    let sum = 0; for (const l of lists) sum += l[0].vx * 1.7 + l[0].vy; const rest = Math.abs(sum - this.sum) < .6 * lists.length, was = this.calm; this.sum = sum; this.calm = rest ? this.calm + dt : 0; const fresh = lists.some(l => !l[0].aim) || was < .4 && this.calm >= .4;
+    const spots = place(lists.map(l => ({ x: l[0].vx, y: l[0].vy, rx: l[0].rx, ry: l[0].ry, w: Math.max(...l.map(p => Math.max(p.w, 44))), h: l.reduce((s, p) => s + Math.max(p.h, 44) + GAP, -GAP), was: l[0].aim, free: l[0].free })), { w, h, head: 8, foot }, put, avoid, bodies, fresh);
+    lists.forEach((l, i) => {
+      const s = spots[i], { vx, vy, free, hem, rx, ry } = l[0], flip = !free && s.x + s.w / 2 < vx; let y = s.y, first: Pin | null = null, least = Infinity; l[0].aim = [s.x - vx, s.y - vy];
+      for (const p of l) { const W = Math.max(p.w, 44), H = Math.max(p.h, 44), x = free ? s.x + (s.w - W) / 2 : flip ? s.x + s.w - W : s.x; p.el.classList.toggle('flip', flip); this.stick(p, x - vx, y - vy, dt, quick); const d = Math.abs(clamp(vy, y, y + H) - vy) + Math.abs(clamp(vx, x, x + W) - vx); if (d < least) { least = d; first = p; } y += H + GAP; }
+      for (const p of l) if (p === first && !free) this.lead(p, hem, rx, ry, avoid); else this.unlead(p);
+    });
     for (const p of this.pins) p.el.classList.toggle('on', this.now >= p.born);
   }
-  /** Pushed well away from what it belongs to, a label keeps hold of it by a thread. */
-  private lead(p: Pin, flip: boolean) {
-    const x = p.x + (flip ? p.w - 16 : 16), y = p.y + Math.min(p.h, 44) / 2, dx = p.vx - x, dy = p.vy - y, l = Math.hypot(dx, dy), on = l > 30; if (on !== p.led) { p.led = on; p.el.classList.toggle('led', on); } if (!on) return;
-    p.lead.style.left = `${(flip ? p.w - 16 : 16).toFixed(1)}px`; p.lead.style.top = `${(Math.min(p.h, 44) / 2).toFixed(1)}px`; p.lead.style.width = `${l.toFixed(1)}px`; p.lead.style.transform = `rotate(${Math.atan2(dy, dx).toFixed(3)}rad)`;
+  /** For how long nothing has moved, and where it all was. */
+  private calm = 0; private sum = 0;
+  private unlead(p: Pin) { if (p.led) { p.led = false; p.el.classList.remove('led'); } }
+  /** A thin line from the words to what they are about. It starts at the edge of the words, so it never runs through them. */
+  private lead(p: Pin, hem: boolean, rx: number, ry: number, faces: readonly Disc[]) {
+    const l = lineTo({ x: p.vx, y: p.vy }, { x: p.x, y: p.y, w: Math.max(p.w, 44), h: Math.max(p.h, 44) }); if (!l) { this.unlead(p); return; } let [x1, y1, x0, y0] = l;
+    // Nobody gets a dot in the chest, or in the eye. Theirs ends where they do. So does that of anything large.
+    if (!hem && rx > 70) { rx -= 9; ry -= 9; hem = true; }
+    if (hem) { const k = Math.min(1, 1 / Math.max(1e-6, Math.abs(x0 - x1) / rx, Math.abs(y0 - y1) / ry)); x1 += (x0 - x1) * k; y1 += (y0 - y1) * k; for (const f of faces) for (let i = 0; i <= 12; i++) { const x = x0 + (x1 - x0) * i / 12, y = y0 + (y1 - y0) * i / 12; if (Math.hypot(x - f.x, y - f.y) < f.r) { x1 = x; y1 = y; break; } } }
+    const long = Math.hypot(x1 - x0, y1 - y0); if (long < 5) { this.unlead(p); return; } if (!p.led) { p.led = true; p.el.classList.add('led'); }
+    p.lead.style.width = `${long.toFixed(1)}px`; p.lead.style.transform = `translate(${(x0 - p.x).toFixed(1)}px,${(y0 - p.y).toFixed(1)}px) rotate(${Math.atan2(y1 - y0, x1 - x0).toFixed(3)}rad)`;
   }
+  /** Beside its object, wherever that goes. Only a change of place beside it takes a moment. */
+  private stick(p: Pin, ox: number, oy: number, dt: number, quick: boolean) { const k = quick ? 1 : 1 - Math.exp(-dt * 12); if (!p.off) p.off = p.x < 0 || quick ? [ox, oy] : [p.x - p.vx, p.y - p.vy]; p.off[0] += (ox - p.off[0]) * k; p.off[1] += (oy - p.off[1]) * k; this.move(p, p.vx + p.off[0], p.vy + p.off[1], dt, true); }
   private move(p: Pin, x: number, y: number, dt: number, quick: boolean) { const k = p.x < 0 || quick ? 1 : 1 - Math.exp(-dt * 16); p.x += (x - p.x) * k; p.y += (y - p.y) * k; if (p.x < 0) { p.x = x; p.y = y; } p.el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; }
 }

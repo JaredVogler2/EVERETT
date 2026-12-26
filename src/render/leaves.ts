@@ -11,6 +11,7 @@ import type { Mesh as Cut } from './kit.ts';
 import { look } from './look.ts';
 import { leafy, matter } from './matter.ts';
 import { toGeometry, VERT } from './paint.ts';
+import { bySlices } from './slices.ts';
 import { stand } from './woods.ts';
 
 /** How much leaf there is. Up close that is yes or no. Far off a pixel holds many leaves and the gaps between them, and shows the share. */
@@ -90,12 +91,12 @@ export function leafCast(): ShaderMaterial {
 export const DETAIL = 2;
 /** Something from the shop, standing: whatever is solid in one paint, its leaves in theirs, and its windows in none to speak of. */
 export function standing(cut: Cut, paint: ShaderMaterial): Mesh {
-  const g = toGeometry(cut), woods = cut.trees && stand(cut.trees), n = cut.index.length, clear = cut.clear ?? n, leaf = cut.leaf ?? clear, fine = cut.fine ?? leaf, wire = cut.wire ?? fine, some = leaf - fine > 240, hung = fine - wire > 90, big = hung ? wire : some ? fine : leaf;
-  const share = (from: number, to: number, name: string): Mesh => { const f = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) f.setAttribute(k, a); f.setIndex(g.index); f.setDrawRange(from, to - from); f.boundingSphere = g.boundingSphere; f.boundingBox = g.boundingBox; const d = new Mesh(f, paint); d.layers.set(DETAIL); d.receiveShadow = true; d.castShadow = false; d.name = name; return d; };
+  const g = toGeometry(cut), woods = cut.trees && stand(cut.trees), n = cut.index.length, clear = cut.clear ?? n, leaf = cut.leaf ?? clear, hand = cut.near ?? leaf, fine = cut.fine ?? hand, near: [number, number] | undefined = hand < leaf ? [hand, leaf] : undefined, wire = cut.wire ?? fine, some = leaf - fine > 240, hung = fine - wire > 90, big = hung ? wire : some ? fine : leaf;
+  const share = (from: number, to: number, name: string): Mesh => { const f = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) f.setAttribute(k, a); f.setIndex(g.index); f.setDrawRange(from, to - from); f.boundingSphere = g.boundingSphere; f.boundingBox = g.boundingBox; const d = new Mesh(f, paint); d.layers.set(DETAIL); d.receiveShadow = true; d.castShadow = false; d.name = name; return bySlices(d, cut.slices, undefined, near); };
   const on = (m: Mesh): Mesh => {
     if (woods) m.add(woods);
     if (hung) m.add(share(wire, some ? fine : leaf, 'wires')); if (some) { const d = share(fine, leaf, 'fine'); m.add(d); m.userData.fine = d; }
-    return m;
+    return bySlices(m, cut.slices, undefined, some ? undefined : near);
   };
   if (big === n) return on(new Mesh(g, paint));
   if (big > 0) g.addGroup(0, big, 0); if (clear > leaf) g.addGroup(leaf, clear - leaf, 1); if (n > clear) g.addGroup(clear, n - clear, 2);

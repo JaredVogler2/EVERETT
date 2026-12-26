@@ -10,7 +10,7 @@ import type { Body, TownSet, Where } from './set.ts';
 /** Heights by body: metres from the floor or the seat to the eyes. */
 export interface Build { stand: number; torso: number }
 const UP = new Vector3(0, 1, 0), HALF = Math.PI / 2;
-interface Turn { at: () => Vector3; k: number; rate: number; hold: boolean }
+interface Turn { at: () => Vector3; k: number; rate: number; hold: boolean; edge: number }
 
 export class Eye {
   readonly camera: PerspectiveCamera; private set: TownSet;
@@ -35,7 +35,7 @@ export class Eye {
 
   // ---- arriving in a body
   settle(w: Where, stance: Stance, look?: Vector3) {
-    this.flight = null; this.body = w.body; const l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); this.feet.set(...l); this.route = null; this.turnTo = null; this.leanTo = null; this.lean.set(0, 0, 0);
+    this.flight = null; this.body = w.body; const l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); this.feet.set(...l); this.route = null; this.turnTo = null; this.near = null; this.closer = 0; this.leanTo = null; this.lean.set(0, 0, 0);
     this.pose(stance, w); this.high = this.height(); this.yaw = w.face - w.body.deck.ry; this.pitch = stance === 'lie' ? .55 : 0;
     this.place(0); if (look) { const d = this.toward(look); this.yaw = d.yaw; this.pitch = d.pitch; } this.fence(w); this.place(0);
   }
@@ -53,12 +53,15 @@ export class Eye {
   /** Yaw and pitch from the eyes to a point in the world. */
   toward(p: Vector3): { yaw: number; pitch: number } { const dx = p.x - this.at.x, dy = p.y - this.at.y, dz = p.z - this.at.z; return { yaw: Math.atan2(dx, dz) - this.body.deck.ry, pitch: clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.35, 1.35) }; }
   /** Turn the head toward something, unless the player is already looking around. */
-  attend(at: () => Vector3, o: { rate?: number; hold?: boolean; force?: boolean } = {}) { if (!o.force && this.idle < 1.2) return; this.turnTo = { at, k: 0, rate: o.rate ?? 2.4, hold: o.hold ?? false }; }
+  attend(at: () => Vector3, o: { rate?: number; hold?: boolean; force?: boolean; /** Turn only until it is in the picture: as much of the way from the middle to the edge as this. */ edge?: number } = {}) { if (!o.force && this.idle < 1.2) return; this.turnTo = { at, k: 0, rate: o.rate ?? 2.4, hold: o.hold ?? false, edge: o.edge ?? 0 }; this.near = null; }
   leave() { this.turnTo = null; }
-  drag(dx: number, dy: number) { this.idle = 0; this.turnTo = null; this.yaw += dx; this.pitch = clamp(this.pitch + dy, -1.35, 1.35); }
+  drag(dx: number, dy: number) { this.idle = 0; this.turnTo = null; this.near = null; this.yaw += dx; this.pitch = clamp(this.pitch + dy, -1.35, 1.35); }
   /** How far off centre a point is, in radians, and whether it is in the picture. */
   off(p: Vector3): number { const d = this.toward(p); return Math.hypot(turnBy(this.yaw, d.yaw), d.pitch - this.pitch); }
   focus(k: number) { this.zoomTo = k; }
+  private near: { at: () => Vector3; across: number; up: number } | null = null; private closer = 0; private nearer = 1;
+  /** Look closely at something: so much of what is round it, meters across and up, and hardly anything else, until you look somewhere else. */
+  peer(at: (() => Vector3) | null, across = .5, up = .5) { this.near = at ? { at, across, up } : null; }
 
   // ---- moving
   leanOut(w: Where | null) { this.leanTo = w ? { at: new Vector3(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)), body: w.body } : null; }
@@ -90,7 +93,7 @@ export class Eye {
     { const n = Math.floor(this.stride / .74 + .5); if (n !== this.trod) { this.trod = n; if (this.pace > .2 && dt > 0) this.onstep(this.world(), this.route ? this.route.v : Math.max(1.4, (this.stride - went) / dt)); } }
     const high = this.height(); this.high += (high - this.high) * ease(5, dt);
     if (this.turnTo) {
-      const t = this.turnTo, d = this.toward(t.at()), dy = turnBy(this.yaw, d.yaw), dp = d.pitch - this.pitch, k = t.k = Math.min(1, t.k + dt * 1.7), e = ease(t.rate * smooth(k), dt);
+      const t = this.turnTo, d = this.toward(t.at()), v = this.camera.fov * Math.PI / 360, off = (a: number, most: number) => Math.sign(a) * Math.max(0, Math.abs(a) - most * t.edge), dy = off(turnBy(this.yaw, d.yaw), Math.atan(Math.tan(v) * this.camera.aspect)), dp = off(d.pitch - this.pitch, v), k = t.k = Math.min(1, t.k + dt * 1.7), e = ease(t.rate * smooth(k), dt);
       this.yaw += dy * e; this.pitch += dp * e; if (!t.hold && Math.hypot(dy, dp) < .012) this.turnTo = null;
     }
     if (this.limit) { const [f, r, a, b] = this.limit, d = turnBy(f, this.yaw); if (Math.abs(d) > r) this.yaw = f + r * Math.sign(d); this.pitch = clamp(this.pitch, a, b); }
@@ -118,7 +121,9 @@ export class Eye {
     this.lens();
   }
   /** Tall screens see more up and down so that they still see enough to the side. */
-  private lens() { const cam = this.camera, a = cam.aspect, wide = 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / a) * 180 / Math.PI, f = clamp(Math.max(this.fov, wide), 40, 80) * (1 - this.zoom * .3); if (Math.abs(cam.fov - f) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } this.make(); }
+  private lens() { const cam = this.camera, a = cam.aspect, wide = 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / a) * 180 / Math.PI, g = clamp(Math.max(this.fov, wide), 40, 80) * (1 - this.zoom * .3), n = this.near; if (n) this.nearer = Math.max(n.up, n.across / a) / 2 / Math.max(.2, n.at().distanceTo(this.at)); this.closer += ((n && !this.flight ? 1 : 0) - this.closer) * (this.still ? 1 : ease(2.4, this.dt));
+    // Nobody's eyes are better than five times as good as they were.
+    const t = Math.tan(g * Math.PI / 360), f = this.closer < .002 ? g : Math.atan(t * Math.pow(clamp(this.nearer / t, .2, 1), smooth(this.closer))) * 360 / Math.PI; if (Math.abs(cam.fov - f) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } this.make(); }
   /** Whatever is being looked at goes to the middle of what is left of the picture. */
   private make() {
     const o = this.over, a = this.aside, k = this.still ? 1 : ease(3.4, this.dt), cam = this.camera, dx = (a.x - o.x) * k, dy = (a.y - o.y) * k; if (Math.abs(dx) + Math.abs(dy) < .02 && (o.x || o.y || !cam.view?.enabled)) return; o.x += dx; o.y += dy; if (!a.x && !a.y && Math.abs(o.x) + Math.abs(o.y) < .6) { o.x = o.y = 0; cam.clearViewOffset(); return; }

@@ -2,7 +2,9 @@
 // the machine three trades are waiting for, and the birds.
 import { Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D, Quaternion, Vector3, type BufferGeometry } from 'three';
 import { bits } from '../core/dice.ts';
+import { Glass } from '../render/mirror.ts';
 import { toGeometry } from '../render/paint.ts';
+import { MIRROR, WINGED, WINGS } from '../render/pieces/landing/round.ts';
 import type { Options } from '../render/pieces/index.ts';
 import { Iron } from './bar.ts';
 import type { Area } from './layout.ts';
@@ -42,7 +44,9 @@ export class Moving {
 
   async need(area: Area): Promise<void> {
     if (area === 'bus') await this.once('bus', async () => {
-      const [tyre, wheel, ...leaves] = await Promise.all([this.cut('busTyre'), this.cut('busWheel'), ...[0, .25, .5, .75, 1].map(open => this.cut('busDoor', { open }))]); for (const g of leaves) if (g) this.doors.add(this.mesh(g)); this.set.bodies.bus.group.add(this.doors.root);
+      const [tyre, wheel, ...leaves] = await Promise.all([this.cut('busTyre'), this.cut('busWheel'), ...[0, .25, .5, .75, 1].map(open => this.shop.cut('busDoor', { open }))]); for (const c of leaves) if (c?.index.length) this.doors.add(this.set.piece(c)); this.set.bodies.bus.group.add(this.doors.root);
+      const glass = (g: Glass, on: string, turn: number, tip: number) => { const o = new Object3D(); o.rotation.set(tip, turn, 0, 'YXZ'); o.add(g.mesh); this.hang(o, on); this.set.stage.glasses.push(g); };
+      glass(new Glass(MIRROR.edge, { bulge: MIRROR.bulge }), 'bus.mirror', MIRROR.turn, MIRROR.tip); WINGS.forEach((w, i) => glass(new Glass(WINGED, { round: true, bulge: .24, deep: 80, lift: .0025 }), i ? 'bus.wing' : 'bus.wingL', w.turn, w.tip));
       if (wheel) { const tip = new Object3D(); tip.rotation.z = TILT; this.steer.add(this.mesh(wheel)); tip.add(this.steer); const o = new Object3D(); o.add(tip); this.hang(o, 'bus.wheel'); }
       if (tyre) for (const n of ['FL', 'FR', 'RL', 'RR']) { const o = new Object3D(), spin = new Object3D(); o.rotation.y = n[1] === 'L' ? Math.PI : 0; spin.add(this.mesh(tyre)); o.add(spin); spin.userData.side = n[1] === 'L' ? -1 : 1; this.tyres.push(spin); this.hang(o, 'bus.axle' + n); }
     });

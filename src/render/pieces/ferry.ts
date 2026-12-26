@@ -127,7 +127,7 @@ export function ferryHouse(): Mesh {
   k.solid(0.42, 1.3, -0.5, -0.24, R, 0.45);
   // Mast with a working lamp and a long thin pennant, stepped on the wheelhouse roof.
   const MX = 1.05;
-  k.paint(P.timber).lathe([[0.075, 0], [0.045, 1.55]], 8, MX, R + 2.42, 0); k.paint(P.iron).lathe([[0.16, 0], [0.13, 0.05], [0.085, 0.07]], 10, MX, R + 2.4, 0); k.paint(P.timber); k.beam([MX, R + 3.35, -0.62], [MX, R + 3.35, 0.62], 0.05); k.paint(P.lamp).ball(0.09, 0.11, 0.09, MX, R + 4.05, 0, 8, 6); k.anchor('mastLamp', MX, R + 4.05, 0);
+  k.paint(P.timber).lathe([[0.075, 0], [0.045, 1.44]], 8, MX, R + 2.53, 0); k.paint(P.iron).lathe([[0.16, 0], [0.155, 0.016], [0.13, 0.05], [0.085, 0.07]], 14, MX, R + 2.514, 0); k.paint(P.timber); k.beam([MX, R + 3.35, -0.62], [MX, R + 3.35, 0.62], 0.05); k.paint(P.lamp).ball(0.09, 0.11, 0.09, MX, R + 4.05, 0, 8, 6); k.anchor('mastLamp', MX, R + 4.05, 0);
   k.paint(P.iron).sag([MX, R + 3.8, 0], [-7.0, R + 0.95, 2.6], 0.2, 0.011, 8, 4).sag([MX, R + 3.8, 0], [0.12, R + 2.42, -1.9], 0.02, 0.011, 4, 4).sag([MX, R + 3.8, 0], [0.12, R + 2.42, 1.9], 0.02, 0.011, 4, 4);
   k.paint({ c: 0xc0482c, m: 5, wind: 0.95, vary: 0.03 }).sheet([MX - .05, R + 3.7, 0], [MX - .05, R + 3.43, 0], [MX - .65, R + 3.47, 0], [MX - .65, R + 3.67, 0]).sheet([MX - .65, R + 3.67, 0], [MX - .65, R + 3.47, 0], [MX - 1.3, R + 3.55, 0], [MX - 1.3, R + 3.59, 0]);
   // Her name, where the paint has been touched up most.

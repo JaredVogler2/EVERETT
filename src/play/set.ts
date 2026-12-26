@@ -91,7 +91,7 @@ export class TownSet {
     const job = (async () => {
       const cut = await this.shop.cut(e.piece, opt, false, this.stage.bounce.on); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const body = this.body(e.area), old = body.parts.get(id); if (old) { body.group.remove(old.mesh); old.mesh.geometry.dispose(); for (const c of old.mesh.children) (c as Mesh).geometry?.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== old.mesh); }
       if (cut.bed) this.stage.water.bed(cut.bed); const mesh = standing(cut, this.paint), [x, y, z] = at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = id; mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; if (!cut.index.length) mesh.visible = false; else { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); } body.group.add(mesh);
-      if (body === this.land) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); } if (e.inside) this.stage.water.hide.push(mesh);
+      if (body === this.land) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); } if (e.inside) { this.stage.water.hide.push(mesh); mesh.userData.close = true; }
       const ball = cut.index.length ? mesh.geometry.boundingSphere! : null; body.parts.set(id, { entry: e, cut, mesh, lights: cut.lights.map(l => placeLight(l, x, y, z, ry)), mid: ball ? ball.center.clone().applyAxisAngle(new Vector3(0, 1, 0), ry).add(new Vector3(x, y, z)) : new Vector3(x, y, z), size: ball?.radius ?? 0 }); this.standing.set(id, key); body.stale = true; this.lampAge = 99;
       if (cut.flat) { mesh.updateMatrix(); this.stage.bounce.part(id, body.id, body === this.land ? null : body.group, cut.flat, cut.zones, (mesh.geometry.boundingBox ?? new Box3()).clone().applyMatrix4(mesh.matrix), x, y, z, ry); delete cut.flat; }
     })(); this.coming.set(id, { key, job }); return job;
@@ -180,7 +180,7 @@ export class TownSet {
     if (hit) { const { body, mark } = hit; return { at: body.world(mark?.at ?? hit.at), face: (mark?.face ?? 0) + body.deck.ry, pose: mark?.pose ?? 'stand', h: mark?.h ?? 0, body, stand: !!mark }; }
     const note = NOTES[name] ?? NOTES[other ?? '']; if (note) return { at: new Vector3(...note.at), face: note.face ?? 0, pose: note.pose ?? 'stand', h: note.h ?? 0, body: this.land, stand: true };
     const point = POINTS[name] ?? POINTS[other ?? '']; if (point) return { at: new Vector3(...point), face: 0, pose: 'stand', h: 0, body: this.land, stand: false };
-    if (name === 'bus.ahead' || name === 'bus.wing') { const b = this.bodies.bus; return { at: b.world(name === 'bus.ahead' ? [16, 1.6, 0] : [1.74, 1.92, -1.25]), face: 0, pose: 'stand', h: 0, body: b, stand: false }; }
+    if (name === 'bus.ahead') { const b = this.bodies.bus; return { at: b.world([16, 1.6, 0]), face: 0, pose: 'stand', h: 0, body: b, stand: false }; }
     const moving = /^(ferry|launch|bus)\./.exec(name)?.[1]; if (moving) { this.missing.add(name); const b = this.bodies[moving]; return { at: b.world([0, 1.6, 0]), face: b.deck.ry, pose: 'stand', h: 0, body: b, stand: true }; }
     const spot = name in SPOTS ? name as SpotId : NEAR[name.split('.')[0].replace(/\d+$/, '')], n = Number(/(\d+)$/.exec(name)?.[1] ?? 0), p = spotPoint(spot ?? 'square'); if (n) { p[0] += (n % 4 - 1.5) * 1.3; p[2] += (Math.floor(n / 4) - 1) * 1.5; }
     if (!spot || name in SPOTS === false) this.missing.add(name); return { at: new Vector3(...p), face: 0, pose: 'stand', h: 0, body: this.land, stand: true };
@@ -194,6 +194,7 @@ export class TownSet {
   zone(p: Vector3): Zone | null { this.refresh(); return this.ground.zone(p.x, p.y, p.z); }
 
   // ---- moving things
+  private readonly off = new Vector3();
   private place(b: Body, x: number, y: number, z: number, ry: number, pitch: number, roll: number) { const d = b.deck; d.x = x; d.y = y; d.z = z; d.ry = ry; b.group.position.set(x, y, z); b.group.rotation.set(roll, ry, pitch, 'YXZ'); b.group.updateMatrixWorld(true); }
   /** Is she still running? In some of these years she is not. */
   get ferry(): boolean { return !(this.now.year >= 34 && (this.now.way === 'call' || this.now.way === 'none')); }
@@ -223,8 +224,8 @@ export class TownSet {
     const near = this.near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };
     for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (!inland || a === 'station') && this.sees(p, eye); if (e.when) this.stage.bounce.stand(idOf(e), e.when(this.now)); }
     for (const id of this.lent) { const p = this.land.parts.get(id); if (p) p.mesh.visible = false; }
-    // Nobody sees a screw across the street.
-    for (const b of Object.values(this.bodies)) for (const p of b.parts.values()) { const f = p.mesh.userData.fine as Mesh | undefined; if (f) f.visible = b === this.land ? eye.distanceTo(p.mid) < p.size + 24 : eye.distanceTo(b.group.position) < 34; }
+    // Nobody sees a screw across the street, or what is on the shelf of a bus.
+    for (const b of Object.values(this.bodies)) for (const p of b.parts.values()) { if (b !== this.land && p.entry.inside) p.mesh.visible = p.cut.index.length > 0 && this.off.copy(p.mid).applyMatrix4(b.group.matrixWorld).distanceTo(eye) < p.size + p.entry.inside; const f = p.mesh.userData.fine as Mesh | undefined; if (f) f.visible = b === this.land ? eye.distanceTo(p.mid) < p.size + 24 : eye.distanceTo(b.group.position) < 34; }
     for (const a of ['yard', 'landing', 'rise'] as const) { const m = this.far.get(a); if (m) m.visible = !deep && !inland && (!near[a] || !full[a]); }
     if (this.pane) this.pane.visible = this.far.get('yard')?.visible ?? false;
     { const p = this.land.parts.get('hallPanes'), r = this.land.parts.get('hallInside'); if (p && r?.mesh.visible) p.mesh.visible = false; }

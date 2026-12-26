@@ -17,6 +17,7 @@ import type { Handles } from './handles.ts';
 import { headOf } from './print.ts';
 import { clamp, ease, Pulse, smooth, turnBy } from './pulse.ts';
 import { inward } from './ground.ts';
+import { CLOSE } from './layout.ts';
 import { Between, SEALED } from './between.ts';
 import type { Plate } from './plate.ts';
 import type { Seam } from './seam.ts';
@@ -177,7 +178,7 @@ export class Performer {
     if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) { legs.push(this.walk(x.mark, d > 12 ? 4.4 : 1.8, x.stance, x.look)); if (x.look) { this.lookedAt = x.look; x = { ...x, look: undefined }; } } else if (x.stance) c.eye.pose(x.stance, w); }
     else if (x.stance) c.eye.pose(x.stance);
     if (x.stance === 'lean' && x.at) c.eye.leanOut(c.set.where(x.at)); else if (x.stance || x.mark) c.eye.leanOut(null);
-    if (x.look) { const l = x.look; this.lookedAt = l; c.eye.attend(() => this.sight(l), { force: true, rate: x.mark ? 1.6 : 2.6 }); legs.push(c.pulse.wait(.7)); }
+    if (x.look) { const l = x.look, near = x.mark ? undefined : CLOSE[l]; this.lookedAt = l; c.eye.attend(() => this.sight(l), { force: true, rate: x.mark ? 1.6 : 2.6, hold: !!near }); if (near) c.eye.peer(() => this.sight(l), ...near); legs.push(c.pulse.wait(near ? 2.6 : .7)); }
     if (x.act && x.at && !this.holding) legs.push(this.reach(x.act, x.at, x.s ?? 1.1)); else if (x.act && !x.at) legs.push(this.manner(x.act));
     await Promise.all(legs);
   }

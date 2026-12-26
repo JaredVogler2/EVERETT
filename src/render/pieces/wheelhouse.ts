@@ -5,26 +5,13 @@
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../kit.ts';
 import { creeks, HAMMOCKS, height, railAt, REACHES, shore } from '../land/chart.ts';
 import { FERRY, hungCoat } from './ferry.ts';
+import { dish, fielded, HALF, line, molding, screw, TAU } from './handwork.ts';
 import { P } from './palette.ts';
 
-const HALF = Math.PI / 2, TAU = Math.PI * 2;
 const CREAM: Paint = { c: 0xe2d7bd, m: M.paint, v: 4, vary: .012 }, OX: Paint = { c: 0x69302a, m: M.paint, v: 4, vary: .02 }, WHITE: Paint = { c: 0xd9d5c8, m: M.paint, v: 4, vary: .015 }, SEA: Paint = { c: 0x8b9b83, m: M.paint, v: 4, vary: .02 };
 const TEAK: Paint = { c: 0x8f5d34, m: M.wood, v: 5, vary: .07 }, DARK: Paint = { c: 0x5e3a22, m: M.wood, v: 5, vary: .05 }, CLEAR: Paint = { c: 0xc9d2cc, m: M.glass, v: 1, vary: 0 };
 const INK: Paint = { c: 0x22252a, m: M.paint, v: 1, vary: 0 }, DIAL: Paint = { c: 0xe9e4d6, m: M.paint, v: 2, vary: 0 }, HIDE: Paint = { c: 0x4a3020, m: M.cloth, v: 4 }, RED: Paint = { c: 0x9c3324, m: M.paint, v: 1, vary: 0 }, BLACK: Paint = { c: 0x1b1c1f, m: M.paint, v: 2, vary: .02 };
 const paper = (c = 0xe6dcc2): Paint => ({ c, m: M.paper, vary: .008 }), pencil: Paint = { c: 0x565a60, m: M.paper, vary: 0 };
-
-/** A length of molding along x on a wall that looks toward -z. Its section goes [out, up] from the foot of it, counter-clockwise. */
-const molding = (k: Kit, x0: number, x1: number, y: number, z: number, section: readonly V2[]) => k.skin([x0, x1].map(x => section.map(([o, u]): V3 => [x, y + u, z - o])), { flat: true, caps: true });
-/** A panel let into the same kind of wall: a bead round the edge of the frame, then a step down to the field. */
-function fielded(k: Kit, x0: number, x1: number, y0: number, y1: number, z: number) {
-  const ring = (d: number, out: number): V3[] => [[x1 - d, y0 + d, z - out], [x0 + d, y0 + d, z - out], [x0 + d, y1 - d, z - out], [x1 - d, y1 - d, z - out]];
-  k.skin([ring(0, 0), ring(.005, .007), ring(.013, .007), ring(.020, -.009), ring(.046, -.009), ring(.062, .002)], { flat: true }); const f = ring(.062, .002); k.quad(f[0], f[1], f[2], f[3], true);
-}
-/** A round thing that hangs on a wall and is looked at from in front, which is +z. Profile [radius, out]. */
-const dish = (k: Kit, profile: V2[], seg = 40, caps = false) => k.push().pitch(HALF).lathe(profile, seg, 0, 0, 0, { caps }).pop();
-/** A line drawn on something flat that faces +z. */
-const line = (k: Kit, a: V2, b: V2, w: number, z: number) => { const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, ox = -dy / l * w / 2, oy = dx / l * w / 2; k.quad([a[0] - ox, a[1] - oy, z], [b[0] - ox, b[1] - oy, z], [b[0] + ox, b[1] + oy, z], [a[0] + ox, a[1] + oy, z]); };
-const screw = (k: Kit, x: number, y: number, z: number, r = .004) => k.push().move(x, y, z).pitch(HALF).lathe([[r, 0], [r * .8, r * .5], [.0004, r * .6]], 8, 0, 0, 0, { caps: false }).pop();
 
 /** What hangs over the windows: the time, the weather, and who made her. Local +z looks into the room. */
 function clock(k: Kit) {

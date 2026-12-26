@@ -6,21 +6,23 @@ import { Clouds } from './cloud.ts';
 import { DETAIL } from './leaves.ts';
 import { look, tendSky } from './look.ts';
 import { leafy, Matter } from './matter.ts';
+import type { Glass, Silver } from './mirror.ts';
 import { Woods } from './woods.ts';
 import { Post, type Finish } from './post.ts';
+import { arm } from './slices.ts';
 import { Rain } from './rain.ts';
 import { makeSky } from './sky.ts';
 import { Water } from './water.ts';
 
 export type Tier = 'high' | 'medium' | 'low';
-export interface Means extends Finish { dpr: number; /** The sun's three pictures of the town: at your feet, down the street, over the river. */ shadow: readonly number[]; mirror: number; mirrorEvery: number; reach: number; /** Size and sharpness of every surface. */ matter: number; sharp: number; /** The picture of the clouds: how wide, how many steps through one, and how many pieces of it in a frame. */ cloud: readonly [number, number, number]; /** Each of the six small pictures of what is round about. */ around: number; /** How many drops fall, how many jump up again, how many hang about on edges, and how closely the roofs are looked at. */ rain: readonly [number, number, number, number] }
+export interface Means extends Finish { dpr: number; /** The sun's three pictures of the town: at your feet, down the street, over the river. */ shadow: readonly number[]; mirror: number; mirrorEvery: number; reach: number; /** Size and sharpness of every surface. */ matter: number; sharp: number; /** The picture of the clouds: how wide, how many steps through one, and how many pieces of it in a frame. */ cloud: readonly [number, number, number]; /** Each of the six small pictures of what is round about. */ around: number; /** How many drops fall, how many jump up again, how many hang about on edges, and how closely the roofs are looked at. */ rain: readonly [number, number, number, number]; /** What is in a looking glass. */ silver: Silver; /** Every how many pictures each of the sun's is taken again, near to far. In between, nobody has walked a hand's breadth out there. */ suns: readonly [number, number, number]; /** How far off what is made for arm's length is still worth drawing. */ arm: number }
 export const TIERS: Record<Tier, Means> = {
-  high: { dpr: 2, shadow: [2048, 2048, 1536], mirror: 768, mirrorEvery: 1, reach: 13, matter: 512, sharp: 8, cloud: [1536, 40, 2], around: 128, rain: [9600, 1900, 900, 512], corners: 3, bloom: true, msaa: 4 },
-  medium: { dpr: 1.5, shadow: [1536, 1024, 1024], mirror: 448, mirrorEvery: 2, reach: 12, matter: 256, sharp: 4, cloud: [1024, 28, 1], around: 64, rain: [4600, 1000, 480, 256], corners: 2, bloom: true, msaa: 4 },
-  low: { dpr: 1, shadow: [1024, 768], mirror: 0, mirrorEvery: 0, reach: 15, matter: 256, sharp: 2, cloud: [768, 20, 1], around: 0, rain: [1500, 320, 0, 256], corners: 0, bloom: true, msaa: 0 },
+  high: { dpr: 2, shadow: [2048, 2048, 1536], mirror: 768, mirrorEvery: 1, reach: 13, matter: 512, sharp: 8, cloud: [1536, 40, 2], around: 128, rain: [9600, 1900, 900, 512], silver: [768, 1, 64], suns: [1, 4, 12], arm: 5, corners: 3, bloom: true, msaa: 4 },
+  medium: { dpr: 1.5, shadow: [1536, 1024, 1024], mirror: 448, mirrorEvery: 2, reach: 12, matter: 256, sharp: 4, cloud: [1024, 28, 1], around: 64, rain: [4600, 1000, 480, 256], silver: [512, 4, 36], suns: [2, 6, 18], arm: 3.6, corners: 2, bloom: true, msaa: 4 },
+  low: { dpr: 1, shadow: [1024, 768], mirror: 0, mirrorEvery: 0, reach: 15, matter: 256, sharp: 2, cloud: [768, 20, 1], around: 0, rain: [1500, 320, 0, 256], silver: [288, 8, 16], suns: [2, 8, 24], arm: 2.6, corners: 0, bloom: true, msaa: 0 },
 };
-/** Half the width of each picture the sun takes, how far it looks, every how many frames it takes one, and how far to keep off a surface so that it doesn't shade itself. Indoors things are close and small, so the nearest is taken from closer to. */
-const WIDE = [0, 66, 290], DEEP = [140, 340, 900], EVERY = [1, 3, 9], BIAS = [[-.00007, .018], [-.00012, .075], [-.0002, .34]], INDOORS = 7.5;
+/** Half the width of each picture the sun takes, how far it looks, and how far to keep off a surface so that it doesn't shade itself. Indoors things are close and small, so the nearest is taken from closer to. */
+const WIDE = [0, 66, 290], DEEP = [140, 340, 900], BIAS = [[-.00007, .018], [-.00012, .075], [-.0002, .34]], INDOORS = 7.5;
 
 /** How many dots to draw for each of the page's own. A small screen is held close and has few of them, so it can have them finer for the same money. */
 export const fineness = (tier: Tier, ratio: number, w: number, h: number): number => Math.min(ratio, TIERS[tier].dpr + (tier !== 'high' && w * h < 420_000 ? .5 : 0));
@@ -37,6 +39,8 @@ export class Stage {
   readonly bounce: Bounce;
   /** What a polished thing shows; and whoever is looking, who must not be in it. */
   readonly around = new Around(); me: Object3D | null = null;
+  /** Looking glasses, where there are any to look in. */
+  readonly glasses: Glass[] = [];
   tier: Tier = 'high';
   /** Half-width of the near shadow box in metres. Pull it in for a cabin, let it out for a street. */
   reach = 0;
@@ -46,7 +50,7 @@ export class Stage {
   deep = false;
   /** Share of full sharpness that is being drawn. Goes down before anything else does when a phone gets hot. */
   scale = 1;
-  private frame = 0; private last = 0; private lit = new Vector3(); private since = [99, 99, 99];
+  private frame = 0; private last = 0; private lit = new Vector3(); private since = [99, 99, 99]; private foci = [0, 1, 2].map(() => new Vector3(0, 9999, 0));
 
   constructor(canvas: HTMLCanvasElement, opt: { preserve?: boolean; /** Somebody to work out the light in rooms. */ mill?: (() => Worker) | null; /** How finely to begin. Nothing larger is ever asked of the graphics card. */ tier?: Tier } = {}) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: opt.preserve ?? false });
@@ -72,7 +76,7 @@ export class Stage {
 
   setTier(tier: Tier) {
     this.tier = tier;
-    const t = TIERS[tier];
+    const t = TIERS[tier]; arm.long = t.arm;
     this.suns.forEach((s, i) => { const size = t.shadow[i] ?? 0; s.visible = s.castShadow = size > 0; if (size && s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); s.shadow.map?.dispose(); s.shadow.map = null; } this.since[i] = 99; });
     this.renderer.shadowMap.enabled = t.shadow.length > 0;
     this.water.enabled = t.mirror > 0;
@@ -86,6 +90,7 @@ export class Stage {
     const c = this.renderer.domElement; this.post.resize(c.width * this.scale, c.height * this.scale);
   }
 
+  get means(): Means { return TIERS[this.tier]; }
   /** Draw fewer pixels than there are, and let the last step fill the canvas. */
   sharpen(scale: number) { if (scale === this.scale) return; this.scale = scale; this.post.finish.sharp = .06 + (1 - scale) * .28; this.resize(); }
 
@@ -94,9 +99,11 @@ export class Stage {
   private aimSun() {
     const t = TIERS[this.tier], dir = look.uSun.value, moved = this.lit.distanceToSquared(dir) > 4e-6; this.camera.getWorldDirection(this.ahead);
     this.right.set(0, 1, 0).cross(dir).normalize(); this.up.crossVectors(dir, this.right);
+    let wide = false;
     for (let i = 0; i < t.shadow.length; i++) {
-      this.since[i]++; if (this.since[i] < EVERY[i] && !(moved && i < 1)) continue; this.since[i] = 0;
       const s = this.suns[i], half = i ? WIDE[i] : Math.min(this.reach || 99, bounced.uCave.value > .5 ? INDOORS : t.reach), deep = DEEP[i], cam = s.shadow.camera, f = this.focus.copy(this.ahead); f.y *= .3; f.normalize().multiplyScalar(half * (i === 2 ? .35 : .62)).add(this.camera.position); f.y = Math.max(0, Math.min(f.y, 14));
+      // Not two of the wide ones at once, unless we are suddenly somewhere else and neither will do. Aboard anything the near one is always taken: the shadow of a window post that lags behind its post is a flicker.
+      const gone = f.distanceTo(this.foci[i]), jumped = gone > half * .45; this.since[i]++; if (!jumped && (this.since[i] < t.suns[i] && !(i < 1 ? moved || gone > (this.reach ? .03 : half * .12) : gone > half * .2) || i > 1 && wide && this.since[i] < t.suns[i] * 2)) continue; this.since[i] = 0; this.foci[i].copy(f); if (i) wide = true;
       if (cam.right !== half || cam.far !== deep * 2) { cam.left = -half; cam.right = half; cam.top = half; cam.bottom = -half; cam.near = 1; cam.far = deep * 2; cam.updateProjectionMatrix(); }
       // Snap to whole texels so edges hold still while walking.
       const texel = half * 2 / t.shadow[i], a = Math.round(f.dot(this.right) / texel) * texel, b = Math.round(f.dot(this.up) / texel) * texel, c = f.dot(dir);
@@ -122,9 +129,13 @@ export class Stage {
     if (!this.deep) { this.aimSun(); this.water.tick(r); this.around.tick(r, this.scene, this.camera, [this.me], this.water.mirrored, dt, look.uFade.value > .9); }
     if (this.deep) this.rain.mesh.visible = false; else this.rain.tick(r, this.scene, this.camera, [this.me, this.sky, this.water.mesh], this.reach > 0, dt, this.water.level, r.domElement.height * this.scale);
     if (t.mirror && !this.deep && this.frame % t.mirrorEvery === 0) { const due = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; look.uDirect.value = 2; this.water.reflect(r, this.scene, this.camera, look.uWet.value > .05 ? this.footing : null); look.uDirect.value = 0; r.shadowMap.needsUpdate = due; } else this.water.mesh.position.y = this.water.level;
+    const glass = this.deep ? null : this.turn(); if (glass) this.lookInto(glass);
     r.setRenderTarget(this.post.picture); r.setClearColor(0x04080a, 1); r.clear();
     r.render(this.scene, this.camera);
     this.post.develop(this.camera, dt);
   }
+  /** Whose turn it is to be drawn again. Nobody looks into two at once, so there is never more than one in a frame. */
+  turn(): Glass | null { let next: Glass | null = null, most = 1 - 1e-6; for (const g of this.glasses) { const w = g.wants(this.camera, TIERS[this.tier].silver[1]); if (w > most) { most = w; next = g; } } return next; }
+  lookInto(g: Glass) { const t = TIERS[this.tier]; g.draw(this.renderer, this.scene, this.camera, t.silver, t.msaa, [this.me, this.rain.mesh], this.water.mirrored); }
   dispose() { this.bounce.close(); this.around.dispose(); this.clouds.dispose(); this.water.dispose(); this.matter.dispose(); this.woods.dispose(); this.rain.dispose(); this.post.dispose(); this.renderer.dispose(); }
 }

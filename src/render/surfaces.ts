@@ -66,6 +66,7 @@ set(M.metal, 4, { base: 'steel', rough: .56, metal: .85, under: RUST, mask: 'chi
 set(M.metal, 5, { base: 'tread', rough: .44, metal: 1, under: RUST, mask: 'chips', wear: .05 });
 set(M.metal, 6, { base: 'zinc', rough: .26, metal: 1, bump: .5 });                                                                             // an aeroplane's skin
 set(M.metal, 7, { base: 'rust', rough: .88 });
+set(M.metal, 8, { base: 'steel', rough: .13, metal: 1, bump: .35 });                                                                            // plated, and polished by hands
 set(M.glass, 0, { base: 'enamel', rough: .04, bump: 0 });
 set(M.glass, 1, { base: 'enamel', rough: .04, bump: 0 });                                                                                      // clear: see clear.ts
 set(M.lamp, 0, { base: 'enamel', rough: .4, bump: 0 });

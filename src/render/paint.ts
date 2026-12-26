@@ -116,7 +116,7 @@ void main(){
   #ifdef DOUBLE_SIDED
     if(!gl_FrontFacing) s.ng=-s.ng;
   #endif
-  s.n=s.ng; s.thin=0.; s.soft=0.; airAt(vAt,s.ng,step(.75,vSurf.w)); s.sky=vSurf.w*mix(uIndoor,1.,airKnown); s.occ=vPaint.a;
+  s.n=s.ng; s.thin=0.; s.soft=0.; airAt(vAt,s.ng,abs(vMore.w-.502)<.01?2.:step(.75,vSurf.w)); s.sky=vSurf.w*mix(uIndoor,1.,airKnown); s.occ=vPaint.a;
   vec3 tint=pow(vPaint.rgb,vec3(2.2));
   known=smoothstep(.994,.998,dot(normalize(vPaint.rgb+1e-4),vec3(.9536,.2702,.1313)));
   { // Nothing dyed, painted or grown is as pure as a number. The bell cord comes close.

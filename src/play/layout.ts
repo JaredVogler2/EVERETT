@@ -17,7 +17,7 @@ const y = FERRY.roof + .06, here = (a: Area) => (n: Now) => n.area === a, late =
 export const idOf = (e: Entry): string => e.id ?? e.piece;
 export const LAYOUT: Entry[] = [
   { piece: 'farShore', area: 'river', noShade: true }, { piece: 'channelMarks', area: 'river', noShade: true },
-  { piece: 'hull', area: 'ferry' }, { piece: 'house', area: 'ferry' }, { piece: 'wheelhouse', area: 'ferry' }, { piece: 'launchBoat', area: 'launch' }, { piece: 'bus', area: 'bus', opt: { tyres: false } }, { piece: 'rowboat', area: 'row', opt: { oars: 'none' } }, { piece: 'boatLamp', area: 'row' },
+  { piece: 'hull', area: 'ferry' }, { piece: 'house', area: 'ferry' }, { piece: 'wheelhouse', area: 'ferry' }, { piece: 'launchBoat', area: 'launch' }, { piece: 'bus', area: 'bus', opt: { tyres: false } }, { piece: 'busInside', area: 'bus', inside: 7 }, { piece: 'busDash', area: 'bus', inside: 2.4 }, { piece: 'rowboat', area: 'row', opt: { oars: 'none' } }, { piece: 'boatLamp', area: 'row' },
   { piece: 'yardPier', area: 'yard' }, { piece: 'yardGround', area: 'yard' }, { piece: 'yardGate', area: 'yard' }, { piece: 'hangar', area: 'yard' }, { piece: 'scrapBins', area: 'yard' }, { piece: 'kitchen', area: 'yard' }, { piece: 'lastPost', id: 'lastPost.west', area: 'yard', opt: { side: 'west', knockers: 0 } },
   ...['hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk', 'craft.yellow', 'craft.island', 'craft.mail', 'craft.four', 'fixture', 'pegboard'].map((piece): Entry => ({ piece, area: 'works', inside: piece === 'hangarInside' || piece.startsWith('craft') ? 96 : 44 })),   // the doors are ten meters wide, so the big things show from the pier
   { piece: 'landingGround', area: 'landing' }, { piece: 'landingGreen', area: 'landing' }, { piece: 'townPier', area: 'landing' }, { piece: 'lanternRail', area: 'landing' }, { piece: 'shelter', area: 'landing' }, { piece: 'fishTables', area: 'landing' }, { piece: 'baitShop', area: 'landing' }, { piece: 'hall', area: 'landing' }, { piece: 'hallPanes', area: 'landing', noShade: true }, { piece: 'lastPost', id: 'lastPost.east', area: 'landing', opt: { side: 'east', knockers: 0 } }, { piece: 'callBoats', area: 'landing', when: rowed },
@@ -125,6 +125,21 @@ export const NOTES: Record<string, Note> = {
   'club.lift2': { at: [257.3, 2.24, 36.8], face: 2.9 },
 };
 /** Where to look for something that has no anchor of its own. */
+/** How far a thing reaches to either side of the point its name stands for, and up and down from it, meters. Words about it stand clear of that. */
+export const SMALL: readonly [number, number] = [.11, .11];
+export const REACH: Record<string, readonly [number, number]> = {
+  ferry: [2.4, 1.4], launch: [2, 1], bus: [2.2, 1.1], rowboat: [1.2, .4], gate: [.9, .8], 'hall.door': [.9, 1.05], 'gus.door': [.46, .95], 'home.door': [.46, .95], 'ferry.door': [.4, .9], 'bus.door': [.42, .95], 'floor.door': [.9, 1], 'hall.crowd': [1.5, .5], 'office.stairs': [.6, .5], 'rise.foot': [.5, .4],
+  'ferry.wheel': [.46, .46], 'ferry.chart': [.45, .3], 'ferry.radio': [.19, .13], 'ferry.cord': [.07, .3], 'ferry.clock': [.13, .13], 'ferry.wing': [.6, .4], 'ferry.dellRail': [.4, .3], 'ferry.socks': [.3, .16], 'ferry.shelf': [.4, .16], 'row.oars': [.5, .2], 'landing.boat': [1.1, .4], 'landing.clock': [.3, .3], 'landing.pots': [.6, .4],
+  'bus.mirror': [.25, .1], 'bus.wing': [.14, .14], 'bus.wheel': [.24, .22], 'bus.radio': [.16, .1], 'bus.strip': [.05, .1], 'bus.doorLever': [.06, .2], 'bus.ahead': [.02, .02], 'flat.wheel': [.36, .36], 'flat.wheel2': [.36, .36], 'flat.board': [.5, .4],
+  'shelter.sign': [.42, .3], 'shelter.bench': [.8, .36], 'square.bench': [.8, .36], 'rail.post': [.1, .4], 'rail.2': [.14, .2], 'rail.4': [.14, .2], 'rail.7': [.14, .2], 'lantern.7': [.14, .2], 'spit.lamp0': [.14, .2], 'spit.drum': [.32, .36], 'spit.stage': [1.4, .4], 'pier.rail': [.6, .3], 'fair.stand': [.7, .8],
+  'bay4.drum': [.32, .32], 'bay4.lock': [.12, .16], 'bay4.rivets': [.3, .3], 'bay4.craft': [1.5, .7], 'bay2.craft': [1.5, .7], 'bay4.sofa': [.8, .4], 'bay4.gate': [.8, .9], 'floor.rack': [.5, .5], 'floor.board': [.6, .45], 'floor.stores': [.7, .6], 'floor.machine': [.6, .5], 'floor.pegs': [.6, .4], 'floor.clock': [.3, .3], 'floor.coat': [.25, .45], 'floor.coats': [.6, .5], 'floor.goods': [.6, .5], 'floor.bench1': [.8, .4],
+  'repair.type': [.34, .2], 'repair.type2': [.34, .2], 'office.phone': [.15, .13], 'office.window': [.6, .5], 'office.ledger': [.24, .14], 'office.envelopes': [.2, .12], 'office.coats': [.4, .5], 'hall.keys': [.5, .12], 'hall.piano': [.75, .5], 'hall.cards': [.2, .13], 'hall.pins': [.4, .2], 'hall.pew': [.8, .4], 'hall.row3': [.8, .4], 'hall.lectern': [.3, .5],
+  'home.window': [.5, .55], 'home.table': [.55, .3], 'home.stove': [.4, .45], 'home.bed': [.8, .4], 'home.coat': [.25, .45], 'home.clock': [.15, .15], 'nell.table': [.5, .3], 'gus.view': [.6, .5], 'gus.post': [.1, .4], 'gus.chair': [.35, .45], 'gus.lantern': [.14, .2], 'wren.bench': [.6, .3], 'wren.lamp': [.16, .2], 'wren.wall': [.6, .5], 'wren.view': [.5, .5], 'wren.printer': [.3, .25], 'club.bar': [1, .4], 'club.plate': [.2, .1], 'mud.post': [.1, .45], 'scrap.bin': [.5, .5], 'path.can': [.3, .4],
+};
+
+/** Worth looking at closely. So much of what is round it, across and up, fills the picture while you do, meters. */
+export const CLOSE: Record<string, readonly [number, number]> = { 'bus.mirror': [.58, .34], 'bus.wing': [.36, .40], 'bus.strip': [.36, .36] };
+
 export const POINTS: Record<string, V3> = {
   /* Along the bottom of the board, where the raffle was. */ 'floor.raffle': [-301.45, 3.0, .36],
   'repair.type': [262.38, 3.02, 17.2], 'repair.type2': [262.38, 3.02, 19.25], 'hall.type': [234.76, 3.16, 28.3], 'sand.sky': [6.4, 6.2, 21],

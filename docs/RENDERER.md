@@ -9,12 +9,13 @@ What it should look like is in [LOOK.md](LOOK.md). This page is for whoever has 
 1. **Matter** (`matter.ts`). A few more surface pictures are unpacked and sent to the graphics chip. Color, relief and roughness for 37 scanned surfaces and twelve drawn leaves sit in two texture arrays: color with a paint mask, and slope, roughness and height.
 2. **Sky** (`air.ts`, `look.ts`, `sky.ts`, `cloud.ts`). The clear sky for this height of the sun is worked out on the processor, a few rows at a time, by following light through gas, dust and ozone. Clouds are marched into a panorama, one sixty-fourth of it at a time, and two finished panoramas are blended. The sky lights the town, so there is no separate number for "ambient".
 3. **Bounced light** (`bounce/`). See below.
-4. **Sun shadows** (`stage.ts`). Two or three rings of shadow round the camera. The far ones are redrawn less often.
+4. **Sun shadows** (`stage.ts`). Two or three rings of shadow round the camera. The far ones are redrawn less often (`suns` in `TIERS`), at once if you have gone too far from their middle, and never two in one frame. On a boat or the bus the near one is redrawn whenever you have moved three centimeters. A post whose shadow lags behind it flickers.
 5. **Waves** (`waves.ts`, `water.ts`). One moving patch of waves, sampled at three sizes. The river shows what is really above it through a second camera, clipped at the water.
 6. **Surroundings** (`around.ts`). A small picture of the room or street from where you stand, in all six directions, one direction a frame. Polished things show it, corrected for the size of the room.
-7. **The town** (`paint.ts`, `glsl.ts`, `surfaces.ts`). One shader for everything that is not skin, hair, sky or water. The color comes from the piece. The scan gives grain, relief and roughness. Age, damp and rain change all three.
-8. **Clear glass and rain** (`clear.ts`, `rain.ts`), laid over what is behind them.
-9. **Lens** (`post.ts`). Shade in corners (on indirect light only), glow, an eye that adjusts to the light, a film curve and a little sharpening. Large dark places are opened up by about half a stop to a stop, going by a very soft picture of the brightness round about, so nothing gets an outline.
+7. **Looking glasses** (`mirror.ts`). At most one a frame. See below.
+8. **The town** (`paint.ts`, `glsl.ts`, `surfaces.ts`). One shader for everything that is not skin, hair, sky or water. The color comes from the piece. The scan gives grain, relief and roughness. Age, damp and rain change all three.
+9. **Clear glass and rain** (`clear.ts`, `rain.ts`), laid over what is behind them.
+10. **Lens** (`post.ts`). Shade in corners (on indirect light only), glow, an eye that adjusts to the light, a film curve and a little sharpening. Large dark places are opened up by about half a stop to a stop, going by a very soft picture of the brightness round about, so nothing gets an outline.
 
 ## Light that has already touched something
 
@@ -34,7 +35,20 @@ Times on this container (4 processor cores, three other jobs running, no graphic
 
 A pane with a room behind it draws that room in the shader (`parlor` in `paint.ts`): walls, floor, a door, a picture, a table and a lamp, chosen by dice. Daylight and sun come in by the window's real size. After dark its lamp is lit if somebody is home.
 
-Where there is a real view behind it, a window is clear glass instead (`clear.ts`, paint kind `M.glass` 1): it reflects the side you are on, it is not quite flat, salt dries in its corners, and rain runs down it. The sun goes through it. So far that is the wheelhouse.
+Where there is a real view behind it, a window is clear glass instead (`clear.ts`, paint kind `M.glass` 1): it reflects the side you are on, it is not quite flat, salt dries in its corners, and rain runs down it. The sun goes through it. So far that is the wheelhouse and the whole bus.
+
+## Looking glasses
+
+The mirrors of the bus are real ones (`mirror.ts`). Whoever sits, stands or runs behind you is in them because they are there. A `Glass` is an outline hung where the glass is. Its picture is drawn from the other side, through the outline, by a camera that stands where your eye would be behind the mirror. `bulge` makes it a round glass: that is how the small one on the wing shows the whole street.
+
+A mirror costs a second look at the town, so there are four rules.
+
+- Nothing is drawn for a glass that is out of sight, behind you or more than six meters off.
+- Its size and how often it is drawn follow from how much of your picture it fills. One you are looking into gets twice the turns of the rest.
+- `Stage.turn()` hands out one turn a frame, to whichever has waited longest for its share. Two mirrors never come due together.
+- The river has no mirror of its own inside a mirror, and your own hands are left out.
+
+Things seen in it are drawn as finely as their size in the glass asks for, not as finely as the same thing in front of you would be.
 
 ## Leaves and trees
 
@@ -52,6 +66,10 @@ A tree is grown by `src/render/pieces/grow.ts` from numbers: limbs that split, t
 ## Small things
 
 A screw, a letter or a string under five centimeters does not need a shadow, a place in the river's mirror or a second look from across the street. `Kit` marks them, `standing()` hangs them as a separate mesh in a layer only the main camera sees, and `TownSet` hides them beyond about 25 meters. The wheelhouse has 36,000 triangles this way, and 14,400 of them are drawn once instead of five times.
+
+**Arm's length.** `k.near(build)` is for what only matters when you could touch it: the tines of a fork, the lettering on a tin, the thread of a screw. Build the cheap body first, as usual. It is what throws the shadow, what the bounced light counts and what is seen from the door. Then put a fine shell over it, a hair larger, inside `near`. That part is drawn only within about nine meters on a desktop and four on a phone (`arm` in `TIERS`), measured to each piece of the thing rather than to its middle. Inside `near` the house builders' shortcuts are off, and it throws its own dice, so nothing else in the room changes when a cup does.
+
+**Slices.** A room or a bus is one mesh, and you only ever see part of it. `slices.ts` sorts the triangles of each mesh into boxes and, before each draw, hands the graphics chip only the runs that this camera can see. The sun, the river and the looking glasses each get their own. Nothing is copied. `test/slices.test.ts` looks from hundreds of places and checks that no visible triangle was left out.
 
 ## Rain
 
@@ -80,6 +98,9 @@ The level a page starts with is a guess, made before anything is loaded (`firstT
 | Most pixels per point | 2 | 1.5 | 1 |
 | Shadow rings | 2048, 2048, 1536 | 1536, 1024, 1024 | 1024, 768 |
 | River mirror | 768, every frame | 448, every second frame | sky only |
+| Shadow rings redrawn at least every | 1, 4, 12 frames | 2, 6, 18 | 2, 8, 24 |
+| Looking glass, across and into it | 768, 64 m | 512, 36 m | 288, 16 m |
+| Arm's length, at a 58° lens | 9 m | 6.5 m | 4.7 m |
 | Surface pictures | 512 | 256 | 256 |
 | Cloud panorama | 1536 wide, 40 steps | 1024, 28 | 768, 20 |
 | Surroundings | 128 | 64 | none |

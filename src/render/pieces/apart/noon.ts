@@ -101,7 +101,7 @@ export function flat(o?: Opt): Mesh {
   const whose = String(o?.here ?? ''); if (whose !== 'walt' && whose !== 'ruth') return none();
   const mine = whose === 'ruth', up = !!num(o, 'up'), soft = !!num(o, 'soft'), k = new Kit(5611); k.openSky(1);
   const parts: Mesh[] = [], seat = ['seat0', 'seat2', 'seat3', 'seat5'], more = ['seat6', 'seat7', 'seat8', 'seat9', 'seat4'];
-  const b = bus({ door: 1, tyres: true, wheel: true }), lean = mine && !up ? .022 : 0; b.floors = []; b.zones = []; tip(b, -lean, lean, 2.3);
+  const b = bus({ door: 1, tyres: true, wheel: true, whole: true }), lean = mine && !up ? .022 : 0; b.floors = []; b.zones = []; tip(b, -lean, lean, 2.3);
   const placed = stand(b, [250.6, Y, 78], -HALF, renamed(s => { const n = s.slice(4), i = seat.indexOf(n), j = more.indexOf(n); return i >= 0 ? 's' + i : j >= 0 ? 't' + j : 'bus.' + n; })); parts.push(placed);
   const nail = (n: string, x: number, z: number, face: number, pose: 'stand' | 'sit' | 'kneel' = 'stand', h = 0) => k.mark('flat.' + n, x, Y - .02, z, face, pose, h);
   if (mine) {

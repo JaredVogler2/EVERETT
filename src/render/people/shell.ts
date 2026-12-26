@@ -1,7 +1,7 @@
 // What is drawn of somebody: one lump of triangles, four coats, and three
 // ways of drawing them that depend on how large they are in the picture. Near
 // by it is skin, cloth and hair; further off everything goes in one draw.
-import { BufferAttribute, BufferGeometry, DataTexture, DetachedBindMode, FloatType, Object3D, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, type Camera, type Matrix3, type OrthographicCamera, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { type Frustum, BufferAttribute, BufferGeometry, DataTexture, DetachedBindMode, FloatType, Object3D, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, type Camera, type Matrix3, type OrthographicCamera, type PerspectiveCamera, type ShaderMaterial, type WebGLRenderer } from 'three';
 import type { Look } from '../../core/cast.ts';
 import { B, SKINNED } from './bones.ts';
 import { body } from './data.ts';
@@ -26,6 +26,8 @@ type Group_ = { start: number; count: number; materialIndex: number };
 /** How far away, in metres as a lens of 52 degrees sees it, somebody stops being near and stops being middling. */
 export const REACH = { near: 5.2, middle: 15 };
 const V = new Vector3(), WIDE = Math.tan(26 * Math.PI / 180);
+/** Where somebody ends, roughly: these joints, and as much round each as there is of anybody round one, hat and skirt and all. */
+const ENDS = [B.head, B.chest, B.hips, B.elbL, B.elbR, B.handL, B.handR, B.kneL, B.kneR, B.footL, B.footR], ROUND = .34, ends = new Float32Array(ENDS.length * 3);
 /**
  * How many of those in the picture may be drawn near and middling. A room full of people would otherwise cost more than the room.
  * The size of the sun's first picture says what the machine can do, so nobody has to tell the people. The nearest come first.
@@ -52,7 +54,14 @@ export class Shell {
     // One draw is enough for a shadow. Near by it is the middling shape's; from there on, and in the sun's wider pictures, the far one's.
     const M = middle[0], F = far[0] ?? M; m.onBeforeShadow = (...a: unknown[]) => { const q = a[6] as (Group_ & { was?: [number, number] }) | null, eye = a[3] as OrthographicCamera, wide = eye.right - eye.left; if (wide < 45) { const size = (a[0] as WebGLRenderer).getRenderTarget()?.width ?? 0, s = SHARE.find(l => size >= l[0]) ?? SHARE[2]; CROWD.near = s[1]; CROWD.middle = s[2]; } if (!q || !M) return; const use = this.now === 0 && wide < 45 ? M : F; q.was = [q.start, q.count]; if (q === this.ways[this.now][0]) { q.start = use.start; q.count = use.count; } else q.count = 0; }; m.onAfterShadow = (...a: unknown[]) => { const q = a[6] as (Group_ & { was?: [number, number] }) | null; if (q?.was) { [q.start, q.count] = q.was; q.was = undefined; } };
     m.onBeforeRender = (r: WebGLRenderer) => { const t = r.getRenderTarget(); this.mine.uSoft.value = (t ? t.samples : r.getContextAttributes().antialias ? 4 : 0) > 0 ? 1 : 0; };
+    m.intersectsFrustum = f => 'planes' in f ? this.within(f) : true;
     this.ready = this.paint();
+  }
+  /** Is any of them in the picture? A ball round the whole of somebody is mostly air, and whoever sits behind you would be drawn for nothing. */
+  private within(f: Frustum): boolean {
+    const W = this.mesh.matrixWorld.elements, M = this.joints.boneMatrices!, J = this.made.joints;
+    ENDS.forEach((b, i) => { const m = b * 16, x = J[b * 3], y = J[b * 3 + 1], z = J[b * 3 + 2], p = M[m] * x + M[m + 4] * y + M[m + 8] * z + M[m + 12], q = M[m + 1] * x + M[m + 5] * y + M[m + 9] * z + M[m + 13], r = M[m + 2] * x + M[m + 6] * y + M[m + 10] * z + M[m + 14]; for (let c = 0; c < 3; c++) ends[i * 3 + c] = W[c] * p + W[4 + c] * q + W[8 + c] * r + W[12 + c]; });
+    for (const { normal: n, constant } of f.planes) { let in_ = false; for (let i = 0; i < ends.length && !in_; i += 3) in_ = n.x * ends[i] + n.y * ends[i + 1] + n.z * ends[i + 2] + constant > -ROUND; if (!in_) return false; } return true;
   }
   /** A picture that does not come is asked for again; until then they are drawn in plain colors. */
   private async paint(): Promise<void> { for (let n = 0; !this.over; n++) { try { await pictures(this.made.worn.map(w => w.name), skinsFor(this.made.years, this.made.who.fem)); settle(this.mine, this.made); return; } catch { await new Promise(f => setTimeout(f, Math.min(8000, 400 * 2 ** n))); } } }

@@ -53,6 +53,8 @@ export interface Mesh {
   index: Uint32Array;
   /** Where in the index the small things begin: screws, wires, lettering. Everybody can see them and nobody would miss their shadows. */
   fine?: number;
+  /** Where the things begin that only show from arm's length. */
+  near?: number;
   /** Where the wires begin, which hang in the air and throw no shade. They come before the small things. */
   wire?: number;
   /** Where in the index the leaves begin. They come last, because light goes through them and they are drawn another way. */
@@ -63,6 +65,7 @@ export interface Mesh {
   edge?: Int16Array;
   /** How worn; a number of this part's own; damp; spare. */
   more?: Uint8Array;
+  /** Where each slice of a long piece begins in the index, how much of it there is, and the box it is in (slices.ts). */ slices?: Float32Array;
   /** How deep the river is, square by square, for whoever draws the water. Only the land says so. */
   bed?: Bed;
   /** Trees that stand too far off to be built, eight numbers to a tree (land/kinds.ts). */
@@ -155,6 +158,9 @@ export class Kit {
   noGround(): this { this.ao = { level: 0, height: 0, floor: 1 }; return this; }
   /** How much open sky reaches these surfaces, 0..1. Use ~.35 inside a big shed, .2 in a cabin. */
   openSky(v: number): this { this.sky = v; return this; }
+  private out = 0;
+  /** What follows is the outside of something with a room in it. The room is known as a box, and a bus is round: say it here, and nobody takes her roof for part of her inside. */
+  outside(on = true): this { this.out = on ? 128 : 0; return this; }
 
   push(): this { this.stack.push(this.m); return this; }
   pop(): this { this.m = this.stack.pop() ?? IDENTITY; return this; }
@@ -206,10 +212,13 @@ export class Kit {
     }
     while (this.ni + i > this.idx.length) { const b = new Uint32Array(this.idx.length * 2); b.set(this.idx); this.idx = b; }
   }
-  private from = 0;
+  private from = 0; protected close = false;
+  /** What there is to see from arm's length and nobody could tell from across the room. It is drawn over whatever stands for it from there, so it has to cover that by a hair. It throws its own dice. */
+  near(build: (k: this) => void): this { this.settle(); const was = this.close, dice = this.seed; this.close = true; this.seed = (dice ^ 0x5bd1e995) >>> 0 || 1; build(this); this.settle(); this.close = was; this.seed = dice; return this; }
   /** Is what was just made too small, or too thin, for anybody to miss its shadow or to see it from across the square? Then it says so at its corners. */
   private settle() {
     const a = this.from, b = this.nv, P = this.pos, id = this.aux[a * 4], m = id % 16; this.from = b; if (b - a < 3 || m === M.leaf || m === M.ground || m === M.lamp || id === CLEAR) return;
+    if (this.close) { for (let i = a; i < b; i++) this.mor[i * 4 + 3] = NEAR; return; }
     const x = P[a * 3], y = P[a * 3 + 1], z = P[a * 3 + 2]; let long = 0, dx = 0, dy = 0, dz = 0; for (let i = a + 1; i < b; i++) { const u = P[i * 3] - x, v = P[i * 3 + 1] - y, w = P[i * 3 + 2] - z, d = u * u + v * v + w * w; if (d > long) { long = d; dx = u; dy = v; dz = w; } } long = Math.sqrt(long);
     if (long >= SMALL) { // how far from the line down the middle of it, and then how far from the plane those two lie in
       dx /= long; dy /= long; dz /= long; let wide = 0, ex = 0, ey = 0, ez = 0; for (let i = a + 1; i < b; i++) { const u = P[i * 3] - x, v = P[i * 3 + 1] - y, w = P[i * 3 + 2] - z, k = u * dx + v * dy + w * dz, p = u - dx * k, q = v - dy * k, r = w - dz * k, d = p * p + q * q + r * r; if (d > wide) { wide = d; ex = p; ey = q; ez = r; } } wide = Math.sqrt(wide); if (wide >= SMALL) return;
@@ -218,9 +227,9 @@ export class Kit {
     for (let i = a; i < b; i++) this.mor[i * 4 + 3] = 255;
   }
   /** Settle this primitive's exact shade of the current paint. */
-  private shade() {
+  private shade(r = this.rand()) {
     this.settle(); const { c, vary } = this.cur;
-    const r = this.rand(), k = 1 + (r - 0.5) * 2 * vary; this.lot = Math.floor(r * 97.31 % 1 * 256);
+    const k = 1 + (r - 0.5) * 2 * vary; this.lot = Math.floor(r * 97.31 % 1 * 256);
     this.rgb = [Math.min(255, ((c >> 16) & 255) * k), Math.min(255, ((c >> 8) & 255) * k), Math.min(255, (c & 255) * k)];
   }
   /** Append a vertex in local space and return its number. */
@@ -241,7 +250,7 @@ export class Kit {
     }
     this.col[i * 4] = this.rgb[0]; this.col[i * 4 + 1] = this.rgb[1]; this.col[i * 4 + 2] = this.rgb[2]; this.col[i * 4 + 3] = Math.round(Math.max(0, Math.min(1, shade)) * 255);
     this.aux[i * 4] = this.cur.m + 16 * this.cur.v; this.aux[i * 4 + 1] = Math.round(this.cur.glow * 255); this.aux[i * 4 + 2] = Math.round(this.cur.wind * 255); this.aux[i * 4 + 3] = Math.round(this.sky * 255);
-    this.tex[i * 2] = u; this.tex[i * 2 + 1] = v; this.mor[i * 4] = this.age; this.mor[i * 4 + 1] = this.lot; this.mor[i * 4 + 2] = this.damp; this.mor[i * 4 + 3] = 0;
+    this.tex[i * 2] = u; this.tex[i * 2 + 1] = v; this.mor[i * 4] = this.age; this.mor[i * 4 + 1] = this.lot; this.mor[i * 4 + 2] = this.damp; this.mor[i * 4 + 3] = this.aux[i * 4] % 16 === M.leaf ? 0 : this.out;
     this.rim[i * 4] = this.rim[i * 4 + 1] = this.rim[i * 4 + 2] = this.rim[i * 4 + 3] = 0;
     return i;
   }
@@ -365,7 +374,7 @@ export class Kit {
    * Stitch a skin over a series of rings. Every ring has the same number of
    * points, counter-clockwise when seen from the far end looking back.
    */
-  skin(rings: V3[][], opt: { crisp?: boolean; caps?: boolean; closed?: boolean; flat?: boolean; keep?: boolean; dim?: (ring: number, point: number) => number; paint?: (ring: number, point: number) => Paint | number | undefined } = {}): this {
+  skin(rings: V3[][], opt: { crisp?: boolean; caps?: boolean; closed?: boolean; flat?: boolean; keep?: boolean; dim?: (ring: number, point: number) => number; paint?: (ring: number, point: number) => Paint | number | undefined; /** Where on its sheet a point is, for something the sheet was not wrapped round. */ uv?: (p: V3) => V2; /** How much of its own light each ring gives. */ glow?: (ring: number) => number } = {}): this {
     const n = rings[0].length, closed = opt.closed !== false, span = closed ? n : n - 1;
     if (!opt.keep) this.shade();
     if (opt.flat || opt.paint) {
@@ -394,7 +403,7 @@ export class Kit {
           const down = rings[side > 0 ? r : Math.max(0, r - 1)][k], up = rings[side < 0 ? r : Math.min(rings.length - 1, r + 1)][k];
           let nn = cross(sub(next, prev), sub(up, down));
           if (len(nn) < 1e-9) nn = sub(rings[r][k], this.middle(rings[r]));
-          this.vert(rings[r][k], unit(nn), v, u, opt.dim?.(r, k) ?? 1);
+          const t = opt.uv?.(rings[r][k]); if (opt.glow) this.cur = { ...this.cur, glow: opt.glow(r) }; this.vert(rings[r][k], unit(nn), t ? t[0] : v, t ? t[1] : u, opt.dim?.(r, k) ?? 1);
         } }
       }
       for (let r = 0; r + 1 < rings.length; r++) for (let i = 0; i < span; i++) {
@@ -402,14 +411,16 @@ export class Kit {
         this.face(a, a + 1, b + 1); this.face(a, b + 1, b);
       }
     }
-    if (opt.caps) { this.fan(rings[0], true); this.fan(rings[rings.length - 1], false); }
+    if (opt.caps) { this.cover(rings[0], true); this.cover(rings[rings.length - 1], false); }
     return this;
   }
   /** Whether the way up a turned thing bends sharply at this ring. */
   private turns(a: V3[], b: V3[], c: V3[]): boolean { let sum = 0, n = 0; for (let i = 0; i < b.length; i += Math.max(1, b.length >> 2)) { const p = sub(b[i], a[i]), q = sub(c[i], b[i]), l = len(p) * len(q); if (l < 1e-9) continue; sum += (p[0] * q[0] + p[1] * q[1] + p[2] * q[2]) / l; n++; } return n > 0 && sum / n < .80; }
   private middle(ring: V3[]): V3 { const c: V3 = [0, 0, 0]; for (const p of ring) { c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; } return scale(c, 1 / ring.length); }
   /** Close a ring with a flat fan. */
-  fan(ring: V3[], flip = false): this {
+  fan(ring: V3[], flip = false): this { this.shade(.5); return this.cover(ring, flip); }
+  /** The same, as a part of something that has its color already. */
+  protected cover(ring: V3[], flip: boolean): this {
     this.grow(ring.length + 1, ring.length * 3);
     const c = this.middle(ring);
     let n: V3 = [0, 0, 0];
@@ -421,10 +432,12 @@ export class Kit {
     return this;
   }
   /** Turned on a vertical axis. The profile runs from bottom to top as [radius, y]. */
-  lathe(profile: V2[], seg = 12, x = 0, y = 0, z = 0, opt: { caps?: boolean; flat?: boolean; arc?: number } = {}): this {
+  lathe(profile: V2[], seg = 12, x = 0, y = 0, z = 0, opt: { caps?: boolean; flat?: boolean; arc?: number; glow?: (ring: number) => number } = {}): this {
     const arc = opt.arc ?? Math.PI * 2, closed = arc >= Math.PI * 2 - 1e-6; if (!opt.flat && seg > 4) seg = this.round(seg, Math.max(...profile.map(p => p[0])), arc / (Math.PI * 2)); const n = closed ? seg : seg + 1;
     const rings = profile.map(([r, h]) => Array.from({ length: n }, (_, i): V3 => { const a = -i / seg * arc; return [x + Math.max(r, 1e-4) * Math.cos(a), y + h, z + Math.max(r, 1e-4) * Math.sin(a)]; }));
-    return this.skin(rings, { closed, flat: opt.flat, crisp: true, caps: opt.caps !== false && closed });
+    // A plate is cut out of a sheet. A post is wrapped in one.
+    let R = 0, lo = Infinity, hi = -Infinity; for (const [r, h] of profile) { R = Math.max(R, r); lo = Math.min(lo, h); hi = Math.max(hi, h); }
+    return this.skin(rings, { closed, flat: opt.flat, crisp: true, caps: opt.caps !== false && closed, ...(hi - lo < .4 * R ? { uv: p => [p[0], p[2]] as V2 } : {}), ...(opt.glow ? { glow: opt.glow } : {}) });
   }
   cyl(r: number, h: number, x = 0, y = 0, z = 0, seg = 10, top = r): this {
     // Straight sides and a crisp rim.
@@ -472,7 +485,7 @@ export class Kit {
     const flip = area(poly) > 0;
     const A = flip ? [...lo].reverse() : lo, B = flip ? [...hi].reverse() : hi;
     this.eased = poly.length < 9; this.skin([A, B], { flat: true, keep: true }); this.eased = false;
-    this.fan(B, false); this.fan(A, true);
+    this.cover(B, false); this.cover(A, true);
     return this;
   }
   /** A run of boards filling w (along x) by d (along z), each its own shade. */
@@ -545,14 +558,16 @@ const measure = (t: string, track: number) => { let w = 0; for (const ch of t.to
 
 /** Wires throw no shade, small things are for the eye only, leaves are drawn in a material of their own and clear glass in another, so they go last, in that order, and somebody has to know where each begins. Any pass that throws triangles out leaves that count wrong; this puts it right. */
 export function combed(m: Mesh): Mesh {
-  const { index: I, aux: A } = m, n = I.length, Q = m.more, which = (t: number) => { const id = A[I[t] * 4], f = id % 16; return id === CLEAR ? 4 : f === M.leaf ? id >= 4 * 16 ? 3 : 0 : f === M.ground ? 0 : Q?.[I[t] * 4 + 3] === 255 ? 2 : Q?.[I[t] * 4 + 3] === 254 ? 1 : 0; }, many = [0, 0, 0, 0, 0]; let mixed = false, last = 0;
+  const { index: I, aux: A } = m, n = I.length, Q = m.more, which = (t: number) => { const id = A[I[t] * 4], f = id % 16; return id === CLEAR ? 5 : f === M.leaf ? id >= 4 * 16 ? 4 : 0 : f === M.ground ? 0 : Q?.[I[t] * 4 + 3] === 255 ? 2 : Q?.[I[t] * 4 + 3] === NEAR ? 3 : Q?.[I[t] * 4 + 3] === 254 ? 1 : 0; }, many = [0, 0, 0, 0, 0, 0]; let mixed = false, last = 0;
   for (let t = 0; t < n; t += 3) { const w = which(t); many[w] += 3; if (w < last) mixed = true; last = Math.max(last, w); }
-  const to = [0]; for (let i = 0; i < 4; i++) to.push(to[i] + many[i]); delete m.wire; delete m.fine; delete m.leaf; delete m.clear; if (many[1]) m.wire = to[1]; if (many[2]) m.fine = to[2]; if (many[3]) m.leaf = to[3]; if (many[4]) m.clear = to[4]; if (!mixed) return m;
+  const to = [0]; for (let i = 0; i < 5; i++) to.push(to[i] + many[i]); delete m.wire; delete m.fine; delete m.near; delete m.leaf; delete m.clear; if (many[1]) m.wire = to[1]; if (many[2]) m.fine = to[2]; if (many[3]) m.near = to[3]; if (many[4]) m.leaf = to[4]; if (many[5]) m.clear = to[5]; if (!mixed) return m;
   const out = new Uint32Array(n); for (let t = 0; t < n; t += 3) { const w = which(t); out[to[w]++] = I[t]; out[to[w]++] = I[t + 1]; out[to[w]++] = I[t + 2]; } m.index = out; return m;
 }
 
 /** Clear glass, as a kind. How long a thing has to be before it counts, and how thick. */
 const CLEAR = M.glass + 16, SMALL = .05, THIN = .007;
+/** The mark on a corner of something made for arm's length. */
+export const NEAR = 253;
 
 /** A direction in two bytes. */
 function octa(d: V3): [number, number] {

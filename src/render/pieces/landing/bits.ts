@@ -5,7 +5,7 @@
 // the plan, with the seen side on your right as you walk from the first to the
 // second.
 import type { Kit, Mesh, Paint, V2, V3 } from '../../kit.ts';
-import { M } from '../../kit.ts';
+import { NEAR, M } from '../../kit.ts';
 import { GREEN, beard, heap, tuft } from '../grow.ts';
 import { P } from '../palette.ts';
 
@@ -23,9 +23,10 @@ export const wobble = (n: number) => { const v = Math.sin(n * 12.9898 + 4.1) * 4
 export function finish(k: Kit, on?: readonly number[], seen: readonly View[] = []): Mesh {
   const m = k.build(), p = m.position; if (on) m.index = settle(m, on); if (seen.length) m.index = faced(m, seen); const idx = m.index, count = p.length / 3, up = Int32Array.from({ length: count }, (_, i) => i), spot = new Map<string, number>();
   const root = (i: number) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }, join = (a: number, b: number) => { up[root(a)] = root(b); }, key = (i: number) => `${p[i * 3].toFixed(4)},${p[i * 3 + 1].toFixed(4)},${p[i * 3 + 2].toFixed(4)}`;
-  const close = (a: number, b: number) => (p[a * 3] - p[b * 3]) ** 2 + (p[a * 3 + 1] - p[b * 3 + 1]) ** 2 + (p[a * 3 + 2] - p[b * 3 + 2]) ** 2 < 2.4e-6;
-  for (let i = 0; i < idx.length; i += 3) for (let e = 0; e < 3; e++) { const a = idx[i + e], b = idx[i + (e + 1) % 3]; if (close(a, b)) { join(a, b); for (const q of [a, b]) { const s = key(q), o = spot.get(s); if (o === undefined) spot.set(s, q); else join(q, o); } } }
-  if (spot.size) for (let i = 0; i < count; i++) { const o = spot.get(key(i)); if (o !== undefined) join(i, o); }
+  // What was made for arm's length is meant to have small things on it.
+  const hand = (i: number) => m.more?.[i * 4 + 3] === NEAR, close = (a: number, b: number) => (p[a * 3] - p[b * 3]) ** 2 + (p[a * 3 + 1] - p[b * 3 + 1]) ** 2 + (p[a * 3 + 2] - p[b * 3 + 2]) ** 2 < 2.4e-6;
+  for (let i = 0; i < idx.length; i += 3) if (!hand(idx[i])) for (let e = 0; e < 3; e++) { const a = idx[i + e], b = idx[i + (e + 1) % 3]; if (close(a, b)) { join(a, b); for (const q of [a, b]) { const s = key(q), o = spot.get(s); if (o === undefined) spot.set(s, q); else join(q, o); } } }
+  if (spot.size) for (let i = 0; i < count; i++) { if (hand(i)) continue; const o = spot.get(key(i)); if (o !== undefined) join(i, o); }
   // Only knots small enough to be nothing. A thread is long, however thin.
   const box = new Map<number, number[]>(); for (let i = 0; i < count; i++) { const r = root(i); if (r === i && !box.has(r)) box.set(r, [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]); const b = box.get(r) ?? box.set(r, [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity]).get(r)!; for (let j = 0; j < 3; j++) { b[j] = Math.min(b[j], p[i * 3 + j]); b[j + 3] = Math.max(b[j + 3], p[i * 3 + j]); } }
   const knot = (r: number) => { const b = box.get(r)!; return Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) < 0.004; }, at = new Int32Array(count).fill(-1); let n = 0, v = 0;

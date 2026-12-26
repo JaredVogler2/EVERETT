@@ -42,7 +42,7 @@ Look at your work: `node tools/shot.mjs out.png "piece=a~b@x,y,z,deg&t=1088&from
 `m:` is a mark, `a:` an anchor. Use exactly these. Add more freely with the same prefix.
 
 **Landing** m: `landing.step landing.rail0..5 landing.kerb square.c0..9 shelter.sit0..2 shelter.stand fish.0 fish.1 bait.counter bait.door stair.top hall.steps` a: `lantern0..15 square.clock shelter.map`
-**Bus** (moving, front +X) m: `bus.driver bus.door bus.step bus.seat0..9 bus.outside` a: `bus.wheel bus.mirror bus.strip bus.clock bus.brake bus.radio bus.wiper bus.doorLever`
+**Bus** (moving, front +X) m: `bus.driver bus.door bus.step bus.seat0..9 bus.outside` a: `bus.wheel bus.mirror bus.wing bus.strip bus.clock bus.brake bus.radio bus.wiper bus.doorLever bus.ahead`
 **Wren's room** m: `wren.bed(lie) wren.bedside(sit) wren.window wren.door wren.outside wren.tam wren.odie wren.table0..3(sit)` a: `wren.shelf wren.wall wren.drawer wren.lamp wren.view wren.page`
 **Hall** m: `hall.c0..27(sit) hall.stage0..5 hall.piano(sit) hall.door hall.back hall.side hall.tape(kneel) hall.lectern` a: `hall.keys hall.pin hall.glass hall.split hall.clock hall.notice hall.bin hall.curtain hall.cupboard`
 **Fair** (temporary, on the square) m: `fair.crank fair.chair(sit) fair.judge0..2(sit) fair.child0..5 fair.crowd0..11` a: `fair.stand fair.clock fair.table fair.emptyChair`

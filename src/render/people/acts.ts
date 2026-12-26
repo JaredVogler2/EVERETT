@@ -5,7 +5,7 @@
 // point in the world that somebody actually has hold of.
 import { B } from './bones.ts';
 import type { Hold, Tool } from './mitts.ts';
-import { arc, BEND, BROW, FOL, FOR, FROWN, GOAL, JAW, LID, LIP, NOD, PITCH, ROLL, SIDE, SMILE, SQUINT, TILT, TURN, TWIST, UPL, UPR, WIDE, WORRY, X, Y, Z } from './parts.ts';
+import { arc, BEND, BROW, FOL, FOR, FROWN, GOAL, JAW, LID, LIP, NOD, PITCH, ROLL, SIDE, SMILE, SQUINT, TILT, TURN, TWIST, UPL, UPR, WIDE, WORRY, X, Y, YAW, Z } from './parts.ts';
 import type { Puppet } from './puppet.ts';
 import { clamp, glide, hump, luck, mix, qput, ramp, type Arr } from './rig.ts';
 import { onLeg } from './stances.ts';
@@ -56,6 +56,12 @@ const mouthAt = (p: Puppet, s: S, out: number, down: number, fore: number, o: Ar
 /** Low and level, like a desk, or up and facing you, like a board? 0..1 */
 const wall = (p: Puppet, P: Arr, j = 0) => { const s = p.h * 3, dy = P[j + 1] - p.S0[s + 1], h = Math.hypot(P[j] - p.S0[s], P[j + 2] - p.S0[s + 2]); return ramp(-0.42, -0.05, dy / Math.hypot(h, dy || 1e-6)); };
 
+/** On one leg to the other side of the room and back, for somebody who is late and a sock short. Each hop: how long, how far to their left, and which way they have turned by the end of it. */
+const LATE: readonly (readonly [number, number, number])[] = [[0.9, 0, 0.5], [0.62, 0.35, 1.1], [0.57, 0.37, 1.1], [0.57, 0.37, 1.1], [0.64, 0.30, 0.35], [1.3, 0, -0.5], [0.62, -0.35, -1.1], [0.57, -0.37, -1.1], [0.57, -0.37, -1.1], [0.64, -0.30, -0.4], [1.4, 0, 0.1]], ROUND = LATE.reduce((n, h) => n + h[0], 0);
+function lateFor(t: number): { at: number; face: number; air: number; dip: number } {
+  let x = Math.max(0, t) % ROUND, i = 0, at = 0, face = LATE[LATE.length - 1][2]; while (x >= LATE[i][0]) { x -= LATE[i][0]; at += LATE[i][1]; face = LATE[i][2]; i++; }
+  const [T, by, to] = LATE[i], down = T - 0.14, up = down - 0.25, j = ramp(up, down, x), f = (x - up) / 0.25; return { at: at + by * j, face: mix(face, to, j), air: f > 0 && f < 1 ? 4 * f * (1 - f) : 0, dip: hump(up - 0.24, up + 0.02, x) + 0.8 * hump(down - 0.02, T, x) };
+}
 /** Up and down on two feet, the way small people wait for things: a few in a row, a look round, and again. Crouch, go, hang there, land, sink. */
 const HOP = 0.56;
 function hopping(p: Puppet, t: number): { sink: number; air: number; up: number; on: number } {
@@ -142,9 +148,12 @@ export const ACTS: Record<string, Move> = {
   sleep: act(9, { loop: true, in: 1.4, out: 1, body(p, C, _t, k) { if (p.pose === 'lie') return; const s = p.me.luck(72) < 0.5 ? 1 : -1; C[BEND] += 0.16 * k; C[SIDE] += 0.06 * s * k; C[TILT] += 0.16 * s * k; C[UPL] -= 0.08 * k; C[UPR] -= 0.08 * k; } }),
   // ---- one sock
   hop: act(4, { loop: true, in: 0.3, out: 0.5, stretch: 0, body(p, C, t, k) { if (p.body.age < 13) { bob(p, C, t, k); return; }
-    if (p.pose !== 'stand' || p.mode !== 0) return; const u = p.u, on = p.o, off = p.h, q = p.own, T = 1.25; const n = Math.floor(t / T), f = t / T - n, e = ramp(0, 0.45, t) * Math.min(1, k); if (q[3] !== n + 1) { q[4] = q[6]; q[5] = q[7]; q[3] = n + 1; q[6] = (luck(p.seed, 800 + n) - 0.5) * 0.10 * u; q[7] = (luck(p.seed, 860 + n) - 0.5) * 0.08 * u; } const j = ramp(0.60, 0.80, f), air = f > 0.60 && f < 0.80 ? hump(0.60, 0.80, f) : 0, dip = hump(0.36, 0.62, f) + 0.8 * hump(0.78, 1, f), dx = n < 0 ? 0 : mix(q[4], q[6], j) * e, dz = mix(q[5], q[7], j) * e;
-    const a = p.L[on], b = p.L[off]; a[0] += dx; a[2] += dz; a[1] += 0.075 * u * air * e; a[4] += 0.55 * air * e; a[6] -= 0.3 * air * e; const sway = Math.sin(t * 2.7) * 0.6 + Math.sin(t * 4.3 + 1) * 0.4; C[X] = mix(C[X], a[0] - sg(on) * 0.05 * u, e); C[Z] = mix(C[Z], a[2] + 0.03 * u, e); C[Y] += e * (0.08 * u * air - 0.045 * u * dip - 0.02 * u); C[ROLL] += e * sg(on) * 0.10 + 0.05 * sway * e; C[SIDE] += e * (-sg(on) * 0.10 - 0.16 * sway); C[PITCH] += 0.14 * e; C[BEND] += 0.22 * e; C[TWIST] += 0.12 * sway * e;
-    const sh = p.rig.legs[0].l2; b[0] = mix(b[0], sg(off) * 0.10 * u + dx, e); b[1] = mix(b[1], 0.36 * u + 0.075 * u * air + 0.02 * u * sway, e); b[2] = mix(b[2], 0.16 * u + dz, e); b[4] += 0.55 * e; b[6] -= 0.1 * e; b[7] = 1 - e; b[8] = sg(off) * 0.35; void sh; C[NOD] += 0.10 * e; p.mind.search(t); add(p, BROW, 0.3 * k); add(p, FROWN, 0.25 * k); },
+    if (p.pose !== 'stand' || p.mode !== 0) return; const u = p.u, on = p.o, off = p.h, w = lateFor(t), e = ramp(0, 0.45, t) * Math.min(1, k), a = p.L[on], b = p.L[off], sway = Math.sin(t * 2.7) * 0.6 + Math.sin(t * 4.3 + 1) * 0.4;
+    // All of them turns on the foot that is down: hips, the other foot, and which way the knees go.
+    const c = Math.cos(w.face * e), n = Math.sin(w.face * e), x0 = a[0], z0 = a[2], about = (x: number, z: number, o: Arr, i: number, j: number) => { const X = x - x0, Z = z - z0; o[i] = a[0] + X * c + Z * n; o[j] = a[2] - X * n + Z * c; };
+    a[0] += w.at * u * e; a[1] += 0.075 * u * w.air * e; a[3] += w.face * e; a[4] += 0.55 * w.air * e; a[6] -= 0.3 * w.air * e; about(mix(C[X], x0 - sg(on) * 0.05 * u, e), mix(C[Z], z0 + (0.03 + 0.05 * Math.abs(w.face) / 1.1) * u, e), C, X, Z); C[YAW] += w.face * e; C[Y] += e * (0.08 * u * w.air - 0.05 * u * w.dip - 0.02 * u);
+    C[ROLL] += e * sg(on) * 0.10 + 0.05 * sway * e; C[SIDE] += e * (-sg(on) * 0.10 - 0.16 * sway); C[PITCH] += 0.14 * e; C[BEND] += (0.22 + 0.08 * w.dip) * e; C[TWIST] += 0.12 * sway * e; const y = mix(b[1], (0.36 + 0.075 * w.air + 0.02 * sway) * u, e); about(mix(b[0], sg(off) * 0.10 * u, e), mix(b[2], 0.16 * u, e), b, 0, 2); b[1] = y; b[3] += w.face * e; b[4] += 0.55 * e; b[6] -= 0.1 * e; b[7] = 1 - e; b[8] = sg(off) * 0.35;
+    for (const l of [a, b]) { const X = l[8], Z = l[10]; l[8] = X * c + Z * n; l[10] = Z * c - X * n; } C[NOD] += 0.10 * e; p.mind.search(t); add(p, BROW, 0.3 * k); add(p, FROWN, 0.25 * k); },
     arms(p, t) { if (p.body.age < 13) { wings(p, t); return; } const s = p.h, o = p.o, sway = Math.sin(t * 2.7) * 0.6 + Math.sin(t * 4.3 + 1) * 0.4, P = p.rig.P, f = (s ? B.footR : B.footL) * 3; p.hand(o, p.env, 0.82, -0.10 + 0.20 * sway, 0.30, 0.85, 0.22 + 0.3 * sway, 0.35, 0.1, 0.95, -0.15, 0.2, -0.8, -0.5, 'open'); if (p.pose === 'stand' && p.mode === 0) { v[0] = P[f]; v[1] = P[f + 1] + 0.03 * p.u; v[2] = P[f + 2] + 0.03 * p.u; put(p, s, p.env, v, 0, 'palm', -0.55, -0.55, 0.5, 0.7, 0.3, 0.5, 0.7, -0.4, -0.5, 'cradle'); p.firm[s] = 0; } } }),
   // ---- nothing much
   'i.nose': act(1.7, { in: 0.45, out: 0.5, stretch: 0, body(p, C, _t, k) { C[NOD] += 0.10 * k; add(p, SQUINT, 0.3 * k); }, arms(p, t) { const s = p.h, x = Math.sin(TAU * 3.2 * t) * ramp(0.4, 0.55, t) * (1 - ramp(1.05, 1.2, t)); onFace(p, s, 7 + 2 * x, p.looks.tiY + 3, p.looks.tiZ + 6, v); put(p, s, p.env, v, 0, 'tip', -0.45, 0.78, -0.18, 0.35, 0.1, 0.9, 0.55, -0.82, 0.15, 'press'); p.firm[s] = 0; } }),

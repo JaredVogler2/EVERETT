@@ -6,7 +6,7 @@
 export const CARE: Record<string, readonly [years: number, damp?: number]> = {
   hull: [5, .5], house: [3, .25], wheelhouse: [2.2], shipWheel: [2], bellCord: [1], gangway: [9, .5], launchBoat: [6, .5], rowboat: [11, .6],
   yardPier: [14, .7], townPier: [12, .7], pier: [12, .7], lanternRail: [7, .3], shelter: [8, .2], fishTables: [15, .8], baitShop: [11, .5], wrenRoom: [4], wrenDoor: [7], hall: [8, .15], hallInside: [5], hallPanes: [8],
-  landingGround: [9, .3], landingGreen: [6], bus: [5], busDoor: [5], busWheel: [5], busTyre: [5], fair: [2.5], fairCrank: [2], landingFar: [9, .2], fairBird: [2],
+  landingGround: [9, .3], landingGreen: [6], bus: [5], busInside: [5], busDash: [5], busDoor: [5], busWheel: [5], busTyre: [5], fair: [2.5], fairCrank: [2], landingFar: [9, .2], fairBird: [2],
   yardGround: [11, .3], yardGate: [12, .2], hangar: [10, .2], hangarInside: [7], 'hangarInside.bays': [6], 'hangarInside.stores': [6], 'hangarInside.common': [5], 'hangarInside.four': [16, .15], office: [6], catwalk: [8], kitchen: [6], kitchenFan: [9], scrapBins: [24, .6], yardFar: [12, .3], yardLamp: [9, .2], pegboard: [6], peg: [6],
   'craft.yellow': [2], 'craft.island': [3], 'craft.mail': [3], 'craft.four': [14], floatplane: [2], floatplaneProp: [2], fixture: [5], fixtureHead: [5], fixtureSpindle: [5], fixtureCrank: [5], fixtureWheel: [5],
   'frontStreet.road': [8, .2], 'frontStreet.north': [6, .1], 'frontStreet.south': [7, .1], 'rise.street': [8, .2], 'rise.gardens': [7, .1], 'rise.hill': [9], nellHouse: [5, .1], gusHouse: [12, .2], dellHouse: [8, .15], pumpHouse: [16, .4], lampTower: [10, .3], riseFar: [8],
