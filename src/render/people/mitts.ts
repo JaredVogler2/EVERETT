@@ -29,13 +29,13 @@ export class Mitt {
   /** Rest directions: along the fingers, towards the thumb, out of the back. */
   readonly a = new Float64Array(3); readonly c = new Float64Array(3); readonly n = new Float64Array(3);
   /** Turn at rest, undone. */
-  private q0 = new Float64Array(4); /** the three joints of the thumb, the forefinger, the longest finger and the one beside it */ private th3: Trio; private in3: Trio; private mi3: Trio; private ri3: Trio; private flex = new Float64Array(3); private th = new Float64Array(3); private K: number; private w: number; private rig: Rig; private tipI = new Float64Array(3); private tipF = new Float64Array(3); private tipT = new Float64Array(3); /** the middle of the last bulb of the forefinger, and of the longest */ private endI = new Float64Array(3); private endF = new Float64Array(3);
+  private q0 = new Float64Array(4); /** the three joints of the thumb, the forefinger, the longest finger and the one beside it */ private th3: Trio; private in3: Trio; private mi3: Trio; private ri3: Trio; /** the line the fingers bend about, and the thumb */ readonly flex = new Float64Array(3); readonly th = new Float64Array(3); /** which way the thumbnail looks */ readonly nail = new Float64Array(3); private K: number; private w: number; private rig: Rig; private tipI = new Float64Array(3); private tipF = new Float64Array(3); private tipT = new Float64Array(3); /** the middle of the last bulb of the forefinger, and of the longest */ private endI = new Float64Array(3); private endF = new Float64Array(3);
   constructor(rig: Rig, side: 0 | 1, frame: ArrayLike<number>, shape: HandShape, unit: number) {
     this.rig = rig; this.s = side ? -1 : 1; this.at = side ? B.clavR : B.clavL; for (let i = 0; i < 3; i++) { this.a[i] = frame[i]; this.c[i] = frame[3 + i]; this.n[i] = frame[6 + i]; this.flex[i] = -this.s * frame[3 + i]; }
     const k = knuckleAt(side ? 'R' : 'L'), A = this.at; this.th3 = [A + ARM.th1, A + ARM.th2, k + KNUCKLE.th3]; this.in3 = [A + ARM.in1, A + ARM.in2, k + KNUCKLE.in3]; this.mi3 = [k + KNUCKLE.mi1, k + KNUCKLE.mi2, k + KNUCKLE.mi3]; this.ri3 = [k + KNUCKLE.ri1, k + KNUCKLE.ri2, k + KNUCKLE.ri3];
     this.K = unit * shape.L / 190 / 1000; this.w = shape.wide; const { a, n } = this; qxy(this.q0, 0, a[0], a[1], a[2], n[0], n[1], n[2]); for (let i = 0; i < 3; i++) this.q0[i] = -this.q0[i];
     const F = FINGERS[1], G = FINGERS[3], end = (f: typeof F) => f.l[0] + f.l[1] + f.l[2]; this.plan(F.a + end(F) - 9, F.c + 4, F.n - 7, this.tipI); this.plan(G.a + end(G) - 6, G.c + 2, G.n - 7, this.tipF); const H = FINGERS[2]; this.plan(F.a + end(F) - 7.5, F.c + 3, F.n, this.endI); this.plan(H.a + end(H) - 7.5, H.c + 2, H.n, this.endF); const p = THUMB.p[3], U = THUMB.up; this.plan(p[0] - 9 - U[0] * 8, p[1] - 6 - U[1] * 8, p[2] - U[2] * 8, this.tipT);
-    const q = THUMB.p, tx = q[2][0] - q[1][0], ty = q[2][1] - q[1][1], tz = q[2][2] - q[1][2], D = new Float64Array(6); this.dir(tx, ty, tz, D, 0); this.dir(U[0], U[1], U[2], D, 3); // across the thumb, from its nail and its length
+    const q = THUMB.p, tx = q[2][0] - q[1][0], ty = q[2][1] - q[1][1], tz = q[2][2] - q[1][2], D = new Float64Array(6); this.dir(tx, ty, tz, D, 0); this.dir(U[0], U[1], U[2], D, 3); this.nail.set(D.subarray(3, 6)); // across the thumb, from its nail and its length
     const x = D[4] * D[2] - D[5] * D[1], y = D[5] * D[0] - D[3] * D[2], z = D[3] * D[1] - D[4] * D[0], l = Math.hypot(x, y, z); this.th[0] = x / l; this.th[1] = y / l; this.th[2] = z / l;
   }
   private dir(a: number, c: number, n: number, o: Arr, j: number) { for (let i = 0; i < 3; i++) o[j + i] = this.a[i] * a + this.c[i] * c + this.n[i] * n; }
@@ -61,6 +61,8 @@ export class Mitt {
   }
   indexTip(g: Arr, i: number, o: Arr, j = 0) { this.digit(this.in3, this.tipI, g[i], g[i + 1], false, 0, o, j); }
   otherTip(g: Arr, i: number, o: Arr, j = 0) { this.digit(this.ri3, this.tipF, g[i + 2], g[i + 3], false, 0, o, j); }
+  /** Which way the end of the forefinger points when it is bent like this, and which way its pad looks: at the thumb. */
+  pinching(g: Arr, i: number, o: Arr, j = 0) { const f = this.flex, { a, n } = this; qaxis(O, 0, f[0], f[1], f[2], g[i] + g[i + 1] + curlOn(g[i + 1])); qput(O, 0, a[0], a[1], a[2], o, j); qput(O, 0, -n[0], -n[1], -n[2], o, j + 3); }
   thumbTip(g: Arr, i: number, o: Arr, j = 0) { this.digit(this.th3, this.tipT, g[i + 5], 0, true, g[i + 4], o, j); }
   /** Where on the hand it touches, metres from the wrist at rest. */
   tool(kind: Tool, g: Arr, i: number, o: Arr, j = 0, len = 0): void {

@@ -17,6 +17,7 @@ import { bring, body } from './render/people/data.ts';
 import { paintOf } from './render/people/ahead.ts';
 import { makeFigure, type Person } from './render/people/figure.ts';
 import { Hands } from './render/people/own.ts';
+import { ownNeeds } from './render/people/ownarm.ts';
 import { lookFor } from './render/people/lookfor.ts';
 import { B } from './render/people/bones.ts';
 import { CAST, LATER, type Look, type Pronoun } from './core/cast.ts';
@@ -87,7 +88,7 @@ function act(c: Cast, verb: string, a: unknown[]) {
   const f = c.fig, v = (x: unknown) => new Vector3(...x as V3), aim = (o: Record<string, unknown> = {}) => ({ ...o, ...(o.at ? { at: v(o.at) } : {}) });
   switch (verb) {
     case 'place': f.place(new Vector3(a[0] as number, a[1] as number, a[2] as number), (a[3] as number ?? 0) * RAD, a[4] as never, a[5] as number); break; case 'walk': f.walk((a[0] as V3[]).map(v), a[1] as never, a[2] as number); break; case 'turn': f.turn((a[0] as number) * RAD, a[1] as number); break; case 'stance': f.stance(a[0] as never, a[1] as number, a[2] as number); break; case 'stop': f.stop(); break;
-    case 'act': f.act(a[0] as never, aim(a[1] as never) as never); break; case 'gaze': f.gaze(a[0] ? v(a[0]) : null); break; case 'reach': f.reach(a[0] as never, a[1] ? v(a[1]) : null, a[2] as number); break; case 'hold': f.hold(a[0] as never, a[1] ? prop(a[1] as string) : null, a[2] as never); break; case 'speak': f.speak(a[0] as number, a[1] as number); break; case 'mood': f.mood(a[0] as never); break;
+    case 'act': f.act(a[0] as never, aim(a[1] as never) as never); break; case 'gaze': f.gaze(a[0] ? v(a[0]) : null); break; case 'reach': f.reach(a[0] as never, a[1] ? v(a[1]) : null, a[2] as number); break; case 'hold': f.hold(a[0] as never, a[1] ? prop(a[1] as string) : null, a[2] as never); break; case 'speak': f.speak(a[0] as number, a[1] as number, a[2] as string); break; case 'mood': f.mood(a[0] as never); break;
     case 'deck': { const d = a[0] as { x?: number; z?: number; yaw?: number }; c.deck.position.set(d.x ?? 0, 0, d.z ?? 0); c.deck.rotation.y = (d.yaw ?? 0) * RAD; break; }
     case 'ghost': f.ghost(a[0] as number); break; case 'hideHead': f.hideHead(!!a[0]); break; case 'steer': f.steer(a[0] as number); break; default: throw new Error('What is ' + verb);
   }
@@ -127,7 +128,7 @@ async function one(s: Scene, size?: [number, number]) {
     const o = order(f), m = await shaped(o, name(f)); await paintOf(o); const fig = makeFigure(o, m), deck = new Group(); folk.add(deck); deck.add(fig.root); fig.root.traverse(q => q.layers.set(1)); fig.groundAt = (x, z) => FLOOR[s.ground ?? 'flat'](x, z); fig.place(new Vector3(...(f.at ?? [0, 0, 0])), (f.face ?? 0) * RAD, (f.stance ?? 'stand') as never, f.seat); if (f.mood) fig.mood(f.mood); if (f.sky !== undefined || s.indoor !== undefined) fig.sky(f.sky ?? s.indoor!); if (f.wheel) fig.wheel(f.wheel);
     const shell = (fig as unknown as { shell: Shell }).shell; if (f.level !== undefined) shell.level = f.level; await shell.ready; cast.push({ fig, deck, script: (f.do ?? []).slice().sort((a, b) => a[0] - b[0]), i: 0 });
   }
-  if (s.own) { const o = order(s.own); hands.dress(o.look, o.age, o.seed); hands.sky(s.own.sky ?? s.indoor ?? 1); void hands.leave(undefined, 0.01); hands.update(0.2); hands.update(0.2); log.push('own ' + hands.triangles.join(' ')); }
+  if (s.own) { const o = order(s.own); await bring(ownNeeds(o)); hands.dress(o.look, o.age, o.seed); await hands.ready; hands.sky(s.own.sky ?? s.indoor ?? 1); void hands.leave(undefined, 0.01); hands.update(0.2); hands.update(0.2); log.push('own ' + hands.triangles.join(' ')); }
   const from = new Vector3(), to = new Vector3(), cam = stage.camera; let fov = s.cam?.fov ?? 40; const aim = () => {
     const root = cast[0]?.fig.root; if (s.eye) { const i = s.eye.who ?? 0, e = s.eye, g = shells[i]?.at ?? cast[i - shells.length].fig.root, eye = shells[i]?.made.eye ?? cast[i - shells.length].fig.puppet.eye, p = new Vector3(); if (shells[i]) { p.copy(g.position); p.y += eye[1]; } else cast[i - shells.length].fig.point('eyes', p); const a = (e.yaw ?? 0) * RAD + g.rotation.y, sd = e.side ?? 0; from.set(p.x + Math.sin(a) * e.d + Math.cos(a) * sd, p.y + (e.up ?? 0), p.z + Math.cos(a) * e.d - Math.sin(a) * sd); to.set(p.x + Math.cos(a) * sd, p.y - (e.drop ?? 0), p.z + (shells[i] ? eye[2] * .4 : 0) - Math.sin(a) * sd); fov = e.fov ?? fov; }
     else if (s.cam) { from.set(...s.cam.from); to.set(...s.cam.to); if (s.follow && root) { const d = root.position.clone().sub(home); from.add(d); to.add(d); } } cam.position.copy(from); cam.lookAt(to); };

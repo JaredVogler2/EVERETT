@@ -144,7 +144,7 @@ export const joGoes = (s: Scene) => s.say(JO, 'Kit.').say(KIT, 'Go on. It’s my
 function quay(s: Scene, clear: number) {
   s.me({ stance: 'lean', look: 'crossing.kit', at: 'ferry.port', act: 'lean' });
   s.see('The pier runs back sixty yards to the crossing. A freight is going through, boxcars and flats, all one rust. Between two cars there’s a pair of boots. Then nothing. Then two people bent over with their hands on their knees.');
-  s.hear('stepRun', undefined, { at: 'crossing.kit', gain: .25 });
+  s.hear('stepRun', undefined, { at: 'crossing.kit', beats: [0, 36, 71, 107, 142, 178, 213], gain: .25 });
   s.think(`${['One', 'One', 'Two', 'Three', 'Four', 'Five', 'Six'][Math.max(1, clear - s.t)] ?? 'A few'} more minutes of train. Then they’ve still got the pier to run.`);
   s.me({ mark: 'ferry.nell', stance: 'helm' });
   learn(s, 'runners');
@@ -242,14 +242,14 @@ export const kit: Script = function* (s) {
     s.thing('token', `p:${held ? TOLLY : BRAM}`, 'palm').hear('token', undefined, { at: `p:${held ? TOLLY : BRAM}` });
     kitGoes(s); s.me({ mark: held ? 'ferry.next' : 'launch.seat1', stance: 'sit' }).looks(JO, `p:${KIT}`);
     if (!held) s.say(BRAM, 'Sit in the middle. She doesn’t like surprises.');
-    s.does(JO, 'knock', { at: iron }).hear('wrenchRail', `On the pier Jo raps the ${held ? 'rail' : 'bollard'} with a wrench. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .6 });
+    s.go(JO, held ? 'pier.byRail' : 'pier.byBollard').does(JO, 'knock', { at: iron }).hear('wrenchRail', `On the pier Jo raps the ${held ? 'rail' : 'bollard'} with a wrench. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .6 });
   } else {
     s.thing('token', `p:${JO}`, 'palm').hear('tokenPass', undefined, { at: `p:${JO}` }).does(JO, 'take');
     if (held) joGoes(s);
     else s.say(JO, 'They’ll have started without me.').say(KIT, 'Then you’ll be there for the end.').say(JO, 'Lamp at eight. And ten.').say(KIT, 'I know when the lamp is. It’s my turn.');
     s.go(JO, held ? 'ferry.next' : 'launch.seat1', { stance: 'sit' }).looks(JO, `p:${KIT}`);
     learn(s, 'watch');
-    s.does(KIT, 'knock', { at: iron }).me({ act: 'knock', at: iron }).hear('wrenchRail', `You rap the ${held ? 'rail' : 'bollard'} for her to go. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .8 });
+    s.me({ mark: held ? 'pier.byRail' : 'pier.byBollard', look: iron, act: 'knock', at: iron }).hear('wrenchRail', `You rap the ${held ? 'rail' : 'bollard'} for her to go. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .8 }).me({ look: `p:${JO}` });
   }
   if (held) s.ride('ferry', ferryLeaves, now.ferryIn, 'west');
   flag(s, 'evening.stayed', stayer); flag(s, 'evening.crossed', goer); flag(s, 'evening.boat', boat);
@@ -329,7 +329,7 @@ export const ruth: Script = function* (s) {
 
   const on = { at: 0 }; const board = (list: readonly number[], text: string) => { for (const p of list) { s.put(p, 'bus.outside', {}); s.go(p, `bus.seat${[1, 3, 4, 6, 7, 8, 9][on.at++] ?? 9}`, { stance: 'sit', meanwhile: true }); } s.see(text); };
   const six = () => {
-    s.hear('gangway', undefined, { at: 'landing.step' }).hear('stepRun', 'Feet on the ramp. A lot of them.', { at: 'landing.step', gain: .8 });
+    s.hear('gangway', undefined, { at: 'landing.step' }).hear('stepRun', 'Feet on the ramp. A lot of them.', { at: 'landing.step', beats: [0, 11, 23, 31, 42, 55, 62, 74, 88, 95, 108, 121, 129, 143, 158, 171, 190, 212], gain: .8 });
     board(SIX, 'Six of them come up the ramp in a clump, with a tuba in the middle. A young man in front has a timetable in his teeth.');
     s.say(EMMETT, 'Thank you. Thank you. Thank you.', { to: RUTH }).say(RUTH, 'It’s a bus, Emmett.');
   };
@@ -403,7 +403,7 @@ export const wren: Script = function* (s) {
   if (now.ferryIn >= now.busLeft && now.six < 6) {
     s.until(now.ferryIn).hear('spoons', 'In the kitchen drawer the spoons shiver, stop, and shiver again.', { at: 'wren.drawer' });
     s.say(WREN, 'That’s the Soonest.').say(INES, 'It’s late.');
-    s.hear('step', 'A lot of feet come up the ramp fast, and then slow.', { at: 'landing.step', gain: .5 }).rest(1);
+    s.hear('step', 'A lot of feet come up the ramp fast, and then slow.', { at: 'landing.step', beats: [0, 10, 21, 29, 41, 50, 63, 74, 90, 107, 128, 150, 178, 207, 241, 280], gain: .5 }).rest(1);
     s.say(EMMETT, 'Well. Who’s for a walk?', { via: 'far' });
   } else if (now.ferryIn === now.busLeft) s.hear('spoons', 'In the kitchen drawer the last of the spoons are still going.', { at: 'wren.drawer', gain: .6 }).say(WREN, 'The Soonest was late.').say(INES, 'She waited for somebody.');
 
@@ -429,7 +429,7 @@ export const wren: Script = function* (s) {
     if (joIn) yield* seven(s);
   } else {
     if (joIn && byFerry) {
-      s.until(door).hear('stepRun', 'Boots go by under the window, running. They don’t stop here.', { at: 'hall.door', gain: .6 }).say(WREN, 'That’s not him.');
+      s.until(door).hear('stepRun', 'Boots go by under the window, running. They don’t stop here.', { at: 'hall.door', beats: [0, 35, 69, 104, 138, 173, 208, 242], gain: .6 }).say(WREN, 'That’s not him.');
       s.until(lights).hear('pianoNote', 'From the hall, one note on the piano. A little flat.', { at: 'hall.piano', gain: .7 }).rest(.8).hear('clap', undefined, { at: 'hall', gain: .5 });
       s.say(WREN, 'Was that the robot?').say(INES, 'That was the robot.');
     } else trashcan();
@@ -443,7 +443,7 @@ export const wren: Script = function* (s) {
       if (a === 'knock') s.rest(1).hear('knock', `On the bed frame, very quietly, he does it back.`, { at: 'wren.bed', beats: strikes(p), gain: .35 }).say(KIT, 'You’re asleep.', { via: 'low' }).say(WREN, 'I know.', { via: 'low' });
       else s.say(KIT, 'He was going to be a flamingo.', { via: 'low' }).see('He says it to the dark, very quietly, all of it, up to the knees.');
     } else {
-      s.me({ look: 'wren.view' }).see('Across the water there’s one window lit at the yard. It goes out. It comes on. Out. On.');
+      s.me({ look: 'wren.view' }).see('Across the water there are still some lights on at the yard. One of them goes out. It comes on. Out. On.');
       s.thing('yardLamp', 'office.window', 'blink').hear('switch', `Far off, a light. ${spoken(story.bell)}.`, { at: 'office.window', beats: story.bell, gain: 0 });
       const { a, p } = yield* s.ask('knock', [
         { id: 'knock', say: 'Do it back with the lamp', on: 'wren.lamp', how: 'light', play: 'knock' },
@@ -452,7 +452,7 @@ export const wren: Script = function* (s) {
       if (a === 'knock') { s.thing('lamp', 'wren.lamp', 'blink').hear('switch', undefined, { at: 'wren.lamp', beats: strikes(p), gain: .5 }).rest(2).see('Nothing. Then the window across the water goes mad.'); s.thing('yardLamp', 'office.window', 'mad'); }
       else s.rest(2).see('It does it again. Then again, slower. Then it stays on.').thing('yardLamp', 'office.window', 'on');
       s.say(INES, 'What are you doing up?', { via: 'low' }).say(WREN, 'Nothing.');
-      if (joIn && !byFerry) s.until(now.crossedAt).hear('spoons', 'Later, only the teaspoons.', { at: 'wren.drawer', gain: .3 }).hear('step', 'A woman’s boots go past to the hall and stop. Somebody in there is already stacking chairs.', { at: 'hall.door', gain: .4 });
+      if (joIn && !byFerry) s.until(now.crossedAt).hear('spoons', 'Later, only the teaspoons.', { at: 'wren.drawer', gain: .3 }).hear('step', 'A woman’s boots go past to the hall and stop. Somebody in there is already stacking chairs.', { at: 'hall.door', beats: [0, 52, 103, 156, 208, 262], gain: .4 });
     }
   }
   s.world.story.arg.evening = 1;

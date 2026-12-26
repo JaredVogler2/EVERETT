@@ -17,7 +17,8 @@ import { copierSheet, envelope, folded, map, petition, sketchbook, strip, workOr
 import { RIGS } from './rigs.ts';
 import { about, gather, putDown } from './shop.ts';
 import { thin } from './thin.ts';
-import { battery, blueDrawer, cakeBox, cardTable, dots, dots2, dynamo, keycap, offer, oneShoe, pole, softSign, soonerBoard, timecard, trashCan } from './noon.ts';
+import { battery, blueDrawer, cakeBox, cardTable, doorLever, doorPlank, dots, dots2, dynamo, dynamoArm, flaps, glim, keycap, nameTape, offer, oneShoe, plaque, pole, softSign, soonerBoard, timecard, trashCan, warp, winchArm } from './noon.ts';
+import { transfer, transfers } from './transfers.ts';
 import { arisGame, bedLamp, phone, phoneBase, pocketPhone, radioHandset } from './wired.ts';
 
 const ALL: Record<string, Piece> = {
@@ -36,13 +37,13 @@ const ALL: Record<string, Piece> = {
   robot, robotWheel, robotArm, printer, spool, barbell, plate, keys, bikeBell, dominoes, eraser, chalk,
   contestBird, contestBirdPart, birdCrank,
   letter, postcard, note, drawing, parcel, shopping, paper, flask, box, envelopes, names, sheet, notebook, labels, chairTape, chart, chair, tin, drumkit,
-  battery, cakeBox, cardTable, dots, dots2, dynamo, offer, pole, timecard, trashCan, blueDrawer, keycap, oneShoe, softSign, soonerBoard,
+  battery, cakeBox, cardTable, dots, dots2, doorLever, doorPlank, dynamo, dynamoArm, winchArm, flaps, glim, nameTape, offer, plaque, pole, timecard, transfer, transfers, trashCan, warp, blueDrawer, keycap, oneShoe, softSign, soonerBoard,
   // What a scene calls some of them.
   hammer: tuningHammer, lamp1: o => lantern({ kind: 2, ...o }), lantern3: o => lantern({ kind: 3, ...o }),
 };
 
 /** The ones a scene is about. The rest are only what people happened to have on them. */
-const HERO = new Set(['heron', 'heronNeck', 'heronKey', 'heronCam', 'heronOld', 'heronOldNeck', 'token', 'strip', 'sketchbook', 'handsBook', 'bayKey', 'spinner', 'spinnerDrum', 'lantern', 'contestBird', 'contestBirdPart']);
+const HERO = new Set(['heron', 'heronNeck', 'heronKey', 'heronCam', 'heronOld', 'heronOldNeck', 'token', 'strip', 'sketchbook', 'handsBook', 'bayKey', 'spinner', 'spinnerDrum', 'lantern', 'contestBird', 'contestBirdPart', 'transfer', 'transfers']);
 const span = (m: Mesh) => { let r = 0; for (let a = 0; a < 3; a++) { let lo = 1e9, hi = -1e9; for (let i = a; i < m.position.length; i += 3) { lo = Math.min(lo, m.position[i]); hi = Math.max(hi, m.position[i]); } r = Math.max(r, hi - lo); } return r * 1000; };
 /** All of it, moving parts and all, at rest. */
 function assembled(name: string, o?: Options): Mesh {
@@ -68,6 +69,6 @@ const upright = (m: Mesh) => { const lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (le
 /** What a scene calls the state of a thing, in the words the thing itself uses. A scene may also say how many (`n`) or which kit (`kit`). */
 const SAID: Record<string, Options> = { open: { open: 1 }, shut: { open: 0 }, three: { holes: 3 }, still: { ripple: 0 }, ripple: { ripple: 1 }, palm: { down: 1 }, lit: { lit: 1 }, out: { lit: 0 } };
 /** Mostly page. Held, they face you. Put down, they go on their backs. */
-const PAGE = new Set(['strip', 'sketchbook', 'workOrder', 'copierSheet', 'folded', 'petition', 'envelope', 'map', 'handsBook', 'tally', 'busBook', 'ledger', 'clipboard', 'token', 'sheet', 'notebook', 'bayKey', 'keys', 'sock', 'wrench', 'punch', 'letter', 'postcard', 'note', 'drawing', 'names']);
+const PAGE = new Set(['strip', 'sketchbook', 'workOrder', 'copierSheet', 'folded', 'petition', 'envelope', 'map', 'handsBook', 'tally', 'busBook', 'ledger', 'clipboard', 'token', 'sheet', 'notebook', 'bayKey', 'keys', 'sock', 'wrench', 'punch', 'letter', 'postcard', 'note', 'drawing', 'names', 'transfer', 'transfers']);
 export const PROPS: Record<string, Piece> = Object.fromEntries(Object.keys(ALL).map(n => [n, finished(n)]));
 export * from './rigs.ts';

@@ -87,7 +87,7 @@ export function pegboard(o?: Options): Mesh {
   // Faces +X. Local x runs left to right as you read it, which is south to north turned round.
   k.push().move(BOARD.x, BOARD.y, (BOARD.z0 + BOARD.z1) / 2).turn(Math.PI / 2); const zc = (BOARD.z0 + BOARD.z1) / 2, X = (slot: number) => zc - pegAt(0, slot)[2];
   k.paint({ c: 0x2e4a42, m: M.wood, vary: 0.03 }).box(w - 0.1, 1.22, 0.03, 0, 0.2, 0); k.paint(P.timber); for (const y of [-0.12, 0.215, 1.42]) k.box(w, 0.06, 0.06, 0, y - 0.03, 0.005); for (const s of [-1, 1]) k.box(0.07, 1.54, 0.06, s * (w / 2 - 0.03), -0.12, 0.005, { top: true, bottom: true });
-  notes(k, w, word(o, 'note', 'raffle', ['raffle', 'carry', 'both', 'none'])); if (o?.strips) strips(k, String(o.strips), X(0) - BOARD.step / 2);
+  notes(k, w, word(o, 'note', 'raffle', ['raffle', 'carry', 'both', 'none']), typeof o?.over === 'string' ? o.over : ''); if (o?.strips) strips(k, String(o.strips), X(0) - BOARD.step / 2);
   const cream: Paint = { c: 0xe6dcc0, m: 0, vary: 0.01 }, faint: Paint = { c: 0x6f8a7d, m: 0, vary: 0.02 };
   k.paint(cream); ['M', 'T', 'W', 'T', 'F', 'S', 'M', 'T', 'W', 'T', 'F', 'S'].forEach((d, i) => k.letters(d, 0.062, X(i), BOARD.top + 0.035, 0.032, { weight: 0.0105 }));
   k.paint(faint); for (let r = 0; r <= 4; r++) mark2(k, [X(0) - 0.13, BOARD.top - r * BOARD.drop], [X(11) + 0.13, BOARD.top - r * BOARD.drop], 0.008, 0.0318); k.paint(cream); mark2(k, [(X(5) + X(6)) / 2, BOARD.top - 4 * BOARD.drop], [(X(5) + X(6)) / 2, BOARD.top + 0.11], 0.01, 0.0322);
@@ -115,13 +115,15 @@ function strips(k: Kit, say: string, x0: number) {
   for (const [r, m, t] of [[0, 120, '5'], [1, 135, '5.15']] as const) k.at(at(m), BOARD.top - r * BOARD.drop - 0.008, 0.034, 0, k => { k.paint(P.brass); rod(k, [0, 0, 0], [0, 0.004, 0.05], 0.004, 4); k.paint(P.rope); rod(k, [0, 0.002, 0.044], [0.006, -0.05, 0.046], 0.0022, 3); k.push().move(0.006, -0.05, 0.046).roll(r ? 0.07 : -0.05); k.paint({ c: 0xd2b071, m: M.paper, vary: 0.05 }).box(0.09, 0.066, 0.002, 0, -0.066, 0); k.paint(pencil).letters(t, r ? 0.028 : 0.042, 0, r ? -0.047 : -0.054, 0.0016, { weight: 0.005, hand: 0.25 }); k.pop(); });
 }
 /** The strip along the bottom, for anything that is not an aeroplane. It is wiped every Friday, round the edges of what nobody dares wipe. */
-function notes(k: Kit, w: number, say: string) {
+function notes(k: Kit, w: number, say: string, over: string) {
   k.paint({ ...Q.blackboard, vary: 0.02 }).box(w - 0.1, 0.33, 0.026, 0, -0.13, 0); const smear: Paint = { c: mix(Q.blackboard.c, 0x9aa59b, 0.2), m: 0, vary: 0.03 }, chalk: Paint = { c: 0xddd8c8, m: 0, vary: 0.02 }, z = 0.0265;
-  const carry = say === 'carry' || say === 'both', raffle = say === 'raffle' || say === 'both'; 
+  const carry = say === 'carry' || say === 'both', raffle = say === 'raffle' || say === 'both', full = raffle || !!over;
   // A sleeve has been over it, many times, in long passes.
-  for (let i = 0; i < 14; i++) { const x = -w / 2 + 0.16 + hash(i, 4) * (w - 0.9), l = 0.3 + hash(i, 8) * 0.55, y = -0.045 + hash(i, 5) * 0.17, s = (hash(i, 9) - 0.5) * 0.09; if (raffle && x < -0.68 || carry && x + l > (raffle ? -0.52 : -1.2) && x < 1.36) continue; k.paint({ ...smear, c: mix(Q.blackboard.c, 0x9aa59b, 0.05 + hash(i, 6) * 0.13) }); mark2(k, [x, y], [Math.min(w / 2 - 0.1, x + l), Math.max(-0.05, Math.min(0.14, y + s))], 0.03 + hash(i, 7) * 0.035, z + i * 0.0001); }
+  for (let i = 0; i < 14; i++) { const x = -w / 2 + 0.16 + hash(i, 4) * (w - 0.9), l = 0.3 + hash(i, 8) * 0.55, y = -0.045 + hash(i, 5) * 0.17, s = (hash(i, 9) - 0.5) * 0.09; if (full && x < -0.68 || carry && x + l > (full ? -0.52 : -1.2) && x < 1.36) continue; k.paint({ ...smear, c: mix(Q.blackboard.c, 0x9aa59b, 0.05 + hash(i, 6) * 0.13) }); mark2(k, [x, y], [Math.min(w / 2 - 0.1, x + l), Math.max(-0.05, Math.min(0.14, y + s))], 0.03 + hash(i, 7) * 0.035, z + i * 0.0001); }
   k.paint(chalk); if (raffle) { k.push().move(-w / 2 + 0.52, -0.03, z + 0.001).roll(0.025); k.letters('RAFFLE', 0.13, 0, 0, 0, { weight: 0.013, hand: 0.35 }); mark2(k, [-0.3, -0.035], [0.31, -0.028], 0.009, 0); k.pop(); }
-  if (carry) { k.push().move(raffle ? 0.44 : 0.06, 0.0, z + 0.001).roll(-0.008); k.letters('IF WE KEEP YOU, WE CARRY YOU.', 0.083, 0, 0.045, 0, { weight: 0.0095, hand: 0.3, track: 0.3 }); k.letters('G. MARROW.', 0.062, 0.62, -0.062, 0, { weight: 0.008, hand: 0.4 }); k.pop(); }
+  // Written by somebody tired, in as much room as there was.
+  if (over) { const q = over.split(' '), n = Math.ceil(q.length / 2); k.push().move(-w / 2 + 0.62, 0, z + 0.001).roll(-0.05); [q.slice(0, n), q.slice(n)].forEach((t, i) => k.letters(t.join(' '), 0.074, 0, 0.056 - i * 0.12, 0, { weight: 0.0092, hand: 0.34 })); k.pop(); }
+  if (carry) { k.push().move(full ? 0.44 : 0.06, 0.0, z + 0.001).roll(-0.008); k.letters('IF WE KEEP YOU, WE CARRY YOU.', 0.083, 0, 0.045, 0, { weight: 0.0095, hand: 0.3, track: 0.3 }); k.letters('G. MARROW.', 0.062, 0.62, -0.062, 0, { weight: 0.008, hand: 0.4 }); k.pop(); }
 }
 /** A turned peg on a wire eye. Hangs from its origin. One colour to a trade. */
 export function peg(o?: Options): Mesh {

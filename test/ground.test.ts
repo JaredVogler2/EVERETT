@@ -56,3 +56,14 @@ test('the freight blocks the crossing until exactly the minute it is clear', () 
   const trip = { leaves: 4, arrives: 13, from: 'north' }, cars: { z: number; kind: never; n: number }[] = []; const blocked = (t: number) => { freightAt(trip, t, cars as never); return cars.some(c => Math.abs(c.z) < 7.3); };
   assert.equal(blocked(3.9), false); for (let t = 6; t < 12.98; t += .02) assert.equal(blocked(t), true, 'a hole in the train at ' + t.toFixed(2)); assert.equal(blocked(13.02), false);
 });
+
+test('you go around whoever is in the way, wherever there is floor to do it on', () => {
+  // Along the front of the piano bench in the Landing. The bench is on one side, and the rest of the room is on the other.
+  const { g, where } = town(), y = where('hall.finch')[1], z = 34.05, way = g.way([233.2, y, z], [236.4, y, z]), head: V3 = [234.8, y + 1.55, z - .05];
+  const near = (w: V3[]) => { let d = 9; for (let i = 1; i < w.length; i++) for (let k = 0; k <= 60; k++) d = Math.min(d, Math.hypot(w[i - 1][0] + (w[i][0] - w[i - 1][0]) * k / 60 - head[0], w[i - 1][2] + (w[i][2] - w[i - 1][2]) * k / 60 - head[2])); return d; };
+  const round = g.past(way, [head]);
+  assert.ok(near(way) < .1, 'the straight way goes through somebody'); assert.ok(near(round) > .5, `and this one ${near(round).toFixed(2)} m from them`); assert.deepEqual([round[0], round.at(-1)], [way[0], way.at(-1)]);
+  for (let i = 1; i < round.length; i++) assert.ok(g.clearWay(round[i - 1], round[i]), 'on open floor, not over the bench'); assert.ok(round[1][2] < z, 'so it’s the side with the room on it');
+  assert.deepEqual(g.past(way, []), way); assert.deepEqual(g.past(way, [[head[0], head[1] + 3, head[2]]]), way, 'somebody upstairs is in nobody’s way');
+  assert.deepEqual(g.past(way, [head, [head[0], head[1], head[2] - .62]]), way, 'and with no gap at all you push through');
+});

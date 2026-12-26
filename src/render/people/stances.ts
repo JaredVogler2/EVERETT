@@ -2,10 +2,11 @@
 // one knee, at a wheel, asleep. Each stance says where the pelvis goes, how
 // the back rises out of it, where the feet are and where hands come to rest.
 import { ARM, B } from './bones.ts';
+import { SWING } from './feel.ts';
 import type { Self } from './gaits.ts';
 import { clamp, mix, ramp, type Arr } from './rig.ts';
 import type { Stance } from './types.ts';
-import { arc, BEND, FOL, FOR, LEVEL, NOD, PITCH, ROLL, SIDE, SPIN, TILT, TWIST, UPL, UPR, X, Y, YAW, Z } from './parts.ts';
+import { arc, BEND, FOL, FOR, LEVEL, NOD, PITCH, ROLL, SIDE, SPIN, TILT, TURN, TWIST, UPL, UPR, X, Y, YAW, Z } from './parts.ts';
 import type { Puppet } from './puppet.ts';
 
 const P0 = new Float64Array(12);
@@ -18,9 +19,9 @@ export const cushion = (p: Puppet) => (p.body.rThi * 1.08 + 6) / 1000;
 
 /** The way somebody carries themselves, whatever they are doing: years, temper and the kind of day it has been. */
 function bearing(p: Puppet, C: Arr, k: number) {
-  const me = p.me, m = p.mood, t = me.temper, slump = 0.13 * me.old + 0.10 * Math.max(0, m.tired) - 0.05 * t.pride - 0.05 * Math.max(0, m.joy) + 0.05 * Math.max(0, -m.joy) + 0.03 * (me.luck(3) - 0.4) - 0.03 * me.kid, tight = Math.max(0, -m.ease) * 0.6 + Math.max(0, m.wary) * 0.5 - Math.max(0, m.ease) * 0.12;
-  C[BEND] += slump * k; C[PITCH] += -0.35 * slump * k + 0.03 * Math.max(0, m.wary) * k; C[NOD] += 0.05 * Math.max(0, m.tired) + 0.07 * Math.max(0, -m.joy) - 0.03 * t.pride - 0.03 * Math.max(0, m.joy); C[TILT] += 0.035 * (me.luck(5) - 0.5) + 0.03 * (me.luck(6) - 0.5) * t.warmth;
-  const up = 0.11 * tight - 0.05 * Math.max(0, m.tired), fo = 0.05 + 0.10 * slump + 0.10 * tight - 0.05 * t.pride + 0.04 * me.old; C[UPL] += up + 0.02 * (me.luck(7) - 0.5); C[UPR] += up - 0.02 * (me.luck(7) - 0.5); C[FOL] += fo; C[FOR] += fo;
+  const me = p.me, m = p.mood, t = me.temper, slump = 0.13 * me.old - 0.05 * t.pride + 0.03 * (me.luck(3) - 0.4) - 0.03 * me.kid, H = p.mind.heart, off = me.luck(8) < 0.5 ? -1 : 1, loose = -0.10 * Math.max(0, m.ease) * (m.feel ? 0 : 1);
+  C[BEND] += (slump + H.bearing(0)) * k; C[PITCH] += (-0.35 * slump + H.bearing(1) + 0.03 * Math.max(0, m.wary)) * k; C[NOD] += H.bearing(2) - 0.03 * t.pride; C[TILT] += H.bearing(3) * off; C[TURN] += H.bearing(4) * off; C[TILT] += 0.035 * (me.luck(5) - 0.5) + 0.03 * (me.luck(6) - 0.5) * t.warmth;
+  const up = H.bearing(5) + 0.11 * loose, fo = 0.05 + 0.10 * slump + H.bearing(6) + 0.10 * loose - 0.05 * t.pride + 0.04 * me.old; C[UPL] += up + 0.02 * (me.luck(7) - 0.5); C[UPR] += up - 0.02 * (me.luck(7) - 0.5); C[FOL] += fo; C[FOR] += fo;
 }
 
 export function poseBody(p: Puppet, C: Arr, L: [Arr, Arr]): void {
@@ -80,11 +81,11 @@ function going(p: Puppet, C: Arr, L: [Arr, Arr]): void {
 // ---- hands at rest --------------------------------------------------------
 /** What the arms do when nobody has told them anything. */
 export function poseArm(p: Puppet, s: 0 | 1, g: Arr): void {
-  const me = p.me, b = p.body, u = p.u, own = me.luck, sit = p.pose === 'sit' || p.pose === 'perch', k = s ? -1 : 1, tight = Math.max(0, -p.mood.ease) * 0.5 + Math.max(0, p.mood.wary) * 0.4;
+  const me = p.me, b = p.body, u = p.u, own = me.luck, sit = p.pose === 'sit' || p.pose === 'perch', k = s ? -1 : 1, tight = p.mind.tight * 0.5;
   // Clear of the hips, by whatever the hips need.
   const J = p.rig.J, wide = p.waist(J[B.hipL * 3 + 1] + 0.02) + (b.rWri + 12) / 1000, sx = J[(B.clavL + 2) * 3], out = Math.max(0.035, Math.asin(clamp((wide - 0.02 - sx) / (p.arm + 0.05), -0.2, 0.6))) + 0.012 + 0.02 * b.b;
   if (p.mode === 2) {
-    const st = p.st, y = p.style, amp = Math.sqrt(clamp(st.speed / st.m.v, 0, 1.12)), th = Math.PI * (st.phi + (st.side(0) === 0 ? 0 : 1)) - 0.22 - 0.1 * y.run, f = (s ? 1 : -1) * Math.cos(th) * amp, still = p.held[s] ? 0.4 : 1, swing = f * y.arm * still * (f > 0 ? 1.08 : 0.92) - 0.05 * (1 - y.run) + 0.10 * y.run - (p.C[PITCH] + p.C[BEND]) * 0.25, bent = y.elbow * mix(0.55, 1, amp) + y.arm * 0.55 * Math.max(0, f) * (1 - y.run) - 0.32 * f * y.run * -1 + 0.08;
+    const st = p.st, y = p.style, amp = Math.sqrt(clamp(st.speed / st.m.v, 0, 1.12)) * p.mind.heart.pace(SWING), th = Math.PI * (st.phi + (st.side(0) === 0 ? 0 : 1)) - 0.22 - 0.1 * y.run, f = (s ? 1 : -1) * Math.cos(th) * amp, still = p.held[s] ? 0.4 : 1, swing = f * y.arm * still * (f > 0 ? 1.08 : 0.92) - 0.05 * (1 - y.run) + 0.10 * y.run - (p.C[PITCH] + p.C[BEND]) * 0.25, bent = y.elbow * mix(0.55, 1, amp) + y.arm * 0.55 * Math.max(0, f) * (1 - y.run) - 0.32 * f * y.run * -1 + 0.08;
     p.hang(s, g, swing, out + 0.02 * y.run + 0.16 * clamp((6 - me.age) / 3, 0, 1), bent, y.cross + 0.18 * Math.max(0, f), 0.32 - 0.3 * y.run, 0.05 + 0.08 * f, y.run > 0 ? 'loose' : 'rest'); return;
   }
   if (p.pose === 'lie') { lying(p, s, g); return; } if (p.pose === 'drive' || p.pose === 'helm') { steering(p, s, g); return; }
@@ -96,18 +97,26 @@ export function poseArm(p: Puppet, s: 0 | 1, g: Arr): void {
 }
 const G2 = new Float64Array(16), G3 = new Float64Array(16);
 const v = new Float64Array(12);
-/** Ways of not knowing what to do with your hands. 1 clasped in front, 2 behind, 3 pockets, 4 one pocket, 5 holding the other elbow, 6 thumb in the belt. */
+/** A hand round the other arm, f of the way from its shoulder to its elbow, wherever that arm is: palm on the front of it, fingers going round behind. */
+function holdArm(p: Puppet, s: 0 | 1, f: number, g: Arr): void {
+  const P = p.rig.P, i = p.rig.arms[s ? 0 : 1].i, a = (i + 1) * 3, b = (i + 3) * 3, u = p.u, k = s ? -1 : 1, thick = (0.040 + 0.012 * p.body.b + 0.010 * p.body.r) * u, x = mix(P[a], P[b], Math.min(1, f)), y = mix(P[a + 1], P[b + 1], Math.min(1, f)) - Math.max(0, f - 1) * 0.5 * u, z = mix(P[a + 2], P[b + 2], Math.min(1, f));
+  p.dir(s, -0.84, 0.06, -0.50, v, 3); p.dir(s, -0.48, 0.10, 0.86, v, 6); p.dir(s, 0.55, -0.72, -0.40, v, 9); p.touch(s, 0, x + k * thick * 0.35, y, z + thick, 'palm', v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], 'loose', g);
+}
+/** Ways of not knowing what to do with your hands. 1 clasped in front, 2 behind, 3 pockets, 4 one pocket, 5 holding the other elbow, 6 thumb in the belt, 7 fists, 8 arms round oneself. */
 function clasp(p: Puppet, s: 0 | 1, g: Arr, way: number) {
   const b = p.body, J = p.rig.J, h = p.me.lefty ? 1 - s : s, k = s ? -1 : 1, hy = J[B.hipL * 3 + 1], u = p.u, keep = p.held[s] ? 1 : 0, F = p.F; void F; if (keep) { g.set(G2); return; }
   const go = (bone: number, x: number, y: number, z: number, tool: 'palm' | 'wrist' | 'grip' | 'tips', a: [number, number, number], n: [number, number, number], e: [number, number, number], c: 'rest' | 'loose' | 'cradle' | 'wrap' | 'hook' | 'palm') => { p.on(bone, s, x, y, z, v, 0); p.dir(s, a[0], a[1], a[2], v, 3); p.dir(s, n[0], n[1], n[2], v, 6); p.dir(s, e[0], e[1], e[2], v, 9); p.touch(s, 0, v[0], v[1], v[2], tool, v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], c, g); };
-  if (way === 1) { const z = p.belly(hy + 0.02 * u) + 0.045 * u; if (h) go(B.hips, -0.012 * u, hy + 0.005 * u, z, 'palm', A1, N1, E1, 'loose'); else go(B.hips, -0.03 * u, hy + 0.012 * u, z + 0.03 * u, 'palm', A2, N2, E1, 'cradle'); }
+  if (way === 7) { p.hang(s, g, 0.10, 0.10 + 0.05 * p.mind.tight, 0.34, 0.25, 0.42, 0.10, 'fist'); return; }
+  const wring = way === 1 ? p.mind.heart.w[1] * 0.011 * u * Math.sin(p.clock * 3.1 + p.me.luck(44) * 6) * (0.5 + 0.5 * Math.sin(p.clock * 0.53)) : 0;
+  if (way === 1) { const z = p.belly(hy + 0.02 * u) + 0.045 * u; if (h) go(B.hips, -0.012 * u + wring, hy + 0.005 * u, z, 'palm', A1, N1, E1, 'loose'); else go(B.hips, -0.03 * u - wring, hy + 0.012 * u + wring * 0.5, z + 0.03 * u, 'palm', A2, N2, E1, 'cradle'); }
+  else if (way === 8) { const wy = p.body.waistY / 1000, y = h ? wy + 0.085 * u : wy + 0.005 * u; if (h) holdArm(p, s, 0.70, g); else go(B.spine, -p.waist(wy) * 0.62, y, p.belly(wy) + 0.018 * u, 'palm', A7, N7, E1, 'cradle'); }
   else if (way === 2) { const z = p.back(hy + 0.06 * u) - 0.035 * u; if (h) go(B.hips, -0.02 * u, hy + 0.05 * u, z, 'palm', A3, N3, E2, 'loose'); else go(B.hips, -0.03 * u, hy + 0.055 * u, z - 0.03 * u, 'palm', A3, N3, E2, 'cradle'); }
   else if (way === 3 || way === 4 && h) { const x = p.waist(hy - 0.02 * u); go(B.hips, x * 0.83, hy - 0.035 * u, p.belly(hy) * 0.36, 'palm', A4, N4, E3, 'rest'); }
-  else if (way === 5) { if (h) p.hang(s, g, 0.03, 0.05, 0.2, 0.25, 0.4, 0.06, 'rest'); else { const z = p.belly(p.body.waistY / 1000 + 0.03 * u) + 0.03 * u; go(B.chest, -J[(B.clavL + 3) * 3] * 0.60, p.body.waistY / 1000 + 0.035 * u, z - 0.05 * u, 'grip', A5, N5, E1, 'cradle'); } }
+  else if (way === 5) { if (h) p.hang(s, g, 0.03, 0.05, 0.2, 0.25, 0.4, 0.06, 'rest'); else holdArm(p, s, 1.02, g); }
   else if (way === 6 && h) { const y = b.waistY / 1000 - 0.03 * u; go(B.hips, p.waist(y) * 0.8, y, p.belly(y) * 0.7, 'palm', A6, N6, E3, 'hook'); } else g.set(G2);
   void k;
 }
-const A1: [number, number, number] = [-0.72, -0.62, 0.25], N1: [number, number, number] = [0.3, 0.12, 0.95], A2: [number, number, number] = [-0.86, -0.35, 0.15], N2: [number, number, number] = [0.1, 0.1, 1], A3: [number, number, number] = [-0.8, -0.55, -0.1], N3: [number, number, number] = [0.05, 0.1, 1], A4: [number, number, number] = [-0.12, -0.92, 0.32], N4: [number, number, number] = [0.93, 0, -0.1], A5: [number, number, number] = [-0.95, 0.12, 0.1], N5: [number, number, number] = [0.1, 0.1, 1], A6: [number, number, number] = [-0.35, -0.9, 0.1], N6: [number, number, number] = [0.5, 0, 0.85];
+const A1: [number, number, number] = [-0.72, -0.62, 0.25], N1: [number, number, number] = [0.3, 0.12, 0.95], A2: [number, number, number] = [-0.86, -0.35, 0.15], N2: [number, number, number] = [0.1, 0.1, 1], A3: [number, number, number] = [-0.8, -0.55, -0.1], N3: [number, number, number] = [0.05, 0.1, 1], A4: [number, number, number] = [-0.12, -0.92, 0.32], N4: [number, number, number] = [0.93, 0, -0.1], A7: [number, number, number] = [-0.97, 0.10, -0.12], N7: [number, number, number] = [-0.35, 0.05, 0.93], A6: [number, number, number] = [-0.35, -0.9, 0.1], N6: [number, number, number] = [0.5, 0, 0.85];
 const E1: [number, number, number] = [0.55, -0.7, -0.45], E2: [number, number, number] = [0.8, -0.35, -0.5], E3: [number, number, number] = [0.75, -0.2, -0.65];
 
 /** A palm on a thigh, f of the way to the knee. */

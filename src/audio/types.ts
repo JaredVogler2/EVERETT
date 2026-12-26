@@ -20,6 +20,8 @@ export interface CueOptions {
   pitch?: number;
   /** Seconds from now. Use for rhythms so they stay tight. */
   delay?: number;
+  /** From its end to its beginning. It comes up out of nothing and stops where it was struck. */
+  back?: boolean;
   /** Same seed, same small variation. */
   seed?: number;
   /** How the thing is struck, 0 gentle .. 1 hard */

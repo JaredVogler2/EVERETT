@@ -3,7 +3,7 @@
 // of the fingers. What the puppet believes about itself does not count.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Group, Mesh, PerspectiveCamera, Scene, Triangle, Vector3, type Object3D } from 'three';
+import { BoxGeometry, Group, Mesh, PerspectiveCamera, Scene, Triangle, Vector3, type Object3D, CylinderGeometry } from 'three';
 import { CAST, principal, type Look } from '../src/core/cast.ts';
 import { ACTS } from '../src/render/people/acts.ts';
 import { ARM, armAt, B, KNUCKLE, knuckleAt, SKINNED } from '../src/render/people/bones.ts';
@@ -64,6 +64,18 @@ test('and on stairs, where no shoe goes through a tread', () => {
 
 test('and on a deck that is itself under way, turning and pitching', () => {
   const sea = new Scene(), deck = new Group(); sea.add(deck); const r = tread(1, 'walk', [[0, 0], [1, 3], [-1, 5]], undefined, undefined, { group: deck, move: t => { deck.position.set(3 * t, Math.sin(t) * .2, t * t * .2); deck.rotation.set(.04 * Math.sin(t), .3 * t, .05 * Math.cos(t)); deck.updateMatrixWorld(true); } }); assert.ok(r.slid <= .01, mm(r.slid));
+});
+
+/** Root, hips, knees and ankles, in the space they walk about in. */
+const joints = (f: Person): number[] => { const { P } = f.puppet.rig, p = f.puppet, c = Math.cos(p.yaw), s = Math.sin(p.yaw), o = [p.x, p.y, p.z]; for (const b of [B.hips, B.hipL, B.kneL, B.footL, B.hipR, B.kneR, B.footR]) { const x = P[b * 3], z = P[b * 3 + 2]; o.push(p.x + x * c + z * s, p.y + P[b * 3 + 1], p.z - x * s + z * c); } return o; };
+test('a walk is the same walk whichever way the film is run', () => {
+  for (const id of [1, 4, 24]) for (const sat of [false, true]) {
+    const f = somebody(id), who = `${principal(id)!.key}${sat ? ', from a chair' : ''}`, off = (a: number[], b: number[]) => { let m = 0; for (let i = 0; i < a.length; i += 3) m = Math.max(m, Math.hypot(a[i] - b[i], a[i + 1] - b[i + 1], a[i + 2] - b[i + 2])); return m; }, dt = 1 / 60; let steps = 0; f.footfall = () => { steps++; }; f.place(new Vector3(), 0, sat ? 'sit' : 'stand'); for (let i = 0; i < 30; i++) f.update(dt);
+    const T = f.walk([new Vector3(), new Vector3(0, 0, 3.4), new Vector3(2.6, 0, 3.6)], 'walk'), n = Math.floor(T / dt), out: number[][] = []; for (let i = 0; i <= n; i++) { f.along(i * dt); f.update(dt); out.push(joints(f)); assert.ok(f.walking, who + ' is still walking'); }
+    f.along(T); f.update(dt); const end = joints(f), stay = [0, 1, 2].map(k => [end[9 + k], end[18 + k]]); assert.ok(off(out[n], end) < .03, `${who} ends where the walk ends`); for (let i = 0; i < 60; i++) f.update(dt); assert.ok(off(joints(f), end) < .0015, `${who} stays in the last moment: ${mm(off(joints(f), end))}`); void stay;
+    for (let i = n; i >= 0; i--) { f.along(i * dt); f.update(dt); const d = off(joints(f), out[i]); assert.ok(d < .0015, `${who} at ${(i * dt).toFixed(2)} s, coming back: ${mm(d)} off`); } for (let k = 0; k < 60; k++) { const i = (k * 7919) % (n + 1); f.along(i * dt); f.update(k % 3 ? dt : 0); const d = off(joints(f), out[i]); assert.ok(d < .0015, `${who} at ${(i * dt).toFixed(2)} s, out of order: ${mm(d)} off`); }
+    assert.equal(steps, 0, who + ' makes no sound on film'); f.along(T * .5); f.update(dt); f.along(null); let t = 0; while (f.walking && t < 20) { f.update(dt); t += dt; } assert.ok(Math.abs(t - T * .5) < .1, `${who} goes on from there: ${t.toFixed(2)} s of ${(T * .5).toFixed(2)}`); assert.ok(steps > 1, who + ' can be heard again'); const done = joints(f); f.along(T); f.update(dt); assert.ok(off(joints(f).slice(0, 3), done.slice(0, 3)) < .03 && f.walking, who + ' can be taken back into it after arriving'); f.along(T - .5); f.update(dt); assert.ok(off(joints(f), out[Math.round((T - .5) / dt)]) < .02, who + ' half a second before the end'); f.walk([new Vector3(3, 0, 4), new Vector3(3, 0, 6)]); f.update(dt); assert.ok(f.puppet.st.t < .1, who + ' has a new walk'); f.place(new Vector3(9, 0, 9), 0); f.along(1); f.update(dt); assert.ok(!f.walking, who + ' has no walk to be in');
+  }
 });
 
 /** Reachable places, in front, to the side, high, low and across. Said in arm lengths from the shoulder. */
@@ -216,6 +228,11 @@ test('it holds on to a moving deck, and carries a thing until it is taken away',
   const slip = new Mesh(new BoxGeometry(.12, .08, .001)); h.hold('L', slip, { near: true }); for (let i = 0; i < 90; i++) h.update(1 / 60); h.tie(); sea.updateMatrixWorld(true); const held: Object3D | null = slip.parent; assert.ok(held); const p = new Vector3().setFromMatrixPosition(held.matrix); assert.ok(p.distanceTo(new Vector3().setFromMatrixPosition(eye.matrixWorld)) < .6); h.hold('L', null); assert.equal(slip.parent, null);
 });
 
+test('a hand that is sent beside a handle closes on the handle', async () => {
+  const sea = new Scene(), h = makeHands(), eye = eyes(new Vector3(0, 1.55, 0), new Vector3(0, 1.3, -1)), bar = new Mesh(new CylinderGeometry(.0136, .0136, .16, 14)), at = new Vector3(.12, 1.33, -.46); sea.add(eye, bar); bar.position.copy(at); sea.updateMatrixWorld(true); h.camera = eye;
+  for (const id of [1, 4, 10]) for (const beside of [.03, .044]) { const c = principal(id)!; h.dress(c.look, c.age, c.id); await until(h, h.reach('R', at.clone().add(new Vector3(beside, 0, 0)), 'wrap', { on: bar, size: .014, seconds: .4 })); for (let i = 0; i < 40; i++) h.update(1 / 60); const d = skinned(h, 'R', at); assert.ok(d > .008 && d < .018, `${c.key}, sent ${mm(beside)} beside it: the skin is ${mm(d)} from the middle of a handle with a radius of 13.6 mm`); }
+});
+
 test('two own arms, in any sleeve, stay inside their budget', () => {
-  const h = makeHands(); for (const c of CAST) { h.dress(c.look, c.age, c.id); for (const n of h.triangles) assert.ok(n > 2500 && n <= 7000, `${c.key}: ${n}`); } for (const top of ['shirt', 'tee', 'jumper', 'cardigan', 'jacket', 'peacoat', 'dress', 'apron', 'vest', 'raincoat', 'nightshirt', 'coverall'] as Look['top'][]) for (const age of [4, 30, 80]) { h.dress({ ...base, top, legs: top === 'coverall' ? 'coverall' : 'trousers' }, age, 5); for (const n of h.triangles) assert.ok(n <= 7000, `${top}, ${age}: ${n}`); }
+  /* Shaped twice as finely as the hand of somebody else seen from near, because they are never further away than an arm is long. */ const most = 21500; const h = makeHands(); for (const c of CAST) { h.dress(c.look, c.age, c.id); for (const n of h.triangles) assert.ok(n > 2500 && n <= most, `${c.key}: ${n}`); } for (const top of ['shirt', 'tee', 'jumper', 'cardigan', 'jacket', 'peacoat', 'dress', 'apron', 'vest', 'raincoat', 'nightshirt', 'coverall'] as Look['top'][]) for (const age of [4, 30, 80]) { h.dress({ ...base, top, legs: top === 'coverall' ? 'coverall' : 'trousers' }, age, 5); for (const n of h.triangles) assert.ok(n <= most, `${top}, ${age}: ${n}`); }
 });

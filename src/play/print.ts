@@ -9,10 +9,10 @@ export type Namer = (pid: number) => string;
 /** What sort of thing is being said on the plate. A question needs no heading. */
 export const LEAD: Record<Row['k'], string> = { ask: '', keep: 'And still', record: 'What happened', belief: 'What somebody thought', rule: 'How it works', had: 'To go on', hadnt: 'Not to go on', changed: 'Different', gain: 'Gained', loss: 'Lost', took: 'What it took', same: 'Either way', guess: 'You thought', proof: 'Checked' };
 /** The heading of one row, and when it was, if that is part of it. */
-export const headOf = (r: Row): string => [LEAD[r.k], r.t === undefined ? '' : clockText(r.t)].filter(Boolean).join(', ');
+export const headOf = (r: Pick<Row, 'k' | 't' | 'head'>): string => r.head ?? [LEAD[r.k], r.t === undefined ? '' : clockText(r.t)].filter(Boolean).join(', ');
 const rowOf = (r: Row): Line => ({ kind: 'note', ...(headOf(r) ? { who: headOf(r) } : {}), text: r.text });
 /** Two histories at one minute, one after the other. */
-export const pairOf = (p: Pair): Line[] => p.was === p.now ? [{ kind: 'note', who: headOf({ k: 'same', t: p.t, text: '' }), text: p.now }] : [{ kind: 'note', who: headOf({ k: p.k, t: p.t, text: '' }), text: '' }, { kind: 'note', who: p.names[0], text: p.was }, { kind: 'note', who: p.names[1], text: p.now }];
+export const pairOf = (p: Pair): Line[] => p.was === p.now ? [{ kind: 'note', who: headOf({ k: 'same', t: p.t }), text: p.now }] : [{ kind: 'note', who: headOf({ k: p.k, t: p.t }), text: '' }, { kind: 'note', who: p.names[0], text: p.was }, { kind: 'note', who: p.names[1], text: p.now }];
 /** One beat as a line of text, or nothing when it only matters to the eye. */
 export function lineOf(b: Beat, name: Namer): Line | null {
   switch (b.b) {

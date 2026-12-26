@@ -2,7 +2,7 @@
 // and the plain arrays that go to the graphics card.
 
 /** Families of surface, as the shader is told them. What cloth is made of is looked up by garment. */
-export const PART = { skin: 0, eye: 1, teeth: 2, gum: 3, hair: 4, cap: 5, cloth: 6, wet: 7 } as const;
+export const PART = { skin: 0, eye: 1, teeth: 2, gum: 3, hair: 4, cap: 5, cloth: 6, wet: 7, /** the skin of your own arms */ own: 8 } as const;
 export interface Lump {
   position: Float32Array; /** x y z, one to spare */ normal: Int8Array; /** which way a hair runs */ along: Int8Array; uv: Uint16Array; skinIndex: Uint8Array; skinWeight: Uint8Array;
   /** family, which garment, how loose, how much sky the hat leaves */ part: Uint8Array;

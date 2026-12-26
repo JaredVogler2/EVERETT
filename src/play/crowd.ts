@@ -232,6 +232,8 @@ export class Crowd {
   private wait: { till: number; done: () => void } | null = null; private bare = true;
   private get placed(): boolean { const n = this.now; if (this.place !== this.c.performer.place || !this.place) return false; if (this.bare) return true; if (!n?.plan || n.place !== this.place || this.due !== Infinity) return false; for (const e of this.here) if (!e.over && e.life === 'wanted') return false; return true; }
   /** Everybody goes home. The curtain is down, or somebody has gone to another history. */
+  /** All of them going, or most of the way there: 0 as they were, 1 gone. */
+  haunt(k: number): void { for (const e of this.here) if (e.fig && e.ghost < k) e.fig.ghost?.(k); }
   clear() {
     this.era++; for (let i = this.here.length - 1; i >= 0; i--) this.drop(this.here[i], true); for (const b of this.bodies.values()) b.fig.dispose(); this.bodies.clear(); this.shaping = new Set(); this.ahead.length = this.asks.length = 0; this.now = null; this.due = Infinity; this.place = ''; this.seen = null; this.worst = 0; this.c.set.company = null;
   }

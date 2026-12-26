@@ -4,6 +4,7 @@ import { Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, Object3D
 import { bits } from '../core/dice.ts';
 import { toGeometry } from '../render/paint.ts';
 import type { Options } from '../render/pieces/index.ts';
+import { Iron } from './bar.ts';
 import type { Area } from './layout.ts';
 import { clamp, ease, smooth } from './pulse.ts';
 import type { Shop } from './shopfront.ts';
@@ -20,14 +21,16 @@ class Flip { readonly root = new Group(); private pages: Mesh[] = []; at = 0; to
 
 export class Moving {
   private set: TownSet; private shop: Shop; private made = new Map<string, Promise<void>>(); private hung: { o: Object3D; on: string }[] = [];
-  readonly doors = new Flip(); readonly bill = new Flip(); private steer = new Object3D(); private tyres: Object3D[] = []; private fan = new Object3D(); private head = new Object3D(); private bit = new Object3D(); private crank = new Object3D(); private third = new Object3D(); readonly handle = new Object3D();
+  readonly doors = new Flip(); readonly bill = new Flip(); private steer = new Object3D(); private tyres: Object3D[] = []; private fan = new Object3D(); private head = new Object3D(); private bit = new Object3D(); private crank = new Object3D(); private third = new Object3D(); readonly handle = new Object3D(); /** Where a hand goes on it. The bobbin turns in your hand, so this doesn't. */ readonly knob = new Object3D();
   private flock: { body: InstancedMesh; left: InstancedMesh; right: InstancedMesh; still: InstancedMesh } | null = null; private waders: { root: Group; neck: Object3D; seed: number }[] = [];
   private went = 0; private lastBus = new Vector3(); private turned = 0; private count = 0;
   /** Somebody else has hold of these. Seconds of story in which they do as they are told. */
   beak: number | null = null;
   /** The same for a pair of oars, or the big one over the stern: how far through a stroke. */
   oar: number | null = null; scull: number | null = null; readonly oars: Object3D[] = []; readonly big = new Object3D(); private out = 0; private stroke = 0;
-  constructor(set: TownSet, shop: Shop) { this.set = set; this.shop = shop; }
+  /** What gets lifted at the club. */
+  readonly iron: Iron;
+  constructor(set: TownSet, shop: Shop) { this.set = set; this.shop = shop; this.iron = new Iron((n, o) => this.cut(n, o), set.paint); }
 
   private async cut(name: string, opt?: Options): Promise<BufferGeometry | null> { const c = await this.shop.cut(name, opt); return c && c.index.length ? toGeometry(c) : null; }
   private mesh(g: BufferGeometry): Mesh { const m = new Mesh(g, this.set.paint); m.castShadow = m.receiveShadow = true; return m; }
@@ -50,8 +53,9 @@ export class Moving {
     });
     if (area === 'fair') await this.once('fair', async () => {
       const [crank, ...pecks] = await Promise.all([this.cut('fairCrank', { turn: 0 }), ...[0, .12, .28, .46, .64, .82, 1].map(peck => this.cut('fairHeron', { peck }))]); for (const g of pecks) if (g) this.bill.add(this.mesh(g)); this.hang(this.bill.root, 'fair.stand');
-      if (crank) { const m = this.mesh(crank), out = new Object3D(); m.rotation.y = -STAND; this.handle.add(m); out.rotation.y = STAND; out.add(this.handle); this.hang(out, 'fair.handle'); }
+      if (crank) { const m = this.mesh(crank), out = new Object3D(); m.rotation.y = -STAND; this.knob.position.set(.15, 0, .07); this.handle.add(m, this.knob); out.rotation.y = STAND; out.add(this.handle); this.hang(out, 'fair.handle'); }
     });
+    if (area === 'shops') await this.once('iron', () => this.iron.need((o, on) => this.hang(o, on)));
     if (area === 'row') await this.once('oars', async () => { const g = await this.cut('rowOar'); if (g) for (let i = 0; i < 2; i++) { const o = new Object3D(); o.rotation.order = 'YXZ'; o.add(this.mesh(g)); this.set.bodies.rowboat.group.add(o); this.oars.push(o); } });
     if (area === 'ferry') await this.once('sweep', async () => { const [g, c] = await Promise.all([this.cut('sweep'), this.cut('crutch')]); if (g) { this.big.rotation.order = 'YXZ'; this.big.add(this.mesh(g)); } const o = new Object3D(); if (c) o.add(this.mesh(c)); o.add(this.big); o.position.set(...STERN); o.visible = false; this.big.userData.all = o; this.set.bodies.ferry.group.add(o); });
     if (area === 'landing' || area === 'yard' || area === 'ferry') await this.once('birds', async () => {

@@ -8,6 +8,7 @@ import { careOf } from './render/care.ts';
 import { combed, usually } from './render/kit.ts';
 import { standing } from './render/leaves.ts';
 import { paintMaterial } from './render/paint.ts';
+import { fold, take, Yarn } from './render/fold.ts';
 import MillWorker from './worker/bounce.ts?worker';
 import { chooseLamps, placeLight, type PlacedLight } from './render/lamps.ts';
 import { PIECES, type Options } from './render/pieces/index.ts';
@@ -21,17 +22,21 @@ stage.setTier((q.get('tier') ?? 'high') as Tier);
 setLight(num('t', 1088), num('day', 286), (q.get('weather') ?? 'fair') as Weather);
 const mat = paintMaterial({ double: q.has('double') });
 if (q.has('glow')) mat.uniforms.uGlow.value = num('glow', 1);
+// bench.html?piece=in:yardGate(…)~out:yardGate(…)~yardGround&fold=-255,3,0,9 stands two versions of a place on either side of an edge that has got so far from there.
+const edge = q.has('fold') ? vec('fold', []) && q.get('fold')!.split(',').map(Number) : null; if (edge) { fold.uFoldAt.value.set(edge[0], edge[1], edge[2], edge[4] ?? .5); fold.uFold.value.set(edge[3], 1, num('time', 12), 0); if (q.has('warm')) fold.uFoldHue.value.setRGB(.86, .50, .14); }
+const off: { cut: ReturnType<typeof combed>; mesh: Mesh; share: number }[] = [];
 const lamps: PlacedLight[] = [], show = new Set((q.get('show') ?? '').split(','));
 let tris = 0;
 const t0 = performance.now();
 for (const part of (q.get('piece') ?? 'yardPier').split('~')) {
-  const hit = /^([\w.]+)(?:\(([^)]*)\))?(?:@(.*))?$/.exec(part);
+  const side = /^(in|out):/.exec(part)?.[1], hit = /^([\w.]+)(?:\(([^)]*)\))?(?:@(.*))?$/.exec(part.replace(/^(in|out):/, ''));
   const make = hit && PIECES[hit[1]]; if (!make) { document.querySelector('#log')!.textContent = 'no piece ' + part + '\n' + Object.keys(PIECES).join(' '); continue; }
   const opt: Options = Object.fromEntries((hit[2] ?? '').split(';').filter(Boolean).map(s => { const [k, v] = s.split('='); return [k, v === undefined ? true : v === 'true' ? true : v === 'false' ? false : isNaN(Number(v)) ? v : Number(v)]; }));
   usually(...careOf(hit[1], opt)); const m = combed(make(opt)); if (m.bed) stage.water.bed(m.bed); tris += m.index.length / 3;
   const g = new Group(), mesh = standing(m, mat); mesh.castShadow = mesh.receiveShadow = true; g.add(mesh);
   const [x, y, z, r] = hit[3] ? hit[3].split(',').map(Number) : [0, 0, 0, 0], ry = (r || 0) * Math.PI / 180;
   g.position.set(x, y, z); g.rotation.y = ry; stage.scene.add(g);
+  if (edge) { take(mesh, side === 'in' ? 1 : side === 'out' ? -1 : 0); if (side !== 'out') off.push({ cut: m, mesh, share: side ? 5 : 1 }); }
   for (const l of m.lights) lamps.push(placeLight(l, x, y, z, ry)); mesh.updateMatrix(); g.updateMatrix(); if (stage.bounce.on) stage.bounce.part(part, 'land', null, patchesOf(m), m.zones, mesh.geometry.boundingBox!.clone().applyMatrix4(g.matrix), x, y, z, ry);
   const flat = (c: number, o = .35) => new MeshBasicMaterial({ color: c, transparent: o < 1, opacity: o, depthWrite: false });
   if (show.has('floors')) for (const f of m.floors) { const p = new Mesh(new PlaneGeometry(f.w, f.d).rotateX(-Math.PI / 2), flat(0x33ff88, .3)); const rise = (f.y1 ?? f.y) - f.y; p.geometry.rotateZ(Math.atan2(rise, f.w)); p.position.set(f.x, (f.y + (f.y1 ?? f.y)) / 2 + .03, f.z); p.rotation.y = f.ry; g.add(p); }
@@ -51,6 +56,7 @@ stage.camera.position.copy(vec('from', q.has('under') ? [0, -Undertow.DEEP, 0] :
 look.uTime.value = num('time', 12); look.uWet.value = num('wet', look.uRain.value > 0 ? .5 + .5 * look.uRain.value : 0);
 const ahead = stage.camera.getWorldDirection(new Vector3());
 chooseLamps(lamps, stage.camera.position, ahead);
+if (edge) { const y = new Yarn(num('yarn', 1400)); let s = 7; stage.scene.updateMatrixWorld(true); y.root(off, () => (s = s * 16807 % 2147483647) / 2147483647, stage.camera.position); y.hand.copy(q.has('hand') ? vec('hand', []) : new Vector3(.12, -.16, -.42).applyMatrix4(stage.camera.matrixWorld)); stage.camera.updateMatrixWorld(); y.update(innerHeight * devicePixelRatio, q.has('noyarn') ? 0 : 1); stage.scene.add(y.mesh); }
 stage.reach = num('reach', 0); if (q.has('stand')) stage.footing = num('stand', 2.1);
 stage.resize();
 await stage.dress(); while (stage.matter.waiting || stage.woods.waiting) { stage.matter.tend(8); stage.woods.tend(); await new Promise(r => setTimeout(r, 5)); }

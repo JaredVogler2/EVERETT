@@ -1,5 +1,6 @@
 // The shape every document has, whatever the game puts inside it. Used on the
 // way out as well as on the way in, so nothing is kept that could not come back.
+import { founds } from '../core/found.ts';
 import type { Reminder, SaveDoc, Stamp } from './types.ts';
 import { Refusal } from './words.ts';
 
@@ -30,6 +31,9 @@ export const stamp = (v: unknown): Stamp => {
   return { format: whole(s.format, 'stamp.format', 1e6), rules: text(s.rules, 'stamp.rules', 0, 200), content: text(s.content, 'stamp.content', 0, 200), build: text(s.build, 'stamp.build', 0, 200) };
 };
 
+/** What was found out at the table is a pleasure to have and no reason to refuse anything. Whatever can't be read of it is left behind. */
+function tidied(game: unknown): unknown { if (!isLoose(game) || !('table' in game)) return game; const { table, ...rest } = game, kept = founds(table); return kept.length ? { ...rest, table: kept } : rest; }
+
 /** A fresh document with every part it should have and nothing it should not. Throws a Refusal. */
 export function check(v: unknown): SaveDoc {
   const d = thing(v, 'the document');
@@ -38,7 +42,7 @@ export function check(v: unknown): SaveDoc {
   const doc: SaveDoc = {
     stamp: stamp(d.stamp), id: text(d.id, 'id', 1, 200), slot: text(d.slot, 'slot', 1, 100),
     savedAt: whole(typeof d.savedAt === 'number' ? Math.floor(d.savedAt) : NaN, 'savedAt', 8.64e15), turn: whole(d.turn, 'turn', Number.MAX_SAFE_INTEGER),
-    reminder: reminder(d.reminder), game: d.game,
+    reminder: reminder(d.reminder), game: tidied(d.game),
   };
   if (d.shelves !== undefined) {
     const from = thing(d.shelves, 'shelves'), names = Object.keys(from).filter(k => from[k] !== undefined), to: Loose = {};

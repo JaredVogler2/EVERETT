@@ -32,13 +32,13 @@ export interface Act {
   /** Cannot be done, and why, as far as this person can tell. */
   off?: string;
   /** Played with the hands: the answer comes back with it. */
-  play?: 'bell' | 'knock' | 'tune' | 'pegs' | 'drum' | 'left' | 'steer' | 'crank' | 'write';
+  play?: 'bell' | 'knock' | 'tune' | 'pegs' | 'drum' | 'left' | 'steer' | 'crank' | 'lift' | 'doors' | 'write';
   /** Settings for the thing being played. */
-  with?: Record<string, number | string | number[]>;
+  with?: Record<string, number | string | number[] | string[]>;
   /** Which way of paying attention this comes from. It is only on offer to somebody who carries it. */
   habit?: string;
   /** Not something this person does: a door the player opens in the game itself. Never enters a history. */
-  meta?: 'fork' | 'bench' | 'histories' | 'keepsakes' | 'pause';
+  meta?: 'fork' | 'bench' | 'loom' | 'histories' | 'keepsakes' | 'pause';
 }
 /** An answer. `w` is how long they took over it, in tenths of a second. It is remembered but never decides anything. `s` marks an answer the person gave by themselves, with nobody playing them. */
 export interface Reply { a: string; p?: unknown; w?: number; s?: 1 }
@@ -50,7 +50,7 @@ export type Via = 'far' | 'radio' | 'phone' | 'page' | 'wall' | 'low';
  * What kind of knowing it is matters as much as what it says: something that
  * happened, something a person thought, or the way a thing works.
  */
-export interface Row { k: 'ask' | 'keep' | 'record' | 'belief' | 'rule' | 'had' | 'hadnt' | 'changed' | 'gain' | 'loss' | 'took' | 'same' | 'guess' | 'proof'; text: string; t?: number }
+export interface Row { k: 'ask' | 'keep' | 'record' | 'belief' | 'rule' | 'had' | 'hadnt' | 'changed' | 'gain' | 'loss' | 'took' | 'same' | 'guess' | 'proof'; text: string; t?: number; /** A heading of its own: which of two histories it is about. */ head?: string }
 /** The same minute from the same spot in another history, and what there is to say about each. */
 export interface Pair { k: Row['k']; t: number; stage: Tableau; was: string; now: string; names: [string, string] }
 /**
@@ -59,7 +59,8 @@ export interface Pair { k: Row['k']; t: number; stage: Tableau; was: string; now
  * words and is shown to everybody, so it is rationed.
  */
 export type Beat =
-  | { b: 'cut'; place: string; who: Pid; t: number; mark: Handle; look?: Handle; title?: string; sub?: string; stance?: Stance; on?: string }
+  // The first of a story carries whatever it has said about the scenery so far. What the last one said was about another day.
+  | { b: 'cut'; place: string; who: Pid; t: number; mark: Handle; look?: Handle; title?: string; sub?: string; stance?: Stance; on?: string; fresh?: [string, Record<string, string | number | boolean>][] }
   | { b: 'say'; who: Pid; text: string; to?: Pid; how?: string; via?: Via; as?: string }
   | { b: 'see'; text: string; at?: Handle }
   | { b: 'think'; text: string }
@@ -166,7 +167,7 @@ export class Scene {
     this.stage = { place, t: this.world.t, weather: o.weather ?? old.weather, you: { pid: who, mark, look: o.look, stance: o.stance ?? 'stand' }, cast: o.keep ? old.cast : {}, things: o.keep ? old.things : {}, rides: old.rides, sets: old.sets, ...(o.on ? { on: o.on } : {}), ...(old.music ? { music: old.music } : {}) };
     // The first of a scene always says what the sky is doing, or it would still be raining from somebody else's day.
     if (!old.place || (o.weather && o.weather !== old.weather)) this.push({ b: 'sky', weather: this.stage.weather });
-    this.push({ b: 'cut', place, who, t: this.world.t, mark, look: o.look, title: o.title, sub: o.sub, stance: o.stance, on: o.on });
+    this.push({ b: 'cut', place, who, t: this.world.t, mark, look: o.look, title: o.title, sub: o.sub, stance: o.stance, on: o.on, ...(old.place ? {} : { fresh: Object.entries(old.sets) as [string, Record<string, string | number | boolean>][] }) });
     // Whoever and whatever is still here is said again, so that a cut never depends on what came before it.
     if (o.keep) { for (const [pid, p] of Object.entries(this.stage.cast)) if (Number(pid) !== who) { this.push({ b: 'be', who: Number(pid), mark: p.mark, stance: p.stance, gaze: p.gaze, mood: p.mood }); if (p.act) this.push({ b: 'do', who: Number(pid), act: p.act, at: p.at, loop: true }); } for (const [id, x] of Object.entries(this.stage.things)) this.push({ b: 'thing', id, at: x.at, state: x.state }); }
     return this;

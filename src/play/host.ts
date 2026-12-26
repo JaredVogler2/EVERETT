@@ -11,8 +11,10 @@ import { Town } from '../core/town/index.ts';
 import type { Whereabouts } from '../core/town/types.ts';
 import { rig, settleTown } from '../content/rig.ts';
 import { carrying } from '../content/habits.ts';
-import { Desk, type Laid } from '../content/bench.ts';
-import { aboutOf, keptIn, type About, type Kept } from './pause/facts.ts';
+import { Desk, type Laid, type Leave } from '../content/bench.ts';
+import { ahead, Loom, loose, minute, type Lives, type Loose } from '../content/loom.ts';
+import { pagesOf, type Pages } from './pages.ts';
+import { aboutOf, keptIn, punchedIn, type About, type Kept, type Punched } from './pause/facts.ts';
 import { recorded, type Walls } from './walls.ts';
 import { Later, Vault, type KeepAsk, type Keeps } from './pause/vault.ts';
 
@@ -21,7 +23,11 @@ settleTown(seed => Town.create(seed), p => Town.unpack(p));
 /** Enough to draw somebody and to say their name. */
 export interface Known { first: string; last: string; age: number; pron: Pronoun }
 export interface History { id: string; name: string; from?: { id: string; at: number }; length: number; here: boolean }
-export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true; /** What the town's own record says its buildings look like, at each minute something here is set in. */ walls?: Record<number, Walls> }
+export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true; /** Goes up when something found out at the table is there to be kept. */ noted?: number; /** With a red thread in your hand: every year of it. */ loom?: Pages; /** What the town's own record says its buildings look like, at each minute something here is set in. */ walls?: Record<number, Walls> }
+/** What to sit down to: the table, with something on it, or a place with a loose thread on it, now or so many years after the first evening. */
+export interface Seat extends Laid { place?: string; ahead?: number }
+/** There is a thread on this. */
+export interface Slack { place: string; name: string; spot: SpotId }
 export type Request =
   | { k: 'start'; seed: number; scene?: string; /** For looking at one moment: what they already have in their pockets. */ carry?: string[] }
   | { k: 'open'; doc: GameDoc; shelves?: Record<string, PackedStop> }
@@ -33,19 +39,21 @@ export type Request =
   | { k: 'visit'; id: string } | { k: 'rename'; id: string; name: string } | { k: 'drop'; id: string }
   | { k: 'histories' } | { k: 'save' } | { k: 'digest' }
   /** Sit down at the table, with these things on it already, or answer it. Getting up gives back the game's own frame. */
-  | { k: 'desk'; a?: string; open?: Laid }
+  | { k: 'desk'; a?: string; open?: Seat }
+  /** Whether anything could be pulled on at any of these places. It is lived again to find out, so it may take a while, and can be stopped. */
+  | { k: 'loose'; places: string[] }
   /** What this person would do if nobody were being them. */
   | { k: 'habit' }
   | { k: 'crowd'; spots: SpotId[]; t: number; most: number }
   /** In words: whose life a history has come to, and what was first done differently in it. */
   | { k: 'about'; id: string }
-  | { k: 'keepsakes' }
+  | { k: 'keepsakes' } | { k: 'punched' }
   /** Putting the town away and getting it back. */
   | { k: 'keep'; ask: KeepAsk };
 export interface Crowd { people: Record<Pid, Known>; at: Record<string, Whereabouts[]> }
 export interface Saved { doc: GameDoc; shelves: Record<string, PackedStop> }
 /** What comes back, by what was asked. */
-export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; enter: Frame; visit: Frame; desk: Frame; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd; habit: string; about: About; keepsakes: Kept[]; keep: Keeps[keyof Keeps] }
+export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; enter: Frame; visit: Frame; desk: Frame; loose: Slack | null; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd; habit: string; about: About; keepsakes: Kept[]; punched: Punched[]; keep: Keeps[keyof Keeps] }
 export type Answer<R extends Request> = Answers[R['k']];
 /** How far along something long has got, and what it is in the middle of. */
 export type Step = (done: number, of: number, say?: string) => void;
@@ -83,8 +91,9 @@ export class Host {
   private async answer(r: Request, id: number, step?: Step): Promise<Answers[keyof Answers] | Later> {
     if (r.k === 'start' || r.k === 'open' || r.k === 'act' || r.k === 'fork' || r.k === 'enter' || r.k === 'visit') this.desk = null;
     switch (r.k) {
-      case 'start': this.game = await this.slice(Game.start(rig(), r.seed, r.scene, r.carry && carrying(r.carry)), id, step); this.peek = null; return this.frame();
-      case 'open': this.game = await this.slice(Game.open(rig(), r.doc, r.shelves), id, step); this.peek = null; return this.frame();
+      case 'loose': { const had = this.had.get(this.g.here), l = await this.pull(r.places.filter(p => !had?.has(p)), id, step); return l && { place: l.place, name: this.g.world.town.place?.(l.place)?.name ?? l.place, spot: this.g.world.town.place?.(l.place)?.spot ?? 'floor' }; }
+      case 'start': this.game = await this.slice(Game.start(rig(), r.seed, r.scene, r.carry && carrying(r.carry)), id, step); this.peek = null; this.had.clear(); return this.frame();
+      case 'open': this.game = await this.slice(Game.open(rig(), r.doc, r.shelves), id, step); this.peek = null; this.had.clear(); return this.frame();
       case 'act': await this.slice(this.g.step(r.a, r.p, r.w), id, step); return this.frame();
       case 'fork': { const from = r.from ?? this.g.here, at = typeof r.at === 'number' ? r.at : this.g.find(r.at, from); if (at < 0) throw new RangeError('That never came up'); await this.slice(this.g.fork(at, r.name ?? '', from), id, step); this.peek = null; return this.frame(); }
       case 'enter': await this.slice(this.g.enter(r.a, r.p, r.w), id, step); this.peek = null; return this.frame();
@@ -99,15 +108,34 @@ export class Host {
       case 'crowd': return this.crowd(r.spots, r.t, r.most);
       case 'about': return this.slice(aboutOf(this.g, r.id, (w, p) => this.known(w, p)), id, step);
       case 'keepsakes': return keptIn(this.g.world, (w, p) => this.known(w, p));
+      case 'punched': return punchedIn(this.g, (w, p) => this.known(w, p));
       case 'keep': return this.vault.do(r.ask);
     }
   }
   /** Whoever is sitting at the table. It keeps its own time, and is forgotten when they get up. */
-  private desk: Desk | null = null;
-  private async sit(r: { a?: string; open?: Laid }, id: number, step?: Step): Promise<Frame> {
+  private desk: Desk | Loom | null = null;
+  /** Which scene of which history is going on. Both towns are looked at as they were just before it, so nothing done in it makes any difference to what is loose. */
+  private begun(): string { const g = this.g; return `${g.here}:${g.lived().story.seen.length}:`; }
+  /** What has been lived the other way already, for whoever was interrupted. */ private lives: { of: string; map: Lives } = { of: '', map: new Map() };
+  /** What has been pulled already, in which history. Nobody is offered the same one twice. */ private had = new Map<string, Set<string>>();
+  /** Who was at the table when a loose end was taken hold of, so that there is somebody to go back to. */ private table_: Desk | null = null;
+  /** The last loose thread anybody found, for as long as nothing has happened since. */
+  private slack: { key: string; loose: Loose | null } | null = null;
+  private async pull(places: string[], id: number, step?: Step): Promise<Loose | null> {
+    const g = this.g, scene = this.begun(), key = `${scene}${places.join()}`; if (this.slack?.key === key) return this.slack.loose; if (this.lives.of !== scene) this.lives = { of: scene, map: new Map() };
+    const halt = () => this.stopped.has(id), l = await this.slice(loose(g, places, minute(g.lived()), 4, halt, this.lives.map), id, step, true); if (!halt()) { this.slack = { key, loose: l }; this.lives.map.clear(); } return l;
+  }
+  /** Everything there is to see along it goes to the page at once, so that it runs as fast as somebody can pull. */
+  private async table(v: View, id: number, step?: Step): Promise<Frame> { const l = this.desk; return { ...this.frame(v), ...(l instanceof Loom ? { loom: await this.slice(pagesOf(l), id, step) } : {}) }; }
+  private async sit(r: { a?: string; open?: Seat }, id: number, step?: Step): Promise<Frame> {
+    const o = r.open; if (r.a === undefined && (o?.place !== undefined || o?.ahead)) {
+      const under = this.desk instanceof Desk ? this.desk : null; this.desk = null; const g = this.g, fresh = () => rig().town(g.seed), l = o.place !== undefined ? this.slack?.loose?.place === o.place && this.slack.key.startsWith(this.begun()) ? this.slack.loose : await this.pull([o.place], id, step) : await this.slice(ahead(g, fresh, o.ahead!, () => this.stopped.has(id)), id, step, true);
+      if (!l) throw new RangeError('There is nothing loose there'); const d = new Loom(g, l); d.fresh = fresh; this.desk = d; if (o.place !== undefined) this.had.set(g.here, new Set([...this.had.get(g.here) ?? [], o.place])); this.table_ = under; try { return await this.table(await this.slice(d.open(), id, step), id, step); } catch (e) { this.desk = null; throw e; }
+    }
     if (r.a === undefined) { const d = new Desk(this.g, r.open); this.desk = d; try { return this.frame(await this.slice(d.open(), id, step)); } catch (e) { this.desk = null; throw e; } }
-    if (!this.desk) throw new RangeError('Nobody is sitting at the table'); const v = await this.slice(this.desk.answer(r.a), id, step); if (!('k' in v)) return this.frame(v);
-    this.desk = null; this.peek = null; if (v.k === 'in') await this.slice(this.g.adopt(v.imagined, ''), id, step); else if (v.k === 'visit') await this.slice(this.g.visit(v.id), id, step); return this.frame();
+    if (!this.desk) throw new RangeError('Nobody is sitting at the table'); const v = await this.slice<View | Leave>(this.desk.answer(r.a), id, step); if (!('k' in v)) return this.table(v, id, step);
+    const under = this.desk instanceof Loom ? this.table_ : null; this.desk = null; if (v.k === 'up' && under) { this.desk = under; return this.table(await this.slice(under.again(), id, step), id, step); }
+    this.peek = null; if (v.k === 'in') await this.slice(this.g.adopt(v.imagined, ''), id, step); else if (v.k === 'visit') await this.slice(this.g.visit(v.id), id, step); return this.frame();
   }
   private vault = new Vault({ now: () => ({ doc: this.g.save(), shelves: this.g.shelves() }), raise: (doc, shelves) => this.slice(Game.open(rig(), doc, shelves), 0), seat: g => { this.game = g; this.peek = null; return this.frame(); } });
   private known(w: World, pid: Pid, t = w.t): Known {
@@ -116,7 +144,7 @@ export class Host {
   }
   private frame(at?: View): Frame {
     const g = this.g, view = at ?? g.view, people: Record<Pid, Known> = {}; for (const pid of mentioned(view)) people[pid] = this.known(g.world, pid, at?.t);
-    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}), ...(!at && Desk.ready(g.world) ? { asks: true } : {}), ...(at ? {} : { walls: this.walls(view) }) };
+    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}), ...(!at && Desk.ready(g.world) ? { asks: true } : {}), noted: g.noted, ...(at ? {} : { walls: this.walls(view) }) };
   }
   /** Here and now, to look around in. */
   private copy() { const g = this.g, key = `${g.here}:${g.log.length}`; if (this.peek?.key !== key) this.peek = { world: g.world.clone(), key, walls: new Map() }; return this.peek; }

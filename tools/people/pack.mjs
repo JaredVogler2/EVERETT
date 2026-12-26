@@ -29,6 +29,14 @@ export function packBody(T, O, W, basis, features, units, log = () => {}) {
   const buf = box(items, note); for (const [k, v] of Object.entries(items)) if (!/^way/.test(k)) log(k, (v.steps ?? v.walk ?? v).length, 'numbers', box({ k: v }).length); log('ways', box(Object.fromEntries(Object.entries(items).filter(([k]) => /^way/.test(k)))).length, 'note', JSON.stringify(note).length, 'all', buf.length); return buf;
 }
 
+/** One hand and its arm, by itself: faces of four corners, the mean, the ways people differ in, and what each point answers to. */
+export function packOwn({ face, basis: B, W, rows, nail }, log = () => {}) {
+  const b = B.blocks[1], par = before(B.mean3, b.rows), grain = 2e-5, items = { back: Uint16Array.from(par, (x, i) => i - x) }, res = (q, wide) => { const n = q.length / 3, o = new (wide ? Int16Array : Int8Array)(q.length); for (let c = 0; c < 3; c++) for (let i = 0; i < n; i++) o[c * n + i] = q[i * 3 + c] - (i ? q[par[i] * 3 + c] : 0); return o; };
+  items.mean = res(Int32Array.from({ length: rows * 3 }, (_, i) => i16(B.mean3[i] / grain)), true); const wide = b.comps.map(c => +c.wide); b.comps.forEach((c, k) => { items['way' + k] = res(c.q, c.wide); }); items.mix = Float32Array.from(b.comps.flatMap(c => [...c.f])); const bone = new Uint8Array(rows * 4), share = new Uint8Array(rows * 4); W.forEach((m, i) => { const w = four(m); for (let k = 0; k < 4; k++) { bone[k * rows + i] = w.i[k]; share[k * rows + i] = w.w[k]; } }); items.bone = bone; items.share = share; items.face = steps(Uint16Array.from(face.flatMap(q => [q[0], q[1], q[2], q[3] ?? 65535])));
+  items.nail = Int8Array.from({ length: rows * 2 }, (_, i) => nail[(i % rows) * 2 + Math.floor(i / rows)]);
+  const buf = box(items, { grain, rows, wide }); log('own hand', buf.length, 'bytes'); return buf;
+}
+
 /** Points of the part of a shirt that is its turned-down collar. 0 or 255 by point. */
 function leaf(g, part, pts) { const on = new Set(), l = g.levels; for (const { tri, tag } of l) tag.forEach((k, t) => { if (k === part) for (let j = 0; j < 3; j++) on.add(tri[t * 3 + j]); }); return Uint8Array.from(pts, p => on.has(p) ? 255 : 0); }
 

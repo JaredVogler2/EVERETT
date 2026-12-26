@@ -82,8 +82,8 @@ export class Stride {
     return this.settle(rows, h, m, now, prints, stand, end, lefty, steady ? Math.atan2(line[line.length - 3] - line[0], line[line.length - 1] - line[2]) - yaw0 : 0, D, yaw0);
   }
   /** Turn on the spot, by stepping. */
-  spin(x: number, y: number, z: number, yaw0: number, face: number, seconds: number, m: Manner, prints: [Arr, Arr], stand: number, lefty: boolean): number {
-    const by = wrapPi(face - yaw0), steps = Math.max(2, 1 + Math.ceil(Math.abs(by) / 0.8)), T = clamp(seconds, steps / 2.9, steps / 1.5), n = Math.ceil(T * 60), rows: number[] = [];
+  spin(x: number, y: number, z: number, yaw0: number, face: number, seconds: number, m: Manner, prints: [Arr, Arr], stand: number, lefty: boolean, pace = 1): number {
+    const by = wrapPi(face - yaw0), steps = Math.max(2, 1 + Math.ceil(Math.abs(by) / 0.8)), T = clamp(seconds, steps / 2.9 * pace, steps / 1.5 * Math.max(1, pace)), n = Math.ceil(T * 60), rows: number[] = [];
     for (let i = 0; i <= n; i++) { const u = i / n; rows.push(x, z, yaw0 + by * ramp(0.02, 0.9, u), steps * u, 0, y); }
     return this.settle(rows, T / n, m, { x, z, vx: 0, vz: 0 }, prints, stand, yaw0 + by, lefty, 0, 0, yaw0);
   }
@@ -197,7 +197,7 @@ export class Stride {
   /** The rest of the line still to be walked, for somebody who has been told to stop within so many metres. */
   rest(metres: number, out: number[]): number[] { out.length = 0; let t = this.t, x = this.x, z = this.z, d = 0; out.push(x, this.flat(5, t), z); while (t < this.T && d < metres) { t += 0.04; const a = this.X(t), b = this.Z(t); d += Math.hypot(a - x, b - z); x = a; z = b; out.push(x, this.flat(5, t), z); } return out; }
   /** The two last prints, once it is all over. */
-  leave(prints: [Arr, Arr]): void { for (const k of [this.N - 1, this.N]) { const j = this.step(k), p = prints[this.side(k)]; for (let i = 0; i < PRINT; i++) p[i] = this.S[j + i]; } this.on = false; this.cap[0] = this.cap[1] = false; }
+  leave(prints: [Arr, Arr]): void { for (const k of [this.N - 1, this.N]) { const j = this.step(k), p = prints[this.side(k)]; for (let i = 0; i < PRINT; i++) p[i] = this.S[j + i]; } this.on = false; }
   /** The print each foot last left, or is standing in. */
   current(prints: [Arr, Arr]): void { let k = Math.floor(this.phi + 1e-9); for (let e = 0; e < 2; e++, k--) { const j = this.step(Math.max(-1, k)), p = prints[this.side(k)]; for (let i = 0; i < PRINT; i++) p[i] = this.S[j + i]; } }
   phi0at(): number { return this.phi0; }

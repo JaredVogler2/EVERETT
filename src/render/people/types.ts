@@ -10,6 +10,8 @@ export type Doing =
   | 'give' | 'take' | 'pull' | 'push' | 'crank' | 'write' | 'type' | 'hammer' | 'wrench' | 'sand' | 'stir' | 'eat' | 'drink' | 'drum' | 'piano' | 'knock' | 'lift' | 'haul' | 'coil' | 'read' | 'sweep' | 'sleep'
   /** hop: on one leg, looking for the other sock (loop). signal: a flat raised palm, hold on. */
   | 'hop' | 'signal';
+/** What somebody is going through, for a scene that knows. */
+export type Feel = 'tired' | 'worried' | 'glad' | 'angry' | 'grieving' | 'embarrassed' | 'amused';
 export type Grip = 'open' | 'rest' | 'fist' | 'pinch' | 'palm' | 'point' | 'wrap' | 'hook' | 'press' | 'cradle';
 
 /** What a world target belongs to. Given `on`, it rides along with that deck, wall or person; without it, it stays put in the world. */
@@ -28,6 +30,8 @@ export interface Figure {
   /** Walk a line of floor points. Returns the seconds it will take. Feet stay planted. */
   walk(path: Vector3[], gait?: Gait, metresPerSecond?: number): number;
   readonly walking: boolean;
+  /** Where in the walk they were last given they are, in seconds from its start, forward or back. Time no longer moves them along it by itself. null lets them go on from there. */
+  along?(seconds: number | null): void;
   stop(): void;
   turn(face: number, seconds?: number): void;
   gaze(at: Vector3 | null, opt?: Riding): void;
@@ -35,10 +39,10 @@ export interface Figure {
   act(name: Doing, opt?: { hand?: Side; at?: Vector3; seconds?: number; loop?: boolean; strength?: number } & Riding): number;
   reach(hand: Side, at: Vector3 | null, seconds?: number, opt?: Riding): void;
   hold(hand: Side, thing: Object3D | null, grip?: Grip): void;
-  /** Mouth, breath and small emphasis for a spoken line. */
-  speak(seconds: number, energy?: number): void;
+  /** Mouth, breath and small emphasis for a spoken line. With its text the lips follow the words, and the eyes, the brows and the head go along with what is said. */
+  speak(seconds: number, energy?: number, text?: string): void;
   /** -1..1 each. Shown in shoulders, pace and brow before any words. */
-  mood(m: { ease?: number; joy?: number; tired?: number; wary?: number }): void;
+  mood(m: { ease?: number; joy?: number; tired?: number; wary?: number; /** or by its name, in place of the first two; null to go back to them */ feel?: Feel | null; /** how strongly, 0..1 */ much?: number }): void;
   /** World position of a hand or the eyes, for props and eyelines. */
   point(name: 'eyes' | 'handL' | 'handR' | 'chest' | 'pocket' | 'crown', out?: Vector3): Vector3;
   /** Set by the game: height of the floor under a foot, for stairs and gangways. */

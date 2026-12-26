@@ -1,7 +1,7 @@
 // Things that happen once, or three times with a gap. All the blows of one
 // rhythm hang from one moment on the audio clock, so whatever the page is busy
 // with, two quick and one late stays two quick and one late.
-import { pressing, type Bank } from './bank.ts';
+import { backward, pressing, type Bank } from './bank.ts';
 import { moments, nth, turnout } from './beats.ts';
 import { blow, CUES, edge, type Recipe, type Take } from './cues.ts';
 import type { Desk } from './desk.ts';
@@ -46,7 +46,7 @@ export class Strikes {
     });
     const pitch = semis(clamp(o.pitch ?? 0, -36, 36)), era = this.era, slip = c.pair ? slipped(KEY + Math.round(o.pitch ?? 0), Math.max(0, o.detune ?? FOUND)) : null; this.waiting++;
     this.rack.get(wants, 0, bufs => {
-      this.waiting--; if (era !== this.era) return;
+      this.waiting--; if (era !== this.era) return; if (o.back) bufs = bufs.map(backward);
       this.lay(cue, c, blows.map(({ b, v, first, last }) => ({ t: b, bufs: bufs.slice(first, last), rates: slip ? [pitch * bent(slip.key), pitch * bent(slip.key + slip.apart)].slice(0, last - first) : [pitch * bent(v.cents)], level: db(v.level) })), { gain, force, at, delay: Math.max(0, o.delay ?? 0), lean: turnout(seed, 1, 0).lean });
     });
   }

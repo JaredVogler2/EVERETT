@@ -106,7 +106,7 @@
 .histories li > p, .copies li > p { margin-top: .2em; } li.gone > h3, li.gone > p { color: var(--quiet); }
 .does { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.6em; }
 .things > li { display: flex; gap: 1.2em; align-items: center; padding: .9em 0 1em; border-top: 1px solid var(--rule); } .things canvas { flex: none; width: 128px; height: 128px; margin: -6px 0; opacity: 0; transform: scaleY(-1); transition: opacity .5s; } .things canvas.there { opacity: 1; } .things li > div { flex: 1; min-width: 0; }
-.things p { margin-top: .3em; line-height: 1.35; } .things b { font-weight: 400; }
+.things p { margin-top: .3em; line-height: 1.35; } .things b { font-weight: 400; } h3.of { margin: 1.6em 0 .7em; font-size: 1.05em; font-weight: 400; font-style: italic; color: var(--quiet); }
 .naming { padding: .3em 0 .2em; } .naming label { display: block; } .naming input { display: block; width: 100%; min-height: 48px; margin: .4em 0 .2em; padding: 6px 10px 8px; border: 0; border-bottom: 2px solid var(--paper); border-radius: 0; background: rgba(245, 234, 211, .09); color: inherit; font: inherit; }
 .twice { margin: .4em 0 .8em; padding: .2em 0 .1em 1em; border-left: 2px solid var(--brass); } .twice .act { margin-right: 1.6em; } .part > .twice { margin-top: .6em; }
 

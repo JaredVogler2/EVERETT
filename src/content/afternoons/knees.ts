@@ -47,7 +47,7 @@ export const knees: Script = noon('knees', function* (s) {
     const k = Number(a[1]); n += k; tries++; const beats = pecks(n);
     for (let i = 0; i < k; i++) s.hear('saw', undefined, { at: 'wren.cam', gain: .2, force: .2 }); s.me({ act: 'turn', at: 'wren.cam' });
     if (showed) s.does(WREN, 'sand', { at: 'wren.cam' }).see('She does it with her tongue out.'); else if (tries === 1) s.see('A pinch of gray dust. You blow it off the table before you remember whose cornflakes go there.');
-    s.me({ act: 'wind', at: 'wren.bench' }).hear('winding', undefined, { at: 'wren.bench', gain: .6 }).hear('peck', SOUNDS[Math.min(5, n)], { at: 'wren.bench', beats, gain: .7 });
+    s.me({ act: 'wind', at: 'wren.bench', look: 'wren.bench' }).hear('winding', undefined, { at: 'wren.bench', gain: .6 }).hear('peck', SOUNDS[Math.min(5, n)], { at: 'wren.bench', beats, gain: .7 });
     if (his(n)) {
       if (showed) s.rest(1.6).say(WREN, 'Hello.', { how: 'to the bird' });
       else s.rest(1.8).does(WREN, 'knock', { at: 'wren.pillow' }).hear('knock', `An arm comes out of the blankets and knocks on the wall. ${spoken(KNOCK)}. The arm goes back in.`, { at: 'wren.pillow', beats: [...KNOCK], gain: .5 }).rest(1).say(ODIE, 'She’s asleep, Dad.', { to: KIT, how: 'whispering' }).rest(.8).say(ODIE, 'She really is.');

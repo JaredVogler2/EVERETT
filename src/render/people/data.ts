@@ -20,8 +20,11 @@ export const lay = (path: string, b: Uint8Array): void => { if (!bytes.has(path)
 /** Have these here. Asking twice is free, and a fetch that failed is tried again the next time. */
 export async function bring(paths: readonly string[]): Promise<void> { await Promise.all(paths.map(p => { if (has(p)) return; let j = coming.get(p); if (!j) coming.set(p, j = fetch(fileAt(p)).then(async r => { if (!r.ok) throw new Error(`${p}: ${r.status}`); lay(p, new Uint8Array(await r.arrayBuffer())); }).finally(() => coming.delete(p))); return j; })); }
 
+/** Everything that has been asked for is here, or has failed. */
+export async function settled(): Promise<void> { while (coming.size) await Promise.allSettled([...coming.values()]); }
+
 const FILES = 'people/';
-export const BODY = FILES + 'body.bin';
+export const BODY = FILES + 'body.bin', OWNFILE = FILES + 'own.bin';
 /** The distances in a garment's `off` are counted in this many metres. */
 export const CLOTH = 1.5e-4;
 export const wearFile = (name: string): string => `${FILES}wear/${name}.bin`, hairFile = (name: string): string => `${FILES}hair/${name}.bin`;

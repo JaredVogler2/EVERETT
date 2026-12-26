@@ -1,6 +1,7 @@
 // The afternoons with the walls up. The same checks as every other scene gets,
-// from the player's own eyes, and two more that these were caught out by:
-// nobody talks to you with their back turned, and nothing happens in the dark.
+// from the player's own eyes, and three more that these were caught out by:
+// nobody talks to you with their back turned, nothing happens in the dark, and
+// nobody works on a thing from the other side of the room.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Vector3 } from 'three';
@@ -15,6 +16,8 @@ import { routes, some } from './afternoons-routes.ts';
 import { Theatre, type Slip } from './theatre.ts';
 import { fiddle, rig } from './wander.ts';
 
+/** What can only be done to a thing by touching it, and how far off that can be: an arm, and a step's lean. */
+const TOUCH = new Set(['put', 'take', 'pull', 'push', 'press', 'write', 'type', 'hammer', 'wrench', 'sand', 'stir', 'crank', 'wind', 'drum', 'piano', 'light', 'knock', 'sweep']), ARM = 1.5;
 interface House { slips: Slip[]; asks: number; lines: number; place: string; cast: Map<number, { mark: string; stance: string }>; you: { mark: string; stance: string; pid: number }; set: { missing: Set<string>; where(h: string): { at: Vector3; face: number }; top(h: string): unknown }; watch(v: View): Promise<void>; beat(b: Beat, v: View, i: number): Promise<void> }
 class Front extends (Theatre as unknown as new (p: typeof PIECES) => House) {
   private black = false; private last: { t: number; place: string } | null = null; private busy = new Map<number, string>(); wrong = new Set<string>();
@@ -28,6 +31,10 @@ class Front extends (Theatre as unknown as new (p: typeof PIECES) => House) {
     // Nobody has any hands in the river. A saved history can be opened down there before anybody has been given a pair.
     if (b.b === 'me' && b.act && b.at && this.place === 'under') this.wrong.add(`${key}: a hand put out under the river, for ${b.at}`);
     if (b.b === 'be' && b.mark) this.busy.delete(b.who); if (b.b === 'do' && b.loop) this.busy.set(b.who, b.act);
+    if ((b.b === 'me' || b.b === 'do') && b.act && b.at && TOUCH.has(b.act) && !/^me\b/.test(b.at) && this.place !== 'under') {
+      const other = /^p:(\d+)$/.exec(b.at), own = b.b === 'me' ? this.you.mark : this.cast.get(b.who)?.mark, it = other ? this.cast.get(Number(other[1]))?.mark : b.at;
+      if (own && it) { const p = this.set.where(own).at, q = this.set.where(it).at, d = Math.hypot(p.x - q.x, p.z - q.z); if (d > ARM) this.wrong.add(`${key}: ${b.b === 'me' ? 'you' : b.who} can’t ${b.act} ${b.at} from ${own}, ${d.toFixed(1)} m off`); }
+    }
     if (this.black && (b.b === 'say' || b.b === 'see' || b.b === 'think')) this.wrong.add(`${key}: the curtain is still down: ${b.text.slice(0, 40)}`);
     if (b.b !== 'say' || b.who === this.you.pid || this.place === 'under' || this.you.stance === 'lie' || (b.via && b.via !== 'low' && b.via !== 'far')) return;
     // A person with their head under a truck can answer from there. So can one who is holding it up.
@@ -57,4 +64,5 @@ test('one after another, in any order, nothing is left standing about from the l
 test('and the new checks do catch something', async () => {
   const u = new Front(PIECES), river = JSON.parse(JSON.stringify(Game.create(rig(), 3, 'under').view)) as View; river.beats.push({ b: 'me', act: 'take', at: 'under.shelf' }); await u.watch(river); assert.equal(u.wrong.size, 1, [...u.wrong].join('; '));
   const [r] = routes('lowwater', {}, 1), th = new Front(PIECES), v = JSON.parse(JSON.stringify(r.views[0])) as View; v.beats.push({ b: 'fade', to: 'black', s: 1 }, { ...v.beats.find(b => b.b === 'cut')!, t: v.t + 4, title: undefined } as Beat, { b: 'see', text: 'Nobody can.' }); await th.watch(v); assert.equal(th.wrong.size, 1, [...th.wrong].join('; '));
+  const [c] = routes('circle', {}, 1), far = new Front(PIECES), w = JSON.parse(JSON.stringify(c.views[1])) as View; w.beats.push({ b: 'me', act: 'put', at: 'floor.clock' }); await far.watch(w); assert.equal(far.wrong.size, 1, [...far.wrong].join('; '));
 });

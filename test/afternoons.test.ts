@@ -11,6 +11,8 @@ import { WREN } from '../src/core/evening.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import type { Act, View } from '../src/core/scene.ts';
 import type { World } from '../src/core/world.ts';
+import { PIECES } from '../src/render/pieces/index.ts';
+import { staged } from '../src/render/props/staged.ts';
 import { left, routes } from './afternoons-routes.ts';
 import { fiddle, rig, words } from './wander.ts';
 
@@ -22,8 +24,8 @@ const facts = (w: World) => JSON.stringify({ t: w.t, evening: w.story.evening, c
 
 /** How many ways there are through each, and how many of those leave something different behind. When a scene is changed on purpose, so is this, and so is docs/AFTERNOONS.md. */
 const WAYS: Record<string, [routes: number, outcomes: number]> = {
-  count: [13, 13], lowwater: [24, 24], knees: [3086, 10], thousand: [24, 21], cabinet: [18, 18], door: [16, 9],
-  hidden: [336, 8], flat: [14, 12], exclusive: [160, 8], overnight: [33, 17], mudflat: [6, 6], circle: [12, 12],
+  count: [42, 22], lowwater: [24, 24], knees: [3086, 10], thousand: [24, 21], cabinet: [18, 18], door: [16, 9],
+  hidden: [1120, 4], flat: [14, 12], exclusive: [160, 8], overnight: [33, 17], mudflat: [6, 6], circle: [12, 12],
 };
 /** The same, but only the differences that some other scene goes on to notice. An afternoon reading itself back doesn't count. */
 const heard = ((): Record<string, string[]> => {
@@ -31,13 +33,13 @@ const heard = ((): Record<string, string[]> => {
   for (const f of files) for (const [, id, k] of readFileSync(new URL(f, here), 'utf8').matchAll(/noted\((?:w|s\.world), '(\w+)\.(\w+)'\)/g)) if (!f.endsWith(`/${id}.ts`)) (out[id] ??= new Set()).add(k);
   (out.lowwater ??= new Set()).add('name'); /* Dell's boat asks for it by way of `island()`. */ return Object.fromEntries(Object.entries(out).map(([id, ks]) => [id, [...ks].sort()]));
 })();
-let all = 0, different = 0, told = 0;
+let all = 0, different = 0, told = 0; const handed = new Map<string, [id: string, at: string, state?: string | number]>();
 for (const x of AFTERNOONS) test(`${x.id}: every way through it`, () => {
   const ways = routes(x.scene), ends = new Set(ways.map(r => left(r.world, x.id))); let asks = 0;
   for (const r of ways) {
     for (const v of r.views) read(v); const n = r.took.length; asks = Math.max(asks, n); assert.ok(n >= 3 && n <= (x.id === 'knees' ? 14 : 8), `${x.id} asks ${n} things: ${r.took.join(' ')}`); assert.equal(r.world.story.seen.at(-1), 'under');
     assert.equal(r.world.story.flags[`a.${x.id}.done`], true); assert.ok(r.views.some(v => v.beats.some(b => b.b === 'cut' && b.t >= x.t(r.world) && b.t < x.t(r.world) + 1440)), 'it is on the day it says'); assert.ok(Object.keys(r.world.story.flags).every(k => k.startsWith('a.')), 'only its own flags');
-    const out = new Map<string, string>(); for (const v of r.views) for (const b of v.beats) if (b.b === 'thing') { if (b.at === null) out.delete(b.id); else out.set(b.id, b.at); } assert.deepEqual([...out], [], `left out at the end of ${x.id}: ${r.took.join(' ')}`);
+    const out = new Map<string, string>(); for (const v of r.views) for (const b of v.beats) if (b.b === 'thing') { if (b.at === null) out.delete(b.id); else { out.set(b.id, b.at); handed.set(`${x.id}: ${b.id} ${b.state ?? ''}${b.at === 'me' ? ' in the hand' : ''}`, [b.id, b.at, b.state]); } } assert.deepEqual([...out], [], `left out at the end of ${x.id}: ${r.took.join(' ')}`);
   }
   all += ways.length; different += ends.size; told += new Set(ways.map(r => JSON.stringify((heard[x.id] ?? []).map(k => r.world.story.flags[`a.${x.id}.${k}`] ?? null)))).size; assert.deepEqual([ways.length, ends.size], WAYS[x.id], `${x.id} is ${ways.length} routes and ${ends.size} outcomes now`); console.log(`${x.id}: ${ways.length} routes, ${ends.size} outcomes, ${asks} asks at most`);
 });
@@ -116,7 +118,15 @@ test('every decision in them, turned over one at a time, and the bench never not
   }
   assert.ok(n > 60, `${n} turned over`); console.log(`${n} decisions turned over`);
 });
+test('everything anybody picks up or puts down in them can be made, and there’s something to it', () => {
+  assert.ok(handed.size > 60, String(handed.size)); const made = new Map<string, number>();
+  for (const [what, [id, at, state]] of handed) {
+    const want = staged(id, at, state); if (!want) continue; const key = JSON.stringify(want); if (made.has(key)) continue; const piece = PIECES[want.piece]; assert.ok(piece, `${what}: nobody can make a ${want.piece}`);
+    const m = piece(want.opt); made.set(key, m.index.length / 3); assert.ok(m.index.length >= 12 && m.position.every(Number.isFinite), `${what}: ${m.index.length / 3} triangles`);
+  }
+  console.log(`${handed.size} things in ${made.size} shapes`);
+});
 test('counted, and docs/AFTERNOONS.md says the same', () => {
-  assert.deepEqual([all, different, told], [3742, 158, 56]); const doc = readFileSync(new URL('../docs/AFTERNOONS.md', import.meta.url), 'utf8');
-  for (const n of ['**3,742 routes**', '**158 distinct outcomes**', '**56**']) assert.ok(doc.includes(n), n); for (const [id, [r, o]] of Object.entries(WAYS)) assert.match(doc, new RegExp(`\\| \`${id}\` \\|[^\\n]*\\| ${r.toLocaleString('en-US')} \\| ${o} \\|`), id);
+  assert.deepEqual([all, different, told], [4555, 163, 61]); const doc = readFileSync(new URL('../docs/AFTERNOONS.md', import.meta.url), 'utf8');
+  for (const n of ['**4,555 routes**', '**163 distinct outcomes**', '**61**']) assert.ok(doc.includes(n), n); for (const [id, [r, o]] of Object.entries(WAYS)) assert.match(doc, new RegExp(`\\| \`${id}\` \\|[^\\n]*\\| ${r.toLocaleString('en-US')} \\| ${o} \\|`), id);
 });

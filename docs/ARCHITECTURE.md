@@ -192,6 +192,8 @@ for (const x of TWICE) { // { seed, c, key, other, year, place, what?, name?, to
 
 `because` says what somebody wrote down. This finds out by living it again. `turned(game, { place: 'works', t }, wish?, onto?)`, or `{ who, t }`, is a generator like `smallest`: go on with it for as long as there is time, and stop when you like. It tries every decision before that minute the other way, one at a time, those that stand behind the thing by the record first. It ends with `{ why, found, was, sides, tried, of }`. `none` is only said when it has been through all of them.
 
+What a player sees of all this is a loose red thread: [docs/THREAD.md](THREAD.md).
+
 ### What the town does by itself
 
 An evening becomes dated orders in `content/came.ts`, each with the decisions it was down to. An order says what somebody does, or means to do: `comes`, `wont`, `asks`, `remember`, `late`, `shows`. None of them is an outcome. Ivo means to come. Whether there is a bed for him is up to who else wanted one.

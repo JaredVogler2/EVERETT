@@ -4,7 +4,7 @@
 // Everything is in the hand's own space: fingers along -Z, back up, thumb
 // towards the middle. Metres and radians.
 import { OWN, ownFinger, type OwnArm } from './ownarm.ts';
-import { FINGERS, handJoint, THUMB } from './hand.ts';
+import { FINGERS, handJoint, THUMB } from './plan.ts';
 import { clamp, mix, qaxis, qmul, qput, type Arr } from './rig.ts';
 import type { Grip } from './types.ts';
 
@@ -27,9 +27,9 @@ const T = new Float64Array(40), U = new Float64Array(12), U2 = new Float64Array(
 export class Paw {
   readonly s: 1 | -1; readonly k: number; private J: Float32Array;
   /** Along each finger, the axis it bends about, lengths and depths of flesh. */
-  private d = new Float64Array(15); private ax = new Float64Array(15); private len = new Float64Array(15); private fat = new Float64Array(15); private up = new Float64Array(3); private seg = new Float64Array(9);
+  private d = new Float64Array(15); private ax = new Float64Array(15); private len = new Float64Array(15); private fat = new Float64Array(15); private up = new Float64Array(3); private seg = new Float64Array(9); private under: OwnArm['under'];
   constructor(arm: OwnArm) {
-    this.s = arm.s; this.k = arm.size / 1000; this.J = arm.joints; const { shape: h, s } = arm;
+    this.s = arm.s; this.k = arm.size / 1000; this.J = arm.joints; this.under = arm.under; const { shape: h, s } = arm;
     for (let f = 0; f < 4; f++) {
       const F = FINGERS[f + 1], t = F.spread * RAD, i = f * 3, dx = s * Math.sin(t) * h.wide, dz = -Math.cos(t) * h.long, l = Math.hypot(dx, dz), e = [1.5, 2, 5, 9][f] * RAD; this.d[i] = dx / l; this.d[i + 2] = dz / l;
       // Bending axis: square to the finger, tipped so that the outer fingers close towards the root of the thumb.
@@ -38,7 +38,11 @@ export class Paw {
     const p = [0, 1, 2, 3].map(i => { const q = handJoint(h, 0, i); return [s * q[1] / 1000, q[2] / 1000, -q[0] / 1000]; }), u = THUMB.up; for (let i = 0; i < 3; i++) for (let n = 0; n < 3; n++) this.seg[i * 3 + n] = p[i + 1][n] - p[i][n];
     let dx = this.seg[3], dy = this.seg[4], dz = this.seg[5]; const l = Math.hypot(dx, dy, dz); dx /= l; dy /= l; dz /= l; let ux = s * u[1], uy = u[2], uz = -u[0]; const m = ux * dx + uy * dy + uz * dz; ux -= m * dx; uy -= m * dy; uz -= m * dz; const n = Math.hypot(ux, uy, uz); ux /= n; uy /= n; uz /= n;
     this.up.set([ux, uy, uz]); this.d.set([dx, dy, dz], 12); this.ax.set([uy * dz - uz * dy, uz * dx - ux * dz, ux * dy - uy * dx], 12); for (let i = 0; i < 3; i++) { this.len[12 + i] = Math.hypot(this.seg[i * 3], this.seg[i * 3 + 1], this.seg[i * 3 + 2]); this.fat[12 + i] = (FINGERS[0].r[i] + 0.8) * h.fat * this.k; }
+    // The first bone of a finger lies deep in the palm and the web; what closes on a thing is the finger beyond it.
+    for (let f = 0; f < 5; f++) for (let n = 0; n < 3; n++) { const real = arm.flesh[f * 3 + n], i = (f ? f - 1 : 4) * 3 + n; if (real > 0.003) this.fat[i] = n === 0 ? Math.min(this.fat[i] * 1.12, real) : real; }
   }
+  /** The lowest the palm comes within so many millimeters of a place: what a flat thing would lie on. */
+  private flat(a: number, c: number, r: number): number { let n = this.under(a, c); if (r > 0) for (let i = 0; i < 12; i++) { const t = i / 6 * Math.PI, m = this.under(a + r * Math.cos(t), c + r * Math.sin(t)); if (m > -34) n = Math.min(n, m); } return n; }
   /** Turns of one digit's three bones into T[0..11] and their joints into U[0..11] (three joints and the tip). */
   private bend(g: Arr, f: number): void {
     const { s, ax, d, J, seg } = this, i = f * 3, j = f * 4;
@@ -89,7 +93,7 @@ export class Paw {
     /** On the outside of the middle bones of two fingers, where a thumb comes to rest over a closed hand. */
     const over = (f1: number, f2: number, w: number, lift: number) => { let x = 0, y = 0, z = 0, a = 0, b = 0, c = 0; for (const [f, m] of [[f1, 1 - w], [f2, w]]) { this.bend(g, f); qput(T, 4, 0, 1, 0, T, 24); const r = this.fat[f * 3 + 1] + lift; x += m * ((U[3] + U[6]) / 2 + T[24] * r); y += m * ((U[4] + U[7]) / 2 + T[25] * r); z += m * ((U[5] + U[8]) / 2 + T[26] * r); a += m * T[24]; b += m * T[25]; c += m * T[26]; } this.thumb(g, x, y, z, -a, -b, -c, 0.6); };
     switch (shape) {
-      case 'wrap': { const r = Math.max(0.0065, R); this.hug(g, 80, -(14 + r / k), r, 0.94); if (R < 0.021) over(0, 1, 0.45, 0); else { const c = 26 * k; this.thumb(g, this.s * c, -(14 * k + r) - (r + 0) * 0.86, -80 * k + r * 0.35, 0, 0.86, -0.5, 0.5); } break; }
+      case 'wrap': { const r = Math.max(0.0065, R); this.hug(g, 80, this.flat(80, 0, 3) - r / k, r, 0.94); if (R < 0.021) over(0, 1, 0.45, 0); else { const c = 26 * k; this.thumb(g, this.s * c, -(14 * k + r) - (r + 0) * 0.86, -80 * k + r * 0.35, 0, 0.86, -0.5, 0.5); } break; }
       case 'rest': if (R > 0) { this.hug(g, 95, -(12 + R / k), R, 0); for (let f = 0; f < 4; f++) { const dy = 13 * k + R, D = Math.hypot(4 * k, dy), lay = Math.PI / 2 - Math.asin(clamp((R + this.fat[f * 3]) / D, -1, 1)); g[f * 4] = lay * 0.8 + 0.06 + f * 0.03; g[f * 4 + 1] = (34 + f * 3) * RAD; g[f * 4 + 2] = 20 * RAD; } this.thumb(g, this.s * 40 * k, -(12 * k + R) + R * 0.1, -(95 * k) + R + 0.001, 0, -0.1, -1, 0.7); } break;
       case 'fist': over(0, 1, 0.5, 0); break; case 'point': over(1, 2, 0.2, 0); break;
       case 'pinch': case 'pen': { this.pad(g, 0, 9 * k, P); const w = Math.max(0.0006, R * 2); this.thumb(g, P[0] + P[3] * w, P[1] + P[4] * w, P[2] + P[5] * w, -P[3], -P[4], -P[5]); if (shape === 'pen') break; break; }
@@ -101,7 +105,7 @@ export class Paw {
   touch(shape: Shape, g: Arr, R: number, o: Arr): void {
     const k = this.k, s = this.s, at = (a: number, c: number, n: number) => { o[0] = s * c * k; o[1] = n * k; o[2] = -a * k; };
     switch (shape) {
-      case 'wrap': at(80, 0, -14); o[1] -= Math.max(0.0065, R); break; case 'rest': at(95, 0, -12); o[1] -= R; break; case 'open': at(66, -2, -14); break; case 'palm': case 'tray': at(72, -2, -15.5); break; case 'cradle': at(84, -2, -23); break; case 'page': { this.leaf(g, U2); for (let i = 0; i < 3; i++) { o[i] = U2[i] + U2[6 + i] * R; if (o.length > 8) { o[3 + i] = U2[3 + i]; o[6 + i] = U2[6 + i]; } } break; } case 'loose': at(80, 0, -20); break;
+      case 'wrap': at(80, 0, this.flat(80, 0, 3)); o[1] -= Math.max(0.0065, R); break; case 'rest': at(95, 0, -12); o[1] -= R; break; case 'open': at(66, -2, this.flat(66, -2, 8)); break; case 'palm': case 'tray': at(72, -2, this.flat(72, -2, Math.max(4, R / k)) - 0.4); break; case 'cradle': at(84, -2, -23); break; case 'page': { this.leaf(g, U2); for (let i = 0; i < 3; i++) { o[i] = U2[i] + U2[6 + i] * R; if (o.length > 8) { o[3 + i] = U2[3 + i]; o[6 + i] = U2[6 + i]; } } break; } case 'loose': at(80, 0, -20); break;
       case 'fist': { let x = 0, y = 0, z = 0; for (const f of [0, 1]) { this.bend(g, f); const r = this.fat[f * 3 + 1]; qput(T, 0, 0, 1, 0, T, 24); x += U[3] / 2; y += (U[4] + T[25] * r * 0.8 - r * 0.25) / 2; z += (U[5] + T[26] * r * 0.8 - r * 0.45) / 2; } o[0] = x; o[1] = y; o[2] = z; break; }
       case 'pinch': case 'pen': { const P = new Float64Array(12); this.pad(g, 0, 8 * k, P); this.pad(g, 4, 9 * k, P, 6); for (let i = 0; i < 3; i++) o[i] = (P[i] + P[6 + i]) / 2; break; }
       case 'press': { const P = new Float64Array(6); this.pad(g, 0, 3.5 * k, P); for (let i = 0; i < 3; i++) o[i] = P[i] - P[3 + i] * this.fat[2] * 0.35; break; } case 'point': this.bend(g, 0); o[0] = U[9]; o[1] = U[10]; o[2] = U[11]; break;

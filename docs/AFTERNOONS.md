@@ -5,34 +5,35 @@ Things people dropped in the river. You find them in the Undertow, on the shelf 
 Two each belong to Nell, Kit, Jo, Ruth, Ari and Wren. Each one is three to eight questions long (the wooden heron can go to fourteen, if you keep filing), and each has one thing in it that is worked out by a small model rather than decided by the writing.
 
 - Scenes: `src/content/afternoons/`. Models: `src/core/afternoons/`. Shelf: `src/content/under.ts`, and `SIGNS` in `src/render/under.ts` for what hangs there.
+- In seven of them there is something your own hands do: ring the bell or let it hang (`count`), take the wheel and ring for them (`lowwater`), knock back (`knees`), hold a door open (`hidden`), lift (`thousand`), wind a winch (`mudflat`), and wind a dynamo (`overnight`). The rest are done with where you stand and what you say.
 - To open one directly, add `?from=<id>` to the address: `/?from=count`, `/?from=lowwater` and so on. The ids are in the first column below.
 
 ## The twelve
 
 | id | Whose, and when | What you move | Routes | Outcomes |
 |---|---|---|---|---|
-| `count` | Nell, a Tuesday in November, Year 0 | Which of her two private lists the county gets to see | 13 | 13 |
+| `count` | Nell, a Tuesday in November, Year 0 | Which of her two private lists the county gets to see, and who counts as sitting down | 42 | 22 |
 | `lowwater` | Nell, a Saturday in June, Year 3 | How many times you let three children have five more minutes | 24 | 24 |
 | `knees` | Kit, a Tuesday in January, Year 1 | How many strokes of a file a wooden cam gets | 3,086 | 10 |
 | `thousand` | Kit, a Saturday in April, Year 2 | Three weights, and what order to try them in | 24 | 21 |
 | `cabinet` | Jo, a Thursday in June, Year 4 | Who is below on the stairs, and whether the drawers are in | 18 | 18 |
 | `door` | Jo, a Sunday in April, Year 1 | When the machine starts, and where you are standing | 16 | 9 |
-| `hidden` | Ruth, a Friday in February, Year 1 | How many minutes a bus waits, in a game with no names in it | 336 | 8 |
+| `hidden` | Ruth, a Friday in February, Year 1 | How long you hold the handle that keeps a bus's doors open, in a game with no names in it | 1,120 | 4 |
 | `flat` | Ruth, a Wednesday in July, Year 2 | How to get somebody else's truck out of the road | 14 | 12 |
 | `exclusive` | Ari, a Tuesday in March, Year 2 | The one rule three bus depots use to lend each other a bus | 160 | 8 |
 | `overnight` | Ari, a Friday in December, Year 2 | What stays switched on, on one battery, until morning | 33 | 17 |
 | `mudflat` | Wren, a Saturday in July, Year 13 | Whether you lay the planks before you pull | 6 | 6 |
 | `circle` | Wren, a Monday in October, Year 18 | What a pencil ring on a job sheet meant | 12 | 12 |
-| | | **All twelve** | **3,742** | **158** |
+| | | **All twelve** | **4,555** | **163** |
 
 ### Nell
 
-**The clipboard (`count`).** The 7:40 boat carries six people and needs nine. The county will keep it if the boat before it has been leaving people behind: forty, since June.
+**The clipboard (`count`).** The last boat but one carries four or five people on an ordinary night. The county leaves alone any night with seven on it, which is all she is allowed to carry after dark. Or it keeps the lot, if the boat before it has been leaving people behind: forty, since June.
 - *Stake.* “When I ring off, and there’s somebody still on that pier, I think, well. There’s the seven-forty.”
-- *Lever.* She has two lists. The pencil marks on her chart say who got left (37 to 40 by now). Her own log says when she really went (22 or 23 late sailings). The marks alone usually come to one, two or three short of forty. The two together come to about sixty-five.
-- *What you can work out too late.* The people she waited for are the same people who prove the later boat is needed. But the county reads both columns, and for the second one they send a clock.
+- *Lever.* She has two lists. The pencil marks on her chart say who got left (37 to 40 by now). Her own log says when she really went (22 or 23 late sailings). The marks alone usually come to one, two or three short of forty. The two together come to about sixty-five. If that doesn't settle it, there is still the 7:40 itself, with a woman from the county standing on it and counting. She hasn't counted herself. Nor has anybody ever seen Tolly sit down.
+- *What you can work out too late.* The people she waited for are the same people who prove the later boat is needed. But the county reads both columns, and for the second one they send a clock. And whoever she waits for at ten past six is the one who isn't on the bench at twenty to eight.
 - *Seen by.* Priya Voss from the county, and Dell, who asks if he was going to be forty.
-- *Comes back.* In January, in the same afternoon, as a clock that prints NOT DEPARTED or as four more nights of boat. In `lowwater`, as a strip of paper long enough to go around an island. When Pim has the wheel, as a cracker in the slot, or as what Priya says about counting the ones you didn't carry.
+- *Comes back.* In January, in the same afternoon: as a clock that prints NOT DEPARTED, or a brass plaque with Tolly's hat on it, or no boat on a Monday and a lamp on the far pier with Dell under it. She can go and get him, and he stands next to her like somebody in an elevator. Or she can sit down on a crate for a minute, and see it go out at half past ten. In `lowwater`, as a strip of paper long enough to go around an island. When Pim has the wheel, as a cracker in the slot, or as what Priya says about counting the ones you didn't carry.
 
 **One small shoe (`lowwater`).** A sandbar is about to come up in the middle of the river. Whoever is aboard gets to name it.
 - *Stake.* “He’s twelve. I get them for about two more summers after they start saying that.”
@@ -52,7 +53,7 @@ Two each belong to Nell, Kit, Jo, Ruth, Ari and Wren. Each one is three to eight
 
 **A very small cake (`thousand`).** Whoever lifts a thousand pounds in three lifts gets a cake that has been in the freezer since October.
 - *Stake.* “It’s about as big as a matchbox. I think about it a lot.”
-- *Lever.* Three choices: 350, 355 or 365; 220 or 225; and the big one cold, or warm on the last try. Of the twelve plans, eight make a thousand on the board and the four with 365 in them miss.
+- *Lever.* Three choices: 350, 355 or 365; 220 or 225; and the big one cold, or warm on the last try. Of the twelve plans, eight make a thousand on the board and the four with 365 in them miss. The bar is lifted with your own thumb or mouse, and it bends, slows down, sticks or goes by what is left in him after the ones before it (`src/core/afternoons/lift.ts`).
 - *What you can work out too late.* Two of the plates came from the yard and are in kilograms. A thousand is 994. Only one plan out of the twelve leaves him a try and the strength for an honest one.
 - *Seen by.* Wren, who reads the plate out, and Ruth, whose own number comes down with his.
 - *Comes back.* In `flat`, that July: “You let me light a *candle*.” In `overnight`, that December, the cake is on the bench, or there is a box with a fork in it.
@@ -77,7 +78,7 @@ Two each belong to Nell, Kit, Jo, Ruth, Ari and Wren. Each one is three to eight
 
 **A key off a keyboard (`hidden`).** Ari has made a game of one evening. You have the bus. There are dots.
 - *Stake.* “I do it in the bath. I’ve never once got it to come out with nobody standing there.”
-- *Lever.* How many minutes the bus waits, on the same rules the real first evening uses (`core/evening.ts`), in this player's own history. Wait none or one and one dot is left standing. Wait two to five and three are. There is no number that leaves nobody.
+- *Lever.* A door handle off a real bus, screwed to a plank. The doors stay open for as long as you hold it, on the same rules the real first evening uses (`core/evening.ts`), in this player's own history. Let go inside a minute and one dot is left standing. Hold on for two to five and three are. There is no length of time that leaves nobody. Then you turn six bits of tape over and put the names on the glass yourself.
 - *What you can work out too late.* The dots have names. Kit plays Ruth's evening and Ruth plays Kit's, and the screen only ever says how late the bus was.
 - *Seen by.* Kit, who had never asked. Bix, who thinks it is a bug.
 - *Comes back.* If she says what the number leaves out, the screen gets a second word, LEFT, and in `exclusive` it is that word that shows somebody Marsh Row.
@@ -141,9 +142,9 @@ An afternoon may read anything in your history. All it can write is flags that s
 
 **The rule.** Two routes are the same outcome when they leave the same final set of `a.<id>.` flags behind, whatever was said on the way.
 
-- **3,742 routes** walked from beginning to end with nobody at the screen. That is every one there is, in a plain history, because no afternoon rolls dice. 3,086 of them are the wooden heron, where you can file, listen, call upstairs and file again in any order.
-- **158 distinct outcomes** by that rule.
-- **56** if you only count differences that some *other* scene can tell. That is the stricter number and the better one to quote. The rule above is generous in places: 24 routes through `lowwater` are 24 outcomes partly because it matters to four children which one of them named the island.
+- **4,555 routes** walked from beginning to end with nobody at the screen. That is every one there is, in a plain history, because no afternoon rolls dice. 3,086 of them are the wooden heron, where you can file, listen, call upstairs and file again in any order.
+- **163 distinct outcomes** by that rule.
+- **61** if you only count differences that some *other* scene can tell. That is the stricter number and the better one to quote. The rule above is generous in places: 24 routes through `lowwater` are 24 outcomes partly because it matters to four children which one of them named the island.
 
 ## Three plans
 
@@ -186,12 +187,12 @@ Starting straight away finishes eight minutes later than getting ready first, an
 
 ## The weakest three
 
-1. **`hidden`.** The best idea of the twelve and the least to look at. It is one small screen on a desk, and most of what matters on it is told in the captions. 336 routes come to 8 outcomes, because trying a different number of minutes mostly changes one digit. It works best for a player who has done Ruth's evening and remembers it.
-2. **`thousand`.** The lifts are the thing you came for, and you hear them. The bar does not move and there is nothing for your hands to do. What it has is the plate, and Ruth with the match.
-3. **`count`.** It is about paperwork, it is all in one wheelhouse, and the part that makes it worth doing is two months later. A player who hurries will not see why the log matters until Priya puts it next to the pencil.
+1. **`circle`.** The lever is a list of nine jobs, and it does what it says: the seven after the ring all move. The whole list fits on a phone held upright now. But it is still a list on a card, and you read it more than you do it.
+2. **`exclusive`.** Twenty-six weeks go by on a screen while you watch. The model under it is real, and what it does to Marsh Row is the point, but you change one line and then you read.
+3. **`hidden`.** There is a handle to hold now, and names to put on, and it no longer rests on the captions. It still works best for a player who has done Ruth's evening and remembers it. 1,120 routes come to four outcomes, because holding on a little longer mostly changes one digit.
 
 ## What checks it
 
 - `test/afternoons-levers.test.ts`: the models by themselves. Every number quoted here is asserted there.
-- `test/afternoons.test.ts`: every route to its end, the count above, the text, the shelf, saving and reopening in the middle of each one, that nothing is still in anybody's hands at the end, that nobody brings the weather back with them, and that none of it reaches the bench (1,872 afternoons played before, between and after the lives in 13 different histories, and 115 decisions turned over one at a time, with every outcome in `goals.ts` unchanged).
-- `test/afternoons-staging.test.ts`: the same scenes with the walls up. Everything on offer can be seen and reached, every place a line names exists, whoever is talking is near enough and facing you, nothing is said with the curtain down, and all twelve one after another leave nothing standing in the road.
+- `test/afternoons.test.ts`: every route to its end, the count above, the text, the shelf, saving and reopening in the middle of each one, that nothing is still in anybody's hands at the end, that everything anybody is handed can be made and is not empty, that nobody brings the weather back with them, and that none of it reaches the bench (1,872 afternoons played before, between and after the lives in 13 different histories, and 118 decisions turned over one at a time, with every outcome in `goals.ts` unchanged).
+- `test/afternoons-staging.test.ts`: the same scenes with the walls up. Everything on offer can be seen and reached, every place a line names exists, whoever is talking is near enough and facing you, nothing is said with the curtain down, nobody's hands are busy with something more than a meter and a half away, and all twelve one after another leave nothing standing in the road.

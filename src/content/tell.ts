@@ -27,3 +27,12 @@ export const say = (n: number): string => n < 20 ? ONES[n] ?? String(n) : n < 10
 /** The same, however many there are. */
 export const many = (n: number): string => n < 100 ? say(n) : n < 1000 ? `${say(Math.floor(n / 100))} hundred${n % 100 ? ` and ${say(n % 100)}` : ''}` : `${say(Math.floor(n / 1000))} thousand${n % 1000 ? `${n % 1000 < 100 ? ' and' : ','} ${many(n % 1000)}` : ''}`;
 export const minutesOf = (n: number): string => n === 1 ? 'a minute' : `${say(n)} minutes`;
+
+/** What Gus put where the raffle was, the day she couldn't go and say it. */
+const CHALK: Record<string, string> = { shut: 'BAY FOUR SHUTS FRIDAY.', night: 'NO NIGHTS AFTER NEW YEAR’S.', crew: 'IT’S ALL OF YOURS NOW.', sell: 'THE WORKS IS SOLD. I’M SORRY.' };
+/** What's chalked along the bottom of the planning board by a given year. Nobody remembers who wrote the raffle. */
+export function chalked(w: World, year: number): { note: 'raffle' | 'carry' | 'both' | 'none'; over: string } {
+  const f = w.story.flags, kept = f['g.ride'] === 'voucher', said = f['g.told'] === 'board' ? CHALK[String(f['g.bay'])] ?? '' : '';
+  if (kept) return { note: year < 4 && !said ? 'both' : 'carry', over: year < 4 ? said : '' };
+  return said ? { note: 'none', over: year < 9 ? said : '' } : { note: 'raffle', over: '' };
+}

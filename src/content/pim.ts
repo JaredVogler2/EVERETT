@@ -10,12 +10,12 @@ import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
 import { noted } from './afternoons/noon.ts';
 import { trade, worksOpen } from './dell.ts';
-import { linger, lived } from './gus.ts';
+import { linger, lived, porch } from './gus.ts';
 import { SPOTS } from '../core/places.ts';
 import { how } from './folk.ts';
 import { inclined, used } from './habits.ts';
 import { runner, somebody } from './runner.ts';
-import { learn, many, roots, say, told, who } from './tell.ts';
+import { chalked, learn, many, roots, say, told, who } from './tell.ts';
 
 const PRIYA = who('priya'), HARLAN = who('harlan'), NESSA = who('nessa'), LOTTIE = who('lottie'), CORVIN = who('corvin'), FINCH = who('finch'), TAM = who('tam'), WREN = who('wren'), EMELINE = who('emeline'), WALT = who('walt'), THEA = who('thea'), JUNE = who('june');
 export const LETTER20 = at(20, 64), MEETING = at(24, 101), AGAIN = at(34, 287);
@@ -33,13 +33,15 @@ const roofs = (w: World): Pid => here(w, NESSA) ? NESSA : here(w, EMELINE) ? EME
 const SEVEN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 
 // ================================================================ The box in the letter
+/** The works from over here, and Gus's house up the hill. A story starts with nothing but what it says itself. */
+const across = (s: Scene, year: number): Scene => porch(s).set('hangarInside', { year, bays: open(s.world) ? 3 : 0, four: String(g(s.world, 'four') ?? 'busy'), lamps: 'day', ...chalked(s.world, year) });
 export const pim1: Script = function* (s) {
   const w = s.world, story = w.story, ear = g(w, 'tuner') === 'pim', e = story.evening;
   yield* s.live(at(17, 90)); w.town.tell({ k: 'retire', who: NELL }); w.town.tell({ k: 'hire', who: PIM, firm: 'crossing', role: 'pilot', spot: 'wheelhouse', start: 375, end: 1190, wage: 310_000 });
-  yield* s.live(LETTER20 + 17 * 60 + 58); lived(s, PIM);
+  yield* s.live(LETTER20 + 17 * 60 + 58); lived(s, PIM); across(s, 20);
   s.moor('ferry', 'west').cut('ferry', PIM, 'ferry.nell', { t: LETTER20 + 18 * 60, look: 'ferry.cord', on: 'ferry', stance: 'helm', title: 'Friday', sub: 'Five winters on', weather: 'rain' });
   s.put(NELL, 'ferry.beside', { stance: 'perch', act: 'fold', gaze: 'ferry.ahead' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' }).thing('flask', 'ferry.chart');
-  s.see('The wheelhouse of the Soonest, in the rain. Your hand’s on the bell cord. There’s somebody else’s flask on your chart.' + (noted(w, 'count.clock') ? ' The county’s clock says NOT DEPARTED. It’s said that since somebody put a cracker in it.' : noted(w, 'count.nights') === 5 ? ' There’s somebody else’s hat on your plaque.' : ''));
+  s.see('The wheelhouse of the Soonest, in the rain. Your hand’s on the bell cord. There’s somebody else’s flask on your chart.' + (noted(w, 'count.clock') ? ' The county’s clock says NOT DEPARTED. It’s said that since somebody put a cracker in it.' : noted(w, 'count.told') ? ' There’s somebody else’s hat on your plaque, and somebody’s scratched DELL into it with a key.' : noted(w, 'count.nights') === 5 ? ' There’s somebody else’s hat on your plaque.' : noted(w, 'count.nights') === 2 ? ' There’s a card in the window that says the seven-forty runs TUESDAYS AND FRIDAYS.' + (noted(w, 'count.tolly') ? ' Tolly has his own seat on it.' : '') : ''));
   s.say(NELL, 'I’m not saying anything.', { to: PIM }).say(PIM, 'You’re breathing.').say(NELL, 'I’m allowed to *breathe*.').rest(.6).say(NELL, 'You’re a foot to the left.').say(PIM, 'We’re tied up, Nell.');
   if (ear) {
     s.hear('soft', undefined, { at: 'ferry.deck' }).think('It’s wobbling.');
@@ -47,7 +49,7 @@ export const pim1: Script = function* (s) {
     if (a === 'hand') { s.me({ act: 'listen', at: 'ferry.deck' }).see('Under your palm there are two notes where there ought to be one. They go in and out of each other, slowly.').say(PIM, 'That’s a bearing.').say(NELL, 'It’s always done that.').say(PIM, 'It’s never done that.').rest(1).say(NELL, 'How long?').say(PIM, 'Four years. If I’m nice to it.'); learn(s, 'bearing'); }
     else s.say(NELL, 'What?', { to: PIM }).say(PIM, 'Nothing.');
   } else s.say(NELL, 'She’s got a cough.', { to: PIM }).say(PIM, 'Has she?').say(NELL, 'She’s always had a cough.');
-  s.until(LETTER20 + 18 * 60 + 4).put(PRIYA, 'ferry.steps', { gaze: `p:${PIM}` }).hear('step', undefined, { at: 'ferry.steps', beats: [0, 40, 80] }).say(PRIYA, 'I used to sit just down there.', { to: NELL }).say(NELL, 'You used to write things down.').say(PRIYA, 'I’m afraid I still do.');
+  s.until(LETTER20 + 18 * 60 + 4).put(PRIYA, 'ferry.steps', { gaze: `p:${PIM}` }).hear('step', undefined, { at: 'ferry.steps', beats: [0, 40, 80] }).say(PRIYA, noted(w, 'count.priya') ? 'I used to sit just down there. Between Gus and Linus.' : 'I used to sit just down there.', { to: NELL }).say(NELL, 'You used to write things down.').say(PRIYA, 'I’m afraid I still do.');
   s.thing('letter', `p:${PRIYA}`).say(PRIYA, 'It’s the crossing review. They’ve got money for one thing.', { to: PIM }).say(PIM, 'Which thing?').say(PRIYA, 'That’s what the letter asks.');
   s.thing('letter', 'ferry.chart', 'box').see('A letter from the county. CROSSING REVIEW. At the bottom there’s a box, and there’s nothing in the box.');
   s.say(PRIYA, 'One way over the Cut, made to last. Or it goes on the clinic roof, and there’s a bus round by the rail bridge.').say(PIM, 'By when?').say(PRIYA, 'They’d like it settled in four years.').say(NELL, 'That’s quick, for the county.');
@@ -131,7 +133,7 @@ export const pim1: Script = function* (s) {
 type Yes = Pid;
 export const pim2: Script = function* (s) {
   const w = s.world, story = w.story, plan = String(p(w, 'plan')), start = MEETING + 7 * 60 + 40, call = plan === 'knock';
-  yield* s.live(start); lived(s, PIM);
+  yield* s.live(start); lived(s, PIM); across(s, 24);
   const yes = new Set<Yes>(p(w, 'kit') && here(w, KIT) ? [KIT] : []), terms = new Set<string>(), been = new Set<string>();
   let shown = -1; const lamps = () => { s.set('lanternRail', { hooks: 7, lit: yes.size, year: 24 }); [...yes].slice(0, 7).forEach((x, i) => s.thing('lamp' + i, `rail.${i + 1}`, 'lit')); if (shown >= 0 && shown !== yes.size) s.see(yes.size ? `On the rail: ${[...yes].map(x => s.name(x).toUpperCase()).join(', ')}.` : 'There’s nothing on the rail.'); shown = yes.size; };
   s.moor('ferry', 'east').cut('landing', PIM, 'rail.4', { t: start, look: 'rail.2', title: 'Friday', sub: 'Four springs on', weather: 'fair' });
@@ -259,7 +261,7 @@ function* lottie(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
 }
 function* yard(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
   const w = s.world, running = open(w), skins = trade(w) === 'airframe' && here(w, DELL);
-  s.moor('ferry', 'west').set('hangarInside', { year: 24, bays: running ? 3 : 0, four: String(g(w, 'four') ?? 'busy'), lamps: 'day' }).cut('works', PIM, 'bay4.gate', { look: 'bay4.craft', weather: 'fair' });
+  s.moor('ferry', 'west').set('hangarInside', { year: 24, bays: running ? 3 : 0, four: String(g(w, 'four') ?? 'busy'), lamps: 'day', ...chalked(w, 24) }).cut('works', PIM, 'bay4.gate', { look: 'bay4.craft', weather: 'fair' });
   if (plan === 'knock') {
     s.put(DELL, 'bay4.work0', { act: skins ? 'hammer' : 'fold', at: 'bay4.craft', gaze: skins ? null : `p:${PIM}` });
     if (skins) { s.see('Dell Quarles has got his ear against the side of a float. He knocks on it, twice, and waits.').say(PIM, 'Can you skin a boat?', { to: DELL }).say(DELL, 'What’s it for?').say(PIM, 'Getting people.').say(DELL, 'I’ve got scrap for two. I’ve got scrap for *three*, if you don’t mind the color.'); terms.add('built');
@@ -411,7 +413,7 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
   }
   const nights = Math.min(7, yes.size + (terms.has('mine') ? 2 : 0) - (terms.has('slow') ? 1 : 0)), way = !won ? 'none' : call ? 'call' : plan === 'bridge' ? 'bridge' : 'boats';
   put(s, 'way', way); put(s, 'cover', Math.max(1, nights)); put(s, 'yes', [...yes].join(' ')); put(s, 'roof', end !== 'ask' || !won);
-  const because = [...roots(w, PIM, 'pim1/plan', plan), ...roots(w, PIM, 'pim2/close', end)]; w.town.tell({ k: 'crossing', way, by: PIM, because, ...(way === 'call' ? { nights: Math.max(1, nights) } : {}) } as never);
+  const because = [...roots(w, PIM, 'pim1/plan', plan), ...roots(w, PIM, 'pim2/close', end)]; w.town.tell({ k: 'crossing', way, by: PIM, because, ...(way === 'call' ? { nights: Math.max(1, nights) } : {}) });
   if (way === 'boats') for (const m of [400, 1180]) w.town.tell({ k: 'sailing', at: m, running: true, by: PIM, because });
   w.town.tell({ k: 'remember', who: PIM, with: mother, tone: won ? 70 : 20, note: won ? 'I said it out loud and they knocked back.' : 'I said it out loud and they said no.' });
 
@@ -434,10 +436,15 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
 }
 
 // ================================================================ Ten past six
+/** What the landing's come to by now: how you get across, how many lanterns are out, and whether there's a plate on the back of Nell's bench. */
+export function landed(s: Scene): void {
+  const w = s.world, way = String(p(w, 'way') ?? 'boats');
+  s.set('lanternRail', { hooks: 7, lit: way === 'none' ? 2 : way === 'call' ? Number(p(w, 'cover') ?? 5) : 5, year: 34 }).set('town', { year: 34, way }).set('landing', { plate: !here(w, NELL) }); across(s, 34); if (way === 'call') s.set('callBoats', { n: p(w, 'two') ? 3 : 2 });
+}
 export const pim3: Script = function* (s) {
   const w = s.world, story = w.story, way = String(p(w, 'way') ?? 'boats'), held = p(w, 'back') === 'hold' ? Number(p(w, 'backWho')) as Pid : 0, let_ = p(w, 'back') === 'let' ? Number(p(w, 'backWho')) as Pid : 0, t0 = AGAIN + 17 * 60 + 8;
   yield* s.live(t0); lived(s, PIM);
-  if (way === 'boats' || way === 'bridge') s.moor('ferry', 'east'); s.set('lanternRail', { hooks: 7, lit: way === 'none' ? 2 : 5, year: 34 }).set('town', { year: 34, way }); if (way === 'call') s.set('callBoats', { n: p(w, 'two') ? 3 : 2 });
+  if (way === 'boats' || way === 'bridge') s.moor('ferry', 'east'); landed(s);
   s.cut('landing', PIM, 'landing.kerb', { t: t0, look: 'landing.water', title: 'Friday', sub: 'Ten autumns on', weather: 'haze' });
   s.see(({
     call: (p(w, 'two') ? 'Three little boats knock against the town pier, one oxblood, one the color of an airplane, and one Dell didn’t make. You can tell. It’s better.' : 'Two little boats knock against the town pier, one oxblood and one the color of an airplane.') + ' On the last post there’s a brass knocker, worn thin in the middle.',
@@ -472,7 +479,7 @@ export const pim3: Script = function* (s) {
     }
     else if (a === 'hill') hill(s); else if (a === 'hall') hallNow(s);
     else if (here(w, NELL)) s.put(NELL, 'square.bench', { stance: 'sit', gaze: 'landing.water' }).me({ mark: 'square.bench1', stance: 'sit', look: `p:${NELL}` }).say(NELL, 'I’m eighty-six. I’m allowed to say something.', { to: PIM }).say(PIM, 'Go on, then.').rest(1.4).say(NELL, 'You were a foot to the left for thirty years.').rest(.8).say(NELL, 'It’s a better line.'), yield* nellsNight(s);
-    else s.me({ mark: 'square.bench', stance: 'sit', look: 'landing.water' }).see('There’s a small brass plate on the back of the bench. It says I’M NOT SAYING ANYTHING.');
+    else s.me({ mark: 'square.byPlate', stance: 'crouch', look: 'square.plate' }).see('There’s a small brass plate on the back of the bench. It says I’M NOT SAYING ANYTHING.').rest(3.2).me({ mark: 'square.bench', stance: 'sit', look: 'landing.water' });
   }
 
   const ten = AGAIN + 18 * 60 + 9;

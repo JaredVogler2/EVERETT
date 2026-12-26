@@ -9,7 +9,7 @@ import { unitTable } from './units.ts';
 
 const page = typeof document !== 'undefined';
 /** A phone gets half the texels a side for clothes. */
-const small = page && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
+export const small = page && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 700;
 export const CLOTH = small ? 256 : 512, SKIN = 1024, MARK = 512, FINE = 256;
 const F = 'people/', skinFile = (i: number) => `${F}skin${i}.webp`, wearPic = (n: string) => `${F}wear/${n}.webp`, BASE = [`${F}marks.webp`, `${F}hair.webp`];
 

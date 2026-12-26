@@ -5,9 +5,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { CAM, his, pecks } from '../src/core/afternoons/cam.ts';
 import { carry, CHARGE, STAIR } from '../src/core/afternoons/carry.ts';
-import { CARRIED, COUNTY, review, sofar } from '../src/core/afternoons/count.ts';
+import { CARRIED, COUNTY, counted, PLACES, review, sofar, type Bench } from '../src/core/afternoons/count.ts';
 import { dots, LONGEST, waits } from '../src/core/afternoons/hidden.ts';
-import { again, meet, MEET, type Plan as Lifts } from '../src/core/afternoons/lift.ts';
+import { again, climb, EASY, meet, MEET, plates, STICK, takes, type Plan as Lifts } from '../src/core/afternoons/lift.ts';
 import { EYE, first, follow, second, shade, third } from '../src/core/afternoons/line.ts';
 import { lasts, NIGHT, until, type Load } from '../src/core/afternoons/power.ts';
 import { DINNERS, season, WEEKS, type Bargain } from '../src/core/afternoons/season.ts';
@@ -32,7 +32,11 @@ test('the count: one sheet has the people on it and the other has the minutes, a
     assert.deepEqual(of(false, false), { nights: 1, clock: false, refused: 0 }); assert.deepEqual(of(false, true), { nights: 1, clock: true, refused: 0 }, 'her own book, by itself, buys a clock and nothing else');
     assert.equal(of(true, true).nights, 5); assert.equal(of(true, true).clock, true, 'and the clock comes with the boat'); assert.equal(of(true, false).nights, t.left >= COUNTY.refused ? 5 : 1);
   }
-  assert.equal(CARRIED.filter(n => n >= COUNTY.floor).length, 1);
+  assert.equal(CARRIED.filter(n => n >= COUNTY.floor).length, 1); assert.equal(COUNTY.floor, PLACES, 'it has to be full, and full is all she may carry');
+  // Whoever she waits for at ten past six isn't there at twenty to eight.
+  const t = sofar({ late: false, left: 2 }), seven = (b: Partial<Bench>) => counted({ dell: false, priya: false, tolly: false, doubt: false, ...b }), nights = (b: Partial<Bench>) => review({ pencil: false, log: false, bench: seven(b) }, t).nights;
+  assert.deepEqual([seven({}), seven({ dell: true }), seven({ priya: true }), seven({ dell: true, priya: true }), seven({ priya: true, tolly: true })], [5, 6, 6, 7, 7]);
+  assert.equal(nights({ dell: true, priya: true }), 2, 'left standing there, he’s the sixth, and she’s the seventh'); assert.equal(nights({ priya: true }), 1, 'waited for, he’s at home'); assert.equal(nights({ priya: true, tolly: true }), 2); assert.equal(nights({ priya: true, tolly: true, doubt: true }), 1, 'she’s been shown one tonight already that wasn’t anybody');
 });
 test('low water: she’ll sit down at twenty past two, and she won’t get up till nine', () => {
   for (const m of upTo(EBBING)) assert.ok(pole(BAR.high + m + 1) <= pole(BAR.high + m), 'it only goes out'); const sits = upTo(400).map(m => BAR.high + m).find(aground)!;
@@ -46,6 +50,16 @@ test('a thousand pounds: eight ways to get there, and one of them is true', () =
   const made = plans.filter(p => meet(p).made); assert.equal(plans.length, 12); assert.equal(made.length, 8); assert.ok(plans.filter(p => p.squat === 365).every(p => !meet(p).made), 'the big one early is the one that loses it');
   for (const p of made) assert.deepEqual([meet(p).said, meet(p).was], [MEET.goal, MEET.goal - 3 * MEET.short]);
   assert.deepEqual(made.filter(p => p.early && again(p).up), [{ squat: 355, bench: 225, early: true }], 'only one of them has another in it, with real plates');
+});
+test('and the bar goes where the sum says, at the pace the sum says', () => {
+  const lefts = new Set<number>([EASY.left]); for (const squat of [350, 355, 365] as const) for (const bench of [220, 225] as const) for (const early of [false, true]) { const p: Lifts = { squat, bench, early }, m = meet(p); for (const l of [m.squat, m.bench, m.dead, again(p)]) { assert.equal(l.up, l.left >= 0); assert.equal(climb(l.left, takes(l.left)), l.up ? 1 : 0, `${l.said} with ${l.left} over`); lefts.add(l.left); } }
+  assert.ok(lefts.size > 8); let slow = 0; for (const left of [...lefts].sort((a, b) => b - a)) {
+    let was = climb(left, 0); assert.equal(was, STICK, 'and it always stops to think about it in the same place'); let top = was;
+    for (const n of upTo(400)) { const k = climb(left, n * takes(left) / 400); assert.ok(Math.abs(k - was) < .02, 'nothing jumps'); if (left >= 0) assert.ok(k >= was); top = Math.max(top, k); was = k; }
+    if (left >= 0) { assert.ok(takes(left) >= slow, 'the less there is over the longer it takes'); slow = takes(left); } else assert.ok(top > STICK && top < STICK + .05, 'nearly');
+    assert.ok(takes(left) < 5);
+  }
+  for (const n of [315, 350, 355, 365, 220, 225, 420, 425, 430, 435]) assert.equal(45 + 2 * plates(n).reduce((a, b) => a + b, 0), n, 'and there are plates for it');
 });
 test('the cabinet: it isn’t the cabinet that’s heavy', () => {
   const kit = carry({ below: 'kit', full: true }), jo = carry({ below: 'jo', full: true }), out = carry({ below: 'kit', full: false }); assert.deepEqual([kit.rests, jo.rests, out.rests], [[10], [6, 12], []]); assert.deepEqual([kit.minutes, jo.minutes, out.minutes], [11, 16, 14]);

@@ -1,7 +1,9 @@
 // Two mornings with something in the wrong place: a yellow airplane on the
-// soft end of a sandbar, and a truck across the only road there is.
+// soft end of a sandbar, and a truck across the only road there is. And a
+// thousand pounds, most of which is in the right place all along.
+import { plates } from '../../../core/afternoons/lift.ts';
 import { LAND } from '../../../core/places.ts';
-import { Kit, M, weld, type Mesh, type Paint, type V3 } from '../../kit.ts';
+import { Kit, M, weld, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { FERRY } from '../ferry.ts';
 import { bus } from '../landing/bus.ts';
 import { P } from '../palette.ts';
@@ -26,9 +28,12 @@ const S = LAND.spit, mid = (v: number) => S.x + 1.1 * Math.sin(v * 4.2) - .9 * v
 const sand = (x: number, z: number): number => { const v = Math.min(1, Math.max(0, (z - 11) / 38)), u = (x - mid(v)) / wide(v); return .44 - .66 * Math.abs(u) ** 1.9 - .48 * (v - .5) ** 2; };
 /** Where she comes to rest first, and how far one length of winding brings her. */
 const LAY = 15.1, BAY = .92, BOW = 3.45, BAYS = 10, WOOD: Paint = { c: 0xa58a62, m: M.wood, vary: .1 }, MUD: Paint = { c: 0x51473a, m: M.ground, vary: .05 }, LINE: Paint = { c: 0xb7a274, m: M.rope, vary: .05 };
-/** Somewhere for people to stand in her wheelhouse so that whoever's steering can see their faces. Nothing to look at: it's only floor. */
+/** Somewhere for people to stand in her wheelhouse so that whoever's steering can see their faces, and somewhere for her to sit and look at who's on the bench. Nothing to look at: it's only floor. */
 function aboard(): Mesh {
-  const k = new Kit(5612), y = FERRY.roof + .08, [x, , z] = FERRY.eye; for (const [n, a, c] of [['radio', 3.25, .9], ['left', 1.48, .9], ['right', 1.98, -1.2], ['back', -.35, -1.1]] as const) k.mark('ferry.' + n + 'Side2', a, y, c, Math.atan2(x - a, z - c)); return k.build();
+  const k = new Kit(5612), y = FERRY.roof + .08, [x, , z] = FERRY.eye; for (const [n, a, c] of [['radio', 3.25, .9], ['left', 1.48, .9], ['right', 1.98, -1.2], ['back', -.35, -1.1]] as const) k.mark('ferry.' + n + 'Side2', a, y, c, Math.atan2(x - a, z - c));
+  const R = FERRY.roof + .07, [px, pz] = [-.52, .05], S = FERRY.bench, to = (a: number, c: number) => Math.atan2(px - a, pz - c); k.mark('ferry.perch', px, R, pz, -2.4, 'sit', .52);
+  for (const [n, a, c] of [['along', -3.5, -.45], ['far', -5.6, -2.05]] as const) k.mark('ferry.' + n, a, R, c, to(a, c));
+  k.mark('ferry.top', -.55, R, -1.3, to(-.55, -1.3)).mark('ferry.fare', 2.62, y, -1.0, Math.PI / 2).mark('ferry.bitt', -7.6, 1.62, -1.02, -2.25).anchor('ferry.lamp', -3.05, R, .1).anchor('ferry.place3', S[2], R + .95, -2.28).anchor('ferry.place6', S[5], R + .95, -2.28).mark('ferry.book', S[5], R + .445, -2.24, .2, 'sit', -.445).mark('ferry.plaque', FERRY.wheel.x0 + .05, FERRY.roof + 2.045, -.32, Math.PI / 2, 'sit', -1.965); return k.build();
 }
 /** `gone` in lengths wound, `water` in hundredths of the way up to her engine, `planks` down in front of her, `bogged`, and whether the `sign` is still up. */
 export function aground(o?: Opt): Mesh {
@@ -50,7 +55,7 @@ export function aground(o?: Opt): Mesh {
   const wx = 6.2, wz = 31.2, wy = sand(wx, wz), iron = tint(P.iron, 0x4d565a), drum: V3 = [wx, wy + .56, wz];
   k.paint({ ...WOOD, c: 0x6f5a42 }); for (const e of [-1, 1]) { k.beam([wx + e * .42, wy + .06, wz - .7], [wx + e * .42, wy + .06, wz + .7], .12, .12).beam([wx + e * .42, wy + .08, wz - .5], [wx + e * .42, wy + .74, wz], .08, .1).beam([wx + e * .42, wy + .08, wz + .5], [wx + e * .42, wy + .74, wz], .08, .1); for (const f of [-.62, .62]) k.paint(iron).beam([wx + e * .54, wy - .3, wz + f], [wx + e * .5, wy + .34, wz + f * 1.1], .03).paint({ ...WOOD, c: 0x6f5a42 }); }
   k.push().move(...drum).roll(HALF).paint(LINE).cyl(.15, .52, 0, -.26, 0, 14).paint(iron).cyl(.2, .03, 0, -.3, 0, 14).cyl(.2, .03, 0, .27, 0, 14).cyl(.03, 1.2, 0, -.6, 0, 8).pop();
-  k.paint(iron).beam([wx + .6, wy + .56, wz], [wx + .6, wy + .86, wz + .2], .04).paint({ ...WOOD, c: 0x8d6a46 }).tube([[wx + .6, wy + .86, wz + .2], [wx + .84, wy + .86, wz + .2]], .026, 7); k.anchor('mud.crank', wx + .72, wy + .86, wz + .2).anchor('mud.line', 6.1, sand(6.1, 27.6) + .42, 27.6);
+  k.anchor('mud.axle', wx + .62, wy + .56, wz).anchor('mud.crank', wx + .72, wy + .86, wz + .2).anchor('mud.line', 6.1, sand(6.1, 27.6) + .42, 27.6);
   // Hers, as far as the winch, and what's left of it, as far as Etta.
   const post: V3 = [8.85, sand(8.85, 32.2), 32.2], hand: V3 = [7.95, sand(8.1, 31) + 1.02, 31.05], held = num(o, 'rope', 1); k.paint({ ...WOOD, c: 0x5c4c3b }).cyl(.115, 1.5, post[0], post[1] - .4, post[2], 11, .1).paint(P.iron).cyl(.121, .05, post[0], post[1] + .98, post[2], 11); k.anchor('mud.post', post[0], post[1] + .72, post[2]);
   if (num(o, 'post')) { k.paint(LINE); for (const h of [.6, .66, .72]) k.push().move(post[0], post[1] + h, post[2]).pitch(HALF).torus(.135, .02, 0, 0, 0, 14, 6).pop(); k.sag(drum, [post[0] - .12, post[1] + .66, post[2] + .06], .1, .019, 8).sag([post[0], post[1] + .62, post[2] - .13], hand, .12, .019, 7).sag(hand, [7.62, sand(7.62, 30.7) + .02, 30.7], .06, .019, 6); for (let i = 0; i < 3; i++) k.push().move(7.5, sand(7.5, 30.5) + .02 + i * .03, 30.5).pitch(HALF).torus(.2 - i * .018, .019, 0, 0, 0, 16, 5).pop(); }
@@ -103,7 +108,7 @@ export function flat(o?: Opt): Mesh {
     // October. Hers is the near back wheel, and he has stopped where he can see it.
     k.anchor('flat.wheel2', 251.62, Y + .45, 76.05); if (!up) k.paint(TYRE).push().move(251.54, Y + .05, 76.05).turn(HALF).ball(.36, .07, .16, 0, 0, 0, 12, 5).pop();
     parts.push(stand(truck(false, !!num(o, 'painted'), true), [250.9, Y, 67.2], -HALF - .06, renamed(s => s.startsWith('b') && s.length === 2 ? 'c' + s[1] : s === 'cab' ? 'cab' : s === 'hood' ? 'board' : 'truck.' + s)));
-    nail('october', 254.9, 78.2, -2.3); nail('dot', 253.0, 75.2, .75); nail('nuts2', 252.35, 76.15, -HALF); nail('window', 249.3, 69.0, 2.5); for (const [i, x, z, f] of [[0, 252.15, 77.35, -HALF], [1, 252.15, 77.95, -HALF], [2, 252.2, 75.05, -HALF], [3, 251.35, 74.25, .1], [4, 250.7, 74.25, .1]] as const) nail('o' + i, x, z, f);
+    nail('october', 254.9, 78.2, -2.3); nail('dot', 253.75, 74.8, .4); nail('nuts2', 252.35, 76.15, -HALF); nail('window', 249.3, 69.0, 2.5); for (const [i, x, z, f] of [[0, 252.15, 77.35, -HALF], [1, 252.15, 77.95, -HALF], [2, 252.2, 75.05, -HALF], [3, 251.35, 74.25, .1], [4, 250.7, 74.25, .1]] as const) nail('o' + i, x, z, f);
     return weld([k.build(), ...parts]);
   }
   const fixed = !!num(o, 'fixed'), t = truck(!fixed && !soft, false, false), tilt = fixed || soft ? 0 : up ? -.05 : .042; tip(t, tilt, soft ? -.2 : fixed ? 0 : up ? .02 : -.02);
@@ -113,4 +118,24 @@ export function flat(o?: Opt): Mesh {
   nail('me', 248.35, 81.2, .3); nail('walt', 248.0, 84.7, 2.9); nail('kit', 249.75, 85.35, -2.7); nail('nuts', 248.62, 86.2, .05); nail('count', 249.05, 84.1, 0); nail('boot', 248.55, 79.5, HALF); nail('step', 249.18, 79.05, -.75, 'sit', .42);
   for (const [i, x, z, f] of [[0, 249.75, 86.5, 0], [1, 250.32, 86.52, 0], [2, 250.9, 86.5, 0], [3, 251.48, 86.52, 0], [4, 247.05, 87.35, HALF], [5, 247.0, 87.95, HALF], [6, 247.05, 88.55, HALF], [7, 247.62, 86.62, .5], [8, 252.06, 86.5, 0]] as const) nail('r' + i, x, z, f);
   return weld([k.build(), ...parts]);
+}
+
+// ---- iron
+/** What a plate says, and how big it is: from the middle to the edge, and how thick. */
+const SIZE: Record<number, [number, number]> = { 45: [.225, .045], 25: [.165, .038], 10: [.115, .028], 5: [.09, .022], 2.5: [.072, .017] }, CAST = [0x33383a, 0x6a4a3c, 0x33383a, 0x3b3f3c];
+/** A bar with its plates on, along x, with the middle of it where the middle is. The first one on each end came from the yard. It says so, on the back, very small. */
+export function ironBar(o?: Opt): Mesh {
+  const k = new Kit(5640), said = num(o, 'load', 45), bar: Paint = { c: 0x9aa0a0, m: M.metal, vary: .03 }, dark: Paint = { c: 0x5b605f, m: M.metal, vary: .06 }, w = 1.1;
+  k.push().roll(HALF); for (let i = 0; i < 20; i++) { const u = -.655 + i * .0655, rough = Math.abs(u + .033) > .13 && Math.abs(Math.abs(u + .033) - .41) > .02; k.paint(rough ? dark : bar).cyl(.0145, .0656, 0, u, 0, 10); } for (const s of [-1, 1]) { k.paint(bar).cyl(.0252, w - .665, 0, s > 0 ? .665 : -w, 0, 12).cyl(.037, .022, 0, s > 0 ? .653 : -.675, 0, 14); } k.pop();
+  const each = plates(said); for (const s of [-1, 1]) {
+    let x = .68; for (const [i, lb] of each.entries()) {
+      const [r, t] = SIZE[lb], face = i === each.length - 1 || SIZE[each[i + 1]][0] < r - .02, yard = i === 0 && lb === 45 && !o?.real, c: Paint = { c: yard ? 0x3f5662 : CAST[i % 4], m: M.metal, vary: .05 }, n = lb > 20 ? 30 : 18;
+      k.push().move(s * (x + t / 2), 0, 0).roll(-HALF * s).paint(c).lathe([...(i ? [] : [[.028, -t / 2] as V2]), [r - .005, -t / 2], [r, -t / 2 + .006], [r, t / 2 - .006], [r - .005, t / 2], ...(face ? [[r * .85, t / 2], [r * .81, t * .16], [r * .34, t * .16], [r * .27, t / 2], [.027, t / 2]] as V2[] : [])], n, 0, 0, 0, { caps: false }).pop();
+      if (yard) for (const up of [0, 1]) k.push().move(s * (x - .0008), 0, 0).turn(-HALF * s).roll(up * Math.PI).paint({ c: 0x7d929c, m: M.metal, vary: 0 }).letters('20 KG', .03, 0, .118, 0, { weight: .0055, track: .3 }).pop();
+      if (face && lb === 45 && !yard) for (const up of [0, 1]) k.push().move(s * (x + t * .66 + .001), 0, 0).turn(HALF * s).roll(up * Math.PI).paint({ c: 0x6d7473, m: M.metal, vary: 0 }).letters('45', .052, 0, .1, 0, { weight: .012 }).pop();
+      x += t + .003;
+    }
+    k.push().move(s * (x + .018), 0, 0).roll(-HALF * s).paint({ c: 0x2a2826, m: M.metal }).cyl(.042, .03, 0, -.015, 0, 12).pop();
+  }
+  return k.build();
 }

@@ -22,6 +22,7 @@ The build needs `curl`, Python 3 with numpy and Pillow, and no npm package that 
 | thin | `body.mjs`, `slim.mjs` | which triangles are kept at three distances. Corners are only taken away, never moved |
 | shapes | `shapes.mjs` | 96 kinds of people become 28 directions for heads and 22 for bodies, plus 101 features of a face and 65 movements of it |
 | weights | `weights.mjs` | which joints a point answers to |
+| own hands | `own.mjs` | the arms of the same base mesh once more, whole, for the player's own hands: 1,981 faces with the shares of the same directions, features and nail masks |
 | skin | `skin.mjs`, `atlas.mjs`, `pix.mjs` | six skins by age and sex, divided by their own tone, and masks for lips, stubble, lines, nails. The empty floor of the picture between two patches is filled with skin values (`settle`), because a coarse triangle may cut across it |
 | clothes | `tailor.mjs`, `wardrobe.mjs` | 38 garments: cut, mended, turned the right way out, thinned, tied to the body, folds and light baked |
 | hair | `hair.mjs`, `strands.mjs` | 21 styles, beards, brows and lashes as lines on the scalp, and the one picture they are cut from |
@@ -41,7 +42,7 @@ Runs in the worker (`src/worker/shop.ts`), without three.js. Nothing in it asks 
 
 Three rules keep clothes on people who move. Pictures from in front did not show the faults behind them, so they have a test of their own:
 
-- What sits on a head goes with the head bone and nothing else (`garment` in `data.ts`). Caps and glasses once hung on the neck and stayed behind when their wearer looked down.
+- What sits on a head goes with the head bone and nothing else (`garment` in `data.ts`). A peak or a wide brim keeps the shape it was made in and is only turned and stretched as a whole (`stiffen` in `model.ts`); tied to brows and eyelids it came out in waves. Caps and glasses once hung on the neck and stayed behind when their wearer looked down.
 - Whatever lies deep inside a garment that closes around the body is not drawn, and near the hem it lies a little lower (`tent` and `SINK` in `model.ts`). A coat stands off the small of the back, so being close to the body is no measure of being covered.
 - Cloth that rests on a lap goes with the leg (`onLap`). Halfway between hip and leg it sinks below the thigh, and the thigh comes through.
 
@@ -52,6 +53,10 @@ Until the files arrive a figure stands on the joints of a plain grown person (`r
 ## Drawing somebody
 
 One geometry holds all distances. `Watch` in `shell.ts` picks one just before the picture is made: near up to 5.2 m, middle up to 15 m, then far, as a 52 degree lens sees it.
+
+A crowd gets less. `SHARE` in `shell.ts` says how many people in the picture may be near and middling at once: 9 and 18 where the sun's first picture is 2,048 wide, 4 and 9 where it is 1,536, 3 and 6 below that. The nearest come first. When somebody goes from near to middle, both shapes are drawn for a quarter of a second in one grain, each where the other is not, so nobody sees a face change. A cut of the camera does not wait for that.
+
+Shadows are one draw. Whoever is near casts the middling shape into the sun's nearest picture. Everybody else, and everybody in the wider pictures, casts the far shape.
 
 | Distance | At most | Measured mean | Draw calls |
 | --- | --- | --- | --- |
@@ -64,16 +69,28 @@ One geometry holds all distances. `Watch` in `shell.ts` picks one just before th
 - `shade.ts` is all the surface shading there is for people. The town's light comes in through `seam.ts` and nowhere else.
 - `sheets.ts` lays the pictures out as layers that everybody shares. A garment gets a layer when somebody first wears it.
 - `fine.ts` draws pores, stubble, twill, denim, wool, knit, leather and nylon on the page instead of downloading them.
-- `units.ts` is a table of the 65 movements of a face for the graphics card. Up to 16 act at once.
+- `units.ts` is a table of the 65 movements of a face for the graphics card. Up to 22 act at once.
+- A garment can carry a mark (`MARK` in `wear.ts`): bands, stripes, a name, reflective tape, one odd color. `marked` in `shade.ts` draws it from how far up the body a point is, so it costs no picture.
+- Knitwear has its shape from `WOOL` in `wardrobe.mjs`: ribs that hold cuff and hem, wool that hangs over them, a seam round the armhole, folds inside the elbow, and for sweaters a yoke of ropes and ladders.
 - `tint.ts` is everything about somebody that is a color or a slider.
 - Hair is drawn as solid cards with alpha turned into coverage. It writes that coverage into the picture's alpha, where other surfaces write how much of their light has a direction. Corner shade therefore treats hair as lit from all round.
 - Skin is drawn from outside only. Cloth and hair are drawn from both sides, and a back face counts as an inside: darker, with softer folds. So a garment must be wound the right way out; `Tailor.turned` in the pipeline sees to it.
 
 ## Moving somebody
 
-`puppet.ts` settles the feet first, hangs the pelvis from them, raises the back, lets the head find what it looks at, and does the hands last. `gaits.ts` and `stride.ts` are how people get about; every step is planned, so feet do not slide. `stances.ts` is how they stand, sit, lie and steer. `acts.ts` is what they do. `mind.ts` is breath, weight, glances and the face. `mitts.ts` is what a hand can do.
+`puppet.ts` settles the feet first, hangs the pelvis from them, raises the back, lets the head find what it looks at, and does the hands last. `gaits.ts` and `stride.ts` are how people get about; every step is planned, so feet do not slide. `stances.ts` is how they stand, sit, lie and steer. `acts.ts` is what they do. Everyday rounds such as eating, reading or sweeping have a beat of their own for everybody (`ROUNDS` in `puppet.ts`), so that nobody at a table lifts a hand together with the neighbor. `mind.ts` is breath, weight, glances and the face. `mitts.ts` is what a hand can do.
 
-The player's own hands are still the older, modeled ones: `own.ts`, `ownarm.ts`, `paw.ts`, `glove.ts`, `hand.ts`, `clay.ts`, `body.ts`, `face.ts`.
+**Feelings.** `feel.ts` has seven: tired, worried, glad, angry, grieving, embarrassed, amused. Each says what brows, lids and mouth do, how somebody stands and breathes, where the hands go, how fast they turn and what they fidget with. `figure.mood({ feel: 'worried', much: .8 })` sets one. The two old numbers, ease and joy, still work.
+
+**Speech.** `figure.speak(seconds, energy, text)` works out which of 14 mouth shapes comes when from the letters of the line, with stress, rests at commas and full stops, a breath before a long line and closed lips at the end (`speech.ts`). Without a text the mouth moves as before, in made-up syllables. While they talk, eyes look away to think and come back to finish. A lock in `mind.ts` keeps two people from blinking at the same moment.
+
+**Hands on things.** `fit.ts` closes a hand on the real triangles of what it holds: every finger bends until its pad touches. `mitts.ts` knows the plans: bar, page, slip, tool, palm, hook. A ticket is held by its end between thumb and forefinger. A box is carried by its two sides.
+
+**Forward and back.** `figure.along(seconds)` puts somebody at that moment of the walk they are on, in any order. Legs, pelvis and place depend on that number alone; breath, blinks and glances go on. `null`, `place()` and a new `walk()` end it. It never calls back for a footfall or an arrival.
+
+## The player's own hands
+
+`ownrig.ts` holds 38 joints for two arms, `ownbody.ts` shapes the skin of the same person at the same age from `own.bin` (`ownSkin`), `ownsleeve.ts` puts the sleeve they really wear around it, and `ownarm.ts` puts both together. `skinown.ts` draws nails, knuckles, tendons and veins on the page. `own.ts` moves them and holds things, `paw.ts` and `gauge.ts` say how a hand closes on what. A hand that is sent to close round something looks for what is really there (`found` in `own.ts`): if a handle lies up to six centimeters beside that place, it closes on the handle. `ownNeeds(o)` lists the files. A desktop gets about 20,000 triangles for an arm. Phones with a small picture get the shape before the last smoothing step.
 
 ## Adding things
 
@@ -92,23 +109,39 @@ The player's own hands are still the older, modeled ones: `own.ts`, `ownarm.ts`,
 
 Measured in the build container (four shared cores, no graphics card). They say nothing about a phone.
 
-- Files: 106 in `public/people`, 1,948,313 bytes in all. The opening scene asks for 66 of them, 1,438,710 bytes, as counted in the running game.
-- Triangles: the cast at three ages each and 1,000 residents, 1,119 people. Nobody is over a limit. The largest are 13,944, 3,392 and 893. `node tools/people/count.mjs` counts again.
-- Shaping one near figure: counted several times while other work ran on the machine, half of them took under 12 to 18 ms and nine in ten under 19 to 28 ms. The slowest one of each count took 25 to 96 ms, and 30 ms was the limit we had set. The first one ever takes half a second to a second, because the data has to be unpacked.
-- One near figure, Nell, holds 611,586 bytes on the graphics card.
+- Files: 107 in `public/people`, 2,053,098 bytes in all. The opening scene asks for 67 of them, 1,537,067 bytes, as counted in the running game. 56,819 of those are the player's own hands, which are fetched last because the first picture does not show them.
+- Triangles: the cast at three ages each and 1,000 residents, 1,119 people. Nobody is over a limit. The largest are 13,950, 3,392 and 893. `node tools/people/count.mjs` counts again.
+- Shaping one near figure: half of them under 13.4 ms, nine in ten under 17.3 ms. The first one ever takes about half a second, because the data has to be unpacked.
+- The two arms of the player: 47 to 156 ms whenever somebody else's life begins or the sleeve changes.
 - Pictures for people take about 40 MB on a phone, worked out from their sizes and not measured on one.
+
+What all people in view cost together, shadows and reflections included, as triangles and draw calls. The mean of nine pictures in a row, and the dearest one, in which all three of the sun's pictures are new:
+
+| Scene | Tier | People in the picture | Mean | Dearest picture | Before, mean | Before, dearest |
+| --- | --- | --- | --- | --- | --- | --- |
+| meeting | high | 28 | 119,371 / 71 | 150,387 | 199,821 / 71 | 318,025 |
+| meeting | medium | 16 | 48,796 / 40 | 71,353 | 72,720 / 40 | 121,264 |
+| fair | high | 10 | 114,090 / 57 | 147,636 | 115,020 / 52 | 177,676 |
+| fair | medium | 6 | 68,825 / 36 | 95,468 | 82,699 / 32 | 133,126 |
+| square-day | high | 13 | 52,418 / 41 | 77,609 | 77,264 / 40 | 132,212 |
+| square-day | medium | 6 | 20,547 / 23 | 35,973 | 32,099 / 23 | 59,957 |
+
+The high tier was counted at 1,440 by 900, the medium one at 390 by 844. The aim was 250,000 and 120,000.
 
 ## What is still weak
 
 In the order of how much it hurts:
 
-1. Faces hardly act. Mouths do not follow the captions yet, and a feeling is hard to read from three meters.
-2. The player's own hands are still the older ones. Next to the new people they look like models.
-3. Hands do not really meet things. Giving and taking miss by some centimeters, and a ticket is held flat in front of the face. `hop` looks like a crouch.
-4. Hair does not move. Long hair falls in stiff sheets, locs are thick, angular ropes, and wet-looking locks lie on some foreheads.
-5. Cloth does not move either. Folds are baked in, sleeves do not crease at the elbow, dark pleats show at some armpits, and the back of a nightshirt or a long coat hangs like a board when somebody sits or lies.
-6. Faces turn dark and red against bright windows in warm rooms. Dark skin is a little too glossy, and the whites of eyes are too bright.
-7. Bags are hard boxes, the outlines of hats are slightly angular, and glasses have no lenses.
-8. From near to middle distance, at 5.2 m, neck bands and the outline of hair get coarser at once. Somebody who looks for it can see the change.
-9. Story details are missing: the name on the shop coat, stripes on hi-vis, and odd socks. Pajamas have lost their stripes, and sweaters the bands of a second color that the older ones had. The end of one scarf is ragged, and the soles of wellingtons are wavy.
+1. Hair does not move. Long hair falls in stiff sheets, locs are thick, angular ropes, and hair that is combed back ends in a row of small teeth against the sky.
+2. Cloth does not move either. Folds are baked in. A long coat or a nightshirt still hangs like a board when somebody sits or lies down.
+3. The hands of others have pointed knuckles when they are bent and seen from less than a meter.
+4. Feelings are there, but scenes have to ask for them. Only a handful do.
+5. In a warm room, faces that turn away from the window are still a little too orange, and ears and nostrils go red first.
+6. Bags are hard boxes, and glasses have no lenses. A lens would have to be drawn with the hair, because of how edges are smoothed.
+7. White hair under a cap comes out in ragged flakes at the temple.
+8. The own hands have more veins and tendons than most photographs show, and the sleeve does not press into the wrist when the hand bends far back.
+9. One end of one scarf is ragged, the soles of wellingtons are wavy, and the odd sock hardly shows while its owner sits.
 10. From far away some armpits show a dark slit, and hems are zigzag lines.
+11. Somebody who crouches has elbows as high as the shoulders, a coat that stands off behind like a tail, and pale splinters at the bent knees.
+12. The collar of Ruth's coat is jagged at the shoulder, and Dell's vest gapes at the armholes.
+13. A bright blue smear was once seen on Ruth's coat in the bus. It has not been looked into.

@@ -17,7 +17,9 @@ export const tube = (which: 'waited' | 'left', minute: number, state: 'on' | 'da
 export const overnight: Script = noon('overnight', function* (s) {
   const w = s.world, T = (m: number) => OVERNIGHT + m, ate = noted(w, 'thousand.cake') === 'eaten', load: Load = { waited: 'on', left: 'on', screens: 2, lamp: false };
   const show = (m: number, dead = false) => { const st = (k: 'waited' | 'left', lit: boolean) => tube(k, NIGHT.from + inside(load[k], m - NIGHT.from), dead || load[k] === 'off' ? 'off' : lit ? 'on' : 'dark'); s.thing('dots', 'repair.dots', st('waited', load.screens > 0)).thing('dots2', 'repair.dots2', st('left', load.screens > 1)); };
-  s.cut('front', ARI, 'repair.bench', { t: T(NIGHT.from), look: 'repair.dots2', stance: 'sit', title: 'A Friday in December', sub: 'Half past eleven at night, and all the lights just went out', weather: 'storm' }).put(BIX, 'repair.stool', { stance: 'sit', gaze: `p:${ARI}` }).thing('battery', 'repair.plug').thing('dynamo', 'repair.crank').thing('notebook', 'repair.pad'); show(NIGHT.from);
+  // The battery, what came with it, and something to write on.
+  const kit = () => s.thing('battery', 'repair.plug').thing('dynamo', 'repair.crank').thing('dynamoArm', 'repair.axle').thing('notebook', 'repair.pad');
+  s.cut('front', ARI, 'repair.bench', { t: T(NIGHT.from), look: 'repair.dots2', stance: 'sit', title: 'A Friday in December', sub: 'Half past eleven at night, and all the lights just went out', weather: 'storm' }).put(BIX, 'repair.stool', { stance: 'sit', gaze: `p:${ARI}` }); kit(); show(NIGHT.from);
   s.see('The back of the repair shop. There’s weather on the roof. All of Front Street’s gone dark, except for two screens, and a lamp that Bix runs off a motorcycle.').say(BIX, 'What’s *that* running on?', { to: ARI }).say(ARI, 'The spare battery off the Otherwise.', { to: BIX }).say(BIX, 'Does Bram know?').say(ARI, 'He knows it’s somewhere.');
   s.say(ARI, 'They’ve been going since October. The October before last. I started them off exactly the same, with one minute different.', { to: BIX }).say(BIX, 'Which minute?').say(ARI, 'That one, the bus waited. That one, it went.').rest(.8).say(BIX, 'And what’s different now?').say(ARI, 'Where it went, he’s got a job on the boats. Where it waited, he’s bought a chair.');
   s.think('I only wanted to see how long it’d be before you couldn’t tell. I didn’t mean to get fond of them.');
@@ -29,7 +31,7 @@ export const overnight: Script = noon('overnight', function* (s) {
   ], { self: 'dark', knew: ['seven hours till it’s light'] });
   load.screens = see === 'dark' ? 0 : see === 'one' ? 1 : 2; show(NIGHT.from + 4);
   if (see !== 'lit') s.hear('switch', undefined, { at: 'repair.dots' }).rest(.8).see(see === 'dark' ? 'Now there’s nothing to look at. But there’s a hum. There’s two, not quite together.' : 'One of them goes dark. It’s still humming.');
-  s.until(T(NIGHT.from + 9)).hear('doorWood', undefined, { at: 'repair.door' }).put(RUTH, 'repair.kit', { act: 'breathless', gaze: `p:${ARI}` }).thing('lantern', `p:${RUTH}`, 'lit').say(RUTH, 'Your mother’s lost a shutter. She wants to know if you’re alive.', { to: ARI }).say(ARI, 'Tell her yes.', { to: RUTH }).say(RUTH, 'I’m not going back out in *that*.').rest(.6);
+  s.until(T(NIGHT.from + 9)).hear('doorWood', undefined, { at: 'repair.door' }).put(RUTH, 'repair.kit', { act: 'breathless', gaze: `p:${ARI}` }).thing('lantern', `p:${RUTH}`, 'lit').say(RUTH, 'Your mother’s lost a shutter. She wants to know if you’re alive.', { to: ARI }).say(ARI, 'Tell her yes.', { to: RUTH }).does(RUTH, 'hips', { loop: true }).say(RUTH, 'I’m not going back out in *that*.').rest(.6);
   if (ate) s.thing('cakeBox', `p:${RUTH}`).say(RUTH, 'I brought the box. It was by the door. There’s nothing in it. There’s a fork.', { to: BIX }); else s.thing('cake', `p:${RUTH}`).say(RUTH, 'The freezer’s off. This has done two of these already, and I’m not asking it to do three.', { to: BIX }).say(BIX, 'Isn’t that Kit’s?', { to: RUTH }).say(RUTH, 'It’s *melting*, Bix.');
   s.say(RUTH, 'Which one am I in?', { to: ARI }).say(ARI, 'Both.', { to: RUTH }).say(RUTH, 'What am I doing?').rest(.6).say(ARI, 'It’s twenty to twelve. You’re asleep, I should think. In both.');
   const lastTill = (l: Load) => lasts(l) ? 'It’d see the morning.' : `Till ${clockText(T(until(l)))}.`;
@@ -48,10 +50,10 @@ export const overnight: Script = noon('overnight', function* (s) {
   show(NIGHT.from + 12); s.rest(1).say(ARI, 'Think there’s somebody on the other one wondering where we went?').rest(3.2);
   let end = until(load), wrote = false, held = lasts(load); const both = keep === 'both' || keep === 'slow';
   if (!held) {
-    s.fade('black', 1.6).cut('front', ARI, 'repair.bench', { t: T(end - 3), look: 'repair.plug', stance: 'sit', weather: 'storm' }).put(BIX, 'repair.stool', { stance: 'sit', act: 'sleep' }).put(RUTH, 'repair.kit', { act: 'fold', gaze: 'repair.plug' }).thing('lantern', 'repair.warm', 'lit'); show(end - 3);
+    s.fade('black', 1.6).cut('front', ARI, 'repair.bench', { t: T(end - 3), look: 'repair.plug', stance: 'sit', weather: 'storm' }).put(BIX, 'repair.stool', { stance: 'sit', act: 'sleep' }).put(RUTH, 'repair.kit', { act: 'fold', gaze: 'repair.plug' }).thing('lantern', 'repair.warm', 'lit'); kit(); show(end - 3);
     s.see(`${cap(clockText(T(end - 3)))}. Bix has gone to sleep sitting up. The hum’s started to sag.`).say(RUTH, 'How long?', { to: ARI }).say(ARI, `${cap(minutesOf(3))}.`, { to: RUTH });
     const { a } = yield* s.ask('last', [
-      { id: 'crank', say: 'Wind the emergency crank', on: 'repair.crank', how: 'crank', aside: 'It came with the battery. It’s for the radio.' },
+      { id: 'crank', say: 'Wind the emergency crank', on: 'repair.crank', how: 'crank', play: 'crank', with: { turns: 3 }, aside: 'It came with the battery. It’s for the radio.' },
       { id: 'write', say: 'Write down where they’ve got to', on: 'repair.pad', how: 'write', aside: 'Every dot. It’s only about forty dots.' },
       { id: 'sit', say: 'Just sit with them', on: 'repair.type', how: 'listen' },
     ], { self: 'write' });
@@ -59,7 +61,7 @@ export const overnight: Script = noon('overnight', function* (s) {
     else if (a === 'write') { wrote = true; s.me({ act: 'write', at: 'repair.pad' }).hear('pencil', undefined, { gain: .5 }).say(ARI, `${cap(clockText(T(inside(keep === 'slow' ? 'slow' : 'on', end - NIGHT.from) + NIGHT.from)))}. Asleep. Asleep. Asleep. On the stairs.`).say(RUTH, 'Who’s on the stairs?', { to: ARI }).say(ARI, 'I am.', { to: RUTH }); }
     s.until(T(end)); show(end, true); load.waited = load.left = 'off'; s.rest(1).see('And then there isn’t a hum. It takes a minute to work out what’s missing.').rest(2.4);
   }
-  s.fade('black', 2).cut('front', ARI, 'repair.bench', { t: T(NIGHT.dawn), look: 'repair.dots', stance: 'sit', title: '', sub: 'Half past six in the morning', weather: 'haze' }).put(BIX, 'repair.stool', { stance: 'sit', act: 'sleep' }).put(RUTH, 'repair.kit', { gaze: 'repair.dots' }).thing('lantern', 'repair.warm', 'off'); show(NIGHT.dawn, !held);
+  s.fade('black', 2).cut('front', ARI, 'repair.bench', { t: T(NIGHT.dawn), look: 'repair.dots', stance: 'sit', title: '', sub: 'Half past six in the morning', weather: 'haze' }).put(BIX, 'repair.stool', { stance: 'sit', act: 'sleep' }).put(RUTH, 'repair.kit', { gaze: 'repair.dots' }).thing('lantern', 'repair.warm', 'off'); kit(); show(NIGHT.dawn, !held);
   s.hear('switch', 'Every light in the shop comes on at once, and a radio.', { at: 'repair.counter' });
   let slow = false, back = false;
   if (held && both) {

@@ -488,8 +488,9 @@ export class Kit {
   }
   /** Painted letters. Strokes, not a font file. Drawn in local XY facing +Z. */
   letters(text: string, height: number, x = 0, y = 0, z = 0, opt: { weight?: number; track?: number; align?: 'left' | 'middle' | 'right'; depth?: number; hand?: number } = {}): this {
-    const weight = opt.weight ?? height * 0.15, track = opt.track ?? 0.26, hand = opt.hand ?? 0, k = height / 6;
-    this.shade();
+    const weight = opt.weight ?? height * 0.15, track = opt.track ?? 0.26, hand = opt.hand ?? 0, k = height / 6, was = this.cur;
+    // Signwriting has no shine on it to lose the letters in.
+    if (was.m === M.paint && !was.v) this.cur = { ...was, v: 1 }; this.shade();
     const width = measure(text, track) * k;
     let pen = x - (opt.align === 'left' ? 0 : opt.align === 'right' ? width : width / 2);
     for (const ch of text.toUpperCase()) {
@@ -502,7 +503,7 @@ export class Kit {
       }
       pen += (g.w + track * 6) * k;
     }
-    return this;
+    this.cur = was; return this;
   }
 
   get vertices() { return this.nv; }

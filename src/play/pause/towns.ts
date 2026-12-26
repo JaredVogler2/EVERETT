@@ -60,11 +60,12 @@ export class Towns {
   private guard() { const on = !this.idle && !this.taken && this.trouble !== 'none' && turnOf(this.id, this.turn) !== this.safe; if (on === this.guarding) return; this.guarding = on; if (on) window.addEventListener('beforeunload', this.hold); else window.removeEventListener('beforeunload', this.hold); }
 
   // ---- keeping
-  private dirty = false; private warned = false; private took = 0; private going: Promise<Put> | null = null; private timer: ReturnType<typeof setTimeout> | undefined;
+  private noted = 0; private dirty = false; private warned = false; private took = 0; private going: Promise<Put> | null = null; private timer: ReturnType<typeof setTimeout> | undefined;
   private get label(): Label { return { id: this.id, turn: this.turn, build: BUILD, reminder: this.last[this.here] ?? reminderOf(this.app.frame!, null) }; }
   /** Every answer is kept. One that matters is kept at once, and the small ones wait for a town so heavy that keeping it is work. */
   private heard(f: Frame, act: Act | null) {
-    if (f.desk) return; const moved = f.here !== this.here; if (act || !this.last[f.here]) this.last[f.here] = reminderOf(f, act); this.here = f.here; if (!act && (!moved || !f.length)) return;
+    // Nothing done at the table is in anybody's history, but what was found out there is worth keeping.
+    const news = (f.noted ?? 0) !== this.noted; this.noted = f.noted ?? 0; if (f.desk) { if (news) this.touch(); return; } const moved = f.here !== this.here; if (act || !this.last[f.here]) this.last[f.here] = reminderOf(f, act); this.here = f.here; if (!act && (!moved || !f.length)) return;
     this.turn++; this.dirty = true; if (this.took < 80 || act?.weigh || f.view.beats.some(b => b.b === 'cut')) this.put(); else this.timer ??= setTimeout(() => this.put(), Math.min(8000, this.took * 12));
   }
   /** Something about the town changed that nobody in it would notice, such as the name of a history. */

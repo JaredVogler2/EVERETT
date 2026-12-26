@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { Ambience, around, FAINT, FEW, type Here } from '../src/audio/ambience.ts';
 import { away, createSound } from '../src/audio/index.ts';
 import { MOST, moments, nth, turnout, when } from '../src/audio/beats.ts';
-import { Fader, Reel } from '../src/audio/bank.ts';
+import { Fader, Reel, turned } from '../src/audio/bank.ts';
 import { BEDS, plain, SHARED, STRETCH, stretch } from '../src/audio/beds.ts';
 import { Stretch } from '../src/audio/beds/stretch.ts';
 import { blow, CEILING, CUES, edge, nameOf, perform, uneven, usual } from '../src/audio/cues.ts';
@@ -195,4 +195,12 @@ test('with no sound card everything can still be asked for', async () => {
   assert.equal((globalThis as { AudioContext?: unknown }).AudioContext, undefined); const s = createSound();
   assert.equal(await s.unlock(), false); assert.equal(s.ready, false); s.play('bell', { at: [1, 2, 3], gain: 1 }); s.rhythm('knock', [0, 0.34, 1.76]); const b = s.bed('river', { gain: 0.5 }); b.set({ gain: 1, busy: 0.4, at: [0, 0, 0] }, 1); b.stop(); s.theme('band', { voices: 3 }); s.theme(null); s.listen([0, 0, 0], [1, 0, 0], 'iron'); s.volume(0.5, 0.5); s.hush(1);
   assert.equal(s.muted, false); s.mute(true); assert.equal(s.muted, true); s.rest(); s.wake(); s.mute(false); s.dispose(); s.dispose(); s.play('bell'); assert.equal(await s.unlock(), false); assert.equal(s.count().nodes, 0);
+});
+
+// ---- backward ---------------------------------------------------------------------------
+
+test('a sound played backward comes up out of nothing and stops on the blow', () => {
+  const rate = 48000, hit = Float32Array.from({ length: rate * 3 }, (_, i) => Math.exp(-i / (rate * .2)) * Math.sin(i * .11)), back = turned(hit, rate), loud = (x: Float32Array, a: number, b: number) => Math.sqrt(x.subarray(Math.floor(a * x.length), Math.floor(b * x.length)).reduce((s, v) => s + v * v, 0) / Math.max(1, Math.floor((b - a) * x.length)));
+  assert.ok(back.length < rate * 1.5 + 1 && back.length > rate * .8, `${(back.length / rate).toFixed(2)} s`); assert.equal(back[back.length - 1], hit[0]); assert.equal(back[back.length - 200], hit[199]); assert.equal(Math.abs(back[0]), 0);
+  const parts = [0, .25, .5, .75].map(a => loud(back, a, a + .25)); for (let i = 1; i < 4; i++) assert.ok(parts[i] > parts[i - 1] * 1.5, parts.map(p => p.toFixed(4)).join(' ')); assert.equal(turned(new Float32Array(10), rate).length, 1);
 });

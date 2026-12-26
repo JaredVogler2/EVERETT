@@ -5,13 +5,19 @@
 // Where a hand is wanted is said once, in the world, and then kept with the
 // thing it belongs to. The arm behind it is worked out backwards every frame,
 // right before the picture is drawn, from wherever the eyes are by then.
-import { DetachedBindMode, Group, Matrix4, Quaternion, SkinnedMesh, Sphere, Vector3, type Camera, type Object3D, type PerspectiveCamera } from 'three';
+import { DetachedBindMode, Group, Matrix4, Quaternion, Ray, SkinnedMesh, Sphere, Triangle, Vector3, Vector4, type Camera, type IUniform, type Mesh, type Object3D, type PerspectiveCamera } from 'three';
 import type { Look } from '../../core/cast.ts';
-import { geometryOf, Joints, skinMaterial } from './glove.ts';
+import { bring, settled, has } from './data.ts';
 import { gauge, type Gauge, type Sort } from './gauge.ts';
-import { OWN, OWN_BACK, OWN_BONES, sculptArm, type OwnArm } from './ownarm.ts';
+import type { Sculpted } from './model.ts';
+import { OWN, OWN_BACK, OWN_BONES, ownArms, ownNeeds, type OwnArm } from './ownarm.ts';
 import { DIG, Paw, type Shape } from './paw.ts';
+import { handJoint } from './plan.ts';
 import { clamp, glide, mix, qaxis, qback, qmix, qmul, qput, qxy, ramp, type Arr } from './rig.ts';
+import { coat } from './shade.ts';
+import { begin, pictures, small } from './sheets.ts';
+import { geometryOf, Joints } from './shell.ts';
+import { becomes, nobody, tinted, type Mine } from './tint.ts';
 import type { Grip, OwnHands, Riding, Side } from './types.ts';
 
 type S = 0 | 1;
@@ -68,23 +74,24 @@ class Carry {
     this.takes = [null, null]; this.stand.set(ID); const other = (1 - s) as S, thick = Math.max(0.0008, G.z / 2);
     switch (this.sort) {
       case 'page': { const edge = (i: S) => { const e = i ? 1 : -1; return take(i, [-e * 0.80, 0.60, 0], [0, 0, -1], 'page', thick, i ? [Math.min(0, b.max.x - 0.012), 0, (b.min.z + b.max.z) / 2] : [b.min.x + 0.010, 0, (b.min.z + b.max.z) / 2]); }; this.takes[s] = edge(s); if (this.near || G.x > 0.3) this.takes[other] = edge(other); break; }
-      case 'coin': this.takes[s] = take(s, [-o * 0.44, 0.90, 0], [0, 0, -1], 'palm', 0, [this.mid[0], this.mid[1], b.min.z]); break;
+      case 'coin': this.takes[s] = take(s, [-o * 0.44, 0.90, 0], [0, 0, -1], 'palm', G.long * 0.42, [this.mid[0], this.mid[1], b.min.z]); break;
       case 'tray': case 'palm': { const cup = this.grip === 'cradle' || (this.near && G.long < 0.2), at = [this.sort === 'palm' && !cup ? 0 : this.mid[0], b.min.y, this.mid[2]]; this.takes[s] = take(s, [-o * 0.62, this.sort === 'tray' && !cup ? -0.05 : 0.05, -0.78], [0.04 * o, -1, 0.10], cup ? 'cradle' : this.sort === 'tray' ? 'tray' : 'palm', 0, at); if (this.grip === 'cradle') { const t = take(other, [o * 0.74, 0.05, -0.68], [-0.05 * o, -1, 0.12], 'cradle', 0, at); t.p[0] -= o * 0.016; t.p[1] -= 0.012; this.takes[other] = t; this.takes[s]!.p[0] += o * 0.018; } break; }
       case 'cup': { const handle = b.min.x < -0.05; qaxis(this.stand, 0, 0, 1, 0, o < 0 ? Math.PI : 0); this.takes[s] = handle ? take(s, [-0.12, 0, -o], [1, 0.05, 0], 'cup', 0.004, [0, 0, 0]) : take(s, [-0.35, 0, -o], [1, 0.1, 0], 'wrap', clamp(Math.min(G.x, G.z) / 2, 0.01, 0.05), [0, 0, 0]); break; }
       case 'box': for (const i of [0, 1] as const) { const e = i ? 1 : -1; this.takes[i] = take(i, [-e * 0.25, -0.05, -1], [e, -0.12, 0], 'open', 0, [e * G.x / 2 + this.mid[0], this.mid[1], this.mid[2]]); } break;
       default: { // Things that go with the hand rather than the other way about: a tool, a pencil, a slip of paper, something pinched.
-        const shape: Shape = this.sort === 'tool' ? 'wrap' : this.sort === 'pen' ? 'pen' : this.sort === 'hook' ? 'hook' : 'pinch', hang = b.max.y < 0.02 && G.y > 0.1, R = shape === 'wrap' ? clamp(Math.min(G.y, G.z) / 2, 0.006, 0.0125) : shape === 'hook' ? 0.004 : shape === 'pen' ? 0.004 : hang ? 0.003 : clamp(Math.min(G.x, G.y, G.z) / 2, 0.0008, 0.018), t = take(s, [0, 0, -1], [0, 1, 0], shape, R, [0, 0, 0]), p = paws[s], X = new Float64Array(12), view = hang ? [[-o * 0.60, 0.42, -0.68], [o * 0.45, 0.80, 0.30]] : shape === 'hook' ? [[-o * 0.2, -0.55, -0.8], [o * 0.6, 0.6, -0.3]] : shape === 'wrap' ? [[-o * 0.42, 0.22, -0.88], [o * 0.80, 0.32, -0.35]] : [[-o * 0.34, 0.46, -0.82], [o * 0.55, 0.72, 0.20]];
+        const shape: Shape = this.sort === 'tool' ? 'wrap' : this.sort === 'pen' ? 'pen' : this.sort === 'hook' ? 'hook' : 'pinch', hang = b.max.y < 0.02 && G.y > 0.1, R = shape === 'wrap' ? clamp(Math.min(G.y, G.z) / 2, 0.006, 0.0125) : shape === 'hook' ? 0.004 : shape === 'pen' ? 0.004 : hang ? 0.003 : clamp(Math.min(G.x, G.y, G.z) / 2, 0.0008, 0.018), disc = shape === 'pinch' && !hang && G.z < 0.009 && G.long < 0.09, t = take(s, [0, 0, -1], [0, 1, 0], shape, R, [0, 0, 0]), p = paws[s], X = new Float64Array(12), view = hang ? [[-o * 0.60, 0.42, -0.68], [o * 0.45, 0.80, 0.30]] : shape === 'hook' ? [[-o * 0.2, -0.55, -0.8], [o * 0.6, 0.6, -0.3]] : shape === 'wrap' ? [[-o * 0.42, 0.22, -0.88], [o * 0.80, 0.32, -0.35]] : [[-o * 0.34, 0.46, -0.82], [o * 0.55, 0.72, 0.20]];
         // Which way the thing's X and Y go, said in the space of the hand.
-        if (shape === 'wrap') { X[0] = p.s; X[5] = 1; } else if (this.sort === 'slip' || this.sort === 'pen') { p.pad(t.g, 0, 0.009, X, 6); const c = new Float64Array(3); p.touch(shape, t.g, R, c); if (this.sort === 'pen') { X[0] = c[0] - p.s * 0.034 * p.k * 1000; X[1] = c[1] - 0.004; X[2] = c[2] + 0.098 * p.k * 1000; unit(X, 0); X[4] = 1; } else { X[0] = p.s * 0.35; X[1] = 0.2; X[2] = -1; unit(X, 0); cross(X, 3, X[9], X[10], X[11], X[0], X[1], X[2]); } }
+        if (shape === 'wrap') { X[0] = p.s; X[5] = 1; } else if (this.sort === 'slip' || this.sort === 'pen' || disc) { p.pad(t.g, 0, 0.009, X, 6); const c = new Float64Array(3); p.touch(shape, t.g, R, c); if (this.sort === 'pen') { X[0] = c[0] - p.s * 0.034 * p.k * 1000; X[1] = c[1] - 0.004; X[2] = c[2] + 0.098 * p.k * 1000; unit(X, 0); X[4] = 1; } else { X[0] = p.s * 0.35; X[1] = 0.2; X[2] = -1; unit(X, 0); cross(X, 3, X[9], X[10], X[11], X[0], X[1], X[2]); } }
         const V0 = new Float64Array(4), G0 = new Float64Array(4); lay(V0, 0, view[0][0], view[0][1], view[0][2], view[1][0], view[1][1], view[1][2]);
         if (X[0] || X[1] || X[2]) { const d = X[0] * X[3] + X[1] * X[4] + X[2] * X[5]; for (let k = 0; k < 3; k++) X[3 + k] -= d * X[k]; unit(X, 3); qxy(G0, 0, X[0], X[1], X[2], X[3], X[4], X[5]); qmul(this.stand, 0, V0, 0, G0, 0); } else { for (let k = 0; k < 3; k++) G0[k] = -V0[k]; G0[3] = V0[3]; }
-        for (let k = 0; k < 3; k++) t.q[k] = -G0[k]; t.q[3] = G0[3]; const c = new Float64Array(3); p.touch(shape, t.g, R, c); qput(t.q, 0, c[0], c[1], c[2], c, 0); for (let k = 0; k < 3; k++) t.p[k] = -c[k]; this.takes[s] = t;
+        for (let k = 0; k < 3; k++) t.q[k] = -G0[k]; t.q[3] = G0[3]; const c = new Float64Array(3); p.touch(shape, t.g, R, c); qput(t.q, 0, c[0], c[1], c[2], c, 0); for (let k = 0; k < 3; k++) t.p[k] = -c[k]; /* a coin is held by its rim */ if (disc) t.p[0] -= Math.max(0, G.x / 2 - 0.007 * p.k * 1000); this.takes[s] = t;
       }
     }
   }
 }
 
 class Arm {
+  /** How far beside the asked-for place the thing was that the hand has closed on. */ readonly aside = new Vector3();
   readonly s: S; made!: OwnArm; paw!: Paw; readonly mesh: SkinnedMesh; readonly joints = new Joints(); readonly Q = new Float64Array(OWN_BONES * 4); readonly P = new Float64Array(OWN_BONES * 3); readonly hq = new Float64Array(OWN_BONES * 4); readonly hp = new Float64Array(OWN_BONES * 3);
   /** As shown: wrist, turn, fingers. */ readonly p = new Float64Array(3); readonly q = new Float64Array([0, 0, 0, 1]); readonly g = new Float64Array(DIG);
   /** Setting out: the same, in the space of the eyes. */ readonly fp = new Float64Array(3); readonly fq = new Float64Array([0, 0, 0, 1]); readonly fg = new Float64Array(DIG); readonly fv = new Float64Array(3); readonly last = new Float64Array(3); readonly v = new Float64Array(3);
@@ -94,29 +101,54 @@ class Arm {
 /** Its children are laid out the moment before they are drawn, when the camera is where it is going to be. */
 class Follow extends Group { tie: () => void = () => {}; override updateMatrixWorld(force?: boolean) { this.tie(); super.updateMatrixWorld(force); } }
 
+const T3 = new Triangle(), T4 = new Vector3(), T5 = new Vector3(), T6 = new Vector3(), T7 = new Matrix4(), T8 = new Ray(), T9 = new Vector3();
+/** What a hand that closes at `at` finds there, if `on` is a small thing with something a hand can go round: how thick that is, and in `off` how far its middle is from where the hand was sent. Otherwise, and if the place is inside it already, 0. */
+function found(on: Object3D, at: Vector3, off: Vector3): number {
+  const list: Mesh[] = []; let n = 0; on.traverse(o => { const m = o as Mesh; if (!m.isMesh || (m as SkinnedMesh).isSkinnedMesh || !m.visible) return; n += (m.geometry.index ?? m.geometry.getAttribute('position')).count; list.push(m); }); if (n > 36000) return 0;
+  const each = (m: Mesh, f: () => void) => { const a = m.geometry.getAttribute('position'), x = m.geometry.index, c = (x ?? a).count, v = (i: number) => x ? x.getX(i) : i; for (let i = 0; i + 2 < c; i += 3) { T3.a.fromBufferAttribute(a, v(i)); T3.b.fromBufferAttribute(a, v(i + 1)); T3.c.fromBufferAttribute(a, v(i + 2)); f(); } };
+  let best = .06, hit: Mesh | null = null, inside = false; for (const m of list) { m.updateWorldMatrix(true, false); const p = T4.copy(at).applyMatrix4(T7.copy(m.matrixWorld).invert()), k = m.matrixWorld.getMaxScaleOnAxis(); each(m, () => { T3.closestPointToPoint(p, T5); const d = T5.distanceTo(p) * k; if (d >= best) return; best = d; hit = m; T8.origin.copy(T5); T3.getNormal(T8.direction).negate(); inside = T5.sub(p).dot(T8.direction) < 0; }); }
+  if (!hit || inside) return 0; const m = hit as Mesh, k = m.matrixWorld.getMaxScaleOnAxis(); let far = 9; each(m, () => { if (T8.intersectTriangle(T3.a, T3.b, T3.c, false, T9)) { const d = T9.distanceTo(T8.origin) * k; if (d > .004 && d < far) far = d; } }); if (far > .05) return 0;
+  off.copy(T8.origin).addScaledVector(T8.direction, far / 2 / k).applyMatrix4(m.matrixWorld).sub(at); return far;
+}
+
 export class Hands implements OwnHands {
-  readonly root: Object3D; /** Set it if you like; otherwise the hands find out by being drawn. */ camera: Camera | null = null; private arms: [Arm, Arm]; private mat = skinMaterial(); private time = 0; private eye = new Vector3(); private right = new Vector3(1, 0, 0); private up = new Vector3(0, 1, 0); private ahead = new Vector3(0, 0, -1); private cam = new Float64Array([0, 0, 0, 1]); private flat = new Vector3(0, 0, -1); private side = new Vector3(1, 0, 0); private tall = 0.55; private was = new Float64Array(2); private lag = new Float64Array(4); private worn = ''; private shaken = 0; private known = false;
+  readonly root: Object3D; /** Set it if you like; otherwise the hands find out by being drawn. */ camera: Camera | null = null; private arms: [Arm, Arm]; private mine: Mine & { uKnob: IUniform<Vector4[]>; uBend: IUniform<Vector4[]>; uHand: IUniform<Vector4[]> }; private coats; private over = false; /** Weaves and pores are here. */ ready: Promise<void> = Promise.resolve(); private time = 0; private eye = new Vector3(); private right = new Vector3(1, 0, 0); private up = new Vector3(0, 1, 0); private ahead = new Vector3(0, 0, -1); private cam = new Float64Array([0, 0, 0, 1]); private flat = new Vector3(0, 0, -1); private side = new Vector3(1, 0, 0); private tall = 0.55; private was = new Float64Array(2); private lag = new Float64Array(4); private worn = ''; private shaken = 0; private known = false;
   constructor() {
-    this.mat.uniforms.uShy.value = 0.2; const root = new Follow(); root.name = 'own hands'; root.tie = () => this.tie(); this.root = root; const make = (s: S): Arm => { const m = new SkinnedMesh(undefined, this.mat), a = new Arm(s, m); m.bindMode = DetachedBindMode; m.skeleton = a.joints; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.visible = false; m.boundingSphere = new Sphere(new Vector3(), 2); m.onBeforeRender = (r, _s, c) => { if ((c as PerspectiveCamera).isPerspectiveCamera && (r.getRenderTarget() === null || !this.camera)) this.camera = c; }; root.add(m); return a; }; this.arms = [make(0), make(1)];
+    begin(); const v = (n: number) => ({ value: Array.from({ length: n }, () => new Vector4()) }); this.mine = { ...nobody(), uKnob: v(20), uBend: v(10), uHand: v(4) }; this.mine.uShy.value = 0.2; this.coats = [coat('own', 1, this.mine), coat('sleeve', 1, this.mine)];
+    const root = new Follow(); root.name = 'own hands'; root.tie = () => this.tie(); this.root = root; const make = (s: S): Arm => { const m = new SkinnedMesh(undefined, this.coats), a = new Arm(s, m); m.bindMode = DetachedBindMode; m.skeleton = a.joints; m.frustumCulled = false; m.receiveShadow = true; m.matrixAutoUpdate = false; m.matrixWorldAutoUpdate = false; m.visible = false; m.boundingSphere = new Sphere(new Vector3(), 2); m.onBeforeRender = (r, _s, c) => { if ((c as PerspectiveCamera).isPerspectiveCamera && (r.getRenderTarget() === null || !this.camera)) this.camera = c; }; root.add(m); return a; }; this.arms = [make(0), make(1)];
   }
   /** Whose hands. The seed gives a resident the same sleeves as their figure. */
   dress(look: Look, age: number, seed = 1) {
-    const key = JSON.stringify([look, age, seed]); if (key === this.worn) return; this.worn = key;
-    for (const a of this.arms) { a.made = sculptArm(look, age, a.s, seed); a.paw = new Paw(a.made); a.mesh.geometry.dispose(); a.mesh.geometry = geometryOf(a.made.lump); a.paw.form('loose', 0, a.g); a.goal = 0; a.t = a.T = 1; a.done?.(); a.done = null; a.resting = false; a.stale = true; a.mesh.visible = !this.camera; }
-    for (const a of this.arms) if (a.carry) { a.carry.fit([this.arms[0].paw, this.arms[1].paw]); this.begin(a, 2, 0.6); }
+    const key = JSON.stringify([look, age, seed]); if (key === this.worn) return; this.worn = key; const o = { look, age, seed, detail: 'near' as const }, need = ownNeeds(o); if (need.every(has)) { this.put(o); return; }
+    // What people are made of has not arrived yet. Nobody else's hands stand in for them.
+    for (const a of this.arms) { a.made = undefined!; a.mesh.visible = false; a.done?.(); a.done = null; } void (async () => { for (let n = 0; !this.over && key === this.worn; n++) { try { /* the people in the picture come first */ if (!n) { await new Promise(f => setTimeout(f, 300)); await settled(); } await bring(need); break; } catch { await new Promise(f => setTimeout(f, Math.min(8000, 400 * 2 ** n))); } } if (!this.over && key === this.worn) this.put(o); })();
+  }
+  private put(o: { look: Look; age: number; seed: number }) {
+    const { made, arms } = ownArms(o, !small);
+    for (const a of this.arms) { a.made = arms[a.s]; a.paw = new Paw(a.made); a.mesh.geometry.dispose(); const g = a.mesh.geometry = geometryOf(a.made.lump); g.clearGroups(); a.made.lump.runs.forEach(([from, n], i) => { if (n) g.addGroup(from, n, i); }); a.paw.form('loose', 0, a.g); a.goal = 0; a.t = a.T = 1; a.done?.(); a.done = null; a.stale = true; a.mesh.visible = !this.camera; for (const m of [a.spot, a.rest]) if (m.shape) this.shape(a, m, m.shape, m.R * 2); }
+    for (const a of this.arms) { if (a.carry) { a.carry.fit([this.arms[0].paw, this.arms[1].paw]); this.begin(a, 2, 0.6); } else if (a.resting) this.begin(a, 1, 0.6); } this.paint(made, o);
+  }
+  /** What makes a hand somebody's: how hard it has worked, how old it is, and what lies under the skin. */
+  private paint(m: Sculpted, o: { look: Look; age: number }) {
+    const h = m.hand, { rnd, fem } = m.who, r = (n: number) => rnd(1500 + n), up = (a: number, b: number, x: number) => ramp(a, b, x), thin = clamp(1 - (o.look.build ?? 0.5), 0, 1), grown = 1 - h.kid, works = ['coverall', 'vest', 'apron'].includes(o.look.top) ? 1 : o.look.top === 'jacket' ? 0.6 : 0, K = this.mine.uKnob.value, H = this.mine.uHand.value, k = 190 / h.L;
+    for (let d = 0; d < 5; d++) { const J = [0, 1, 2, 3].map(i => handJoint(h, d, i).map(x => x * k)), l = (a: number, b: number) => Math.hypot(...J[a].map((x, i) => x - J[b][i])), wide = (this.arms[0].made.flesh[d * 3 + 1] || 0.009) * 1000 * k; K[d * 4].set(J[0][0], J[0][1], J[0][2], l(0, 1)); K[d * 4 + 1].set(J[1][0], J[1][1], J[1][2], wide); K[d * 4 + 2].set(J[2][0], J[2][1], J[2][2], l(1, 2)); K[d * 4 + 3].set(J[3][0], J[3][1], J[3][2], l(2, 3)); }
+    H[0].set(1000 * k, h.wide, clamp((o.age - 38) / 42, 0, 1), h.kid); H[1].set(grown * clamp(0.10 + 0.42 * (1 - fem) + 0.55 * h.old + 0.35 * (thin - 0.5) + 0.2 * (r(1) - 0.5), 0, 1.1), grown * clamp(0.42 + 0.30 * h.old + 0.4 * (thin - 0.5), 0.1, 1) + 0.08 * h.kid, 0.62 + 0.30 * grown + 0.3 * h.old, grown * works * (0.18 + 0.42 * r(2)) + 0.05 * h.kid); H[2].set(up(50, 80, o.age) * (0.6 + 0.4 * r(3)), up(45, 80, o.age), 0.75 + 0.25 * r(4), 0.985 + grown * (fem > 0.5 && !works ? 0.09 * r(5) : 0.03 * r(5))); H[3].set(grown * (fem > 0.5 ? 0.12 : 0.35 + 0.5 * r(6)), 0, 0, 0);
+    // A sleeve this close has no picture of its own, only its weave: one meter of cloth to one of the map.
+    const who = tinted(m, o.look), key = this.worn; for (let i = 0; i < who.uWear.value.length; i++) { who.uWear.value[i].w = 0; who.uStuff.value[i].y = 1; const f = who.uFeel.value[i]; if (f.z === 4) { f.w *= 2.3; f.y *= 0.55; } else if (f.z === 5) f.w *= 0.85; else if (f.z === 6) f.w *= 1.7; } becomes(this.mine, who);
+    this.ready = (async () => { for (let n = 0; !this.over && key === this.worn; n++) { try { await pictures([], []); return; } catch { await new Promise(f => setTimeout(f, Math.min(8000, 400 * 2 ** n))); } } })();
   }
   get triangles() { return this.arms.map(a => a.made ? a.made.lump.index.length / 3 : 0); }
   /** 0 steady .. 1 the small quick shake of a tired or an old hand. */ tremble(k: number) { this.shaken = clamp(k, 0, 1); }
-  /** How much open sky reaches them, as for a figure. */ sky(k: number) { this.mat.uniforms.uIndoor.value = k; }
+  /** How much open sky reaches them, as for a figure. */ sky(k: number) { this.mine.uIndoor.value = k; }
 
   // ---- the contract
   private of(h: Side) { return this.arms[h === 'L' ? 0 : 1]; }
   reach(hand: Side, at: Vector3, grip: Grip, opt: { seconds?: number; normal?: Vector3; roll?: number; size?: number } & Riding = {}): Promise<void> {
-    const a = this.of(hand), m = a.spot; m.put(at, opt.on ?? null); m.normal = opt.normal?.clone() ?? null; m.roll = opt.roll ?? 0; this.shape(a, m, grip, opt.size); return this.begin(a, 4, opt.seconds ?? 0.5);
+    const a = this.of(hand), m = a.spot; m.put(at, opt.on ?? null); m.normal = opt.normal?.clone() ?? null; m.roll = opt.roll ?? 0; let size = opt.size; a.aside.set(0, 0, 0); /* sent beside a handle, the hand would close on air */ if (grip === 'wrap' && opt.on) { const t = found(opt.on, at, T6); if (t && T6.length() > 0.012) { a.aside.copy(T6); m.put(T4.copy(at).add(T6), opt.on); size = t; } } this.shape(a, m, grip, size); return this.begin(a, 4, opt.seconds ?? 0.5);
   }
-  private shape(a: Arm, m: Mark, grip: Shape, size?: number) { m.shape = grip; m.R = size !== undefined ? size / 2 : grip === 'wrap' ? 0.0125 : grip === 'rest' ? 0.016 : grip === 'pinch' ? 0.001 : 0; a.paw.form(grip, m.R, m.g); a.paw.touch(grip, m.g, m.R, m.touch); }
-  drag(hand: Side, to: Vector3, seconds: number): Promise<void> { const a = this.of(hand); if (a.goal !== 4) return this.reach(hand, to, 'wrap', { seconds }); const m = a.spot, ready = m.ready; m.p.copy(to); if (m.on) m.on.worldToLocal(m.p); m.ready = ready; return this.begin(a, 4, seconds, 'shift'); }
-  grip(hand: Side, g: Grip, seconds = 0.22): Promise<void> { const a = this.of(hand); if (a.goal === 4) this.shape(a, a.spot, g); else if (a.goal === 1) this.shape(a, a.rest, g); else { a.paw.form(g, 0.012, a.to); } return this.begin(a, a.goal, seconds, 'shift'); }
+  private shape(a: Arm, m: Mark, grip: Shape, size?: number) { m.shape = grip; m.R = size !== undefined ? size / 2 : grip === 'wrap' ? 0.0125 : grip === 'rest' ? 0.016 : grip === 'pinch' ? 0.001 : 0; if (!a.paw) return; a.paw.form(grip, m.R, m.g); a.paw.touch(grip, m.g, m.R, m.touch); }
+  drag(hand: Side, to: Vector3, seconds: number): Promise<void> { const a = this.of(hand); if (a.goal !== 4) return this.reach(hand, to, 'wrap', { seconds }); const m = a.spot, ready = m.ready; m.p.copy(to).add(a.aside); if (m.on) m.on.worldToLocal(m.p); m.ready = ready; return this.begin(a, 4, seconds, 'shift'); }
+  grip(hand: Side, g: Grip, seconds = 0.22): Promise<void> { const a = this.of(hand); if (a.goal === 4) this.shape(a, a.spot, g); else if (a.goal === 1) this.shape(a, a.rest, g); else a.paw?.form(g, 0.012, a.to); return this.begin(a, a.goal, seconds, 'shift'); }
   hold(hand: Side, thing: Object3D | null, opt: { grip?: Grip; near?: boolean; tilt?: [number, number, number] } = {}) {
     const a = this.of(hand), b = this.arms[1 - a.s], old = a.carry; if (old && old.thing !== thing && old.thing.parent === old.node) old.node.remove(old.thing); if (old) { old.node.removeFromParent(); a.carry = null; }
     if (thing) { const c = a.carry = new Carry(thing, a.s, opt.near ?? false, opt.tilt ?? [0, 0, 0], opt.grip); if (a.paw) c.fit([this.arms[0].paw, this.arms[1].paw]); this.root.add(c.node); if (a.goal !== 4) this.begin(a, 2, 0.6); if (c.takes[b.s] && b.goal !== 4 && !b.carry) this.begin(b, 3, 0.68); else if (!c.takes[b.s] && b.goal === 3) this.begin(b, this.home(b), 0.5); }
@@ -198,7 +230,7 @@ export class Hands implements OwnHands {
 
   /** Backwards up the arm: elbow, shoulder, and the turn of the forearm shared out along its length. */
   private limb(a: Arm) {
-    const { P, Q, made: m, hq, hp } = a, { eye, side, flat } = this, o = a.s ? 1 : -1, sh = m.shoulder; a.paw.pose(a.g, hq, hp); let sx = side.x * sh[0] - flat.x * sh[2], sy = sh[1], sz = side.z * sh[0] - flat.z * sh[2]; const wx = a.p[0] - eye.x, wy = a.p[1] - eye.y, wz = a.p[2] - eye.z, L = (m.upper + m.fore) * 0.992;
+    const { P, Q, made: m, hq, hp } = a, { eye, side, flat } = this, o = a.s ? 1 : -1, sh = m.shoulder; a.paw.pose(a.g, hq, hp); { const B = this.mine.uBend.value, g = a.g; for (let f = 0; f < 4; f++) B[a.s * 5 + f + 1].set(clamp(g[f * 4] / 1.45, 0, 1), clamp(g[f * 4 + 1] / 1.6, 0, 1), clamp(g[f * 4 + 2] / 1.05, 0, 1), 0); B[a.s * 5].set(clamp(g[18] / 0.7, 0, 1), clamp(g[19] / 0.9, 0, 1), clamp(g[20] / 1.2, 0, 1), 0); } let sx = side.x * sh[0] - flat.x * sh[2], sy = sh[1], sz = side.z * sh[0] - flat.z * sh[2]; const wx = a.p[0] - eye.x, wy = a.p[1] - eye.y, wz = a.p[2] - eye.z, L = (m.upper + m.fore) * 0.992;
     let dx = wx - sx, dy = wy - sy, dz = wz - sz, d = Math.hypot(dx, dy, dz) || 1e-6; const far = d > L, hx = sx, hy = sy, hz = sz; if (far) { const k = 1 - L / d; sx += dx * k; sy += dy * k; sz += dz * k; dx -= dx * k; dy -= dy * k; dz -= dz * k; d = L; } dx /= d; dy /= d; dz /= d; const least = Math.abs(m.upper - m.fore) + 0.06; if (d < least) { sx = wx - dx * least; sy = wy - dy * least; sz = wz - dz * least; d = least; }
     // The elbow hangs down and out, and goes round to where the hand would like it.
     qput(a.q, 0, 0, 0, 1, A, 0); let px = side.x * o * 0.5 - flat.x * 0.3 + A[0] * 1.15, py = -0.8 + A[1] * 1.15, pz = side.z * o * 0.5 - flat.z * 0.3 + A[2] * 1.15; let k = px * dx + py * dy + pz * dz; px -= k * dx; py -= k * dy; pz -= k * dz; k = Math.hypot(px, py, pz); if (k < 1e-4) { px = 0; py = -1; pz = 0; k = 1; } px /= k; py /= k; pz /= k;
@@ -218,7 +250,7 @@ export class Hands implements OwnHands {
   spotOf(hand: Side, out = new Vector3()): Vector3 { this.tie(); const a = this.of(hand), m = a.goal === 4 ? a.spot : a.rest; a.paw.touch(m.shape, a.g, m.R, A); qput(a.q, 0, A[0], A[1], A[2], A, 4); return out.set(a.p[0] + A[4], a.p[1] + A[5], a.p[2] + A[6]); }
   /** For tests: a hand's bones and mesh. */
   arm(hand: Side) { return this.of(hand); }
-  dispose() { for (const a of this.arms) { a.mesh.geometry.dispose(); a.joints.dispose(); } this.mat.dispose(); this.root.removeFromParent(); }
+  dispose() { this.over = true; for (const a of this.arms) { a.mesh.geometry.dispose(); a.joints.dispose(); } for (const c of this.coats) c.dispose(); this.root.removeFromParent(); }
 }
 /** The shortest turn from one direction to another. */
 function swing(ax: number, ay: number, az: number, bx: number, by: number, bz: number, o: Arr, i: number): void { const d = ax * bx + ay * by + az * bz; if (d < -0.9999) { const x = Math.abs(ax) < 0.9 ? 1 : 0, y = 1 - x; cross(o, i, ax, ay, az, x, y, 0); unit(o, i); o[i + 3] = 0; return; } cross(o, i, ax, ay, az, bx, by, bz); const w = 1 + d, l = Math.hypot(o[i], o[i + 1], o[i + 2], w); o[i] /= l; o[i + 1] /= l; o[i + 2] /= l; o[i + 3] = w / l; }
