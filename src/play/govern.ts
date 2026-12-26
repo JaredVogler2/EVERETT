@@ -4,6 +4,11 @@
 import type { Tier } from '../render/stage.ts';
 
 const SCALE = [1, .87, .75, .65] as const, NEXT: Record<Tier, Tier | null> = { high: 'medium', medium: 'low', low: null }, LAST: Record<Tier, Tier | null> = { low: 'medium', medium: 'high', high: null };
+/** Where to begin on a machine nobody has measured yet. The finest kind needs a big graphics card's worth of room, and a phone that runs out of it closes the page. */
+export const firstTier = (o: { touch: boolean; short: number; memory?: number }): Tier => o.touch && o.short < 1000 || o.memory !== undefined && o.memory <= 4 ? 'medium' : 'high';
+/** What this page is being looked at on. */
+export const thisOne = (): Tier => firstTier({ touch: matchMedia('(pointer: coarse)').matches, short: Math.min(screen.width, screen.height), memory: (navigator as { deviceMemory?: number }).deviceMemory });
+
 export class Governor {
   tier: Tier; /** The finest it may go back to. */ private top: Tier;
   half = false; private step = 0; private mean = 16.7; private since = 0; private slow = 0; private calm = 0; private trust = 7; private rose = -1; private clock = 0;

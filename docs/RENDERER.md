@@ -69,6 +69,8 @@ What the buildings show after the first evening is the town's own record, never 
 
 `TIERS` in `stage.ts` has three levels. They change sizes and counts, never what is in the picture and never the simulation. `src/play/govern.ts` watches the time between frames. It lowers sharpness first, then the level, then draws every second frame so that motion stays even, and it comes back up patiently.
 
+The level a page starts with is a guess, made before anything is loaded (`firstTier` in the same file). A touch screen shorter than 1000 points on its short side, or a machine that says it has 4 GB or less, starts at medium. Everything else starts at high. It never climbs above where it began, so a phone never holds the desktop's surface pictures, not even for a second. Those would be about 137 MB, enough for a phone to throw the page out. A small screen that is not at high gets up to half a pixel per point more than the table says, since it is held close and has few points to fill. All of this is reckoned from sizes. No phone has been tried yet.
+
 | | High | Medium | Low |
 | --- | --- | --- | --- |
 | Most pixels per point | 2 | 1.5 | 1 |

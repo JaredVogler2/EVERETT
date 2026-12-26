@@ -17,3 +17,12 @@ export const ARM = { clav: 0, sho: 1, arm: 2, elb: 3, fore: 4, twi: 5, hand: 6, 
 export const LEG = { hip: 0, leg: 1, kne: 2, shin: 3, foot: 4, toe: 5 } as const;
 export const armAt = (side: 'L' | 'R') => side === 'L' ? B.clavL : B.clavR;
 export const legAt = (side: 'L' | 'R') => side === 'L' ? B.hipL : B.hipR;
+/** Knuckles that have no say of their own: the skin has a full hand of them, and each follows the finger that the puppet does move. */
+export const KNUCKLES = [
+  'th3L', 'in3L', 'mi1L', 'mi2L', 'mi3L', 'ri1L', 'ri2L', 'ri3L', 'li1L', 'li2L', 'li3L',
+  'th3R', 'in3R', 'mi1R', 'mi2R', 'mi3R', 'ri1R', 'ri2R', 'ri3R', 'li1R', 'li2R', 'li3R',
+] as const;
+export const KNUCKLE = { th3: 0, in3: 1, mi1: 2, mi2: 3, mi3: 4, ri1: 5, ri2: 6, ri3: 7, li1: 8, li2: 9, li3: 10 } as const;
+/** The first knuckle of a hand, and how many matrices a skin needs in all. */
+export const knuckleAt = (side: 'L' | 'R') => side === 'L' ? BONES : BONES + 11;
+export const SKINNED = BONES + KNUCKLES.length;

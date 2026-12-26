@@ -1,6 +1,6 @@
 // How a person goes. Seven gaits, and then what a particular body does to
 // them: short legs, wellingtons, eighty years, a good mood, a stubborn one.
-import type { Body } from './body.ts';
+import type { Body } from './measure.ts';
 import type { Manner } from './stride.ts';
 import type { Gait } from './types.ts';
 import { clamp, mix } from './rig.ts';

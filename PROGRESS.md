@@ -40,20 +40,23 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | "Before" pictures on desktop, phone and phone on its side | done | to be put in `evidence/look/` with the first comparison |
 | Light that bounces, surfaces from scans, a sky worked out from air, clouds, waves, river mirror, film | in | [how it works](docs/RENDERER.md), `test/light.test.ts`, `test/surfaces.test.ts`, `test/govern.test.ts` |
 | Rain that falls on roofs and drips from eaves, wet ground that mirrors the street, clear glass | first version in; glass only in the wheelhouse | [rain](docs/RENDERER.md), `tools/shot.mjs` with `weather=rain` |
-| People | started | |
-| The first evening's real consequences, and what they do to buildings | started | |
+| People: bodies, faces, skin, hair and clothes worked out from public-domain body data, at three distances | first round in; second at work on hands, talking faces and cloth | [how they are made](docs/PEOPLE.md), `test/people.test.ts`, `test/people-cloth.test.ts` |
+| The first evening's real consequences, and what they do to buildings | in | [why, and what came of it](docs/ARCHITECTURE.md), `test/came.test.ts`, `test/walls.test.ts`, `test/town/` |
+| Pulling the thread: a place undone year by year, back to one evening, then lived again the other way | being built | |
 | Land: flat marsh, creeks, tree line, live oaks, palmettos, pines, gardens, seasons, river bed | in | `src/render/land/`, `src/render/pieces/grow.ts`, `src/render/woods.ts` |
 | Wheelhouse rebuilt at arm's length | in | `src/render/pieces/wheelhouse.ts` |
-| Docks, boats at work, birds; the other rooms; forty years of wear taken from the town's own record | open | |
+| Docks, boats at work, birds; the bus and the other rooms at arm's length | open | |
 | Transitions between lives, cause and chance made visible | open | |
 | Refinement pass 1, 2, 3, each with reviewers, pictures, tests, results | open | |
 | Seventeen scores with evidence | open | |
 
 **What the "before" pictures show.** The staging is good and stays. What gives it away: flat light with no shade where things meet, razor-sharp edges, bare surfaces, leaves cut from paper, plastic color, thick-necked people with drawn-on faces, plain ground, a sky without depth, water without a bottom, and towns that look the same in every history.
 
-**Still wrong with the light, seen in pictures.** Warm pools painted into floors by hand still sit under the real light. The tide line on piles is too sharp. Turning vehicles keep the light they were baked with until they stop. Speed on a real phone is not known.
+**Still wrong with the light, seen in pictures.** Warm pools painted into floors by hand still sit under the real light. The tide line on piles is too sharp. Turning vehicles keep the light they were baked with until they stop. Speed on a real phone is not known. A phone now starts at the medium level instead of loading the desktop's pictures first. At that level the ferry and pier views cost it 430,000 to 540,000 triangles in about 100 to 120 draw calls. The bus and the square cost 650,000 to 710,000, which is over the limit of 600,000. Those are counts from an emulated phone, not speeds.
 
-**Next action** · People at work on the water and the rest of the windows. Then the town's memory made visible: worn boards, shut shops, grown trees and names on benches, taken from `town.fabric`.
+**What is wrong with the people, from their maker's own list.** Faces hardly act and mouths don't follow what is said. The player's own hands are still the old ones. Hands miss what they give or take by a few centimeters. Hair and cloth don't move. Dark skin shines too much against a bright window. Bags are boxes. Knitwear hangs from the neck to the elbow like a sack.
+
+**Next action** · The thread scene in the game, then the bus at arm's length, people at work on the water and the rest of the windows.
 
 ## Commands
 

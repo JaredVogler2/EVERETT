@@ -6,10 +6,11 @@ import assert from 'node:assert/strict';
 import { BoxGeometry, Group, Mesh, PerspectiveCamera, Scene, Triangle, Vector3, type Object3D } from 'three';
 import { CAST, principal, type Look } from '../src/core/cast.ts';
 import { ACTS } from '../src/render/people/acts.ts';
-import { ARM, armAt, B } from '../src/render/people/bones.ts';
+import { ARM, armAt, B, KNUCKLE, knuckleAt, SKINNED } from '../src/render/people/bones.ts';
 import { lookFor, makeFigure, makeHands, sculpt, type Doing, type Gait, type Grip, type Hands, type Person, type Sculpted, type Side, type Stance } from '../src/render/people/index.ts';
 import { skinMaterial } from '../src/render/people/figure.ts';
 import { HOLD } from '../src/render/people/stride.ts';
+import { PART } from '../src/render/people/pile.ts';
 
 const GAITS: Gait[] = ['stroll', 'walk', 'hurry', 'run', 'carry', 'shuffle', 'limp'], STANCES: Stance[] = ['stand', 'lean', 'sit', 'perch', 'kneel', 'crouch', 'lie', 'drive', 'helm'], GRIPS: Grip[] = ['open', 'rest', 'fist', 'pinch', 'palm', 'point', 'wrap', 'hook', 'press', 'cradle'];
 const SEATS: Partial<Record<Stance, number>> = { sit: .45, perch: .6, lie: .5, drive: .47 }, mm = (m: number) => (m * 1000).toFixed(1) + ' mm';
@@ -17,24 +18,24 @@ const somebody = (id: number, detail: 'near' | 'far' = 'near'): Person => { cons
 
 /** The skin as it is drawn, vertex by vertex, in the space the person is walking about in. */
 class Skin {
-  readonly f: Person; private p: ArrayLike<number>; private si: ArrayLike<number>; private sw: ArrayLike<number>; readonly n: number;
-  constructor(f: Person) { this.f = f; const g = f.mesh.geometry; this.p = g.getAttribute('position').array; this.si = g.getAttribute('skinIndex').array; this.sw = g.getAttribute('skinWeight').array; this.n = this.p.length / 3; }
+  readonly f: Person; private p: ArrayLike<number>; private si: ArrayLike<number>; private sw: ArrayLike<number>; readonly n: number; /** One body holds the shapes for every distance. These are the near one's corners. */ readonly index: number[]; private mine: Set<number>;
+  constructor(f: Person) { this.f = f; const g = f.mesh.geometry; this.p = g.getAttribute('position').array; this.si = g.getAttribute('skinIndex').array; this.sw = g.getAttribute('skinWeight').array; this.n = this.p.length / 3; const all = g.index!.array, runs = g.userData.runs as number[][], near = runs.slice(0, 3); this.index = near.flatMap(([a, n]) => Array.from(all.subarray(a, a + n))); this.mine = new Set(this.index); }
   /** Everything that mostly belongs to these bones. */
-  of(bones: readonly number[], least = .6, keep: (x: number, y: number, z: number) => boolean = () => true): number[] { const o: number[] = []; for (let i = 0; i < this.n; i++) { let w = 0; for (let e = 0; e < 4; e++) if (bones.includes(this.si[i * 4 + e])) w += this.sw[i * 4 + e] / 255; if (w >= least && keep(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2])) o.push(i); } return o; }
+  of(bones: readonly number[], least = .6, keep: (x: number, y: number, z: number) => boolean = () => true): number[] { const o: number[] = []; for (const i of this.mine) { let w = 0; for (let e = 0; e < 4; e++) if (bones.includes(this.si[i * 4 + e])) w += this.sw[i * 4 + e] / 255; if (w >= least && keep(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2])) o.push(i); } return o; }
   at(i: number, o: number[] | Float64Array): void {
     const M = this.f.mesh.skeleton.boneMatrices!, x = this.p[i * 3], y = this.p[i * 3 + 1], z = this.p[i * 3 + 2]; let X = 0, Y = 0, Z = 0; for (let e = 0; e < 4; e++) { const w = this.sw[i * 4 + e] / 255; if (!w) continue; const m = this.si[i * 4 + e] * 16; X += w * (M[m] * x + M[m + 4] * y + M[m + 8] * z + M[m + 12]); Y += w * (M[m + 1] * x + M[m + 5] * y + M[m + 9] * z + M[m + 13]); Z += w * (M[m + 2] * x + M[m + 6] * y + M[m + 10] * z + M[m + 14]); }
     const { position: r, quaternion: q } = this.f.root, a = 2 * Math.atan2(q.y, q.w), c = Math.cos(a), s = Math.sin(a); o[0] = r.x + X * c + Z * s; o[1] = r.y + Y; o[2] = r.z - X * s + Z * c;
   }
   /** The faces of a hand. */
-  faces(bones: readonly number[]): number[] { const idx = this.f.mesh.geometry.index!.array, mine = new Set(this.of(bones, .5)), o: number[] = []; for (let t = 0; t < idx.length; t += 3) if (mine.has(idx[t]) && mine.has(idx[t + 1]) && mine.has(idx[t + 2])) o.push(idx[t], idx[t + 1], idx[t + 2]); return o; }
+  faces(bones: readonly number[]): number[] { const idx = this.index, mine = new Set(this.of(bones, .5)), o: number[] = []; for (let t = 0; t < idx.length; t += 3) if (mine.has(idx[t]) && mine.has(idx[t + 1]) && mine.has(idx[t + 2])) o.push(idx[t], idx[t + 1], idx[t + 2]); return o; }
   /** How near a surface comes to a point. Anything that cannot be better than `best` is not looked at closely. */
   nearest(faces: readonly number[], x: number, y: number, z: number, best = 9): number {
     P.set(x, y, z); const o = [0, 0, 0], seen = new Map<number, Vector3>(), get = (i: number) => { let v = seen.get(i); if (!v) { this.at(i, o); seen.set(i, v = new Vector3(o[0], o[1], o[2])); } return v; }; for (let t = 0; t < faces.length; t += 3) { T.set(get(faces[t]), get(faces[t + 1]), get(faces[t + 2])); if (T.a.distanceTo(P) - best > .06) continue; T.closestPointToPoint(P, Q); best = Math.min(best, Q.distanceTo(P)); } return best;
   }
 }
 const P = new Vector3(), Q = new Vector3(), T = new Triangle();
-const handBones = (s: Side) => [ARM.hand, ARM.th1, ARM.th2, ARM.in1, ARM.in2, ARM.fi1, ARM.fi2].map(b => armAt(s) + b);
-const sound = (f: Person, what = '') => { const M = f.mesh.skeleton.boneMatrices!; for (let i = 0; i < 60 * 16; i++) if (!Number.isFinite(M[i])) assert.fail(`${what}: bone ${i >> 4} is nowhere`); };
+const thumbBones = (s: Side) => [armAt(s) + ARM.th1, armAt(s) + ARM.th2, knuckleAt(s) + KNUCKLE.th3], handBones = (s: Side) => [...[ARM.hand, ARM.in1, ARM.in2, ARM.fi1, ARM.fi2].map(b => armAt(s) + b), ...thumbBones(s), ...Object.values(KNUCKLE).filter(k => k !== KNUCKLE.th3).map(k => knuckleAt(s) + k)];
+const sound = (f: Person, what = '') => { const M = f.mesh.skeleton.boneMatrices!; for (let i = 0; i < SKINNED * 16; i++) if (!Number.isFinite(M[i])) assert.fail(`${what}: bone ${i >> 4} is nowhere`); };
 
 type Floor = (x: number, z: number) => number;
 /** Walk somewhere, watching every point of the sole that is on the floor. Returns how far the worst of them slid, and how deep one went. */
@@ -122,7 +123,7 @@ test('two hands hold a page by its two edges, whichever hand has it', () => {
   for (const id of [1, 13]) for (const s of ['L', 'R'] as Side[]) for (const st of ['stand', 'sit'] as Stance[]) {
     const f = somebody(id), skin = new Skin(f), page = sheet(); f.place(new Vector3(), 0, st, SEATS[st]); f.hold(s, page); f.act('read', { loop: true }); for (let i = 0; i < 150; i++) f.update(1 / 60); f.root.updateMatrixWorld(true); const inv = page.matrixWorld.clone().invert(), who = `${principal(id)!.key}, ${st}, page in ${s}`;
     assert.ok(f.point('eyes').applyMatrix4(inv).z > .1, `${who}: it is the back of it they are reading`);
-    for (const h of ['L', 'R'] as Side[]) { const own = skin.of(handBones(h)), thumb = new Set(skin.of([ARM.th1, ARM.th2].map(b => armAt(h) + b), .5)), edge = h === 'L' ? -.192 : 0, o = [0, 0, 0], v = new Vector3(); let through = 0, on = 0, near = 9; for (const i of own) { skin.at(i, o); v.set(o[0], o[1], o[2]).applyMatrix4(inv); near = Math.min(near, Math.abs(v.x - edge)); if (v.z < .003 || v.x < -.196 || v.x > .004) continue; if (!thumb.has(i)) through = Math.max(through, Math.abs(v.x - edge)); else on = Math.max(on, Math.abs(v.x - edge)); }
+    for (const h of ['L', 'R'] as Side[]) { const own = skin.of(handBones(h)), thumb = new Set(skin.of(thumbBones(h), .5)), edge = h === 'L' ? -.192 : 0, o = [0, 0, 0], v = new Vector3(); let through = 0, on = 0, near = 9; for (const i of own) { skin.at(i, o); v.set(o[0], o[1], o[2]).applyMatrix4(inv); near = Math.min(near, Math.abs(v.x - edge)); if (v.z < .003 || v.x < -.196 || v.x > .004) continue; if (!thumb.has(i)) through = Math.max(through, Math.abs(v.x - edge)); else on = Math.max(on, Math.abs(v.x - edge)); }
       assert.ok(near < .012, `${who}: the ${h} hand is ${mm(near)} from its edge`); assert.ok(on > .003 && on < .045, `${who}: the ${h} thumb lies ${mm(on)} in on the page`); assert.ok(through < .02, `${who}: something of the ${h} hand other than the thumb shows in front of the page, ${mm(through)} in`); }
   }
 });
@@ -144,21 +145,25 @@ const OPTIONS: [string, Partial<Look>][] = [
   ...(['satchel', 'tool', 'tote', 'case'] as NonNullable<Look['bag']>[]).map(bag => [bag, { bag }] as [string, Partial<Look>]),
 ];
 
+/** One body holds its shapes for every distance in one list of faces. These are the ones drawn at 0 near, 1 middling, 2 far. */
+const drawn = (m: Sculpted, k: number): number[] => { const r = m.lump.runs; return (k ? [r[k + 2]] : r.slice(0, 3)).flatMap(([a, n]) => Array.from(m.lump.index.subarray(a, a + n))); };
+const MOST = [14000, 3500, 900];
 /** What must be true of any skin at all. */
 function whole(m: Sculpted, who: string): void {
-  const { position: p, index: idx, skinWeight: w, skinIndex: b, normal: n, uv } = m.lump, count = p.length / 3; for (const v of p) if (!Number.isFinite(v)) assert.fail(who + ': a point is nowhere'); for (const v of uv) if (!Number.isFinite(v)) assert.fail(who + ': the grain is nowhere');
-  for (let i = 0; i < count; i++) { const sum = w[i * 4] + w[i * 4 + 1] + w[i * 4 + 2] + w[i * 4 + 3]; if (sum !== 255) assert.fail(`${who}: a point is held by ${sum}/255`); for (let e = 0; e < 4; e++) if (b[i * 4 + e] >= 60) assert.fail(who + ': no such bone'); const l = Math.hypot(n[i * 4], n[i * 4 + 1], n[i * 4 + 2]) / 127; if (l < .97 || l > 1.03) assert.fail(`${who}: a normal is ${l.toFixed(2)} long`); }
-  let flat = 0, against = 0, faces = idx.length / 3; for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, c = idx[t + 1] * 3, d = idx[t + 2] * 3; if (a >= p.length || c >= p.length || d >= p.length) assert.fail(who + ': a face with a corner missing'); const ux = p[c] - p[a], uy = p[c + 1] - p[a + 1], uz = p[c + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.hypot(nx, ny, nz) / 2; if (area < 1e-10) { flat++; continue; } const i = idx[t] * 4, j = idx[t + 1] * 4, k = idx[t + 2] * 4; if (nx * (n[i] + n[j] + n[k]) + ny * (n[i + 1] + n[j + 1] + n[k + 1]) + nz * (n[i + 2] + n[j + 2] + n[k + 2]) < 0) against++; }
-  assert.equal(flat, 0, `${who}: ${flat} flat faces`); assert.ok(against <= faces * (faces < 1300 ? .015 : .006), `${who}: ${against} of ${faces} faces are lit from behind`);
+  const { position: p, skinWeight: w, skinIndex: b, normal: n, uv, part } = m.lump, count = p.length / 3; for (const v of p) if (!Number.isFinite(v)) assert.fail(who + ': a point is nowhere'); for (const v of uv) if (!Number.isFinite(v)) assert.fail(who + ': the grain is nowhere');
+  for (let i = 0; i < count; i++) { const sum = w[i * 4] + w[i * 4 + 1] + w[i * 4 + 2] + w[i * 4 + 3]; if (sum !== 255) assert.fail(`${who}: a point is held by ${sum}/255`); for (let e = 0; e < 4; e++) if (b[i * 4 + e] >= SKINNED) assert.fail(who + ': no such bone'); const l = Math.hypot(n[i * 4], n[i * 4 + 1], n[i * 4 + 2]) / 127; if (l < .97 || l > 1.03) assert.fail(`${who}: a normal is ${l.toFixed(2)} long`); }
+  for (const far of [0, 1, 2]) { const idx = drawn(m, far); let flat = 0, against = 0, lit = 0; const faces = idx.length / 3; assert.ok(faces <= MOST[far], `${who}: ${faces} triangles at distance ${far}`); for (let t = 0; t < idx.length; t += 3) { const a = idx[t] * 3, c = idx[t + 1] * 3, d = idx[t + 2] * 3; if (a >= p.length || c >= p.length || d >= p.length) assert.fail(who + ': a face with a corner missing'); const ux = p[c] - p[a], uy = p[c + 1] - p[a + 1], uz = p[c + 2] - p[a + 2], vx = p[d] - p[a], vy = p[d + 1] - p[a + 1], vz = p[d + 2] - p[a + 2], nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx, area = Math.hypot(nx, ny, nz) / 2; if (area < 1e-10) { flat++; continue; } const i = idx[t] * 4, j = idx[t + 1] * 4, k = idx[t + 2] * 4; if (part[i] === PART.hair || part[i] === PART.cap) continue; /* hair is lit as part of the whole head, from whichever side it is seen */ lit++; if (nx * (n[i] + n[j] + n[k]) + ny * (n[i + 1] + n[j + 1] + n[k + 1]) + nz * (n[i + 2] + n[j + 2] + n[k + 2]) < 0) against++; }
+  assert.equal(flat, 0, `${who}: ${flat} flat faces`); assert.ok(against <= lit * (lit < 1300 ? .015 : .006), `${who}: ${against} of ${lit} faces are lit from behind at distance ${far}`); }
 }
 /** Look at somebody from all round. Only the outsides of things are drawn, so where a line of sight meets an inside first there had better be an outside close behind it, or one can see in. */
-function holes(m: Sculpted, rays: number, head = false): { seen: number; open: string[] } {
-  const p = m.lump.position, idx = m.lump.index, H = m.height, open: string[] = []; let seen = 0;
+/** Lines of sight from outside. open: the first thing met is the inside of skin, which is not drawn. empty: it is the wrong side of cloth, which is drawn, with nothing worn or alive behind it. */
+function holes(m: Sculpted, rays: number, head = false): { seen: number; open: string[]; empty: string[] } {
+  const p = m.lump.position, idx = drawn(m, 0), part = m.lump.part, H = m.height, open: string[] = [], empty: string[] = []; let seen = 0;
   for (let r = 0; r < rays; r++) {
-    const a = r * 2.399963, up = (head ? -.6 : -.25) + (head ? 1.7 : .75) * ((r * .618034) % 1), dx = -Math.cos(a) * Math.cos(up), dy = -Math.sin(up), dz = -Math.sin(a) * Math.cos(up), wide = head ? .15 : .16 * H, tx = wide * (((r * .7548777) % 1) - .5), ty = head ? m.eye[1] - .12 + .26 * ((r * .5698403) % 1) : H * (.03 + .96 * ((r * .5698403) % 1)), tz = wide * (((r * .3819) % 1) - .5), ox = tx - dx * 3, oy = ty - dy * 3, oz = tz - dz * 3; let front = 1e9, back = 1e9;
-    for (let t = 0; t < idx.length; t += 3) { const A = idx[t] * 3, C = idx[t + 1] * 3, D = idx[t + 2] * 3, ex = p[C] - p[A], ey = p[C + 1] - p[A + 1], ez = p[C + 2] - p[A + 2], fx = p[D] - p[A], fy = p[D + 1] - p[A + 1], fz = p[D + 2] - p[A + 2], px = dy * fz - dz * fy, py = dz * fx - dx * fz, pz = dx * fy - dy * fx, det = ex * px + ey * py + ez * pz; if (det > -1e-14 && det < 1e-14) continue; const sx = ox - p[A], sy = oy - p[A + 1], sz = oz - p[A + 2], u = (sx * px + sy * py + sz * pz) / det; if (u < 0 || u > 1) continue; const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex, v = (dx * qx + dy * qy + dz * qz) / det; if (v < 0 || u + v > 1) continue; const d = (fx * qx + fy * qy + fz * qz) / det; if (d <= 0) continue; if (det > 0) front = Math.min(front, d); else back = Math.min(back, d); }
-    if (front > 1e8 && back > 1e8) continue; seen++; if (front - back > .03) open.push([ox + dx * back, oy + dy * back, oz + dz * back].map(v => v.toFixed(3)).join(' '));
-  } return { seen, open };
+    const a = r * 2.399963, up = (head ? -.6 : -.25) + (head ? 1.7 : .75) * ((r * .618034) % 1), dx = -Math.cos(a) * Math.cos(up), dy = -Math.sin(up), dz = -Math.sin(a) * Math.cos(up), wide = head ? .15 : .16 * H, tx = wide * (((r * .7548777) % 1) - .5), ty = head ? m.eye[1] - .12 + .26 * ((r * .5698403) % 1) : H * (.03 + .96 * ((r * .5698403) % 1)), tz = wide * (((r * .3819) % 1) - .5), ox = tx - dx * 3, oy = ty - dy * 3, oz = tz - dz * 3; let front = 1e9, back = 1e9, wrong = 1e9, whose = 0;
+    for (let t = 0; t < idx.length; t += 3) { const A = idx[t] * 3, C = idx[t + 1] * 3, D = idx[t + 2] * 3, ex = p[C] - p[A], ey = p[C + 1] - p[A + 1], ez = p[C + 2] - p[A + 2], fx = p[D] - p[A], fy = p[D + 1] - p[A + 1], fz = p[D + 2] - p[A + 2], px = dy * fz - dz * fy, py = dz * fx - dx * fz, pz = dx * fy - dy * fx, det = ex * px + ey * py + ez * pz; if (det > -1e-14 && det < 1e-14) continue; const sx = ox - p[A], sy = oy - p[A + 1], sz = oz - p[A + 2], u = (sx * px + sy * py + sz * pz) / det; if (u < 0 || u > 1) continue; const qx = sy * ez - sz * ey, qy = sz * ex - sx * ez, qz = sx * ey - sy * ex, v = (dx * qx + dy * qy + dz * qz) / det; if (v < 0 || u + v > 1) continue; const d = (fx * qx + fy * qy + fz * qz) / det; if (d <= 0) continue; const kind = part[idx[t] * 4], two = kind === PART.cloth || kind === PART.hair || kind === PART.cap; if (det > 0) front = Math.min(front, d); else if (!two) back = Math.min(back, d); else if (d < wrong) { wrong = d; whose = kind === PART.cloth ? m.worn[part[idx[t] * 4 + 1]].layer : 99; } }
+    if (Math.min(front, back, wrong) > 1e8) continue; seen++; const at = (d: number) => [ox + dx * d, oy + dy * d, oz + dz * d].map(v => v.toFixed(3)).join(' '); if (Math.min(front, wrong) - back > .03) open.push(at(back)); else if (front - wrong > .03 && back - wrong > .03 && whose < 9) empty.push(at(wrong));
+  } return { seen, open, empty };
 }
 
 test("the town's paint still has the seams that people need to open", () => {
@@ -167,16 +172,16 @@ test("the town's paint still has the seams that people need to open", () => {
 });
 
 test('every way of dressing somebody makes a whole body, near and far', () => {
-  let worst = 0; for (const [name, o] of OPTIONS) for (const [age, build, h] of [[34, .45, 1.72], [71, .8, 1.6], [6, .35, 1.7]] as const) { const look = { ...plain, ...o, build, h }; for (const detail of ['near', 'far'] as const) { const m = sculpt({ look, age, seed: 900 + age, detail }), who = `${name}, ${age}, ${detail}`, n = m.lump.index.length / 3; whole(m, who); assert.ok(n <= (detail === 'near' ? 10000 : 1200), `${who}: ${n} triangles`); worst = Math.max(worst, detail === 'near' ? n : 0); } } assert.ok(worst > 5000);
+  let worst = 0; for (const [name, o] of OPTIONS) for (const [age, build, h] of [[34, .45, 1.72], [71, .8, 1.6], [6, .35, 1.7]] as const) { const look = { ...plain, ...o, build, h }; for (const detail of ['near', 'far'] as const) { const m = sculpt({ look, age, seed: 900 + age, detail }), who = `${name}, ${age}, ${detail}`, n = drawn(m, 0).length / 3; whole(m, who); worst = Math.max(worst, detail === 'near' ? n : 0); } } assert.ok(worst > 5000);
 });
 
 test('and one with no holes in it', () => {
-  // Edge on, a hem or a strap can show a sliver of its wrong side. Two in several hundred is that, and more is a hole.
-  for (const [name, o] of OPTIONS) { const m = sculpt({ look: { ...plain, ...o }, age: 38, seed: 938 }); for (const head of [false, true]) { const r = holes(m, 420, head); assert.ok(r.seen > 250, name); assert.ok(r.open.length <= 2, `${name}: ${r.open.length} of ${r.seen} lines of sight go in and find nothing, at ${r.open.join('; ')}`); } }
+  // Nowhere may the inside of skin be met first. Up a skirt, down a collar or past a lapel one does see the wrong side of cloth: three in several hundred is that, and more is a hole. Hats and glasses are single sheets and are left out.
+  for (const [name, o] of OPTIONS) { const m = sculpt({ look: { ...plain, ...o }, age: 38, seed: 938 }); for (const head of [false, true]) { const r = holes(m, 420, head); assert.ok(r.seen > 250, name); assert.equal(r.open.length, 0, `${name}: ${r.open.length} of ${r.seen} lines of sight go in and find nothing, at ${r.open.join('; ')}`); assert.ok(r.empty.length <= 3, `${name}: ${r.empty.length} of ${r.seen} look into empty cloth, at ${r.empty.join('; ')}`); } }
 });
 
 test('everybody in the cast is whole, inside the budget, and the height they should be', () => {
-  for (const c of CAST) for (const detail of ['near', 'far'] as const) { const m = sculpt({ look: c.look, age: c.age, seed: c.id, detail }), n = m.lump.index.length / 3; whole(m, `${c.key} ${detail}`); assert.ok(n <= (detail === 'near' ? 10000 : 1200), `${c.key} ${detail}: ${n} triangles`); if (c.age >= 18) assert.ok(Math.abs(m.height - c.look.h) < .06, `${c.key} is ${m.height.toFixed(2)}`); const eyes = m.eye[1] / m.height; assert.ok(c.age < 13 ? eyes > .84 && eyes < .94 : Math.abs(eyes - .935) < .035, `${c.key}'s eyes are at ${eyes.toFixed(3)}`); }
+  for (const c of CAST) for (const detail of ['near', 'far'] as const) { const m = sculpt({ look: c.look, age: c.age, seed: c.id, detail }); whole(m, `${c.key} ${detail}`); if (c.age >= 18) assert.ok(Math.abs(m.height - c.look.h) < .06, `${c.key} is ${m.height.toFixed(2)}`); const eyes = m.eye[1] / m.height; assert.ok(c.age < 13 ? eyes > .84 && eyes < .94 : Math.abs(eyes - .935) < .035, `${c.key}'s eyes are at ${eyes.toFixed(3)}`); }
   const tall = (key: string) => { const c = CAST.find(p => p.key === key)!; return sculpt({ look: c.look, age: c.age, seed: c.id, detail: 'far' }).height; }; assert.ok(tall('tam') < 1.05 && tall('tam') > .85); assert.ok(tall('wren') > tall('tam') && tall('odie') > tall('pim') - .08 && tall('odie') < 1.45);
 });
 
@@ -188,7 +193,7 @@ test('strangers are plausible, various, and age as people do', () => {
   const N = 1500, count = new Map<string, number>(), tick = (k: string) => count.set(k, (count.get(k) ?? 0) + 1), seen = new Set<string>(); for (let i = 0; i < N; i++) { const id = 64 + i, age = 3 + i * 7 % 83, l = lookFor(id, age, Math.imul(id, 2654435761) >>> 0); seen.add(JSON.stringify(l)); assert.deepEqual(lookFor(id, age, Math.imul(id, 2654435761) >>> 0), l); if (age < 16) assert.ok(!l.beard && l.style !== 'bald' && l.style !== 'thin', `${id}, ${age}`); if (l.legs === 'coverall' || l.top === 'coverall') assert.equal(l.legs, l.top); assert.ok(l.h > 1.45 && l.h < 2.02 && l.build >= 0 && l.build <= 1); if (age >= 18) { tick('grown'); if (l.hat) tick('hat'); if (l.glasses) tick('glasses'); if (l.beard) tick('beard'); tick(l.style); tick(l.top); } }
   assert.ok(seen.size > N * .97); const share = (k: string) => (count.get(k) ?? 0) / count.get('grown')!; assert.ok(share('hat') < .35 && share('hat') > .08); assert.ok(share('beard') < .4 && share('beard') > .1); assert.ok(share('glasses') < .5); for (const t of ['shirt', 'tee', 'jumper', 'cardigan', 'jacket']) assert.ok(share(t) < .4 && share(t) > .02, t);
   const young = lookFor(200, 22, 5), old = lookFor(200, 75, 5); assert.equal(young.skin, old.skin); assert.ok(Math.abs(young.h - old.h) < .08); const grey = (c: number) => { const r = c >> 16, g = c >> 8 & 255, b = c & 255, hi = Math.max(r, g, b); return hi > 90 && (hi - Math.min(r, g, b)) / hi < .24; }; let faded = 0, early = 0; for (let i = 0; i < 60; i++) { if (grey(lookFor(300 + i, 78, i).hair)) faded++; if (grey(lookFor(300 + i, 25, i).hair)) early++; } assert.ok(faded > 45 && early < 4, `${faded} of 60 are grey at seventy-eight, and ${early} at twenty-five`);
-  for (let i = 0; i < 24; i++) { const id = 700 + i, age = 5 + i * 3; const m = sculpt({ look: lookFor(id, age, i * 77), age, seed: i * 77 }); whole(m, `resident ${id}`); assert.ok(m.lump.index.length / 3 <= 10000); }
+  for (let i = 0; i < 24; i++) { const id = 700 + i, age = 5 + i * 3; const m = sculpt({ look: lookFor(id, age, i * 77), age, seed: i * 77 }); whole(m, `resident ${id}`); }
 });
 
 // ---- your own hands

@@ -1,7 +1,7 @@
 // How a body is when it has somewhere to be: standing, walking, on a bench, on
 // one knee, at a wheel, asleep. Each stance says where the pelvis goes, how
 // the back rises out of it, where the feet are and where hands come to rest.
-import { B } from './bones.ts';
+import { ARM, B } from './bones.ts';
 import type { Self } from './gaits.ts';
 import { clamp, mix, ramp, type Arr } from './rig.ts';
 import type { Stance } from './types.ts';
@@ -28,15 +28,15 @@ export function poseBody(p: Puppet, C: Arr, L: [Arr, Arr]): void {
   const me = p.me, u = p.u, b = p.body, J = p.rig.J, hipX = J[B.hipL * 3], thigh = p.rig.legs[0].l1, shin = p.rig.legs[0].l2, ah = ankle(p), t = p.clock, w = p.mind.weight, own = me.luck;
   switch (p.pose) {
     case 'stand': case 'helm': case 'lean': {
-      p.planted(L, 0.1 + 0.12 * own(30) + 0.1 * b.r); const mx = (L[0][0] + L[1][0]) / 2, mz = (L[0][2] + L[1][2]) / 2, half = Math.abs(L[0][0] - L[1][0]) / 2, lean = p.pose === 'lean', helm = p.pose === 'helm', soft = 0.006 + 0.012 * me.old + 0.012 * me.kid;
+      p.planted(L, 0.02 + 0.06 * own(30) + 0.05 * b.r); const mx = (L[0][0] + L[1][0]) / 2, mz = (L[0][2] + L[1][2]) / 2, half = Math.abs(L[0][0] - L[1][0]) / 2, lean = p.pose === 'lean', helm = p.pose === 'helm', soft = 0.001 + 0.012 * me.old + 0.004 * me.kid;
       C[X] = mx + w * clamp(half * 0.58, 0.02 * u, 0.062 * u) * (helm ? 0.4 : 1); C[Z] = mz + 0.004 * u; C[Y] = p.rig.hip - soft * u; const r = helm ? 0.4 : 1; C[ROLL] = 0.07 * w * r * (1 - 0.4 * me.old); C[SIDE] = -0.082 * w * r * (1 - 0.4 * me.old); C[YAW] = 0.075 * w * r + (L[0][3] + L[1][3]) * 0.12; C[TWIST] = -0.05 * w * r; C[TILT] = 0.02 * w;
-      bearing(p, C, 1); if (helm) { C[PITCH] += 0.03; C[BEND] += 0.03; }
+      bearing(p, C, 1); if (helm) { const k = toWheel(p, C); C[PITCH] += 0.03 + 0.5 * k; C[BEND] += 0.03 + 0.6 * k; }
       if (lean) { const f = fitLean(p); C[Z] += f[0]; C[PITCH] += f[1]; C[BEND] += f[2]; C[UPL] += f[3]; C[UPR] += f[3]; }
       return;
     }
     case 'sit': case 'perch': case 'drive': {
       const hy = p.seat + cushion(p), dangle = hy - ah > shin + thigh * 0.36 ? 1 : 0, high = p.seat > 0.6 * u && !me.kid ? ramp(0.55 * u, 0.8 * u, p.seat) : 0, perch = p.pose === 'perch', drive = p.pose === 'drive', tuck = own(31) < 0.5 ? 1 : -1, open = (0.06 + 0.09 * (1 - me.fem) + 0.12 * b.r + 0.05 * own(32)) * (1 - 0.4 * me.kid) * (1 - 0.7 * me.skirt);
-      C[X] = 0.012 * u * w; C[Y] = hy; C[Z] = perch ? 0.03 * u : 0; C[PITCH] = perch ? -0.06 : drive ? -0.13 : -0.17; C[BEND] = perch ? 0.09 : drive ? 0.13 : 0.18; C[ROLL] = 0.035 * w; C[SIDE] = -0.05 * w; C[TWIST] = 0.03 * w; bearing(p, C, 0.9);
+      C[X] = 0.012 * u * w; C[Y] = hy; C[Z] = perch ? 0.03 * u : 0; C[PITCH] = perch ? -0.06 : drive ? -0.13 : -0.17; C[BEND] = perch ? 0.09 : drive ? 0.13 : 0.18; C[ROLL] = 0.035 * w; C[SIDE] = -0.05 * w; C[TWIST] = 0.03 * w; bearing(p, C, 0.9); if (drive) { const k = toWheel(p, C); C[PITCH] += 0.6 * k; C[BEND] += 0.5 * k; }
       for (let i = 0; i < 2; i++) {
         const s = i ? -1 : 1, a = s * open, x = s * (hipX * 1.05 + 0.006 * u) + Math.sin(a) * thigh, fore = drive ? (i ? 0.13 : 0.02) : s === tuck ? 0.05 : -0.045 * (perch ? 1.8 : 1);
         if (dangle) { const sw = 0.24 * Math.sin(t * (3.1 + own(33)) + (i ? 2.2 : 0)) * (0.35 + 0.65 * Math.sin(t * 0.31 + own(34) * 6) ** 2) * me.kid + 0.10, kz = Math.cos(a) * thigh * 0.985; leg(L[i], x, hy - thigh * 0.1 - shin * Math.cos(sw), kz + shin * Math.sin(sw), a * 0.6, 0.32 - sw * 0.5, 0.05, Math.sin(a), 0.7, 1, 0); }
@@ -82,7 +82,7 @@ function going(p: Puppet, C: Arr, L: [Arr, Arr]): void {
 export function poseArm(p: Puppet, s: 0 | 1, g: Arr): void {
   const me = p.me, b = p.body, u = p.u, own = me.luck, sit = p.pose === 'sit' || p.pose === 'perch', k = s ? -1 : 1, tight = Math.max(0, -p.mood.ease) * 0.5 + Math.max(0, p.mood.wary) * 0.4;
   // Clear of the hips, by whatever the hips need.
-  const J = p.rig.J, wide = p.waist(J[B.hipL * 3 + 1] + 0.02) + (b.rWri + 12) / 1000, sx = J[(B.clavL + 2) * 3], out = Math.max(0.045, Math.asin(clamp((wide - sx) / (p.arm + 0.05), -0.2, 0.6))) + 0.02 + 0.03 * b.b;
+  const J = p.rig.J, wide = p.waist(J[B.hipL * 3 + 1] + 0.02) + (b.rWri + 12) / 1000, sx = J[(B.clavL + 2) * 3], out = Math.max(0.035, Math.asin(clamp((wide - 0.02 - sx) / (p.arm + 0.05), -0.2, 0.6))) + 0.012 + 0.02 * b.b;
   if (p.mode === 2) {
     const st = p.st, y = p.style, amp = Math.sqrt(clamp(st.speed / st.m.v, 0, 1.12)), th = Math.PI * (st.phi + (st.side(0) === 0 ? 0 : 1)) - 0.22 - 0.1 * y.run, f = (s ? 1 : -1) * Math.cos(th) * amp, still = p.held[s] ? 0.4 : 1, swing = f * y.arm * still * (f > 0 ? 1.08 : 0.92) - 0.05 * (1 - y.run) + 0.10 * y.run - (p.C[PITCH] + p.C[BEND]) * 0.25, bent = y.elbow * mix(0.55, 1, amp) + y.arm * 0.55 * Math.max(0, f) * (1 - y.run) - 0.32 * f * y.run * -1 + 0.08;
     p.hang(s, g, swing, out + 0.02 * y.run + 0.16 * clamp((6 - me.age) / 3, 0, 1), bent, y.cross + 0.18 * Math.max(0, f), 0.32 - 0.3 * y.run, 0.05 + 0.08 * f, y.run > 0 ? 'loose' : 'rest'); return;
@@ -91,7 +91,7 @@ export function poseArm(p: Puppet, s: 0 | 1, g: Arr): void {
   if (p.pose === 'lean' && p.seat >= 0) { railing(p, s, g); return; }
   if (p.pose === 'kneel' || p.pose === 'crouch') { onLeg(p, s, g, p.pose === 'crouch' ? 0.86 : 0.72, 0.0); return; }
   if (sit) { lap(p, s, g); return; }
-  const w = p.mind.weight, breathe = p.mind.breath * 0.012, sway = p.mind.drift(s) * 0.02; const way = p.mind.rest; p.hang(s, g, 0.02 + sway + 0.02 * k * w - p.C[BEND] * 0.1, out + breathe + 0.035 * tight, 0.17 + 0.10 * own(60) + 0.12 * tight + 0.10 * me.old, 0.25, 0.42 + 0.25 * own(61), 0.07, 'rest');
+  const w = p.mind.weight, breathe = p.mind.breath * 0.012, sway = p.mind.drift(s) * 0.02; const way = p.mind.rest; p.hang(s, g, 0.05 + sway + 0.02 * k * w - p.C[BEND] * 0.1, out + breathe + 0.035 * tight, 0.17 + 0.10 * own(60) + 0.12 * tight + 0.10 * me.old, 0.25, 0.30 + 0.25 * own(61), 0.07, 'rest');
   const r = p.mind.restW; if (way === 0 || r <= 0) return; G2.set(g); clasp(p, s, G3, way); arc(g, G2, G3, r);
 }
 const G2 = new Float64Array(16), G3 = new Float64Array(16);
@@ -112,13 +112,13 @@ const E1: [number, number, number] = [0.55, -0.7, -0.45], E2: [number, number, n
 
 /** A palm on a thigh, f of the way to the knee. */
 export function onLeg(p: Puppet, s: 0 | 1, g: Arr, f: number, inside: number): void {
-  const P = p.rig.P, l = p.rig.legs[s].i, h = (l + 1) * 3, n = (l + 3) * 3, k = s ? -1 : 1, r = (mix(p.body.rMid, p.body.rKnee, f) + 13) / 1000; let dx = P[n] - P[h], dy = P[n + 1] - P[h + 1], dz = P[n + 2] - P[h + 2]; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= d; dy /= d; dz /= d; let nx = 0.25 * k - inside * k, ny = 1, nz = 0.12; const q = nx * dx + ny * dy + nz * dz; nx -= q * dx; ny -= q * dy; nz -= q * dz; const m = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= m; ny /= m; nz /= m;
+  const P = p.rig.P, l = p.rig.legs[s].i, h = (l + 1) * 3, n = (l + 3) * 3, k = s ? -1 : 1, r = (mix(p.body.rMid, p.body.rKnee, f) + 13) / 1000 + /* a skirt lies over the lap higher than the leg in it */ 0.016 * p.u * p.me.skirt; let dx = P[n] - P[h], dy = P[n + 1] - P[h + 1], dz = P[n + 2] - P[h + 2]; const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= d; dy /= d; dz /= d; let nx = 0.25 * k - inside * k, ny = 1, nz = 0.12; const q = nx * dx + ny * dy + nz * dz; nx -= q * dx; ny -= q * dy; nz -= q * dz; const m = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= m; ny /= m; nz /= m;
   p.touch(s, 0, P[h] + dx * d * f + nx * r, P[h + 1] + dy * d * f + ny * r, P[h + 2] + dz * d * f + nz * r, 'palm', dx - k * 0.3, dy, dz, nx, ny, nz, k * 0.8, -0.35, -0.5, 'cradle', g);
 }
 function lap(p: Puppet, s: 0 | 1, g: Arr): void {
   const me = p.me, way = p.mind.rest, P = p.rig.P, k = s ? -1 : 1, u = p.u, first = (s === 1) !== me.lefty; if (p.held[s]) { onLeg(p, s, g, 0.45, 0); return; }
   if (way % 3 === 1 || way % 3 === 2 && me.fem > 0.5) { // one hand in the other
-    const y = P[1] + 0.03 * u + p.body.rMid / 1000, z = Math.max(p.belly(p.rig.J[1]) + 0.05 * u, (P[(p.rig.legs[0].i + 1) * 3 + 2] + P[(p.rig.legs[0].i + 3) * 3 + 2]) / 2 * 0.92); p.dir(s, -0.86, first ? -0.12 : -0.05, 0.45, v, 0); p.dir(s, 0.1, first ? 0.95 : -0.85, first ? 0.2 : -0.4, v, 3); p.dir(s, 0.6, -0.7, -0.4, v, 6);
+    const y = P[1] + (0.03 + 0.016 * me.skirt) * u + p.body.rMid / 1000, z = Math.max(p.belly(p.rig.J[1]) + 0.05 * u, (P[(p.rig.legs[0].i + 1) * 3 + 2] + P[(p.rig.legs[0].i + 3) * 3 + 2]) / 2 * 0.92); p.dir(s, -0.86, first ? -0.12 : -0.05, 0.45, v, 0); p.dir(s, 0.1, first ? 0.95 : -0.85, first ? 0.2 : -0.4, v, 3); p.dir(s, 0.6, -0.7, -0.4, v, 6);
     p.touch(s, 0, -k * 0.012 * u, y + (first ? 0.045 : 0.012) * u, z, 'palm', v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], first ? 'cradle' : 'cradle', g); return;
   } if (way % 3 === 2) { onLeg(p, s, g, 0.8, 0.5); return; } onLeg(p, s, g, 0.55 + 0.12 * me.luck(62 + s), 0.05);
 }
@@ -126,6 +126,11 @@ function lap(p: Puppet, s: 0 | 1, g: Arr): void {
 function railing(p: Puppet, s: 0 | 1, g: Arr): void {
   const u = p.u, k = s ? -1 : 1, rail = p.seat > 0.6 ? p.seat : 1.0, S = p.S0, i = s * 3, first = (s === 1) !== p.me.lefty, z = Math.max(0.5 * u, S[i + 2] + 0.26 * u + p.rig.arms[s].l2 * 0.62), wr = (p.body.rWri + 6) / 1000, m = p.mind.drift(s) * 0.004;
   const x = k * (first ? 0.035 : 0.075) * u, y = rail + wr + 0.012 + m; p.dir(s, -0.55, -0.28 - (first ? 0.12 : 0), 0.78, v, 0); p.dir(s, 0.25, 0.9, 0.2, v, 3); p.dir(s, 0.95, -0.55, -0.12, v, 6); p.touch(s, 0, x, y, z, 'wrist', v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], first ? 'cradle' : 'loose', g);
+}
+/** How far somebody has to lean so that the far side of a wheel stays within reach when it is turned: radians. */
+function toWheel(p: Puppet, C: Arr): number {
+  const w = p.wheel, drive = p.pose === 'drive', J = p.rig.J, y = w ? w.y : drive ? 0.595 : 0.98, z = w ? w.z : drive ? 0.42 : 0.54, r = w ? w.r : drive ? 0.235 : 0.33, tilt = w ? w.tilt : drive ? 0.92 : Math.PI / 2, a0 = (B.clavL + ARM.arm) * 3, sy = J[a0 + 1] - p.rig.hip + C[Y], up = sy - C[Y];
+  let need = 0; for (const turn of [-0.55, 0.55]) { const a = (drive ? 1.12 : 0.98) + turn, dx = Math.sin(a) * r - J[a0], dy = y + Math.cos(a) * r * Math.sin(tilt) - sy, dz = z + Math.cos(a) * r * Math.cos(tilt) - 0.055 * p.u - C[Z] - J[a0 + 2], most = 0.93 * p.arm, flat = Math.sqrt(Math.max(0, most * most - dx * dx - dy * dy)); need = Math.max(need, (dz - flat) / up); } return clamp(need, 0, 0.42);
 }
 /** Both hands on a wheel, lying nearly flat in a bus or standing up in a wheelhouse, and going round with it. */
 function steering(p: Puppet, s: 0 | 1, g: Arr): void {

@@ -1,7 +1,7 @@
 // The puppet inside the clothes: sixty joints, each a place and a turn in the
 // space of the figure's own root, and the few sums that hold a limb together.
 // Everything is written into arrays made once. No three.js.
-import { ARM, B, BONES, LEG, armAt, legAt } from './bones.ts';
+import { ARM, B, BONES, KNUCKLE, LEG, SKINNED, armAt, knuckleAt, legAt } from './bones.ts';
 
 export type Arr = Float64Array;
 export const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
@@ -55,16 +55,18 @@ export function qxy(o: Arr, i: number, a: number, b: number, c: number, d: numbe
 
 /** Two bones and a hinge. */
 export interface Limb { /** half joint, upper bone, half joint, lower bone, end */ i: number; l1: number; l2: number; u: Arr; v: Arr }
-const T = new Float64Array(12);
+const T = new Float64Array(12), STILL = Float64Array.of(0, 0, 0, 1);
+/** How far the last joint of a finger bends when the one before it is bent this far: hardly at all in a pinch, nearly as much in a fist. */
+export const curlOn = (f: number) => f <= 0 ? f * .5 : f * (.16 + .5 * ramp(.5, 1.75, f));
 
 export class Rig {
   /** Rest place of every joint, metres. */
-  readonly J: Arr; readonly P: Arr = new Float64Array(BONES * 3); readonly Q: Arr = new Float64Array(BONES * 4); readonly M: Float32Array;
+  readonly J: Arr; readonly P: Arr = new Float64Array(SKINNED * 3); readonly Q: Arr = new Float64Array(SKINNED * 4); readonly M: Float32Array;
   readonly arms: [Limb, Limb]; readonly legs: [Limb, Limb];
   /** Height of the hip joints at rest. */
   readonly hip: number;
   constructor(joints: ArrayLike<number>, matrices: Float32Array) {
-    this.J = Float64Array.from(joints); this.M = matrices; this.hip = this.J[B.hipL * 3 + 1]; for (let i = 0; i < BONES; i++) this.Q[i * 4 + 3] = 1; this.P.set(this.J);
+    this.J = Float64Array.from(joints); this.M = matrices; this.hip = this.J[B.hipL * 3 + 1]; for (let i = 0; i < SKINNED; i++) this.Q[i * 4 + 3] = 1; this.P.set(this.J);
     this.arms = [this.limbOf(armAt('L') + ARM.sho, false), this.limbOf(armAt('R') + ARM.sho, false)]; this.legs = [this.limbOf(legAt('L'), true), this.limbOf(legAt('R'), true)];
   }
   private limbOf(i: number, leg: boolean): Limb {
@@ -126,10 +128,24 @@ export class Rig {
   /** Which way it points, then how the floor tips to the side, then how it rocks: always about a line that lies in the floor. */
   foot(s: 0 | 1, yaw: number, pitch: number, roll: number, toe: number): void { const a = s ? B.hipR : B.hipL, Q = this.Q; qturn(Q, (a + LEG.foot) * 4, yaw, 0, roll); qturn(T, 0, 0, pitch, 0); qmul(Q, (a + LEG.foot) * 4, Q, (a + LEG.foot) * 4, T, 0); qturn(T, 0, 0, toe, 0); qmul(Q, (a + LEG.toe) * 4, Q, (a + LEG.foot) * 4, T, 0); this.hang(a + LEG.toe, a + LEG.foot); }
 
+  /** The end of a finger goes on from the joint before it, by this share of the bend that one has on the last. */
+  private beyond(b: number, on: number, from: number, f: number): void {
+    const Q = this.Q, i = on * 4, j = from * 4; T[0] = -Q[j]; T[1] = -Q[j + 1]; T[2] = -Q[j + 2]; T[3] = Q[j + 3]; qmul(T, 4, T, 0, Q, i); qmix(T, 0, STILL, 0, T, 4, f); qmul(Q, b * 4, Q, i, T, 0); this.hang(b, on);
+  }
+  /** Knuckles that have no say of their own go with the fingers that do. */
+  private knuckles(): void {
+    for (let s = 0; s < 2; s++) {
+      const a = s ? B.clavR : B.clavL, k = knuckleAt(s ? 'R' : 'L'), h = a + ARM.hand, f1 = a + ARM.fi1, f2 = a + ARM.fi2, share = this.last[s]; for (let d = KNUCKLE.mi1; d <= KNUCKLE.li1; d += 3) { this.copy(k + d, f1); this.hang(k + d, h); this.copy(k + d + 1, f2); this.hang(k + d + 1, k + d); this.beyond(k + d + 2, k + d + 1, k + d, share[1]); }
+      this.beyond(k + KNUCKLE.in3, a + ARM.in2, a + ARM.in1, share[0]); this.beyond(k + KNUCKLE.th3, a + ARM.th2, a + ARM.th1, share[2]);
+    }
+  }
+  /** Shares of the bend before, for the ends of the forefinger, the other fingers and the thumb. */
+  readonly last: readonly [Arr, Arr] = [Float64Array.of(.2, .2, .7), Float64Array.of(.2, .2, .7)];
+
   /** Lay the matrices out for the shader: rest space to root space, column by column. */
   write(): void {
-    const { J, P, Q, M } = this;
-    for (let b = 0, i = 0, j = 0, m = 0; b < BONES; b++, i += 3, j += 4, m += 16) {
+    const { J, P, Q, M } = this; this.knuckles();
+    for (let b = 0, i = 0, j = 0, m = 0; b < SKINNED; b++, i += 3, j += 4, m += 16) {
       const x = Q[j], y = Q[j + 1], z = Q[j + 2], w = Q[j + 3], xx = x * x * 2, yy = y * y * 2, zz = z * z * 2, xy = x * y * 2, xz = x * z * 2, yz = y * z * 2, wx = w * x * 2, wy = w * y * 2, wz = w * z * 2;
       const a = 1 - yy - zz, b1 = xy + wz, c = xz - wy, d = xy - wz, e = 1 - xx - zz, f = yz + wx, g = xz + wy, h = yz - wx, k = 1 - xx - yy, jx = J[i], jy = J[i + 1], jz = J[i + 2];
       M[m] = a; M[m + 1] = b1; M[m + 2] = c; M[m + 3] = 0; M[m + 4] = d; M[m + 5] = e; M[m + 6] = f; M[m + 7] = 0; M[m + 8] = g; M[m + 9] = h; M[m + 10] = k; M[m + 11] = 0;

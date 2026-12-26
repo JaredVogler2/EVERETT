@@ -7,7 +7,7 @@
 // right before the picture is drawn, from wherever the eyes are by then.
 import { DetachedBindMode, Group, Matrix4, Quaternion, SkinnedMesh, Sphere, Vector3, type Camera, type Object3D, type PerspectiveCamera } from 'three';
 import type { Look } from '../../core/cast.ts';
-import { geometryOf, Joints, skinMaterial } from './figure.ts';
+import { geometryOf, Joints, skinMaterial } from './glove.ts';
 import { gauge, type Gauge, type Sort } from './gauge.ts';
 import { OWN, OWN_BACK, OWN_BONES, sculptArm, type OwnArm } from './ownarm.ts';
 import { DIG, Paw, type Shape } from './paw.ts';

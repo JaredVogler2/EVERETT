@@ -22,6 +22,8 @@ export const TIERS: Record<Tier, Means> = {
 /** Half the width of each picture the sun takes, how far it looks, every how many frames it takes one, and how far to keep off a surface so that it doesn't shade itself. Indoors things are close and small, so the nearest is taken from closer to. */
 const WIDE = [0, 66, 290], DEEP = [140, 340, 900], EVERY = [1, 3, 9], BIAS = [[-.00007, .018], [-.00012, .075], [-.0002, .34]], INDOORS = 7.5;
 
+/** How many dots to draw for each of the page's own. A small screen is held close and has few of them, so it can have them finer for the same money. */
+export const fineness = (tier: Tier, ratio: number, w: number, h: number): number => Math.min(ratio, TIERS[tier].dpr + (tier !== 'high' && w * h < 420_000 ? .5 : 0));
 export class Stage {
   readonly renderer: WebGLRenderer;
   readonly scene = new Scene();
@@ -46,7 +48,7 @@ export class Stage {
   scale = 1;
   private frame = 0; private last = 0; private lit = new Vector3(); private since = [99, 99, 99];
 
-  constructor(canvas: HTMLCanvasElement, opt: { preserve?: boolean; /** Somebody to work out the light in rooms. */ mill?: (() => Worker) | null } = {}) {
+  constructor(canvas: HTMLCanvasElement, opt: { preserve?: boolean; /** Somebody to work out the light in rooms. */ mill?: (() => Worker) | null; /** How finely to begin. Nothing larger is ever asked of the graphics card. */ tier?: Tier } = {}) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: opt.preserve ?? false });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;       // film() writes display values itself
     this.renderer.toneMapping = NoToneMapping;
@@ -58,7 +60,7 @@ export class Stage {
     this.scene.add(this.sky, this.water.mesh, this.rain.mesh);
     this.suns.forEach((s, i) => { this.scene.add(s, s.target); s.castShadow = true; s.shadow.autoUpdate = false; [s.shadow.bias, s.shadow.normalBias] = BIAS[i]; });
     this.camera.layers.enable(PEOPLE); this.camera.layers.enable(DETAIL); this.water.cam.layers.enable(PEOPLE);
-    this.setTier('high');
+    this.setTier(opt.tier ?? 'high');
     canvas.addEventListener('webglcontextrestored', () => { this.matter.again(); this.woods.again(); });
   }
   /** How far the curtain is down. */
@@ -71,7 +73,6 @@ export class Stage {
   setTier(tier: Tier) {
     this.tier = tier;
     const t = TIERS[tier];
-    this.renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, t.dpr));
     this.suns.forEach((s, i) => { const size = t.shadow[i] ?? 0; s.visible = s.castShadow = size > 0; if (size && s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); s.shadow.map?.dispose(); s.shadow.map = null; } this.since[i] = 99; });
     this.renderer.shadowMap.enabled = t.shadow.length > 0;
     this.water.enabled = t.mirror > 0;
@@ -80,7 +81,7 @@ export class Stage {
     this.resize();
   }
   resize(w = this.renderer.domElement.clientWidth || 1, h = this.renderer.domElement.clientHeight || 1) {
-    this.renderer.setSize(w, h, false);
+    this.renderer.setPixelRatio(fineness(this.tier, globalThis.devicePixelRatio || 1, w, h)); this.renderer.setSize(w, h, false);
     this.camera.aspect = w / Math.max(1, h); this.camera.updateProjectionMatrix();
     const c = this.renderer.domElement; this.post.resize(c.width * this.scale, c.height * this.scale);
   }
