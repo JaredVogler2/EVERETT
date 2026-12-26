@@ -9,7 +9,7 @@ import { inward } from './ground.ts';
 import type { Body, TownSet, Where } from './set.ts';
 
 export interface Person { first: string; last: string; age: number; look: Look; seed: number; pron?: Pronoun }
-export interface Actor { pid: number; fig: Figure; body: Body; mark: string; stance: Stance; loop: string | null; gaze: string | null; busy: Promise<void> | null; trip: number; bound: string | null; fade: number; extra?: boolean; mood?: [number, number] }
+export interface Actor { /** Their hands are at something that stays where it is. */ placed?: boolean; pid: number; fig: Figure; body: Body; mark: string; stance: Stance; loop: string | null; gaze: string | null; busy: Promise<void> | null; trip: number; bound: string | null; fade: number; extra?: boolean; mood?: [number, number] }
 export type MakeFigure = (o: SculptOptions, made?: Sculpted) => Figure;
 /** Somebody who can shape a body out of sight, so that nobody waits for it. */
 export type Sculptor = (o: SculptOptions) => Promise<Sculpted | null>;
@@ -67,7 +67,7 @@ export class Actors {
     const a = this.cast.get(pid); if (!a) { this.put(pid, mark, { stance }); return Promise.resolve(); }
     const w = this.set.where(mark), from = a.body.world([a.fig.root.position.x, a.fig.root.position.y, a.fig.root.position.z]), sit = stance ?? (w.pose === 'sit' ? 'sit' : 'stand');
     const f = this.set.ground.floor(from.x, from.z, from.y + .1), start: [number, number, number] = [from.x, f?.y ?? from.y, from.z], end = this.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = this.set.ground.way(start, [w.at.x, end?.y ?? w.at.y, w.at.z]);
-    const frame = a.body === w.body ? w.body : this.set.land; this.seat(a, frame); a.stance = 'stand'; a.loop = null; a.mark = mark; a.bound = w.body === this.set.land ? null : w.body.id;
+    const frame = a.body === w.body ? w.body : this.set.land; if (a.placed) { a.placed = false; a.fig.act('idle'); } this.seat(a, frame); a.stance = 'stand'; a.loop = null; a.mark = mark; a.bound = w.body === this.set.land ? null : w.body.id;
     const s = a.fig.walk(way.map(p => new Vector3(...inward(frame.deck, ...p))), gait), me = a, mine = ++a.trip; const trip = (async () => {
       await this.until(() => !me.fig.walking || me.trip !== mine, s * 1.5 + 2); if (me.trip !== mine) return;
       const n = this.set.where(mark), l = inward(n.body.deck, n.at.x, n.at.y, n.at.z); this.seat(me, n.body); me.stance = sit; me.bound = null; me.busy = null;
@@ -75,7 +75,7 @@ export class Actors {
       this.gaze(pid, me.gaze);
     })(); a.busy = trip; return trip;
   }
-  act(pid: number, name: string, at?: string, loop = false, seconds?: number, hand?: 'L' | 'R'): number { const a = this.cast.get(pid); if (!a) return 0; const keep = loop && LOOPS.has(name) || loop; a.loop = keep ? name : null; return a.fig.act(name as Doing, { ...(at ? { at: this.look(at) } : {}), ...(keep ? { loop: true } : {}), ...(seconds ? { seconds } : {}), ...(hand ? { hand } : {}) }); }
+  act(pid: number, name: string, at?: string, loop = false, seconds?: number, hand?: 'L' | 'R'): number { const a = this.cast.get(pid); if (!a) return 0; const keep = name !== 'breathless' && loop; if (name === 'breathless') seconds ??= 7; a.loop = keep ? name : null; a.placed = !!at; return a.fig.act(name as Doing, { ...(at ? { at: this.look(at) } : {}), ...(keep ? { loop: true } : {}), ...(seconds ? { seconds } : {}), ...(hand ? { hand } : {}) }); }
   gaze(pid: number, at: string | null) { const a = this.cast.get(pid); if (!a) return; a.gaze = at; a.fig.gaze(at ? this.look(at) : null); }
   stance(pid: number, s: Stance) { const a = this.cast.get(pid); if (!a) return; a.stance = s; a.fig.stance(s, this.set.where(a.mark).h, .6); }
   mood(pid: number, m: [number, number]) { const a = this.cast.get(pid); if (!a) return; a.mood = m; a.fig.mood({ ease: m[0] / 100, joy: m[1] / 100 }); }

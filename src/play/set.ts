@@ -2,6 +2,7 @@
 // where, and moves the boats. Everything a script can name is found here.
 import { Box3, Group, Mesh, Object3D, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import type { SpotId } from '../core/places.ts';
+import { RACKED } from '../core/afternoons/lift.ts';
 import { SPOTS } from '../core/places.ts';
 import { Kit, type Mark, type Mesh as Cut, type V3, type Zone } from '../render/kit.ts';
 import { chooseLamps, placeLight, type PlacedLight } from '../render/lamps.ts';
@@ -128,11 +129,14 @@ export class TownSet {
   piece(c: Cut): Mesh { const m = standing(c, this.paint); m.castShadow = m.receiveShadow = true; return m; }
   private once(k: string, f: () => Promise<void>): Promise<void> { let p = this.asked.get(k); if (!p) this.asked.set(k, p = f()); return p; }
 
+  /** Another story. Whatever the last one said about the scenery was about another day. */
+  forget() { this.wish.clear(); this.lanterns = 7; this.now = { ...this.now, way: '', low: false }; }
   /** What a script says about the scenery: a padlock, a year, a number of lanterns. Anything already standing is built again. */
+  private snap = false;
   change(piece: string, opt: Options): Promise<void> { if (!this.say(piece, opt)) return Promise.resolve(); return this.catchUp(); }
   private say(piece: string, opt: Options): boolean {
     if (piece === 'under') { this.lines = Number(opt.lines ?? this.lines); return false; }
-    if (piece === 'floor.clock') { this.fast = Number(opt.fast) || 0; return false; } if (piece === 'town') { this.now = { ...this.now, year: Number(opt.year ?? this.now.year), way: String(opt.way ?? this.now.way) }; return this.put(aged(this.now.year, this.now.way)); }
+    if (piece === 'floor.clock') { this.fast = Number(opt.fast) || 0; return false; } if (piece === 'bar') { void this.moving.iron.say(opt, this.snap); return false; } if (piece === 'town') { this.now = { ...this.now, year: Number(opt.year ?? this.now.year), way: String(opt.way ?? this.now.way) }; return this.put(aged(this.now.year, this.now.way)); }
     if (piece === 'spit') { this.now = { ...this.now, low: !!opt.height }; } if (piece === 'lanternRail') this.lanterns = Number(opt.lit ?? opt.lanterns ?? this.lanterns); if (piece === 'home') this.seat.set('home', homeAt(String(opt.bank ?? 'riseMid'))); if (piece === 'room') this.room = String(opt.kind ?? ''); if (piece === 'hall') this.side = String(opt.side ?? '');
     return this.put(meaning(piece, opt));
   }
@@ -141,7 +145,7 @@ export class TownSet {
   /** The curtain is down. Set the stage for a place and a year, with everything the script has said so far about how it looks. */
   async scene(place: string, year: number, said: readonly (readonly [string, Options])[], more = false): Promise<void> {
     for (const [p, o] of said) if (p === 'room') this.room = String(o.kind ?? ''); const real = place === 'room' ? ROOMS[this.room] : undefined, home = PLACES[place], area = real?.area ?? home?.area ?? null, needs = real ? Object.values(PLACES).find(p => p.area === real.area)!.needs : home?.needs ?? [['landing', 'ferry'], []];
-    if (area === null) this.missing.add('place ' + place); this.now = { ...this.now, place, area, year }; this.put(aged(year, this.now.way)); for (const [p, o] of said) this.say(p, o); if (place === 'spit') this.now.low = true;
+    if (area === null) this.missing.add('place ' + place); this.now = { ...this.now, place, area, year }; this.put(aged(year, this.now.way)); this.snap = true; if (!more) this.say('bar', RACKED); for (const [p, o] of said) this.say(p, o); this.snap = false; if (place === 'spit') this.now.low = true;
     if (more) { void this.need(...needs[1]); return; } await Promise.all([this.need(...needs[0]), place === 'under' ? null : this.outline()]);
   }
   soon(place: string): Promise<void> { const real = place === 'room' ? ROOMS[this.room] : undefined, needs = real ? Object.values(PLACES).find(p => p.area === real.area)!.needs : PLACES[place]?.needs; return needs ? this.need(...needs[1]) : Promise.resolve(); }

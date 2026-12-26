@@ -16,20 +16,26 @@ class Tube extends Shop {
   way(a: V2, b: V2, w: number, c: number, glow = .3): this { const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L * w / 2, ny = (b[0] - a[0]) / L * w / 2; return this.paint(PH(c, glow)).fill([[a[0] + nx, a[1] + ny], [a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny]], this.z += .05); }
   say(t: string, h: number, x: number, y: number, c = HI, align: 'left' | 'middle' | 'right' = 'left', glow = .6): this { return this.paint(PH(c, glow)).text(t, h, x, y, { weight: h * .15, align, z: this.z += .05 }); }
 }
-const NAMES = ['TEO', 'IMOGEN', 'CASS'];
 /** What the thing calls itself, across the top. */
 const band = (k: Tube, t: string): Tube => k.bar(0, H - 18, W - 10, 28, 0x1f5560, .22).say(t, 15, -164, H - 25, HI);
-/** One evening. Three dots and a train, one dot and a road, a boat with some on. */
+/** One evening: a river, a line across it, a bus with its doors open, a train, and some dots. The names are on masking tape. They're stuck to the glass, so when the dots go somewhere else the names stay where they were. */
 function evening(k: Tube, f: string[]) {
-  const [late, three, one, six, names, left] = f, named = names === '1', stop: V2 = [30, 168], up: V2 = [150, 214]; band(k, 'DISPATCH');
-  k.bar(-62, 118, 74, 190, RIVER, .12).way([-150, 92], [16, 92], 3.5, LINE).way([16, 92], stop, 3.5, LINE).way(stop, up, 3.5, GOLD).way(stop, [150, 120], 3.5, DIM);
-  for (const [x, y] of [[-150, 92], [16, 92], stop, up] as V2[]) k.bar(x, y, 11, 11, HI, .4);
-  k.say('PIER', 11, -164, 70, DIM).say('LANDING', 11, 0, 70, DIM).say('BUS', 11, 40, 150, DIM).say('TRAIN', 11, 164, 230, DIM, 'right');
-  const at: V2 = three === 'bus' ? [stop[0] - 24, stop[1] + 16] : up; NAMES.forEach((t, n) => { if (three !== 'gone') k.dot(at[0] - 16 + n * 15, at[1] - 20, 5.8, GOLD); if (named) k.say(t, 11, at[0] + 14, at[1] - 41 - n * 14, three === 'gone' ? DIM : GOLD, 'right'); }); if (three === 'gone') k.say('OUT', 13, up[0] - 4, up[1] - 26, DIM, 'middle');
-  const a: V2 = one === 'road' ? [128, 126] : one === 'corner' ? [stop[0] + 2, stop[1] - 22] : [up[0] + 14, up[1] - 20]; k.dot(a[0], a[1], 6.4, 0xff8f6a, .8); if (named) k.say('ARI', 12, a[0] - 12, a[1] - 17, 0xff8f6a, 'right', .8);
-  const n = Number(six); if (n !== 0) for (let i = 0; i < 6; i++) { const w: V2 = n < 0 ? [-118 + i % 3 * 11, 102 + (i / 3 | 0) * 11] : [up[0] - 58 + i % 3 * 11, up[1] - 8 + (i / 3 | 0) * 11]; k.dot(w[0], w[1], 4, GREEN); } else for (let i = 0; i < 6; i++) k.dot(28 + i % 3 * 11, 104 + (i / 3 | 0) * 11, 4, GREEN);
-  k.dot(-142, 112, 4.6, HI).dot(-130, 118, 4.6, HI); if (named) k.say('KIT', 11, -154, 129, HI).say('JO', 11, -118, 123, HI);
-  k.say(`LATE ${late}`, 22, -164, 20, HI); if (Number(left)) k.say(`LEFT ${left}`, 22, -30, 20, 0xff8f6a, 'left', .85);
+  const [late, three, one, six, names, left, stuck, bus, coin] = f, PIER: V2 = [-150, 116], SHORE: V2 = [-12, 116], STOP: V2 = [36, 168], TRAIN: V2 = [150, 226], WHITE = 0xf3ecd2, HOT = 0xff8f6a, up = Number(names);
+  band(k, 'DISPATCH').say(`6:2${late}`, 19, 164, H - 26, HI, 'right');
+  k.bar(-78, 148, 62, 226, RIVER, .14).way(PIER, SHORE, 4, LINE).way(SHORE, STOP, 4, LINE).way(STOP, TRAIN, 4, GOLD).way(STOP, [134, 62], 4, DIM);
+  for (const [x, y] of [PIER, SHORE, STOP, TRAIN]) k.bar(x, y, 11, 11, HI, .4); k.say('PIER', 13, -166, 92, DIM).say('BUS', 13, 46, 140, DIM).say('TRAIN', 13, 82, 259, DIM, 'right');
+  if (three !== 'gone') for (let i = 0; i < 3; i++) k.bar(108 + i * 26, 266, 23, 14, LINE, .5);
+  // Ten seats, and whoever is in them.
+  const [bx, by]: V2 = bus === 'way' ? [80, 214] : bus === 'there' ? [92, 231] : [24, 194], seat = (i: number): V2 => [bx + (i % 5 - 2) * 15.5, by + (i > 4 ? -7.5 : 7.5)], away = bus === 'there';
+  k.bar(bx, by, 88, 40, GOLD, .34).bar(bx, by, 82, 34, 0x16262b, .1); if (bus === 'open') k.bar(bx + 43, by - 7, 6, 20, 0x16262b, .1).bar(bx + 48, by - 7, 9, 3, HI, .7); if (!away) for (let i = 0; i < 10; i++) k.dot(...seat(i), 1.6, DIM);
+  for (let i = 0; i < 3; i++) if (three === 'bus') k.dot(...seat(i), 6, GOLD); else if (three === 'stuck') k.dot(116 + i * 19, 193, 6.6, GOLD, .8);
+  const n = Number(six), climb: V2 = n < .62 ? [PIER[0] + (SHORE[0] - PIER[0]) * n / .62, 130] : [SHORE[0] + (STOP[0] - SHORE[0]) * (n - .62) / .38, 130 + 44 * (n - .62) / .38]; for (let i = 0; i < 6; i++) { if (six === 'on') { if (!away) k.dot(...seat(3 + i), 5, GREEN); } else { const [x, y] = six === 'stop' ? [2, 158] as V2 : climb; k.dot(x - 11 + i % 3 * 12, y - (i / 3 | 0) * 12, 4.8, GREEN); } }
+  const r = Number(one), a: V2 = one === 'corner' ? [58, 160] : one === 'on' ? away ? [84, 193] : seat(9) : [134 + (STOP[0] + 14 - 134) * r, 62 + (STOP[1] - 8 - 62) * r]; k.dot(a[0], a[1], 7.4, HOT, .95);
+  // Whoever had the token went over. Whoever didn't went back along the pier.
+  const over: V2 = [-4, 100], back: V2 = [-168, 128]; [[-154, 132, 'kit'], [-138, 132, 'jo']].forEach(([x, y, who], i) => { const [q, z]: V2 = !coin ? [x as number, y as number] : coin === who ? over : [back[0] + i * 6, back[1]]; if (coin) k.way([x as number, y as number], [q, z], 1.8, DIM); k.dot(q, z, 5.6, WHITE); });
+  k.say(`LATE ${late}`, 27, -166, 18, HI); if (Number(left)) k.say(`LEFT ${left}`, 27, 10, 18, HOT, 'left', .9);
+  const tape = (t: string, x: number, y: number, tilt = 0) => { const w = t.length * 13.4 + 16; k.push().move(x, y, 1.4 + (tilt + 1) * .2).roll(tilt * .06); k.paint({ c: 0xe6d6a8, m: M.paper, vary: .04 }).fill([[-w / 2, -12.5], [w / 2 - 2, -13], [w / 2, -4], [w / 2 - 2.5, 5], [w / 2, 12.5], [-w / 2 + 2, 13], [-w / 2 - 1, 3]], 0).paint(S.ink).text(t, 16.5, 0, -8, { weight: 2.5, hand: .5, z: .3 }).pop(); }, [w3, w1] = (stuck || 'gone-corner').split('-');
+  if (up & 1) { const y = w3 === 'gone' ? 190 : 167; tape('TEO', 147, y, 1); tape('IMOGEN', 123, y - 27, -.6); tape('CASS', 141, y - 54, .5); } if (up & 2) { tape('KIT', -142, 163, -1); tape('JO', -148, 191, .7); } if (up & 4) w1 === 'on' ? tape('ARI', 80, 168, -.8) : tape('ARI', 62, 122, .8);
 }
 /** Half a year of buses, three districts, and the weeks one of them went without. */
 function season(k: Tube, f: string[]) {
@@ -59,6 +65,47 @@ function tube(o: Options | undefined): Mesh {
 }
 export const dots = (o?: Options): Mesh => tube(o), dots2 = (o?: Options): Mesh => tube(o);
 
+/** Off a bus. The ball's been polished by two men and Ruth. Its foot is where it turns. `state`: 'open' once somebody has pushed it over. */
+export function doorLever(o?: Options): Mesh {
+  const k = new Shop(540), a = o?.state === 'open' ? -.4 : .4, at = (r: number): V3 => [0, Math.cos(a) * r, Math.sin(a) * r]; k.paint(S.dull).turned([-15, 0, 0], [15, 0, 0], [[0, 15], [30, 15]], 12, { caps: true }).paint(S.bright).turned(at(8), at(212), [[0, 8.5], [60, 7.5], [204, 6.5]], 10, { caps: true }).paint({ c: 0x17181a, m: M.paint, vary: .01, glow: .02 }); const b = at(232); k.ball(23, 23, 23, b[0], b[1], b[2], 14, 10);
+  const m = footed(k.finish({ shade: .3 })); m.anchors.grip = b.map(v => v / 1000) as V3; return m;
+}
+/** What he's screwed it to, and where the wire goes. */
+export function doorPlank(): Mesh {
+  const k = new Shop(541); k.paint(wood(0x9a7748)).block(92, 18, 196, 0, 0, 0, { r: 3, b: 2 }).paint(S.steel); for (const s of [-1, 1]) k.block(5, 40, 34, s * 21, 18, 0, { r: 2, b: 1 }).block(20, 4, 34, s * 32, 18, 0, { r: 2, b: 1 }).turned([s * 34, 22, 0], [s * 34, 26, 0], [[0, 5], [4, 4]], 8, { caps: true });
+  for (const [t, z] of [['OPEN', -72], ['SHUT', 76]] as const) k.paint(paint(0xe9e2cc, .02)).push().move(0, 18.4, z).pitch(-Math.PI / 2).fill(oblong(64, 24, 3, 1), 0).paint(paint(0x8a2f28)).text(t, 14, 0, -6.6, { weight: 2.2, z: .4 }).pop();
+  k.paint({ c: 0x2b2c30, m: M.cloth, vary: .02 }).wire([[-20, 26, -10], [-44, 20, -70], [-70, 5, -110], [-150, 5, -132], [-190, 8, -150]], 3.2, 6); return footed(k.finish({ shade: .5, stand: true }));
+}
+/** Masking tape, stuck by one end along the edge of the desk, writing side down. `state`: how many are left. */
+export function flaps(o?: Options): Mesh {
+  const k = new Shop(542), n = Number(o?.state ?? 6), LONG = [52, 88, 66, 52, 40, 52]; k.paint({ c: 0xdccb9a, m: M.paper, vary: .05 }); let x = -150; for (let i = 0; i < 6; i++) { const w = LONG[i]; if (i < n) k.push().move(x + w / 2, 0, 0).turn((i % 3 - 1) * .05).block(w, .5, 22, 0, .1, -9, { b: 0 }).block(w, 17, .5, 0, -16.6, 2.2, { b: 0 }).pop(); x += w + 9; } return footed(k.finish({ shade: .4 }));
+}
+/** One of them, the right way up. */
+export function nameTape(o?: Options): Mesh {
+  const k = new Shop(543), t = String(o?.state ?? 'ARI'), w = t.length * 17 + 22, T: Paint = { c: 0xe6d6a8, m: M.paper, vary: .03 }; k.paint(T).paper([-w / 2, -w / 4, 0, w / 4, w / 2], [-15, 0, 15], { back: { ...T, c: 0xd2c08c } }).paint(S.ink).text(t, 21, 0, -10, { weight: 3.2, hand: .6, z: .2 }); k.anchor('grip', w / 2 - 6, -6, 0); return held(k.finish({ shade: .2, bend: p => [p[0], p[1], p[2] + 5 * (p[0] / w) ** 2 * 4] }));
+}
+
+/** Brass, four screws, and somebody's wool hat on the corner of it. */
+export function plaque(): Mesh {
+  const k = new Shop(544), B: Paint = { c: 0xc9a14a, m: M.brass, vary: .02 }; k.paint(B).push().move(0, 0, 0).block(430, 170, 7, 0, 0, 4, { r: 6, b: 2 }).pop();
+  for (const x of [-203, 203]) for (const y of [12, 158]) k.paint(S.dull).push().move(x, y, 8).ball(5, 5, 3, 0, 0, 0, 8, 6).pop();
+  k.paint({ c: 0x3a2a16, m: M.paint, vary: 0 }).text('THIS SAILING', 40, 0, 96, { weight: 6, z: 8.4 }).text('RETAINED', 40, 0, 36, { weight: 6, z: 8.4 });
+  k.paint({ c: 0x2f4a5c, m: M.cloth, vary: .08 }).push().move(196, 128, 34).roll(-.28).ball(86, 66, 62, 0, 26, 0, 18, 12).block(176, 34, 128, 0, -34, 0, { r: 50, b: 10 }).pop(); return footed(k.finish({ shade: .4 }));
+}
+
+/** What keeps her to the pier: around the iron on her stern, and across to the iron on the yard's. Or, all at once, not. */
+export function warp(o?: Options): Mesh {
+  const k = new Shop(545), R: Paint = { c: 0xa98f62, m: M.rope, vary: .06 }, WET: Paint = { c: 0x7d6a48, m: M.rope, vary: .06 }, ring = (r: number, y: number, x = 0, z = 0, w = 0): V3[] => Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI * 2, q = r * (1 + w * Math.sin(3 * a + y)); return [x + Math.cos(a) * q, y + w * 60 * Math.sin(2 * a + x), z + Math.sin(a) * q]; });
+  if (o?.state === 'off') { k.paint(WET); for (let i = 0; i < 6; i++) k.wire(ring(265 - i * 26, -250 + i * 30, 470 + (i % 3 - 1) * 24, 260 + (i % 2) * 30, .09), 17, 6); k.wire([[330, -110, 120], [180, -190, -120], [60, -262, -230], [-160, -262, -170], [-330, -258, 40]], 17, 6); return footed(k.finish({ shade: .5 })); }
+  k.paint(R); for (let i = 0; i < 3; i++) k.wire(ring(116, -70 + i * 36), 17, 6);
+  k.wire(Array.from({ length: 49 }, (_, i): V3 => { const a = i / 16 * Math.PI * 2; return [205 * Math.sin(a), 92 + i * 1.3 + 16 * Math.cos(a * 2), 118 * Math.sin(a * 2)]; }), 17, 6);
+  k.wire(Array.from({ length: 19 }, (_, i): V3 => { const t = i / 18; return [70 + 730 * t, 30 + 190 * t - 420 * t * (1 - t), -112 - 3408 * t]; }), 17, 6); return footed(k.finish({ shade: .4 }));
+}
+
+/** A lamp a quarter of a mile off, over water. The flame itself would be too small to draw, so this is as big as it looks. */
+export function glim(): Mesh {
+  const k = new Shop(549); k.paint({ c: 0xffb765, m: M.lamp, glow: 1, vary: 0 }).spin(Array.from({ length: 9 }, (_, i): V2 => { const a = (i / 8 - .5) * Math.PI; return [1250 * Math.cos(a), 1250 * Math.sin(a)]; }), 12); return footed(k.finish({ shade: 0 }));
+}
 /** Two inches of cake used to be in it. It's been tied and untied a good many times. */
 export function cakeBox(): Mesh {
   const k = new Shop(521), C = card(0xf0e6d2); k.fine(40).paint(C).block(104, 62, 104, 0, 0, 0, { r: 2, b: 1, n: 2 }).paint(card(0xe4d6ba)).block(108, 12, 108, 0, 56, 0, { r: 2, b: 1, n: 2 }); k.paint({ c: 0xb4553f, m: M.cloth, vary: .05 }); k.block(6, 1.4, 109.6, 0, 68, 0, { b: .3 }).block(109.6, 1.4, 6, 0, 68, 0, { b: .3 }); for (const e of [-1, 1]) k.block(6, 68, 1.4, 0, 0, e * 54.6, { b: .3 }).block(1.4, 68, 6, e * 54.6, 0, 0, { b: .3 }); k.wire([[0, 70, 0], [16, 84, 6], [28, 74, 10], [0, 70, 0], [-15, 85, -4], [-29, 75, -9], [0, 70, 0]], 1.6, 5);
@@ -97,8 +144,18 @@ export function battery(): Mesh {
 }
 /** A handle, a drum and a small bulb. It's for the radio. */
 export function dynamo(): Mesh {
-  const k = new Shop(525), G = paint(0x4a5a4c); k.paint(G).block(150, 120, 96, 0, 0, 0, { r: 10, b: 6 }).paint(S.dull).turned([75, 66, 0], [104, 66, 0], [[0, 20], [29, 14]], 12, { caps: true }).block(10, 118, 16, 104, 60, 0, { r: 3, b: 2 }).paint(S.handled).turned([104, 168, 0], [164, 168, 0], [[0, 12], [30, 15], [60, 12]], 10, { caps: true }).paint(card(0xe9dfc6)).push().move(-6, 0, 48.6).fill(oblong(96, 34, 2, 1, 0, 60), .2).paint(S.ink).text('EMERGENCY', 12, 0, 56, { weight: 1.8, z: .5 }).pop();
-  const m = footed(k.finish({ shade: .5, stand: true })); m.anchors.grip = [.13, .168, 0]; return m;
+  const k = new Shop(525), G = paint(0x4a5a4c); k.paint(G).block(150, 120, 96, 0, 0, 0, { r: 10, b: 6 }).paint(S.dull).turned([75, 66, 0], [104, 66, 0], [[0, 20], [29, 14]], 12, { caps: true }).paint(card(0xe9dfc6)).push().move(-6, 0, 48.6).fill(oblong(96, 34, 2, 1, 0, 60), .2).paint(S.ink).text('EMERGENCY', 12, 0, 56, { weight: 1.8, z: .5 }).pop();
+  return footed(k.finish({ shade: .5, stand: true }));
+}
+/** What goes round on the side of it. The axle's where it's pinned, and runs along x. */
+export function dynamoArm(): Mesh {
+  const k = new Shop(543); k.paint(S.dull).turned([-2, 0, 0], [12, 0, 0], [[0, 16], [14, 13]], 12, { caps: true }).block(10, 118, 16, 3, -8, 0, { r: 3, b: 2 }).paint(S.handled).turned([2, 102, 0], [62, 102, 0], [[0, 12], [30, 15], [60, 12]], 10, { caps: true });
+  const m = footed(k.finish({ shade: .4 })); m.anchors.grip = [.034, .102, 0]; return m;
+}
+/** The same for a winch: an arm off a truck, and a handle somebody whittled for it. */
+export function winchArm(): Mesh {
+  const k = new Shop(542), I = paint(0x4d565a, .06); k.paint(I).turned([-30, 0, 0], [30, 0, 0], [[0, 40], [60, 40]], 14, { caps: true }).turned([0, 0, 0], [0, 300, 200], [[0, 21], [360, 17]], 8, { caps: true }).turned([-20, 300, 200], [22, 300, 200], [[0, 28], [42, 28]], 12, { caps: true }).paint(wood(0x8d6a46)).turned([20, 300, 200], [250, 300, 200], [[0, 20], [14, 25], [120, 28], [214, 25], [230, 16]], 12, { caps: true });
+  const m = footed(k.finish({ shade: .4 })); m.anchors.grip = [.13, .3, .2]; return m;
 }
 /** Galvanized, with a lid that has been driven over. */
 export function trashCan(): Mesh {

@@ -6,6 +6,7 @@ import type { TownApi } from './town/types.ts';
 import { Scene, type Ask, type Beat, type Decision, type Reply, type Script, type View, type Work } from './scene.ts';
 import { newStory, newWorld, packWorld, RULES, unpackWorld, type PackedWorld, type World } from './world.ts';
 import { START } from './clock.ts';
+import { founds, pocketed, type Found } from './found.ts';
 
 export interface Cmd { k: string; a: string; p?: unknown; w?: number; /** Nobody was playing them. They did it themselves. */ s?: 1 }
 /** Where a history that does not open with the first scene opens instead, and what that scene has to be told. */
@@ -25,7 +26,7 @@ export interface Rig {
   /** Scenes that can also open a history of their own, and what each has to be told about the one it is leaving. */
   doors?: Record<string, (w: World) => Record<string, unknown>>;
 }
-export interface GameDoc { rules: string; content: string; seed: number; here: string; count: number; branches: Branch[] }
+export interface GameDoc { rules: string; content: string; seed: number; here: string; count: number; branches: Branch[]; /** What's been found out at the table. It belongs to the town, not to any one history of it. */ table?: Found[] }
 /** A scene boundary put away for later, so that opening a save does not mean living it all again. */
 export interface PackedStop { branch: string; at: number; scene: string; /** The answers before it, and the town in it, each as one word. */ said?: string; sum?: string; world: PackedWorld }
 
@@ -111,6 +112,9 @@ export class Game {
   private runs = new Map<string, Run>();
   private count = 0;
   private busy = false;
+  private table: Found[] = [];
+  /** Goes up whenever there's something new to keep, though nothing has happened in Bellwether. */
+  noted = 0;
   here = 'a';
 
   private constructor(rig: Rig, seed: number) { this.rig = rig; this.seed = seed; }
@@ -230,8 +234,13 @@ export class Game {
     for (const list of this.stops.values()) for (let i = list.length - 1; i > 0; i--) { const t = list[i].world.town; if (seen.has(t)) continue; seen.add(t); if (++n > KEEP_TOWNS && i < list.length - 2) list.splice(i, 1); }
   }
 
+  // ---- what's been found out
+  /** It's in no history, so nothing that's worked out from one can ever depend on it. */
+  get found(): readonly Found[] { return this.table; }
+  keep(f: Found): void { const now = pocketed(this.table, f); if (JSON.stringify(now) === JSON.stringify(this.table)) return; this.table = now; this.noted++; }
+
   // ---- putting it away
-  save(): GameDoc { return { rules: RULES, content: this.rig.content, seed: this.seed, here: this.here, count: this.count, branches: [...this.branches.values()].map(b => ({ ...b, log: b.log.map(c => ({ ...c })), ...opens(b) })) }; }
+  save(): GameDoc { return { rules: RULES, content: this.rig.content, seed: this.seed, here: this.here, count: this.count, branches: [...this.branches.values()].map(b => ({ ...b, log: b.log.map(c => ({ ...c })), ...opens(b) })), ...(this.table.length ? { table: this.table.map(f => ({ ...f })) } : {}) }; }
   shelves(): Record<string, PackedStop> {
     const out: Record<string, PackedStop> = {};
     for (const [id, list] of this.stops) { const s = list[list.length - 1]; if (s.at > 0) out[id] = { branch: id, at: s.at, scene: s.scene, said: said(this.seed, this.branches.get(id)!, s.at), sum: s.world.digest(), world: packWorld(s.world) }; }
@@ -239,7 +248,7 @@ export class Game {
   }
   static *open(rig: Rig, doc: GameDoc, shelves: Record<string, PackedStop> = {}): Generator<Work, Game, void> {
     const g = new Game(rig, doc.seed), first = newWorld(doc.seed, rig.town);
-    g.count = Math.max(0, doc.count); g.here = doc.here;
+    g.count = Math.max(0, doc.count); g.here = doc.here; g.table = founds(doc.table);
     for (const b of doc.branches) {
       if (b.start && !rig.scenes[b.start.scene]) throw new RangeError('This save opens with a scene that is not here');
       g.branches.set(b.id, { ...b, log: b.log.map(c => ({ ...c })), ...opens(b) });

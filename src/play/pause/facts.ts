@@ -4,6 +4,7 @@
 import type { Pid, Pronoun } from '../../core/cast.ts';
 import { Game, type Cmd } from '../../core/game.ts';
 import { SPOTS, type SpotId } from '../../core/places.ts';
+import { HAND } from '../../content/cards.ts';
 import type { Decision, View, Work } from '../../core/scene.ts';
 import type { World } from '../../core/world.ts';
 
@@ -23,6 +24,8 @@ export interface About {
 }
 /** A thing, and everybody it has belonged to. */
 export interface Kept { id: string; name: string; now: number; trail: { t: number; who: string; how: string }[] }
+/** Something found out at the table: whose question it was, and what it came to. */
+export interface Punched { /** Whose hand it's in. */ hand: string; /** Nobody, if it was only ever ours. */ first: string; ask: string; say: string; /** It was asked about the history we're in, or about one with a name, or about one that isn't there any more. */ here: boolean; history: string; gone: boolean }
 /** How the game knows people by name. */
 export type Namer = (w: World, pid: Pid) => { first: string; pron: Pronoun };
 
@@ -51,6 +54,11 @@ export function* aboutOf(g: Game, id: string, name: Namer): Generator<Work, Abou
   if (!d) { const { branches } = g.save(), [mine, its] = [id, b.from.id].map(x => branches.find(y => y.id === x)!.log.slice(b.from!.at)); if (mine.some((c, i) => i < its.length && (c.k !== its[i].k || c.a !== its[i].a))) out.small = true; }
   else { const p = name(w, d.who), other = said(its.get(d.key)!, its.get(d.key)!.chosen), did = said(d, d.chosen); if (did) out.change = { first: p.first, pron: p.pron, t: d.t, did, ...(other ? { other } : {}) }; }
   return out;
+}
+
+/** In the order they were found out. */
+export function punchedIn(g: Game, name: Namer): Punched[] {
+  const all = new Map(g.list().map(h => [h.id, h.name])); return g.found.map(f => ({ hand: f.who === undefined ? 'you' : HAND[f.who] ?? 'you', first: f.who === undefined ? '' : name(g.world, f.who).first, ask: curly(f.ask), say: curly(f.say), here: f.here === g.here, history: all.get(f.here) ?? '', gone: !all.has(f.here) }));
 }
 
 /** In the order they came along. */

@@ -30,7 +30,8 @@ export const REACH = 5;
 export const under: Script = function* (s) {
   // Going off for somebody's afternoon and coming back is still the same time down here.
   const w = s.world, story = w.story, fetched = story.seen.filter(x => x in NOON).length, fresh = !(String(story.seen.at(-2)) in NOON), visit = story.seen.filter(x => x === 'under').length - fetched, bell = story.bell.length ? story.bell : [...KNOCK], other = !story.seen.includes('nell');
-  s.cut('under', 0, 'under.eye', { t: w.t, look: 'under.hull' }).push({ b: 'sky', weather: 'fair' }).music('under'); clear(s, String(story.seen.at(-2)));
+  // For every story lived through there's another lamp let down to see by.
+  s.set('under', { lines: 14 + 6 * story.seen.length }).cut('under', 0, 'under.eye', { t: w.t, look: 'under.hull' }).push({ b: 'sky', weather: 'fair' }).music('under'); clear(s, String(story.seen.at(-2)));
   if (visit === 1 && fresh) {
     s.see('Down through the floor, and the bait shop under it, and the boards of the pier, and in. The hull of the Soonest goes over you like a slow cloud. Every lamp along the pier lets a long line of light down through the water, and the lines sway.');
     s.hear('undertow', `The bell again, from underneath. ${spoken(bell)}.`, { at: 'under.cord', beats: bell, gain: .7 });

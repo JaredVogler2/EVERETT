@@ -12,7 +12,7 @@ import type { Whereabouts } from '../core/town/types.ts';
 import { rig, settleTown } from '../content/rig.ts';
 import { carrying } from '../content/habits.ts';
 import { Desk, type Laid } from '../content/bench.ts';
-import { aboutOf, keptIn, type About, type Kept } from './pause/facts.ts';
+import { aboutOf, keptIn, punchedIn, type About, type Kept, type Punched } from './pause/facts.ts';
 import { recorded, type Walls } from './walls.ts';
 import { Later, Vault, type KeepAsk, type Keeps } from './pause/vault.ts';
 
@@ -21,7 +21,7 @@ settleTown(seed => Town.create(seed), p => Town.unpack(p));
 /** Enough to draw somebody and to say their name. */
 export interface Known { first: string; last: string; age: number; pron: Pronoun }
 export interface History { id: string; name: string; from?: { id: string; at: number }; length: number; here: boolean }
-export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true; /** What the town's own record says its buildings look like, at each minute something here is set in. */ walls?: Record<number, Walls> }
+export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true; /** Goes up when something found out at the table is there to be kept. */ noted?: number; /** What the town's own record says its buildings look like, at each minute something here is set in. */ walls?: Record<number, Walls> }
 export type Request =
   | { k: 'start'; seed: number; scene?: string; /** For looking at one moment: what they already have in their pockets. */ carry?: string[] }
   | { k: 'open'; doc: GameDoc; shelves?: Record<string, PackedStop> }
@@ -39,13 +39,13 @@ export type Request =
   | { k: 'crowd'; spots: SpotId[]; t: number; most: number }
   /** In words: whose life a history has come to, and what was first done differently in it. */
   | { k: 'about'; id: string }
-  | { k: 'keepsakes' }
+  | { k: 'keepsakes' } | { k: 'punched' }
   /** Putting the town away and getting it back. */
   | { k: 'keep'; ask: KeepAsk };
 export interface Crowd { people: Record<Pid, Known>; at: Record<string, Whereabouts[]> }
 export interface Saved { doc: GameDoc; shelves: Record<string, PackedStop> }
 /** What comes back, by what was asked. */
-export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; enter: Frame; visit: Frame; desk: Frame; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd; habit: string; about: About; keepsakes: Kept[]; keep: Keeps[keyof Keeps] }
+export interface Answers { start: Frame; open: Frame; act: Frame; fork: Frame; enter: Frame; visit: Frame; desk: Frame; rename: History[]; drop: History[]; histories: History[]; save: Saved; digest: string; crowd: Crowd; habit: string; about: About; keepsakes: Kept[]; punched: Punched[]; keep: Keeps[keyof Keeps] }
 export type Answer<R extends Request> = Answers[R['k']];
 /** How far along something long has got, and what it is in the middle of. */
 export type Step = (done: number, of: number, say?: string) => void;
@@ -99,6 +99,7 @@ export class Host {
       case 'crowd': return this.crowd(r.spots, r.t, r.most);
       case 'about': return this.slice(aboutOf(this.g, r.id, (w, p) => this.known(w, p)), id, step);
       case 'keepsakes': return keptIn(this.g.world, (w, p) => this.known(w, p));
+      case 'punched': return punchedIn(this.g, (w, p) => this.known(w, p));
       case 'keep': return this.vault.do(r.ask);
     }
   }
@@ -116,7 +117,7 @@ export class Host {
   }
   private frame(at?: View): Frame {
     const g = this.g, view = at ?? g.view, people: Record<Pid, Known> = {}; for (const pid of mentioned(view)) people[pid] = this.known(g.world, pid, at?.t);
-    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}), ...(!at && Desk.ready(g.world) ? { asks: true } : {}), ...(at ? {} : { walls: this.walls(view) }) };
+    return { view, people, here: g.here, length: g.log.length, year: yearOf(view.t), ...(at ? { desk: true } : {}), ...(!at && Desk.ready(g.world) ? { asks: true } : {}), noted: g.noted, ...(at ? {} : { walls: this.walls(view) }) };
   }
   /** Here and now, to look around in. */
   private copy() { const g = this.g, key = `${g.here}:${g.log.length}`; if (this.peek?.key !== key) this.peek = { world: g.world.clone(), key, walls: new Map() }; return this.peek; }

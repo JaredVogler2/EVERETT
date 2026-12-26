@@ -160,7 +160,7 @@ const pendantShed = (k: Kit) => { k.paint(P.black).beam([1, 2.75, 0], [1, 3.25, 
 /** The back of the bench by the clock. There is a plate on it in the end, and it says what she would have said. */
 function backrest(k: Kit, plate: boolean) {
   k.push().move(229.34, UP, 4.42).turn(-HALF).move(-0.03, 0.762, -0.2585).pitch(-0.2); k.anchor('square.plate', 0, 0, 0.01);
-  if (plate) { k.paint(tint(P.brass, 0xa8894e, { vary: 0.02 })).box(0.2, 0.058, 0.004, 0, -0.029, 0); k.paint({ c: 0x3a2f1e, m: M.paint, vary: 0 }).letters('I’M NOT SAYING', 0.0135, 0, 0.0055, 0.0046, { weight: 0.0019, track: 0.12 }).letters('ANYTHING', 0.0135, 0, -0.0175, 0.0046, { weight: 0.0019, track: 0.12 }); for (const x of [-0.092, 0.092]) k.ball(0.0028, 0.0028, 0.0012, x, 0, 0.004, 5, 2); }
+  if (plate) { k.paint(tint(P.brass, 0xa8894e, { vary: 0.02 })).box(0.3, 0.086, 0.004, 0, -0.043, 0); k.paint({ c: 0x3a2f1e, m: M.paint, vary: 0 }).letters('I’M NOT SAYING', 0.0205, 0, 0.0085, 0.0046, { weight: 0.0029, track: 0.12 }).letters('ANYTHING', 0.0205, 0, -0.026, 0.0046, { weight: 0.0029, track: 0.12 }); for (const x of [-0.138, 0.138]) k.ball(0.004, 0.004, 0.0016, x, 0, 0.004, 5, 2); }
   k.pop();
 }
 

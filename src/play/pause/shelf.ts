@@ -11,7 +11,7 @@ import { el } from './edge.ts';
 /** What each one is cut from, how it is stood up to be looked at, and how far round it is to begin with. */
 const SHOWN: Record<string, { piece: string; opt?: Options; lean?: number; roll?: number; turn?: number; /** Nothing to see from behind, so it only sways. */ sway?: true }> = {
   token: { piece: 'token', lean: -.16, turn: .5 }, heron: { piece: 'heron', opt: { whole: 1 }, turn: .9 }, hands: { piece: 'handsBook', lean: -.2, turn: .4, sway: true }, key: { piece: 'bayKey', roll: -1.25, turn: .4 }, coat: { piece: 'coat', opt: { state: 'hook' }, turn: .35, sway: true },
-  spinner: { piece: 'spinnerDrum', turn: .4 }, tuningHammer: { piece: 'tuningHammer', roll: 1.2, turn: .6 }, lantern: { piece: 'lantern', opt: { lit: 1 }, turn: .4 }, watchLamp: { piece: 'lantern', opt: { kind: 2, lit: 1 }, turn: .4 }, tin: { piece: 'tin', turn: .5 }, sketchbook: { piece: 'sketchbook', lean: -.2, turn: .4, sway: true },
+  spinner: { piece: 'spinnerDrum', turn: .4 }, tuningHammer: { piece: 'tuningHammer', roll: 1.2, turn: .6 }, lantern: { piece: 'lantern', opt: { lit: 1 }, turn: .4 }, watchLamp: { piece: 'lantern', opt: { kind: 2, lit: 1 }, turn: .4 }, tin: { piece: 'tin', turn: .5 }, sketchbook: { piece: 'sketchbook', lean: -.2, turn: .4, sway: true }, transfer: { piece: 'transfer', lean: -.14, turn: .3, sway: true },
 };
 const SIZE = 256, ROUND = 26, HALF = 11 * Math.PI / 180;
 type Light = Record<string, { value: unknown }>;
@@ -34,7 +34,7 @@ export class Shelf {
     this.watch = new IntersectionObserver(list => { for (const x of list) { const i = this.items.get(x.target); if (i) i.seen = x.isIntersecting; } }); requestAnimationFrame(this.tick);
   }
   /** Somewhere for it to be seen, or nothing if it was never cut. */
-  show(id: string): HTMLElement | null { const s = SHOWN[id]; if (!s) return null; const c = el('canvas'); c.width = c.height = SIZE; c.setAttribute('aria-hidden', 'true'); void this.cut(c, s); return c; }
+  show(id: string, opt?: Options): HTMLElement | null { const s = SHOWN[id] && (opt ? { ...SHOWN[id], opt } : SHOWN[id]); if (!s) return null; const c = el('canvas'); c.width = c.height = SIZE; c.setAttribute('aria-hidden', 'true'); void this.cut(c, s); return c; }
   private async cut(c: HTMLCanvasElement, s: typeof SHOWN[string]) {
     const m = await this.app.shop.cut(s.piece, s.opt, true), on = c.getContext('2d'); if (!m || !on || this.over) return; const g = toGeometry(m); if (s.roll) g.rotateZ(s.roll); if (s.lean) g.rotateX(s.lean); g.computeBoundingBox(); const b = g.boundingBox ?? new Box3(), mid = b.getCenter(new Vector3()); g.translate(-mid.x, -mid.y, -mid.z);
     // It has to fit however far round it is.

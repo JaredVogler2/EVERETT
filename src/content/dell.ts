@@ -9,10 +9,10 @@ import { KNOCK, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
 import { island } from './afternoons/lowwater.ts';
-import { linger, lived, SUNDAY } from './gus.ts';
+import { linger, lived, porch, SUNDAY } from './gus.ts';
 import { inclined, used } from './habits.ts';
 import { somebody } from './runner.ts';
-import { learn, roots, told, who } from './tell.ts';
+import { chalked, learn, roots, told, who } from './tell.ts';
 
 const LORETTA = who('loretta'), FINCH = who('finch'), JUNE = who('june'), BIX = who('bix'), OSRIC = who('osric'), CASS = who('cass'), THEA = who('thea'), HOB = who('hob'), KIT = who('kit');
 export const LETTER = at(9, 159), LOWTIDE = at(15, 202);
@@ -33,7 +33,7 @@ export const dell1: Script = function* (s) {
   const start = light ? SUNDAY + 17 * 60 + 54 : SUNDAY + 1440 + 6 * 60 + 38;
   yield* s.live(Math.max(w.town.now, start)); w.t = start; lived(s, DELL);
   if (light) {
-    s.moor('ferry', 'west').set('hangarInside', { year: 4, bays: 3, four: open ? 'busy' : 'shut', lamps: 'low' }).set('floor.clock', { fast: fast ? 4 : 0 });
+    s.moor('ferry', 'west').set('hangarInside', { year: 4, bays: 3, four: open ? 'busy' : 'shut', lamps: 'low', ...chalked(w, 4) }).set('floor.clock', { fast: fast ? 4 : 0 });
     s.cut('works', DELL, open ? 'bay4.drummer' : 'stores.hand', { t: start, look: open ? 'bay4.drum' : 'stores.sticks', stance: open ? 'sit' : 'stand', title: 'Sunday', sub: 'The same evening', weather: 'fair' });
     if (open) {
       s.thing('drumkit', 'bay4.drum', hasDrum(w) ? 'spinner' : 'crate').see(`Bay Four, on the one day of the week nobody minds. A stool, a crate, ${hasDrum(w) ? 'and the nose off a propeller on a stand made out of a mop' : 'and a bucket that’s nearly the right note'}.`);
@@ -100,7 +100,7 @@ export const dell1: Script = function* (s) {
   // Thursday. The key has a name on it.
   const key = keyHolder(w), mine = key === DELL, tin = g(w, 'flour') === 'tin', day = SUNDAY + 4 * 1440;
   yield* s.live(day + 7 * 60 + 20);
-  s.moor('ferry', 'west').set('hangarInside', { year: 4, bays: 3, four: open ? 'busy' : 'shut', lamps: 'day' }).cut('yard', DELL, 'yard.outside', { t: day + 7 * 60 + 24, look: 'gate', title: 'Thursday', sub: 'After the funeral', weather: 'fair' });
+  s.moor('ferry', 'west').set('hangarInside', { year: 4, bays: 3, four: open ? 'busy' : 'shut', lamps: 'day', ...chalked(w, 4) }).cut('yard', DELL, 'yard.outside', { t: day + 7 * 60 + 24, look: 'gate', title: 'Thursday', sub: 'After the funeral', weather: 'fair' });
   if (tin) {
     s.thing('tin', 'yard.latch', 'full').see('There’s a biscuit tin wired to the yard gate. TAKE ONE IF YOU’RE SHORT. It’s heavy. It’s full of ferry tokens.');
     const { a } = yield* s.ask('tin', [{ id: 'in', say: 'Put one in', on: 'yard.latch', how: 'put' }, { id: 'take', say: 'Take one', on: 'yard.latch', how: 'take' }, { id: 'by', say: 'Go on through', on: 'gate', how: 'walk' }], { self: 'by' }); put(s, 'tin', a); if (a !== 'by') s.hear('token', undefined, { at: 'yard.latch' });
@@ -125,12 +125,12 @@ export const dell1: Script = function* (s) {
     const { a } = yield* s.ask('spinner', [{ id: 'buy', say: 'Ask what he wants for the birdbath', on: 'scrap.rim', how: 'talk', aside: 'You’ve got a week’s money on you.' }, { id: 'no', say: 'Leave it to the sparrow', on: 'yard.c0', how: 'leave' }], { self: 'buy' });
     if (a === 'buy') { s.say(HOB, 'Forty dollars.').say(DELL, 'You gave *four* for it.').say(HOB, 'It wasn’t a birdbath then.').hear('drum', undefined, { at: 'scrap.rim', beats: [0], gain: .8 }); hand(w, 'spinner', DELL, 'He bought it back off the truck for forty dollars.'); w.town.tell({ k: 'cash', who: DELL, cents: -4000, note: 'a birdbath' }); put(s, 'bought'); }
   }
-  s.cut('works', DELL, 'floor.orders', { look: 'floor.board' });
+  s.cut('works', DELL, 'floor.orders', { look: 'floor.note' });
   yield* linger(s, 'Five summers go by', [
     { id: 'marks', say: 'Look at the wall in Bay Four', on: 'bay4.gate', how: 'walk', walk: true, cost: 3 }, { id: 'board', say: 'Read the board', on: 'floor.board', how: 'read', cost: 2, walk: true },
   ], x => {
     if (x === 'marks') { s.cut('works', DELL, 'bay4.work1', { look: 'bay4.marks', keep: true }); s.see('Forty pencil marks, in fives. That’s you, getting them right. Somebody’s written GOOD next to the last one. You can’t tell who. It’s just a pencil.'); }
-    else { s.cut('works', DELL, 'floor.orders', { look: 'floor.board', keep: true }); s.see(g(w, 'ride') === 'voucher' ? 'IF WE KEEP YOU, WE CARRY YOU. G. MARROW. Nobody’s wiped it. There’s a clean edge all the way round where they’ve wiped everything else.' : 'RAFFLE. That’s all it’s said for four years. Nobody can remember what the prize was.'); }
+    else { s.cut('works', DELL, 'floor.board', { look: 'floor.note', keep: true }); s.see(g(w, 'ride') === 'voucher' ? 'IF WE KEEP YOU, WE CARRY YOU. G. MARROW. Nobody’s wiped it. There’s a clean edge all the way round where they’ve wiped everything else.' : chalked(w, 4).over ? `${chalked(w, 4).over} That’s Gus’s writing. It slopes. Nobody’s had the heart to wipe it.` : 'RAFFLE. That’s all it’s said for four years. Nobody can remember what the prize was.'); }
   }, undefined, { say: 'Get to work', on: trade(w) === 'stores' ? 'floor.stores' : 'floor.machine' });
   s.fade('black', 2); w.story.next = 'dell2';
 };
@@ -148,8 +148,8 @@ function asks(s: Scene, mine: boolean) {
 // ================================================================ The letter
 export const dell2: Script = function* (s) {
   const w = s.world, way = String(g(w, 'bay')), words = String(g(w, 'words') ?? 'find'), key = w.story.keepsakes.key?.holder === DELL, kitName = hasDrum(w) ? 'spinner' : 'crate';
-  yield* s.live(LETTER + 11 * 60); lived(s, DELL);
-  s.moor('ferry', 'west').set('hangarInside', { year: 9, bays: way === 'sell' ? 0 : 3, four: 'band', lamps: 'day' }).set('floor.clock', { fast: g(w, 'clock') ? 4 : 0 });
+  yield* s.live(LETTER + 11 * 60); lived(s, DELL); porch(s);
+  s.moor('ferry', 'west').set('hangarInside', { year: 9, bays: way === 'sell' ? 0 : 3, four: 'band', lamps: 'day', ...chalked(w, 9) }).set('floor.clock', { fast: g(w, 'clock') ? 4 : 0 });
   s.cut('works', DELL, 'bay4.drummer', { t: LETTER + 12 * 60, look: 'bay4.mike', stance: 'sit', title: 'Saturday', sub: 'Five summers on', weather: 'fair' });
   s.put(JUNE, 'bay4.mike', { act: 'hips', gaze: `p:${DELL}` }).put(BIX, 'bay4.sofa', { stance: 'sit', gaze: `p:${JUNE}` }).put(OSRIC, 'bay4.work2', { gaze: `p:${DELL}` }).put(CASS, 'bay4.work1', { act: 'fold', gaze: `p:${DELL}` }).thing('drumkit', 'bay4.drum', kitName).thing('tuba', `p:${OSRIC}`);
   s.see('Bay Four, from behind a drum. A sofa somebody floated over. Four people with instruments. Above their heads there’s the catwalk, and the office window, where the bosses used to stand and look down at you.');
@@ -261,7 +261,7 @@ export const dell2: Script = function* (s) {
 // ================================================================ Low water
 export const dell3: Script = function* (s) {
   const w = s.world, forgiven = d(w, 'forgiven') === true, kitName = hasDrum(w) ? 'spinner' : 'crate', song = (w.story.arg.song as number[] | undefined) ?? [0, 34, 52, 104, 138], theaPlays = g(w, 'house') === 'keep', dry = LOWTIDE + 20 * 60 + 5;
-  yield* s.live(LOWTIDE + 19 * 60 + 50); lived(s, DELL);
+  yield* s.live(LOWTIDE + 19 * 60 + 50); lived(s, DELL); porch(s).set('hangarInside', { year: 10, bays: worksOpen(w) ? 3 : 0, four: 'band', ...chalked(w, 10) });
   s.ride('ferry', dry - 14, dry, 'east').set('spit', { height: 1 }).cut('ferry', DELL, 'ferry.wing', { t: dry - 6, look: 'ferry.ahead', on: 'ferry', title: 'Low water', sub: 'Six summers on', weather: 'fair' });
   s.put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'ferry.ahead' }).put(JUNE, 'ferry.first', { gaze: 'ferry.ahead' }).put(OSRIC, 'ferry.seat4', { stance: 'sit' }).put(BIX, 'ferry.seat3', { stance: 'sit' }).put(CASS, 'ferry.seat5', { stance: 'sit' }).thing('tuba', `p:${OSRIC}`).thing('drumkit', 'ferry.deck', kitName);
   const isle = island(w); s.say(NELL, `There she is.${isle ? ` ${isle}.` : ''}`, { to: DELL }).see('Out in the middle of the Cut there’s forty yards of sand that wasn’t there at supper. A heron’s standing on it. It looks at the boat, and at the tuba, and leaves.');

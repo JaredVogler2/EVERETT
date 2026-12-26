@@ -10,7 +10,7 @@ interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLEle
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 /** Parts of the table itself. Everything else on it is there to be asked about. */
-const FITTINGS = /^under\.desk\.(hands|river|end|other|token|chart|p\d+|h\d+)$/;
+const FITTINGS = /^under\.desk\.(hands|river|end|other|token|chart|cards|[ph]\d+)$/, /** Written on, and small. Somebody's name on top of one would be all you could see of it. */ SLIP = /^under\.desk\.s\d+$/;
 
 export class Handles {
   /** How much along the foot of the picture is kept for words, pixels. Nothing said: as much as a caption takes. */ foot = 0;
@@ -23,8 +23,8 @@ export class Handles {
   get acts(): Act[] { return this.pins.map(p => p.act); }
   get count() { return this.pins.length; }
   show(acts: readonly Act[]) {
-    this.clear(); const many = acts.filter(a => /^under\.desk\.[a-z]/i.test(a.on ?? '') && !FITTINGS.test(a.on!)).length > 3, quiet = (a: Act) => many && a.how === 'look' && /^under\.desk\./.test(a.on ?? '') && !FITTINGS.test(a.on!); acts.forEach((act, i) => {
-      const b = el('button', 'pin edge'), say = el('span', 'pin-say', act.say), price = priceOf(act), lead = el('i', 'pin-lead'); b.type = 'button'; b.dataset.id = act.id; const dot = el('i', 'pin-dot'); b.append(dot, say, lead); if (act.walk) b.classList.add('go'); if (quiet(act)) b.classList.add('quiet');
+    this.clear(); const many = acts.filter(a => /^under\.desk\.[a-z]/i.test(a.on ?? '') && !FITTINGS.test(a.on!)).length > 3, quiet = (a: Act) => (many || SLIP.test(a.on ?? '')) && a.how === 'look' && /^under\.desk\./.test(a.on ?? '') && !FITTINGS.test(a.on!); acts.forEach((act, i) => {
+      const b = el('button', 'pin edge'), say = el('span', 'pin-say', act.say), price = priceOf(act), lead = el('i', 'pin-lead'); b.type = 'button'; b.dataset.id = act.id; const dot = el('i', 'pin-dot'); b.append(dot, say, lead); if (act.walk) b.classList.add('go'); if (quiet(act)) b.classList.add('quiet', 'open');
       // Something you only thought of because of who you used to be. It has its own mark, wherever the label ends up.
       if (act.habit) { b.classList.add('habit'); dot.append(sign(act.habit)); say.prepend(sign(act.habit)); }
       if (price) b.append(el('span', 'pin-cost', price)); if (act.aside && act.weigh) b.append(el('span', 'pin-aside', act.aside)); if (act.off) { b.setAttribute('aria-disabled', 'true'); b.append(el('span', 'pin-off', act.off)); } if (act.weigh) b.classList.add('weigh'); if (act.meta) b.classList.add('meta');

@@ -122,10 +122,11 @@ export class Ground {
       const half = this.open((X(n.i) + X(i)) / 2, (Z(n.j) + Z(j)) / 2, n.y); if (half !== null && Math.abs(half - n.y) > .08) { const y = this.open(X(i), Z(j), half); if (y !== null && Math.abs(y - half) <= STEP && (a === null || Math.abs(a - n.y) > STEP || Math.abs(y - a) > .1)) out.push(y); }
       known.set(k, out); return out;
     };
-    let best = start, spent = 0;
+    // A seat is inside the bench it's part of, so near enough is an arm's length. And the right spot on the wrong deck is nowhere near.
+    const reach = this.open(to[0], to[2], to[1] + .1) === null ? 2 : 1, off = (n: N) => guess(n.i, n.j) + Math.abs(n.y - to[1]) * 6; let best = start, spent = 0;
     while (heap.length && spent++ < most) {
-      const n = take(); if (n.shut) continue; n.shut = true; if (guess(n.i, n.j) < guess(best.i, best.j)) best = n;
-      if (Math.abs(n.i - ti) <= 1 && Math.abs(n.j - tj) <= 1 && Math.abs(n.y - to[1]) < .7) { best = n; break; }
+      const n = take(); if (n.shut) continue; n.shut = true; if (off(n) < off(best)) best = n;
+      if (Math.abs(n.i - ti) <= reach && Math.abs(n.j - tj) <= reach && Math.abs(n.y - to[1]) < .7) { best = n; break; }
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         if (!a && !b) continue; const i = n.i + a, j = n.j + b; if (a && b && (this.open(X(i), Z(n.j), n.y) === null || this.open(X(n.i), Z(j), n.y) === null)) continue;          // no cutting corners: shoulders are wider than feet
         for (const y of floors(n, i, j)) {
@@ -135,8 +136,22 @@ export class Ground {
         }
       }
     }
-    const rough: V3[] = []; for (let n: N | null = best; n; n = n.back) rough.push([X(n.i), n.y, Z(n.j)]); rough.reverse(); rough[0] = from; if (Math.hypot(rough[rough.length - 1][0] - to[0], rough[rough.length - 1][2] - to[2]) < 1.2) rough.push(to); else if (rough.length < 3) return [from, to];
+    const rough: V3[] = []; for (let n: N | null = best; n; n = n.back) rough.push([X(n.i), n.y, Z(n.j)]); rough.reverse(); rough[0] = from; if (Math.hypot(rough[rough.length - 1][0] - to[0], rough[rough.length - 1][2] - to[2]) < (reach > 1 ? 1.6 : 1.2)) rough.push(to); else if (rough.length < 3) return [from, to];
     const tight: V3[] = [rough[0]]; for (let i = 0; i < rough.length - 1;) { let j = Math.min(rough.length - 1, i + 60); while (j > i + 1 && !this.clearWay(rough[i], rough[j])) j--; tight.push(rough[j]); i = j; }
     return tight;
+  }
+  /** The same way, but around whoever is standing or sitting in it: a step to the side, wherever there's floor for one. */
+  past(way: V3[], heads: readonly V3[]): V3[] {
+    const out: V3[] = [way[0]];
+    for (let i = 1; i < way.length; i++) {
+      const a = way[i - 1], b = way[i], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1;
+      const met = heads.map(h => ({ h, along: ((h[0] - a[0]) * dx + (h[2] - a[2]) * dz) / l, off: ((h[0] - a[0]) * dz - (h[2] - a[2]) * dx) / l })).filter(m => Math.abs(m.off) < .42 && m.along > .25 && l - m.along > .25 && m.h[1] - a[1] > .4 && m.h[1] - a[1] < 2.3).sort((p, q) => p.along - q.along);
+      for (const { h, along, off } of met) for (const s of off > 0 ? [-1, 1] : [1, -1]) {
+        const y = a[1] + (b[1] - a[1]) * along / l, x = h[0] + dz / l * s * .62, z = h[2] - dx / l * s * .62, f = this.open(x, z, y + .1); if (f === null || Math.abs(f - y) > STEP || heads.some(o => o !== h && Math.hypot(o[0] - x, o[2] - z) < .4)) continue;
+        const p: V3 = [x, f, z]; if ((out.length > 1 && !this.clearWay(out[out.length - 1], p)) || (i < way.length - 1 && !this.clearWay(p, b))) continue; out.push(p); break;
+      }
+      out.push(b);
+    }
+    return out;
   }
 }

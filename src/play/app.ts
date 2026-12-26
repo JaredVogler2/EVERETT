@@ -143,7 +143,7 @@ export class App {
     this.chose = performance.now();
     if (this.busy || this.performer.playing) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; }
     if (!seen && a.on && !(this.frame?.desk && this.performer.place === 'under') && !(a.on === 'me' && this.frame?.desk)) { const on = a.on; this.eye.attend(() => this.performer.point(on), { force: true, rate: 3.4 }); return; }
-    if (a.play || a.weigh) void this.hold(a); else { if (a.on && !this.frame?.desk) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
+    if (a.play || a.weigh) void this.hold(a); else { if (a.on && !a.on.startsWith('me.') && !this.frame?.desk) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
   }
   /** You have hold of it now. Go through with it, or let go. */
   private async hold(a: Act) {
@@ -213,7 +213,7 @@ export class App {
     const minute = minuteOf(t), shift = minute > 435 && minute < 1005, car = this.set.train(e); const here: Here = { at, facing, room, minute, day: dayOfYear(t), weather: this.performer.weather, ferry: on('ferry'), launch: on('launch'), bus: on('bus') ?? (this.set.trips.bus && !this.set.bodies.bus.deck.off && t > this.set.trips.bus.leaves - 6 && t < this.set.trips.bus.leaves ? [b.bus.group.position.x, 2.8, b.bus.group.position.z] : undefined), ...(car ? { train: car } : {}), ...(shift ? { works: this.set.busy, machine: this.set.busy > 0 ? Math.min(1, this.set.busy * 1.4) : 0 } : {}), ...(this.set.company ? { crowd: this.set.company } : {}) }; this.ambience.update(here, performance.now() / 1000);
   }
   /** The two buttons stay by whatever you have hold of. */
-  private hold2(w: number, h: number) { if (!this.held) return; const s = this.see(this.held); let x = w / 2, y = h * .62; if (this.grip.toy) { y = h - this.grip.root.offsetHeight - Math.max(14, h * .03); if (w > 700) x = this.held.play === 'crank' ? w * .2 : this.held.play === 'drum' ? w * .76 : x; } else if (s?.front) { x = Math.max(130, Math.min(w - 130, s.x)); y = Math.max(90, Math.min(h - this.grip.root.offsetHeight - 14, s.y + 84)); } this.grip.root.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translateX(-50%)`; }
+  private hold2(w: number, h: number) { if (!this.held) return; const s = this.see(this.held); let x = w / 2, y = h * .62; if (this.grip.toy) { y = h - this.grip.root.offsetHeight - Math.max(14, h * .03); if (w > 700) x = this.held.play === 'crank' ? w * .2 : this.held.play === 'drum' ? w * .76 : x; } else if (s?.front) { const half = Math.min(w / 2, Math.max(130, this.grip.root.offsetWidth / 2 + 8)); x = Math.max(half, Math.min(w - half, s.x)); y = Math.max(90, Math.min(h - this.grip.root.offsetHeight - 14, s.y + 84)); } this.grip.root.style.transform = `translate(${x.toFixed(0)}px,${y.toFixed(0)}px) translateX(-50%)`; }
   /** What day it is where you are, for a save. */
   get when(): number { return this.frame ? this.frame.view.t : 0; }
 }

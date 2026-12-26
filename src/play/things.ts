@@ -1,6 +1,6 @@
 // The small objects that change hands. Each keeps one identity wherever it
 // goes: a palm, a pocket, a shelf, somebody else's coat.
-import { Color, Group, Matrix4, Mesh, Object3D, Vector3, type ShaderMaterial } from 'three';
+import { Box3, Color, Group, Matrix4, Mesh, Object3D, Vector3, type ShaderMaterial } from 'three';
 import type { Look } from '../core/cast.ts';
 import type { Handle } from '../core/scene.ts';
 import type { Options } from '../render/pieces/index.ts';
@@ -23,11 +23,14 @@ interface Kind {
   hand?: 'L' | 'R'; /** Worth holding up to look at. */ near?: boolean; tilt?: [number, number, number];
   /** Too big for a hand. It stands by the person: a mark, or how far off to their right, up and in front. */
   beside?: string | [number, number, number];
+  /** Where your hands go, in its own meters, if there’s a good deal more of it than that. Nobody carries a thing by the middle of its mast. */
+  by?: [number[], number[]];
 }
 const LOOK: Kind = { near: true }, LEFT: Kind = { hand: 'L' }, BOTH: Kind = { near: true, hand: 'L' };
 const KINDS: Record<string, Kind> = {
+  robot: { by: [[-.152, -.2, -.1], [.148, .33, .1]] },
   pie: LEFT, sandwich: LEFT, book: LEFT, parcel: LEFT, shopping: LEFT, lantern: LEFT, tin: LEFT, flour: LEFT, coat: LEFT,
-  sock: LOOK, heron: LOOK, sketchbook: LOOK, key: LOOK, letter: LOOK, postcard: LOOK, note: LOOK, paper: LOOK, envelope: LOOK, sheet: LOOK, drawing: LOOK, chart: LOOK, hammer: LOOK, token: { near: true, tilt: [.5, 0, 0] },
+  sock: LOOK, heron: LOOK, sketchbook: LOOK, key: LOOK, letter: LOOK, postcard: LOOK, note: LOOK, paper: LOOK, envelope: LOOK, sheet: LOOK, drawing: LOOK, chart: LOOK, nameTape: LOOK, hammer: LOOK, token: { near: true, tilt: [.5, 0, 0] },
   work: BOTH, workOrder: BOTH, hands: BOTH, handsBook: BOTH, notebook: BOTH, ledger: BOTH,
   tuba: { beside: 'ferry.tuba' }, case: { beside: [.42, 0, .1] }, drum: { beside: [0, 0, .55] }, chair: { beside: [.5, 0, .2] }, box: { beside: [0, .9, .42] },
 };
@@ -64,9 +67,9 @@ export class Things {
     if (t.key !== key) {
       const [cut, ...limbs] = await Promise.all([this.shop.cut(want.piece, opt, true), ...(rig?.parts ?? []).map(p => this.shop.cut(p.piece, state === undefined ? {} : { state }, true))]); if (t.at !== at || t.state !== state) return; t.key = key; t.obj.clear(); t.parts.clear(); t.joints = []; t.page = !!want.opt.down && !want.opt.turn;
       if (cut) {
-        const mesh = (g: typeof cut) => { const m = new Mesh(toGeometry(g), this.paint); m.castShadow = m.receiveShadow = true; return m; }; t.obj.add(mesh(cut)); for (const [k, v] of Object.entries(cut.anchors)) { const o = new Object3D(); o.position.set(...v); t.obj.add(o); t.parts.set(k, o); }
+        const by = t.kind.by, mesh = (g: typeof cut, held?: Box3) => { const m = new Mesh(toGeometry(g), this.paint); if (held) m.geometry.boundingBox = held; m.castShadow = m.receiveShadow = true; return m; }; t.obj.add(mesh(cut, by && new Box3(new Vector3(...by[0]), new Vector3(...by[1])))); for (const [k, v] of Object.entries(cut.anchors)) { const o = new Object3D(); o.position.set(...v); t.obj.add(o); t.parts.set(k, o); }
         // Laid down, everything has moved by as much as the place you'd hold it.
-        const g = want.opt.down ? cut.anchors.grip ?? [0, 0, 0] : [0, 0, 0]; limbs.forEach((l, i) => { const p = rig!.parts[i]; if (!l) return; const o = new Object3D(); o.position.set(p.at[0] + g[0], p.at[1] + g[1], p.at[2] + g[2]); o.add(mesh(l)); t.obj.add(o); t.joints.push({ name: p.name, axis: p.axis as [number, number, number], obj: o }); });
+        const g = want.opt.down ? cut.anchors.grip ?? [0, 0, 0] : [0, 0, 0]; limbs.forEach((l, i) => { const p = rig!.parts[i]; if (!l) return; const o = new Object3D(); o.position.set(p.at[0] + g[0], p.at[1] + g[1], p.at[2] + g[2]); o.add(mesh(l, by && new Box3())); t.obj.add(o); t.joints.push({ name: p.name, axis: p.axis as [number, number, number], obj: o }); });
       }
     }
     this.seat(t);
