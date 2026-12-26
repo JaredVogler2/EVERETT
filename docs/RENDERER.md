@@ -1,0 +1,99 @@
+# How the picture is made
+
+What it should look like is in [LOOK.md](LOOK.md). This page is for whoever has to change it. Everything here runs in the browser, on WebGL2, from files in this repository. Nothing is fetched from anywhere else and nothing was rendered ahead of time on a bigger machine.
+
+## One frame
+
+`Stage.render()` in `src/render/stage.ts`, in this order:
+
+1. **Matter** (`matter.ts`). A few more surface pictures are unpacked and sent to the graphics chip. Color, relief and roughness for 37 scanned surfaces and twelve drawn leaves sit in two texture arrays: color with a paint mask, and slope, roughness and height.
+2. **Sky** (`air.ts`, `look.ts`, `sky.ts`, `cloud.ts`). The clear sky for this height of the sun is worked out on the processor, a few rows at a time, by following light through gas, dust and ozone. Clouds are marched into a panorama, one sixty-fourth of it at a time, and two finished panoramas are blended. The sky lights the town, so there is no separate number for "ambient".
+3. **Bounced light** (`bounce/`). See below.
+4. **Sun shadows** (`stage.ts`). Two or three rings of shadow round the camera. The far ones are redrawn less often.
+5. **Waves** (`waves.ts`, `water.ts`). One moving patch of waves, sampled at three sizes. The river shows what is really above it through a second camera, clipped at the water.
+6. **Surroundings** (`around.ts`). A small picture of the room or street from where you stand, in all six directions, one direction a frame. Polished things show it, corrected for the size of the room.
+7. **The town** (`paint.ts`, `glsl.ts`, `surfaces.ts`). One shader for everything that is not skin, hair, sky or water. The color comes from the piece. The scan gives grain, relief and roughness. Age, damp and rain change all three.
+8. **Clear glass and rain** (`clear.ts`, `rain.ts`), laid over what is behind them.
+9. **Lens** (`post.ts`). Shade in corners (on indirect light only), glow, an eye that adjusts to the light, a film curve and a little sharpening. Large dark places are opened up by about half a stop to a stop, going by a very soft picture of the brightness round about, so nothing gets an outline.
+
+## Light that has already touched something
+
+Real rooms are lit by light that has bounced. Most games bake that on a big machine and ship the result. The rooms here change: walls are painted, bays are shut, a boat turns round, the sun goes down. So the player's own machine bakes it, in a worker, whenever something changes.
+
+- `patches.ts` boils a piece down to flat patches with a color, in the same worker that built it.
+- `grid.ts` lays the patches round a room into a grid of lumps, 16 to 34 cm wide. It works out exactly how much of each lump is covered, so nothing shines through a wall.
+- `field.ts` sends 128 rays from every place in a lattice, remembers what each one met, and adds up sky, sun, lamps and two bounces. When only the light changes, the rays are not sent again.
+- `mill.ts` keeps rooms and streets and decides what to do next. A room is done before a street.
+- `bounce.ts` puts the results in one 3D texture: eight rooms, and the streets of the side of the river you are on. Each place knows how much light arrives and which way it mostly comes from.
+
+`test/light.test.ts` holds it to physics: a shut box stays dark on the brightest day, and a lamp in a gray room gives what the sum by hand says it should, within a third.
+
+Times on this container (4 processor cores, three other jobs running, no graphics chip): a small room 0.5 s the first time and under 0.1 s when only the light changes; the hangar 2 s and 0.25 s; a whole side of the river 4 to 7 s in the background. The curtain between scenes waits for the room you are going into, at most 6 s the first time and 1.8 s after that.
+
+## Windows
+
+A pane with a room behind it draws that room in the shader (`parlor` in `paint.ts`): walls, floor, a door, a picture, a table and a lamp, chosen by dice. Daylight and sun come in by the window's real size. After dark its lamp is lit if somebody is home.
+
+Where there is a real view behind it, a window is clear glass instead (`clear.ts`, paint kind `M.glass` 1): it reflects the side you are on, it is not quite flat, salt dries in its corners, and rain runs down it. The sun goes through it. So far that is the wheelhouse.
+
+## Leaves and trees
+
+A tree is grown by `src/render/pieces/grow.ts` from numbers: limbs that split, thin and reach for light, then twigs, then cards with a drawn spray of leaves on them. The twelve sprays are drawn by `tools/matter/sprays.py`, not scanned.
+
+- **Cards turn.** A flat card seen from its edge is a blade. In `TURN` (`paint.ts`) every card turns round its own twig until its broad side faces the eye, in the picture, in the river's mirror and in the sun's shadow picture. Cards that lie on a wall stay where they are.
+- **Edges** are smoothed by the four samples each pixel already has. Leaves let light through, darken toward the inside of a crown, and shine when wet.
+- **Far trees** (`woods.ts`, `land/forest.ts`) are one picture each: twenty kinds, photographed from the grown trees by `tools/matter/woods.mjs`, with color, direction and depth. They are lit by the same sun and sky as the near ones, measured by how much sky each point of them sees.
+- **The year** is one value, `uSeason`: how green, how red, how dead. Marsh, lawn, myrtle and maple each answer it in their own way.
+
+## The land
+
+`src/render/land/` holds both banks for four kilometers: `chart.ts` says where the water, the marsh, the creeks, the firm ground, the roads and the hammocks are; `lay.ts` lays the ground; `grass.ts` stands marsh grass on it, finer near the eye; `forest.ts` plants the tree line. The river reads the same chart as a picture of its bed, so it is shallow, muddy and quiet where the land says so. The land is flat, as it is on that coast. The tree line is the horizon.
+
+## Small things
+
+A screw, a letter or a string under five centimeters does not need a shadow, a place in the river's mirror or a second look from across the street. `Kit` marks them, `standing()` hangs them as a separate mesh in a layer only the main camera sees, and `TownSet` hides them beyond about 25 meters. The wheelhouse has 36,000 triangles this way, and 14,400 of them are drawn once instead of five times.
+
+## Rain
+
+`rain.ts` draws three things: drops that fall, drops that jump up where one landed, and drops that hang from edges and let go. Every second or so a camera looks straight down at the 28 meters round you and writes how high everything reaches. So rain falls on roofs, not through them, and drips from the eaves that are there. A drop takes its light from the sky and from lamps near it.
+
+The ground gets dark, then shiny, then in low places there is water. While it rains and you stand on level ground, the river's mirror is held at street level instead of at the river. That gives puddles the town upside down in them for the price of nothing, and at a quarter of a mile the river can't tell.
+
+## Years
+
+`care.ts` says when each piece of the town was last seen to, and how damp it stands. `Kit.worn()` writes that into every vertex. Paint goes at edges, on the weather side and round fixings first; what was under it depends on what the thing is. A piece given `worn` (in years) shows that age instead.
+
+What the buildings show after the first evening is the town's own record, never a guess. `play/walls.ts` boils `town.fabric(t)` down to what a picture can show: in use, to let, shut or boarded up, and for how long; who has it and what the sign says; how many years since anybody painted, and in what color; what has been put up there since, down to the name on a bench. `TownSet` keeps that in a layer of its own, between how a piece was drawn and what a scene says about it, and builds a piece again only when something you could see has changed. Ages move in steps (0, 1, 2, 4, 6, 9, 13 years and so on), so a town that got a month older costs nothing. `pieces/kept.ts` turns the record into paint, boards and light in the windows, `pieces/added.ts` builds what was not there before, and `yard/gone.ts` lets the weeds in. A test counts triangles: no piece may grow past half as much again, whatever has happened to it.
+
+## Quality
+
+`TIERS` in `stage.ts` has three levels. They change sizes and counts, never what is in the picture and never the simulation. `src/play/govern.ts` watches the time between frames. It lowers sharpness first, then the level, then draws every second frame so that motion stays even, and it comes back up patiently.
+
+| | High | Medium | Low |
+| --- | --- | --- | --- |
+| Most pixels per point | 2 | 1.5 | 1 |
+| Shadow rings | 2048, 2048, 1536 | 1536, 1024, 1024 | 1024, 768 |
+| River mirror | 768, every frame | 448, every second frame | sky only |
+| Surface pictures | 512 | 256 | 256 |
+| Cloud panorama | 1536 wide, 40 steps | 1024, 28 | 768, 20 |
+| Surroundings | 128 | 64 | none |
+| Raindrops, splashes, drips | 9600, 1900, 900 | 4600, 1000, 480 | 1500, 320, 0 |
+| Smooth edges | 4 samples | 4 samples | none |
+
+## Choices, and what was dropped
+
+- **A sky at three wavelengths was violet at dusk.** The same air at eighteen wavelengths is blue. The difference is very nearly one matrix at every sun height from 35° to −6°, so the quick sum is kept and the matrix applied (`seen` in `air.ts`).
+- **Paint wore away evenly in the first version** and every room looked abandoned. Wear now follows weather, edges and the years since somebody saw to it.
+- **The mirror in the river** used to throw away pixels under the water one by one. The camera's near plane is now tilted onto the water instead, which costs nothing.
+- **Corner shade on all light** made faces dirty. It only dims light that has no direction.
+- **A wall in deep shade came out black.** The light was right: a wall in a narrow yard in the evening really gets a thirtieth of what the street gets. An eye would look into the shade and adjust. The lens does a little of that now. Lifting all shadows instead made the whole picture gray.
+- **Leaves as solid shapes** looked like paper and cost ten times as much as cards.
+- **The nearest shadow box** was 34 meters wide everywhere. Things on a table seemed to float. It is 15 meters indoors now and 26 outdoors.
+- **WebGPU** is not used. See LOOK.md.
+- **Compressed textures** (KTX2) are not used yet. The pictures are WebP, 6.9 MB, unpacked to about 34 MB on a phone. A transcoder would add 0.5 MB of code to save about 25 MB of graphics memory.
+
+## Trying things
+
+- `node tools/shot.mjs --list shots.json` photographs single pieces through `bench.html`.
+- `node tools/look.mjs out x-rise --screen phone` photographs the game itself. See LOOK.md.
+- `nobounce` in the address turns bounced light off. `tier=low` fixes the level.

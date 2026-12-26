@@ -1,0 +1,157 @@
+// Things worked by hand: a bell cord, a wheel, a pair of oars, a pin that has
+// to be asked nicely. Every one of them can be played with a single button, and
+// not one of them can be got wrong. They only know about time and hands. What
+// they look like and where they are is somebody else's business, so they work
+// just as well for a person who is reading.
+import type { Cue, CueOptions } from '../audio/types.ts';
+import type { Act } from '../core/scene.ts';
+import { clamp, ease, smooth } from './pulse.ts';
+import { Strike, type Tool } from './strike.ts';
+
+/** Something that turns between two ends. */
+export interface Dial { label: string; min: number; max: number; step: number; readonly value: number; /** For somebody who can't see it. */ text(): string }
+export interface Toy {
+  /** On the button, and on the one that lets go of it again. */
+  readonly verb: string; readonly leave: string; readonly dial?: Dial;
+  /** Started. There's no "not yet" after this. */
+  readonly begun: boolean;
+  press(ms: number): void; let?(ms: number): void;
+  /** The dial, moved by a hand. */
+  turn?(v: number): void;
+  tick(ms: number, dt: number): void;
+}
+/** The world, as far as a toy can tell. */
+export interface Bench {
+  play(cue: Cue, o?: CueOptions & { where?: string }): void;
+  /** Something moved. The names are few: `helm yaw side oar surge crank beak glass strike note`. */
+  show(what: string, v: number, w?: number): void;
+  /** Sound anybody can see. */
+  ring(k: number, where?: string): void;
+  still: boolean;
+}
+type Done = (payload?: Record<string, unknown>) => void;
+const num = (a: Act, k: string, d = 0) => { const v = a.with?.[k]; return typeof v === 'number' ? v : d; };
+
+/** Anything that's only struck. One strike is enough: the thing itself knows how it goes on. */
+class Struck implements Toy {
+  readonly verb: string; readonly leave: string; private s: Strike; private call: readonly number[] | null; private said = 0; private from = 0;
+  constructor(a: Act, tool: Tool, b: Bench, done: Done) {
+    this.verb = tool === 'bell' ? 'Pull' : tool === 'drum' ? 'Hit it' : tool === 'lamp' ? 'Blink' : 'Knock'; this.leave = tool === 'bell' ? 'Let go' : 'Not yet'; const lead = (a.with?.lead ?? a.with?.call) as number[] | undefined, echo = num(a, 'echo') * 10, kit = a.with?.kit;
+    this.call = tool === 'drum' && Array.isArray(a.with?.call) ? a.with.call as number[] : null;
+    this.s = new Strike({ tool, lead, quiet: tool === 'bell' ? 1.7 : tool === 'drum' ? 1.5 : 1.3, onstrike: (n, by) => {
+      const hand = by === 'hand'; b.show('strike', n, hand ? 1 : 0); b.ring(tool === 'bell' ? 1 : .8);
+      if (tool === 'bell') b.play('bell', { force: hand ? .8 : .5, seed: n }); else if (tool === 'lamp') b.play('switch'); else if (tool === 'knock') b.play('knock', { force: hand ? .6 : .4, seed: n });
+      else { const cue: Cue = kit === 'crate' ? 'drumRim' : 'drum'; b.play(cue, { force: hand ? .7 : .5, seed: n }); if (echo) for (const where of ['west', 'east']) { b.play(cue, { force: .4, gain: .42, delay: echo / 1000, seed: n + 20, where }); setTimeout(() => b.ring(.6, where), echo); } }
+    }, ondone: beats => done({ beats }) }); this.hum = i => { b.play(kit === 'crate' ? 'drumRim' : 'drum', { gain: .26, force: .2, seed: 40 + i }); b.ring(.35); };
+  }
+  private hum: (i: number) => void;
+  get begun() { return this.s.begun; }
+  press(ms: number) { this.call = null; this.s.press(ms); }
+  tick(ms: number) {
+    this.s.tick(ms); if (!this.call || this.s.begun) return; this.from ||= ms + 700;          // how you played it last time, very quietly, for as long as you haven't started
+    const c = this.call, end = c[c.length - 1] * 10 + 2600, t = (ms - this.from) % end; if (t < 0) return; if (this.said >= c.length && t < 200) this.said = 0; if (this.said < c.length && t >= c[this.said] * 10 && t < c[this.said] * 10 + 400) this.hum(this.said++);
+  }
+}
+
+// ---- the left hand
+/** His hand leaves holes. These are the notes that go in them, bar by bar. Semitones from the D the hall piano is always asked for. */
+const BARS: { his: (number | null)[]; yours: number[] }[] = [{ his: [15, 15, null], yours: [-16, -9, -4] }, { his: [17, 17, 13], yours: [-11, -4, 5] }, { his: [15, 15, null], yours: [-12, -7, -4] }, { his: [10, 10, 7], yours: [-9, -2, 1] }];
+const HIS = [0, .51, 2.64], HOLES = [1.05, 1.57, 2.1], BAR = 4.5;
+class LeftHand implements Toy {
+  readonly verb = 'Play'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private s = 0; private next = 0; private hole = 0; private beats: number[] = []; private first = 0; private last = 0; private far: boolean; private n = 0; private over = false; private auto: number[] = [];
+  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; this.far = !!a.with?.quiet; }
+  get begun() { return this.beats.length > 0; }
+  private note(by: 'hand' | 'self') {
+    const bar = BARS[Math.floor(this.s / BAR) % BARS.length], p = bar.yours[this.n++ % 3]; this.b.show('note', p, by === 'hand' ? 1 : .6); this.b.ring(.7);
+    if (this.far) this.b.play('knock', { gain: .16, force: .1, seed: this.n }); else this.b.play('pianoNote', { pitch: p, force: by === 'hand' ? .5 : .36, detune: 0, seed: this.n });
+  }
+  press(ms: number) { if (this.over || this.beats.length >= 9) return; if (!this.beats.length) this.first = ms; const at = Math.round((ms - this.first) / 10); if (this.beats.length && at - this.beats[this.beats.length - 1] < 8) return; this.beats.push(at); this.last = ms; this.auto = []; if (this.beats.length === 1) this.auto = [ms + 620, ms + 1240]; this.note('hand'); }
+  tick(ms: number, dt: number) {
+    if (this.over) return; const was = this.s; this.s += Math.min(dt, .1); const bar = Math.floor(this.s / BAR), t = this.s % BAR; if (bar !== Math.floor(was / BAR)) { this.next = 0; this.hole = 0; this.n = 0; }
+    // Finch does the top, whether or not anybody comes in underneath.
+    while (this.next < 3 && t >= HIS[this.next]) { const p = BARS[bar % BARS.length].his[this.next++], o = { where: 'piano', gain: this.far ? .34 : .62, force: .34, detune: 0 }; if (p === null) this.b.play('pianoDamp', o); else this.b.play('pianoNote', { ...o, pitch: p }); }
+    if (this.hole < 3 && t >= HOLES[this.hole] - .34) { this.hole++; if (this.beats.length === 0) this.b.ring(-.5); }            // a ring that closes on the key at the moment he leaves for you
+    while (this.auto.length && ms >= this.auto[0]) { const at = this.auto.shift()!; this.beats.push(Math.round((at - this.first) / 10)); this.last = ms; this.note('self'); }
+    if (this.beats.length && !this.auto.length && (ms - this.last > 1700 || this.beats.length >= 9)) { this.over = true; this.done({ beats: this.beats }); }
+  }
+}
+
+// ---- the pin
+/** Two strings that ought to be one. The nearer they get the slower they argue. */
+class Tuning implements Toy {
+  readonly verb: string; readonly leave = 'Not yet'; readonly dial?: Dial; private b: Bench; private done: Done; private c: number; private want: number; private s = 0; private struck = -9; private touched = false; private over = false; private shake: boolean; private hers: boolean; private slip = 0;
+  constructor(a: Act, b: Bench, done: Done) {
+    this.b = b; this.done = done; this.c = this.want = -num(a, 'off', 14); this.shake = !!a.with?.shake; this.hers = a.with?.hands === 'pim'; this.verb = this.hers ? 'Say when' : 'There'; const me = this;
+    if (!this.hers) this.dial = { label: 'The tuning pin', min: -30, max: 30, step: 1, get value() { return Math.round(me.want); }, text: () => { const c = Math.abs(this.c); return (c < 1.5 ? 'steady' : c < 4 ? 'wobbling very slowly' : c < 9 ? 'wobbling slowly' : 'wobbling') + (c < 1.5 ? '' : this.c < 0 ? ', flat' : ', sharp'); } };
+  }
+  get begun() { return this.touched && !this.dial; }
+  turn(v: number) { this.touched = true; this.want = clamp(v, -30, 30); }
+  press() { if (this.over || !this.touched && !this.hers) { this.touched = true; this.struck = -9; return; } this.end(); }
+  private end() { this.over = true; this.b.show('glass', 0, 0); this.done({ cents: Math.round(this.c) }); }
+  tick(_ms: number, dt: number) {
+    if (this.over) return; this.s += dt; const s = this.s;
+    if (this.hers) {
+      // She goes past it twice. Everybody does. Left alone, she gets there.
+      const way = [[0, -14], [2.4, -14], [5, 9], [6.2, 9], [9, -6], [10.4, -6], [13.6, 1.4], [15.5, 0], [18.4, 0]]; let i = 0; while (i < way.length - 2 && s >= way[i + 1][0]) i++; const [a, b] = [way[i], way[i + 1]]; this.want = a[1] + (b[1] - a[1]) * smooth(clamp((s - a[0]) / (b[0] - a[0]), 0, 1)); this.c = this.want; this.touched ||= s > 2.4; if (s > 18.4) { this.end(); return; }
+    } else {
+      // A pin sticks, and then it lets go all at once.
+      const goal = this.want + (this.shake ? Math.sin(s * 1.9) * 1.5 + Math.sin(s * 5.3 + 1) * 1.1 + Math.sin(s * .43) * 1.6 : 0), d = goal - this.c; if (this.slip > 0) { this.slip -= dt; this.c += d * ease(14, dt); } else if (Math.abs(d) > (this.shake ? .5 : .8)) { this.slip = .16; if (Math.abs(d) > 1.6) this.b.play('peg', { gain: .22, force: .2, seed: Math.round(s * 10) }); }
+    }
+    if (s - this.struck > 2.5) { this.struck = s; this.b.play('pianoNote', { detune: Math.abs(this.c), force: .42, seed: 3 }); this.b.ring(.7); }
+    const c = Math.abs(this.c), hz = 293.66 * (2 ** (c / 1200) - 1), since = s - this.struck; this.b.show('glass', Math.exp(-since * .42) * clamp(c / 6, 0, 1), hz); this.b.show('pin', this.c);
+  }
+}
+
+// ---- the wheel
+class Wheel implements Toy {
+  verb = 'Give it back'; readonly leave = 'Not yet'; readonly dial: Dial; private b: Bench; private done: Done; private want = 0; private at = 0; private yaw = 0; private side = 0; private s = 0; private touched = false; private over = false; private held = 0;
+  constructor(_a: Act, b: Bench, done: Done) { this.b = b; this.done = done; const me = this; this.dial = { label: 'The wheel', min: -100, max: 100, step: 10, get value() { return Math.round(me.want * 100); }, text: () => this.want < -.08 ? 'to the left' : this.want > .08 ? 'to the right' : 'straight ahead' }; }
+  get begun() { return false; }
+  turn(v: number) { this.touched = true; this.want = clamp(v / 100, -1, 1); this.held = 1.4; }
+  press() { this.finish(); }
+  private finish() { if (this.over) return; this.over = true; this.b.show('home', 1); this.done({}); }
+  tick(_ms: number, dt: number) {
+    if (this.over) return; dt = Math.min(dt, .1); this.held -= dt; if (this.held < 0) this.want -= this.want * ease(.9, dt); this.at += (this.want - this.at) * ease(3.2, dt); if (this.touched) this.s += dt;
+    // Eighty tons, and a tide with an opinion.
+    this.yaw = clamp(this.yaw + (-this.at * .11 + .008 - this.yaw * .05) * dt, -.3, .3); this.side = clamp(this.side + this.yaw * 3.1 * dt, -7, 7); this.b.show('helm', this.at * 2.4); this.b.show('yaw', this.yaw, this.side); if (this.s > 15) this.finish();
+  }
+}
+
+// ---- oars, two of them or one long one
+const PULL = 1.75;
+class Rowing implements Toy {
+  readonly verb = 'Pull'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private beats: number[] = []; private first = 0; private phase = 1; private rate = 1 / PULL; private last = 0; private way = 0; private over = false; private gap = 0; private wet = false; private most: number;
+  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; this.most = num(a, 'most', 6); }
+  get begun() { return this.beats.length > 0; }
+  press(ms: number) { if (this.over || this.phase < .62 || this.beats.length >= this.most) return; if (!this.beats.length) this.first = ms; else { this.gap = clamp(ms - this.last, 900, 3200); this.rate = 1000 / clamp(this.gap * .96, 1150, PULL * 1000); } this.beats.push(Math.round((ms - this.first) / 10)); this.last = ms; this.phase = 0; this.wet = false; this.b.play('rope', { gain: .35, force: .3, seed: this.beats.length }); }
+  tick(ms: number, dt: number) {
+    if (this.over) return; if (this.phase < 1) { this.phase = Math.min(1, this.phase + dt * this.rate); if (!this.wet && this.phase > .12) { this.wet = true; this.b.play('splash', { gain: .4, force: .25, seed: this.beats.length }); this.b.ring(.6); } } const drive = this.phase > .12 && this.phase < .52 ? Math.sin((this.phase - .12) / .4 * Math.PI) : 0; this.way += (drive * 1.5 - this.way * .55) * dt; this.b.show('oar', this.phase); this.b.show('surge', this.way * dt);
+    if (this.beats.length && this.phase >= 1) { if (this.beats.length >= this.most) { this.over = true; this.done({ beats: this.beats }); } else if (ms - this.last > (this.gap || PULL * 1000) + 750) this.press(ms); }          // arms remember
+  }
+}
+
+// ---- the crank on the side of a bird
+class Cranking implements Toy {
+  readonly verb = 'Turn'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private a = 0; private v = 0; private down = false; private idle = 0; private over = false; private tick_ = 0; begun = false;
+  constructor(_a: Act, b: Bench, done: Done) { this.b = b; this.done = done; }
+  press() { this.begun = true; this.down = true; this.idle = 0; this.v = Math.min(5, this.v + 2.4); }
+  let() { this.down = false; }
+  tick(_ms: number, dt: number) {
+    if (this.over || !this.begun) return; this.idle = this.down ? 0 : this.idle + dt; const on = this.down || this.idle > 1.1; this.v += ((on ? this.down ? 3.4 : 1.9 : 0) - this.v) * ease(on ? 5 : 2.2, dt); this.a += this.v * dt; const teeth = Math.floor(this.a / .42); if (teeth !== this.tick_) { this.tick_ = teeth; this.b.play('winding', { gain: .5, force: .3, seed: teeth }); }
+    this.b.show('crank', this.a); this.b.show('beak', .1 * smooth(clamp(this.a / 6.28, 0, 1))); if (this.a >= Math.PI * 2) { this.over = true; this.b.show('beak', 0); this.done({}); }
+  }
+}
+
+/** Somebody has taken hold of this. What have they got? */
+export function toyFor(a: Act, b: Bench, done: Done): Toy | null {
+  switch (a.play) {
+    case 'bell': return new Struck(a, 'bell', b, done);
+    case 'knock': return new Struck(a, a.on === 'wren.lamp' || a.on === 'hall.switch' ? 'lamp' : 'knock', b, done);
+    case 'drum': return new Struck(a, 'drum', b, done);
+    case 'left': return new LeftHand(a, b, done);
+    case 'tune': return new Tuning(a, b, done);
+    case 'steer': return a.with?.oars ? new Rowing(a, b, done) : new Wheel(a, b, done);
+    case 'crank': return new Cranking(a, b, done);
+    default: return null;
+  }
+}

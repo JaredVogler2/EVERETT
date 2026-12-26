@@ -1,0 +1,133 @@
+/* The way in, and putting the game down. Set like something printed in town:
+   one typeface, hairlines, room round the words, and the town itself behind. */
+#door, .down, .gone { --quiet: #c9bfa9; --rule: rgba(245, 234, 211, .24); }
+#door p, .down p, .down h2, .down h3, .gone p, .notice p { margin: 0; }
+
+/* The one thing to do. The same shape as the thing you press in town. */
+.yes { min-height: 52px; min-width: 130px; padding: 9px 26px 11px; border-radius: 27px; background: rgba(8, 15, 18, .86); box-shadow: inset 0 0 0 2px var(--paper); font-size: 1.12em; line-height: 1.25; transition: background .15s, color .15s; }
+.yes:hover { background: var(--paper); color: var(--ink); }
+.yes:focus-visible { background: var(--paper); color: var(--ink); outline-color: transparent; box-shadow: 0 0 0 3px rgba(0, 0, 0, .5); }
+/* Everything else that can be pressed is only words. */
+.act, .back { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 0 7px; text-align: left; line-height: 1.25; text-decoration: underline 1px var(--quiet, currentColor); text-underline-offset: .28em; }
+.act:hover, .back:hover { text-decoration: underline 2px currentColor; }
+.row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 1.4em; width: 100%; min-height: 52px; padding: 13px 0 14px; border-top: 1px solid var(--rule); text-align: left; line-height: 1.3; }
+.row > :first-child { max-width: 100%; } .row .aside { flex: 1 1 9em; color: var(--quiet); font-size: .88em; text-align: right; text-wrap: balance; }
+#door, .down { container-type: inline-size; } @container (max-width: 15em) { .row .aside { flex-basis: 100%; text-align: left; } }
+.row:hover > :first-child { text-decoration: underline 1px; text-underline-offset: .28em; }
+/* A line of its own that may turn into a question for a moment. */
+.entry { border-top: 1px solid var(--rule); } .entry > .row { border-top: 0; } .entries { border-bottom: 1px solid var(--rule); margin-bottom: 1.4em; }
+[aria-busy="true"] { opacity: .6; }
+
+/* ---- the door ---- */
+/* The name is where the town is about to put it, and as large, so that the one can take over from the other. */
+#door { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; padding: 15vh max(var(--side), 24px) 0; background: rgba(9, 17, 21, .32); }
+#door::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #0d1a20; transition: opacity 1.8s; }
+#door.lit::before, #door.named::before { opacity: 0; } .reading #door.lit::before { opacity: 1; } #door.named { background: none; }
+#door h1, .card.over .card-title { font-size: min(calc(2.5em + 1.6vw), 15vw); }
+#door h1 { flex: none; margin: 0 -.14em 0 0; font-weight: 400; letter-spacing: .14em; line-height: 1.42; text-align: center; transition: text-shadow 1.6s; } #door.lit h1, #door.named h1 { text-shadow: 0 2px 30px rgba(0, 0, 0, .55), 0 0 3px rgba(0, 0, 0, .4); }
+#door noscript { margin: auto; text-align: center; }
+.door-words { position: relative; width: 100%; max-width: 30em; margin: auto auto 0; padding: 2em 0 calc(var(--low) + 10px); transition: opacity .35s; }
+/* The dark goes with the words, so that they can be read wherever they are moved to. */
+.known .door-words::before { content: ""; position: absolute; z-index: -1; inset: -5em -100vw 0; background: linear-gradient(transparent, rgba(9, 17, 21, .8) 7em, rgba(9, 17, 21, .93)); }
+#door:not(.known) .door-words { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 12vh; text-align: center; }
+#door:not(.known) .yes { font-size: 1.2em; min-height: 58px; padding-inline: 32px; border-radius: 30px; }
+#door:not(.known) .door-note { max-width: 24em; margin-bottom: 1em; }
+.door-where { font-size: 1.5em; line-height: 1.24; }
+.door-when { margin-top: .3em !important; color: #e0d6c0; }
+.door-note { color: var(--quiet); } .known .door-note { margin-top: .9em !important; padding-left: .9em; border-left: 2px solid var(--brass); }
+.known .yes { margin: 1.2em 0 1.5em; }
+.known .door-more { border-bottom: 1px solid var(--rule); }
+.door-words > .act { margin-top: .5em; color: var(--quiet); }
+.door-wait { position: absolute; left: 0; right: 0; bottom: 13vh; text-align: center; color: var(--quiet); }
+#door.going .door-words { opacity: 0; pointer-events: none; }
+#door.lifting { opacity: 0; transition: opacity .6s; pointer-events: none; } #door.named { pointer-events: none; }
+/* While something is in front of it, nothing in the town asks for anything. */
+:is(.door, .held) :is(.handles, .cap, .cap-clock, .rings, .hint, .corner, #ui > .grip) { visibility: hidden; }
+/* On the page there is nothing left over from the stage, and one text is never laid over another. */
+.reading .handles, .reading .cap, .reading .cap-clock, .reading .rings, .reading #ui > .grip, .reading .hint, .reading .card, .reading .lid { display: none; }
+
+/* ---- put down ---- */
+.down { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; font: inherit; overflow-y: auto; overscroll-behavior: contain; padding: calc(var(--top) + 22px) max(var(--side), 22px) calc(var(--low) + 14px); background: linear-gradient(rgba(9, 17, 21, .5), rgba(9, 17, 21, .84) 30%, rgba(9, 17, 21, .93) 62%); }
+.down[open] { animation: put .22s ease-out; } .down::backdrop, .gone::backdrop { background: none; }
+@keyframes put { from { opacity: 0; } }
+.down h2 { font-weight: 400; font-size: 1.8em; line-height: 1.15; } .down h3 { font-weight: 400; font-size: 1em; font-style: italic; color: var(--quiet); }
+.down h2:focus { outline: none; }
+.down .small { font-size: .9em; line-height: 1.4; color: var(--quiet); }
+.down-head h2 { font-size: min(2.9em, 17vw); line-height: 1; font-variant-numeric: tabular-nums; }
+.down-place { margin-top: .45em !important; font-size: 1.08em; line-height: 1.35; color: #ebe1cb; }
+.down-head .yes { margin: 1.15em 0 1.5em; }
+.down-said { max-height: 27vh; overflow-y: auto; overscroll-behavior: contain; margin: 2px -10px 1.2em; padding: 4px 10px 6px; -webkit-mask-image: linear-gradient(transparent, #000 1.1em); mask-image: linear-gradient(transparent, #000 1.1em); }
+.said { padding: .22em 0; } .said:first-child { padding-top: .8em; } .said b { font-weight: 400; color: var(--brass); margin-right: .15em; } .said.mine b { color: #a9c7c0; }
+.said.think { font-style: italic; } .said.see { color: #e0d6c0; } .said.hear { color: #bcd3cc; } .said.hear::before { content: "♪ "; } .said.note b { font-style: italic; color: var(--quiet); }
+.said.did { margin: .7em 0 .5em !important; padding: 0 0 0 .8em; border-left: 2px solid var(--rule); color: var(--quiet); }
+.down-list { border-bottom: 1px solid var(--rule); } .down-list .row { font-size: 1.1em; } .down-list .aside { font-size: .8em; }
+/* One thing at a time where there is only room for one. */
+.down:not([data-at=""]) .down-head, .down:not([data-at=""]) .down-lines, .down:not([data-at=""]) .down-list, .down[data-at=""] .down-page { display: none; }
+.down:not([data-at=""]) { background: rgba(9, 17, 21, .93); }
+.down-page > .back { margin-top: -14px; } .down-page > h2 { margin: .25em 0 .7em; }
+.down-page > p { margin-bottom: .8em; } .down-page > .told:empty { display: none; } .down-page > .told { color: var(--brass); }
+
+@media (min-width: 720px) {
+  .down[open] { display: grid; grid-template-columns: minmax(14em, 23em) minmax(min(18em, 50vw), 32em); grid-template-rows: auto 1fr; column-gap: max(6vw, 44px); padding: clamp(18px, 11vh, 120px) max(var(--side), 5vw) 0; --far: calc(max(var(--side), 5vw) + max(6vw, 44px) + 55em); background: linear-gradient(90deg, rgba(9, 17, 21, .92), rgba(9, 17, 21, .78) var(--far), rgba(9, 17, 21, .24) max(100%, calc(var(--far) + 8em))); }
+  .down:not([data-at=""]) .down-head { display: block; } .down:not([data-at=""]) .down-list { display: block; } .down[open]:not([data-at=""]) { background: linear-gradient(90deg, rgba(9, 17, 21, .93), rgba(9, 17, 21, .9) var(--far), rgba(9, 17, 21, .4) max(100%, calc(var(--far) + 8em))); }
+  .down-head { grid-area: 1 / 1; } .down-list { grid-area: 2 / 1; align-self: start; margin-bottom: 28px; } .down-lines, .down-page { grid-area: 1 / 2 / 3 / 3; min-width: 0; padding-bottom: 28px; }
+  .down-page > .back { display: none; } .down-page > h2 { margin-top: .1em; } .down-said { max-height: 62vh; }
+  .down-list .row[aria-current] > :first-child { text-decoration: underline 2px var(--brass); text-underline-offset: .3em; }
+}
+/* Room enough for each side to keep its own place. */
+@media (min-width: 720px) and (min-height: 560px) {
+  .down[open] { overflow: hidden; } .down-page { overflow-y: auto; overscroll-behavior: contain; margin: -8px -14px 0; padding: 8px 14px 40px; } .down-list { max-height: 100%; overflow-y: auto; }
+}
+@media (max-height: 480px) { #door { padding-top: 8vh; } #door:not(.known) .door-words { margin-bottom: 7vh; } .down, .down[open] { padding-top: calc(var(--top) + 8px); } .down-head h2 { font-size: 2.2em; } .down-head .yes { margin: .6em 0 .8em; } .down-list .row { min-height: 46px; padding: 10px 0 11px; } .door-wait { bottom: 7vh; } }
+
+/* ---- how you like it ---- */
+.part { margin-bottom: 2em; } .part > h3 { margin-bottom: .35em; } .part > .act { margin-right: 1.6em; } .part > .small { margin-top: 2px; }
+.set { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 1.2em; min-width: 0; min-height: 52px; margin: 0; padding: 5px 0 6px; border: 0; border-top: 1px solid var(--rule); line-height: 1.3; }
+.set legend { float: left; width: 100%; padding: 6px 0 0; } .set > span:first-child { flex: 1 1 8em; }
+.set input[type="checkbox"], .set input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.words, .choices { display: flex; flex-wrap: wrap; gap: 0 1.35em; } .choices label { position: relative; display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; }
+.set b { font-weight: 400; color: var(--quiet); padding: 3px 0 2px; border-bottom: 2px solid transparent; }
+.set input[type="radio"]:checked + b, .set input:checked + .words b:first-child, .set input:not(:checked) + .words b:last-child { color: var(--paper); border-bottom-color: var(--brass); }
+.set label:hover b, label.set:hover b { color: var(--paper); }
+.set input:focus-visible { outline: none; box-shadow: none; } .set input[type="radio"]:focus-visible + b, .set input[type="checkbox"]:focus-visible + .words { outline: 3px solid var(--paper); outline-offset: 5px; }
+.dial output { color: var(--quiet); }
+.dial input { -webkit-appearance: none; appearance: none; display: block; flex: 1 0 100%; width: 100%; height: 44px; margin: -4px 0 0; background: none; cursor: grab; --track: linear-gradient(90deg, var(--brass) var(--at, 50%), var(--rule) var(--at, 50%)); }
+.dial input:active { cursor: grabbing; }
+.dial input::-webkit-slider-runnable-track { height: 2px; background: var(--track); } .dial input::-moz-range-track { height: 2px; background: var(--track); }
+.dial input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 24px; height: 24px; margin-top: -11px; border-radius: 50%; border: 2px solid var(--paper); background: #17262b; }
+.dial input::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--paper); background: #17262b; }
+.dial input:focus-visible { outline: 3px solid var(--paper); outline-offset: -2px; }
+
+/* ---- histories, things and towns ---- */
+.histories, .things, .copies { list-style: none; margin: 0 0 1.4em; padding: 0; border-bottom: 1px solid var(--rule); } :is(.histories, .things, .copies):empty { display: none; }
+.entries .copies { margin: 0; border: 0; }
+.histories > li, .copies > li { padding: .85em 0 .3em; border-top: 1px solid var(--rule); }
+.histories h3, .things h3, .copies h3 { font-size: 1.2em; font-weight: 400; font-style: normal; line-height: 1.25; color: var(--paper); }
+.histories li > p, .copies li > p { margin-top: .2em; } li.gone > h3, li.gone > p { color: var(--quiet); }
+.does { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.6em; }
+.things > li { display: flex; gap: 1.2em; align-items: center; padding: .9em 0 1em; border-top: 1px solid var(--rule); } .things canvas { flex: none; width: 128px; height: 128px; margin: -6px 0; opacity: 0; transform: scaleY(-1); transition: opacity .5s; } .things canvas.there { opacity: 1; } .things li > div { flex: 1; min-width: 0; }
+.things p { margin-top: .3em; line-height: 1.35; } .things b { font-weight: 400; }
+.naming { padding: .3em 0 .2em; } .naming label { display: block; } .naming input { display: block; width: 100%; min-height: 48px; margin: .4em 0 .2em; padding: 6px 10px 8px; border: 0; border-bottom: 2px solid var(--paper); border-radius: 0; background: rgba(245, 234, 211, .09); color: inherit; font: inherit; }
+.twice { margin: .4em 0 .8em; padding: .2em 0 .1em 1em; border-left: 2px solid var(--brass); } .twice .act { margin-right: 1.6em; } .part > .twice { margin-top: .6em; }
+
+/* ---- said over the town ---- */
+html:has(dialog[open]) .notice { visibility: hidden; }
+.notice { position: fixed; z-index: 24; pointer-events: auto !important; left: max(var(--side), 12px); right: calc(var(--side) + 52px); top: calc(var(--top) + 4px); width: fit-content; max-width: 32em; padding: 10px 16px 4px; border-radius: 12px; background: rgba(9, 16, 19, .93); }
+.gone { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; border: 0; color: inherit; font: inherit; padding: 20px max(var(--side), 24px) calc(var(--low) + 9vh); background: linear-gradient(rgba(9, 17, 21, .4), rgba(9, 17, 21, .9) 60%); }
+.gone[open] { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 1.1em; text-align: center; } .gone > p { max-width: 24em; font-size: 1.2em; line-height: 1.35; text-wrap: balance; } .notice p { text-wrap: pretty; } .gone > .small:empty { display: none; }
+/* On the page it is a band across the top, and the text makes room for it. */
+.reading #ui > .notice { z-index: 5; left: 0; right: 0; top: 0; width: auto; max-width: none; padding: calc(var(--top) + 12px) calc(var(--side) + 56px) 4px max(var(--side), 50% - 18em); border-radius: 0; border-bottom: 1px solid var(--rule, rgba(245, 234, 211, .24)); background: #0a1316; }
+.reading:has(#ui > .notice) .read { padding-top: calc(var(--top) + 8.6em); }
+/* A line that waits to be told it has been read. */
+.cap-next:not([hidden]) { display: block; } .cap-next { pointer-events: auto; min-width: 84px; min-height: 44px; margin: 8px auto 0; padding: 6px 20px 8px; border-radius: 22px; background: rgba(9, 16, 19, .72); }
+
+.reading .down, .reading .down[open], .reading .down:not([data-at=""]) { background: #0d1a20; animation: none; } .reading .gone { background: linear-gradient(rgba(13, 26, 32, .3), #0d1a20 44%); }
+.contrast #door, .contrast .down, .contrast .gone { --quiet: #fff; --rule: #fff; } .contrast .down, .contrast .down:not([data-at=""]), .contrast .down[open], .contrast .gone, .contrast .notice { background: #000; } .contrast #door.lit { background: rgba(0, 0, 0, .9); }
+.contrast .set b { border-bottom-width: 4px; } .contrast .cap-next, .contrast .yes { background: #000; box-shadow: inset 0 0 0 2px #fff; } .contrast .said, .contrast .said b, .contrast .down-place, .contrast .door-when { color: #fff; }
+.still .down[open] { animation: none; } .still #door, .still #door *, .still #door::before { transition-duration: .01s; }
+@media (forced-colors: active) {
+  #door, .down, .down[open], .down:not([data-at=""]), .gone, .notice { background: Canvas; } #door::before { background: Canvas; } #door.lit { background: linear-gradient(transparent 30%, Canvas 52%); } .notice { border: 1px solid CanvasText; }
+  .yes, .cap-next { border: 2px solid ButtonText; } .down-said { -webkit-mask-image: none; mask-image: none; }
+  /* The browser's own marks, since the colors that told them apart are gone. */
+  .set input[type="checkbox"], .set input[type="radio"] { position: static; width: 20px; height: 20px; opacity: 1; margin-right: 8px; } .words { display: none; } .dial input { -webkit-appearance: auto; appearance: auto; } .set b { border-bottom: 0; }
+}

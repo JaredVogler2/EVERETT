@@ -1,0 +1,26 @@
+{
+  "name": "everett",
+  "version": "0.1.0",
+  "private": true,
+  "description": "What if you had to live with your decision as the person on the other side of it?",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 4180",
+    "build": "vite build && node tools/precache.mjs",
+    "preview": "vite preview --host 127.0.0.1 --port 4181",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.{mjs,ts}\""
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.8",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

@@ -1,0 +1,63 @@
+// The places every picture is taken from. The same list before and after every change, so nothing gets better by being looked at from somewhere else.
+//   id: { say, q: the address, face?: turn to look at a name, turn?: [degrees right, degrees up], view?: a camera nobody has, run?: seconds to let pass, bare?: without the words on top }
+// `q` lands on a real question in the real game. A `view` stands a camera in that moment to look closer than a player can.
+const at = (from, until, more = '') => `from=${from}${until ? `&until=${from}/${until}` : ''}${more}`;
+export const VIEWS = {
+  // What a player sees, at the moment they are asked something.
+  'first-look': { say: 'Nell, 6:07 pm, the first picture of the game', q: at('nell', 'look') },
+  'wheelhouse-bell': { say: 'Nell with the cord above her', q: at('nell', 'bell') },
+  'wheelhouse-river': { say: 'out of the front window', q: at('nell', 'look'), face: 'ferry.ahead' },
+  'yard-pier': { say: 'Kit and Jo, out of breath', q: at('kit', 'breath') },
+  'token': { say: 'one token, two people', q: at('kit', 'token') },
+  'bus-gate': { say: 'Ruth at the wheel, the lever and the mirror', q: at('ruth', 'gate') },
+  'bus-go': { say: 'Ruth ready to go', q: at('ruth', 'go') },
+  'attic': { say: 'Wren, six, in bed, the bird on the shelf', q: at('wren', 'knock') },
+  'hangar-coat': { say: 'Wren, twenty-four, at the pegs', q: at('wren18', 'coat') },
+  'hangar-floor': { say: 'the floor with two aircraft', q: at('wren18', 'before') },
+  'hangar-bench': { say: 'the planning board', q: at('wren18', 'bench') },
+  'fair': { say: 'the contest on the square', q: at('wren18', 'crank') },
+  'undertow': { say: 'under the river', q: at('under', 'drift') },
+  'gus-lock': { say: 'Bay Four, 7:24 am', q: at('gus1', 'lock') },
+  'gus-clock': { say: 'the office and the clock', q: at('gus1', 'clock') },
+  'hall-tuner': { say: 'the hall and the piano', q: at('gus1', 'tuner') },
+  'gus-phone': { say: 'the Rise at 6:05 pm', q: at('gus1', 'phone') },
+  'kitchen': { say: 'the yard kitchen', q: at('gus2', 'names') },
+  'landing-night': { say: 'the landing, 7:02 pm', q: at('gus2', 'finch') },
+  'gus-kitchen': { say: 'Gus at home, morning', q: at('gus3', 'key') },
+  'square-day': { say: 'the square, ten in the morning', q: at('gus3', 'day') },
+  'porch-evening': { say: 'two chairs on the porch', q: at('gus3', 'sit') },
+  'dell-porch': { say: 'Dell’s steps before work', q: at('dell1', 'porch') },
+  'dell-lock': { say: 'Bay Four through the gate', q: at('dell1', 'lock') },
+  'office-linus': { say: 'the office at dusk', q: at('dell2', 'linus') },
+  'spit-night': { say: 'the band on the sandbar', q: at('dell3', 'call') },
+  'row-midnight': { say: 'the river from a rowing boat', q: at('pim1', 'row') },
+  'landing-late': { say: 'the landing after midnight', q: at('pim1', 'plan') },
+  'ferry-morning': { say: 'the wheelhouse, twenty-four years on', q: at('pim2', 'drift') },
+  'works-later': { say: 'the works, year 24', q: at('pim2', 'works') },
+  'meeting': { say: 'the town meeting', q: at('pim2', 'start') },
+  'crossing-later': { say: 'the town, year 34', q: at('pim3', 'walk') },
+  'home-morning': { say: 'somebody’s kitchen', q: at('life', 'today') },
+  'lantern-rail': { say: 'the lanterns, 6:40 pm', q: at('life', 'lamp') },
+  'dance': { say: 'a dance at the hall', q: at('life', 'dance') },
+  'river-seat': { say: 'a seat on the crossing', q: at('beside', 'now') },
+  // Closer than anybody can stand, to judge what things are made of.
+  'x-river': { say: 'the whole river at dusk from the town pier', q: at('ruth', 'gate'), view: { at: [206, 3.4, 9], to: [-40, 6, -30], fov: 52 }, bare: true },
+  'x-marsh': { say: 'the marsh edge and the far bank', q: at('gus3', 'day'), view: { at: [217, 3.6, 24], to: [120, 0, 120], fov: 48 }, bare: true },
+  'x-ferry': { say: 'the ferry from the water', q: at('kit', 'breath'), view: { at: [-150, 2.2, 32], to: [-196, 4, 6], fov: 40 }, bare: true },
+  'x-front': { say: 'Front Street by day', q: at('gus3', 'day'), view: { at: [249, 3.75, 26], to: [249, 4.2, -40], fov: 55 }, bare: true },
+  'x-rise': { say: 'up the Rise, late afternoon', q: at('gus3', 'lantern'), view: { at: [256, 4.2, -2.5], to: [300, 9.4, -6], fov: 50 }, bare: true },
+  'x-yard': { say: 'the yard and the hangar doors by day', q: at('wren18', 'coat'), view: { at: [-243, 3.7, 8], to: [-280, 5, -14], fov: 55 }, bare: true },
+  'x-craft': { say: 'an aircraft up close', q: at('wren18', 'before'), view: { at: [-294.5, 3.8, -7.5], to: [-303, 3.4, -14], fov: 48 }, bare: true },
+  'x-bus': { say: 'the bus at the stop', q: at('ruth', 'gate'), view: { at: [224, 3.3, 15], to: [233, 3.3, 9.5], fov: 45 }, bare: true },
+  'x-shore': { say: 'where the water meets the bank', q: at('gus3', 'day'), view: { at: [211.5, 2.4, -12], to: [203, .1, -24], fov: 50 }, bare: true },
+  // What the years have done, by the town's own record. In town 6 the works has been shut for a while by then.
+  'y-shut': { say: 'the gate of a works that has shut, year 15', q: at('dell2', 'linus', '&seed=6'), view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
+  'y-works': { say: 'the works from over the tracks, year 15', q: at('dell2', 'linus'), view: { at: [-234, 5.2, 3], to: [-274, 6.4, -13], fov: 56 }, bare: true },
+  'y-gate': { say: 'the gate, year 15', q: at('dell2', 'linus'), view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
+  'y-play': { say: 'the ground by the hall, year 34', q: at('pim3', 'walk'), view: { at: [230.6, 3.9, 14.4], to: [240, 3.1, 21.5], fov: 56 }, bare: true },
+  'y-south': { say: 'Front Street south, year 34', q: at('pim3', 'walk'), view: { at: [246.4, 3.9, 3.5], to: [254, 4.1, 26], fov: 52 }, bare: true },
+  'y-north': { say: 'Front Street north, year 34', q: at('pim3', 'walk'), view: { at: [246.4, 3.9, -9], to: [254, 4.2, -26], fov: 52 }, bare: true },
+  'y-hill': { say: 'the Rise, year 34', q: at('pim3', 'walk'), view: { at: [262, 6.4, -4], to: [312, 12.6, -9], fov: 52 }, bare: true },
+};
+/** Screens: what is really emulated is the window size and the pixel ratio, never the machine. */
+export const SCREENS = { desk: { w: 1440, h: 900, dpr: 1 }, hall: { w: 1280, h: 720, dpr: 1 }, phone: { w: 390, h: 844, dpr: 2, touch: true }, small: { w: 360, h: 740, dpr: 2, touch: true }, tiny: { w: 320, h: 568, dpr: 2, touch: true }, wide: { w: 844, h: 390, dpr: 2, touch: true } };
