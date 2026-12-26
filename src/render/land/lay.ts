@@ -2,7 +2,7 @@
 // is flat and small ones where the water comes to an edge, laid so that no two
 // neighbors ever leave a crack between them.
 import { M, type Mesh } from '../kit.ts';
-import { cover, creekIn, height, noise, reachAt } from './chart.ts';
+import { bar, cover, creekIn, height, noise, reachAt } from './chart.ts';
 
 const clamp = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v, ease = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** How far a place is from anywhere a person ever stands: the two waterfronts, the hill, and the water between. */
@@ -12,7 +12,7 @@ export const away = (x: number, z: number): number => Math.hypot(Math.max(0, Mat
 const BUILT = [[150, 432, -56.5, 56.5], [246, 430, -150, 150], [-324, -150, -56.5, 41.5]] as const;
 const built = (x: number, z: number, in_ = 0) => BUILT.some(([a, b, c, d]) => x > a + in_ && x < b - in_ && z > c + in_ && z < d - in_);
 /** How tall the grass stands. Tallest along the creeks, where the tide feeds it, and hardly to your knee in the middle. */
-export const tall = (x: number, z: number, h: number): number => { const edge = creekIn(x - 5, z - 5, 10) > .12 ? 1 : 0, r = reachAt(x, z); if (!r) return 0; const near = ease(.75, .3, h); return (.62 + .34 * noise(x * .05, z * .05) + .62 * edge) * ease(.02, .22, h) * near; };
+export const tall = (x: number, z: number, h: number): number => { const edge = creekIn(x - 5, z - 5, 10) > .12 ? 1 : 0, r = reachAt(x, z); if (!r || bar(x, z) > -3) return 0; const near = ease(.75, .3, h); return (.62 + .34 * noise(x * .05, z * .05) + .62 * edge) * ease(.02, .22, h) * near; };
 /** Far enough off, a marsh is a mat with the tops of the grass for a surface. This is how much of one. */
 const mat = (d: number) => ease(150, 260, d);
 /** The ground, or from a distance whatever stands on it. */
@@ -36,7 +36,7 @@ function squares(fine: number): Map<number, number> {
   return all;
 }
 const rgb = (c: number): [number, number, number] => [c >> 16 & 255, c >> 8 & 255, c & 255], blend = (a: readonly number[], b: readonly number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
-const MUD = rgb(0x5d5140), WET = rgb(0x453c30), FLOOR = rgb(0x6d6540), RUSH = rgb(0x6f684c), TOPS = rgb(0x9d935c), DRY = rgb(0x6f6b46), SHADE = rgb(0x4c4a33);
+const MUD = rgb(0x4b4135), WET = rgb(0x383129), FLOOR = rgb(0x6d6540), RUSH = rgb(0x6f684c), TOPS = rgb(0x9d935c), DRY = rgb(0x6f6b46), SHADE = rgb(0x4c4a33), SAND = rgb(0xb9a883), DAMP = rgb(0x85765b);
 
 /** All of it, as one shape. `fine` under 1 is for phones. */
 export function lay(fine = 1): Mesh {
@@ -55,9 +55,9 @@ export function lay(fine = 1): Mesh {
     // A corner that is nearly at the waterline is moved onto it, so that the line runs smooth whatever the squares are doing.
     let gx = (top(x + e, z) - top(x - e, z)) / (2 * e), gz = (top(x, z + e) - top(x, z - e)) / (2 * e); const g2 = gx * gx + gz * gz, want = .04; if (g2 > 1e-4) { const l = -(h - want) / g2, far = Math.abs(l) * Math.sqrt(g2); if (far < s * .46) { x += gx * l; z += gz * l; h = top(x, z); gx = (top(x + e, z) - top(x - e, z)) / (2 * e); gz = (top(x, z + e) - top(x, z - e)) / (2 * e); } }
     const y = Math.max(h, -3), n = Math.hypot(gx, 1, gz); position.set([x, y, z], q * 3); normal.set([-gx / n * 127, 127 / n, -gz / n * 127, 0], q * 4); uv.set([x, -z], q * 2);
-    const d = away(x, z), bare = height(x, z), grown = cover(bare), dry = ease(.85, 1.7, bare), m = mat(d) * (1 - dry), dim = clamp(ease(-.75, .5, bare) * .5 + .5), slow = noise(x * .023 + 9, z * .023), quick = noise(x * .13, z * .13 + 5);
-    let c = blend(WET, MUD, ease(-.5, .1, bare)); c = blend(c, blend(FLOOR, RUSH, ease(.5, .8, bare)), grown); c = blend(c, blend(TOPS, rgb(0x83874f), slow), grown * m); c = blend(c, blend(DRY, SHADE, .7 * ease(3, 14, d) * slow), dry); const f = .88 + .24 * quick; color.set([c[0] * f, c[1] * f, c[2] * f, 255 * dim].map(u => clamp(Math.round(u), 0, 255)), q * 4);
-    aux.set([M.ground + 16 * 11, 0, 0, 255], q * 4); more.set([255 * clamp(1 - Math.max(grown, dry)), 128, Math.round(60 * (1 - dry)), Math.round(255 * grown * m)], q * 4);
+    const d = away(x, z), bare = height(x, z), sand = bar(x, z) > -3, grown = sand ? 0 : cover(bare), dry = ease(.85, 1.7, bare), m = mat(d) * (1 - dry), dim = clamp(ease(-.75, .5, bare) * .5 + .5), slow = noise(x * .023 + 9, z * .023), quick = noise(x * .13, z * .13 + 5);
+    let c = blend(WET, MUD, ease(-.5, .1, bare)); c = blend(c, blend(FLOOR, RUSH, ease(.5, .8, bare)), grown); c = blend(c, blend(TOPS, rgb(0x83874f), slow), grown * m); c = blend(c, blend(DRY, SHADE, .7 * ease(3, 14, d) * slow), dry); if (sand) c = blend(DAMP, SAND, ease(.0, .2, bare)); const f = .88 + .24 * quick; color.set([c[0] * f, c[1] * f, c[2] * f, 255 * dim].map(u => clamp(Math.round(u), 0, 255)), q * 4);
+    aux.set([M.ground + 16 * (sand ? 3 : 11), 0, 0, 255], q * 4); more.set([sand ? 0 : 255 * clamp(1 - Math.max(grown, dry)), 128, Math.round(60 * (1 - dry)), Math.round(255 * grown * m)], q * 4);
   }
   return { position, normal, color, aux, uv, edge, more, index: Uint32Array.from(index), anchors: {}, lights: [], floors: [], solids: [], zones: [], marks: {} };
 }

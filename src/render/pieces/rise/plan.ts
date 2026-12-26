@@ -28,6 +28,13 @@ export function hillAt(x: number, z: number): number {
   return Y - 0.05 + Math.max(0, along * across * beyond + lumps * smooth((x - 268) / 14) * smooth((d - 18) / 10));
 }
 
+/** Where the turf is cut to that shape, and so how high it lies between the cuts. Anything thin that rests on the grass has to ask for this. */
+export const TURF = { x: [264, 268, 272, 277, 282, 288, 294, 300, 306, 312, 319, 325, 331, 336, 342, 349, 358, 370, 386, 404, 430], south: [12.4, 18, 24, 31, 39, 48, 58, 70, 84, 100, 120, 150] } as const;
+export function turf(x: number, z: number): number {
+  const X = TURF.x, Z = TURF.south; if (x < X[0] || z < Z[0] || x >= X[X.length - 1] || z >= Z[Z.length - 1]) return hillAt(x, z); const i = X.findLastIndex(v => v <= x), j = Z.findLastIndex(v => v <= z), u = (x - X[i]) / (X[i + 1] - X[i]), v = (z - Z[j]) / (Z[j + 1] - Z[j]), h = (a: number, b: number) => hillAt(X[i + a], Z[j + b]);
+  return (h(0, 0) * (1 - u) + h(1, 0) * u) * (1 - v) + (h(0, 1) * (1 - u) + h(1, 1) * u) * v;
+}
+
 /** A garden held up by a wall: its level, and the stretch of the Rise it stands on. side -1 is north. */
 export interface Lot { id: string; side: -1 | 1; x0: number; x1: number; y: number; wall: 'brick' | 'stone' | 'plaster' | 'timber' | 'open' }
 export const LOTS: readonly Lot[] = [

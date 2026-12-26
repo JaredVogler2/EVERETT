@@ -64,7 +64,7 @@ export class Moving {
     if (area === 'ferry') await this.once('sweep', async () => { const [g, c] = await Promise.all([this.cut('sweep'), this.cut('crutch')]); if (g) { this.big.rotation.order = 'YXZ'; this.big.add(this.mesh(g)); } const o = new Object3D(); if (c) o.add(this.mesh(c)); o.add(this.big); o.position.set(...STERN); o.visible = false; this.big.userData.all = o; this.set.bodies.ferry.group.add(o); });
     if (area === 'landing' || area === 'yard' || area === 'ferry') await this.once('birds', async () => {
       const [body, sat, left, right, wader, neck] = await Promise.all([this.cut('gull'), this.cut('gull', { legs: 'down' }), this.cut('gullWing'), this.cut('gullWing', { side: 'R' }), this.cut('wader', { stance: 'one' }), this.cut('waderNeck')]);
-      if (body && sat && left && right) { const many = (g: BufferGeometry, n: number) => { const m = new InstancedMesh(g, this.set.paint, n); g.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4)); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.set.air.add(m); return m; }; this.flock = { body: many(body, FLY), left: many(left, FLY), right: many(right, FLY), still: many(sat, PERCH.length) }; }
+      if (body && sat && left && right) { const many = (g: BufferGeometry, n: number) => { const m = new InstancedMesh(g, this.set.paint, n); g.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4)); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.set.air.add(m); return m; }; this.flock = { body: many(body, FLY + AFTER), left: many(left, FLY + AFTER), right: many(right, FLY + AFTER), still: many(sat, PERCH.length) }; }
       if (wader && neck) for (const [i, [x, y, z, ry]] of WADE.entries()) { const root = new Group(), n = new Object3D(); root.add(this.mesh(wader)); n.position.set(.178, .765, 0); n.add(this.mesh(neck)); root.add(n); root.position.set(x, y, z); root.rotation.y = ry; root.scale.setScalar(1.16); this.set.air.add(root); this.waders.push({ root, neck: n, seed: i * 7.3 }); }
     });
   }
@@ -94,11 +94,15 @@ export class Moving {
       this.q.setFromAxisAngle(UP, yaw).multiply(this.q2.setFromAxisAngle(SIDE, climb * .7)).multiply(this.q2.setFromAxisAngle(ALONG, bank)); this.m.compose(c, this.q, this.one); f.body.setMatrixAt(i, this.m);
       const flap = .10 + Math.sin(t * 8.4 + i * 3) * .62 * beat; for (const [m, s] of [[f.left, -1], [f.right, 1]] as const) { this.hinge.set(.03, .03, s * .045).applyQuaternion(this.q).add(c); this.wing.copy(this.q).multiply(this.q2.setFromAxisAngle(ALONG, -s * flap)); this.m.compose(this.hinge, this.wing, this.one); m.setMatrixAt(i, this.m); }
     }
+    // Whoever is not doing that is behind the shrimp boat, telling it so.
+    const her = this.set.traffic.her, off = !her.out || her.nets || this.set.now.year >= 34 || Math.hypot(her.x - eye.x, her.z - eye.z) > 460; for (let i = 0; i < AFTER; i++) { const j = FLY + i; if (off) { this.m.makeScale(0, 0, 0); f.body.setMatrixAt(j, this.m); f.left.setMatrixAt(j, this.m); f.right.setMatrixAt(j, this.m); continue; }
+      const u = t * (.5 + .3 * rnd(i, 21)) + i * 1.9, on = -9 - 4.5 * i * .8 + Math.sin(u) * 3.4, side = Math.sin(u * .73 + i * 2.4) * 4.2, up = 4.4 + 2.2 * rnd(i, 22) + Math.sin(u * 1.31) * 1.7, cy = Math.cos(her.ry), sy = Math.sin(her.ry); this.p.set(her.x + cy * on + sy * side, up, her.z - sy * on + cy * side); this.q.setFromAxisAngle(UP, her.ry + Math.cos(u * .73 + i * 2.4) * .5).multiply(this.q2.setFromAxisAngle(ALONG, Math.sin(u * .73 + i * 2.4) * .4)); this.m.compose(this.p, this.q, this.one); f.body.setMatrixAt(j, this.m);
+      const flap = .12 + Math.sin(t * 8.9 + i * 2.3) * .55 * smooth(clamp(Math.cos(u * 1.31) * 1.5 + .3, 0, 1)), c = this.p.clone(); for (const [m, s] of [[f.left, -1], [f.right, 1]] as const) { this.hinge.set(.03, .03, s * .045).applyQuaternion(this.q).add(c); this.wing.copy(this.q).multiply(this.q2.setFromAxisAngle(ALONG, -s * flap)); this.m.compose(this.hinge, this.wing, this.one); m.setMatrixAt(j, this.m); } }
     PERCH.forEach(([x, y, z], i) => { const d = still ? 0 : Math.sin(time * .13 + i * 4) * .5; this.q.setFromAxisAngle(UP, i * 1.9 + d); this.m.compose(this.p.set(x, y + .181, z), this.q, this.one); f.still.setMatrixAt(i, this.m); });
     f.body.instanceMatrix.needsUpdate = f.left.instanceMatrix.needsUpdate = f.right.instanceMatrix.needsUpdate = f.still.instanceMatrix.needsUpdate = true;
   }
 }
-const SIDE = new Vector3(0, 0, 1), FLY = 9;
+const SIDE = new Vector3(0, 0, 1), FLY = 9, AFTER = 6;
 /** Posts with somebody on them. */
 const PERCH: [number, number, number][] = [[188.36, 2.86, 2.3], [215.6, 3.1, -16.4], [-188.4, 2.92, -2.35], [231.6, 5.02, 3.1]];
 /** Shallow water, and nobody about. */

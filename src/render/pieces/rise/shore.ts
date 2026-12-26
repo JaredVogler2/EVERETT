@@ -5,17 +5,26 @@ import { forest } from '../../land/forest.ts';
 import { grass } from '../../land/grass.ts';
 import { lay } from '../../land/lay.ts';
 import { Kit, M, weld, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { scrub } from '../grow.ts';
 import { P } from '../palette.ts';
-import { bench, lerp, lit, TAU, tint } from './bits.ts';
+import { afar, stick, walkFar } from '../water/bits.ts';
+import { rank } from '../water/dock.ts';
+import { bench, HALF, hash, lerp, TAU, tint } from './bits.ts';
 
 // ---- what people left out here
 function things(k: Kit) {
   const RUST = tint(P.iron9, 0x7d5f4c), PLANK: Paint = { c: 0x7c7263, m: M.wood, vary: 0.08 };
-  // Marsh Row, on legs. One bus stop, five kitchens, four of them speaking.
+  // The road down to Marsh Row, and on past it to the station.
   k.paint(tint(P.road, 0x5d5752)); const road: V3[] = ROAD.map(([x, z], i): V3 => [x, i < 6 ? 2.2 : dry(x, z) + .12, z]); for (let i = 0; i + 1 < road.length; i++) { const [a, b] = [road[i], road[i + 1]], l = Math.hypot(b[0] - a[0], b[2] - a[2]), ox = -(b[2] - a[2]) / l * 2.9, oz = (b[0] - a[0]) / l * 2.9; k.quad([a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz], [b[0] - ox, b[1], b[2] - oz], [a[0] - ox, a[1], a[2] - oz]); }
-  for (const [i, [x, z, w, d, c, r]] of ([[236, 196, 6.4, 5.2, 0x9a9c86, 0x6d5a4e], [234, 214, 5.6, 6.2, 0xb8a37c, 0x59605f], [237, 232, 7.2, 5.4, 0x7f94a0, 0x7a6152], [235, 251, 5.8, 5.6, 0xc6bb9d, 0x5d6462], [266, 236, 6.6, 5.8, 0x8f8168, 0x6a6259]] as const).entries()) hut(k, x, z, w, d, 1.9 + (i % 2) * 0.35, c, r, i !== 3);
   // A duck blind, with its walk. Nobody admits to it.
-  hut(k, 199, -166, 3.4, 3, 1.35, 0x7e7462, 0x5f5a50, false); k.paint(PLANK); for (let i = 0; i < 7; i++) if (i !== 3) k.box(5.4, 0.1, 0.9, 206 + i * 6.1, 1.1, -166 + Math.sin(i) * 0.8); for (let i = 0; i < 8; i++) k.box(0.18, 2, 0.18, 203.2 + i * 6.1, -0.8, -165.7 + Math.sin(i) * 0.8, { bottom: true });
+  walkFar(k, [203.4, 1.05, -165.8], [246, 1.05, -166.6], { w: .85, foot: (x, z) => height(x, z) - .4, gone: [4, 5], every: 3.4 }); k.at(201, 0, -166, .12, k => {
+    k.paint(PLANK).box(3.6, .12, 2.5, 0, .98, 0); for (const x of [-1.6, 1.6]) for (const z of [-1.1, 1.1]) stick(k, x, z, height(201, -166) - .5, 1, .08); k.paint({ c: 0x6b6148, m: M.wood, v: 2, vary: .08 }).box(3.5, 1.25, .06, 0, 1.1, -1.2, { bottom: true }).box(.06, 1.25, 2.4, -1.72, 1.1, 0, { bottom: true }).box(.06, 1.25, 1.5, 1.72, 1.1, -.45, { bottom: true }).box(3.5, .8, .06, 0, 1.1, 1.2, { bottom: true }); k.quad([-1.95, 2.3, .35], [1.95, 2.3, .35], [1.95, 2.62, -1.4], [-1.95, 2.62, -1.4]).quad([-1.95, 2.28, -1.4], [1.95, 2.28, -1.4], [1.95, 2.26, .35], [-1.95, 2.26, .35]);
+    // Brush, tied on a sheaf at a time by somebody in the dark.
+    for (let i = 0; i < 88; i++) { const a = i % 4, u = Math.floor(hash(i, 1) * 9) / 9 + .05 * hash(i, 6), x = a < 2 ? (u * 2 - .95) * 1.78 : a === 2 ? -1.8 : 1.8, z = a === 0 ? 1.27 : a === 1 ? -1.27 : (u * 2 - .95) * 1.2, h = .8 + 1.15 * hash(i, 2), l = (hash(i, 3) - .5) * .55, w = .022 + .03 * hash(i, 4), t = a < 2 ? 0 : HALF, c = Math.cos(t), q = Math.sin(t); k.paint({ c: [0x6d6a45, 0x5b5f3c, 0x80744c, 0x565234][Math.floor(hash(i, 5) * 4)], m: M.leaf, vary: .1, wind: .12 }).sheet([x - c * w, .7, z - q * w], [x + c * w, .7, z + q * w], [x + c * (l + w * .7), .95 + h * .7, z + q * (l + w * .7)], [x + c * (l - w * .7), .95 + h * .7, z + q * (l - w * .7)]); k.tri([x + c * (l - w * .7), .95 + h * .7, z + q * l], [x + c * (l + w * .7), .95 + h * .7, z + q * l], [x + c * l * 1.7, .95 + h, z + q * l * 1.7]).tri([x + c * (l + w * .7), .95 + h * .7, z + q * l], [x + c * (l - w * .7), .95 + h * .7, z + q * l], [x + c * l * 1.7, .95 + h, z + q * l * 1.7]); }
+  });
+  // Two bushes by the shrimp dock that nobody has the heart to cut, or the time.
+  for (const [x, z] of [[230.8, 66.5], [229.6, 77.6]] as const) scrub(k, x, height(x, z), z, 1.3, 3, Math.round(x + z));
+  rank(k);
   // The coal stage. It held up a whole railway once, and it still thinks it might.
   k.at(-226, 0, 164, 0.1, k => { k.paint(tint(P.timber, 0x54483d)); for (let i = 0; i < 4; i++) for (const z of [-2.6, 2.6]) k.beam([i * 5 - 14, -1.6, z * 1.25], [i * 5 - 14, 8.4, z], 0.42); for (const y of [4, 8.4]) for (const z of [-2.6, 2.6]) k.beam([-22, y, z * 1.05], [3.4, y, z * 1.05], 0.36); for (let i = 0; i < 3; i++) k.beam([i * 5 - 14, 0.6, 3.2], [i * 5 - 9, 8, 2.7], 0.2); k.paint(RUST).box(6.4, 3.6, 5.6, -4, 8.6, 0, { bottom: true }); k.quad([-7.6, 12.2, 3.2], [-0.4, 12.2, 3.2], [-0.4, 14, 0], [-7.6, 14, 0]).quad([-0.4, 12.2, -3.2], [-7.6, 12.2, -3.2], [-7.6, 14, 0], [-0.4, 14, 0]); k.beam([1, 9, 0], [9.4, 4.4, 0], 0.7, 0.3); });
   // Stacks, a tank and a steeple. Other people's Mondays.
@@ -43,8 +52,6 @@ function things(k: Kit) {
 }
 /** Four walls, a porch side and a light on. */
 function hut(k: Kit, x: number, z: number, w: number, d: number, up: number, c: number, roof: number, on: boolean) {
-  const e = up + 2.5, p = e + w * 0.3, LEG: Paint = { c: 0x5c5246, m: M.wood, vary: 0.08 }; k.at(x, 0, z, 0, k => { k.paint(LEG); for (const a of [-1, 1]) for (const b of [-1, 0, 1]) k.box(0.24, up + 1, 0.24, a * (w / 2 - 0.2), -0.95, b * (d / 2 - 0.2), { top: true, bottom: true }); k.box(w + 1.5, 0.2, d + 0.3, -0.6, up - 0.2, 0); k.paint({ c, m: M.paint, vary: 0.06 }).box(w, 2.5, d, 0, up, 0, { bottom: true, top: true }); for (const s of [-1, 1]) k.tri([s * -w / 2, e, s * d / 2], [s * w / 2, e, s * d / 2], [0, p, s * d / 2]);
-    k.paint({ c: roof, m: M.corrugated, vary: 0.08 }); for (const s of [-1, 1]) { const o = w / 2 + 0.35, y = e - 0.35 * 0.6; k.quad([s * o, y, s * (d / 2 + 0.3)], [s * o, y, -s * (d / 2 + 0.3)], [0, p, -s * (d / 2 + 0.3)], [0, p, s * (d / 2 + 0.3)]); k.quad([s * o, y - 0.08, -s * (d / 2 + 0.3)], [s * o, y - 0.08, s * (d / 2 + 0.3)], [0, p - 0.08, s * (d / 2 + 0.3)], [0, p - 0.08, -s * (d / 2 + 0.3)]); }
-    const pane = on ? lit(tint(P.window, 0xffc777), 0.6) : P.windowDark; for (const [i, s] of [[0, -1], [1, 1]] as const) { k.paint(i || !on ? P.windowDark : pane); k.quad([s * (w / 2 + 0.02), up + 0.95, s * 0.75], [s * (w / 2 + 0.02), up + 0.95, -s * 0.15], [s * (w / 2 + 0.02), up + 1.95, -s * 0.15], [s * (w / 2 + 0.02), up + 1.95, s * 0.75]); k.paint(pane); k.quad([s * -0.5, up + 0.95, s * (d / 2 + 0.02)], [s * 0.4, up + 0.95, s * (d / 2 + 0.02)], [s * 0.4, up + 1.9, s * (d / 2 + 0.02)], [s * -0.5, up + 1.9, s * (d / 2 + 0.02)]); } });
+  const e = 2.5, l = on ? 'lit' : 'dark'; k.at(x, up, z, 0, k => { afar(k, { w, d, eave: e, ridge: e + w * .3, along: 'z', wall: { c, m: M.wood, v: 2, vary: .06 }, roof: { c: roof, m: M.corrugated, vary: .08 }, trim: tint(P.cream, 0xb9b09a), foot: .3, wins: { s: [[.3, .8, l], [.72, .8, 'dark']], n: [[.5, .8, l]], w: [[.34, .8, l], [.7, .8, 'dark']], e: [[.5, .8, 'dark']] } }); k.paint({ c: 0x5c5246, m: M.wood, vary: .08 }).box(w + 1.5, .2, d + .3, -.6, -.4, 0); for (const a of [-1, 1]) for (const b of [-1, 0, 1]) stick(k, a * (w / 2 - .2), b * (d / 2 - .2), -up - 1, -.3, .14); });
 }
 export function farShore(opt: Record<string, string | number | boolean> = {}): Mesh { const k = bench(4700), fine = Number(opt.fine ?? 1); things(k); grass(k, fine); forest(k, fine); return { ...weld([lay(fine), k.build()]), bed: bed() }; }

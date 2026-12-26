@@ -10,7 +10,7 @@ import { PIECES, type Options } from '../src/render/pieces/index.ts';
 import { chained, shutUp } from '../src/render/pieces/yard/plan.ts';
 import { Host, quickly } from '../src/play/host.ts';
 import { LAYOUT, idOf, meaning } from '../src/play/layout.ts';
-import { kept, onRecord, recorded, SHOWS, wallsOf, type Walls } from '../src/play/walls.ts';
+import { ROWS, kept, onRecord, recorded, SHOWS, wallsOf, type Walls } from '../src/play/walls.ts';
 import { town } from './town/kit.ts';
 
 const FAR = ['yardFar', 'landingFar', 'riseFar'], when = (y: number, d = 200, m = 1080) => at(y, d, m);
@@ -33,7 +33,7 @@ test('the first evening carries no record at all, and every scene after it does'
 });
 test('it is looked up once an hour at most, however often the scene cuts', () => {
   const real = town(1, 10).clone(), t = when(9); let asked = 0, rows = 0; const spy = { fabric: (x: number) => { asked++; return real.fabric(x); }, street: (...a: Parameters<typeof real.street>) => { rows++; return real.street(...a); } } as unknown as TownApi, hours = new Map<number, Walls>();
-  const v = { stage: { t }, t: t + 5, beats: [0, 3, 9, 14, 61, 64].map(m => ({ b: 'cut', t: t + m })) } as unknown as View, a = recorded(v, spy, hours); assert.equal(asked, 2); assert.equal(rows, 4); assert.equal(a[t], a[t + 14]); recorded(v, spy, hours); assert.equal(asked, 2); assert.equal(rows, 4);
+  const v = { stage: { t }, t: t + 5, beats: [0, 3, 9, 14, 61, 64].map(m => ({ b: 'cut', t: t + m })) } as unknown as View, a = recorded(v, spy, hours); assert.equal(asked, 2); assert.equal(rows, 2 * Object.keys(ROWS).length); assert.equal(a[t], a[t + 14]); recorded(v, spy, hours); assert.equal(asked, 2); assert.equal(rows, 2 * Object.keys(ROWS).length);
 });
 test('nothing is built again unless something it shows is different', () => {
   // Who is up at that hour is meant to change. Nothing else is.

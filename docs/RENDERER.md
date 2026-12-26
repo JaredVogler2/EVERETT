@@ -63,6 +63,12 @@ A tree is grown by `src/render/pieces/grow.ts` from numbers: limbs that split, t
 
 `src/render/land/` holds both banks for four kilometers: `chart.ts` says where the water, the marsh, the creeks, the firm ground, the roads and the hammocks are; `lay.ts` lays the ground; `grass.ts` stands marsh grass on it, finer near the eye; `forest.ts` plants the tree line. The river reads the same chart as a picture of its bed, so it is shallow, muddy and quiet where the land says so. The land is flat, as it is on that coast. The tree line is the horizon.
 
+**What stands in the water.** `src/render/pieces/water/` has the working end of the landing: a packing shed on piles, a wharf, a lot paved with oyster shell, two shrimp boats, and further along the bank other people's docks, crab pots and oyster beds. Marsh Row stands on legs beside its creek, Workshop Row at the end of a cart track. What stands in each house on the two rows follows the town's own record (`ROWS` in `play/walls.ts`).
+
+**What goes by.** `play/traffic.ts` moves what nobody steers: one shrimp boat works off the river mouth from before five in the morning and comes in at about a quarter past six with her nets up and birds after her, the other waits alongside for a part, pelicans go by in a line. Where a boat is depends only on the minute, so the same evening always looks the same.
+
+**Far and near.** An entry in `LAYOUT` (`play/layout.ts`) can say `unless: 'other'`: a cheap outline that is there only while the real thing isn't. `small` marks outdoor things that a phone starts to draw from three fifths as far away. `inland` marks what the river can never show, so the mirror skips it. The change from outline to house is still a hard one, at 82 meters on a desktop and 49 on a phone.
+
 ## Small things
 
 A screw, a letter or a string under five centimeters does not need a shadow, a place in the river's mirror or a second look from across the street. `Kit` marks them, `standing()` hangs them as a separate mesh in a layer only the main camera sees, and `TownSet` hides them beyond about 25 meters. The wheelhouse has 36,000 triangles this way, and 14,400 of them are drawn once instead of five times.

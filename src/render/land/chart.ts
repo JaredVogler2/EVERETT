@@ -90,7 +90,12 @@ export const railAt = (z: number): number => { const c = Math.max(0, Math.abs(z)
 export const MADE: readonly (readonly [number, number, number])[] = [[-366, -394, 27]];
 /** Where the railway goes over water on legs. */
 export const trestle = (z: number): boolean => { const x = railAt(z); return creek(x, z) > .42; };
-export function height(x: number, z: number): number {
+/** Sand the river put down for now: where, half as long and wide as it is, which way it lies, how far it stands out. */
+export const BARS: readonly (readonly [number, number, number, number, number, number])[] = [[40, 640, 66, 12, 1.42, .36], [-96, 500, 44, 8.5, 1.78, .27], [170, 1190, 130, 24, .35, .42], [-420, 1120, 120, 22, -.5, .38]];
+/** The top of one, or a long way down. A little bent, the way the tide leaves things. */
+export function bar(x: number, z: number): number { let h = -9; for (const [bx, bz, l, w, ry, up] of BARS) { const dx = x - bx, dz = z - bz; if (Math.abs(dx) > l + w * 3 || Math.abs(dz) > l + w * 3) continue; const c = Math.cos(ry), s = Math.sin(ry), u = (dx * c + dz * s) / l, v = (dz * c - dx * s) / w + 1.1 * u * u - .3, q = Math.hypot(u, v) * (.86 + .28 * noise(x * .045 + bx, z * .045)); h = Math.max(h, q < 1 ? up * (1 - q * q) : (1 - q) * 1.9); } return h; }
+export function height(x: number, z: number): number { const b = bar(x, z); return b > -5.5 ? Math.max(b, floor(x, z)) : floor(x, z); }
+function floor(x: number, z: number): number {
   const r = reachAt(x, z); if (!r) { const e = x > 0 ? x - 214 : -240 - x; return e > 5 ? dry(x, z) : Math.max(-5.5, e < 0 ? e * .22 : e * .4); }
   const s = Math.abs(z), [a, b] = shore(r, s), room = Math.abs(b - a), m = (x - a) * r.bank, wob = (noise(x * .09, z * .09) - .5) * 3 + (noise(x * .028 + 40, z * .028) - .5) * 9 * ease(80, 170, s), e = m + wob * Math.min(1, room / 40), near = Math.min(1, room / 26);
   // Out in the river, up the mud, over the lip where the tallest grass is, and flat after that.

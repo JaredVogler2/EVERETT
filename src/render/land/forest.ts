@@ -7,7 +7,7 @@ import { HAMMOCKS, height, MADE, noise, offRoad, railAt, REACHES, shore } from '
 import { KIND, KINDS } from './kinds.ts';
 
 /** Things that would rather be seen, and how much room they need. */
-const ROOM: readonly (readonly [number, number, number])[] = [[338, 344, 9], [548, -318, 12], [-352, -372, 7], [-706, 356, 8], [-748, 392, 8], [612, -300, 8], [-226, 164, 14], [266, 236, 9], [500, 58, 12], [522, 71, 9], [590, -60, 14], [-724, 420, 40]];
+const ROOM: readonly (readonly [number, number, number])[] = [[338, 344, 9], [548, -318, 12], [-352, -372, 7], [-706, 356, 8], [-748, 392, 8], [612, -300, 8], [-226, 164, 14], [267, 230, 10], [269, 247, 8.5], [223, 66, 11], [232, 71, 6], [500, 58, 12], [522, 71, 9], [590, -60, 14], [-724, 420, 40]];
 const free = (x: number, z: number): boolean => offRoad(x, z) > 5.5 && Math.abs(x - railAt(z)) > 7.5 && ROOM.every(([a, b, r]) => Math.hypot(x - a, z - b) > r) && MADE.every(([a, b, r]) => Math.hypot(x - a, z - b) > r + 3);
 
 export function forest(k: Kit, fine = 1): number {

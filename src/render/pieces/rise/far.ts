@@ -6,6 +6,7 @@ import { coat, keptAt, left, type Kept } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bench, dip, hash, lit, mix, TAU, tint } from './bits.ts';
 import { GROVE } from './gardens.ts';
+import { workshopsFar } from '../water/shops.ts';
 import { BACK, DELL, GUS, LAMP, LOTS, NELL, RISE, STREET, Y, climbCuts, flag, hillAt, riseAt } from './plan.ts';
 import { POLES } from './street.ts';
 
@@ -33,7 +34,12 @@ const HOUSES: readonly House[] = [
 ];
 /** Which place in the record each of them is, in the order they stand up there. A shop and the rooms over it are two. */
 const WHO: readonly (string | readonly [string, string] | null)[] = ['school', 'hats', ['grocer', 'mabel'], 'corner', 'nell', 'rose', 'repair', ['bread', 'breadRooms'], 'club', 'frontSouth.0', 'frontSouth.1', 'riseMid.0', 'gus', 'vane', ['pump', 'pumpRooms'], 'riseMid.1', 'dell', 'top'];
+const luma = (c: number) => ((c >> 16) * .3 + (c >> 8 & 255) * .59 + (c & 255) * .11) / 255;
 const LIT: Paint = { c: 0xe0a95e, m: M.glass, glow: 0.62, vary: 0.05 }, DARK: Paint = { c: 0x38424a, m: M.glass, vary: 0.05 }, BOARD: Paint = { c: 0x8c8172, m: M.wood, v: 2, vary: 0.06 };
+/** From over the water a window is a pale edge round a dark place, with a bar across it. Boards have the edge and nothing else. */
+function sash(k: Kit, at: (u: number, v: number, out: number) => V3, w: number, h: number, trim: Paint, glass: Paint) {
+  const q = (a: number, b: number, c: number, d: number, o: number) => k.quad(at(a, b, o), at(c, b, o), at(c, d, o), at(a, d, o)); k.paint(trim); q(-w / 2 - .13, -h - .17, w / 2 + .13, h + .14, .02); k.paint(glass); q(-w / 2, -h, w / 2, h, .05); if (glass === BOARD) return; k.paint(trim); q(-w / 2, -.045, w / 2, .045, .08); if (w > 1.25) q(-.045, -h, .045, h, .08);
+}
 function house(k: Kit, [x0, x1, z0, z1, y0, eave, ridge, along, tone, roof, wins]: House, n: number, told: Kept | null = null, up: Kept | null = null) {
   const wall = coat(told ?? up, tone), out = (y: number) => { const h = up && y > 5.4 ? up : told; return h ? !!h.d || left(h) : false; }, shut = (y: number) => (up && y > 5.4 ? up : told)?.u === 'boarded';
   const C: Paint = { c: wall, m: M.wood, vary: 0.04 }, S = tint(C, mix(wall, 0x2a2622, 0.1)), R: Paint = { c: roof, m: M.shingle, vary: 0.05 }, o = 0.35, zm = (z0 + z1) / 2, xm = (x0 + x1) / 2, d = eave - (ridge - eave) * 2 * o / (along === 'x' ? z1 - z0 : x1 - x0);
@@ -41,9 +47,9 @@ function house(k: Kit, [x0, x1, z0, z1, y0, eave, ridge, along, tone, roof, wins
   if (along === 'flat') { k.paint(R).quad([x0, eave - 0.5, z1], [x1, eave - 0.9, z1], [x1, eave - 0.9, z0], [x0, eave - 0.5, z0]); k.paint(tint(C, mix(wall, 0xe0d6bf, 0.4))).quad([x0 - 0.12, eave - 0.24, z0 - 0.1], [x0 - 0.12, eave - 0.24, z1 + 0.1], [x0 - 0.12, eave + 0.02, z1 + 0.1], [x0 - 0.12, eave + 0.02, z0 - 0.1]); }
   else if (along === 'x') { k.paint(C).tri([x0, eave, z0], [x0, eave, z1], [x0, ridge, zm]).tri([x1, eave, z1], [x1, eave, z0], [x1, ridge, zm]); k.paint(R).quad([x0 - o, d, z1 + o], [x1 + o, d, z1 + o], [x1 + o, ridge, zm], [x0 - o, ridge, zm]).quad([x1 + o, d, z0 - o], [x0 - o, d, z0 - o], [x0 - o, ridge, zm], [x1 + o, ridge, zm]); }
   else { k.paint(S).tri([x0, eave, z1], [x1, eave, z1], [xm, ridge, z1]).tri([x1, eave, z0], [x0, eave, z0], [xm, ridge, z0]); k.paint(R).quad([x0 - o, d, z0 - o], [x0 - o, d, z1 + o], [xm, ridge, z1 + o], [xm, ridge, z0 - o]).quad([x1 + o, d, z1 + o], [x1 + o, d, z0 - o], [xm, ridge, z0 - o], [xm, ridge, z1 + o]); }
-  for (const [z, y, on, w = 0.95] of wins ?? []) { const h = 0.75; k.paint(shut(y) ? BOARD : on && !out(y) ? LIT : DARK).quad([x0 - 0.05, y - h, z - w / 2], [x0 - 0.05, y - h, z + w / 2], [x0 - 0.05, y + h, z + w / 2], [x0 - 0.05, y + h, z - w / 2]); }
+  const T: Paint = { c: mix(wall, luma(wall) > .62 ? 0x6d6a58 : 0xe6dcc2, luma(wall) > .62 ? .55 : .74), m: M.wood, v: 1, vary: 0.05 }; for (const [z, y, on, w = 0.95] of wins ?? []) sash(k, (u, v, o) => [x0 - o, y + v, z + u], w, 0.75, T, shut(y) ? BOARD : on && !out(y) ? LIT : DARK);
   // One window round the side, or the whole town is a stage set.
-  if (n % 3 !== 1) { const x = x0 + (x1 - x0) * (0.3 + 0.4 * hash(n)), y = eave - 1.25; k.paint(shut(y) ? BOARD : hash(n, 4) < 0.5 && !out(y) ? LIT : DARK).quad([x - 0.45, y - 0.7, z1 + 0.05], [x + 0.45, y - 0.7, z1 + 0.05], [x + 0.45, y + 0.7, z1 + 0.05], [x - 0.45, y + 0.7, z1 + 0.05]).quad([x + 0.45, y - 0.7, z0 - 0.05], [x - 0.45, y - 0.7, z0 - 0.05], [x - 0.45, y + 0.7, z0 - 0.05], [x + 0.45, y + 0.7, z0 - 0.05]); }
+  if (n % 3 !== 1) { const x = x0 + (x1 - x0) * (0.3 + 0.4 * hash(n)), y = eave - 1.25, g = shut(y) ? BOARD : hash(n, 4) < 0.5 && !out(y) ? LIT : DARK; sash(k, (u, v, o) => [x + u, y + v, z1 + o], 0.9, 0.7, T, g); sash(k, (u, v, o) => [x - u, y + v, z0 - o], 0.9, 0.7, T, g); }
 }
 export function riseFar(opt?: Opt): Mesh {
   const k = bench(4860), on = flag(opt, 'lit');
@@ -57,8 +63,8 @@ export function riseFar(opt?: Opt): Mesh {
   // Bits that make it this street: Mabel's awning, the rose gallery, two porches, a cupola, chimneys.
   k.paint({ c: 0xb8a77c, m: M.cloth }).quad([251.5, 4.5, -26.2], [251.5, 4.5, -18.4], [252.95, 5.2, -18.4], [252.95, 5.2, -26.2]); k.paint({ c: 0x7a5146, m: M.shingle }).quad([251.3, 7.75, 8.3], [251.3, 7.75, 15.2], [252.95, 8.25, 15.2], [252.95, 8.25, 8.3]); k.paint({ c: 0xe0d6bf, m: M.wood }); k.quad([251.7, 5.1, 8.7], [251.7, 5.1, 14.9], [251.7, 5.35, 14.9], [251.7, 5.35, 8.7]); for (const z of [8.8, 10.8, 12.8, 14.8]) k.quad([251.7, 2.2, z - 0.09], [251.7, 2.2, z + 0.09], [251.7, 7.8, z + 0.09], [251.7, 7.8, z - 0.09]); k.paint({ c: TIN, m: M.corrugated }).quad([252.6, 4.95, -16.6], [252.6, 4.95, -8.5], [254.65, 5.4, -8.5], [254.65, 5.4, -16.6]).quad([GUS.x0 - 1.7, 9.7, GUS.porch.z], [GUS.x1, 9.7, GUS.porch.z], [GUS.x1, 10.3, GUS.z1], [GUS.x0 - 1.7, 10.3, GUS.z1]); k.paint({ c: 0xe0d2ad, m: M.wood }).box(1.3, 1.2, 1.3, 269.9, 7.7, -47.2).paint({ c: SHAKE, m: M.shingle }).lathe([[1.15, 9.9], [0.05, 10.9]], 4, 269.9, 0, -47.2, { caps: false }); k.paint({ c: 0xd9d4c4, m: M.wood }).box(1.0, 1.1, 1.0, 269.9, 8.85, -47.2, { bottom: true });
   k.paint({ c: 0x7a5548, m: M.brick, vary: 0.06 }); for (const [x, z, a, b] of [[259.4, 5.6, 8.6, 11.3], [259.9, 9.5, 8.2, 10.4], [256.9, 32.2, 7.6, 9.8], [259.8, -11.2, 5.7, 7.6], [275.4, -17.6, 9, 11.6], [284.3, -17.4, 11, 13.2], [309.6, -16, 14, 16.6], [282.8, 8.2, 9.9, 12.3], [306.6, 9.6, 13.4, 15.7], [318.8, 9, 15, 17.2], [274, -29.5, 8.4, 10.5], [288.6, -30, 10.4, 12.6], [274.6, 24, 8.6, 10.8], [306.5, 24, 12, 14.2]] as const) k.box(0.56, b - a, 0.5, x, a, z, { bottom: true });
-  // Workshop Row and its four teeth.
-  for (let i = 0; i < 4; i++) { const x = 286 + i * 6, y = 2.1; k.paint({ c: 0x7d5647, m: M.brick, vary: 0.05 }).quad([x, y, 60.5], [x + 6, y, 60.5], [x + 6, 5.7, 60.5], [x, 5.7, 60.5]).tri([x, 5.7, 60.5], [x + 6, 5.7, 60.5], [x + 6, 7.7, 60.5]).quad([x + 6, y, 51.5], [x, y, 51.5], [x, 5.7, 51.5], [x + 6, 5.7, 51.5]).tri([x + 6, 5.7, 51.5], [x, 5.7, 51.5], [x + 6, 7.7, 51.5]); if (!i) k.quad([x, y, 51.5], [x, y, 60.5], [x, 5.7, 60.5], [x, 5.7, 51.5]); k.paint({ c: i % 2 ? RED : TIN, m: M.corrugated, vary: 0.05 }).quad([x, 5.7, 51.3], [x, 5.7, 60.7], [x + 6, 7.75, 60.7], [x + 6, 7.75, 51.3]); }
+  // Workshop Row.
+  workshopsFar(k);
   // Everything green. The oak in the corner garden first, because it was.
   const grow = (kind: number, x: number, y: number, z: number, high: number, seed: number) => k.plant(kind, x, y - 0.1, z, high, { wide: hash(seed, 3) < 0.5 ? -1 : 1, tint: hash(seed, 5), deep: 0.1 });
   grow(KIND.spread, 292.4, 7.6, 6.4, 9.6, 1); grow(KIND.oak, 256.4, 2.1, 88, 9.4, 2);

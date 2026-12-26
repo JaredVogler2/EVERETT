@@ -38,10 +38,12 @@ export function wallsOf(f: Fabric, rows: Record<string, readonly PlaceView[]> = 
   for (const [street, list] of Object.entries(rows)) list.forEach((p, i) => { w[`${street}.${i}`] = one(p, f.t, first); }); return w;
 }
 /** How many houses more there are pictures of. */
-export const ROWS: Record<string, number> = { riseMid: 9, frontSouth: 2 };
+export const ROWS: Record<string, number> = { riseMid: 9, frontSouth: 2, marshRow: 5, workshopRow: 4 };
 
+const MARSH = ['marsh', 'playMarsh', ...[0, 1, 2, 3, 4].map(i => `marshRow.${i}`)];
 /** Which pieces show which places. */
 export const SHOWS: Record<string, readonly string[]> = {
+  marshRow: MARSH, marshYards: MARSH, marshFar: MARSH, workshopRow: [0, 1, 2, 3].map(i => `workshopRow.${i}`),
   'frontStreet.north': ['school', 'hats', 'grocer', 'mabel', 'corner'], 'frontStreet.south': ['rose', 'repair', 'bread', 'breadRooms', 'club', 'lane', 'frontSouth.0', 'frontSouth.1'],
   'rise.gardens': ['vane', 'top', 'riseMid.0', 'riseMid.1'], 'rise.hill': [2, 3, 4, 5, 6, 7, 8].map(i => `riseMid.${i}`), nellHouse: ['nell'], gusHouse: ['gus'], dellHouse: ['dell'], pumpHouse: ['pump', 'pumpRooms'], lampTower: ['lamp'],
   hall: ['hall', 'hallRooms'], baitShop: ['bait', 'wren'], shelter: ['shelter'], landingGreen: ['square', 'playSquare'], landingFar: ['wren', 'playSquare', 'hall'], riseFar: ['school', 'hats', 'grocer', 'mabel', 'corner', 'nell', 'rose', 'repair', 'bread', 'breadRooms', 'club', 'gus', 'vane', 'pump', 'pumpRooms', 'dell', 'top', 'frontSouth.0', 'frontSouth.1', ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `riseMid.${i}`)], kitchen: ['kitchen'], station: ['station'],

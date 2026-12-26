@@ -49,7 +49,7 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | Wheelhouse and bus rebuilt at arm's length, with three real mirrors in the bus | in | [mirrors, close detail, slices](docs/RENDERER.md), `src/render/pieces/{wheelhouse,landing/cabin}.ts`, `src/render/mirror.ts`, `test/slices.test.ts` |
 | Words that keep off what they point at | in, not yet looked at in every scene | [labels](docs/LOOK.md), `test/labels.test.ts` |
 | Gus's kitchen table, stove and shelves at arm's length | in | `src/render/pieces/crockery.ts` |
-| Docks, boats at work, birds, Marsh Row and Workshop Row | being built | |
+| Docks, boats at work, birds, Marsh Row and Workshop Row | in; nobody is at work on them yet | [what stands in the water](docs/RENDERER.md), `src/render/pieces/water/`, `src/play/traffic.ts`, `node tools/look.mjs out w-landing w-river w-marsh w-shops` |
 | The other rooms at arm's length | open | |
 | Transitions between lives, cause and chance made visible | open | |
 | Refinement pass 1, 2, 3, each with reviewers, pictures, tests, results | open | |
@@ -61,15 +61,20 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 
 | | Phone: triangles, calls | Desktop: triangles, calls |
 | --- | --- | --- |
-| First view, in the wheelhouse | 354,000 in 126 | |
-| At the wheel of the bus | 503,000 in 195 | 919,000 in 335 |
-| The bus leaving | | 1,006,000 in 366, over the limit of 350 |
-| The square by day | 394,000 in 162 | 827,000 in 261 |
+| First view, in the wheelhouse | 363,000 in 130 | 610,000 in 188 |
+| At the wheel of the bus | 494,000 in 202 | 934,000 in 347 |
+| The bus leaving | | 1,022,000 in 376, over the limit of 350 |
+| The square by day | 398,000 in 163 | 831,000 in 266 |
+| The working end of the landing, from the river | 269,000 in 114 | 984,000 in 248 |
+| Marsh Row from its road | 63,000 in 56 | 132,000 in 73 |
+| Workshop Row from the lane | 127,000 in 95 | 246,000 in 142 |
 | Gus's kitchen | 202,000 | 297,000 |
 
 **What is wrong with the people, from their maker's own list.** Hair doesn't move and long hair falls in stiff sheets. Cloth doesn't move either, so a long coat hangs like a board when somebody sits. Bent knuckles are pointed from less than a meter. Only a handful of scenes ask for a feeling yet. In a warm room, faces turned from the window are a little too orange. Bags are hard boxes and glasses have no lenses.
 
-**What is wrong with the thread scene.** Up to 1.9 million triangles while two years stand in one place, against 1.2 million allowed. Workshop Row and Marsh Row are bare boxes, so nothing leads there.
+**What is wrong with the thread scene.** Up to 1.9 million triangles while two years stand in one place, against 1.2 million allowed. Workshop Row and Marsh Row were bare boxes when it was made, so nothing leads there yet.
+
+**What is wrong with the water's edge, from its maker's list and from pictures.** Nobody works on the wharf or lives on the two rows yet. Houses and boats jump from their far version to the near one. The boat's wake hardly shows in the evening. At Workshop Row the flat pictures that stand for far trees are only 20 to 40 meters off, huge and blurred, one of them cut off straight at the side. The verge of the marsh road is a loud yellow. The ground under the houses on Marsh Row is flat mud with straight edges, and the creek doesn't mirror them.
 
 **What a film of the bus leaving showed.** The eye flies from one life to the next, and on the way it goes through a passenger and through the wall of Wren's room. It starts from where the bus was a moment ago. That has been so since the first version.
 
@@ -78,7 +83,7 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 1. Leave by something that is open: a window, a door, the windscreen. Start from inside whatever is moving. See the person you were from outside, and the face of the person you are about to be.
 2. A test that flies every flight there is and finds nothing solid in the way.
 3. Then trees at ten to forty meters, which still look like cut paper, and the lanterns on the rail.
-4. Two pieces of work are under way beside this: life on the water with the two bare rows, and the proof for 00, 01, 04 to 07 and 18.
+4. The proof for 00, 01, 04 to 07 and 18 is being worked on beside this.
 
 ## Commands
 

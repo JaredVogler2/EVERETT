@@ -35,7 +35,7 @@ const run = (u: number, up = .16, down = .2): { s: number; v: number } => {
 };
 
 const oars = new Course([[-185.8, -1.2], [-181.5, 3], [-172, 5.6], [-120, 8.2], [-50, 9], [30, 7.4], [110, 8], [172, 5.6], [181.5, 3], [185.8, -1.2]]), channel = new Course(CHANNEL), narrow = new Course([[LAND.launchWest.x, LAND.launchWest.z], [-176, -13], [-120, -44], [-40, -66], [44, -60], [118, -34], [170, -12], [LAND.launchEast.x, LAND.launchEast.z]]);
-const road = new Course([[LAND.bus.x, LAND.bus.z], [228, 9.8], [222.5, 12], [220.6, 16], [223.6, 20.2], [231, 21.4], [240, 21], [246, 23.5], [249.6, 31], [250.4, 44], [250.6, 62], [250.6, 96], [252, 150], [262, 240], [300, 330]]);
+const road = new Course([[LAND.bus.x, LAND.bus.z], [228, 9.8], [222.5, 12], [220.6, 16], [223.6, 20.2], [231, 21.4], [240, 21], [246, 23.5], [249.6, 31], [250.4, 44], [250.6, 62], [250.7, 96], [251, 130], [253.4, 170], [254.5, 214], [259.6, 251.5], [287.4, 299], [351.2, 371]]);
 
 export type Boat = 'ferry' | 'launch' | 'rowboat';
 /** Where each gangway hinges, and the floor that is only there while the ferry is. Sloping down to her deck. */
