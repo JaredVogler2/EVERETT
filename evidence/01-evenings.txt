@@ -1,0 +1,11 @@
+Nell Kit Ruth      ferry         the one place         a story   the hall  bus           the six   Ari         train     digest of it played through
+sail keep leave    6:10–6:19     Kit, launch, 6:32     broken    broken    6:20–6:30     6 of 6    missed it   3 of 3    b1426b351a8a3837
+sail keep hold     6:10–6:19     Kit, launch, 6:32     broken    broken    6:23–6:33     6 of 6    on it       0 of 3    dd871fc28e9452bf
+sail give leave    6:10–6:19     Jo, launch, 6:32      broken    broken    6:20–6:30     6 of 6    missed it   3 of 3    636e27ed3718611e
+sail give hold     6:10–6:19     Jo, launch, 6:32      broken    broken    6:23–6:33     6 of 6    on it       0 of 3    84fb167d22ab74f5
+wait keep leave    6:14–6:23     Kit, ferry, 6:23      kept      broken    6:20–6:30     0 of 6    missed it   3 of 3    4e94ebe9fc920d0a
+wait keep hold     6:14–6:23     Kit, ferry, 6:23      kept      broken    6:23–6:33     6 of 6    on it       0 of 3    ab97521a09af7c1d
+wait give leave    6:14–6:23     Jo, ferry, 6:23       broken    kept      6:20–6:30     0 of 6    missed it   3 of 3    02aaa45bb0e110e1
+wait give hold     6:14–6:23     Jo, ferry, 6:23       broken    kept      6:23–6:33     6 of 6    on it       0 of 3    04b89524e1a8c018
+
+8 different evenings. Whoever is left with no place sleeps at the yard. The two promises were made before the boat: Kit to Wren, a story and the bird, before lights out, by 6:25, heard by Ines; Jo to Pim, to be there when the robot is introduced, by 6:25, heard by Finch.

@@ -123,7 +123,7 @@ export const wren18: Script = function* (s) {
 
 function beforeThree(s: Scene, a: string, from: Inheritance) {
   if (a === 'rings') {
-    s.me({ mark: 'floor.time', look: 'floor.rack' }).see('Every job has a sheet of paper that goes round with it. On some of the sheets one line has a pencil ring drawn round it.');
+    s.me({ mark: 'floor.time', look: 'floor.rack' }).see('Every job has a sheet of paper that goes around with it. On some of the sheets one line has a pencil ring drawn around it.');
     s.say(WREN, 'What’s the ring?', { to: HOLLIS }).say(HOLLIS, 'Means I’m the only one here who can do that one.').say(WREN, 'What happens when you’re on vacation?').say(HOLLIS, 'I’ve never cared for vacations.');
     s.say(ETTA, 'When he’s taught you, he rubs it out. He’s rubbed out four.').say(HOLLIS, 'Three.').say(ETTA, 'Three and me.');
     // Somebody came in one night when she was ten, and nobody has ever seen it go home.
@@ -159,10 +159,10 @@ function done(s: Scene, id: Job, finish: number, coached: boolean, back: string)
     if (finish <= SHIFT.freightDue) signs('floor.rack').see(finish === SHIFT.freightDue ? 'Five o’clock exactly. Hollis is still writing his name when the propeller starts to turn.' : 'Hollis takes his glasses off, folds them, and signs his name once. The island plane rolls out into the light.').set('craft.island', { out: true }).say(HOLLIS, 'That’s her.');
     else signs('floor.rack').see('The island plane’s done. There’s nobody left to give it to until morning.').set('craft.island', { done: true });
   } else if (id === 'show') {
-    if (finish <= SHIFT.showDue) signs('floor.rack').see('The yellow one’s signed off. The man who came for it walks all the way round, touching things, and forgets that any of you are there.').set('craft.yellow', { out: true });
+    if (finish <= SHIFT.showDue) signs('floor.rack').see('The yellow one’s signed off. The man who came for it walks all the way around, touching things, and forgets that any of you are there.').set('craft.yellow', { out: true });
     else signs('floor.rack').see('The yellow one’s done. It looks very good in there on its own.').set('craft.yellow', { done: true });
   } else if (coached) {
-    s.does(ETTA, 'write', { at: 'prep.etta' }).rest(2).does(ETTA, 'nod').see('Hollis turns the paper round to face Etta and gives her the pencil. She signs for it. Then he finds the ring he drew and rubs it out, and blows away the crumbs.').thing('workOrder', 'prep.etta', 'signed').say(HOLLIS, 'Four.');
+    s.does(ETTA, 'write', { at: 'prep.etta' }).rest(2).does(ETTA, 'nod').see('Hollis turns the paper around to face Etta and gives her the pencil. She signs for it. Then he finds the ring he drew and rubs it out, and blows away the crumbs.').thing('workOrder', 'prep.etta', 'signed').say(HOLLIS, 'Four.');
     s.feels(ETTA, 60, 90);
   } else signs('prep.etta').see('Etta gets it on the third go, with Hollis’s hand over hers. He signs for it. He doesn’t touch the ring.').thing('workOrder', 'prep.etta', 'his');
   s.me({ look: back }).go(HOLLIS, 'floor.orders', { gait: 'walk', gaze: 'floor.rack', meanwhile: true });
@@ -180,8 +180,8 @@ function* theBird(s: Scene, from: Inheritance, mine: boolean) {
   if (a === 'bird') {
     s.thing('heron', 'prep.top', 'old').me({ act: 'wind', at: 'prep.top', look: 'prep.top' }).hear('winding').hear('peck', 'Peck, peck. The bill hangs in the air. Peck.', { at: 'prep.top', beats: [...KNOCK], gain: .7 });
     s.see('You take him out of your pocket and stand him on the bench. He used to be red. He’s still red where nobody’s held him.');
-    s.say(ETTA, 'It pulls sideways and he pecks down.', { to: WREN }).say(WREN, 'That’s all it’s for. It turns a pull round a corner.', { to: ETTA });
-  } else s.rest(1.6).say(ETTA, 'Are you going to tell me?', { to: WREN }).say(WREN, 'No.').rest(1.4).does(ETTA, 'wrench', { at: 'prep.top' }).say(ETTA, 'Oh. It turns it round a corner.');
+    s.say(ETTA, 'It pulls sideways and he pecks down.', { to: WREN }).say(WREN, 'That’s all it’s for. It turns a pull around a corner.', { to: ETTA });
+  } else s.rest(1.6).say(ETTA, 'Are you going to tell me?', { to: WREN }).say(WREN, 'No.').rest(1.4).does(ETTA, 'wrench', { at: 'prep.top' }).say(ETTA, 'Oh. It turns it around a corner.');
   s.say(ETTA, 'Who showed you?', { to: WREN });
   if (from.lesson === 'kit') s.say(WREN, `My dad. I was six. I was supposed to be asleep.${noted(s.world, 'knees.showed') ? ' He let me hold the file.' : ''}`);
   else if (from.lesson === 'jo') s.say(WREN, 'Jo did. She showed me by not showing me.').say(JO, 'It works.', { via: 'far' });

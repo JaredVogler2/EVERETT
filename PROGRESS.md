@@ -20,16 +20,53 @@ Branch `claude/magical-ptolemy-q0w3l1`. The study in `study/` is untouched and s
 **Three ways this could be wrong**
 
 1. *It is a picture with buttons under it.* The study already reads that way. Falsified if a cold player's first consequential act is not on an object in the world within 15 seconds of control, or if the first 90 seconds stop making sense with captions and sound off. Tested first in 00 and 03, again in 21 by a reviewer who has not seen the code.
-2. *The town is decoration.* Falsified if two histories that differ by one early act never lead an uncast resident to do something different within ten years, across at least 20 seeds, or if outcomes collapse into one shape regardless of play. Tested in 04, 07 and 18. For the first evening it held on 25 December over seeds 1 to 20 for each of its three decisions, with three gaps: in seeds 6 and 9 (the bell) and 16 (the token) one setting of the other two answers reaches nobody outside the cast (`test/came.test.ts`, [how it is counted](docs/ARCHITECTURE.md)).
+2. *The town is decoration.* Falsified if two histories that differ by one early act never lead an uncast resident to do something different within ten years, across at least 20 seeds, or if outcomes collapse into one shape regardless of play. Tested in 04, 07 and 18. Measured again on 26 December on the present rules (`node tools/reach.ts`, [output](evidence/00-reach.txt)): in each of towns 1 to 20, each of the three decisions reaches residents nobody cast. It does not do so whatever else is answered. Of 240 pairs 13 reach nobody within ten years, 11 of them at the bell. In town 12 the bell matters to two strangers in one pair of four and to none in the others.
 3. *It will not run where people are.* A river that mirrors a town is expensive. Falsified if draw calls or triangles in the busiest view exceed the budgets in [docs/LOOK.md](docs/LOOK.md) (raised with the visual program from 220 calls and 450k triangles to 350 and 1.2 M on a desktop, 250 and 600k on a phone), if the core takes over 5 s for 30 years, or if real devices miss 22 ms p95. The first two can be tested here. The last cannot, because this machine has no GPU, and will be reported as unverified rather than estimated. Tested in 04 and 19.
 
-**Next action** · See the two sections below. The 22 phases are playable in part and none is proved yet. The visual program runs alongside them from now on.
+**Next action** · See the sections below. The 22 phases are playable in part. Seven have a page of proof with what is still open in each, and none is passed. The visual program runs alongside them from now on.
 
 ## Where the phases stand
 
-Built and tested, with the proof still to be written up: the first evening from three bodies and a child's bed (00, 01, 03), both banks (02), the town (04), beliefs and the ride (05, 06), the works and its economy (07), Gus, Dell, Pim and anybody (08, 09, 10), the space between lives and its habits (11), meeting yourself (12), the table where "what would it have taken" is worked out by replay (13), twelve afternoons in other people's lives (14), saves and settings (15). Still to do: hostile runs over 100 towns on the final rules (18), measurements (19), the showcase package (20), the audit (21).
+Built, tested and written up, with open points: first contact (00), one clock (01), the town (04), beliefs and the ride (05, 06), the works and its economy (07), trying to break it (18). Built and tested, with the proof still to be written up: the first evening from three bodies and a child's bed (03), both banks (02), Gus, Dell, Pim and anybody (08, 09, 10), the space between lives and its habits (11), meeting yourself (12), the table where "what would it have taken" is worked out by replay (13), twelve afternoons in other people's lives (14), saves and settings (15). Still to do: measurements (19), the showcase package (20), the audit (21).
 
 **The afternoons and the table, state of 26 December.** All twelve afternoons have been played from first to last line, by touch at 390×844 and by mouse at 1000×625. 4,555 routes through them come to 163 different outcomes; two routes count as the same when they leave the same flags behind. Which three plans protect different people, where being quick hurts everybody and where getting ready first helps everybody is in [docs/AFTERNOONS.md](docs/AFTERNOONS.md). At the table, eight people have put in their own questions ([docs/TABLE.md](docs/TABLE.md)), and an answer can be kept. Weakest, by their maker's own account: the bus afternoon is mostly two seated talks, the hangar afternoon still puts its plan on a card, and one afternoon has 1,120 routes for four outcomes. Not checked: any of its sound, a real phone, and anybody but its maker playing.
+
+**What proving 00, 01, 04 to 07 and 18 mended, state of 26 December.** The night shift walked home twice. A cold sent people home from the clinic. A rumor carried the wrong teller's hour. Friends remembered different last meetings. Nobody was out of doors before supper. Any change of the rules refused every saved town or set it back. "It happened in March" had nothing behind it, and is an evening of its own now. People at the Payday table had already lost their jobs by the town's own book. Seven of the ten places kept in `src/content/came.ts` had to be found again, because the rules had changed (`RULES = '6'`). Measured on the way: 42 of 100 towns left alone end the same sad way, with the works shut, fewer boats and fewer people.
+
+## 00 · First contact
+Status: active
+Evidence: [first contact](evidence/00.md)
+From a clean build the bell is pulled by key and by touch and heard on the other side. Nothing is asked of another machine, and there are no errors. Open: nobody who does not know the code has played it.
+
+## 01 · One clock for every life
+Status: active
+Evidence: [one clock](evidence/01.md)
+The same answers give the same world on five clocks, with 28 pauses, and in any storage order. Open: from Nell to Kit the picture's clock stays a minute ahead. `tools/clock-check.mjs` is red for that one reason.
+
+## 04 · A town of people with somewhere to be
+Status: active
+Evidence: [the town](evidence/04.md)
+2,131 people on the first evening, thirty years, every cent accounted for. Open: about 28 couples live in two houses, and one launch is run by the same person thirteen and a half hours a day.
+
+## 05 · Private worlds
+Status: active
+Evidence: [what people know](evidence/05.md)
+Every rumor is followed from teller to teller, a changed secret moves nobody, and a misheard line can be put right. Open: the town itself never mishears anybody, attention and things in the way exist only in written scenes, and nobody else has judged the voices.
+
+## 06 · A promise that might cost you
+Status: active
+Evidence: [what a word is worth](evidence/06.md)
+New: an evening in March where the same words work once and fail once, and the token is somebody else's. Open: the pump cannot be met while playing.
+
+## 07 · The last bay at the works
+Status: active
+Evidence: [the works](evidence/07.md)
+Two matched histories, and receipts that add up to the cent. Open: nobody has checked whether a player sees from the floor which order matters.
+
+## 18 · Try to break your favorite result
+Status: active
+Evidence: [trying to break it](evidence/18.md)
+A hundred towns for thirty years, every law kept. All 21 planted faults are noticed. Open: the table of selfish people on more than two towns, the long browser run, the acceptance run in one piece, and any browser but Chromium.
 
 ## The visual program
 
@@ -83,7 +120,7 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 1. Leave by something that is open: a window, a door, the windscreen. Start from inside whatever is moving. See the person you were from outside, and the face of the person you are about to be.
 2. A test that flies every flight there is and finds nothing solid in the way.
 3. Then trees at ten to forty meters, which still look like cut paper, and the lanterns on the rail.
-4. The proof for 00, 01, 04 to 07 and 18 is being worked on beside this.
+4. One launch is run by the same person thirteen and a half hours a day, and about 28 couples live in two houses.
 
 ## Commands
 

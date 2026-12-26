@@ -37,7 +37,7 @@ export const dell1: Script = function* (s) {
     s.cut('works', DELL, open ? 'bay4.drummer' : 'stores.hand', { t: start, look: open ? 'bay4.drum' : 'stores.sticks', stance: open ? 'sit' : 'stand', title: 'Sunday', sub: 'The same evening', weather: 'fair' });
     if (open) {
       s.thing('drumkit', 'bay4.drum', hasDrum(w) ? 'spinner' : 'crate').see(`Bay Four, on the one day of the week nobody minds. A stool, a crate, ${hasDrum(w) ? 'and the nose off a propeller on a stand made out of a mop' : 'and a bucket that’s nearly the right note'}.`);
-      const { p } = yield* s.ask('round', [{ id: 'round', say: 'Go round it one more time', on: 'bay4.drum', how: 'drum', play: 'drum', with: { kit: hasDrum(w) ? 'spinner' : 'crate' } }], { self: 'round' });
+      const { p } = yield* s.ask('round', [{ id: 'round', say: 'Go around it one more time', on: 'bay4.drum', how: 'drum', play: 'drum', with: { kit: hasDrum(w) ? 'spinner' : 'crate' } }], { self: 'round' });
       w.story.arg.song = strikes(p, [0, 34, 52, 104, 138]); s.hear(hasDrum(w) ? 'drum' : 'drumRim', undefined, { at: 'bay4.drum', beats: w.story.arg.song as number[] });
     } else {
       s.thing('box', 'stores.sticks', 'half').see('A cardboard box with a mug in it, and a sweater, and half a set of drumsticks. You’ve been collecting your things since April.');
@@ -80,8 +80,8 @@ export const dell1: Script = function* (s) {
   }
   // Two, and then he leaves the wait for her to finish. It's the one knock in town nobody can answer for somebody else.
   let gap = false;
-  while ((yield* s.ask('round2', [{ id: 'look', say: 'Go round and look', on: `p:${GUS}`, how: 'walk' }, ...(gap ? [] : inclined(s, 'answer', { id: 'gap', say: 'Do the first half, and leave her the rest', on: 'gus.post', how: 'answer', cost: 2 }))], { self: 'look' })).a === 'gap') {
-    gap = true; used(s, 'answer', false, 2); s.hear('knock', undefined, { at: 'gus.post', beats: TAPS.slice(0, 2), gain: .7 }).rest(3.4); if (g(w, 'round')) s.think('She’d have come round the other side by now.');
+  while ((yield* s.ask('round2', [{ id: 'look', say: 'Go around and look', on: `p:${GUS}`, how: 'walk' }, ...(gap ? [] : inclined(s, 'answer', { id: 'gap', say: 'Do the first half, and leave her the rest', on: 'gus.post', how: 'answer', cost: 2 }))], { self: 'look' })).a === 'gap') {
+    gap = true; used(s, 'answer', false, 2); s.hear('knock', undefined, { at: 'gus.post', beats: TAPS.slice(0, 2), gain: .7 }).rest(3.4); if (g(w, 'round')) s.think('She’d have come around the other side by now.');
   }
   s.me({ mark: 'gus.side', look: `p:${GUS}` }).rest(1).see('Her hand’s on the arm of the chair with the fingers a little apart, the way you’d hold a chord down.').say(DELL, 'Oh, boss.').rest(2);
   learn(s, 'gus'); w.town.tell({ k: 'fact', subject: GUS, what: 'died', value: 1, seenBy: [DELL] });
@@ -102,11 +102,11 @@ export const dell1: Script = function* (s) {
   yield* s.live(day + 7 * 60 + 20);
   s.moor('ferry', 'west').set('hangarInside', { year: 4, bays: 3, four: open ? 'busy' : 'shut', lamps: 'day', ...chalked(w, 4) }).cut('yard', DELL, 'yard.outside', { t: day + 7 * 60 + 24, look: 'gate', title: 'Thursday', sub: 'After the funeral', weather: 'fair' });
   if (tin) {
-    s.thing('tin', 'yard.latch', 'full').see('There’s a biscuit tin wired to the yard gate. TAKE ONE IF YOU’RE SHORT. It’s heavy. It’s full of ferry tokens.');
+    s.thing('tin', 'yard.latch', 'full').see('There’s a cookie tin wired to the yard gate. TAKE ONE IF YOU’RE SHORT. It’s heavy. It’s full of ferry tokens.');
     const { a } = yield* s.ask('tin', [{ id: 'in', say: 'Put one in', on: 'yard.latch', how: 'put' }, { id: 'take', say: 'Take one', on: 'yard.latch', how: 'take' }, { id: 'by', say: 'Go on through', on: 'gate', how: 'walk' }], { self: 'by' }); put(s, 'tin', a); if (a !== 'by') s.hear('token', undefined, { at: 'yard.latch' });
   }
   s.put(THEA, 'yard.thea', { gaze: `p:${DELL}` }).me({ mark: 'yard.inside', look: `p:${THEA}` }).say(THEA, mine ? 'You’re Dell. This has got your name on it.' : `You’re Dell. Do you know where I’d find ${s.name(key)}? This has got ${key === JO ? 'her' : 'his'} name on it.`, { to: DELL });
-  s.thing('key', `p:${THEA}`, 'tag').see(`A brass key with tape round the bow. ${s.name(key).toUpperCase()}.`);
+  s.thing('key', `p:${THEA}`, 'tag').see(`A brass key with tape around the bow. ${s.name(key).toUpperCase()}.`);
   if (mine) {
     s.rest(1).say(DELL, 'What did she say it was for?').say(THEA, 'She didn’t say. She left everybody a noun.');
     let asked = false;
@@ -130,7 +130,7 @@ export const dell1: Script = function* (s) {
     { id: 'marks', say: 'Look at the wall in Bay Four', on: 'bay4.gate', how: 'walk', walk: true, cost: 3 }, { id: 'board', say: 'Read the board', on: 'floor.board', how: 'read', cost: 2, walk: true },
   ], x => {
     if (x === 'marks') { s.cut('works', DELL, 'bay4.work1', { look: 'bay4.marks', keep: true }); s.see('Forty pencil marks, in fives. That’s you, getting them right. Somebody’s written GOOD next to the last one. You can’t tell who. It’s just a pencil.'); }
-    else { s.cut('works', DELL, 'floor.board', { look: 'floor.note', keep: true }); s.see(g(w, 'ride') === 'voucher' ? 'IF WE KEEP YOU, WE CARRY YOU. G. MARROW. Nobody’s wiped it. There’s a clean edge all the way round where they’ve wiped everything else.' : chalked(w, 4).over ? `${chalked(w, 4).over} That’s Gus’s writing. It slopes. Nobody’s had the heart to wipe it.` : 'RAFFLE. That’s all it’s said for four years. Nobody can remember what the prize was.'); }
+    else { s.cut('works', DELL, 'floor.board', { look: 'floor.note', keep: true }); s.see(g(w, 'ride') === 'voucher' ? 'IF WE KEEP YOU, WE CARRY YOU. G. MARROW. Nobody’s wiped it. There’s a clean edge all the way around where they’ve wiped everything else.' : chalked(w, 4).over ? `${chalked(w, 4).over} That’s Gus’s writing. It slopes. Nobody’s had the heart to wipe it.` : 'RAFFLE. That’s all it’s said for four years. Nobody can remember what the prize was.'); }
   }, undefined, { say: 'Get to work', on: trade(w) === 'stores' ? 'floor.stores' : 'floor.machine' });
   s.fade('black', 2); w.story.next = 'dell2';
 };
@@ -169,7 +169,7 @@ export const dell2: Script = function* (s) {
   s.say(DELL, words === 'yours' ? 'She said it was mine. She stood by the scrap and said it. *It’s yours to learn in.*' : words === 'find' ? 'She said it’d be mine. When it opened. She stood by the scrap and said it.' : 'She said it’d be mine. One day. Everybody knows she did.');
   s.say(LINUS, 'I was at the window. What she said was, *when it opens*. I’d swear to it.').say(DELL, 'You’d swear to a tin.').rest(.8).see('He looks as though he’s going to say something about that, and then he folds the letter in half.');
   s.say(LINUS, 'I’ll come down at six. You can tell me then. I’d like it to be you that says.').go(LINUS, 'floor.door', { gait: 'stroll' }).out(LINUS);
-  s.say(JUNE, 'What tin?').say(DELL, 'Ferry tokens. There used to be one each. Then there was a note on it, in his writing. One a job. I walked home round by the rail bridge, the winter I was twenty-two. Fourteen miles.');
+  s.say(JUNE, 'What tin?').say(DELL, 'Ferry tokens. There used to be one each. Then there was a note on it, in his writing. One a job. I walked home around by the rail bridge, the winter I was twenty-two. Fourteen miles.');
 
   // An afternoon, and three things you could find out with it.
   const did = new Set<string>();
@@ -207,7 +207,7 @@ export const dell2: Script = function* (s) {
       s.say(LINUS, flats ? 'It’s who’d get a flat. Corvin made it. He’s put them in order of buckets.' : 'It’s who’d get a start. If Four paid its way.').think(list.length ? `Twelve names. ${list.map(x => { const v = w.town.person(x)!; return `${v.first} ${v.last}`; }).join('. ')}. I know that last one. I didn’t know that.` : 'Twelve names.'); w.story.arg.four = list;
     } else {
       s.me({ mark: 'floor.orders', look: `p:${HOLLIS}` }).put(HOLLIS, 'floor.machine', { act: 'read', at: 'floor.rack', gaze: null }).say(DELL, 'You were there. What did she say to me?', { to: HOLLIS }).say(HOLLIS, 'I was at the machine.');
-      s.say(HOLLIS, words === 'no' ? 'You came in after and kicked the bin. That’s not what a man does who’s been told yes.' : words === 'yours' ? 'You came in after and drummed on my order rack. I had to ask you to stop. I’d say she told you yes.' : 'You came in after and asked me how long a year was.').rest(.8);
+      s.say(HOLLIS, words === 'no' ? 'You came in after and kicked the trash can. That’s not what a man does who’s been told yes.' : words === 'yours' ? 'You came in after and drummed on my order rack. I had to ask you to stop. I’d say she told you yes.' : 'You came in after and asked me how long a year was.').rest(.8);
       s.say(HOLLIS, 'He couldn’t have heard the end of it. That window sticks. You have to put your shoulder to it.'); learn(s, 'window');
     }
   }
@@ -232,7 +232,7 @@ export const dell2: Script = function* (s) {
   put(s, 'linus', about);
   if (about === 'thank') { s.say(DELL, 'You bought the tokens.').rest(1.6).say(LINUS, sat && !known ? 'I’ve just said so.' : 'Loretta said she wouldn’t.').say(DELL, 'I’ve been telling people for eleven years that you were a—').say(LINUS, 'I know. It got back.').say(DELL, 'Why didn’t you *say*?').rest(1).say(LINUS, 'It would have sounded as if I wanted something.'); w.town.tell({ k: 'feel', who: DELL, about: LINUS, trust: 40, warmth: 30, strain: -40 }); w.town.tell({ k: 'feel', who: LINUS, about: DELL, trust: 20, warmth: 30 }); }
   else if (about === 'heard') { s.say(DELL, 'You shut the window. She hadn’t finished.').rest(1.2).say(LINUS, 'It was cold.').say(LINUS, 'What was the rest of it?').say(DELL, words === 'yours' ? 'That it was mine to learn in.' : words === 'find' ? 'Come and find me.' : 'She said not to wait on it.').rest(1).say(LINUS, words === 'no' ? 'Then we’ve both been wrong for nine years. That’s nearly the same as agreeing.' : 'I’ve told it the other way to a good many people.'); w.town.tell({ k: 'feel', who: DELL, about: LINUS, trust: 20, strain: -20 }); w.town.tell({ k: 'feel', who: LINUS, about: DELL, trust: 16, warmth: 10 }); }
-  else if (about === 'tin') { s.say(DELL, 'I walked home round the rail bridge. Fourteen miles. Because of your tin.').rest(1.8).say(LINUS, known ? 'I’m sorry about that. I’d run out by March.' : 'I’m sorry about that.').see(known ? 'He doesn’t say what he’d run out of. He watches to see if you know.' : 'That’s all he says. He says it as if there’s more of it and he’s decided not to.'); w.town.tell({ k: 'feel', who: DELL, about: LINUS, strain: 12 }); w.town.tell({ k: 'feel', who: LINUS, about: DELL, warmth: -4, strain: 10 }); }
+  else if (about === 'tin') { s.say(DELL, 'I walked home around the rail bridge. Fourteen miles. Because of your tin.').rest(1.8).say(LINUS, known ? 'I’m sorry about that. I’d run out by March.' : 'I’m sorry about that.').see(known ? 'He doesn’t say what he’d run out of. He watches to see if you know.' : 'That’s all he says. He says it as if there’s more of it and he’s decided not to.'); w.town.tell({ k: 'feel', who: DELL, about: LINUS, strain: 12 }); w.town.tell({ k: 'feel', who: LINUS, about: DELL, warmth: -4, strain: 10 }); }
   else s.rest(1.4).say(LINUS, 'It’s very tidy in here, for a band.');
   const forgiven = about === 'thank' || about === 'heard'; put(s, 'forgiven', forgiven);
 
@@ -254,7 +254,7 @@ export const dell2: Script = function* (s) {
   s.out(LINUS).me({ mark: 'bay4.work0', look: 'bay4.drum' });
   yield* linger(s, 'Six summers go by', [
     { id: 'stool', say: 'Play it once with nobody there', on: 'bay4.drum', how: 'sit', cost: 6 }, { id: 'taps', say: 'Knock on the wall', on: 'bay4.craft', how: 'knock', cost: 1 },
-  ], x => { if (x === 'stool') s.me({ mark: 'bay4.drummer', stance: 'sit', look: 'floor.door' }).hear('drum', 'It’s a big empty shed. Everything you hit comes back a bit later, from the doors.', { at: 'bay4.drum', beats: w.story.arg.song as number[] }).rest(1.4).hear('drum', undefined, { at: 'floor.door', beats: w.story.arg.song as number[], gain: .3 }); else s.hear('knock', undefined, { at: 'bay4.craft', beats: TAPS }).rest(2).think('Then you go round and look.'); }, undefined, { say: 'Lock up', on: 'bay4.lock' });
+  ], x => { if (x === 'stool') s.me({ mark: 'bay4.drummer', stance: 'sit', look: 'floor.door' }).hear('drum', 'It’s a big empty shed. Everything you hit comes back a bit later, from the doors.', { at: 'bay4.drum', beats: w.story.arg.song as number[] }).rest(1.4).hear('drum', undefined, { at: 'floor.door', beats: w.story.arg.song as number[], gain: .3 }); else s.hear('knock', undefined, { at: 'bay4.craft', beats: TAPS }).rest(2).think('Then you go around and look.'); }, undefined, { say: 'Lock up', on: 'bay4.lock' });
   s.fade('black', 2); w.story.next = 'dell3';
 };
 
@@ -265,7 +265,7 @@ export const dell3: Script = function* (s) {
   s.ride('ferry', dry - 14, dry, 'east').set('spit', { height: 1 }).cut('ferry', DELL, 'ferry.wing', { t: dry - 6, look: 'ferry.ahead', on: 'ferry', title: 'Low water', sub: 'Six summers on', weather: 'fair' });
   s.put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'ferry.ahead' }).put(JUNE, 'ferry.first', { gaze: 'ferry.ahead' }).put(OSRIC, 'ferry.seat4', { stance: 'sit' }).put(BIX, 'ferry.seat3', { stance: 'sit' }).put(CASS, 'ferry.seat5', { stance: 'sit' }).thing('tuba', `p:${OSRIC}`).thing('drumkit', 'ferry.deck', kitName);
   const isle = island(w); s.say(NELL, `There she is.${isle ? ` ${isle}.` : ''}`, { to: DELL }).see('Out in the middle of the Cut there’s forty yards of sand that wasn’t there at supper. A heron’s standing on it. It looks at the boat, and at the tuba, and leaves.');
-  s.say(DELL, 'How long have we got?').say(NELL, 'It’s dry till ten to ten. I’ll be back at ten to ten.').say(DELL, 'What if we’re not finished?').say(NELL, 'Then you’ll be the first band I’ve ever had to *steer round*.');
+  s.say(DELL, 'How long have we got?').say(NELL, 'It’s dry till ten to ten. I’ll be back at ten to ten.').say(DELL, 'What if we’re not finished?').say(NELL, 'Then you’ll be the first band I’ve ever had to *steer around*.');
   yield* s.ask('off', [{ id: 'off', say: 'Get your boots off', on: 'me', how: 'leave' }], { self: 'off' });
   s.cut('spit', DELL, 'spit.edge', { t: dry + 6, look: 'spit.stage', stance: 'stand', weather: 'fair' }).put(JUNE, 'spit.mike', { gaze: `p:${DELL}` }).put(BIX, 'spit.b', {}).put(CASS, 'spit.c', {}).put(OSRIC, 'spit.o', {}).thing('tuba', `p:${OSRIC}`).thing('drumkit', 'spit.drum', kitName).moor('ferry', 'east');
   s.hear('gull', undefined, { gain: .3 }).see('Sand with the ripples still in it. On both banks they’ve come down with lamps. You can see them all along the rail, and all along the pier. Nobody’s near enough to have a face. June’s stood a lamp either side of the drum.');
@@ -332,7 +332,7 @@ export const dell3: Script = function* (s) {
   }
   put(s, 'end', end);
   if (end === 'more') { s.music('band', 6).see('So you play one more, sitting in the river. The drum’s floating a little. It’s gone up nearly to a B flat.').rest(5).set('spit', { height: 0 }); hand(w, 'spinner', DELL, 'It floated.', 'The spinner'); }
-  else if (end === 'boat') { s.me({ mark: 'spit.edge', act: 'carry' }).say(OSRIC, 'Mind the bell.', { to: DELL }).see('You hand it up to Tolly like a baby. When you look round there isn’t any sand. Everyone’s standing in the river up to their shins, laughing, holding their shoes.').set('spit', { height: 0 }); }
+  else if (end === 'boat') { s.me({ mark: 'spit.edge', act: 'carry' }).say(OSRIC, 'Mind the bell.', { to: DELL }).see('You hand it up to Tolly like a baby. When you look around there isn’t any sand. Everyone’s standing in the river up to their shins, laughing, holding their shoes.').set('spit', { height: 0 }); }
   if (child) {
     if (!found) { found = 'pim'; s.me({ look: 'spit.lamp0' }).say(NELL, 'There’s a lamp still out there.', { via: 'far' }).put(PIM, 'spit.boat', { stance: 'sit', act: 'haul', gaze: `p:${child}` }).say(PIM, 'I’ve got it.', { via: 'far' }).rest(1.4).think('I never saw a lamp.'); }
     put(s, 'found', found); const by = found === 'pim' ? PIM : DELL;

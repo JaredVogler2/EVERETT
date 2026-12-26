@@ -46,15 +46,15 @@ function* arrive(s: Scene, me: Pid, entry: string): Part {
   const off = w.t + 4; s.ride('rowboat', off, off + 14, 'west').pass(4).cut('row', me, 'row.stern', { look: pim ? `p:${PIMS}` : 'row.oars', stance: 'sit', on: 'rowboat' }); if (!pim) { s.pass(10); return; }
   s.put(PIMS, 'row.oars', { stance: 'sit', act: 'pull', gaze: `p:${me}` }).say(PIMS, `You’re ${v.first} ${v.last}. ${v.home?.name ?? 'Front Street'}.`, { to: me }).say(me, 'How do you know that?').say(PIMS, 'I count things.');
   const { a } = yield* s.ask('row', [{ id: 'who', say: 'Ask what she’d have done if I hadn’t knocked', on: `p:${PIMS}`, how: 'talk', cost: 9 }, { id: 'oar', say: 'Offer to take an oar', on: 'row.oars', how: 'pull', cost: 9 }], { self: 'who' });
-  if (a === 'who') s.say(PIMS, 'Come round and looked.', { to: me }); else s.say(PIMS, 'You’re in the wrong seat.', { to: me }).say(me, 'Where’s the right one?').say(PIMS, 'Facing backwards.');
+  if (a === 'who') s.say(PIMS, 'Come around and looked.', { to: me }); else s.say(PIMS, 'You’re in the wrong seat.', { to: me }).say(me, 'Where’s the right one?').say(PIMS, 'Facing backwards.');
 }
 
 /** She hears it, and she comes about. Everybody she has got on board comes about with her. */
 function* turned(s: Scene, me: Pid, boat: boolean, pim: boolean, beats: number[]): Part {
   const w = s.world; s.hear('knock', undefined, { at: boat ? 'pier.rail' : 'bridge.west', beats }); used(s, 'answer', boat && pim, boat && pim ? 11 : 9);
   if (!boat) { s.rest(1.4).see('It’s halfway up already. The gull shifts its feet, and settles down again.').pass(9).think('Nine minutes. Once it’s started going up it goes up.'); if (pim) s.say(PIMS, 'I heard you. I can’t stop it in the middle.', { to: me, via: 'far' }); return; }
-  if (!pim) { s.rest(2).think('Nobody turns round. It must be the engine.').pass(24).moor('ferry', 'west').think('Twenty-four minutes. She’s come back for one person.'); return; }
-  s.put(PIMS, 'ferry.nell', { gaze: `p:${me}` }).rest(1.2).hear('bell', 'The boat rings it back at me. Then the whole boat starts to turn round.', { at: 'ferry.bell', beats, gain: .6 }).pass(11).moor('ferry', 'west');
+  if (!pim) { s.rest(2).think('Nobody turns around. It must be the engine.').pass(24).moor('ferry', 'west').think('Twenty-four minutes. She’s come back for one person.'); return; }
+  s.put(PIMS, 'ferry.nell', { gaze: `p:${me}` }).rest(1.2).hear('bell', 'The boat rings it back at me. Then the whole boat starts to turn around.', { at: 'ferry.bell', beats, gain: .6 }).pass(11).moor('ferry', 'west');
   const them = somebody(w, `aboard ${dayOf(w.t)}`, v => v.age > 16 && !!v.job && SPOTS[v.job.spot].bank === 'yard' && SPOTS[v.home!.spot].bank === 'town' && w.town.whereabouts(v.id, s.t).doing !== 'home', [me]);
   s.think('Eleven minutes.'); if (!them) return; const v = person(w, them);
   s.put(them, 'ferry.wing', { act: 'fold', gaze: `p:${me}` }).think(`There’s somebody standing at the rail with a hand over a watch. I know that one. ${v.first} ${v.last}.`).say(them, say1(w, 'turned', them, me, ['No, no. I’ve only got a bus.', 'You’re all right. It was only my dinner.', 'I expect it’s important.']), { to: me });
@@ -119,7 +119,7 @@ function since(w: World, me: Pid, from: number): string[] {
 const minded = (w: World, me: Pid, id: string, every: number): boolean => { const last = Number(flag(w, me, 'h.' + id) ?? -99); return holds(w, id) && dayOf(w.t) - last >= every; };
 const minding = (w: World, me: Pid, id: string) => mark(w, me, 'h.' + id, dayOf(w.t));
 const FOR: Record<PersonView['want']['kind'], string[]> = {
-  rest: ['Nothing. Isn’t it lovely?', 'I’m not waiting. I’m just not going home yet.'], work: ['A letter. It’s about a job. It was coming on Tuesday.', 'Somebody to ring me back.'], better: ['I’m seeing whether I’d get off, if I got on.', 'Something else. I’ll know it when it pulls in.'],
+  rest: ['Nothing. Isn’t it lovely?', 'I’m not waiting. I’m just not going home yet.'], work: ['A letter. It’s about a job. It was coming on Tuesday.', 'Somebody to call me back.'], better: ['I’m seeing whether I’d get off, if I got on.', 'Something else. I’ll know it when it pulls in.'],
   train: ['They’re going to tell me if I got in. On the course.', 'I’m learning it. I’m saying it over. Don’t mind my lips.'], move: ['Somewhere with a door on the kitchen.', 'I’m going to look at two rooms. I’ve been told one of them’s a room.'], mend: ['I’m working out what to say to somebody.', 'I’ve got to ask for some money. I’m letting two go first.'],
   care: ['A prescription. It’s not for me.', 'The six-thirty. I’m not allowed to be late, I’m on nights with my own mother.'], company: ['Anybody, really.', 'I always get here early. You get talking.'], leave: ['I’ve got a ticket. I’ve had it since March.', 'I’m seeing what it’s like, standing here with a bag.'],
 };

@@ -1,0 +1,50 @@
+Lives so far: Gus, Thea, Dell, Pim
+Dorothea Ibarra (2751), 26, freight hand at crossing, 12 ties. Asked in Friday, October 15, year 34, about Thursday, October 14, year 34:
+  12:00 am sleeping frontSouth
+  6:20 am commuting frontSouth
+  6:21 am waiting shelter
+  6:30 am commuting bus
+  7:40 am commuting gate
+  7:41 am working crossing
+  4:30 pm commuting crossing
+  4:31 pm waiting gate
+  5:40 pm commuting bus
+  6:50 pm commuting shelter
+  6:51 pm home frontSouth
+  9:55 pm sleeping frontSouth
+
+Lives by now: Gus, Thea, Dell, Pim, Dorothea, Rafael
+Dorothea Ibarra (2751), 29, sorter at station, 12 ties. Asked in Wednesday, August 15, year 36, about Thursday, October 14, year 34:
+  12:00 am sleeping frontSouth
+  6:20 am commuting frontSouth
+  6:21 am waiting shelter
+  6:30 am commuting bus
+  7:40 am commuting gate
+  7:41 am working crossing
+  4:30 pm commuting crossing
+  4:31 pm waiting gate
+  5:40 pm commuting bus
+  6:50 pm commuting shelter
+  6:51 pm home frontSouth
+  9:55 pm sleeping frontSouth
+Rafael Wainwright (3000), 25, freight hand at crossing, 12 ties. Asked in Wednesday, August 15, year 36, about Thursday, October 14, year 34:
+  12:00 am sleeping frontSouth
+  6:23 am commuting frontSouth
+  6:24 am waiting shelter
+  6:30 am commuting bus
+  7:40 am commuting gate
+  7:41 am working crossing
+  4:31 pm commuting crossing
+  4:32 pm waiting gate
+  5:40 pm commuting bus
+  6:50 pm commuting shelter
+  6:51 pm home frontSouth
+  7:00 pm commuting frontSouth
+  7:08 pm commuting station
+  7:16 pm visiting station
+  8:52 pm commuting station
+  9:00 pm commuting frontSouth
+  9:08 pm home frontSouth
+  10:34 pm sleeping frontSouth
+
+On the landing on the first evening, seed 7: Mordecai Kessler (568) out at landing, fishing off the landing; Aram Gutteridge (1832) out at landing, fishing off the landing; Tamsin Prudhomme (1269) commuting at landing; Vito Boudreau (495) out at landing, fishing off the landing; Magda Leclerc (684) out at landing, fishing off the landing; Meena Mendoza (902) out at landing, fishing off the landing; Prudence Threlkeld (1197) working at landing; Caleb Simmonds (701) out at landing, fishing off the landing; Otis Virtanen (297) commuting at shelter; Yannick Papadakis (1770) commuting at shelter; Halima Szabo (560) commuting at square; Nilufar Moncrief (1255) out at square, out for some air; Harriet Hingley (1634) out at square, out for some air; Tove Jimoh (1641) out at fishTables, out for some air; Camila Lachance (69) out at fishTables, out for some air; Urban Mikkelsen (877) out at fishTables, out for some air

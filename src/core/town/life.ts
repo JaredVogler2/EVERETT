@@ -126,7 +126,8 @@ const HARD = new Set<number>([KIND.letgo, KIND.parted, KIND.evicted, KIND.rentsh
 /** The wake-up. `arg` is days and how bad: 0 a cold, 1 in bed, 2 the clinic first, 3 the same and they will not get up again. */
 export function fallIll(s: State, p: number, arg: number): void {
   const P = s.people; if (!alive(s, p)) return; const days = arg >> 2, bad = arg & 3, end = s.now + days * DAY, home = homeSpot(s, P.house[p]), nurse = P.partner[p] && P.house[P.partner[p]] === P.house[p] ? P.partner[p] : 0;
-  if (!bad) { addGap(s, p, s.now, end, ILL, home, 0, nurse); return; } if (P.ill[p] > s.now) return; const a = s.age(p), l = ILLS[a < 4 ? 1 : a < 16 ? 0 : a < 50 ? 2 : 3][days > 16 ? 1 : 0];
+  // A cold on top of something worse is only more of the same bed.
+  if (P.ill[p] > s.now) return; if (!bad) { addGap(s, p, s.now, end, ILL, home, 0, nurse); return; } const a = s.age(p), l = ILLS[a < 4 ? 1 : a < 16 ? 0 : a < 50 ? 2 : 3][days > 16 ? 1 : 0];
   const e = s.tell(KIND.ill, [p], { spot: bad > 1 ? AT.station : home, n: days, say: bad === 3 ? WORST[roll(a < 16 ? 2 : WORST.length, s.seed, SICK, s.lot(p), s.now)] : l[roll(l.length, s.seed, SICK, s.lot(p), s.now)], why: [P.health[p] < 40 && HARD.has(s.kindOf(P.why[p])) ? P.why[p] : 0] }); P.ill[p] = end; P.health[p] = Math.max(5, P.health[p] - 6 - (days >> 2)); P.why[p] = e;
   const in0 = bad > 1 ? Math.min(end, letGo(s.now, Math.ceil(days / 3))) : s.now; if (in0 > s.now) addGap(s, p, s.now, in0, CLINIC, AT.station, e, nurse); addGap(s, p, in0, end, ILL, home, e, nurse); if (nurse) feel(s, p, nurse, 3, 3); if (days > 11 && bad < 3) looksIn(s, p, e); s.diary.add(end, BODY, WAKE.well, p, e, P.rBody[p]); if (days > 25 && P.post[p]) feel(s, p, s.chief[s.posts.firm[P.post[p]]], 0, 0, 5);
 }
@@ -136,7 +137,7 @@ function looksIn(s: State, p: number, e: number): void {
     const q = P.tTo[i]; if (!q || !alive(s, q) || s.age(q) < 16 || P.house[q] === P.house[p] || P.ill[q] > s.now || P.limit[q] > 1 || P.tKind[i] === TIE.rival || YARD_SIDE[homeSpot(s, P.house[q])] !== YARD_SIDE[homeSpot(s, P.house[p])]) continue;
     const k = slot(s, q, p), v = k < 0 ? 0 : P.tWarm[k] + s.temperOf(q, 2) * 3 - P.tStrain[k]; if (v > top) { top = v; best = q; } }
   if (!best || !chance(70, 100, s.seed, SICK, s.lot(best), s.lot(p), s.now)) return;
-  const g = s.tell(KIND.gave, [best, p], { spot: homeSpot(s, P.house[p]), say: ['soup, and the washing-up', 'the shopping, every other day', 'an hour in the chair by the bed, most evenings', 'the cat fed, and the bins out'][roll(4, s.seed, SICK, s.lot(best), s.lot(p), s.now + 1)], why: [e, ...between(s, best, p)] }); remember(s, p, g, 46, best); feel(s, p, best, 5, 7); feel(s, best, p, 1, 4);
+  const g = s.tell(KIND.gave, [best, p], { spot: homeSpot(s, P.house[p]), say: ['soup, and the dishes', 'the shopping, every other day', 'an hour in the chair by the bed, most evenings', 'the cat fed, and the trash out'][roll(4, s.seed, SICK, s.lot(best), s.lot(p), s.now + 1)], why: [e, ...between(s, best, p)] }); remember(s, p, g, 46, best); feel(s, p, best, 5, 7); feel(s, best, p, 1, 4);
 }
 /** The wake-up: up and about, or as near as it gets. */
 export function getWell(s: State, p: number, e: number): void {
@@ -229,7 +230,7 @@ export const WORDS: Record<number, string> = { 3: 'for work somewhere else', 4: 
 export function leaves(s: State, p: number, arg: number): void {
   const P = s.people; if (!alive(s, p)) return; if (arg === RETIRE) { if (P.post[p] && !onTheDeed(s, p)) { const e = leaveJob(s, p, 'retired', [], ''); ownerGone(s, p, e); } return; }
   if (arg === SHORT_OF_IT) { const e = keptFrom(s); if (e && s.posts.trade[P.post[p]] && s.chief[FIRM.works] !== p) leaveJob(s, p, 'quit', [e], 'the pay kept back'); return; }
-  if (arg === QUIT) { if (P.post[p] && s.chief[s.posts.firm[P.post[p]]] !== p && P.post[p] && s.posts.wage[P.post[p]] > 0) leaveJob(s, p, 'quit', [], ['had enough of it', 'the hours', 'words with the foreman', 'nothing more to learn there'][roll(4, s.seed, WORK, s.lot(p), s.now)]); return; }
+  if (arg === QUIT) { if (P.post[p] && s.chief[s.posts.firm[P.post[p]]] !== p && !s.kept(p) && s.posts.wage[P.post[p]] > 0) leaveJob(s, p, 'quit', [], ['had enough of it', 'the hours', 'words with the foreman', 'nothing more to learn there'][roll(4, s.seed, WORK, s.lot(p), s.now)]); return; }
   if (arg === NO_WORK && (P.post[p] || P.coming[p]) || arg === YOUNG && P.partner[p] && P.house[P.partner[p]] === P.house[p]) return; if (s.homes.owner[s.houses.home[P.house[p]]] === p && arg === ELSEWHERE && chance(60, 100, s.seed, GO, s.lot(p), s.now)) return;
   // Somebody among them is not going, so nobody does.
   const who = party(s, p); if (who.some(q => s.stays(q))) return;

@@ -72,16 +72,16 @@ export interface Twice { seed: number; c: EveningChoices; key: string; other: st
 /** The event to ask about, in either of the two: whatever left the place as it is, or put the thing up. 0 if it is not there. */
 export const madeSo = (p: PlaceView, x: Twice): number => x.what ? p.added.find(a => a.what === x.what && (!x.name || a.name === x.name))?.event ?? 0 : p.event;
 const that = (pilot: EveningChoices['pilot'], runner: EveningChoices['runner'], driver: EveningChoices['driver']): EveningChoices => ({ pilot, runner, driver });
-/** Ten of them, looked for in twenty towns and all lived through again by test/came-seen.test.ts. */
+/** Ten of them, found by tools/twice.ts and all lived through again by test/came-seen.test.ts. When the town's rules change, some of these have to be looked for again. */
 export const TWICE: readonly Twice[] = [
-  { seed: 1, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 20, place: 'works', told: 'here' },
-  { seed: 7, c: that('wait', 'keep', 'leave'), key: BELL, other: 'sail', year: 25, place: 'works', told: 'here' },
-  { seed: 20, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 30, place: 'works', told: 'both' },
+  { seed: 6, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 20, place: 'works', told: 'here' },
+  { seed: 8, c: that('wait', 'give', 'leave'), key: BELL, other: 'sail', year: 30, place: 'works', told: 'here' },
+  { seed: 1, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 30, place: 'hats', told: 'both' },
   { seed: 14, c: that('wait', 'give', 'hold'), key: BELL, other: 'sail', year: 30, place: 'playSquare', told: 'here' },
-  { seed: 17, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 30, place: 'playSquare', told: 'here' },
+  { seed: 1, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 16, place: 'playDepot', told: 'here' },
   { seed: 18, c: that('wait', 'give', 'leave'), key: BELL, other: 'sail', year: 16, place: 'station', what: 'bench', name: 'Gus Marrow', told: 'here' },
-  { seed: 19, c: that('wait', 'give', 'leave'), key: TOKEN, other: 'keep', year: 10, place: 'hats', told: 'here' },
+  { seed: 10, c: that('wait', 'give', 'hold'), key: TOKEN, other: 'keep', year: 16, place: 'hats', told: 'here' },
   { seed: 8, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 30, place: 'home:14', what: 'ramp', told: 'here' },
-  { seed: 7, c: that('wait', 'keep', 'leave'), key: BELL, other: 'sail', year: 25, place: 'home:2', told: 'here' },
-  { seed: 11, c: that('wait', 'give', 'leave'), key: TOKEN, other: 'keep', year: 20, place: 'home:12', told: 'here' },
+  { seed: 7, c: that('wait', 'keep', 'hold'), key: BELL, other: 'sail', year: 25, place: 'home:8', told: 'here' },
+  { seed: 8, c: that('wait', 'give', 'leave'), key: TOKEN, other: 'keep', year: 30, place: 'home:1', told: 'here' },
 ];

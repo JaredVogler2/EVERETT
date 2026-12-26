@@ -52,7 +52,7 @@ export const pim1: Script = function* (s) {
   s.until(LETTER20 + 18 * 60 + 4).put(PRIYA, 'ferry.steps', { gaze: `p:${PIM}` }).hear('step', undefined, { at: 'ferry.steps', beats: [0, 40, 80] }).say(PRIYA, noted(w, 'count.priya') ? 'I used to sit just down there. Between Gus and Linus.' : 'I used to sit just down there.', { to: NELL }).say(NELL, 'You used to write things down.').say(PRIYA, 'I’m afraid I still do.');
   s.thing('letter', `p:${PRIYA}`).say(PRIYA, 'It’s the crossing review. They’ve got money for one thing.', { to: PIM }).say(PIM, 'Which thing?').say(PRIYA, 'That’s what the letter asks.');
   s.thing('letter', 'ferry.chart', 'box').see('A letter from the county. CROSSING REVIEW. At the bottom there’s a box, and there’s nothing in the box.');
-  s.say(PRIYA, 'One way over the Cut, made to last. Or it goes on the clinic roof, and there’s a bus round by the rail bridge.').say(PIM, 'By when?').say(PRIYA, 'They’d like it settled in four years.').say(NELL, 'That’s quick, for the county.');
+  s.say(PRIYA, 'One way over the Cut, made to last. Or it goes on the clinic roof, and there’s a bus around by the rail bridge.').say(PIM, 'By when?').say(PRIYA, 'They’d like it settled in four years.').say(NELL, 'That’s quick, for the county.');
   s.say(PRIYA, 'I’ve counted everybody you’ve carried.', { to: PIM }).say(PIM, 'What did it come to?').say(PRIYA, 'Not enough.').rest(1).say(PRIYA, noted(w, 'count.forged') ? 'I can’t count the ones you didn’t. I did try that once.' : noted(w, 'count.shown') ? 'I can’t count the ones you didn’t. Somebody used to do those for me.' : 'I can’t count the ones you didn’t. Nobody writes those down.').looks(NELL, 'ferry.chart').see('Nell looks at the chart, and then very quickly at nothing.');
   const seen = new Set<string>();
   while (s.t < LETTER20 + 18 * 60 + 10) {
@@ -91,7 +91,7 @@ export const pim1: Script = function* (s) {
   yield* s.ask('row', [{ id: 'row', say: 'Row', on: 'me.hands', how: 'pull', play: 'steer', with: { oars: 1 }, cost: 14 }], { self: 'row' });
   s.moor('rowboat', 'west').cut('pier', PIM, 'pier.boat', { look: 'pier.post', weather: 'fair' }).put(KIT, 'pier.end', { act: 'hold', at: 'pier.post', gaze: `p:${PIM}` });
   s.see('Kit Hallow’s on the end of the pier with his collar up. He’s still holding the knocker, as if he’s been caught with it.');
-  if (got === 'lights') s.say(KIT, 'I’d got my coat on. I was going to walk round by the rail bridge.', { to: PIM }).say(PIM, 'That’s *fourteen miles*.').say(KIT, 'And then the whole hall went on and off.').rest(.8).say(KIT, 'I thought, well, that’s for *me*.');
+  if (got === 'lights') s.say(KIT, 'I’d got my coat on. I was going to walk around by the rail bridge.', { to: PIM }).say(PIM, 'That’s *fourteen miles*.').say(KIT, 'And then the whole hall went on and off.').rest(.8).say(KIT, 'I thought, well, that’s for *me*.');
   else s.say(KIT, 'I didn’t think anybody’d *come*.', { to: PIM }).say(PIM, 'Then what did you knock for?').say(KIT, 'It had a knocker on it.');
   s.say(KIT, open(w) ? 'We had a float to skin. I looked up and it was twenty-five to.' : g(w, 'bay') === 'sell' ? 'I was rehanging Corvin’s doors. I looked up and it was twenty-five to.' : 'I went to lock up. I got to looking at things.');
   const back = s.t + 1; s.ride('rowboat', back, back + 16, 'west').cut('row', PIM, 'row.oars', { t: back, look: 'row.stern', stance: 'sit', on: 'rowboat', weather: 'fair' }).thing('lantern', 'row.lamp', 'lit').put(KIT, 'row.stern', { stance: 'sit', gaze: `p:${PIM}` });
@@ -255,7 +255,7 @@ function* lottie(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
     const { a } = yield* s.ask('lottie', [{ id: 'lamps', say: '“There’ll be lamps the whole way.”', on: 'rail.4', how: 'signal', weigh: true, aside: 'Somebody’ll have to light them.' }, { id: 'no', say: '“You’ll be all right.”', on: `p:${LOTTIE}`, how: 'talk', weigh: true }], { self: 'lamps', touches: ['coalition'] });
     if (a === 'lamps') { terms.add('lamps'); agree(s, yes, LOTTIE, 'Then yes. Then yes, please.'); } else s.say(LOTTIE, 'People say that to me a lot.').see('She puts her shoes back on.');
   } else {
-    s.say(PIM, 'There’d be one at nine at night.', { to: LOTTIE }).say(LOTTIE, 'I start at seven and I finish at three.').rest(1).say(LOTTIE, 'It’s a nice boat, love. It’s never been for me.');
+    s.say(PIM, 'There’d be one at nine at night.', { to: LOTTIE }).say(LOTTIE, 'I start at seven and I finish at three.').rest(1).say(LOTTIE, 'It’s a nice boat, honey. It’s never been for me.');
     learn(s, 'notForLottie');
   }
 }
@@ -290,7 +290,7 @@ function* yard(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part 
     if (!running) { s.say(boss, 'There’s nobody over here to carry, Pim. There’s forty windows and a man with a hose.', { to: PIM }); return; }
     s.say(boss, 'We finish at six. The boat goes at ten past. It’s a seven-minute walk if you’re not carrying anything.', { to: PIM }).say(PIM, 'Everybody runs.').say(boss, 'Everybody’s *always* run.');
     const { a } = yield* s.ask('works', [{ id: 'quarter', say: '“Quarter past, then.”', on: `p:${boss}`, how: 'give', weigh: true, aside: 'The bus goes at twenty past, whatever the boat does.' }, { id: 'clock', say: '“You could finish at five to.”', on: `p:${boss}`, how: 'talk', weigh: true }], { self: 'quarter', touches: ['coalition'] });
-    if (a === 'quarter') terms.add('quarter'); agree(s, yes, boss, a === 'quarter' ? 'Five minutes. You’ve no idea.' : 'Do you know, nobody’s ever asked.');
+    if (a === 'quarter') terms.add('quarter'); agree(s, yes, boss, a === 'quarter' ? 'Five minutes. You have no idea.' : 'Do you know, nobody’s ever asked.');
   }
 }
 function* crabs(s: Scene, yes: Set<Yes>, terms: Set<string>): Part {
@@ -325,10 +325,10 @@ function* chairs(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
   if (finch) {
     s.say(FINCH, 'I can’t row.', { to: PIM }).say(PIM, 'I know.').say(FINCH, 'I couldn’t see the boat.').say(PIM, 'I *know*, Finch.').say(FINCH, 'I can hear, though. I’m awake at three o’clock every night of my life. It seems a waste.');
     if (plan === 'knock') { s.put(TAM, 'hall.steps', { stance: 'sit' }).say(TAM, 'He could do the hearing and I could do the rowing.').say(FINCH, 'I’d have to wake her up.').say(TAM, 'You’d have to *throw* something.'); if (here(w, TAM)) agree(s, yes, TAM); agree(s, yes, FINCH, 'What day am I?'); }
-    else agree(s, yes, FINCH, plan === 'bridge' ? 'I shan’t go over it. I’d just like to hear people doing it.' : 'I’ve set my watch by that bell for forty years. It’s never been right.');
+    else agree(s, yes, FINCH, plan === 'bridge' ? 'I won’t go over it. I’d just like to hear people doing it.' : 'I’ve set my watch by that bell for forty years. It’s never been right.');
   }
   if (wren) {
-    s.say(WREN, 'I’ve got a program that can work out who does which night.', { to: PIM }).say(PIM, 'Is it any good?').say(WREN, 'It’s perfect. Nobody can stand it. So I walked round and asked them instead.').thing('sheet', `p:${WREN}`);
+    s.say(WREN, 'I’ve got a program that can work out who does which night.', { to: PIM }).say(PIM, 'Is it any good?').say(WREN, 'It’s perfect. Nobody can stand it. So I walked around and asked them instead.').thing('sheet', `p:${WREN}`);
     if (plan === 'knock') { s.see('It’s a sheet of paper with seven columns. She’s put herself in one, in pencil.'); agree(s, yes, WREN); } else s.see('It’s a sheet of paper with everybody in the hall on it, and which side she thinks they’ll sit.');
     if (terms.has('steps') && terms.has('south')) s.say(WREN, 'You’ve got north and south on here.').say(PIM, 'I know.').say(WREN, 'On the same *boat*.');
   }
@@ -503,13 +503,13 @@ export const pim3: Script = function* (s) {
     ...(sure.has('count') || !cord ? [] : inclined(s, 'tally', { id: 'count', say: 'Count who’s in it already', on: way === 'boats' ? 'ferry.first' : 'bridge.east', how: 'count', cost: 1 })),
   ];
   const lasts = (): Act[] => cord ? [
-    { id: 'ring', say: 'Ring', on: way === 'boats' ? 'ferry.cord' : 'bridge.cord', how: 'pull', play: 'bell', weigh: true, aside: sure.has('count') ? (way === 'boats' ? 'There’s fourteen of them. Six for the bus.' : 'There’s a plane up there with one person in it, and a light on.') : sure.size ? 'It’s gone ten past.' : 'It’s ten past.' },
+    { id: 'ring', say: 'Ring', on: way === 'boats' ? 'ferry.cord' : 'bridge.cord', how: 'pull', play: 'bell', weigh: true, aside: sure.has('count') ? (way === 'boats' ? 'There’s fourteen of them. Six for the bus.' : 'There’s a plane up there with one person in it, and a light on.') : sure.size ? 'It’s after ten past.' : 'It’s ten past.' },
     { id: 'wait', say: 'Take your hand off the cord', on: way === 'boats' ? 'ferry.cord' : 'bridge.cord', how: 'leave', weigh: true, aside: sure.has('feet') ? `One person. Something heavy. About two minutes.${home()}` : home() ? home().trim() : 'It’s ten past. It’s been ten past before.' },
   ] : [{ id: 'answer', say: 'Knock back', on: 'rail.post', how: 'knock', play: 'knock', weigh: true, aside: 'So that they know.' }, { id: 'row', say: 'Just go', on: 'landing.boat', how: 'leave', weigh: true, aside: 'It’s nine minutes.' }];
   let last = yield* s.ask('last', [...also(), ...lasts()], { self: cord ? 'wait' : 'answer', touches: ['ferry', 'home'] });
   while (last.a === 'feet' || last.a === 'count') {
     sure.add(last.a); used(s, last.a === 'feet' ? 'listen' : 'tally', cord, 1);
-    if (last.a === 'count') s.see(way === 'boats' ? 'Fourteen. Six of them have got their coats done up already. One of them’s asleep.' : 'The plane goes round again, quite low. It waggles its wings.');
+    if (last.a === 'count') s.see(way === 'boats' ? 'Fourteen. Six of them have got their coats done up already. One of them’s asleep.' : 'The plane goes around again, quite low. It waggles its wings.');
     else if (cord) s.hear('stepRun', 'One person. They’ve stopped. They’re picking something up. Now they’re running again.', { at: way === 'bridge' ? 'bridge.west' : 'pier.root', beats: [0, 34, 70, 200, 236, 270, 304], gain: .6 });
     else s.rest(2.6).think('Nothing. They’ve stopped. They’re listening as well.');
     last = yield* s.ask('last', [...also(), ...lasts()], { self: cord ? 'wait' : 'answer', touches: ['ferry', 'home'] });

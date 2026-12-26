@@ -1,0 +1,104 @@
+The same hundred on the rules before the last mends (RULES 5).
+
+town  people: first, least, most, last   laws broken   seconds   how it stands after thirty years                                       digest
+------------------------------------------------------------------------------------------------------------------------------------------------------
+   1          2,133  1,866 2,159 1,876   none               42   cooperative, shut more than once, 6-7 sailings, fewer people             0d30b42344a68783
+   2          2,131  1,863 2,150 1,963   none               43   cooperative, shut once, 6-7 sailings, fewer people                       db5844b4cc88d36f
+   3          2,130  1,862 2,182 1,931   none               48   cooperative, shut never, 4-5 sailings, fewer people                      2c3efcc00bcdf6ce
+   4          2,132  1,937 2,174 1,974   none               45   cooperative, shut never, 4-5 sailings, fewer people                      0d3dd254be125021
+   5          2,131  1,903 2,176 1,972   none               47   outside, shut never, 6-7 sailings, fewer people                          f2dc9fcf254a5465
+   6          2,130  1,913 2,163 1,946   none               48   astley, shut never, 6-7 sailings, fewer people                           e797025aa1dfa53b
+   7          2,131  2,039 2,224 2,075   none               44   cooperative, shut never, 6-7 sailings, as many people                    09266efa042d2330
+   8          2,131  1,762 2,200 1,807   none               39   shut, shut more than once, 4-5 sailings, fewer people                    b389aca5c6090255
+   9          2,132  1,816 2,162 1,835   none               41   cooperative, shut never, 4-5 sailings, fewer people                      c1ef484aed26722b
+  10          2,130  1,914 2,179 1,962   none               40   astley, shut never, 6-7 sailings, fewer people                           eb72da27ab56ea8b
+  11          2,131  1,857 2,157 1,988   none               42   cooperative, shut never, 4-5 sailings, fewer people                      7bf3be052749679d
+  12          2,132  1,934 2,250 1,941   none               46   shut, shut more than once, 4-5 sailings, fewer people                    9d307d5779905b67
+  13          2,131  1,972 2,150 2,036   none               42   outside, shut more than once, 4-5 sailings, as many people               40eba704030e89ca
+  14          2,131  1,757 2,176 1,837   none               39   shut, shut more than once, 0-3 sailings, fewer people                    61c0dc44d82721cb
+  15          2,130  1,899 2,153 1,898   none               39   shut, shut more than once, 4-5 sailings, fewer people                    bc3fd8ad31d6b9f5
+  16          2,132  1,854 2,171 1,853   none               42   shut, shut more than once, 4-5 sailings, fewer people                    a0803e28ff9a707e
+  17          2,130  1,887 2,148 1,898   none               42   cooperative, shut never, 6-7 sailings, fewer people                      d298959564a70dcc
+  18          2,132  1,852 2,196 1,888   none               42   shut, shut more than once, 4-5 sailings, fewer people                    bea53e54e3d68ff9
+  19          2,130  1,751 2,159 1,823   none               36   shut, shut more than once, 4-5 sailings, fewer people                    e60f07985e2289cb
+  20          2,130  1,930 2,175 1,953   none               42   cooperative, shut once, 6-7 sailings, fewer people                       56c778acfdba330b
+  21          2,132  1,829 2,153 1,855   none               41   cooperative, shut never, 4-5 sailings, fewer people                      a972d562fab86427
+  22          2,134  1,913 2,150 1,952   none               39   cooperative, shut never, 6-7 sailings, fewer people                      4c81172c467da5a5
+  23          2,133  1,782 2,160 1,815   none               38   shut, shut more than once, 4-5 sailings, fewer people                    37978e82dc3b9ac2
+  24          2,134  1,816 2,183 1,816   dead               40   shut, shut more than once, 4-5 sailings, fewer people                    334620cbd35716b3
+  25          2,130  1,833 2,164 1,898   none               41   cooperative, shut never, 6-7 sailings, fewer people                      a58422d55e5c4115
+  26          2,130  1,799 2,177 1,844   none               36   shut, shut more than once, 4-5 sailings, fewer people                    396a0114d8f494e8
+  27          2,130  1,958 2,215 1,972   none               43   shut, shut more than once, 4-5 sailings, fewer people                    25fadb2f4f7cb319
+  28          2,130  1,782 2,184 1,885   none               40   shut, shut more than once, 4-5 sailings, fewer people                    c15af653022e8d6e
+  29          2,132  1,862 2,157 1,911   none               42   shut, shut more than once, 4-5 sailings, fewer people                    44b650160af3f183
+  30          2,132  1,808 2,172 1,880   none               41   shut, shut more than once, 0-3 sailings, fewer people                    1fa85d544aed085e
+  31          2,130  1,870 2,188 1,883   day                44   shut, shut more than once, 4-5 sailings, fewer people                    4d10f817684cfb07
+  32          2,130  1,797 2,179 1,887   none               41   shut, shut more than once, 4-5 sailings, fewer people                    ff9cf42b1db03880
+  33          2,130  1,961 2,171 1,995   none               44   astley, shut once, 6-7 sailings, fewer people                            9672495da097773c
+  34          2,131  1,900 2,145 1,972   none               45   cooperative, shut never, 6-7 sailings, fewer people                      1b951b11b89c682a
+  35          2,131  1,779 2,145 1,821   none               38   shut, shut more than once, 4-5 sailings, fewer people                    0fa5b653d27a044c
+  36          2,131  1,899 2,161 1,946   day                43   cooperative, shut never, 4-5 sailings, fewer people                      c15ef3c9f6bf78f7
+  37          2,132  1,995 2,231 2,021   none               49   shut, shut more than once, 4-5 sailings, fewer people                    792abb53d22d8f36
+  38          2,131  1,888 2,242 1,944   none               53   cooperative, shut never, 4-5 sailings, fewer people                      b8572b1c2fa402bc
+  39          2,132  1,968 2,228 2,010   none               58   shut, shut more than once, 4-5 sailings, fewer people                    dc1db27fca6fcce8
+  40          2,132  1,771 2,163 1,812   none               50   shut, shut more than once, 0-3 sailings, fewer people                    f02f995ea0531a42
+  41          2,131  1,906 2,151 1,909   none               54   cooperative, shut never, 6-7 sailings, fewer people                      3d64cb99a7723229
+  42          2,131  1,940 2,148 1,975   none               54   cooperative, shut never, 4-5 sailings, fewer people                      aeb0c4e0c5bdb86e
+  43          2,130  1,919 2,168 2,044   none               45   cooperative, shut never, 6-7 sailings, as many people                    ddddaf2193de9c0a
+  44          2,131  1,877 2,158 1,892   none               42   shut, shut once, 4-5 sailings, fewer people                              82273dfadcdefdc1
+  45          2,130  1,754 2,161 1,839   none               34   shut, shut more than once, 4-5 sailings, fewer people                    21eeef8183e89401
+  46          2,132  1,907 2,151 1,958   none               42   cooperative, shut never, 4-5 sailings, fewer people                      8f48f3e708f3104b
+  47          2,132  2,050 2,169 2,105   none               48   outside, shut never, 6-7 sailings, as many people                        f6babaf665065574
+  48          2,131  1,810 2,223 1,862   none               40   shut, shut more than once, 4-5 sailings, fewer people                    52a55c0824ddfcb4
+  49          2,131  1,852 2,147 1,859   none               44   shut, shut more than once, 0-3 sailings, fewer people                    089763f87cfaaed9
+  50          2,133  1,875 2,155 1,881   none               45   shut, shut more than once, 4-5 sailings, fewer people                    023e0f7cbd93e769
+  51          2,130  1,935 2,146 1,994   none               49   astley, shut more than once, 6-7 sailings, fewer people                  6f67566143af1f81
+  52          2,131  1,873 2,241 1,914   none               48   shut, shut more than once, 4-5 sailings, fewer people                    0921714dcbec7816
+  53          2,130  2,029 2,231 2,067   none               50   shut, shut more than once, 0-3 sailings, as many people                  e6d1b3aa5efa461f
+  54          2,133  1,931 2,169 1,935   none               54   cooperative, shut never, 6-7 sailings, fewer people                      7a56cf5416758e99
+  55          2,133  1,913 2,247 1,993   none               40   cooperative, shut never, 4-5 sailings, fewer people                      d03a136e751cb08d
+  56          2,133  1,773 2,158 1,805   none               36   shut, shut more than once, 4-5 sailings, fewer people                    217c24419b3138c5
+  57          2,130  1,882 2,152 1,914   none               41   shut, shut more than once, 4-5 sailings, fewer people                    d2fe119d02f59f61
+  58          2,133  1,910 2,165 1,965   none               41   astley, shut once, 6-7 sailings, fewer people                            d715420af2b5733f
+  59          2,130  1,885 2,144 1,917   none               41   astley, shut never, 6-7 sailings, fewer people                           0a3821153d83e9d1
+  60          2,132  1,756 2,159 1,847   none               38   shut, shut more than once, 4-5 sailings, fewer people                    0b4d86b1393a81f7
+  61          2,131  1,756 2,162 1,763   day                44   shut, shut more than once, 4-5 sailings, fewer people                    f90595befc865612
+  62          2,130  1,800 2,211 1,803   none               45   shut, shut more than once, 4-5 sailings, fewer people                    a3b028aca001e994
+  63          2,131  1,816 2,167 1,837   boats              49   shut, shut more than once, 4-5 sailings, fewer people                    63f8b41f7f49d853
+  64          2,130  1,871 2,170 1,953   none               45   shut, shut more than once, 0-3 sailings, fewer people                    a69fcf42bc91dabe
+  65          2,131  1,969 2,147 2,055   none               48   shut, shut more than once, 4-5 sailings, as many people                  27739980c1b60744
+  66          2,131  1,742 2,172 1,762   none               51   astley, shut never, 6-7 sailings, fewer people                           7e981bc40dc7d30a
+  67          2,130  1,862 2,167 1,883   none               42   cooperative, shut never, 4-5 sailings, fewer people                      004ea76116bf7f0a
+  68          2,130  1,830 2,166 1,838   none               42   astley, shut more than once, 6-7 sailings, fewer people                  ec7364b15399ce8c
+  69          2,131  1,915 2,153 1,925   none               51   outside, shut once, 6-7 sailings, fewer people                           1a91e4c90f4bfc06
+  70          2,132  1,876 2,170 1,907   none               45   cooperative, shut never, 6-7 sailings, fewer people                      d8f9673c1dcfea1f
+  71          2,131  1,835 2,162 1,967   none               72   shut, shut more than once, 4-5 sailings, fewer people                    cf93acde185a86fe
+  72          2,131  1,910 2,213 2,006   none               87   shut, shut more than once, 0-3 sailings, fewer people                    225fc722366a1811
+  73          2,130  1,740 2,159 1,772   none               62   shut, shut more than once, 4-5 sailings, fewer people                    f78a65f9d73cfef6
+  74          2,131  1,763 2,139 1,802   none               50   shut, shut more than once, 4-5 sailings, fewer people                    948adc35ef749865
+  75          2,130  1,850 2,147 1,856   none               73   cooperative, shut once, 6-7 sailings, fewer people                       930dae787a22fec6
+  76          2,132  1,939 2,207 1,958   none               75   shut, shut more than once, 4-5 sailings, fewer people                    dd620a5d38413959
+  77          2,131  1,761 2,221 1,840   none               56   cooperative, shut never, 4-5 sailings, fewer people                      9842f000c8281d0e
+  78          2,131  1,888 2,155 1,958   none               50   shut, shut more than once, 4-5 sailings, fewer people                    eccf705db38908ba
+  79          2,132  1,846 2,147 1,960   none               66   cooperative, shut once, 4-5 sailings, fewer people                       87559c9afadb32e4
+  80          2,130  1,741 2,165 1,826   none               63   shut, shut more than once, 4-5 sailings, fewer people                    d66baac591258b29
+  81          2,130  1,805 2,169 1,843   none               38   shut, shut more than once, 4-5 sailings, fewer people                    7f747fca24d85c4f
+  82          2,130  1,711 2,136 1,826   none               37   shut, shut more than once, 4-5 sailings, fewer people                    65b8802976c379fc
+  83          2,130  1,956 2,159 2,004   none               89   cooperative, shut once, 6-7 sailings, fewer people                       14e642861afac2cd
+  84          2,130  1,899 2,164 1,943   none               84   cooperative, shut never, 6-7 sailings, fewer people                      1e333c1da8d6c451
+  85          2,130  1,856 2,218 1,929   none               49   outside, shut never, 6-7 sailings, fewer people                          6e0251feccef1954
+  86          2,130  1,940 2,142 2,014   none               46   shut, shut more than once, 4-5 sailings, fewer people                    d2350ceb9b3ae0fc
+  87          2,130  1,952 2,207 2,090   none               68   cooperative, shut never, 4-5 sailings, as many people                    d0ff187dffd94fdd
+  88          2,133  1,858 2,165 1,956   none               68   shut, shut once, 4-5 sailings, fewer people                              5e956f6381efb22c
+  89          2,132  1,703 2,146 1,762   none               47   shut, shut more than once, 4-5 sailings, fewer people                    5673fdedc2b30bd1
+  90          2,130  1,976 2,155 2,038   none               55   astley, shut more than once, 6-7 sailings, as many people                563c43a90f16259c
+  91          2,133  2,007 2,174 2,048   none               47   shut, shut once, 4-5 sailings, as many people                            32f35eb390c48482
+  92          2,131  1,856 2,171 1,919   none               39   shut, shut more than once, 4-5 sailings, fewer people                    6382f57bfa6693c4
+  93          2,130  1,852 2,207 1,912   none               40   shut, shut more than once, 4-5 sailings, fewer people                    b243ada94eb3e718
+  94          2,131  1,919 2,154 2,127   none               42   cooperative, shut never, 6-7 sailings, as many people                    8e74a5b8a4158b05
+  95          2,130  1,800 2,187 1,808   none               49   shut, shut once, 4-5 sailings, fewer people                              b0519149c70a3682
+  96          2,131  2,035 2,202 2,099   none               46   cooperative, shut once, 6-7 sailings, as many people                     ef2a3157ea76a44c
+  97          2,133  1,782 2,161 1,857   none               66   shut, shut more than once, 4-5 sailings, fewer people                    4a004314686fb41c
+  98          2,131  1,807 2,157 1,829   none               70   shut, shut more than once, 4-5 sailings, fewer people                    a68eab768859ae2b
+  99          2,131  1,944 2,210 1,958   none               77   cooperative, shut never, 4-5 sailings, fewer people                      4386c4747c854e6c
+ 100          2,130  1,774 2,156 1,780   none               66   shut, shut more than once, 4-5 sailings, fewer people                    3fa71a4e4095c2e3

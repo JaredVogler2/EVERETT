@@ -120,8 +120,8 @@ export function countingIn(s: Scene) {
   s.say(EMMETT, 'I’m only going for the ride. But I’d hate to be the odd one out.');
 }
 export function ruthRings(s: Scene) {
-  s.say(RUTH, 'Bus for the Soonest. Are you on time, Nell?', { via: 'radio' }).say(NELL, 'I’m sat here looking on time.');
-  s.say(RUTH, 'Good. I’ve three for the 6:31 train, and I lost two people that train on Tuesday.', { via: 'radio' });
+  s.say(RUTH, 'Bus for the Soonest. Are you on time, Nell?', { via: 'radio' }).say(NELL, 'I’m sitting here looking on time.');
+  s.say(RUTH, 'Good. I’ve got three for the 6:31 train, and I lost two people that train on Tuesday.', { via: 'radio' });
 }
 export function ruthHears(s: Scene, a: string) {
   if (a === 'ari') s.say(NELL, 'There’s a boy coming for yours. Tall. You’ll know him, he’ll be late.').say(RUTH, 'Is this his first night?', { via: 'radio' }).say(NELL, 'You didn’t hear it from me.');
@@ -172,7 +172,7 @@ function chart(s: Scene) {
   s.me({ look: 'ferry.chart', act: 'look', at: 'ferry.chart' });
   s.see('The chart of the Cut. The islands come and go, so the children aboard get to name them. CHEESE. MY DAD’S BACK. A long thin one says PLEASE LET ME DRIVE.');
   s.see('Down the margin in pencil there’s a different list. Little upright strokes, in fives.');
-  s.think('That’s everyone I’ve seen still on the dock when I looked round. Thirty-one since June.');
+  s.think('That’s everyone I’ve seen still on the dock when I looked around. Thirty-one since June.');
   learn(s, 'tally');
 }
 function sock(s: Scene) {
@@ -413,7 +413,7 @@ export const wren: Script = function* (s) {
     { id: 'still', say: still, on: 'wren.pillow', how: 'hold' },
   ];
   const trashcan = () => s.until(lights).hear('chair', undefined, { at: 'hall', gain: .4 }).say(PIM, 'Ladies and gentlemen. This is a trash can.', { via: 'far' }).hear('clap', 'Down in the street, a lot of people clap for longer than you’d expect.', { at: 'hall', gain: .5 });
-  const dark = () => { s.until(lights).say(INES, 'That’s lights, love.').say(WREN, 'He said.').say(INES, 'I know he did.'); s.thing('lamp', 'wren.lamp', 'off').hear('switch', undefined, { at: 'wren.lamp' }).go(INES, 'wren.door', { gait: 'walk' }); };
+  const dark = () => { s.until(lights).say(INES, 'That’s lights, honey.').say(WREN, 'He said.').say(INES, 'I know he did.'); s.thing('lamp', 'wren.lamp', 'off').hear('switch', undefined, { at: 'wren.lamp' }).go(INES, 'wren.door', { gait: 'walk' }); };
 
   if (kitIn && byFerry) {
     s.until(door).hear('step', 'Boots on the outside stair.', { at: 'wren.outside', beats: [0, 38, 76, 114] });

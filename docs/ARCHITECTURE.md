@@ -175,7 +175,7 @@ two.shares(until?)               // how much of what differs has a way back, and
 
 Each step is `{ side, event, about }`. Where `about.by` is `record`, the event is one of the written causes of the step before it. Everywhere else it is a comparison: the last thing before it that was different, in either town, for the same home, the same post, the same people or the same household. `parted` is where the record of its own town runs out: the last step written down as a cause that is in only one of the two, with the `side` it is on. `both` are the causes of that one, which the two towns share. Nobody in either town knows what comes after it, and whoever shows it has to say that two histories are being compared.
 
-**Ten of them** are kept in `content/came.ts`, picked out of 240 pairs because the difference can be seen from the road and the way back is written down from one end to the other, by way of people the story never cast. `test/came-seen.test.ts` lives all ten through both ways, so any change of the town’s rules that spoils one is heard of there.
+**Ten of them** are kept in `content/came.ts`, picked out of 168 pairs (`node tools/twice.ts --look 1-14`) because the difference can be seen from the road and the way back is written down from one end to the other, by way of people the story never cast. `test/came-seen.test.ts` lives all ten through both ways, so any change of the town’s rules that spoils one is heard of there.
 
 ```ts
 for (const x of TWICE) { // { seed, c, key, other, year, place, what?, name?, told: 'here' | 'there' | 'both' }

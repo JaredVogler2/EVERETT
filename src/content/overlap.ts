@@ -93,7 +93,7 @@ export const beside: Script = function* (s) {
       ...(dell.two ? [] : [{ id: 'pier', say: 'Look back down the pier', on: 'crossing.kit', how: 'look', cost: 1 } as Act]),
       ...(dell.tune && !stolen ? [never({ id: 'again', say: 'Play that again', on: 'ferry.dellRail', how: 'drum', cost: 1 }, 'She hasn’t rung it yet.')] : []),
     ];
-    if (left.size) acts.push(never({ id: 'say', say: dell.up ? 'Go round to her door' : 'Say something', on: `p:${NELL}`, how: 'talk', cost: 1 }, dell.spoke ? 'That was all I ever said to her.' : i ? 'I still hadn’t said a word.' : 'I never said a word.'));
+    if (left.size) acts.push(never({ id: 'say', say: dell.up ? 'Go around to her door' : 'Say something', on: `p:${NELL}`, how: 'talk', cost: 1 }, dell.spoke ? 'That was all I ever said to her.' : i ? 'I still hadn’t said a word.' : 'I never said a word.'));
     if (!dell.up) acts.push(never({ id: 'fore', say: 'Get up and go to the front', on: 'ferry.wing', how: 'walk', walk: true, cost: 1 }, 'I kept my seat.'));
     const r = yield* s.ask('now', acts, { self: dell.up ? 'watch' : 'tap' }), a = r.a; let lost = false;
     if (a === 'tap') {
@@ -121,7 +121,7 @@ export const beside: Script = function* (s) {
   s.does(NELL, 'hold', { at: 'ferry.cord', loop: true }).looks(NELL, dell.up ? 'ferry.dellRail' : 'ferry.clock').see(dell.up ? 'Her hand goes up to the cord. She isn’t looking at the clock. She’s looking at your seat. There’s nobody in it.' : 'Her hand goes up to the cord, and stays there.');
   // She takes as long as she took. If nobody says anything in that time, that's that.
   const chance: Act[] = [{ id: 'still', say: dell.up ? 'Stay where you are' : 'Sit there', on: dell.up ? `p:${NELL}` : 'ferry.dellRail', how: 'wait', with: { after: Math.max(60, Math.min(200, past.held)) } }];
-  if (left.size) chance.push(never({ id: 'say', say: dell.up ? 'Go round to her door' : 'Say something', on: `p:${NELL}`, how: 'talk' }, 'I looked at my boots.'));
+  if (left.size) chance.push(never({ id: 'say', say: dell.up ? 'Go around to her door' : 'Say something', on: `p:${NELL}`, how: 'talk' }, 'I looked at my boots.'));
   const last = yield* s.ask('ten', chance, { self: 'still' });
   if (last.a === 'say') { wakes(); if (dell.up) s.me({ mark: 'ferry.wing', look: `p:${NELL}` }); s.looks(NELL, 'me').rest(.6); yield* speaks(true); s.does(NELL, 'hold', { at: 'ferry.cord', loop: true }).rest(1.4); }
   else if (!(last.p as { by?: string } | undefined)?.by) s.rest(Math.min(9, Math.max(1, past.held / 10)));           // unless the waiting has already been done
@@ -278,7 +278,7 @@ function stops(s: Scene, look: string) {
   else if (look === 'chart') s.does(NELL, 'idle').looks(NELL, 'me').see('She keeps one finger on her place. Then she looks at you, and it isn’t on her place any more.');
   else if (look === 'sock') s.looks(NELL, 'me').thing('sock', 'ferry.socks').see('She puts the sock down.');
   else if (look === 'dell') s.looks(NELL, 'me').say(NELL, 'You’ll wear a—', { to: DELL }).say(DELL, 'Can I just—').say(NELL, 'Go on. Mine’ll keep.');
-  else s.looks(NELL, 'me').see('She looks round. She doesn’t let go of it.');
+  else s.looks(NELL, 'me').see('She looks around. She doesn’t let go of it.');
 }
 /** He plays her bell before she's rung it. */
 function hersFirst(s: Scene, beats: number[]) {

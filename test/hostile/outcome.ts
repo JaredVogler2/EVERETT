@@ -16,7 +16,7 @@
 import type { Town } from '../../src/core/town/index.ts';
 
 export interface Outcome { class: string; story: string }
-const WORKS: [RegExp, string][] = [[/Linus has the works/, 'Linus'], [/hands own the works now/, 'the hands'], [/Astley has bought/, 'Astley'], [/head office has|bought by|under new people/, 'new people'], [/open again, and the hands/, 'opened by the hands'], [/Astley has opened/, 'opened by Astley'], [/shut for its debts|cannot meet the wages/, 'broke'], [/everyone paid/, 'shut, all paid'], [/building to let/, 'shut, to let'], [/head office has shut/, 'shut by head office'], [/open again/, 'opened']];
+const WORKS: [RegExp, string][] = [[/Linus has the works/, 'Linus'], [/hands own the works now/, 'the hands'], [/Astley has bought/, 'Astley'], [/head office has|bought by|under new people/, 'new people'], [/open again, and the hands/, 'opened by the hands'], [/Astley has opened/, 'opened by Astley'], [/shut for its debts|cannot meet the wages/, 'broke'], [/everyone paid/, 'shut, all paid'], [/building for rent/, 'shut, for rent'], [/head office has shut/, 'shut by head office'], [/open again/, 'opened']];
 export function outcome(t: Town, residents: number): Outcome {
   const l = t.events({ kinds: ['works', 'closed', 'opened'] }), c = t.census(), story: string[] = []; let shut = 0;
   for (const e of l) { if (e.kind === 'closed') shut++; const note = e.note ?? '', w = (e.kind === 'closed' ? WORKS.slice(6, 10) : e.kind === 'opened' ? [WORKS[4], WORKS[5], WORKS[3], WORKS[10]] : WORKS.slice(0, 4)).find(([r]) => r.test(note))?.[1]; if (w && story[story.length - 1] !== w) story.push(w); }

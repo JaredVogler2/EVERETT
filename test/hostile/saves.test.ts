@@ -13,6 +13,8 @@ import { rig } from '../../src/content/rig.ts';
 import { EARLIER, STUCK, type Offer } from '../../src/play/pause/vault.ts';
 import { createKeeper, Crash, WORDS, type Point, type SaveDoc } from '../../src/save/index.ts';
 import { blob, Drawer, forge, join, seal, utf8 } from '../save/kit.ts';
+import { unpackWorld } from '../../src/core/world.ts';
+import { wander } from '../wander.ts';
 import { dice } from './kit.ts';
 import { copy, fromAnswers, signed, Table, type Shelves } from './table.ts';
 
@@ -130,6 +132,11 @@ test('ten histories, looked into in any order, stay the ten they were', async ()
   const { doc, shelves } = await t.host.ask({ k: 'save' }), g = quickly(Game.open(rig(), copy(doc))), h = quickly(Game.open(rig(), doc, shelves)); for (const id of ids) { assert.equal(g.digest(id), was.get(id)); assert.equal(h.digest(id), was.get(id)); }
 });
 
+test('the same town with every key of its file in another place, and what it lived kept in another order', () => {
+  let state = 99; const roll = (n: number): number => { state = (Math.imul(state, 1103515245) + 12345) >>> 0; return Math.floor(state / 4294967296 * n); }, mixed = <T>(l: readonly T[]): T[] => { const o = [...l]; for (let i = o.length - 1; i > 0; i--) { const j = roll(i + 1); [o[i], o[j]] = [o[j], o[i]]; } return o; };
+  const deep = (v: unknown): unknown => Array.isArray(v) ? v.map(deep) : v && typeof v === 'object' ? Object.fromEntries(mixed(Object.entries(v)).map(([k, x]) => [k, deep(x)])) : v;
+  for (const seed of [1, 7]) { const g = Game.create(rig(), seed); for (let n = 0; n < 24; n++) g.act(g.suggest()!); const d = g.digest(), doc = copy(g.save()); for (let i = 0; i < 6; i++) { const h = quickly(Game.open(rig(), deep(doc) as typeof doc)); assert.equal(h.digest(), d); assert.equal(h.view.key, g.view.key); } }
+});
 test('looking at a town that has been built changes nothing, whoever looks and whenever they look at', async () => {
   const t = await Table.lay(5); await t.roam(5, f => f.view.t > START + YEAR); const was = await t.digest(), before = JSON.stringify((await t.host.ask({ k: 'save' })).doc), now = t.view.t;
   for (const at of [now, now + 1, now + DAY, now - 40 * DAY, now + 10 * YEAR, START, 0, -1, 1.5]) { let r; try { r = await t.host.ask({ k: 'crowd', spots: ['landing', 'ferry', 'hall'], t: at, most: 50 }); } catch { /* not a time anybody could look at */ } void r; assert.equal(await t.digest(), was, `somebody looked at ${at}`); }
@@ -146,4 +153,14 @@ test('the page and the engine, given the same answers, live the same life', asyn
   // The host lets go of the thread whenever it has worked for a moment, and here something else happens in between.
   let waits = 0; const t = await Table.lay(5, undefined, async () => { waits++; await new Promise(r => setImmediate(r)); }); await t.roam(5, f => f.view.t > START + 12 * YEAR, 900); const { doc } = await t.host.ask({ k: 'save' }), was = await t.digest();
   assert.equal(fromAnswers(doc), was); const g = Game.create(rig(), 5); for (const c of doc.branches[0].log as Cmd[]) g.act(c.a, c.p, c.w); assert.equal(g.digest(), was); console.log(`# ${((t.view.t - START) / YEAR).toFixed(1)} years, and the host let go ${waits} times on the way`);
+});
+test('DEFECT 29, core/game.ts open(): the rules have changed since it was saved, and a town that is all there is refused', () => {
+  // Every town has the number of the rules in its sum. With new rules the years that were put away no longer added up, so they were thrown out and everything was lived again from the first evening.
+  // That stops at the first question that is asked differently now. Nobody could have opened any town they had.
+  const g = wander(4, 'nell', (_g, sc) => sc.at(-1) === 'ruth', { most: 200, town: 5 }).game; g.act(g.suggest()!); const doc = { ...g.save(), rules: 'long ago' }, shelves = g.shelves(), here = shelves[doc.here], now = rig(), at = g.world.t;
+  shelves[doc.here] = { ...here, sum: unpackWorld(here.world, now.town, now.open).digest('long ago') };
+  const since = { ...now, scenes: { ...now.scenes, nell: function* () { throw new Error('the first evening is being lived again'); } as unknown as (typeof now.scenes)[string] } };
+  const again = quickly(Game.open(since, JSON.parse(JSON.stringify(doc)), shelves)); assert.equal(again.view.key, g.view.key); assert.equal(again.world.t, at); assert.deepEqual(again.log, g.log); assert.equal(again.digest(), g.digest(), 'from here on it goes by the new ones'); again.act(again.suggest()!); assert.equal(again.log.length, g.log.length + 1);
+  // One that does not add up under its own rules either is still not taken at its word.
+  const bent = structuredClone(shelves); bent[doc.here] = { ...bent[doc.here], sum: 'something else' }; assert.throws(() => quickly(Game.open(since, JSON.parse(JSON.stringify(doc)), bent)), /lived again/);
 });

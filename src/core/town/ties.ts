@@ -35,9 +35,11 @@ const BOTH = word('both sides');
 /** p's opinion of q moves, because of `by`. Strangers become acquaintances if it moves enough to notice. */
 export function feel(s: State, p: number, q: number, trust: number, warm: number, strain = 0, met = true, by = s.events.n > s.fresh ? s.events.n : 0): void {
   if (!p || !q || p === q) return;
-  let i = slot(s, p, q); if (i < 0) { if (Math.abs(trust) + Math.abs(warm) + strain < 8) return; i = tie(s, p, q, TIE.acquaintance, 40, 25); if (i < 0) return; }
-  const P = s.people; P.tTrust[i] = clamp(P.tTrust[i] + trust, 0, 100); P.tWarm[i] = clamp(P.tWarm[i] + warm, 0, 100); P.tStrain[i] = clamp(P.tStrain[i] + strain, 0, 100); if (by) P.tLast[i] = by; if (met) P.tMet[i] = Math.max(P.tMet[i], s.now);
+  let i = slot(s, p, q); if (i < 0) { if (Math.abs(trust) + Math.abs(warm) + strain < 8) return; const b = slot(s, q, p); i = tie(s, p, q, TIE.acquaintance, 40, 25, 0, met || b < 0 ? s.now : s.people.tMet[b]); if (i < 0) return; }
+  const P = s.people; P.tTrust[i] = clamp(P.tTrust[i] + trust, 0, 100); P.tWarm[i] = clamp(P.tWarm[i] + warm, 0, 100); P.tStrain[i] = clamp(P.tStrain[i] + strain, 0, 100); if (by) P.tLast[i] = by; if (met) saw(s, p, q, s.now);
 }
+/** Two people met. It was the same minute for both of them, whatever either of them made of it. */
+function saw(s: State, p: number, q: number, t: number): void { const P = s.people; for (const i of [slot(s, p, q), slot(s, q, p)]) if (i >= 0) P.tMet[i] = Math.max(P.tMet[i], t); }
 export function forget(s: State, i: number): void { const P = s.people; P.tTo[i] = 0; P.tKind[i] = 0; P.tTrust[i] = 0; P.tWarm[i] = 0; P.tStrain[i] = 0; P.tMet[i] = 0; P.tWhy[i] = P.tLast[i] = 0; }
 /** What first put p and q in the same place, if either of them still has it. */
 export function begun(s: State, p: number, q: number): number { const i = slot(s, p, q), k = slot(s, q, p); return i >= 0 && s.people.tWhy[i] || k >= 0 && s.people.tWhy[k] || 0; }
@@ -77,7 +79,7 @@ export function season(s: State, p: number): void {
     const together = P.house[q] === P.house[p], near = together || firm && P.post[q] && s.posts.firm[P.post[q]] + 1 === firm || s.spotOf(q) === home || k <= KIN || k === TIE.friend && chance(34 + s.temperOf(p, 2) * 3 + (P.tWarm[i] > 64 ? 22 : 0), 100, s.seed, KEEPS, s.lot(p), s.lot(q), y);
     const w = roll(9, s.seed, DRIFT, s.lot(p), s.lot(q), y);
     if (near) {
-      const ago = roll(20 * 760, s.seed, DRIFT, s.lot(p), s.lot(q), y + 1000); P.tMet[i] = Math.max(P.tMet[i], (dayOf(s.now) - 1 - Math.floor(ago / 760)) * DAY + 500 + ago % 760);
+      const ago = roll(20 * 760, s.seed, DRIFT, s.lot(p), s.lot(q), y + 1000); saw(s, p, q, (dayOf(s.now) - 1 - Math.floor(ago / 760)) * DAY + 500 + ago % 760);
       const drift = (w > 5 ? 3 : w > 1 ? 1 : -3) + (s.temperOf(p, 2) - 4 >> 1); P.tWarm[i] = clamp(P.tWarm[i] + drift, 5, k <= KIN ? 100 : 88); P.tTrust[i] = clamp(P.tTrust[i] + (w > 6 ? 2 : w === 0 ? -3 : 0), 0, 100);
       P.tStrain[i] = clamp(P.tStrain[i] + (together ? 1 : 0) - 3 - (w > 4 ? 3 : 0), 0, 100);
     } else { P.tWarm[i] = clamp(P.tWarm[i] - 4 - (w >> 1), 0, 100); P.tStrain[i] = clamp(P.tStrain[i] - 5, 0, 100); }

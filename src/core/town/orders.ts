@@ -39,7 +39,7 @@ export function due(s: State, k: number): void {
     case PLAN.goes: if (s.here(who)) { const l = party(s, who); if (!l.some(p => s.stays(p))) goAway(s, l, say, []); } break;
     case PLAN.asks: learns(s, who, a); break;
     case PLAN.newborn: { const mum = P.partner[to]; if (P.fate[who] === NOBODY && s.here(to) && mum && s.here(mum) && P.pron[mum] === SHE) { birth(s, mum, to, who); if (s.here(who)) P.stay[who] = L.b[k]; } break; }
-    case PLAN.quits: if (P.post[who] && P.rWork[who] === a) leaveJob(s, who, 'quit', [], say); break;
+    case PLAN.quits: if (P.post[who] && P.rWork[who] === a && !s.kept(who)) leaveJob(s, who, 'quit', [], say); break;
     case PLAN.sick: fallIll(s, who, a); break;
     case PLAN.word: if (s.here(who) && !P.post[who] && !P.coming[who] && P.seek[who] && !s.posts.shut[a] && !s.posts.who[a] && suits(s, who, a, L.b[k]) > 24) take(s, a, who, [s.posts.why[a]]); break;
   }

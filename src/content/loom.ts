@@ -178,7 +178,7 @@ const DEED: Record<string, string> = {
   'pim1/plan knock': 'Pim asked for a boat that comes', 'pim1/plan bridge': 'Pim asked for a bridge', 'pim1/plan keep': 'Pim asked for the old boat', 'pim2/close ask': 'Pim asked for it anyway', 'pim2/close free': 'Pim did hers for nothing', 'pim2/close roof': 'Pim said mend the roof',
 };
 /** What it cost whoever it was. Only where somebody can say. */
-const TOOK: Record<string, string> = { 'nell/bell wait': 'Four minutes of Nell’s, and telling them so to their faces.', 'nell/bell sail': 'Nell, not looking round.', 'kit/token keep': 'Jo’s night, under other people’s coats.', 'kit/token give': 'Kit’s night, under other people’s coats.', 'ruth/gate hold': 'Three minutes of Ruth’s.', 'ruth/gate leave': 'Ruth, not looking in the mirror.' };
+const TOOK: Record<string, string> = { 'nell/bell wait': 'Four minutes of Nell’s, and telling them so to their faces.', 'nell/bell sail': 'Nell, not looking around.', 'kit/token keep': 'Jo’s night, under other people’s coats.', 'kit/token give': 'Kit’s night, under other people’s coats.', 'ruth/gate hold': 'Three minutes of Ruth’s.', 'ruth/gate leave': 'Ruth, not looking in the mirror.' };
 const WHERE: Record<string, { on: string; id?: string; stage?: (s: Scene, d: Decision) => void }> = {
   'nell/bell': { on: 'ferry.cord', id: 'bell' }, 'kit/token': { on: 'p:3', id: 'token' }, 'ruth/gate': { on: 'p:9', id: 'gate' },
   'gus1/ride': { on: `p:${GUS}`, stage: (s, d) => { s.cut('works', 0, 'office.stairs', { t: d.t, look: `p:${GUS}`, weather: 'fair' }).put(GUS, 'office.sill', { gaze: 'office.window' }); } },
@@ -214,7 +214,7 @@ function stands(town: TownApi, p: PlaceView | null, as: PlaceView, t: number): s
   if (PLAY.test(p.id)) { const s = p.added.find(a => a.what === 'swings'); return p.use === 'used' && s ? `There are ${say(s.n ?? 2)} swings, and ${years(Math.max(1, s.years))} of feet under them.` : 'It’s rough grass.'; }
   if (p.kind === 'home') return p.use !== 'used' ? p.use === 'boarded' ? `It’s boarded up.${been}` : 'It’s empty.' : `${p.who.length ? named(town, p.who.slice(0, 2), t) : 'Somebody'} live${p.who.length > 1 ? '' : 's'} there.`;
   const bench = p.added.find(a => a.what === 'bench'), had = as.added.find(a => a.what === 'bench'); if (bench || had) return bench ? `There’s a bench with ${bench.name}’s name on it.` : 'There’s no bench.';
-  return p.use !== 'used' ? p.use === 'boarded' ? `It’s boarded up.${been}` : `It’s to let.${been}` : p.trade ? `It sells ${p.trade}.` : p.sign?.text ? `It says ${p.sign.text} over the door.` : 'It’s open.';
+  return p.use !== 'used' ? p.use === 'boarded' ? `It’s boarded up.${been}` : `It’s for rent.${been}` : p.trade ? `It sells ${p.trade}.` : p.sign?.text ? `It says ${p.sign.text} over the door.` : 'It’s open.';
 }
 /** What else is not the same, when this is. */
 function elsewhere(mine: TownApi, other: TownApi, t: number, not: string, was: string, now: string): Row[] {

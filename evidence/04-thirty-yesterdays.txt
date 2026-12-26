@@ -1,0 +1,428 @@
+Seed 7, year 10, Mon Oct 14, 10:00 am
+
+
+Thursday, October 10, year 9, at 7:10 am, 12:05 pm, 6:15 pm, 9:30 pm
+  Philippa Birdsall (85, 52)           sleeping@frontNorth  working@launch  working@launch  working@launch
+  Berta Umeh (180, 89)                 sleeping@frontNorth  home@frontNorth  home@frontNorth  sleeping@frontNorth
+  Nadia Bhandari (285, 66)             home@riseTop  home@riseTop  home@riseTop  home@riseTop
+  Rosamund Tomlin (394, 35)            sleeping@workshopRow  home@workshopRow  working@station  working@station
+  Cosmo Kimura (485, 27)               sleeping@frontSouth  home@frontSouth  commuting@frontSouth  working@station
+  Dagfinn Jablonski (596, 40)          working@station  working@station  home@station  home@station
+  Kasimir Lombardi (702, 43)           home@riseMid  home@riseMid  working@hall  home@riseMid
+  Joaquin Patwardhan (788, 61)         working@station  working@station  home@marshRow  home@marshRow
+  Henrike Elmahdi (897, 49)            sleeping@marshRow  home@marshRow  home@marshRow  working@station
+  Hiroshi Esposito (1003, 15)          home@marshRow  school@school  home@marshRow  home@marshRow
+  Jairo Romero (1106, 81)              home@station  home@station  home@station  home@station
+  Teal Mercado (1205, 41)              sleeping@riseFoot  working@school  home@riseFoot  home@riseFoot
+  Renato Kaczmarek (1336, 21)          sleeping@station  home@station  home@station  working@station
+  Halima Balogun (1425, 42)            home@gate  working@gate  home@gate  home@gate
+  Matthias Tran (1521, 89)             home@frontNorth  home@frontNorth  home@frontNorth  home@frontNorth
+  Araceli Kallas (1619, 23)            sleeping@frontSouth  working@workshopRow  home@frontSouth  home@frontSouth
+  Manuela Demarest (1726, 19)          sleeping@station  home@station  home@station  home@station
+  Bernadette Melancon (1820, 13)       sleeping@gate  school@school  home@gate  home@gate
+  Rabia Spurlock (1928, 40)            sleeping@marshRow  working@repair  home@marshRow  out@frontSouth
+  Tomasz Melancon (2037, 55)           home@marshRow  working@school  home@marshRow  home@marshRow
+  Esteban Melancon (2141, 12)          sleeping@gate  school@school  home@gate  home@gate
+  Tilda Cardoso (2255, 49)             sleeping@station  home@station  working@station  working@station
+  Javier Truong (2345, 11)             sleeping@station  school@school  home@station  sleeping@station
+  Ekaterina Richter (2449, 31)         sleeping@frontNorth  home@frontNorth  working@floor  working@floor
+  Prudence Pickering (2536, 7)         sleeping@station  school@school  home@station  sleeping@station
+  Gwen Kallas (2622, 27)               sleeping@marshRow  working@frontSouth  home@marshRow  home@marshRow
+  Lamar Basri (2715, 6)                sleeping@station  school@school  home@station  sleeping@station
+  Nalini Banerji (2799, 30)            home@marshRow  caring@marshRow  home@marshRow  home@marshRow
+  Alejo Guillory (2878, 31)            home@workshopRow  home@workshopRow  home@workshopRow  home@workshopRow
+  Arjun Montoya (2953, 0)              sleeping@station  caring@station  home@station  sleeping@station
+
+Thursday, October 11, year 8, at 7:10 am, 12:05 pm, 6:15 pm, 9:30 pm
+  Philippa Birdsall (85, 52)           sleeping@frontNorth  working@launch  working@launch  working@launch
+  Berta Umeh (180, 89)                 home@frontNorth  home@frontNorth  out@landing  home@frontNorth
+  Nadia Bhandari (285, 66)             home@riseTop  home@riseTop  home@riseTop  commuting@frontSouth
+  Rosamund Tomlin (394, 35)            sleeping@workshopRow  home@workshopRow  working@station  working@station
+  Cosmo Kimura (485, 27)               sleeping@frontSouth  home@frontSouth  commuting@frontSouth  working@station
+  Dagfinn Jablonski (596, 40)          working@station  working@station  home@station  home@station
+  Kasimir Lombardi (702, 43)           home@riseMid  home@riseMid  working@hall  home@riseMid
+  Joaquin Patwardhan (788, 61)         working@station  working@station  home@marshRow  out@club
+  Henrike Elmahdi (897, 49)            sleeping@marshRow  home@marshRow  home@marshRow  working@station
+  Hiroshi Esposito (1003, 15)          home@marshRow  school@school  home@marshRow  home@marshRow
+  Jairo Romero (1106, 81)              home@station  home@station  home@station  home@station
+  Teal Mercado (1205, 41)              sleeping@riseFoot  working@school  home@riseFoot  home@riseFoot
+  Renato Kaczmarek (1336, 21)          sleeping@station  home@station  home@station  working@station
+  Halima Balogun (1425, 42)            home@gate  working@gate  home@gate  home@gate
+  Matthias Tran (1521, 89)             home@frontNorth  home@frontNorth  home@frontNorth  home@frontNorth
+  Araceli Kallas (1619, 23)            sleeping@frontSouth  home@frontSouth  home@frontSouth  home@frontSouth
+  Manuela Demarest (1726, 19)          sleeping@station  school@station  home@station  home@station
+  Bernadette Melancon (1820, 13)       sleeping@gate  school@school  home@gate  home@gate
+  Rabia Spurlock (1928, 40)            home@marshRow  working@repair  home@marshRow  home@marshRow
+  Tomasz Melancon (2037, 55)           sleeping@marshRow  working@school  home@marshRow  home@marshRow
+  Esteban Melancon (2141, 12)          home@gate  school@school  home@gate  sleeping@gate
+  Tilda Cardoso (2255, 49)             sleeping@station  home@station  working@station  working@station
+  Javier Truong (2345, 11)             sleeping@station  school@school  home@station  sleeping@station
+  Ekaterina Richter (2449, 31)         working@floor  working@floor  commuting@ferry  home@frontNorth
+  Prudence Pickering (2536, 7)         sleeping@station  school@school  home@station  sleeping@station
+  Gwen Kallas (2622, 27)               sleeping@marshRow  working@frontSouth  home@marshRow  home@marshRow
+  Lamar Basri (2715, 6)                sleeping@station  school@school  home@station  sleeping@station
+  Nalini Banerji (2799, 30)            home@marshRow  caring@marshRow  home@marshRow  home@marshRow
+  Alejo Guillory (2878, 31)            home@workshopRow  home@workshopRow  home@workshopRow  home@workshopRow
+  Arjun Montoya (2953, 0)              gone@station  gone@station  gone@station  gone@station
+
+The whole of Thursday, October 10
+  Philippa Birdsall (85, 52)
+    12:00 am  sleeping  frontNorth
+     7:47 am  home      frontNorth
+     9:54 am  commuting frontNorth
+     9:55 am  working   launch
+    11:30 pm  commuting landing
+    11:31 pm  sleeping  frontNorth
+  Berta Umeh (180, 89)
+    12:00 am  sleeping  frontNorth, ill in bed
+     9:00 am  home      frontNorth, ill in bed
+     8:30 pm  sleeping  frontNorth, ill in bed
+  Nadia Bhandari (285, 66)
+    12:00 am  sleeping  riseTop
+     6:12 am  home      riseTop
+    12:40 pm  commuting riseTop
+    12:41 pm  commuting riseFoot
+    12:42 pm  out       frontSouth, walking the length of Front Street
+     1:39 pm  commuting frontSouth
+     1:40 pm  commuting riseFoot
+     1:41 pm  home      riseTop
+    10:44 pm  sleeping  riseTop
+  Rosamund Tomlin (394, 35)
+    12:00 am  sleeping  workshopRow
+     7:36 am  home      workshopRow
+     5:40 pm  commuting workshopRow
+     5:41 pm  commuting frontSouth
+     5:49 pm  commuting station
+     5:57 pm  working   station
+    10:02 pm  commuting station
+    10:15 pm  commuting frontSouth
+    10:23 pm  commuting club
+    10:24 pm  commuting shelter
+    10:25 pm  commuting repair
+    10:26 pm  home      workshopRow
+    11:04 pm  sleeping  workshopRow
+  Cosmo Kimura (485, 27)
+    12:00 am  working   station
+     3:02 am  commuting station
+     3:15 am  commuting frontSouth
+     3:23 am  commuting club
+     3:24 am  commuting shelter
+     3:25 am  home      frontSouth
+     3:50 am  sleeping  frontSouth, last night’s shift
+    11:24 am  home      frontSouth
+     6:09 pm  commuting frontSouth
+     6:10 pm  commuting shelter
+     6:11 pm  commuting club
+     6:12 pm  commuting frontSouth
+     6:20 pm  commuting station
+     6:32 pm  working   station
+  Dagfinn Jablonski (596, 40)
+    12:00 am  sleeping  station
+     5:52 am  commuting station
+     5:57 am  working   station
+     2:00 pm  commuting station
+     2:05 pm  home      station
+     2:49 pm  commuting station
+     2:57 pm  commuting frontSouth
+     3:05 pm  commuting club
+     3:06 pm  waiting   school, the school gate
+     3:14 pm  commuting school
+     3:15 pm  commuting club
+     3:16 pm  commuting frontSouth
+     3:24 pm  commuting station
+     3:31 pm  home      station
+    10:21 pm  sleeping  station
+  Kasimir Lombardi (702, 43)
+    12:00 am  sleeping  riseMid
+     7:10 am  home      riseMid
+     8:23 am  commuting riseMid
+     8:24 am  waiting   school, the school gate
+     8:28 am  commuting school
+     8:29 am  home      riseMid
+     1:54 pm  commuting riseMid
+     1:55 pm  working   hall
+     7:00 pm  commuting hall
+     7:01 pm  home      riseMid
+    10:39 pm  sleeping  riseMid
+  Joaquin Patwardhan (788, 61)
+    12:00 am  sleeping  marshRow
+     4:37 am  commuting marshRow
+     4:39 am  commuting frontSouth
+     4:48 am  commuting station
+     4:55 am  working   station
+     1:01 pm  commuting station
+     1:14 pm  commuting frontSouth
+     1:22 pm  commuting club
+     1:23 pm  commuting shelter
+     1:24 pm  commuting repair
+     1:25 pm  commuting frontSouth
+     1:26 pm  commuting marshRow
+     1:27 pm  home      marshRow
+    10:55 pm  sleeping  marshRow
+  Henrike Elmahdi (897, 49)
+    12:00 am  working   station
+     3:00 am  commuting station
+     3:03 am  commuting frontSouth
+     3:07 am  home      marshRow
+     3:32 am  sleeping  marshRow, last night’s shift
+    10:41 am  home      marshRow
+     6:50 pm  commuting marshRow
+     6:51 pm  commuting frontSouth
+     6:55 pm  commuting station
+     6:57 pm  working   station
+  Hiroshi Esposito (1003, 15)
+    12:00 am  sleeping  marshRow
+     6:55 am  home      marshRow
+     8:20 am  commuting marshRow
+     8:22 am  commuting frontSouth
+     8:23 am  commuting repair
+     8:24 am  school    school
+     3:10 pm  out       school
+     3:14 pm  commuting school
+     3:15 pm  out       fishTables
+     5:58 pm  commuting fishTables
+     5:59 pm  commuting repair
+     6:00 pm  commuting frontSouth
+     6:01 pm  commuting marshRow
+     6:02 pm  home      marshRow
+    10:30 pm  sleeping  marshRow
+  Jairo Romero (1106, 81)
+    12:00 am  sleeping  station
+     6:52 am  home      station
+     4:12 pm  commuting station
+     4:17 pm  out       station, at the depot canteen
+     5:22 pm  commuting station
+     5:27 pm  home      station
+    11:28 pm  sleeping  station
+  Teal Mercado (1205, 41)
+    12:00 am  sleeping  riseFoot
+     7:29 am  home      riseFoot
+     7:45 am  commuting riseFoot
+     7:46 am  working   school
+     3:30 pm  commuting school
+     3:31 pm  home      riseFoot
+    10:11 pm  sleeping  riseFoot
+  Renato Kaczmarek (1336, 21)
+    12:00 am  working   station
+     3:00 am  commuting station
+     3:05 am  home      station
+     3:30 am  sleeping  station, last night’s shift
+    10:42 am  home      station
+     4:10 pm  commuting station
+     4:18 pm  commuting frontSouth
+     4:27 pm  shopping  grocer, the week’s shopping
+     4:57 pm  commuting grocer
+     4:58 pm  commuting frontSouth
+     5:07 pm  commuting station
+     5:14 pm  home      station
+     6:52 pm  commuting station
+     6:57 pm  working   station
+  Halima Balogun (1425, 42)
+    12:00 am  sleeping  gate
+     7:10 am  home      gate
+     8:56 am  commuting gate
+     8:57 am  working   gate
+    12:20 pm  out       kitchen, lunch at the union kitchen
+    12:50 pm  working   gate
+     4:00 pm  commuting gate
+     4:01 pm  home      gate
+    10:14 pm  sleeping  gate
+  Matthias Tran (1521, 89)
+    12:00 am  sleeping  frontNorth
+     6:43 am  home      frontNorth
+     7:11 pm  commuting frontNorth
+     7:12 pm  visiting  frontNorth
+     9:08 pm  commuting frontNorth
+     9:09 pm  home      frontNorth
+    11:19 pm  sleeping  frontNorth
+  Araceli Kallas (1619, 23)
+    12:00 am  sleeping  frontSouth
+     7:46 am  home      frontSouth
+     8:53 am  commuting frontSouth
+     8:54 am  working   workshopRow
+     4:00 pm  commuting workshopRow
+     4:01 pm  home      frontSouth
+    11:03 pm  sleeping  frontSouth
+  Manuela Demarest (1726, 19)
+    12:00 am  sleeping  station
+     8:02 am  home      station
+     9:53 am  commuting station
+     9:58 am  waiting   station, at the county office, asking about work
+    10:38 am  commuting station
+    10:43 am  home      station
+    10:20 pm  sleeping  station
+  Bernadette Melancon (1820, 13)
+    12:00 am  sleeping  gate
+     7:37 am  home      gate
+     8:02 am  commuting gate
+     8:03 am  waiting   yardPierHead
+     8:10 am  commuting ferry
+     8:19 am  commuting landing
+     8:20 am  school    school
+     3:10 pm  waiting   school
+     3:11 pm  commuting school
+     3:12 pm  waiting   landing
+     3:18 pm  waiting   shelter
+     4:41 pm  waiting   landing
+     4:45 pm  commuting ferry
+     4:54 pm  commuting yardPierHead
+     4:55 pm  home      gate
+    10:03 pm  sleeping  gate
+  Rabia Spurlock (1928, 40)
+    12:00 am  sleeping  marshRow
+     7:15 am  home      marshRow
+     9:52 am  commuting marshRow
+     9:54 am  commuting frontSouth
+     9:55 am  working   repair
+     6:00 pm  commuting repair
+     6:01 pm  commuting frontSouth
+     6:02 pm  commuting marshRow
+     6:03 pm  home      marshRow
+     8:22 pm  commuting marshRow
+     8:23 pm  commuting frontSouth
+     8:24 pm  out       frontSouth, cards at a friend of a friend’s
+     9:46 pm  commuting frontSouth
+     9:47 pm  commuting marshRow
+     9:48 pm  home      marshRow
+     9:57 pm  sleeping  marshRow
+  Tomasz Melancon (2037, 55)
+    12:00 am  sleeping  marshRow
+     7:05 am  home      marshRow
+     7:42 am  commuting marshRow
+     7:44 am  commuting frontSouth
+     7:45 am  commuting repair
+     7:46 am  working   school
+     3:30 pm  commuting school
+     3:31 pm  commuting repair
+     3:32 pm  commuting frontSouth
+     3:33 pm  commuting marshRow
+     3:34 pm  home      marshRow
+    10:22 pm  sleeping  marshRow
+  Esteban Melancon (2141, 12)
+    12:00 am  sleeping  gate
+     7:24 am  home      gate
+     8:02 am  commuting gate
+     8:03 am  waiting   yardPierHead
+     8:10 am  commuting ferry
+     8:19 am  commuting landing
+     8:20 am  school    school
+     3:10 pm  waiting   school
+     3:12 pm  commuting school
+     3:13 pm  waiting   landing
+     3:19 pm  waiting   shelter
+     4:41 pm  waiting   landing
+     4:45 pm  commuting ferry
+     4:54 pm  commuting yardPierHead
+     4:55 pm  home      gate
+    10:21 pm  sleeping  gate
+  Tilda Cardoso (2255, 49)
+    12:00 am  sleeping  station
+     7:39 am  home      station
+     1:49 pm  commuting station
+     1:54 pm  working   station
+    10:00 pm  commuting station
+    10:05 pm  home      station
+    11:32 pm  sleeping  station
+  Javier Truong (2345, 11)
+    12:00 am  sleeping  station
+     7:36 am  home      station
+     8:07 am  commuting station
+     8:15 am  commuting frontSouth
+     8:23 am  commuting club
+     8:24 am  school    school
+     3:10 pm  out       school
+     3:14 pm  commuting school
+     3:15 pm  commuting club
+     3:16 pm  commuting frontSouth
+     3:24 pm  commuting station
+     3:31 pm  out       station, on the swings
+     4:52 pm  commuting station
+     4:57 pm  home      station
+     8:43 pm  sleeping  station
+  Ekaterina Richter (2449, 31)
+    12:00 am  sleeping  frontNorth
+     7:26 am  home      frontNorth
+    12:26 pm  commuting frontNorth
+    12:27 pm  waiting   landing
+    12:35 pm  commuting ferry
+    12:44 pm  commuting yardPierHead
+    12:45 pm  working   floor
+    10:17 pm  commuting floor
+    10:18 pm  waiting   yardPierHead
+    10:30 pm  commuting launch
+    10:46 pm  commuting landing
+    10:47 pm  home      frontNorth
+    11:36 pm  sleeping  frontNorth
+  Prudence Pickering (2536, 7)
+    12:00 am  sleeping  station
+     7:48 am  home      station
+     8:07 am  commuting station
+     8:15 am  commuting frontSouth
+     8:23 am  commuting club
+     8:24 am  school    school
+     3:10 pm  waiting   school
+     3:14 pm  commuting school
+     3:15 pm  commuting club
+     3:16 pm  commuting frontSouth
+     3:24 pm  commuting station
+     3:31 pm  home      station
+     8:17 pm  sleeping  station
+  Gwen Kallas (2622, 27)
+    12:00 am  sleeping  marshRow
+     7:20 am  home      marshRow
+     8:56 am  commuting marshRow
+     8:57 am  commuting frontSouth
+     8:58 am  working   frontSouth
+     4:00 pm  commuting frontSouth
+     4:01 pm  commuting marshRow
+     4:02 pm  home      marshRow
+     7:02 pm  commuting marshRow
+     7:03 pm  commuting frontSouth
+     7:04 pm  visiting  frontSouth
+     8:55 pm  commuting frontSouth
+     8:56 pm  commuting marshRow
+     8:57 pm  home      marshRow
+    10:15 pm  sleeping  marshRow
+  Lamar Basri (2715, 6)
+    12:00 am  sleeping  station
+     7:38 am  home      station
+     8:07 am  commuting station
+     8:15 am  commuting frontSouth
+     8:23 am  commuting club
+     8:24 am  school    school
+     3:10 pm  waiting   school
+     3:19 pm  commuting school
+     3:20 pm  commuting club
+     3:21 pm  commuting frontSouth
+     3:29 pm  commuting station
+     3:36 pm  home      station
+     8:28 pm  sleeping  station
+  Nalini Banerji (2799, 30)
+    12:00 am  sleeping  marshRow
+     7:04 am  home      marshRow
+     8:45 am  caring    marshRow
+     5:00 pm  home      marshRow
+    10:45 pm  sleeping  marshRow
+  Alejo Guillory (2878, 31)
+    12:00 am  sleeping  workshopRow
+     7:08 am  home      workshopRow
+     9:42 am  commuting workshopRow
+     9:43 am  shopping  grocer, the week’s shopping
+    10:14 am  commuting grocer
+    10:15 am  home      workshopRow
+    10:17 am  commuting workshopRow
+    10:18 am  commuting frontSouth
+    10:26 am  commuting station
+    10:34 am  waiting   station, at the county office, asking about work
+    11:14 am  commuting station
+    11:23 am  commuting frontSouth
+    11:31 am  home      workshopRow
+    11:21 pm  sleeping  workshopRow
+  Arjun Montoya (2953, 0)
+    12:00 am  sleeping  station
+     7:41 am  home      station
+     8:10 am  caring    station, with the minder
+     4:34 pm  home      station
+     7:02 pm  sleeping  station
+
+23 of them have since been given another job, and two hundred days have gone by. Every answer is the same as it was.

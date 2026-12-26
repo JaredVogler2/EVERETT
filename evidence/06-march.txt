@@ -1,0 +1,152 @@
+The evening in March as text, on five routes: town 1, where Jo slept at the yard in October and Gus told her it would not happen again. What is after === is what Gus chose.
+
+=== n8 word word n12 plain mine
+[March Five months go by 5:40 pm]
+  HOLLIS: Island plane.
+  GUS: Good evening, Hollis.
+  HOLLIS: She hit a crab pot. They want her at first light.
+  GUS: How long?
+  HOLLIS: An hour. Hour and a quarter. Two of you, and me to look at it.
+  Twenty to six. Everybody’s got a coat on. There’s one token in the tin till tomorrow, with a piece of tape on it that says HOLLIS.
+  5:40 pm ? Ask Kit to stay (He’s buttoned up wrong.) | >Ask Jo to stay (She’s looking for her other boot.) | Ask Dell to stay (He’s done it before.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  5:42 pm ? Give her the token in the tin (That’s Hollis’s.) | >“I’ll see you across.” (You told her in October it wouldn’t happen again.) | Just ask (Time and a half. Don’t mention the boat.)
+  GUS: Could you give me till seven? I’ll see you across.
+  JO: Token first.
+  GUS: Don’t you trust me?
+  JO: I do. I’ve also slept on your floor.
+  5:42 pm ? Give her the token in the tin (That’s Hollis’s.) | Give her yours (You’d be on the coats.) | >“You’ve got my word.” (It’s all that’s left till tomorrow.)
+  GUS: You’ve got my word.
+  JO: Not tonight, Gus.
+  5:42 pm ? Ask Kit to stay (He’s buttoned up wrong.) | >Ask Dell to stay (He’s done it before.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  5:44 pm ? Give him the token in the tin (That’s Hollis’s.) | “I’ll see you across.” (You told Jo in October it wouldn’t happen again.) | >Just ask (Time and a half. Don’t mention the boat.)
+  GUS: Could you give me till seven?
+  DELL: Could I have the token first?
+  GUS: Is that you asking?
+  DELL: It’s my mom.
+  5:44 pm ? Give him the token in the tin (That’s Hollis’s.) | >Give him yours (You’d be on the coats.) | “You’ve got my word.” (It’s all that’s left till tomorrow.)
+  He puts it in a pocket and does the button up.
+[  8:00 am]
+  HOLLIS: That’s fine.
+  He signs. It’s seven minutes past seven, and you can hear the launch.
+  DELL: How are you getting home?
+  GUS: I’ve got a chair upstairs.
+  DELL: There’s a bolt in it.
+[Payday Eight months go by 8:00 am]
+  Linus is laying out the pay envelopes, square to the edge of the desk. Nineteen of them. The last two are flat. One says MARROW and one says VANE.
+  GUS: Two thin ones.
+  LINUS: We said we’d go last.
+  GUS: I know what we said.
+  LINUS: We can pay everybody today. We can pay most of everybody next Friday.
+  GUS: And the one after?
+  LINUS: I’ve stopped doing that page.
+  LINUS: You can shut Four. You can send the nights home. You can put your house on it. You can give it to the crew, if there is a crew.
+  GUS: What would you do?
+  LINUS: Sell it to Corvin Astley while there’s enough left to pay them properly. I’d do it today, and I’d hate it.
+  LINUS: He wants to know by five.
+
+=== n3 tin n8 tin no
+[March Five months go by 5:40 pm]
+  HOLLIS: Island plane.
+  GUS: Good evening, Hollis.
+  HOLLIS: She hit a crab pot. They want her at first light.
+  GUS: How long?
+  HOLLIS: An hour. Hour and a quarter. Two of you, and me to look at it.
+  Twenty to six. Everybody’s got a coat on. There’s one token in the tin till tomorrow, with a piece of tape on it that says HOLLIS.
+  5:40 pm ? >Ask Kit to stay (He’s buttoned up wrong.) | Ask Jo to stay (She’s looking for her other boot.) | Ask Dell to stay (He’s done it before.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  5:42 pm ? >Give him the token in the tin (That’s Hollis’s.) | “I’ll see you across.” (You told Jo in October it wouldn’t happen again.) | Just ask (Time and a half. Don’t mention the boat.)
+  GUS: Could you give me till seven?
+  He puts it back in the tin.
+  KIT: It’s bath night, Gus. There’s three of them.
+  5:42 pm ? >Ask Jo to stay (She’s looking for her other boot.) | Ask Dell to stay (He’s done it before.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  5:44 pm ? >Give her the token in the tin (That’s Hollis’s.) | “I’ll see you across.” (You told her in October it wouldn’t happen again.) | Just ask (Time and a half. Don’t mention the boat.)
+  GUS: Could you give me till seven?
+  JO: That says Hollis.
+  GUS: I can read.
+[  7:07 pm]
+  HOLLIS: That’s fine.
+  He signs. It’s seven minutes past seven, and you can hear the launch.
+  HOLLIS: There was one in there.
+  GUS: There was.
+  7:07 pm ? Give him yours (You’d be on the coats.) | >Say nothing (He’s got a plane to sleep in.)
+  HOLLIS: She’s dry, anyway.
+  He climbs into the island plane with his lunch box and shuts the door.
+[Payday Eight months go by 8:00 am]
+  Linus is laying out the pay envelopes, square to the edge of the desk. Nineteen of them. The last two are flat. One says MARROW and one says VANE.
+  GUS: Two thin ones.
+  LINUS: We said we’d go last.
+  GUS: I know what we said.
+  LINUS: We can pay everybody today. We can pay most of everybody next Friday.
+  GUS: And the one after?
+  LINUS: I’ve stopped doing that page.
+  LINUS: You can shut Four. You can send the nights home. You can put your house on it. You can give it to the crew, if there is a crew.
+  GUS: What would you do?
+  LINUS: Sell it to Corvin Astley while there’s enough left to pay them properly. I’d do it today, and I’d hate it.
+  LINUS: He wants to know by five.
+
+=== n12 word word no
+[March Five months go by 5:40 pm]
+  HOLLIS: Island plane.
+  GUS: Good evening, Hollis.
+  HOLLIS: She hit a crab pot. They want her at first light.
+  GUS: How long?
+  HOLLIS: An hour. Hour and a quarter. Two of you, and me to look at it.
+  Twenty to six. Everybody’s got a coat on. There’s one token in the tin till tomorrow, with a piece of tape on it that says HOLLIS.
+  5:40 pm ? Ask Kit to stay (He’s buttoned up wrong.) | Ask Jo to stay (She’s looking for her other boot.) | >Ask Dell to stay (He’s done it before.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  5:42 pm ? Give him the token in the tin (That’s Hollis’s.) | >“I’ll see you across.” (You told Jo in October it wouldn’t happen again.) | Just ask (Time and a half. Don’t mention the boat.)
+  GUS: Could you give me till seven? I’ll see you across.
+  DELL: Could I have the token first?
+  GUS: Is that you asking?
+  DELL: It’s my mom.
+  5:42 pm ? Give him the token in the tin (That’s Hollis’s.) | Give him yours (You’d be on the coats.) | >“You’ve got my word.” (It’s all that’s left till tomorrow.)
+  GUS: You’ve got my word.
+  DELL: I’d better not, boss. I said I’d be back.
+  5:42 pm ? Ask Kit to stay (He’s buttoned up wrong.) | Ask Jo to stay (She’s looking for her other boot.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  -- not offered: no
+
+=== n3 word n12 plain word tin mine
+[March Five months go by 5:40 pm]
+  HOLLIS: Island plane.
+  GUS: Good evening, Hollis.
+  HOLLIS: She hit a crab pot. They want her at first light.
+  GUS: How long?
+  HOLLIS: An hour. Hour and a quarter. Two of you, and me to look at it.
+  Twenty to six. Everybody’s got a coat on. There’s one token in the tin till tomorrow, with a piece of tape on it that says HOLLIS.
+  5:40 pm ? >Ask Kit to stay (He’s buttoned up wrong.) | Ask Jo to stay (She’s looking for her other boot.) | Ask Dell to stay (He’s done it before.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  5:42 pm ? Give him the token in the tin (That’s Hollis’s.) | >“I’ll see you across.” (You told Jo in October it wouldn’t happen again.) | Just ask (Time and a half. Don’t mention the boat.)
+  GUS: Could you give me till seven? I’ll see you across.
+  KIT: I know you would. It’s bath night, and there’s three of them.
+  5:42 pm ? Ask Jo to stay (She’s looking for her other boot.) | >Ask Dell to stay (He’s done it before.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  5:44 pm ? Give him the token in the tin (That’s Hollis’s.) | “I’ll see you across.” (You told Jo in October it wouldn’t happen again.) | >Just ask (Time and a half. Don’t mention the boat.)
+  GUS: Could you give me till seven?
+  DELL: Could I have the token first?
+  GUS: Is that you asking?
+  DELL: It’s my mom.
+  5:44 pm ? Give him the token in the tin (That’s Hollis’s.) | Give him yours (You’d be on the coats.) | >“You’ve got my word.” (It’s all that’s left till tomorrow.)
+  GUS: You’ve got my word.
+  DELL: I’d better not, boss. I said I’d be back.
+  5:44 pm ? Ask Jo to stay (She’s looking for her other boot.) | Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  -- not offered: tin
+
+=== wait
+[March Five months go by 5:40 pm]
+  HOLLIS: Island plane.
+  GUS: Good evening, Hollis.
+  HOLLIS: She hit a crab pot. They want her at first light.
+  GUS: How long?
+  HOLLIS: An hour. Hour and a quarter. Two of you, and me to look at it.
+  Twenty to six. Everybody’s got a coat on. There’s one token in the tin till tomorrow, with a piece of tape on it that says HOLLIS.
+  5:40 pm ? Ask Kit to stay (He’s buttoned up wrong.) | Ask Jo to stay (She’s looking for her other boot.) | Ask Dell to stay (He’s done it before.) | >Let it go till morning (It’d be noon. The mail would go by rowboat.)
+  HOLLIS: Noon, then.
+  He rubs out FIRST LIGHT and writes NOON.
+[Payday Eight months go by 8:00 am]
+  Linus is laying out the pay envelopes, square to the edge of the desk. Nineteen of them. The last two are flat. One says MARROW and one says VANE.
+  GUS: Two thin ones.
+  LINUS: We said we’d go last.
+  GUS: I know what we said.
+  LINUS: We can pay everybody today. We can pay most of everybody next Friday.
+  GUS: And the one after?
+  LINUS: I’ve stopped doing that page.
+  LINUS: You can shut Four. You can send the nights home. You can put your house on it. You can give it to the crew, if there is a crew.
+  GUS: What would you do?
+  LINUS: Sell it to Corvin Astley while there’s enough left to pay them properly. I’d do it today, and I’d hate it.
+  LINUS: He wants to know by five.

@@ -82,7 +82,7 @@ export function view(s: State, place: number, c: Crowd, whole = true): PlaceView
 const minding = (s: State, c: Crowd, p: number): number => { const r = rowAt(s, p, c.t); return r && c.doing && c.doing(p) === DO.working ? 1 : 0; };
 const hasBoards = (w: Wall): boolean => { for (let i = 0; i < w.adds; i++) if ((w.add[i * 2] & 31) === FEATURE.boards) return true; return false; };
 
-const NAMES: Record<number, string> = { [AT.station]: 'round the station', [AT.marshRow]: 'Marsh Row', [AT.workshopRow]: 'Workshop Row', [AT.frontNorth]: 'Front Street, north', [AT.frontSouth]: 'Front Street, south', [AT.riseFoot]: 'the foot of the Rise', [AT.riseMid]: 'Cooper’s Rise', [AT.riseTop]: 'the top of the Rise', [AT.pump]: 'by the pump house', [AT.gate]: 'the yard side' };
+const NAMES: Record<number, string> = { [AT.station]: 'around the station', [AT.marshRow]: 'Marsh Row', [AT.workshopRow]: 'Workshop Row', [AT.frontNorth]: 'Front Street, north', [AT.frontSouth]: 'Front Street, south', [AT.riseFoot]: 'the foot of the Rise', [AT.riseMid]: 'Cooper’s Rise', [AT.riseTop]: 'the top of the Rise', [AT.pump]: 'by the pump house', [AT.gate]: 'the yard side' };
 /** Every row of homes in numbers. */
 export function streets(s: State, c: Crowd): StreetView[] {
   const B = s.homes, t = c.t, by = new Map<number, StreetView & { sum: number; old: number; low: number }>();

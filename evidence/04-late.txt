@@ -1,0 +1,23 @@
+Seed 7, year 3, Mon Oct 14, 10:00 am
+
+98 times in 3 years somebody missed a boat or a bus they needed. 25 times that made somebody else late or left somebody waiting.
+
+  year 2, Mon Jun 10, 6:55 am, landing: missed, Shirin Goulding (298, 38), the 6:55
+  year 2, Mon Jun 10, 8:35 am, crossing: late, Shirin Goulding (298, 38), Josiah Greaves (1295, 35), freight hand
+    a minute before that Josiah was at station, working, since 7:25 am
+
+  year 2, Mon May 20, 8:25 am, landing: missed, Nilufar Labelle (167, 63), the 8:25
+  year 2, Mon May 20, 11:30 pm, hangarDoor: late, Nilufar Labelle (167, 63), Hollis Crane (14, 52), never got there
+    a minute before that Hollis was at riseMid, sleeping, since 10:58 pm
+
+  year 2, Mon Mar 11, 6:55 am, landing: missed, Seraphina Reyes (1372, 35), the 6:55
+  year 2, Mon Mar 11, 8:35 am, crossing: late, Seraphina Reyes (1372, 35), Josiah Greaves (1295, 35), freight hand
+    a minute before that Josiah was at station, working, since 7:27 am
+
+  year 2, Mon Feb 11, 6:55 am, landing: missed, Hob Tackett (27, 63, gone), the 6:55
+  year 2, Mon Feb 11, 8:35 am, scrap: late, Hob Tackett (27, 63, gone), scrap dealer
+    a minute before that Hob was at yardPierHead, commuting, since 8:34 am
+
+  year 2, Thu Jan 10, 6:55 am, landing: missed, Aram Hardcastle (1387, 43), the 6:55
+  year 2, Thu Jan 10, 8:35 am, crossing: late, Aram Hardcastle (1387, 43), Josiah Greaves (1295, 35), freight hand
+    a minute before that Josiah was at station, working, since 7:26 am

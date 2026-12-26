@@ -1,0 +1,308 @@
+Gus’s first morning, and Dell nine years later, as text: town 4. Up at the window Linus hears the first half of what Gus says to Dell and shuts it. He repeats it for nine years. Dell can only put it right if he has gone and asked Hollis.
+
+== Saturday
+The next morning ==
+  A padlock the size of your fist, furred with salt, on a steel gate at the back of a dark shed. A brass key. It’s so cold that neither of them wants to know the other.
+[gus1/lock · Gus · 7:24 am]
+   1. Breathe on the key (1 min)  @bay4.lock
+   2. Lean on it (1 min)  @bay4.lock
+
+— 7:25 am
+  ♪ It gives, all at once.
+  Bay Four. The island plane, one float on and one float off, like a man who’s lost a shoe.
+  Gus: Morning, you.
+  ♪ Upstairs, somebody’s snoring like a bilge pump.
+[gus1/early · Gus · 7:25 am]
+   1. Look at the coat hooks (1 min)  @floor.coats
+   2. Go up and see  @office.stairs
+
+  Jo Amadi, asleep across three chairs, with every coat in the building on top of her. One boot’s still on.
+  Gus: Jo.
+  Jo: It’s supposed to go *around* the piano.
+  Gus: I’m sure it is.
+  The one on top says GUS on the pocket.
+  Gus: Did you sleep here?
+  Jo: I had a lovely time. That chair’s got a bolt in it.
+[gus1/sleeper · Gus · 7:25 am]
+   1. Ask what happened (2 min)  @p:8
+   2. Put the kettle on (3 min)  @office.kettle
+   3. Pick up your coat (1 min)  @office.coats
+
+— 7:27 am
+  Jo: The boat went at ten past.
+  Gus: It always goes at ten past.
+  Jo: We got there at fourteen. So there was the launch, only we had one token.
+  Gus: One? Between two of you?
+  Jo: It’s one a job now. Since the summer.
+  Gus: Who says?
+  Jo: There’s a note on the tin.
+  Gus: Whose writing?
+  Jo: It’s very neat.
+  Linus.
+[gus1/sleeper#1 · Gus · 7:27 am]
+   1. Put the kettle on (3 min)  @office.kettle
+   2. Pick up your coat (1 min)  @office.coats
+   3. Go and find the chalk  @office.stairs
+
+— 7:30 am
+  Jo: You’ve only got the one mug.
+  Gus: I’ve got a jar.
+  Jo: Pim’ll be cross with me. She does it by being polite.
+[gus1/ride · Gus · 7:30 am]
+   1. Write it on the board downstairs ◆ ““If we keep you, we carry you.” Linus will want to know what that costs.”  @office.stairs
+   2. Say it won’t happen again ◆ “You’d mean it.”  @p:8
+   3. Give her the token out of your own pocket ◆ “That’s today fixed.”  @me.pocket
+
+  Gus: That won’t happen again.
+  Jo nods, the way you’d nod at a weather forecast.
+  Jo: It’s all right, Gus.
+  Gus: It isn’t, though.
+  ♪ From behind the stores hatch. Tap. Tap-tap. Tap.
+  Hollis: Island plane.
+  Gus: Good morning, Hollis.
+  Hollis: Forty houses out there, and the mail’s been going by rowboat since June. One float to skin and she’s off my floor.
+[gus1/paper · Gus · 8:05 am]
+   1. Take the paper around yourself (2 min)  @floor.rack
+
+— 8:07 am
+  One sheet. Three lines at the bottom for three people to sign. The last one has a pencil ring around it.
+  Dell: Morning, boss. You want it in three or in four?
+  Gus: I want it in rivets.
+  Dell: Rivets I’ve got.
+  Dell: What I haven’t got is anybody to hold the other side.
+  Gus: Who’s meant to?
+  Dell: Marsh. He left in August.
+  Gus: Nobody told me.
+  Dell: He did a card and everything.
+[gus1/hands · Gus · 8:07 am]
+   1. Ask Jo to stay till noon ◆ “She’s looked at the clock twice.”  @p:8
+   2. Show Dell how ◆ “He’s only stores. It’ll take all morning.”  @p:12
+   3. Hold it yourself ◆ “Your hands know how. They don’t always do it.”  @me.hands
+
+  Gus: Come around this side of the counter.
+  Dell: I’m not allowed around that side.
+  Hollis (some way off): He isn’t.
+  Gus: I own half the counter.
+— 8:40 am
+  You can’t see who’s on the other side of the metal. You can only knock.
+  Dell (through the wall): How do I tell you if it’s good?
+  Gus: Two taps, it’s good. Then wait. Then one, and that’s me asking for the next.
+[gus1/tap · Gus · 8:40 am]
+   1. Knock through the metal  @bay4.rivets
+
+  ♪ It comes back. Two quick. A long wait. One more. Then a little extra bit on the end.
+  Gus: What was that last part?
+  Dell (through the wall): That’s just me.
+  Gus: What do you do if nobody answers?
+  Dell (through the wall): Shout?
+  Gus: Knock again. Then you go around and look.
+— 11:25 am
+  Hollis goes along the row with his thumb. Forty-one rivets. He stops at the thirty-eighth.
+  Hollis: This one’s smiling.
+  Hollis: Which of you did the smiler?
+[gus1/smile · Gus · 11:25 am]
+   1. Say it was you  @p:14
+   2. Say nothing  @bay4.rivets
+
+  Dell: That’s mine.
+  Hollis: Drill it out. Do it again. Then do it again.
+  It takes him three goes. Next to the ring, very small, Hollis writes two letters in pencil. D.Q.
+[gus1/clock · Gus · 11:25 am]
+   1. Put the clock on four minutes (2 min) “That’s all they missed it by.”  @floor.clock
+   2. Go out to the scrap  @floor.door
+
+— 11:27 am
+  Hollis: That was right.
+  Gus: It’s still right. It’s just right sooner.
+  ♪ Dell’s wheeled the scrap out for Hob. He’s found out what one of the bits does.
+  It’s the nose off a propeller, a big dented aluminum bowl. He’s got it balanced on three fingers.
+  Dell: Hear that? That’s a B flat.
+  Gus: It’s an A. It’s a flat A. We’ve already got one of those at the hall.
+[gus1/spinner · Gus · 11:30 am]
+   1. Tell him to take it home  @p:12
+   2. Tell him it’s four dollars at Hob’s  @scrap.bin
+
+  Gus: It’s scrap, Dell. It’s four dollars at Hob’s.
+  Dell: It’s a *drum*.
+  Gus: Then it’s a four-dollar drum.
+  Dell: If Bay Four ever opens. Properly. Would you want somebody in there who can do that?
+[gus1/words · Gus · 11:30 am]
+   1. “It’s yours to learn in.” ◆ “He got it in three goes.”  @p:12
+   2. “When it opens, come and find me.” ◆ “It isn’t a no.”  @p:12
+   3. “I wouldn’t wait on it.” ◆ “There’s one plane in there, and it isn’t paying.”  @p:12
+
+  Gus: It’s yours to learn in.
+  ♪ Up at the office, a window shuts.
+  Dell: Say that again?
+  Gus: You heard.
+  Nell: You’re not meant to be up here.
+  Gus: I’m deaf. What?
+  Nell: I said mind the socks.
+  One sock, on the ledge by the wheel. Nobody’s moved it.
+  Gus: How did he get on?
+  Nell: He missed the bus. By about a leg.
+  Nell: Quiet, last night. Ten past on the dot.
+[gus1/nell · Gus · 12:05 pm]
+   1. Tell her where Jo slept (1 min)  @p:1
+   2. Ask for a go of the wheel (1 min)  @ferry.wheel
+   3. Watch the water (1 min)  @ferry.ahead
+
+— 12:06 pm
+  Gus: Can I have a turn?
+  Nell: You can have the bit in the middle. There’s nothing in it.
+[gus1/steer · Gus · 12:06 pm]
+   1. Take hold of it  @ferry.wheel
+
+  Nell: Mind the spit.
+  Gus: What’s it called?
+  Nell: It’s called PLEASE LET ME DRIVE.
+  Gus: That’s a good name.
+  Nell: It’s his. He was six.
+— 12:15 pm
+  ♪ One note. It leans.
+  Upright piano, lid off. A little cart on wheels has parked itself underneath and is pressing one key with a wooden finger. It’s wearing a paper collar.
+  Finch: It’s been doing that since last night. We think it’s proud.
+  Pim: It isn’t proud. There isn’t an instruction to stop.
+  Gus: Same thing.
+  Pim: It’s wobbling.
+  Gus: The robot?
+  Pim: The *note*.
+  Finch (quietly): I didn’t hear it till I was thirty.
+  There’s a glass of water on the lid. When the note sounds, rings go across it, and the rings are breathing.
+[gus1/tuner · Gus · 1:00 pm]
+   1. Give Pim the hammer “She’ll go past it twice. Everybody does.”  @p:13
+   2. Bring it up yourself  @hall.pins
+
+  ♪ One note. It stands up straight.
+  Finch: It’ll be out by Christmas.
+  Gus: Everything’s out by Christmas.
+  Pim: What did you *do*?
+  Gus: I asked it nicely.
+  Finch: I’ll do the top.
+  Gus: You always do the top.
+  Finch: You’ve always got the bottom.
+  He plays the tune with his right hand and leaves holes in it. The holes are yours.
+[gus1/left · Gus · 1:00 pm]
+   1. Play the left hand  @hall.keys
+
+  He nods when you come in. He’s been nodding at the same place for twenty years.
+— 4:00 pm
+  Your own porch, halfway up the hill. From here you can see all of it. The pier, the boat, the river, the yard on the far side with its lamps going on.
+  Down on the landing, somebody’s hanging a lantern on the rail. You put one up when your person’s still on the other side. You take it in when they’re not.
+  ♪ In the kitchen, the phone.
+[gus1/phone · Gus · 6:05 pm]
+   1. Answer it  @gus.door
+   2. Let it ring  @gus.view
+
+  Thea (on the phone): Mom. Have you thought about it?
+  Gus: I’ve thought about it.
+  Thea (on the phone): It’s got an elevator.
+  Gus: I’ve got an elevator. It’s called a hill.
+  Thea (on the phone): That’s not what an elevator *is*.
+  Gus: Come on Sunday. I’ll make the thing.
+  Thea (on the phone): Don’t make the thing.
+  Gus: I’m making the thing.
+[gus1/linger · Gus · 6:05 pm]
+   1. Count the lanterns (6 min)  @gus.view
+   2. Listen to the hall (8 min)  @hall.roof
+   3. See who’s on the wall (4 min)  @gus.wall
+   4. Go in “Thirteen months go by”  @gus.door
+
+— 6:11 pm
+  Three. Then the ten past comes in, and there are two.
+  Gus: Come on, Dell.
+  Then there’s one, for a while. Then there isn’t.
+[gus1/linger#1 · Gus · 6:11 pm]
+   1. Listen to the hall (8 min)  @hall.roof
+   2. See who’s on the wall (4 min)  @gus.wall
+   3. Go in “Thirteen months go by”  @gus.door
+
+— 6:15 pm
+  It’s a cat you don’t know. It looks at you as though you’re the one who’s visiting.
+[gus1/linger#2 · Gus · 6:15 pm]
+   1. Listen to the hall (8 min)  @hall.roof
+   2. Go in “Thirteen months go by”  @gus.door
+
+== Saturday
+Five summers on ==
+  Bay Four, from behind a drum. A sofa somebody floated over. Four people with instruments. Above their heads there’s the catwalk, and the office window, where the bosses used to stand and look down at you.
+  June: Again, but as if you like us.
+[dell2/count · Dell · 12:00 pm]
+   1. Count them in  @bay4.drum
+
+  They come in on top of it, one at a time, and it’s a tune.
+  Bix: What’s the hole for?
+  Dell: It isn’t a hole. It’s a wait.
+  Osric: I like the wait. I get to breathe.
+  ♪ Somebody knocks on the big door, and then comes in without waiting, because he’s got a key too.
+  Linus: Don’t get up.
+  Linus Vane’s seventy-five. He’s got a letter and he’s holding it by the edges.
+  Linus: Corvin’s put windows in the rest of it. He’s done waiting for this end.
+  Dell: When?
+  Linus: The end of the month.
+  Dell: She said it was mine. She stood by the scrap and said it. *It’s yours to learn in.*
+  Linus: I was at the window. What she said was, *when it opens*. I’d swear to it.
+  Dell: You’d swear to a tin.
+  He looks as though he’s going to say something about that, and then he folds the letter in half.
+  Linus: I’ll come down at six. You can tell me then. I’d like it to be you that says.
+  June: What tin?
+  Dell: Ferry tokens. There used to be one each. Then there was a note on it, in his writing. One a job. I walked home around by the rail bridge, the winter I was twenty-two. Fourteen miles.
+[dell2/round · Dell · 12:00 pm]
+   1. Play it till it’s right (1 h 50) “June’s got an idea about where.”  @bay4.drum
+   2. Go home for lunch (1 h 50) “Your mother’s made the fish.”  @floor.door
+   3. Go through the tea chests in the office (1 h 50) “Nine years of paper. It’s hot up there.”  @office.stairs
+   4. Ask Hollis what she said (1 h 50) “He’ll have it to the nearest word.”  @floor.machine
+   5. Wait for six  @bay4.sofa
+
+— 1:50 pm
+  Dell: You were there. What did she say to me?
+  Hollis: I was at the machine.
+  Hollis: You came in after and drummed on my order rack. I had to ask you to stop. I’d say she told you yes.
+  Hollis: He couldn’t have heard the end of it. That window sticks. You have to put your shoulder to it.
+[dell2/round#1 · Dell · 1:50 pm]
+   1. Play it till it’s right (1 h 50) “June’s got an idea about where.”  @bay4.drum
+   2. Go home for lunch (1 h 50) “Your mother’s made the fish.”  @floor.door
+   3. Go through the tea chests in the office (1 h 50) “Nine years of paper. It’s hot up there.”  @office.stairs
+   4. Wait for six  @bay4.sofa
+
+— 3:40 pm
+  Eleven tea chests. In the ninth, a green ledger. Wages, rivets, rent. And every Friday, very small and very neat: L.V., TOKENS. Then a sum. Then no receipt.
+  One a job. That’s what he could afford.
+  Folded into the back of it there’s an old work order. Three signatures, and a pencil ring. Next to the ring, very small: D.Q.
+[dell2/round#2 · Dell · 3:40 pm]
+   1. Play it till it’s right (1 h 50) “June’s got an idea about where.”  @bay4.drum
+   2. Go home for lunch (1 h 50) “Your mother’s made the fish.”  @floor.door
+   3. Wait for six  @bay4.sofa
+
+  He comes down the office stairs one at a time, with his hand flat on the wall.
+  Linus: Well?
+[dell2/linus · Dell · 6:00 pm]
+   1. Ask him about the tokens ◆ “Fourteen miles, and he’d been paying for everybody else.”  @p:11
+   2. Tell him about the window ◆ “He heard half of it. That’s not the same as lying.”  @p:11
+   3. Tell him about the rail bridge ◆ “Fourteen miles. In March.”  @p:11
+   4. Leave it ◆ “It’s a long time ago.”  @bay4.gate
+   5. Let the quiet go on a bit longer (16 min)  @p:11
+
+  Dell: You shut the window. She hadn’t finished.
+  Linus: It was cold.
+  Linus: What was the rest of it?
+  Dell: That it was mine to learn in.
+  Linus: I’ve told it the other way to a good many people.
+  Linus: I can ask him. I can’t tell him.
+[dell2/deal · Dell · 6:00 pm]
+   1. “Days for the works. Nights for us.” ◆ “Everything off the floor by seven. Every day. For ever.”  @bay4.drum
+   2. “You’ll have to carry us out.” ◆ “He hasn’t got the legs to carry anybody.”  @bay4.lock
+   3. “All right.” ◆ “There’s always somebody’s kitchen.”  @p:11
+
+  Dell: You’ll have to carry us out.
+  Linus: So you have. I’ll tell them I couldn’t find it.
+[dell2/linger · Dell · 6:00 pm]
+   1. Play it once with nobody there (6 min)  @bay4.drum
+   2. Knock on the wall (1 min)  @bay4.craft
+   3. Lock up “Six summers go by”  @bay4.lock
+
+— 6:06 pm
+  ♪ It’s a big empty shed. Everything you hit comes back a bit later, from the doors.
+[dell2/linger#1 · Dell · 6:06 pm]
+   1. Knock on the wall (1 min)  @bay4.craft
+   2. Lock up “Six summers go by”  @bay4.lock

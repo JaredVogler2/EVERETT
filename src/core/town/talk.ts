@@ -27,7 +27,7 @@ export function hold(s: State, p: number, f: number, value: number, sure: number
   if (i >= 0) {
     if (!from) { P.bFrom[i] = 0; P.bSure[i] = 100; P.bValue[i] = value; P.bEyes[i] |= eyes; return true; }
     if ((P.bEyes[i] & eyes) === eyes) return false;
-    P.bEyes[i] |= eyes; P.bSure[i] = Math.min(P.bFrom[i] ? 97 : 100, 100 - Math.floor((100 - P.bSure[i]) * (100 - sure) / 100)); P.bAt[i] = s.now;
+    P.bEyes[i] |= eyes; P.bSure[i] = Math.min(P.bFrom[i] ? 97 : 100, 100 - Math.floor((100 - P.bSure[i]) * (100 - sure) / 100)); P.bAt[i] = s.now; if (P.bFrom[i]) P.bFrom[i] = from;      // whoever said it last, and when, go together
     if (P.bValue[i] !== value && sure > P.bSure[i]) P.bValue[i] = value; return true;
   }
   const a = p * BELIEFS_EACH; let at = -1, low = 1e9;

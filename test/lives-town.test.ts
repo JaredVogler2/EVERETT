@@ -32,4 +32,15 @@ test('the fifth handoff is still there after the lid has been shut and opened', 
   const kept = JSON.parse(JSON.stringify(one.save())), shelves = one.shelves(), two = quickly(Game.open(rig(), kept, shelves)); assert.equal(two.world.digest(), one.world.digest()); assert.equal(two.view.key, one.view.key); assert.equal(latest(two).who, latest(one).who);
   for (let n = 0; n < 12; n++) { const a = one.suggest()!; one.act(a, one.view.acts.find(x => x.id === a)?.play ? { beats: [0, 30, 160] } : undefined); two.act(a, two.view.acts.find(x => x.id === a)?.play ? { beats: [0, 30, 160] } : undefined); } assert.equal(two.world.digest(), one.world.digest(), 'and it goes on the same');
 });
+test('two people who were only passing are the same two once you have been them: last Thursday, a year ago, and who they know', () => {
+  // The same answers twice: once stopped while somebody else still has the story, and once lived on as both of them.
+  const DAY = 1440, thursday = (t: number) => { let d = Math.floor(t / DAY) * DAY - DAY; while ((d / DAY + 5) % 7 !== 3) d -= DAY; return d; };
+  const seen = (g: Game, p: Pid, d: number) => JSON.stringify([d, d - 364 * DAY].map(x => [g.world.town.day!(p, x), [430, 725, 1095, 1290].map(m => g.world.town.whereabouts(p, x + m))])), same = (g: Game, p: Pid) => { const v = g.world.town.person(p)!; return `${v.first} ${v.last} ${v.born} ${v.pron}`; };
+  for (const seed of [201, 206]) {
+    const before = wander(seed, 'gus1', (_g, scenes) => scenes.at(-1) === 'pim3', { fixed: { 'pim3/whose': 'them' }, most: 1400 }).game, one = generations(seed).game, fourth = latest(one).who, d = thursday(before.world.t), was = seen(before, fourth, d), name = same(before, fourth); assert.ok(before.world.story.lives.every(l => l.who !== fourth), 'nobody has been them yet');
+    const e = thursday(one.world.t), had = new Set(lives(one).map(l => l.who)).size, next = wander(seed, 'life', g => new Set(lives(g).map(l => l.who)).size > had, { game: one, most: 900, from: 5000, fixed: { 'under/drift': 'run' } }).game;
+    const fifth = latest(next).who; assert.notEqual(fifth, fourth); assert.equal(seen(next, fourth, d), was, `${name} was somewhere else last Thursday, now that it is you`); assert.equal(same(next, fourth), name); assert.ok(next.world.t > d + 7 * DAY);
+    const other = seen(next, fifth, e), called = same(next, fifth); for (let n = 0; n < 10; n++) { const a = next.suggest()!; next.act(a, next.view.acts.find(x => x.id === a)?.play ? { beats: [0, 30, 160] } : undefined); } assert.equal(seen(next, fifth, e), other); assert.equal(same(next, fifth), called);
+  }
+});
 test('enough different things happened', () => { const c = [...seen].filter(x => x.startsWith('case ')); assert.ok(c.length > 16, c.join(', ')); assert.ok(WAYS.filter(w => seen.has(w)).length >= 2, [...seen].join(' ')); });
