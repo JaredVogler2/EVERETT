@@ -47,7 +47,7 @@ Tiers change how finely all this is done, never what is there to be seen and nev
 | Texture memory | 160 MB | 90 MB | 50 MB |
 | Before the first picture | 6 MB | 6 MB | 6 MB |
 
-These are limits to design against. They are not measurements. Measurements go in `evidence/`, with the machine named. This container has four processor cores and no graphics chip, so it can count triangles, calls and bytes, and it can compare one shader with another. It cannot say how fast a phone will be.
+What a frame costs is reckoned on the average. The river, the sun's wider rings and the looking glasses are not drawn afresh each time, so `tools/look.mjs` counts every pass once, divides each by how seldom it comes round, and also names the worst single frame there could be. These are limits to design against. They are not measurements. Measurements go in `evidence/`, with the machine named. This container has four processor cores and no graphics chip, so it can count triangles, calls and bytes, and it can compare one shader with another. It cannot say how fast a phone will be.
 
 ## How we check
 
@@ -64,6 +64,10 @@ Nothing visual is finished until this has been done, and the pictures looked at 
 The places are listed in [tools/views.mjs](../tools/views.mjs). Thirty-six are what a player sees when they are asked something. The nine that start with `x-` stand a camera closer than a player can. The clock is moved by hand, so a slow machine takes the same picture as a fast one. The screens copy a window size and a pixel ratio. They do not copy a phone.
 
 Look for, by name: texture repeat, plastic surfaces, wrong scale, wrong shadows, light leaking, things passing through each other, water that is not water, empty rooms, stiff people, jumps between poses, flicker, the camera inside something, things popping in, sudden changes of detail, unnatural color, too much of any effect, labels in the way, buttons too small for a thumb.
+
+## Labels
+
+What you can do is written next to the thing you would do it to. `src/play/labels.ts` finds the place: near, never on the thing itself or on another label, off faces where there is any other place, and with a line that stays out of other people's words. On 2,400 random layouts 12 of 7,261 lines still cross a label, 11 of them on a screen 320 pixels wide. While the picture moves a label keeps to where it was. When it comes to rest the whole set is thought over once more, with each label getting to choose first in turn. Things out of sight wait in a list at the edge they are on. On a narrow screen the shorter list stands on top of the longer one. `test/labels.test.ts` checks this on six screens.
 
 ## What it is made from
 

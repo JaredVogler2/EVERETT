@@ -30,7 +30,7 @@ export const nell: Script = function* (s) {
   s.moor('ferry', 'west').moor('launch', 'west').moor('bus', 'road').ride('freight', at(4), clear, 'north');
   s.cut('ferry', NELL, 'ferry.nell', { t: at(7), look: 'ferry.first', stance: 'helm', weather: 'haze', title: 'EVERETT', on: 'ferry' });
   s.see('The wheelhouse of the Soonest, tied up on the yard side. The bell cord hangs by your right hand. Behind you is the pier. Ahead is the Cut, a quarter mile of brown water, and then the town with its lamps coming on.');
-  aboard(s);
+  aboard(s); s.thing('sock', 'ferry.socks');
   s.put(KIT, 'crossing.kit', { act: 'breathless' }).put(JO, 'crossing.jo', { act: 'breathless' });
   s.hear('drumRim', 'Tap. Tap-tap. Tap.', { at: 'ferry.dellRail', beats: [0, 42, 63, 104], gain: .5 });
   s.does(DELL, 'drum', { at: 'ferry.dellRail', loop: true });
@@ -358,9 +358,10 @@ export const ruth: Script = function* (s) {
     if (ferryIn > ready && now.six) { s.until(ferryIn); yield* s.ask('door', [{ id: 'open', say: 'Open the doors', on: 'bus.doorLever', how: 'pull' }], { self: 'open' }); s.hear('doorBus', undefined, { at: 'bus.door' }); six(); }
     s.until(now.busLeft);
   }
+  s.me({ look: 'bus.ahead' });
   yield* s.ask('go', [{ id: 'go', say: 'Let the brake off', on: 'bus.brake', how: 'pull' }], { self: 'go' });
-  s.ride('bus', now.busLeft, now.stationAt, 'road').hear('doorBus', undefined, { at: 'bus.door' }).hear('airbrake', 'The brakes let go with a long breath.', { at: 'bus.brake' });
-  if (!hold && late) s.me({ look: 'bus.ahead' }).see('Out on the water the Soonest is all lit up and coming. Somebody at the rail is waving something flat and white.');
+  s.ride('bus', now.busLeft, now.stationAt, 'road').me({ look: 'bus.ahead' }).hear('doorBus', undefined, { at: 'bus.door' }).hear('airbrake', 'The brakes let go with a long breath.', { at: 'bus.brake' });
+  if (!hold && late) s.see('Out on the water the Soonest is all lit up and coming. Somebody at the rail is waving something flat and white.');
   story.next = 'wren';
 };
 function glance(s: Scene, a: string, late: boolean, ferryIn: number, n: typeof EVENING) {
@@ -374,7 +375,7 @@ function glance(s: Scene, a: string, late: boolean, ferryIn: number, n: typeof E
     else s.see('The Soonest, nearly in, with her lamp up and a crowd at the rail.');
     learn(s, 'water');
   } else if (a === 'wing') {
-    s.me({ look: 'bus.wing' }).see('Behind you, at the foot of the Rise, there’s one window lit. Somebody tall goes past it on one leg. Then back the other way.');
+    s.put(ARI, 'rise.window', { act: 'hop' }).me({ look: 'bus.wing' }).see('Behind you, at the foot of the Rise, there’s one window lit. Somebody tall goes past it on one leg. Then back the other way.');
     if (knows(s, 'ari')) s.think('That’ll be him, then.'); else s.think('That’s Nell’s house. What is that boy looking for?');
     learn(s, 'hopping');
   } else {

@@ -18,6 +18,7 @@ import { Crowd } from './crowd.ts';
 import { Curtain } from './curtain.ts';
 import { Eye } from './eye.ts';
 import { Handles, type Seen } from './handles.ts';
+import type { Disc, Rect } from './labels.ts';
 import { Looking, Plate } from './plate.ts';
 import { Seam } from './seam.ts';
 import { Rewind } from './rewind.ts';
@@ -26,7 +27,8 @@ import type { Frame, Known, Request, Seat } from './host.ts';
 import { Input } from './input.ts';
 import { Link } from './link.ts';
 import { SPUN, YARN, Performer } from './performer.ts';
-import { Pulse, turnBy } from './pulse.ts';
+import { Pulse, clamp, turnBy } from './pulse.ts';
+import { REACH, SMALL } from './layout.ts';
 import { Reader } from './read.ts';
 import { TownSet } from './set.ts';
 import { keepSettings, loadSettings, type Settings } from './settings.ts';
@@ -144,16 +146,16 @@ export class App {
   }
   /** What came of something, told from the beginning. For somebody who left in the middle of it. */
   async tell(f: Frame, a: Act): Promise<void> { this.handles?.clear(); this.frame = f; this.meet(f); this.onframe(f, a); this.reader.add(f, a); if (!this.drawn) { void this.seek(f); return; } this.performer.done(); this.rewind.drop(); if (await this.performer.play(f.view, this.people) && this.frame === f) this.offer(f.view); }
-  /** If none of what could be done is in the picture, turn to the most important of it. */
+  /** If none of what could be done is in the picture, turn to the most important of it, no farther than it takes to have it there. Whoever set up the picture had a reason. */
   private face(v: View) {
     if (this.eye.idle < 1.6 || !this.settings.turn || this.performer.place === 'under') return; this.eye.update(0, this.time); const acts = v.acts.filter(a => a.on && !a.off && (!a.meta || isDoor(a)) && !a.on.startsWith('me')), big = acts.filter(a => a.weigh), list = big.length ? big : acts, seen = (a: Act) => { const s = this.see(a), w = this.canvas.clientWidth, h = this.canvas.clientHeight; return !!s?.front && s.x > w * .06 && s.x < w * .94 && s.y > 0 && s.y < h; };
-    if (!list.length || acts.some(seen)) return; const a = list.find(a => /^p:/.test(a.on!)) ?? list[0]; this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2 });
+    if (!list.length || acts.some(seen) || v.stage.you.stance === 'drive') return; /* A driver keeps the road in front of them. */ const a = list.find(a => /^p:/.test(a.on!)) ?? list[0]; this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2, edge: .78 });
   }
   /** Somebody else is making up their mind, and takes as long as they took. Nothing goes on without you while you have hold of something, or if you've said you want to be waited for. */
   private async patience(a: Act, f: Frame) { for (let left = Number(a.with!.after) / 10; ;) { await this.pulse.wait(.25, false); if (this.frame !== f) return; if (this.held || this.busy || !this.settings.pace || !this.drawn) continue; left -= .25 * this.settings.pace; if (left <= 0) { void this.submit(a, { by: 'time' }); return; } } }
   private offer(v: View) {
     if (this.frame?.loom) { this.asked = this.pulse.now; this.held = null; this.gripOff(); if (this.rewind.on) return; this.rewind.spool.open(0, false, false); this.rewind.spool.offer(v.acts.filter(a => a.on?.startsWith('loom.'))); this.handles.show(v.acts.filter(a => !a.on?.startsWith('loom.'))); this.face(v); return; }
-    this.asked = this.pulse.now; this.held = null; this.gripOff(); this.handles.show(v.acts); if (this.frame && !this.frame.desk) void this.seek(this.frame); if (!this.frame?.desk) this.crowd.settle(v); this.face(v); this.captions.hold(true); const soon = v.acts.find(a => a.with?.after !== undefined); if (soon && this.frame) void this.patience(soon, this.frame); if (!this.looked && !this.told && !this.frame?.desk) void this.pulse.wait(4, false).then(() => { if (!this.looked && !this.told && !this.busy && !this.held && !this.performer.playing) { this.told = true; void this.pulse.wait(7, false).then(() => this.hint.classList.remove('on')); this.hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to look around' : 'Drag to look around. Tab and Enter work too.'; this.hint.classList.add('on'); } }); }
+    this.asked = this.pulse.now; this.held = null; this.gripOff(); this.eye.peer(null); this.eye.leave(); this.handles.show(v.acts); if (this.frame && !this.frame.desk) void this.seek(this.frame); if (!this.frame?.desk) this.crowd.settle(v); this.face(v); this.captions.hold(true); const soon = v.acts.find(a => a.with?.after !== undefined); if (soon && this.frame) void this.patience(soon, this.frame); if (!this.looked && !this.told && !this.frame?.desk) void this.pulse.wait(4, false).then(() => { if (!this.looked && !this.told && !this.busy && !this.held && !this.performer.playing) { this.told = true; void this.pulse.wait(7, false).then(() => this.hint.classList.remove('on')); this.hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to look around' : 'Drag to look around. Tab and Enter work too.'; this.hint.classList.add('on'); } }); }
   /** Go to another history, or open this one somewhere else. */
   async leap(f: Frame) { this.loose.clear(); this.performer?.stop(); this.busy = false; if (this.drawn) await this.curtain.fade(1, .6); this.rewind?.drop(); this.crowd?.clear(); await this.begin(f, false); }
 
@@ -199,13 +201,14 @@ export class App {
   // ---- drawing
   private v = new Vector3();
   private see(a: Act): Seen | null {
-    if (!a.on || (a.on === 'me' && this.frame?.desk)) return null; if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6 }; const cam = this.stage!.camera; this.performer.point(a.on, this.v); if (/^p:/.test(a.on)) this.v.y -= .42; const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); const front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far };
+    if (!a.on || (a.on === 'me' && this.frame?.desk)) return null; if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6, free: true }; const cam = this.stage!.camera; this.performer.point(a.on, this.v); const who = /^p:/.test(a.on); if (who) this.v.y -= .42; const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); const front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight, k = h / (2 * Math.tan(cam.fov * Math.PI / 360)) / Math.max(.2, far), known = REACH[a.on], [a0, a1] = who ? [.27, .42] : known ?? SMALL, most = Math.min(w, h) * (known ? .6 : .34), t = Math.tan(cam.fov * Math.PI / 360), wide = 1 + (this.v.x * t * cam.aspect) ** 2, high = 1 + (this.v.y * t) ** 2; /* A picture is stretched toward its edges. */ return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far, rx: clamp(a0 * k * wide, 9, most), ry: clamp(a1 * k * high, 9, most), hem: who };
   }
-  /** What a label should not cover: faces, and the clock. */
-  private faces(w: number, h: number): { x: number; y: number; r: number }[] {
-    const out: { x: number; y: number; r: number }[] = [], cam = this.stage!.camera, k = h / (2 * Math.tan(cam.fov * Math.PI / 360)), add = (p: Vector3, size: number) => { const d = p.distanceTo(this.eye.at); if (d > 26) return; p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return; out.push({ x: (p.x + 1) / 2 * w, y: (1 - p.y) / 2 * h, r: Math.max(12, size * k / d) }); };
-    for (const pid of this.actors.cast.keys()) if (pid !== this.performer.you) { const e = this.actors.point(pid, 'eyes'); if (e) add(e.clone(), .17); } this.crowd.faces(e => add(e, .17)); if (this.set.has('ferry.clock') && this.eye.body === this.set.bodies.ferry) add(this.set.where('ferry.clock').at, .17); return out;
+  /** What a label should not cover: faces, and the clock; and if there is room, the rest of anybody. */
+  private bodies: Rect[] = [];
+  private faces(w: number, h: number): Disc[] {
+    const out: Disc[] = [], bodies: Rect[] = this.bodies = [], cam = this.stage!.camera, k = h / (2 * Math.tan(cam.fov * Math.PI / 360)), add = (p: Vector3, size: number, body = true) => { const d = p.distanceTo(this.eye.at); if (d > 26) return; p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return; const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, m = k / d; out.push({ x, y, r: Math.max(12, size * m) }); if (body) bodies.push({ x: x - .25 * m, y: y - .15 * m, w: .5 * m, h: 1.1 * m }); };
+    for (const pid of this.actors.cast.keys()) if (pid !== this.performer.you) { const e = this.actors.point(pid, 'eyes'); if (e) add(e.clone(), .17); } this.crowd.faces(e => add(e, .17)); if (this.set.has('ferry.clock') && this.eye.body === this.set.bodies.ferry) add(this.set.where('ferry.clock').at.clone(), .17, false); return out;
   }
   /** Sound you can see. */
   private ripple(at: Vector3, k = 1) { const cam = this.stage!.camera, p = at.clone().project(cam), w = this.canvas.clientWidth, h = this.canvas.clientHeight, r = el('i', 'ring'), front = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; let x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h; if (!front) { x = turnBy(this.eye.yaw, this.eye.toward(at).yaw) > 0 ? 0 : w; y = h * .45; } r.style.left = x + 'px'; r.style.top = y + 'px'; r.style.setProperty('--k', String(Math.abs(k))); if (k < 0) r.classList.add('in'); this.rings.append(r); r.addEventListener('animationend', () => r.remove()); if (this.rings.childElementCount > 14) this.rings.firstElementChild!.remove(); }
@@ -225,7 +228,7 @@ export class App {
     if (!this.performer.playing && (this.input.forward || this.input.side) && !this.held) { const v = (this.input.quick ? 3.7 : 1.75) * dt; if (this.eye.step(this.input.forward * v, this.input.side * v)) this.arrive(); } else if (this.eye.travelling && !this.performer.playing) this.arrive();
     this.pulse.tick(fast); this.rewind.before(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.rewind.after(fast); this.rewind.foot(); if (this.view) { const c = this.stage!.camera, v = this.view; c.position.set(...v.at); c.up.set(0, 1, 0); c.lookAt(...v.to); if (v.fov) { c.fov = v.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); } this.performer.between.update(dt); this.loose.update(dt, this.stage!.camera, this.canvas.clientHeight, this.still); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
     if (this.view && this.hands) this.hands.root.visible = false;
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? Math.max(this.seam.tall, this.rewind.spool.tall) + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box); this.captions.update(fast); this.hold2(w, h);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? Math.max(this.seam.tall, this.rewind.spool.tall) + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box, this.bodies); this.captions.update(fast); this.hold2(w, h);
     this.hear(); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; { const y = this.eye.feet.y; this.stage!.footing = this.eye.body === this.set.bodies.land && y > 2.02 && y < 2.5 ? LAND.bankTop : null; } if (draw) this.stage!.render(); this.frames++;
   }
   /** Where the ears are, and what goes on making a noise round there. */

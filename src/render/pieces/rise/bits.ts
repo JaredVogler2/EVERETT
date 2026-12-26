@@ -1,6 +1,6 @@
 // Carpentry for a street and a hill. Walls are drawn in a frame of their own:
 // x runs along the wall, y is up, and +z is the side you are looking at.
-import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { NEAR, Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { P } from '../palette.ts';
 
 export const TAU = Math.PI * 2, HALF = Math.PI / 2;
@@ -16,33 +16,35 @@ export const lit = (p: Paint, glow: number): Paint => ({ ...p, glow });
 /** How many sides a round thing needs before somebody standing next to it stops counting. */
 const sides = (r: number): number => Math.ceil(5 + 14 * Math.min(0.9, r) - 4 * Math.min(0.9, r) ** 2);
 class Bench extends Kit {
-  override lathe(profile: V2[], seg = 12, x = 0, y = 0, z = 0, opt: { caps?: boolean; flat?: boolean; arc?: number } = {}): this { let r = 0; for (const p of profile) r = Math.max(r, p[0]); return super.lathe(profile, opt.arc ? Math.min(seg, Math.max(3, Math.ceil(sides(r) * opt.arc / TAU))) : Math.min(seg, sides(r)), x, y, z, opt); }
-  override ball(rx: number, ry = rx, rz = rx, x = 0, y = 0, z = 0, seg = 10, rows = 7): this { const n = sides(Math.max(rx, ry, rz)); return super.ball(rx, ry, rz, x, y, z, Math.min(seg, n), Math.min(rows, Math.max(3, Math.round(n * 0.56)))); }
-  override torus(R: number, r: number, x = 0, y = 0, z = 0, seg = 16, round = 7, arc = TAU): this { return super.torus(R, r, x, y, z, Math.min(seg, Math.max(3, Math.ceil((sides(R) + 2) * arc / TAU))), Math.min(round, r < 0.02 ? 3 : r < 0.05 ? 4 : 6), arc); }
+  override lathe(profile: V2[], seg = 12, x = 0, y = 0, z = 0, opt: { caps?: boolean; flat?: boolean; arc?: number; glow?: (ring: number) => number } = {}): this { if (this.close) return super.lathe(profile, seg, x, y, z, opt); let r = 0; for (const p of profile) r = Math.max(r, p[0]); return super.lathe(profile, opt.arc ? Math.min(seg, Math.max(3, Math.ceil(sides(r) * opt.arc / TAU))) : Math.min(seg, sides(r)), x, y, z, opt); }
+  override ball(rx: number, ry = rx, rz = rx, x = 0, y = 0, z = 0, seg = 10, rows = 7): this { if (this.close) return super.ball(rx, ry, rz, x, y, z, seg, rows); const n = sides(Math.max(rx, ry, rz)); return super.ball(rx, ry, rz, x, y, z, Math.min(seg, n), Math.min(rows, Math.max(3, Math.round(n * 0.56)))); }
+  override torus(R: number, r: number, x = 0, y = 0, z = 0, seg = 16, round = 7, arc = TAU): this { return this.close ? super.torus(R, r, x, y, z, seg, round, arc) : super.torus(R, r, x, y, z, Math.min(seg, Math.max(3, Math.ceil((sides(R) + 2) * arc / TAU))), Math.min(round, r < 0.02 ? 3 : r < 0.05 ? 4 : 6), arc); }
   /** Small upholstery is square; nobody sits on a jam jar. The rest is eased on top, where a hand would be. */
   override soft(w: number, h: number, d: number, x = 0, y = 0, z = 0, bevel = 0.02): this {
+    if (this.close) return super.soft(w, h, d, x, y, z, bevel);
     if (bevel <= 0.012 || Math.max(w, h, d) < 0.24) return this.box(w, h, d, x, y, z); dip(this); const b = Math.min(bevel, w / 2.2, h / 2.2, d / 2.2), X = w / 2, Z = d / 2;
     const ring = (n: number, yy: number): V3[] => { const a = X - n, c = Z - n; return [[x - a + b, yy, z + c], [x + a - b, yy, z + c], [x + a, yy, z + c - b], [x + a, yy, z - c + b], [x + a - b, yy, z - c], [x - a + b, yy, z - c], [x - a, yy, z - c + b], [x - a, yy, z + c - b]]; }, top = ring(b, y + h);
     return this.skin([ring(0, y), ring(0, y + h - b), top], { flat: true, keep: true }).fan(top);
   }
   /** A plain lid needs no hub. */
-  override fan(ring: V3[], flip = false): this {
-    const n = ring.length, o = ring[0]; if (n > 16) return super.fan(ring, flip); const N: V3 = [0, 0, 0], x = (a: V3, b: V3, c: V3): V3 => { const p = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = [c[0] - b[0], c[1] - b[1], c[2] - b[2]]; return [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]; }; let far = 0;
-    for (let i = 1; i + 1 < n; i++) { const q = x(o, ring[i], ring[i + 1]); N[0] += q[0]; N[1] += q[1]; N[2] += q[2]; far = Math.max(far, Math.hypot(ring[i][0] - o[0], ring[i][1] - o[1], ring[i][2] - o[2])); } if (far < 0.004) return this; const L = Math.hypot(...N) || 1; for (let i = 0; i < n; i++) { const a = ring[i], q = x(a, ring[(i + 1) % n], ring[(i + 2) % n]); if (q[0] * N[0] + q[1] * N[1] + q[2] * N[2] < 0 || Math.abs((a[0] - o[0]) * N[0] + (a[1] - o[1]) * N[1] + (a[2] - o[2]) * N[2]) / L > far * 0.06) return super.fan(ring, flip); }
+  override fan(ring: V3[], flip = false): this { return this.close ? super.fan(ring, flip) : this.cover(ring, flip); }
+  protected override cover(ring: V3[], flip: boolean): this {
+    const n = ring.length, o = ring[0]; if (n > 16 || this.close) return super.cover(ring, flip); const N: V3 = [0, 0, 0], x = (a: V3, b: V3, c: V3): V3 => { const p = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], q = [c[0] - b[0], c[1] - b[1], c[2] - b[2]]; return [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]]; }; let far = 0;
+    for (let i = 1; i + 1 < n; i++) { const q = x(o, ring[i], ring[i + 1]); N[0] += q[0]; N[1] += q[1]; N[2] += q[2]; far = Math.max(far, Math.hypot(ring[i][0] - o[0], ring[i][1] - o[1], ring[i][2] - o[2])); } if (far < 0.004) return this; const L = Math.hypot(...N) || 1; for (let i = 0; i < n; i++) { const a = ring[i], q = x(a, ring[(i + 1) % n], ring[(i + 2) % n]); if (q[0] * N[0] + q[1] * N[1] + q[2] * N[2] < 0 || Math.abs((a[0] - o[0]) * N[0] + (a[1] - o[1]) * N[1] + (a[2] - o[2]) * N[2]) / L > far * 0.06) return super.cover(ring, flip); }
     const r = flip ? [...ring].reverse() : ring; for (let i = 1; i + 1 < n; i += 2) this.quad(r[0], r[i], r[i + 1], r[Math.min(i + 2, n - 1)], true); return this;
   }
   /** Leave out what has no size: the points of cones, the poles of balls. */
   override build(): Mesh {
-    const m = super.build(), p = m.position, q = m.index, n = q.length / 3, thin = new Uint8Array(n), d = (a: number, b: number) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]); for (let t = 0; t < n; t++) { const a = d(q[t * 3], q[t * 3 + 1]), b = d(q[t * 3 + 1], q[t * 3 + 2]), c = d(q[t * 3 + 2], q[t * 3]), lo = Math.min(a, b, c), hi = Math.max(a, b, c); thin[t] = lo < 1e-5 ? 2 : lo < 0.0022 && lo < hi * 0.12 ? 1 : 0; }
+    const m = super.build(), p = m.position, q = m.index, n = q.length / 3, thin = new Uint8Array(n), d = (a: number, b: number) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]); for (let t = 0; t < n; t++) { const a = d(q[t * 3], q[t * 3 + 1]), b = d(q[t * 3 + 1], q[t * 3 + 2]), c = d(q[t * 3 + 2], q[t * 3]), lo = Math.min(a, b, c), hi = Math.max(a, b, c); thin[t] = lo < 1e-5 ? 2 : m.more?.[q[t * 3] * 4 + 3] !== NEAR && lo < 0.0022 && lo < hi * 0.12 ? 1 : 0; }
     const near = (t: number, u: number) => u >= 0 && u < n && !thin[u] && [0, 1, 2].filter(i => [0, 1, 2].some(j => q[t * 3 + i] === q[u * 3 + j])).length > 1, out: number[] = []; for (let t = 0; t < n; t++) if (!(thin[t] === 2 || thin[t] && (near(t, t - 1) || near(t, t + 1)))) out.push(q[t * 3], q[t * 3 + 1], q[t * 3 + 2]); return { ...m, index: new Uint32Array(out) };
   }
   /** Thin sticks have no ends to speak of. */
   override beam(a: V3, b: V3, w: number, h = w, keep = false): this {
-    if (Math.max(w, h) > 0.036) return super.beam(a, b, w, h, keep); const f: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...f); if (l < 1e-6) return this; const fx = f[0] / l, fy = f[1] / l, fz = f[2] / l; let sx = -fz, sz = fx; const q = Math.hypot(sx, sz); if (q < 1e-3) { sx = 1; sz = 0; } else { sx /= q; sz /= q; }
+    if (this.close || Math.max(w, h) > 0.036) return super.beam(a, b, w, h, keep); const f: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...f); if (l < 1e-6) return this; const fx = f[0] / l, fy = f[1] / l, fz = f[2] / l; let sx = -fz, sz = fx; const q = Math.hypot(sx, sz); if (q < 1e-3) { sx = 1; sz = 0; } else { sx /= q; sz /= q; }
     const ux = -sz * fy, uy = sz * fx - sx * fz, uz = sx * fy, c = (e: V3, i: number, j: number): V3 => [e[0] + sx * i * w / 2 + ux * j * h / 2, e[1] + uy * j * h / 2, e[2] + sz * i * w / 2 + uz * j * h / 2]; if (!keep) dip(this);
     return this.quad(c(a, -1, 1), c(b, -1, 1), c(b, -1, -1), c(a, -1, -1), true).quad(c(a, 1, -1), c(b, 1, -1), c(b, 1, 1), c(a, 1, 1), true).quad(c(a, 1, 1), c(b, 1, 1), c(b, -1, 1), c(a, -1, 1), true).quad(c(a, -1, -1), c(b, -1, -1), c(b, 1, -1), c(a, 1, -1), true);
   }
-  override tube(path: V3[], r: number | ((t: number) => number), seg = 6, caps = true): this { const q = typeof r === 'number' ? r : Math.max(r(0), r(0.5), r(1)); return super.tube(path, r, Math.min(seg, q < 0.02 ? 3 : q < 0.04 ? 4 : q < 0.08 ? 5 : seg), caps); }
+  override tube(path: V3[], r: number | ((t: number) => number), seg = 6, caps = true): this { const q = this.close ? 1 : typeof r === 'number' ? r : Math.max(r(0), r(0.5), r(1)); return super.tube(path, r, Math.min(seg, q < 0.02 ? 3 : q < 0.04 ? 4 : q < 0.08 ? 5 : seg), caps); }
 }
 /** Everything on this side of the river starts here. */
 export const bench = (seed: number): Kit => new Bench(seed);
