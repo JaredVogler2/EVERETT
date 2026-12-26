@@ -22,7 +22,7 @@ export function makeSky(): Mesh {
         return sum;
       }
       void main(){
-        vec3 d=normalize(vDir), c=airColor(d);
+        vec3 d=normalize(vDir), c=airColor(d.y<0.?normalize(vec3(d.x,-d.y*.2,d.z)):d); // past the edge of what there is, the horizon goes on
         if(uNight>.01&&d.y>.01) c+=stars(d)*uNight*smoothstep(.01,.36,d.y)*.42;
         float a=acos(clamp(dot(d,uDay),-1.,1.));
         if(uDisc>.5){ // The sun is darker at its rim, and not so round once it is in the haze.

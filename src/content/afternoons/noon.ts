@@ -2,6 +2,7 @@
 // on the bed of the river. You pick one up, and it's that day. When it's over
 // you are back where you were, at the time you left, and the only things that
 // have come with you are the ones other people noticed.
+import { RACKED } from '../../core/afternoons/lift.ts';
 import type { Pid } from '../../core/cast.ts';
 import type { Part, Scene, Script } from '../../core/scene.ts';
 import type { World } from '../../core/world.ts';
@@ -15,7 +16,7 @@ export interface Afternoon {
 export const noted = (w: World, k: string): number | string | boolean | undefined => w.story.flags['a.' + k];
 export const note = (s: Scene, k: string, v: number | string | boolean = true): void => { s.world.story.flags['a.' + k] = v; };
 export const over = (w: World, id: string): boolean => noted(w, id + '.done') === true;
-const ROAD: Record<string, [string, Record<string, string | number>][]> = { flat: [['flat', { here: '' }]], mudflat: [['aground', { here: 0 }], ['spit', { height: 0 }]], lowwater: [['spit', { height: 0 }]] };
+const ROAD: Record<string, [string, Record<string, string | number | boolean>][]> = { thousand: [['bar', { ...RACKED }]], flat: [['flat', { here: '' }]], mudflat: [['aground', { here: 0 }], ['spit', { height: 0 }]], lowwater: [['spit', { height: 0 }]] };
 /** Once you're out of it, nothing it put in the road is still there for anybody else. */
 export const clear = (s: Scene, was: string): void => { for (const [piece, gone] of ROAD[was] ?? []) s.set(piece, gone); };
 /** A cut forgets whatever was in anybody's hands or on a table, unless it's said again. The picture doesn't, so it's told: or you'd be holding somebody's cake in the next afternoon. */

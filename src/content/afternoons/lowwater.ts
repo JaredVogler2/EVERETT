@@ -58,9 +58,9 @@ export const lowwater: Script = noon('lowwater', function* (s) {
   } else {
     const off = floats(min()), T = (h: number, m: number) => LOWWATER + h * 60 + m; note(s, 'lowwater.stuck');
     s.thing('pole', 'me').say(NELL, 'Go and see.', { to: PIM }).go(PIM, 'ferry.steps', { gait: 'run' });
-    s.cut('spit', NELL, 'spit.edge', { t: Math.max(T(14, 20), s.t + 14), look: 'sand.pim', weather: 'fair' }).put(TAM, 'sand.tam', { act: 'hop' }).put(WREN, 'sand.wren', { stance: 'crouch', act: 'sand' }).put(ODIE, 'sand.odie', { act: 'clap' }).put(PIM, 'sand.pim', { act: 'hop' }).thing('pole', 'me');
+    s.cut('spit', NELL, 'spit.edge', { t: Math.max(T(14, 20), s.t + 14), look: 'sand.pim', weather: 'fair' }).put(TAM, 'sand.tam', { act: 'hop' }).put(WREN, 'sand.wren', { stance: 'crouch', act: 'sand' }).put(ODIE, 'sand.odie', { act: 'hop' }).put(PIM, 'sand.pim', { act: 'hop' }).thing('pole', 'me');
     s.see('Pim Roe’s running round and round in a circle with her arms out. She doesn’t seem to be counting it.').rest(1.4).looks(PIM, 'ferry').say(PIM, 'Nell? What’s she on?', { to: NELL }).say(NELL, 'Forty.', { to: PIM }).say(PIM, 'She *draws* forty.').say(NELL, 'She does.').say(PIM, 'So how’s she floating?').rest(1).say(NELL, 'She isn’t.');
-    s.say(TAM, 'Are we *stuck*?', { to: NELL }).say(NELL, `Till about twenty past nine.`, { to: TAM }).rest(.8).see('Nobody says anything. Then all four of them start screaming, and it takes you a second to understand that it’s joy.');
+    s.say(TAM, 'Are we *stuck*?', { to: NELL }).say(NELL, `Till about twenty past nine.`, { to: TAM }).rest(.8).does(ODIE, 'clap').see('Nobody says anything. Then all four of them start screaming, and it takes you a second to understand that it’s joy.');
     s.think('That’s the four-thirty gone, and the ten past six, and the seven-forty.');
     s.put(BRAM, 'launch.helm', { stance: 'helm' }).ride('launch', T(14, 8), T(14, 44), 'west');
     const { a } = yield* s.ask('stuck', [
@@ -89,6 +89,6 @@ export const lowwater: Script = noon('lowwater', function* (s) {
   if (!stuck) { s.say(PIM, 'Do you ever get out and stand on them?', { to: NELL }).rest(1).say(NELL, 'Somebody’s got to hold the boat.').say(PIM, 'That’s what I thought.'); return; }
   s.cut('landing', NELL, 'landing.gangway', { t: LOWWATER + floats(14 * 60 + 20) + 14, look: noted(w, 'lowwater.bram') ? `p:${BRAM}` : `p:${LOTTIE}`, weather: 'fair' }).moor('ferry', 'east');
   if (noted(w, 'lowwater.bram')) s.moor('launch', 'east').put(BRAM, 'path.pierjo', { act: 'fold', gaze: `p:${NELL}` }).say(BRAM, 'Three trips. Forty-one people. I said the same thing to all of them.', { to: NELL }).say(NELL, 'What did you say?', { to: BRAM }).say(BRAM, '“She’s been held up.”').rest(1.4).say(BRAM, 'I didn’t say by who.');
-  else { s.put(LOTTIE, 'path.pierjo', { act: 'sigh', gaze: `p:${NELL}` }).say(LOTTIE, 'I walked around by the rail bridge.', { to: NELL }).rest(1).say(NELL, 'Lottie. I’m—').say(LOTTIE, 'You could hear them the whole way. All the way down one side and all the way back up the other.').rest(1.2).say(LOTTIE, 'Fourteen miles, I was *so* angry. And then about the bridge I thought, well, *somebody’s* having a nice time.'); }
+  else { s.put(LOTTIE, 'path.pierjo', { gaze: `p:${NELL}` }).does(LOTTIE, 'sigh').say(LOTTIE, 'I walked around by the rail bridge.', { to: NELL }).rest(1).say(NELL, 'Lottie. I’m—').say(LOTTIE, 'You could hear them the whole way. All the way down one side and all the way back up the other.').rest(1.2).say(LOTTIE, 'Fourteen miles, I was *so* angry. And then about the bridge I thought, well, *somebody’s* having a nice time.'); }
   s.rest(1.6);
 });

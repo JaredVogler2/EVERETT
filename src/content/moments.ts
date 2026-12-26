@@ -6,7 +6,7 @@ import type { Handle, Scene, Stance } from '../core/scene.ts';
 import { RING, type Job } from '../core/shift.ts';
 import type { World } from '../core/world.ts';
 import { handedFrom, planned, THREE_PM } from './hangar.ts';
-import { numbers, who } from './tell.ts';
+import { chalked, numbers, who } from './tell.ts';
 
 /** Somewhere to stand, and something to look at. */
 export interface Shot { place: string; mark: Handle; look: Handle; on?: string; stance?: Stance }
@@ -89,7 +89,7 @@ function evening(s: Scene, w: World, t: number, side: Side): void {
 const flag = (w: World, k: string) => w.story.flags[k];
 function afternoon(s: Scene, w: World, t: number): void {
   const f = planned(w), from = handedFrom(w), m = t - THREE_PM, home = flag(w, 'w18.until') === 'home', left = home && m > f.leaveBy, lesson = f.jobs.find(j => j.id === 'workshop')!, looking = f.jobs.find(j => m >= j.check && m <= j.finish), bench = flag(w, 'w18.bench') as Job, done = (id: Job) => f.jobs.find(j => j.id === id)!.finish;
-  s.set('hangarInside', { year: 18, bays: 2, four: 'shut' }).set('floor.clock', { fast: 4 }).set('craft.island', { out: f.freightOnTime && m >= done('freight'), done: !f.freightOnTime && f.freightReleased && m >= done('freight') }).set('craft.yellow', { out: f.showOnTime && m >= done('show'), done: !f.showOnTime && f.showReleased && m >= done('show') });
+  s.set('hangarInside', { year: 18, bays: 2, four: 'shut', ...chalked(w, 18) }).set('floor.clock', { fast: 4 }).set('craft.island', { out: f.freightOnTime && m >= done('freight'), done: !f.freightOnTime && f.freightReleased && m >= done('freight') }).set('craft.yellow', { out: f.showOnTime && m >= done('show'), done: !f.showOnTime && f.showReleased && m >= done('show') });
   if (m < 180) s.put(JO, 'bay2.work0', { act: 'wrench', at: 'bay2.hinge' }); if (from.hands && m < 180) s.put(ARI, 'bay2.pair', { act: 'wrench', at: 'bay2.pins' }); if (from.tool && m < 180) s.put(CASS, 'bay1.work0', { act: 'wrench', at: 'bay1.hinge' }).thing('case', `p:${CASS}`);
   const teaching = m >= lesson.start && m < lesson.end && !left, signs = f.trained && m === lesson.finish; s.put(ETTA, 'floor.prep1', { act: signs ? 'write' : teaching ? 'wrench' : 'read', at: 'prep.etta' }).thing('workOrder', 'prep.etta', f.trained && m >= lesson.finish ? 'signed' : 'three');
   if (looking && looking.finish <= f.cutoff) s.put(HOLLIS, looking.finish !== m ? 'floor.machine' : looking === lesson ? 'prep.far' : 'floor.time', looking.finish !== m ? { act: 'read', at: 'floor.machineWork' } : looking === lesson ? { act: signs ? 'fold' : 'write', at: signs ? undefined : 'prep.etta', gaze: `p:${ETTA}` } : { act: 'write', at: 'floor.rack' }); else if (m < f.cutoff) s.put(HOLLIS, m < 30 ? 'floor.machine' : 'floor.orders', { gaze: 'floor.board' });

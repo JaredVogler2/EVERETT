@@ -42,15 +42,15 @@ export const door: Script = noon('door', function* (s) {
     else s.me({ act: 'carry', at: 'bot.start' }).thing('robot', 'bot.start', 'collar');
   } else s.pass(10);
   if (!end) {
-    s.say(PIM, 'This is—', { to: JO }).rest(.8).thing('robot', 'bot.mid', 'collar').hear('step', undefined, { at: 'bot.mid', gain: .2 }).say(ODIE, `Tape, ${say(EYE.tape)}. Window, ${say(shade(30))}.`, { to: JO }).see('It doesn’t follow the tape. It follows the shadow of the window, which is going the other way.').go(ODIE, 'bot.odie2', { gait: 'run' }).thing('robot', 'bot.door', 'collar').say(ODIE, 'It’s going out the *door*. Should I turn it around? Should I stop it? Jo?', { to: JO }).me({ mark: 'bot.jo', look: 'bot.door' });
+    s.say(PIM, 'This is—', { to: JO }).rest(.8).thing('robot', 'bot.mid', 'collar').hear('step', undefined, { at: 'bot.mid', gain: .2 }).say(ODIE, `Tape, ${say(EYE.tape)}. Window, ${say(shade(30))}.`, { to: JO }).see('It doesn’t follow the tape. It follows the shadow of the window, which is going the other way.').does(ODIE, 'nod').go(ODIE, 'bot.odie2', { gait: 'run' }).thing('robot', 'bot.door', 'collar').say(ODIE, 'It’s going out the *door*. Should I turn it around? Should I stop it? Jo?', { to: JO }).me({ mark: 'bot.jo', look: 'bot.door' });
     const { a } = yield* s.ask('help', [
       { id: 'let', say: '“Please stop helping.”', on: `p:${ODIE}`, how: 'talk', weigh: true, aside: 'I want to see what it thinks a door is.' },
       { id: 'catch', say: 'Catch it', on: 'bot.door', how: 'take', weigh: true, aside: 'It’s a whole winter, and it’s heading for a river.' },
     ], { self: 'let', touches: ['robot'] });
     if (a === 'catch') {
-      caught = true; note(s, 'door.caught'); s.me({ act: 'take', at: 'bot.door' }).thing('robot', 'me', 'collar').see('You’ve got it. The wheels are still going around.').rest(1).say(ODIE, 'It was going somewhere.', { to: JO }).rest(1.2).say(FINCH, 'You caught it, then.', { to: JO, via: 'far' }).say(JO, 'I know. I *know*. Somebody always did it to me.', { to: FINCH }).rest(.8);
+      caught = true; note(s, 'door.caught'); s.me({ mark: 'bot.catch', look: 'bot.door', act: 'take', at: 'bot.door' }).thing('robot', 'me', 'collar').see('You’ve got it. The wheels are still going around.').me({ mark: 'bot.jo', look: 'bot.door' }).rest(.6).say(ODIE, 'It was going somewhere.', { to: JO }).rest(1.2).say(FINCH, 'You caught it, then.', { to: JO, via: 'far' }).say(JO, 'I know. I *know*. Somebody always did it to me.', { to: FINCH }).rest(.8).me({ look: 'bot.mid' });
       const { a: b } = yield* s.ask('down', [
-        { id: 'down', say: 'Put it down, facing the way it was', on: 'bot.door', how: 'put', weigh: true, aside: 'It’s still got its battery.' },
+        { id: 'down', say: 'Put it down, facing the way it was', on: 'me', how: 'put', weigh: true, aside: 'It’s still got its battery.' },
         { id: 'back', say: 'Carry it back to the line', on: 'bot.mid', how: 'carry', weigh: true, aside: 'It can see out of both eyes. That’s all that’s wrong with it.' },
       ], { self: 'down', touches: ['robot', 'pim'] });
       if (b === 'back') { end = 'caught'; s.me({ mark: 'bot.near', look: 'bot.piano', act: 'hold', at: 'bot.piano' }).thing('robot', 'bot.piano', 'collar').see('You walk it all the way down the tape, bent double, with your thumb over one of its eyes.').hear('pianoNote', 'One note.', { at: 'hall.piano', force: .5 }).say(FINCH, 'That’s the A.', { to: JO }).does(FINCH, 'clap').rest(1).say(PIM, 'You *did* that.', { to: JO }).say(JO, 'Only the one eye.', { to: PIM }).rest(1.8); }
@@ -60,7 +60,7 @@ export const door: Script = noon('door', function* (s) {
     s.say(JO, caught ? 'No. I want to see what it thinks a door is.' : 'Please stop helping. I want to see what it thinks a door is.', { to: ODIE });
     s.cut('landing', JO, 'path.jo', { t: DOOR + 33, look: 'bot.fork', weather: 'fair' }).thing('robot', 'bot.fork', 'collar').put(ODIE, 'path.odie', { act: 'read', at: 'bot.fork', gaze: 'bot.fork' }).put(PIM, 'path.pim', { gaze: 'bot.fork' }).put(WREN, 'path.wren', { gaze: `p:${JO}` }).put(FINCH, 'hall.steps', { gaze: `p:${JO}` }).put(RUTH, 'bus.outside', { act: 'fold' }).put(TOLLY, 'landing.gangway', { act: 'coil' });
     s.say(ODIE, 'What if it goes in the river?', { to: JO }).say(JO, 'Then it thinks a river’s a door.', { to: ODIE }).say(ODIE, 'That’s a terrible way to find out.').rest(.8).say(JO, 'I was nine years at the yard before I found out if I could lift a wing by myself. Every time I picked something up, there was somebody holding the other end.');
-    s.say(ODIE, `It’s stopped. It’s thinking. Gutter, ${say(EYE.gutter)}. Tar, ${say(EYE.tar)}.`, { to: JO });
+    s.say(ODIE, `It’s stopped. It’s thinking. Gutter, ${say(EYE.gutter)}. Tar, ${say(EYE.tar)}.`, { to: JO }).me({ look: 'bot.fork' });
     const { a: side } = yield* s.ask('path', [
       { id: 'road', say: 'Get between it and the road', on: 'bot.square', how: 'walk', walk: true, aside: 'There’s a bus.' },
       { id: 'wall', say: 'Stay in by the wall, out of its way', on: 'path.can', how: 'walk', walk: true, aside: 'I’m not helping.' },
@@ -72,7 +72,7 @@ export const door: Script = noon('door', function* (s) {
       s.say(PIM, 'This is a trash can.', { to: EMELINE }).rest(1).say(PIM, 'It isn’t what it was looking for. But it’s been very nice about it.', { to: EMELINE }).does(EMELINE, 'clap').rest(1);
     } else {
       s.me({ mark: 'path.square', look: 'bot.square' }).put(PIM, 'path.sqpim', { gaze: 'bot.square' }).put(ODIE, 'path.sqodie', { act: 'read', at: 'bot.square', gaze: 'bot.square' }).put(WREN, 'path.sqwren', { gaze: `p:${JO}` }).thing('robot', 'bot.square', 'collar');
-      s.see('It turns its back on the gutter and comes straight at you.').say(ODIE, `Tar, *${say(two.right)}*. It was ${say(EYE.tar)} a minute ago.`, { to: JO }).say(JO, 'Shoo.', { how: 'to the cart' }).say(ODIE, `Now it’s got the edge of the pier, that’s ${say(EYE.edge)}. And the black box where the bus stops. ${up(EYE.box)}.`);
+      s.see('It turns its back on the gutter and comes straight at you.').say(ODIE, `Tar, *${say(two.right)}*. It was ${say(EYE.tar)} a minute ago.`, { to: JO }).say(JO, 'Shoo.', { how: 'to the cart' }).say(ODIE, `Now it’s got the edge of the pier, that’s ${say(EYE.edge)}. And the black box where the bus stops. ${up(EYE.box)}.`).me({ look: 'bot.square' });
       const { a: keep } = yield* s.ask('pier', [
         { id: 'river', say: 'Get between it and the river', on: 'landing.step', how: 'walk', walk: true, aside: 'It can’t swim.' },
         { id: 'bus', say: 'Get between it and the bus', on: 'bus.door', how: 'walk', walk: true, aside: 'Ruth’s only got the one good knee.' },

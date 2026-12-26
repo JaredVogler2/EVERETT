@@ -14,7 +14,7 @@ export const MUDFLAT = at(13, 190);
 export const mudflat: Script = noon('mudflat', function* (s) {
   const T = (m: number) => MUDFLAT + m, hm = (m: number) => clockText(T(m)).replace(/ [ap]m$/, ''), water = reaches(FLAT.wheels), tide = (m: number) => Math.max(0, Math.min(1, risen(m) / FLAT.engine));
   const lie = (gone: number, more: Record<string, number> = {}) => s.set('aground', { here: 1, gone, water: Math.round(tide(s.t - MUDFLAT) * 100), ...more });
-  s.set('spit', { height: 1 }).set('aground', { here: 1, gone: 0, water: 0, planks: 0 }).cut('spit', WREN, 'mud.winch', { t: T(FLAT.start - 4), look: 'mud.nose', title: 'A Saturday in July', sub: 'Low water was at five past nine. It’s twenty to ten.', weather: 'fair' });
+  s.set('spit', { height: 1 }).set('aground', { here: 1, gone: 0, water: 0, planks: 0 }).cut('spit', WREN, 'mud.winch', { t: T(FLAT.start - 4), look: 'mud.nose', title: 'A Saturday in July', sub: 'Low water was at five past nine. It’s twenty to ten.', weather: 'fair' }).thing('winchArm', 'mud.axle');
   s.put(KIT, 'mud.kit', { gaze: 'mud.nose', act: 'hips' }).put(ETTA, 'mud.etta', { gaze: `p:${WREN}`, act: 'hold' }).put(CASS, 'mud.cass', { gaze: `p:${WREN}` }).put(HARLAN, 'mud.harlan', { gaze: 'mud.planks', act: 'fold' });
   s.see('The sandbar, with the water off it. There’s a yellow airplane on it, on two floats, and one of the floats has a hole in it. It’s sunk to the struts beside a sign that says SOFT.');
   s.say(CASS, 'I saw the sign. I thought, *good*.', { to: WREN, via: 'far' }).say(KIT, 'I’d just like everybody to know my back’s fine.', { to: WREN }).say(WREN, 'You’re doing the tide, Dad.', { to: KIT }).say(KIT, 'I can do the tide and lift something.').say(WREN, 'You’re doing the *tide*.').rest(.6).say(KIT, `It’s around her floats at ${hm(water)}.`);
@@ -27,7 +27,7 @@ export const mudflat: Script = noon('mudflat', function* (s) {
   ], { self: 'p2', knew: [`tide ${hm(water)}`], touches: ['yellow', 'etta', 'kit'] });
   const first = Number(a.slice(1)), h = haul(first); note(s, 'mudflat.planks', first); let done = h.done, rope = '', back = false;
   if (first) s.put(HARLAN, 'mud.lay', { act: 'carry', gaze: 'mud.nose' }).hear('doorWood', undefined, { at: 'mud.nose', gain: .4 }).until(T(FLAT.start + first * FLAT.lay)).set('aground', { here: 1, gone: 0, water: 0, planks: first }).see(first > 2 ? 'Harlan and Cass lay them down in front of her, one after another. It looks like the start of a road.' : 'Harlan drops two of them in front of her, and goes back for the others.');
-  yield* s.ask('winch', [{ id: 'crank', say: 'Turn the winch', on: 'mud.crank', how: 'crank' }], { self: 'crank' });
+  yield* s.ask('winch', [{ id: 'crank', say: 'Turn the winch', on: 'mud.crank', how: 'crank', play: 'crank', with: { turns: 2 } }], { self: 'crank' });
   s.me({ act: 'crank', at: 'mud.crank' }).hear('winding', undefined, { at: 'mud.crank' });
   if (h.bogged) {
     const got = Math.max(1, Math.floor((h.at - FLAT.start - first * FLAT.lay) / FLAT.pull));
@@ -44,13 +44,13 @@ export const mudflat: Script = noon('mudflat', function* (s) {
       s.see('She lets go. The plane rolls all the way back, and takes the sign with it.').say(ETTA, 'I could have held it.', { to: WREN }).say(WREN, 'No, you couldn’t.', { to: ETTA }).say(ETTA, 'You didn’t *ask*.');
       s.put(KIT, 'mud.under', { act: 'lift', gaze: 'mud.nose' }).rest(.6).see('Your dad’s in the mud with his shoulder under the wing.').say(WREN, 'DAD.', { to: KIT }).say(KIT, 'It’s fine! It’s—', { to: WREN, via: 'far' }).rest(1).say(KIT, 'No. There it goes.', { via: 'far' });
     }
-    s.fade('black', 1.2).cut('spit', WREN, 'mud.winch', { t: T(done), look: 'mud.nose', weather: 'fair' }).put(ETTA, 'mud.etta', { gaze: 'mud.nose', act: 'hold' }).put(HARLAN, 'mud.harlan', { act: 'breathless' }).put(CASS, 'mud.cass', { gaze: 'mud.nose' }).put(KIT, back ? 'mud.lie' : 'mud.kit', back ? { stance: 'lie' } : { gaze: 'mud.nose', act: 'watch' }); lie(FLAT.bays, { sign: back ? 0 : 1, bogged: 0, rope: 1 });
-    s.see(`${cap(minutesOf(FLAT.dig + (back ? FLAT.dig : 0)))} of digging. By the end of it you’re all wet to the knee, and she’s floating on one side and not on the other. Then she’s on the hard sand.`);
+    s.fade('black', 1.2).cut('spit', WREN, 'mud.winch', { t: T(done), look: 'mud.nose', weather: 'fair' }).thing('winchArm', 'mud.axle').put(ETTA, 'mud.etta', { gaze: 'mud.nose', act: 'hold' }).put(HARLAN, 'mud.harlan', { act: 'breathless' }).put(CASS, 'mud.cass', { gaze: 'mud.nose' }).put(KIT, back ? 'mud.lie' : 'mud.kit', back ? { stance: 'lie' } : { gaze: 'mud.nose', act: 'watch' }); lie(FLAT.bays, { sign: back ? 0 : 1, bogged: 0, rope: 1 });
+    s.see(`${cap(minutesOf(FLAT.dig + (back ? FLAT.dig : 0)))} of digging. By the end of it you’re all wet to the knee, and she’s floating on one side and not on the other. Then she’s on the hard sand.`).does(HARLAN, 'hips', { loop: true });
     s.say(KIT, `${hm(done)}.`, { to: WREN, ...(back ? { how: 'flat on his back' } : {}) });
     if (back) s.say(WREN, 'Can you get up?', { to: KIT }).say(KIT, 'I’m doing the tide.', { to: WREN }).rest(1).say(CASS, 'What do I owe you for the sign?', { to: WREN });
     else s.say(CASS, 'What do I owe you?', { to: WREN }).say(WREN, 'Stop reading signs.', { to: CASS });
   } else {
-    s.fade('black', 1).cut('spit', WREN, 'mud.winch', { t: T(done), look: 'mud.nose', weather: 'fair' }).put(ETTA, 'mud.etta', { gaze: `p:${WREN}`, act: 'hold' }).put(HARLAN, 'mud.harlan', { act: 'fold' }).put(CASS, 'mud.cass', { gaze: 'mud.nose' }).put(KIT, 'mud.kit', { gaze: 'mud.nose', act: 'watch' }); lie(FLAT.bays);
+    s.fade('black', 1).cut('spit', WREN, 'mud.winch', { t: T(done), look: 'mud.nose', weather: 'fair' }).thing('winchArm', 'mud.axle').put(ETTA, 'mud.etta', { gaze: `p:${WREN}`, act: 'hold' }).put(HARLAN, 'mud.harlan', { act: 'fold' }).put(CASS, 'mud.cass', { gaze: 'mud.nose' }).put(KIT, 'mud.kit', { gaze: 'mud.nose', act: 'watch' }); lie(FLAT.bays);
     s.see('You turn it, and she comes. Harlan takes them up from behind and puts them down in front. Nobody runs. Nobody says anything but numbers.').say(KIT, `${hm(done)}.`, { to: WREN }).rest(1).say(ETTA, 'Is that *it*?', { to: WREN }).say(WREN, 'That’s it.', { to: ETTA }).say(ETTA, 'Nothing happened.').rest(.8).say(KIT, 'That’s what it looks like.', { to: ETTA });
     const { a: r } = yield* s.ask('spare', [
       { id: 'show', say: 'Show Etta the turn around the post', on: 'mud.post', how: 'wind', aside: `There’s ${minutesOf(Math.max(1, water - done))} before the water’s here.` },

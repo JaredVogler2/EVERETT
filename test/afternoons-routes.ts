@@ -17,8 +17,9 @@ export function routes(scene: string, flags: Flags = {}, most = Infinity): Route
     const want = todo.pop()!, g = Game.create(rig(), 3, scene, w => Object.assign(w.story.flags, flags)), took: string[] = [], views: View[] = [];
     for (let n = 0; g.view.scene === scene; n++) {
       assert.ok(n < 40, `${scene} goes on for ever: ${took.join(' ')}`); const v = g.view; views.push(JSON.parse(JSON.stringify(v)) as View);
-      const can = v.acts.filter(a => !a.off && !a.meta); assert.ok(can.length, 'stuck at ' + v.key); const id = want[n] ?? can[0].id, a = can.find(x => x.id === id); assert.ok(a, `${v.key} no longer offers ${id}`);
-      if (n >= want.length) for (const x of can.slice(1)) todo.push([...took, x.id]); took.push(a.id); g.act(a.id, a.play ? fiddle(3, n) : undefined);
+      // Something held is as many answers as there are places to let go of it.
+      const can = v.acts.filter(a => !a.off && !a.meta).flatMap(a => a.play === 'doors' ? Array.from({ length: Number(a.with!.most) + 1 }, (_, m) => ({ id: `${a.id}:${m}`, a, p: { held: m } as unknown })) : [{ id: a.id, a, p: a.play ? fiddle(3, n) : undefined }]); assert.ok(can.length, 'stuck at ' + v.key); const id = want[n] ?? can[0].id, x = can.find(x => x.id === id); assert.ok(x, `${v.key} no longer offers ${id}`);
+      if (n >= want.length) for (const y of can.slice(1)) todo.push([...took, y.id]); took.push(x.id); g.act(x.a.id, x.p);
     }
     views.push(JSON.parse(JSON.stringify(g.view)) as View); out.push({ took, views, world: g.world });
   }

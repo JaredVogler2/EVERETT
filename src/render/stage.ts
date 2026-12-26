@@ -118,7 +118,7 @@ export class Stage {
   render() {
     const t = TIERS[this.tier], r = this.renderer, now = look.uTime.value, dt = this.dt = Math.max(0, Math.min(.25, now - this.last)); this.last = now; r.info.reset(); this.tend(dt); this.frame++;
     // The curtain is down. Nobody can see, so nothing is drawn.
-    if (look.uFade.value > .999 && !this.around.due) { r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.clear(); return; }
+    if (look.uFade.value > .999 && !this.around.due) { if (look.uWool.value.x > .5) { this.post.curtain(); return; } r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.clear(); return; }
     if (!this.deep) { this.aimSun(); this.water.tick(r); this.around.tick(r, this.scene, this.camera, [this.me], this.water.mirrored, dt, look.uFade.value > .9); }
     if (this.deep) this.rain.mesh.visible = false; else this.rain.tick(r, this.scene, this.camera, [this.me, this.sky, this.water.mesh], this.reach > 0, dt, this.water.level, r.domElement.height * this.scale);
     if (t.mirror && !this.deep && this.frame % t.mirrorEvery === 0) { const due = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; look.uDirect.value = 2; this.water.reflect(r, this.scene, this.camera, look.uWet.value > .05 ? this.footing : null); look.uDirect.value = 0; r.shadowMap.needsUpdate = due; } else this.water.mesh.position.y = this.water.level;

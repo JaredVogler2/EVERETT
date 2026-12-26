@@ -11,7 +11,7 @@ import { pim1, pim2, pim3 } from './pim.ts';
 import { under } from './under.ts';
 
 export { AFTERNOONS };
-export const CONTENT = 'evening-4';
+export const CONTENT = 'evening-6';
 export const SCENES: Record<string, Script> = {
   nell, kit, ruth, wren, wren18, under, gus1, gus2, gus3, thea, dell1, dell2, dell3, pim1, pim2, pim3, life, beside, ...NOON,
 };

@@ -25,13 +25,17 @@ import type { Bench, Toy } from './toys.ts';
 import { pecking, type Things } from './things.ts';
 import { PECK } from '../render/props/rigs.ts';
 
-export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void; plate: Plate; seam: Seam }
-export interface Curtain { fade(to: number, s: number): Promise<void>; lids(open: number, s: number): Promise<void>; card(title: string, sub?: string, s?: number): Promise<void> }
+export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void; plate: Plate; seam: Seam; /** How much of the foot of the picture has words over it, pixels. */ foot?: () => number }
+export type V3 = [number, number, number];
+export interface Curtain { fade(to: number, s: number): Promise<void>; lids(open: number, s: number): Promise<void>; card(title: string, sub?: string, s?: number, until?: Promise<unknown> | null): Promise<void>; /** Whether it is knitted. */ readonly wool: boolean; soften(hue: V3, k: number): void; knit(hue: V3, s: number): Promise<void> }
+/** Wool for the curtain: yours, and the other one's. */
+export const YARN: V3 = [.52, .036, .012], SPUN: V3 = [.72, .41, .115];
 type Of<K extends Beat['b']> = Extract<Beat, { b: K }>;
 const SETUP = new Set<Beat['b']>(['be', 'thing', 'ride', 'set', 'sky', 'music']);
 /** Cold river, and a lamp from very close up. */
 const DEEP: V3 = [.004, .02, .03], WARM: V3 = [1.5, 1.02, .52];
-export type V3 = [number, number, number];
+/** Handles that aren't the bird's: which thing goes round, how thick its grip is, and what you're watching while you do it. */
+const ARMS: Record<Handle, { id: string; size: number; see: Handle; far: number }> = { 'mud.crank': { id: 'winchArm', size: .052, see: 'mud.nose', far: .042 }, 'repair.crank': { id: 'dynamoArm', size: .03, see: 'repair.dots2', far: .2 } };
 const GRIP: Partial<Record<Gesture, Grip>> = { pull: 'wrap', hold: 'wrap', take: 'wrap', put: 'wrap', give: 'pinch', knock: 'fist', turn: 'rest', wind: 'pinch', write: 'pinch', light: 'pinch', peg: 'pinch', tune: 'wrap', crank: 'wrap', steer: 'rest' };
 
 export class Performer {
@@ -39,6 +43,7 @@ export class Performer {
   /** Story minutes, moving smoothly. The rules only ever know whole ones. */
   t = 0; limit = 0; weather: Weather = 'fair'; private started = false;
   playing = false; you = 0; place = ''; scene = '';
+  /** Where a loose thread hangs, if there is one. */ readonly end = new Vector3();
   /** Used when something should be looked at while it speaks. */
   private last: View | null = null;
   constructor(crew: Crew) { this.c = crew; this.between = new Between(this); }
@@ -48,7 +53,7 @@ export class Performer {
   point(h: Handle, out = new Vector3()): Vector3 {
     if (h === 'me') return out.copy(this.c.eye.at).addScaledVector(UPWARD, -.42).addScaledVector(this.c.eye.ahead, .34);
     if (h.startsWith('me.')) return out.copy(this.c.eye.at).addScaledVector(UPWARD, -.5).addScaledVector(this.c.eye.ahead, .3);
-    if (h === 'under.desk') return this.c.set.deep.where(h, out); if (h.startsWith('chart:')) { const at = this.point(h.slice(6), out); return this.c.set.deep.desk.chart(at.x, at.z, out); }
+    if (h === 'loom.at') return out.copy(this.end); if (h === 'under.desk') return this.c.set.deep.where(h, out); if (h.startsWith('chart:')) { const at = this.point(h.slice(6), out); return this.c.set.deep.desk.chart(at.x, at.z, out); }
     const p = /^p:(\d+)$/.exec(h); if (p) { const pid = Number(p[1]); if (pid === this.you) return this.point('me', out); const e = this.c.actors.point(pid, 'eyes'); return e ? out.copy(e) : out.copy(this.c.set.where('square').at); }
     const w = this.c.set.where(h); out.copy(w.at); if (w.stand) out.y += w.pose === 'sit' ? w.h + .6 : 1.35; return out;
   }
@@ -56,6 +61,13 @@ export class Performer {
   sight(h: Handle, out = new Vector3()): Vector3 { return h.startsWith('under.desk') ? this.c.set.deep.desk.glance(h.slice(11), out) : this.point(h, out); }
   /** Somewhere to tie a thread. To a person, it's round the wrist. */
   knot(h: Handle, out = new Vector3()): Vector3 { if (h.startsWith('under.desk.')) return this.c.set.deep.desk.where(h.slice(11), out, true); this.point(h, out); if (h.startsWith('p:')) out.y -= .62; else if (!h.includes(':') && !h.startsWith('under.') && this.c.set.where(h).stand) out.y -= .3; return out; }
+  /** What a thread could be wound round: somebody's wrist, whichever of them is more in the picture, or the thing itself. */
+  wrist(h: Handle): () => Vector3 {
+    const p = /^p:(\d+)$/.exec(h), out = new Vector3(), a = this.c.actors, e = this.c.eye; if (!p) return () => this.point(h, out); const pid = Number(p[1]), seen = (n: 'handL' | 'handR') => { const q = a.point(pid, n); return q ? out.copy(q).sub(e.at).normalize().dot(e.ahead) : -2; }, hand = seen('handL') > seen('handR') ? 'handL' : 'handR';
+    return () => { const q = a.point(pid, hand); return q ? out.copy(q) : this.point(h, out); };
+  }
+  /** Somebody's face and what they have in their hand, in one picture. */
+  both(h: Handle): () => Vector3 { const hand = this.wrist(h), out = new Vector3(), p = /^p:(\d+)$/.exec(h); return () => { const q = p && this.c.actors.point(Number(p[1]), 'eyes'); return q ? out.copy(q).lerp(hand(), .5) : out.copy(hand()); }; }
   private xyz(h: Handle): XYZ { const p = this.point(h); return [p.x, p.y, p.z]; }
 
   // ---- curtain up in the middle of a scene
@@ -67,7 +79,7 @@ export class Performer {
   }
   /** Everybody and everything the way a tableau has them, all at once. Whoever is looking stays where they are. */
   async stand_(s: Tableau, t: number, scene: string, gone: () => boolean): Promise<void> {
-    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), Object.entries(s.sets)), c.actors.ready(cast)]); if (gone()) return;
+    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), Object.entries(s.sets)), c.actors.ready(cast)]); if (gone()) return;
     light.uMemory.value = s.sets.memory?.on ? 1 : 0; for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, t, 0, c.eye.at, c.eye.ahead);
     c.actors.only(new Set(cast)); for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p); c.things.clear(new Set(Object.keys(s.things))); for (const [id, x] of Object.entries(s.things)) void c.things.put(id, x.at, x.state);
   }
@@ -134,7 +146,7 @@ export class Performer {
   private async speak(x: Of<'say'>, gone: () => boolean) {
     const c = this.c, mine = x.who === this.you, who = x.as ?? c.actors.people[x.who]?.first; const s = c.captions.show({ kind: 'say', text: x.text, who, mine, via: x.via }), a = c.actors.cast.get(x.who);
     if (!mine && a) {
-      const p = () => this.point(`p:${x.who}`); a.fig.speak(s * .86, x.via === 'far' ? .9 : x.via === 'low' ? .35 : .6); if (!a.gaze || a.gaze === 'me') c.actors.gaze(x.who, x.to && x.to !== this.you ? `p:${x.to}` : 'me');
+      const p = () => this.point(`p:${x.who}`); a.fig.speak(s * .86, x.via === 'far' ? .9 : x.via === 'low' ? .35 : .6, x.text); if (!a.gaze || a.gaze === 'me') c.actors.gaze(x.who, x.to && x.to !== this.you ? `p:${x.to}` : 'me');
       const off = c.eye.off(p()), wide = c.stage.camera.fov * Math.PI / 360 * .82; c.captions.from(off < wide * Math.max(1, c.stage.camera.aspect * .8) ? 0 : this.side(p()));
       // Heads turn to people near enough to talk to. A shout from the deck below does not need a face.
       const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (off > wide && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7 });
@@ -170,9 +182,11 @@ export class Performer {
     await Promise.all(legs);
   }
   private lookedAt = '';
+  /** Where everybody else's heads are just now, so as not to walk through one. */
+  private heads(): [number, number, number][] { const c = this.c, out: [number, number, number][] = []; for (const a of c.actors.cast.values()) { const p = a.pid !== c.actors.you && a.fig.root.visible ? c.actors.point(a.pid, 'eyes') : null; if (p) out.push([p.x, p.y, p.z]); } return out; }
   /** Your own legs, along the floor, at the pace the moment needs. */
   async walk(mark: Handle, speed: number, stance?: Tableau['you']['stance'], look?: Handle) {
-    const c = this.c, w = c.set.where(mark), from = c.eye.world(), f = c.set.ground.floor(from.x, from.z, from.y + .1), end = c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = c.set.ground.way([from.x, f?.y ?? from.y, from.z], [w.at.x, end?.y ?? w.at.y, w.at.z]);
+    const c = this.c, w = c.set.where(mark), from = c.eye.world(), f = c.set.ground.floor(from.x, from.z, from.y + .1), end = c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = c.set.ground.past(c.set.ground.way([from.x, f?.y ?? from.y, from.z], [w.at.x, end?.y ?? w.at.y, w.at.z]), this.heads());
     let l = 0; for (let i = 1; i < way.length; i++) l += Math.hypot(way[i][0] - way[i - 1][0], way[i][2] - way[i - 1][2]);
     const frame = c.eye.body === w.body ? w.body : c.set.land, start = c.eye.world(); c.eye.yaw += c.eye.body.deck.ry - frame.deck.ry; c.eye.body = frame; c.eye.feet.set(...inward(frame.deck, start.x, start.y, start.z));
     const s = clamp(l / speed, .5, 11); this.step_ = speed > 3 ? 'run' : 'walk'; const see = () => { if (look) c.eye.attend(() => this.point(look), { force: true, rate: 2.2, hold: true }); }; if (look) void c.pulse.wait(s * .62, false).then(() => { if (this.step_) see(); }); await c.eye.travel(way.map(p => inward(frame.deck, ...p)), frame, s); this.step_ = null;
@@ -185,7 +199,7 @@ export class Performer {
   /** What a name is fastened to, so that a hand on it goes where it goes. */
   private on(at: Handle): Object3D | undefined { if (at === 'ferry.cord') return this.c.set.cord; if (at === 'ferry.wheel') return this.c.set.wheel; const p = /^p:(\d+)$/.exec(at); if (p) return this.c.actors.cast.get(Number(p[1]))?.fig.root; return this.c.set.where(at).body.group; }
   /** An arm is as long as it is. Further off than that, a hand goes out toward it and stops. */
-  private within(at: Handle, most = 1.05): { p: Vector3; near: boolean } { const p = this.point(at), d = p.clone().sub(this.c.eye.at), l = d.length(); if (/^p:/.test(at)) p.y -= .34; if (l <= most) return { p, near: true }; return { p: this.c.eye.at.clone().addScaledVector(d, .56 / l).addScaledVector(UPWARD, -.1), near: false }; }
+  private within(at: Handle, most = 1.05): { p: Vector3; near: boolean } { const p = this.point(at), l = p.distanceTo(this.c.eye.at); if (/^p:/.test(at)) p.y -= .34; if (l <= most) return { p, near: true }; const d = p.clone().sub(this.c.eye.at); /* toward their hands: nobody holds a palm up at a face */ return { p: this.c.eye.at.clone().addScaledVector(d, .56 / l).addScaledVector(UPWARD, -.1), near: false }; }
   private async reach(how: Gesture, at: Handle, s: number) {
     const c = this.c, h = c.hands; if (!h || !c.motion() || at === 'me' || at.startsWith('me.') || at.startsWith('under.') || how === 'look' || how === 'listen' || how === 'wait' || how === 'walk') { await c.pulse.wait(Math.min(s, .5)); return; }
     const { p, near } = this.within(at), side = this.handFor(at), grip = near ? GRIP[how] ?? 'rest' : 'open'; await Promise.race([h.reach(side, p, grip, { seconds: .42, on: near ? this.on(at) : c.eye.body.group }), c.pulse.wait(.7, false)]); await c.pulse.wait(s * .5); void h.leave(side, .5);
@@ -233,7 +247,9 @@ export class Performer {
     if (a.play === 'tune' && a.with?.hands !== 'pim') return { at: () => this.point('hall.pin').clone().lerp(this.point('hall.glass'), .5), zoom: .7, lean: 'hall.pinLean' };
     if (a.play === 'tune') return { at: () => this.point('hall.glass').clone().add(new Vector3(-.3, 0, 0)), zoom: .7 };
     if (a.play === 'left') return at === 'gus.arm' ? { at: () => new Vector3(here.x - 9, here.y - 2.3, here.z), zoom: 0 } : { at: () => this.point(at).clone().addScaledVector(UPWARD, .06), zoom: .35 };
-    if (a.play === 'crank') return { at: () => this.point('fair.stand').clone().addScaledVector(UPWARD, .1), zoom: 0 };
+    if (a.play === 'crank') return at in ARMS ? { at: () => this.point(at).clone().lerp(this.point(ARMS[at].see), ARMS[at].far), zoom: 0 } : { at: () => this.point('fair.stand').clone().addScaledVector(UPWARD, -.03), zoom: 0 };
+    if (a.play === 'doors') return { at: () => this.point('repair.glass'), zoom: 0 };
+    if (a.play === 'lift') { const m = this.c.set.moving.iron; return { at: a.with?.way === 'dead' ? () => m.bar?.body.getWorldPosition(new Vector3()) ?? this.point(at) : a.with?.way === 'bench' ? () => new Vector3(here.x + 1, here.y + .9, here.z) : () => this.point(at), zoom: 0 }; }
     if (a.play === 'drum') return { at: () => { const p = this.point(at), d = p.clone().sub(here).setY(0); return p.clone().addScaledVector(d.lengthSq() > .01 ? d.normalize() : this.flat(), 2.1).addScaledVector(UPWARD, -.02); }, zoom: 0 };
     return null;
   }
@@ -245,17 +261,25 @@ export class Performer {
       m.scull = 0; return Promise.all([h.reach('L', at(m.big, 0, 0, -.8), 'wrap', { seconds: s, on: m.big, size: .034 }), h.reach('R', at(m.big, 0, 0, -.42), 'wrap', { seconds: s, on: m.big, size: .034 })]);
     }
     if (a.play === 'steer') { const w = c.set.wheel, R = .43; return Promise.all([h.reach('L', at(w, -.02, R * .62, -R * .78), 'wrap', { seconds: s, on: w, size: .018 }), h.reach('R', at(w, -.02, R * .62, R * .78), 'wrap', { seconds: s, on: w, size: .018 })]); }
-    if (a.play === 'crank') { const o = m.handle; return h.reach('R', at(o, Math.cos(-.6) * .17, Math.sin(-.6) * .17, .07), 'wrap', { seconds: s, on: o, size: .02 }); }
+    if (a.play === 'crank') { const q = this.cranked(a); if (!q) return null; q.grip.updateWorldMatrix(true, false); return h.reach('R', q.grip.getWorldPosition(new Vector3()), 'wrap', { seconds: s, on: q.grip, size: q.size, roll: q.on === 'x' ? OVER : 0 }); }
+    if (a.play === 'lift') return Promise.resolve();          // they're on it already
+    if (a.play === 'doors') { const o = c.things.get('doorLever'), g = c.things.part('doorLever', 'grip')?.position; return o && g ? h.reach('R', at(o, g.x, g.y, g.z), 'wrap', { seconds: s, on: o, size: .024 }) : null; }
     if (a.play === 'tune') { const o = c.things.get('hammer'); if (!o?.parent || a.with?.hands === 'pim') return null; this.pin(-num(a.with?.off, 14)); return h.reach('R', at(o, -.235, .044, 0), 'wrap', { seconds: s, on: o, size: .014 }); }
     if (a.play === 'left') { const p = this.point(a.on!), on = this.on(a.on!); return h.reach('L', p.clone().addScaledVector(r, a.on === 'gus.arm' ? 0 : -.14).addScaledVector(UPWARD, .02), 'rest', { seconds: s, on }); }
     if (a.play === 'drum') { const p = this.point(a.on!), on = c.eye.body.group; return Promise.all((['L', 'R'] as const).map(k => h.reach(k, p.clone().addScaledVector(r, k === 'R' ? .15 : -.15).addScaledVector(UPWARD, .22), 'wrap', { seconds: s, on }))); }
     return null;
   }
   /** Changed your mind. */
-  release() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.hands?.leave(undefined, .45); }
+  release() { this.loose(); this.holding = null; this.c.eye.focus(0); if (!this.heft) void this.c.hands?.leave(undefined, .45); }
   /** Whatever was being worked goes back to doing what it does by itself. */
-  private loose() { this.toy = null; if (this.holding?.play === 'tune') this.c.eye.leanOut(null); const m = this.c.set.moving; m.oar = m.scull = m.beak = null; this.c.things.water = null; for (const o of Object.values(this.c.set.adrift)) o.held = false; this.c.things.plan?.think(null); }
-  done() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.pulse.wait(.5, false).then(() => { if (!this.holding) void this.c.hands?.leave(undefined, .6); }); }
+  private loose() { this.toy = null; if (this.holding?.play === 'tune') this.c.eye.leanOut(null); if (this.holding?.play === 'doors') this.push(0); const m = this.c.set.moving; m.oar = m.scull = m.beak = null; this.c.things.water = null; for (const o of Object.values(this.c.set.adrift)) o.held = false; this.c.things.plan?.think(null); }
+  done() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.pulse.wait(.5, false).then(() => { if (!this.holding && !this.heft) void this.c.hands?.leave(undefined, .6); }); }
+  /** Both hands on a bar, for as long as it has you. They ride on it, and so do your eyes. */
+  private heft = 0;
+  private heave(dt: number) {
+    const c = this.c, m = c.set.moving.iron, h = c.hands; m.update(dt, c.set.land.parts.get('clubInside')?.mesh.visible ?? false, c.set.still); c.eye.bow.copy(m.bow); if (!h) return; if (m.strain || this.heft) h.tremble?.(m.strain * .8); if (m.grip === this.heft || !c.motion()) return; const was = this.heft; this.heft = m.grip; const o = m.bar?.body;
+    if (m.grip && o) { o.updateWorldMatrix(true, false); for (const [k, side] of [['L', -1], ['R', 1]] as const) void h.reach(k, o.localToWorld(new Vector3(side * m.grip, 0, 0)), 'wrap', { seconds: was ? .2 : .55, on: o, size: .029, roll: m.lying ? 0 : OVER }); } else { h.tremble?.(0); if (!this.holding) void h.leave(undefined, .5); }
+  }
 
   /** Something being worked by hand, and the hands on it. */
   toy: Toy | null = null;
@@ -276,12 +300,21 @@ export class Performer {
           case 'home': if (off[boat]) off[boat].held = false; void c.pulse.tween(1.6, k => { c.set.helm *= 1 - k * .2; }, false); return;
           case 'oar': if (this.place === 'row') m.oar = v; else m.scull = v; return;
           case 'surge': { const o = off[boat] ??= { yaw: 0, side: 0, on: 0, held: true }; o.on = Math.min(14, o.on + v); return; }
-          case 'crank': m.handle.rotation.z = -v; return;
+          case 'crank': { const q = this.cranked(a); if (!q) return; if (q.on === 'x') { q.arm.rotation.set(v, q.arm.rotation.y, 0, 'YXZ'); q.grip.rotation.x = -v; } else { q.arm.rotation.z = -v; q.grip.rotation.z = v; } return; }
           case 'beak': m.beak = v; return;
+          case 'bar': m.iron.drive(v, w); return;
+          case 'lever': this.push(v); return;
+          case 'minute': { const f = a.with?.glass; if (Array.isArray(f)) void c.things.put('dots', 'repair.dots', f[v] as string); return; }
         }
       },
     };
   }
+  /** What goes round, and the grip, which goes round with it without turning over. */
+  private cranked(a: Act): { arm: Object3D; grip: Object3D; on: 'x' | 'z'; size: number } | null {
+    const w = ARMS[a.on ?? ''], { things, set } = this.c; if (!w) return { arm: set.moving.handle, grip: set.moving.knob, on: 'z', size: .034 }; const arm = things.get(w.id), grip = things.part(w.id, 'grip'); return arm && grip ? { arm, grip, on: 'x', size: w.size } : null;
+  }
+  /** The doors open away from you. */
+  private push(v: number) { const o = this.c.things.get('doorLever'); if (o) o.rotation.set(-.8 * v, o.rotation.y, 0, 'YXZ'); }
   /** Clockwise is sharp. The hand goes round with it. */
   private pin(cents: number) { const h = this.c.things.get('hammer'); if (h && this.c.things.state('hammer') === 'on') h.quaternion.setFromAxisAngle(ALONG, (cents - 14) / 30 * .42).multiply(UPRIGHT); }
   /** One hand and then the other. */
@@ -306,7 +339,7 @@ export class Performer {
     const near = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && !SEALED.has(this.place) && !SEALED.has(x.place), said = setup.filter((s): s is Of<'set'> => s.b === 'set').map((s): [string, Options] => [s.piece, s.opt]); this.started = true;
     c.captions.clear(); if (!near && !first && !this.washed) await c.curtain.fade(1, .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
     const here = new Set<number>([x.who]); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
-    c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])])]); if (gone()) return;
+    if (x.fresh) { c.set.forget(); said.unshift(...x.fresh); } c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])])]); if (gone()) return;
     { const m = said.filter(([p]) => p === 'memory').pop(); if (!near) light.uMemory.value = m?.[1].on ? 1 : 0; else void this.remember(!!m?.[1].on, 2.4); }
     for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
     this.enter(x.who, x.place, v.scene); if (into) this.signs(v); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
@@ -314,7 +347,7 @@ export class Performer {
     { const kept = new Set(setup.flatMap(s => s.b === 'thing' ? [s.id] : [])); if (!near) c.things.clear(kept); else for (const id of [c.things.mine.L, c.things.mine.R]) if (id && !kept.has(id)) void c.things.put(id, null); }
     if (near) {
       // Whoever we were stays where they are, and can be seen from outside.
-      if (c.actors.people[before.you]) { const a = c.actors.put(before.you, this.lastMark ?? x.mark, { stance: before.stance }); const p = before.feet; before.body.group.add(a.fig.root); a.body = before.body; a.fig.place(p, before.yaw, before.stance, c.eye.seated ? .46 : 0); a.fig.gaze(null); c.actors.you = 0; }
+      if (c.actors.people[before.you]) { const a = c.actors.put(before.you, this.lastMark ?? x.mark, { stance: before.stance }); const p = before.feet; before.body.group.add(a.fig.root); a.body = before.body; a.fig.place(p, before.yaw, before.stance, c.eye.seated ? .46 : 0); a.fig.gaze(null); /* You are still in there. It comes out of the air once you’re a step away from it. */ a.fig.ghost?.(1); c.actors.you = 0; }
       for (const s of setup) if (s.b === 'be' && s.mark && !(s.who === before.you)) this.stand(s.who, s.mark, s as never); this.stand(x.who, x.mark, { mark: x.mark, stance: x.stance }); for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') { if (s.b === 'be' && s.mark && s.who !== before.you) continue; await this.beat(s, gone); }
       c.things.reseat(); await this.fly(x, before, gone);
     } else {
@@ -330,7 +363,7 @@ export class Performer {
   /** The same minute, from the other side. The camera goes with the sound that both of them heard. */
   async fly(x: Of<'cut'>, from: { at: Vector3; ahead: Vector3; t: number; you: number }, gone: () => boolean) {
     const c = this.c, w = c.set.where(x.mark), lying = x.stance === 'lie';
-    if (!c.motion()) { await c.curtain.fade(1, .35); this.t = x.t; c.eye.settle(w, x.stance ?? 'stand', x.look ? this.point(x.look) : undefined); await c.curtain.fade(0, .5); return; }
+    if (!c.motion()) { await c.curtain.fade(1, .35); this.t = x.t; c.actors.cast.get(from.you)?.fig.ghost?.(0); c.eye.settle(w, x.stance ?? 'stand', x.look ? this.point(x.look) : undefined); await c.curtain.fade(0, .5); return; }
     c.set.update(0, x.t, 0, c.eye.at, c.eye.ahead); c.eye.settle(w, x.stance ?? 'stand', x.look ? this.point(x.look) : undefined); const eyes = c.eye.at.clone(), facing = c.eye.ahead.clone(); facing.y = 0; facing.normalize(); const right = new Vector3(-facing.z, 0, facing.x);
     c.set.update(0, this.t, 0, from.at, from.ahead);
     const span = from.at.distanceTo(eyes), lift = clamp(span * .055, 1.2, 20), mid = from.at.clone().lerp(eyes, .5); mid.y = Math.max(from.at.y, eyes.y) + lift;
@@ -379,13 +412,15 @@ export class Performer {
   step(dt: number) {
     // Between questions the world drifts on, but never as far as the next minute.
     if (!this.passing && this.t < this.limit) this.t = Math.min(this.limit, this.t + dt / 60 * (this.holding ? .35 : 1));
-    this.tug *= Math.exp(-dt * 7); this.c.set.pull += (this.tug - this.c.set.pull) * ease(24, dt); this.toy?.tick(performance.now(), dt);
+    this.tug *= Math.exp(-dt * 7); this.c.set.pull += (this.tug - this.c.set.pull) * ease(24, dt); this.toy?.tick(performance.now(), dt); this.heave(dt);
     const day = Math.floor(this.t / DAY); setLight(this.t - day * DAY, day % 365, this.weather); this.soak(dt);
   }
   /** Rain takes a few seconds to darken a street and most of a minute to leave it. Behind the curtain nobody sees which. */
   private soak(dt: number) { const w = light.uWet, to = this.weather === 'storm' ? 1 : this.weather === 'rain' ? .85 : 0; w.value = light.uFade.value > .95 || Math.abs(to - w.value) < .004 ? to : w.value + (to - w.value) * ease(to > w.value ? .8 : .055, dt); }
 }
 const UPWARD = new Vector3(0, 1, 0);
+/** Knuckles on top, thumbs toward each other. */
+const OVER = Math.PI / 2;
 const ALONG = new Vector3(0, 0, 1), UPRIGHT = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(0, 0, -1), new Vector3(1, 0, 0))), num = (v: unknown, d: number) => typeof v === 'number' ? v : d;
 /** Children are smaller. Kept in step with the figures. */
 export const height = (p: Person): number => p.age >= 18 ? p.look.h : p.look.h * (.42 + .58 * Math.min(1, (p.age + 1) / 18));

@@ -6,6 +6,19 @@ export function pressing(m: Made): AudioBuffer {
   const b = new AudioBuffer({ length: m.l.length, numberOfChannels: m.r ? 2 : 1, sampleRate: m.rate });
   b.copyToChannel(m.l as Float32Array<ArrayBuffer>, 0); if (m.r) b.copyToChannel(m.r as Float32Array<ArrayBuffer>, 1); return b;
 }
+/** The most of a sound anybody waits for when it is coming toward them backward, in seconds. */
+const LONG = 1.5;
+/** From its end to its beginning: it comes up out of nothing and stops where it was struck. What nobody would have heard at the end of it is left out. */
+export function turned(x: Float32Array, rate: number): Float32Array {
+  let top = 0; for (const v of x) top = Math.max(top, Math.abs(v)); let n = x.length; while (n > 1 && Math.abs(x[n - 1]) <= top * 0.004) n--; n = Math.min(n, Math.round(rate * LONG));
+  const y = new Float32Array(n), rise = Math.min(n, Math.round(rate * 0.24)); for (let i = 0; i < n; i++) y[i] = x[n - 1 - i] * (i < rise ? (i / rise) ** 2 : 1); return y;
+}
+const kept = new WeakMap<AudioBuffer, AudioBuffer>();
+export function backward(b: AudioBuffer): AudioBuffer {
+  const have = kept.get(b); if (have) return have; const sides = Array.from({ length: b.numberOfChannels }, (_, c) => turned(b.getChannelData(c), b.sampleRate)), length = Math.max(1, ...sides.map(s => s.length)), made = new AudioBuffer({ length, numberOfChannels: sides.length, sampleRate: b.sampleRate });
+  // Both sides stop together, on the blow.
+  sides.forEach((s, c) => made.copyToChannel(s as Float32Array<ArrayBuffer>, c, length - s.length)); kept.set(b, made); return made;
+}
 export const weight = (b: AudioBuffer): number => b.length * b.numberOfChannels * 4;
 
 export class Bank {

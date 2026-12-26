@@ -4,6 +4,7 @@
 // they look like and where they are is somebody else's business, so they work
 // just as well for a person who is reading.
 import type { Cue, CueOptions } from '../audio/types.ts';
+import { STICK } from '../core/afternoons/lift.ts';
 import type { Act } from '../core/scene.ts';
 import { clamp, ease, smooth } from './pulse.ts';
 import { Strike, type Tool } from './strike.ts';
@@ -13,6 +14,8 @@ export interface Dial { label: string; min: number; max: number; step: number; r
 export interface Toy {
   /** On the button, and on the one that lets go of it again. */
   readonly verb: string; readonly leave: string; readonly dial?: Dial;
+  /** How it's going, in words, for as long as there's something to say. */
+  readonly now?: string;
   /** Started. There's no "not yet" after this. */
   readonly begun: boolean;
   press(ms: number): void; let?(ms: number): void;
@@ -23,7 +26,7 @@ export interface Toy {
 /** The world, as far as a toy can tell. */
 export interface Bench {
   play(cue: Cue, o?: CueOptions & { where?: string }): void;
-  /** Something moved. The names are few: `helm yaw side oar surge crank beak glass strike note`. */
+  /** Something moved. The names are few: `helm yaw side oar surge crank beak bar lever minute glass strike note`. */
   show(what: string, v: number, w?: number): void;
   /** Sound anybody can see. */
   ring(k: number, where?: string): void;
@@ -130,15 +133,45 @@ class Rowing implements Toy {
   }
 }
 
-// ---- the crank on the side of a bird
+// ---- the crank on the side of a bird, a winch, or a radio
 class Cranking implements Toy {
-  readonly verb = 'Turn'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private a = 0; private v = 0; private down = false; private idle = 0; private over = false; private tick_ = 0; begun = false;
-  constructor(_a: Act, b: Bench, done: Done) { this.b = b; this.done = done; }
+  readonly verb = 'Turn'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private a = 0; private v = 0; private down = false; private idle = 0; private over = false; private tick_ = 0; private all: number; begun = false;
+  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; this.all = Math.PI * 2 * (Number(a.with?.turns) || 1); }
   press() { this.begun = true; this.down = true; this.idle = 0; this.v = Math.min(5, this.v + 2.4); }
   let() { this.down = false; }
   tick(_ms: number, dt: number) {
     if (this.over || !this.begun) return; this.idle = this.down ? 0 : this.idle + dt; const on = this.down || this.idle > 1.1; this.v += ((on ? this.down ? 3.4 : 1.9 : 0) - this.v) * ease(on ? 5 : 2.2, dt); this.a += this.v * dt; const teeth = Math.floor(this.a / .42); if (teeth !== this.tick_) { this.tick_ = teeth; this.b.play('winding', { gain: .5, force: .3, seed: teeth }); }
-    this.b.show('crank', this.a); this.b.show('beak', .1 * smooth(clamp(this.a / 6.28, 0, 1))); if (this.a >= Math.PI * 2) { this.over = true; this.b.show('beak', 0); this.done({}); }
+    this.b.show('crank', this.a); this.b.show('beak', .1 * smooth(clamp(this.a / 6.28, 0, 1))); if (this.a >= this.all) { this.over = true; this.b.show('beak', 0); this.done({}); }
+  }
+}
+
+// ---- iron
+/** Nobody can make it weigh less. Held or tapped, it comes as far as the place where it always stops, and what happens there isn't up to your thumb. */
+class Lifting implements Toy {
+  readonly verb: string; readonly leave = 'Not yet'; private b: Bench; private done: Done; private k = 0; private push = 0; private down = false; private idle = 0; private off = false; private over = false; begun = false;
+  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; const way = a.with?.way; this.verb = way === 'squat' ? 'Stand up' : way === 'bench' ? 'Push' : 'Lift'; }
+  press() { if (this.over) return; if (!this.begun) this.b.play('breath', { gain: .5 }); this.begun = true; this.down = true; this.idle = 0; }
+  let() { this.down = false; }
+  tick(_ms: number, dt: number) {
+    if (this.over || !this.begun) return; dt = Math.min(dt, .1); this.idle = this.down ? 0 : this.idle + dt; const on = this.down || this.idle > .8;          // legs remember
+    this.push += ((on ? 1 : 0) - this.push) * ease(on ? 2.6 : 3.4, dt); const up = clamp((this.push - .55) / .35, 0, 1); if (up > 0 && !this.off) { this.off = true; this.b.play('plates', { gain: .14, force: .15, seed: 5 }); this.b.ring(.6); }
+    this.k = Math.max(0, this.k + (up > 0 ? up * .36 * (1 - .62 * this.k / STICK) : -.4 * (1 - this.push)) * dt); this.b.show('bar', Math.min(STICK, this.k), this.push); if (this.k >= STICK) { this.over = true; this.done({}); }
+  }
+}
+
+// ---- the handle off a bus door
+/** As long as you've got hold of it, they're open, and a minute goes by about as slowly as it does with somebody running. A tap takes hold of it too, and then the next tap lets go. */
+class Doors implements Toy {
+  readonly leave = 'Not yet'; begun = false; private b: Bench; private done: Done; private most: number; private said: readonly string[]; private s = 0; private at = 0; private a = 0; private from = 0; private latched = false; private shut = false; private over = false;
+  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; this.most = num(a, 'most', 5); this.said = Array.isArray(a.with?.said) ? a.with.said as string[] : []; }
+  get verb() { return this.begun ? 'Let go' : 'Hold it'; }
+  get now() { return this.said[this.at]; }
+  press(ms: number) { if (this.shut) return; if (this.latched) { this.close(); return; } if (this.begun) return; this.begun = true; this.from = ms; this.b.play('airbrake', { gain: .3, force: .3 }); }
+  let(ms: number) { if (!this.begun || this.shut || this.latched) return; if (ms - this.from < 300) this.latched = true; else this.close(); }
+  private close() { this.shut = true; this.b.play('doorBus', { gain: .8 }); }
+  tick(_ms: number, dt: number) {
+    if (this.over) return; dt = Math.min(dt, .1); const open = this.begun && !this.shut; this.a += ((open ? 1 : 0) - this.a) * ease(open ? 9 : 15, dt); if (this.begun) this.b.show('lever', this.a); if (this.shut) { if (this.a < .06) { this.over = true; this.b.show('lever', 0); this.done({ held: this.at }); } return; }
+    if (!open) return; this.s += dt; const m = Math.min(this.most, Math.floor(this.s / 1.3)); if (m !== this.at) { this.at = m; this.b.show('minute', m); this.b.play('tick', { gain: .5, seed: m }); this.b.ring(.5); } if (this.s > this.most * 1.3 + 1) this.close();
   }
 }
 
@@ -152,6 +185,8 @@ export function toyFor(a: Act, b: Bench, done: Done): Toy | null {
     case 'tune': return new Tuning(a, b, done);
     case 'steer': return a.with?.oars ? new Rowing(a, b, done) : new Wheel(a, b, done);
     case 'crank': return new Cranking(a, b, done);
+    case 'lift': return new Lifting(a, b, done);
+    case 'doors': return new Doors(a, b, done);
     default: return null;
   }
 }

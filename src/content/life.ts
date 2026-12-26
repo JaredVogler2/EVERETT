@@ -13,6 +13,7 @@ import { cases, did, flag, homeOf, mark, ours, person, roomFor, type Case, type 
 import { alive, called, cap, first, how, mine, myQuirk, PIMS, say1, tieTo, together, whoIam } from './folk.ts';
 import { lived } from './gus.ts';
 import { holds, inclined, used } from './habits.ts';
+import { landed } from './pim.ts';
 import { runner, somebody } from './runner.ts';
 import { say } from './tell.ts';
 
@@ -67,7 +68,11 @@ function home(s: Scene, me: Pid, evening: boolean): void {
   const w = s.world, v = person(w, me), all = v.household.filter(x => x !== me && alive(w, x)), here = all.filter(x => { const a = w.town.whereabouts(x, s.t); return a.doing === 'home' || a.doing === 'sleeping' || a.spot === v.home?.spot; }), out = all.filter(x => !here.includes(x));
   // Whoever has something to say gets a chair. There are three, and room for one more to stand about.
   const grown = here.find(x => person(w, x).age > 17), small = here.find(x => person(w, x).age < 13 && person(w, x).age > 3), sat = [...new Set([small, grown, ...[...here].sort((a, b) => Number((w.town.plate?.(me)?.ill ?? []).includes(b)) - Number((w.town.plate?.(me)?.ill ?? []).includes(a)) || person(w, b).age - person(w, a).age)].filter((x): x is Pid => x !== undefined))].slice(0, 4), all_ = here.length; here.splice(0, here.length, ...here.filter(x => sat.includes(x)));
-  s.cut('home', me, 'home.door', { look: 'home.table' }); homeOf(s, me); sat.forEach((x, i) => s.put(x, i < 3 ? `home.chair${i + 1}` : 'home.stand', { ...(i < 3 ? { stance: 'sit' as const } : {}), act: person(w, x).age < 12 ? 'write' : i < 3 ? 'eat' : 'fold', gaze: `p:${me}` })); if (all_ > here.length && here.length) s.see('Everybody’s in. It takes some counting.'); else if (here.length) s.see(`${together(w, me, here)} ${here.length > 1 || /^The /.test(together(w, me, here)) ? 'are' : 'is'} in.`);
+  s.cut('home', me, 'home.door', { look: 'home.table' }); homeOf(s, me); sat.forEach((x, i) => s.put(x, i < 3 ? `home.chair${i + 1}` : 'home.stand', { ...(i < 3 ? { stance: 'sit' as const } : {}), act: person(w, x).age < 12 ? 'write' : i < 3 ? 'eat' : 'fold', gaze: `p:${me}` })); 
+  // Who's in is news once. After that it's only news if it isn't who it was.
+  const who = here.join(' '), same = flag(w, me, 'in') === who, us = together(w, me, here), many = here.length > 1 || /^The /.test(us); mark(w, me, 'in', who);
+  if (all_ > here.length && here.length) s.see(same ? 'Everybody’s in.' : 'Everybody’s in. It takes some counting.');
+  else if (here.length) s.see(!same ? `${us} ${many ? 'are' : 'is'} in.` : say1(w, 'who’s in', me, here[0], many ? ['Everybody looks up.', 'Same people, same chairs.', here.length < 3 ? 'There’s a chair left.' : 'There isn’t a chair left.'] : [`${us} looks up.`, 'There are two chairs left.', `${us}’s got the same chair as ever.`]));
   const kid = here.find(x => person(w, x).age < 13 && person(w, x).age > 3), baby = here.find(x => person(w, x).age < 3), teen = here.find(x => { const y = person(w, x); return y.age > 12 && y.age < 19 && tieTo(w, me, x)?.kind === 'child'; }), mate = here.find(x => person(w, x).age > 17), gone = out.find(x => person(w, x).age > 17), ill = here.find(x => (w.town.plate?.(me)?.ill ?? []).includes(x)), late = Number(flag(w, me, 'late') ?? 0), left = Number(flag(w, me, 'gone') ?? 0), old = here.find(x => person(w, x).age > 72);
   const bits: Bit[] = [
     ['late', evening && late > 0 && here.includes(late), x => { x.thing('drawing', 'home.table').think('There’s a drawing on my chair. It’s of somebody with very long arms. It says 6:00.'); mark(w, me, 'late', 0); }],
@@ -154,7 +159,7 @@ const CORNERS = ['front.c6', 'front.c9', 'front.c5'], CHAIRS = ['home.chair2', '
 const SEEN: Record<string, string> = { rail: 'lantern.7', lantern: 'lantern.7', hall: 'hall.roof', shelter: 'shelter.sign', landing: 'landing.head', pier: 'landing.head', rise: 'rise.gate' };
 export const life: Script = function* (s) {
   const w = s.world, story = w.story, arg = story.arg; let me = Number(arg.life); const entry = String(arg.entry ?? 'day'), skip = Number(arg.skip ?? 0); delete arg.entry; delete arg.skip;
-  let touched: Pid = 0; const from = w.t;
+  let touched: Pid = 0; const from = w.t; landed(s);
   if (['boats', 'bridge', 'call', 'none'].includes(entry)) {
     const six = midnight(w) + 18 * 60 + 10; if (Math.abs(w.t - six) > 5) yield* s.live(six > w.t ? six : six + DAY); lived(s, me); yield* arrive(s, me, entry); home(s, me, true);
   }

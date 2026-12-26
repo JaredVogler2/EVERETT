@@ -65,6 +65,10 @@ The ground gets dark, then shiny, then in low places there is water. While it ra
 
 What the buildings show after the first evening is the town's own record, never a guess. `play/walls.ts` boils `town.fabric(t)` down to what a picture can show: in use, to let, shut or boarded up, and for how long; who has it and what the sign says; how many years since anybody painted, and in what color; what has been put up there since, down to the name on a bench. `TownSet` keeps that in a layer of its own, between how a piece was drawn and what a scene says about it, and builds a piece again only when something you could see has changed. Ages move in steps (0, 1, 2, 4, 6, 9, 13 years and so on), so a town that got a month older costs nothing. `pieces/kept.ts` turns the record into paint, boards and light in the windows, `pieces/added.ts` builds what was not there before, and `yard/gone.ts` lets the weeds in. A test counts triangles: no piece may grow past half as much again, whatever has happened to it.
 
+Two years can stand in the same place at once. `render/fold.ts` draws the edge between them: every building has the later year's look outside of it and the earlier one's inside, and one uniform says how far it has got from the knot (`away()`, distance along the ground plus height). The last rows before the edge turn into wool, with stitches that keep their size in the picture. The shader returns at once when nothing is being pulled, so an ordinary scene doesn't pay for it. Only pieces that differ between the two years are drawn twice, and only one of the two casts a shadow. [docs/THREAD.md](THREAD.md) has the rest.
+
+The knitted curtain between two histories is drawn in the last pass (`post.ts`, `knitted`), over whatever the picture was. While it is closed the town isn't drawn at all.
+
 ## Quality
 
 `TIERS` in `stage.ts` has three levels. They change sizes and counts, never what is in the picture and never the simulation. `src/play/govern.ts` watches the time between frames. It lowers sharpness first, then the level, then draws every second frame so that motion stays even, and it comes back up patiently.

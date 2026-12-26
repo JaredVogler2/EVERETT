@@ -67,10 +67,26 @@ export class Post {
         uniform sampler2D uFrom, uWas; uniform float uEase, uCave;
         void main(){ float s=0.,w=0.; vec3 tone=vec3(0.); for(int y=0;y<9;y++) for(int x=0;x<16;x++){ vec2 uv=(vec2(x,y)+.5)/vec2(16.,9.); float k=1.-.55*length((uv-.5)*1.6); vec3 c=textureLod(uFrom,uv,0.).rgb; float l=dot(c,vec3(.2126,.7152,.0722)); s+=k*log2(clamp(l,.0004,mix(16.,.20,uCave))); tone+=k*c/(l+.002); w+=k; } tone/=w; vec4 now=vec4(s/w,tone.r,tone.b,1.); gl_FragColor=mix(texelFetch(uWas,ivec2(0),0),now,uEase); }`, { uFrom: tex(), uWas: tex(), uEase: { value: 1 }, uCave: { value: 0 } }),
       out: mat(/* glsl */`
-        ${COMMON} ${OPEN}
+        uniform vec4 uWool; uniform vec3 uWoolHue;
+        ${COMMON.replace('return c*(1.-uFade);', 'return c*(1.-uFade*(1.-uWool.x));')} ${OPEN}
         uniform sampler2D uPicture, uCorner, uGlowing, uEye; uniform highp sampler2D uDepth; uniform vec4 uProj; uniform vec2 uSize; uniform float uCave;
         // Half as many corners as pixels: take only the ones that are on the same thing.
         float cornered(vec2 uv,vec2 px){ float z=uProj.x/(textureLod(uDepth,uv,0.).r*2.-1.+uProj.y); vec2 n=vec2(textureSize(uCorner,0)), g=uv*n-.5, i=floor(g), f=g-i; float s=0.,w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec4 c=texelFetch(uCorner,ivec2(clamp(i+vec2(x,y),vec2(0.),n-1.)),0); float d=(c.g+c.b/255.)*250., k=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)*exp(-abs(d-z)/(z*.02+.03))+1e-5; s+=c.r*k; w+=k; } return s/w; } uniform sampler2D uWide; uniform float uCorners, uBloom, uSharp; varying vec2 vUv;
+        /** The whole picture as a piece of knitting. Rows are counted from the foot of it, and each one runs the other way from the one below. rgb is its light, a how much of the picture it is in front of. */
+        vec4 knitted(vec2 px,float much,float rows){
+          float wide=min(uSize.x,uSize.y)/9.5*uWool.w, tall=wide*.74; vec2 g=px-.5*uSize+wide*vec2(.21*sin(uTime*.21),.17*sin(uTime*.17+1.))*(1.-uStill); g.x+=wide*.10*sin(g.y/tall*.9+1.7);
+          float u=g.x/wide, col=floor(u), x=u-col-.5, hx=abs(x), v=g.y/tall, y=v-hx*1.7, row=floor(y), fy=y-row, ex=(hx-.25)*4., ey=(fy-.5)*2., h=1.-ex*ex*.86-ey*ey*ey*ey*.80;
+          float all=uSize.y/tall, n=row+ceil(all*.5)+2., up=rows*(all+5.), q=up-n, side=mod(n,2.)<1.?clamp(px.x/uSize.x,0.,1.):1.-clamp(px.x/uSize.x,0.,1.), on=step(side,q); // how far along its row the needle is
+          float die=hash12(vec2(col,row)), turn=ex*1.3*sign(x)+ey*3.4, ply=.5+.5*sin(turn*5.+die*1.5), hair=vnoise3(vec3(g/wide*23.,die*9.))*.5+vnoise3(vec3(g/wide*61.,3.))*.5; vec2 lean=vec2(ex*sign(x),ey*ey*ey*.8); float lit=clamp(.62+.34*dot(lean,vec2(-.62,.70)),0.,1.3);
+          vec3 c=uWoolHue*(.30+.95*ply)*(.70+.60*hair)*lit*mix(.10,1.10,smoothstep(-.18,.55,h)); c+=uWoolHue*vec3(1.,1.6,1.9)*.16*pow(max(0.,h)*hair,3.);
+          // Until there is a row on top of it, a stitch is an open loop.
+          float open_=1.-step(side+1.,q), a=on*mix(smoothstep(-.42,-.30,h+.10*float(q>1.6)),smoothstep(-.02,.13,h),open_);
+          // And the yarn that has come out of the row still has the shape of it, for as long as nobody has pulled it straight.
+          float last=floor(up), d=(mod(last,2.)<1.?clamp(px.x/uSize.x,0.,1.):1.-clamp(px.x/uSize.x,0.,1.))-(up-last); if(d>-.004&&rows>.004&&rows<.996){
+            float kink=.05+.40*(1.-smoothstep(.0,.42,d)), at=6.2831853*u, y0=v+ceil(all*.5)+2.-last-.86-d*d*5.-kink*sin(at), slope=kink*6.2831853*cos(at)*tall/wide, far=abs(y0)/sqrt(1.+slope*slope)/.20; if(far<1.){ float r=sqrt(1.-far*far), tw=.5+.5*sin(u*46.+y0*9.); c=mix(c,uWoolHue*(.30+.95*tw)*(.35+.80*r)*(.70+.60*hair)*1.05,smoothstep(1.,.86,far)); a=max(a,smoothstep(1.,.90,far)); }
+          }
+          vec2 e=vUv-.5; c*=1.-1.5*dot(e,e); return vec4(c,max(much,a));
+        }
         void main(){
           vec4 p=texture2D(uPicture,vUv); vec3 c=opened(p.rgb);
           if(uSharp>0.){ vec2 e=1./uSize; vec3 a=texture2D(uPicture,vUv+vec2(e.x,0.)).rgb,b=texture2D(uPicture,vUv-vec2(e.x,0.)).rgb,d=texture2D(uPicture,vUv+vec2(0.,e.y)).rgb,f=texture2D(uPicture,vUv-vec2(0.,e.y)).rgb; vec3 lo=min(p.rgb,min(min(a,b),min(d,f))),hi=max(p.rgb,max(max(a,b),max(d,f))); c=opened(clamp(p.rgb+(p.rgb*4.-a-b-d-f)*uSharp,lo,hi)); }
@@ -80,6 +96,7 @@ export class Post {
           // The eye opens up a little for a dark corner without letting go of the street. What it goes by is broad and soft, so nothing gets an outline.
           { float b=log2(light_(textureLod(uWide,vUv,0.).rgb)+1e-4)-lit; c*=exp2(clamp(-(b+.75)*mix(.26,.50,smoothstep(.0,.22,uDay.y))*mix(1.,.6,uCave),0.,1.35)); }
           vec2 q=vUv-.5; c*=1.-dot(q,q)*.26;
+          if(uWool.x>.5){ float rows=max(uWool.z,uFade), all=uStill>.5?max(uWool.y,rows):uWool.y; if(rows>.999) c=vec3(0.); vec4 k=knitted(gl_FragCoord.xy,all,uStill>.5?0.:rows); c=mix(c,k.rgb,k.a); }
           gl_FragColor=vec4(film(c/max(uExposure,1e-4),gl_FragCoord.xy),1.);
         }`, { ...look, uPicture: tex(), uCorner: tex(), uGlowing: tex(), uWide: tex(), uEye: tex(), uDepth: tex(), uProj: { value: new Vector4() }, uSize: v2(), uCave: { value: 0 }, uCorners: { value: 1 }, uBloom: { value: .05 }, uSharp: { value: .06 } }),
     };
@@ -107,6 +124,8 @@ export class Post {
     if (f.bloom) { const u = m.up.uniforms; for (let i = LEVELS - 1; i > 0; i--) { const from = this.glow[i], to = this.glow[i - 1]; void to; u.uFrom.value = this.up(i, from).texture; u.uSame.value = this.glow[i - 1].texture; u.uStep.value.set(1 / from.width, 1 / from.height); u.uMix.value = .62; this.pass(m.up, this.room(i - 1)); } }
     const o = m.out.uniforms; o.uCave.value += (this.cave - o.uCave.value) * (snap ? 1 : 1 - Math.exp(-dt * 1.5)); o.uPicture.value = pic; o.uCorner.value = this.smooth.texture; o.uCorners.value = f.corners > 0 ? 1 : 0; o.uGlowing.value = f.bloom ? this.room(0).texture : this.glow[0].texture; o.uWide.value = f.bloom ? this.room(2).texture : this.glow[3].texture; o.uBloom.value = f.bloom ? .055 : 0; o.uSharp.value = f.sharp; o.uEye.value = now.texture; o.uSize.value.set(this.w, this.h); o.uDepth.value = depth; proj(o.uProj.value); this.pass(m.out, null); r.autoClear = auto;
   }
+  /** Only the curtain, with whatever was there last behind it. */
+  curtain() { const auto = this.r.autoClear; this.r.autoClear = false; this.mats.out.uniforms.uSize.value.set(this.w, this.h); this.pass(this.mats.out, null); this.r.autoClear = auto; }
   /** The way back up needs somewhere of its own to be drawn. */
   private rooms: WebGLRenderTarget[] = [];
   private room(i: number): WebGLRenderTarget { const g = this.glow[i]; let q = this.rooms[i]; if (!q) q = this.rooms[i] = new WebGLRenderTarget(1, 1, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false }); q.setSize(g.width, g.height); return q; }

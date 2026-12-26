@@ -16,7 +16,7 @@ export class Eye {
   readonly camera: PerspectiveCamera; private set: TownSet;
   body: Body; build: Build = { stand: 1.62, torso: .74 }; stance: Stance = 'stand';
   /** Feet, in the deck's own space. */
-  readonly feet = new Vector3(); private seat = 0; private high = 1.62; private lean = new Vector3(); private leanTo: { at: Vector3; body: Body } | null = null;
+  readonly feet = new Vector3(); private seat = 0; private high = 1.62; private lean = new Vector3(); /** Something heavy has hold of you: how far from standing there it has your eyes. */ readonly bow = new Vector3(); private leanTo: { at: Vector3; body: Body } | null = null;
   yaw = 0; pitch = 0; private turnTo: Turn | null = null; private spun = 0;
   private limit: [number, number, number, number] | null = null;          // yaw from, yaw reach, pitch low, pitch high
   /** Seconds since the player last moved their own head. */
@@ -27,6 +27,7 @@ export class Eye {
   private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; home: boolean; pass?: (k: number) => void; done: () => void } | null = null;
   private route: { way: V3[]; i: number; v: number; body: Body; done: () => void } | null = null;
   readonly at = new Vector3(); readonly ahead = new Vector3(0, 0, 1); private dt = 0;
+  /** Nobody's eyes: exactly here, looking there, for as long as somebody else says so. */ hold: { at: Vector3; to: Vector3; fov: number } | null = null;
   /** One of your own feet has come down, at so many metres a second. */
   onstep: (at: Vector3, speed: number) => void = () => {}; private trod = 0;
 
@@ -94,8 +95,9 @@ export class Eye {
     }
     if (this.limit) { const [f, r, a, b] = this.limit, d = turnBy(f, this.yaw); if (Math.abs(d) > r) this.yaw = f + r * Math.sign(d); this.pitch = clamp(this.pitch, a, b); }
     this.zoom += (this.zoomTo - this.zoom) * ease(3.2, dt); this.place(time);
-    if (this.flight) this.glide(dt);
+    if (this.flight) this.glide(dt); if (this.hold) this.stay(this.hold);
   }
+  private stay(h: { at: Vector3; to: Vector3; fov: number }) { const cam = this.camera; cam.position.copy(h.at); cam.up.copy(UP); cam.lookAt(h.to); cam.updateMatrixWorld(true); this.at.copy(h.at); this.ahead.copy(h.to).sub(h.at).normalize(); if (Math.abs(cam.fov - h.fov) > .02) { cam.fov = h.fov; cam.updateProjectionMatrix(); } }
   private follow(dt: number) {
     const r = this.route!; let left = r.v * dt; const here = this.feet;
     while (left > 0 && r.i < r.way.length - 1) {
@@ -110,7 +112,7 @@ export class Eye {
     const b = this.body, sway = this.still || this.steady ? 0 : 1, step = Math.sin(this.stride / .74 * Math.PI) * this.pace * sway;
     const want = new Vector3(); if (this.leanTo) { const l = this.leanTo.at; want.set(l.x - this.feet.x, 0, l.z - this.feet.z); const m = Math.min(1.5, want.length()); if (m > 0) want.setLength(m); }
     this.lean.lerp(want, this.still ? 1 : ease(3.4, this.dt));
-    this.at.set(this.feet.x + this.lean.x, this.feet.y + this.high + Math.abs(step) * .028 - .012 * this.pace * sway + Math.sin(time * 1.25) * .0035 * sway, this.feet.z + this.lean.z).applyMatrix4(b.group.matrixWorld);
+    this.at.set(this.feet.x + this.lean.x + this.bow.x, this.feet.y + this.high + this.bow.y + Math.abs(step) * .028 - .012 * this.pace * sway + Math.sin(time * 1.25) * .0035 * sway, this.feet.z + this.lean.z + this.bow.z).applyMatrix4(b.group.matrixWorld);
     const y = this.yaw + b.deck.ry, c = Math.cos(this.pitch); this.ahead.set(Math.sin(y) * c, Math.sin(this.pitch), Math.cos(y) * c);
     const cam = this.camera; cam.position.copy(this.at); cam.rotation.set(this.pitch, y + Math.PI, -b.group.rotation.x * .45 * sway * Math.cos(this.yaw - HALF) + step * .0016, 'YXZ');
     this.lens();
