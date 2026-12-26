@@ -61,8 +61,23 @@ Original work, made by code in this repository. Nobody's photographs were used.
 | Twelve sprays: live oak, pine needles, palm fan, Spanish moss, cordgrass, weeds, shrub, fern, banana leaf, blossom, bough, plume | `oak needle fan moss cord weed shrub fern paddle bloom bough plume` `.webp`, 1.0 MB | `python3 -I tools/matter/sprays.py public/matter` draws them from numbers |
 | Twenty far trees | `woods.webp`, 0.3 MB | `node tools/matter/woods.mjs <folder>` photographs the trees grown by `src/render/pieces/grow.ts`; `python3 -I tools/matter/woods.py <folder> public/matter/woods.webp` packs them |
 
-## Checked and allowed, not shipped yet
+## People
 
-To be listed above once something from them ships:
+Bodies, faces, clothes, shoes and skin in `public/people/` are worked out from six archives of the MakeHuman community. `node tools/people/fetch.mjs <folder>` downloads them, checks size and SHA-256 and unpacks only what is used. `node tools/people/build.mjs <folder>` turns that into the files the game loads. The archives themselves are not in the repository. `docs/PEOPLE.md` explains the rest.
 
-- **MakeHuman** base mesh, shape targets, skins, eyes, hair, clothes ("system assets"), face units and visemes. The project publishes them under CC0 1.0: <https://static.makehumancommunity.org/about/license.html>, <https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html>. Only packs marked CC0 may be used. Packs marked CC-BY are left out.
+License: CC0 1.0 for everything used. The project says so for its base mesh, targets, skins and system clothes (<https://static.makehumancommunity.org/about/license.html>, <https://static.makehumancommunity.org/mpfb/faq/is_it_really_free.html>, <https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html>), each file header repeats it, and each pack lists the license of every asset in it. Packs and assets marked CC-BY or AGPL were left out.
+
+All addresses begin with `https://files.makehumancommunity.org/`.
+
+| Archive | What is used | Author | What was done to it |
+| --- | --- | --- | --- |
+| `plugins/mpfb2-20261225.zip` (MPFB 2.0.18, 44,979,925 bytes, SHA-256 `c49a2633…9809e`; built again every night, so `fetch.mjs` also accepts a later one whose data adds up to the same sum) | the data folder only: `3dobjs/base.obj`, shape targets, weights of the standard rig, masks for lips, ears and nails, the mirror table. Its program code is GPL and is not used | Data Collection AB, Joel Palmius, Jonas Hauquier | posed for our joints, thinned to three distances, the torso's skin taken out, 96 kinds of people reduced to 50 directions and 101 features, new weights for half joints |
+| `asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip` (280,737,770 bytes, SHA-256 `b542127a…0107`) | clothes `male_casualsuit01`, `02`, `05`, `06`, `male_elegantsuit01`, `female_elegantsuit01`, `shoes01`, `shoes02`; skins `young`, `middleage` and `old` `caucasian` `female` and `male` | Data Collection AB, Joel Palmius, Jonas Hauquier | clothes: cut into single garments, mended, turned the right way out, changed in length and fit, thinned, tied to the body, folds and light baked anew, no color kept. Skins: laid on our own sheet, divided by their own tone into how light and how red a place is, the torso left blank; the color is the person's own |
+| `asset_packs/shirts01/shirts01_cc0.zip` (24,479,483 bytes, SHA-256 `a5a723b0…bcd3`) | [toigo_fisherman_sweater](http://www.makehumancommunity.org/node/1187) | MargaretToigo (MRT) | as the clothes above |
+| `asset_packs/shoes01/shoes01_cc0.zip` (82,953,569 bytes, SHA-256 `ded3f704…ada`) | [toigo_ankle_boots_male](http://www.makehumancommunity.org/node/1743), [toigo_ballet_flats](http://www.makehumancommunity.org/node/1734) | MargaretToigo (MRT) | as the clothes above |
+| `functional/faceunits01.zip` (257,821 bytes, SHA-256 `d113107b…7146`) | 51 movements of the face | Mika Suominen | kept only where they move something, written as steps of a tenth of a millimeter |
+| `functional/visemes01.zip` (179,683 bytes, SHA-256 `f61f4f36…e4d3`) | 14 mouth shapes | Mika Suominen | the same |
+
+The full sums are in `tools/people/fetch.mjs`.
+
+Made here, by code in `tools/people` and `src/render/people`: all hair, beards, brows and lashes, eyes, hats, the bandana, the apron, bags, glasses, earrings, the scarf, socks, wellingtons, and the close patterns of skin and cloth. A pair of rubber boots from `shoes01` was tried and taken out again, because its own file header names another license than the pack does.

@@ -31,7 +31,7 @@ import { TownSet } from './set.ts';
 import { keepSettings, loadSettings, type Settings } from './settings.ts';
 import { Shop } from './shopfront.ts';
 import { makeStandin } from './standin.ts';
-import { Governor } from './govern.ts';
+import { Governor, thisOne } from './govern.ts';
 import { Grip, isDoor } from './grip.ts';
 import { toyFor } from './toys.ts';
 import { Things } from './things.ts';
@@ -62,7 +62,7 @@ export class App {
   setDown(on: boolean) { if (this.shut === on) return; this.shut = on; this.stale = true; this.ui.inert = on; if (this.input) this.input.off = on; document.documentElement.classList.toggle('held', on); if (on) this.sound.rest(); else { this.last = 0; this.sound.wake(); } }
   get down(): boolean { return this.shut; }
   /** How finely it is drawn. Seen at once, even while the game is put down. */
-  draw(t: Settings['tier']) { this.auto = t === 'auto'; this.stage?.setTier(t === 'auto' ? 'high' : t); this.stale = true; }
+  draw(t: Settings['tier']) { this.auto = t === 'auto'; this.pace = null; this.stage?.setTier(t === 'auto' ? thisOne() : t); this.stage?.sharpen(1); this.stale = true; }
 
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, parts: Parts) {
     this.canvas = canvas; this.ui = ui; this.parts = parts; this.sound = parts.sound; this.link = new Link(parts.game); this.reader = new Reader(ui); this.looking = new Looking(ui);
@@ -76,7 +76,7 @@ export class App {
   // ---- getting ready
   /** Build the stage. False if this machine cannot draw it, in which case the words still work. */
   light(tier?: Tier): boolean {
-    try { this.stage = new Stage(this.canvas, { mill: this.parts.mill }); } catch { this.stage = null; this.settings.mode = 'read'; document.documentElement.classList.add('no-stage'); return false; }
+    const first = tier ?? (this.settings.tier === 'auto' ? thisOne() : this.settings.tier); try { this.stage = new Stage(this.canvas, { mill: this.parts.mill, tier: first }); } catch { this.stage = null; this.settings.mode = 'read'; document.documentElement.classList.add('no-stage'); return false; }
     const s = this.stage, shop = this.shop = new Shop(this.parts.shop); this.set = new TownSet(s, shop); this.eye = new Eye(s.camera, this.set); this.captions = new Captions(this.ui); this.plate = new Plate(this.ui); this.seam = new Seam(this.ui); this.looking.onstep = done => this.set.deep.looking(done); this.handles = new Handles(this.ui); this.curtain = new Curtain(this.ui, this.pulse); this.curtain.ready = () => !s.waiting(false); this.ui.append(this.rings, this.grip.root, this.hint); this.grip.onpress = () => { this.chose = performance.now(); void this.sound.unlock(); }; this.grip.onno = () => this.back(); this.grip.onyes = () => { const a = this.held; if (a) { this.gripOff(); void this.submit(a); } }; this.hint.setAttribute('aria-hidden', 'true');
     const make = ((o: SculptOptions, made?: Sculpted) => { const f = (this.parts.figure ?? makeStandin as MakeFigure)(o, made); f.root.traverse(q => q.layers.set(PEOPLE)); return f; }) as MakeFigure; this.actors = new Actors(this.set, make, this.pulse, n => this.performer.point(n), this.parts.figure ? o => shop.person(o) : null); this.things = new Things(this.set, shop, this.actors); this.set.extra = out => this.things.lamps(out);
     if (this.parts.hands) { this.hands = this.parts.hands(); this.hands.camera = s.camera; s.me = this.hands.root; s.scene.add(this.hands.root); this.things.hands = this.hands; } this.things.later = s => this.pulse.wait(s, false);
@@ -85,7 +85,7 @@ export class App {
     this.crowd = new Crowd({ stage: s, set: this.set, eye: this.eye, actors: this.actors, performer: this.performer, make, sculpt: this.parts.figure ? o => shop.person(o) : null, ask: (spots, t, most) => this.link.ask({ k: 'crowd', spots, t, most }), who: (pid, k) => this.known(pid, k), frame: () => this.frame?.desk ? null : this.frame, still: () => this.still });
     this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.sight(a.on!), { rate: 2 }); };
     this.input = new Input(this.canvas, { look: (x, y) => { if (this.grip.drag(-x / 2.2)) return; this.eye.drag(x, y); this.hint.classList.remove('on'); this.looked = true; }, tap: (x, y) => this.tap(x, y), key: (k, e) => this.key(k, e), press: () => {}, first: () => void this.sound.unlock(), pick: d => this.cycle(d), choose: () => { if (this.performer.playing) { this.pulse.hurry(); return; } const b = document.activeElement; if (b instanceof HTMLButtonElement) b.click(); else this.handles.focusFirst(); }, back: () => this.back() });
-    s.setTier(tier ?? (this.settings.tier === 'auto' ? 'high' : this.settings.tier)); void s.dress(); this.auto = !tier && this.settings.tier === 'auto'; let fitted: ReturnType<typeof setTimeout> | undefined; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; if (this.seam.on) { clearTimeout(fitted); fitted = setTimeout(() => this.performer.refit(), 260); } }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
+    void s.dress(); this.auto = !tier && this.settings.tier === 'auto'; let fitted: ReturnType<typeof setTimeout> | undefined; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; if (this.seam.on) { clearTimeout(fitted); fitted = setTimeout(() => this.performer.refit(), 260); } }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
     this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.sound.rest(); else if (!this.shut) { this.last = 0; this.sound.wake(); } }); return true;
   }

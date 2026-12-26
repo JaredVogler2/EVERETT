@@ -7,14 +7,16 @@
 // up along +Y, thumb towards the middle. The arm runs back along +Z.
 import type { Look } from '../../core/cast.ts';
 import { M } from '../kit.ts';
-import { blend, bump, clamp, Clay, ease, luma, mix, tint, type Lump, type RGB } from './clay.ts';
+import { blend, bump, clamp, Clay, ease, luma, mix, rgb, tint, type Lump, type RGB } from './clay.ts';
 import { bodyOf } from './body.ts';
-import { hue } from './clothes.ts';
 import { plainFace, recut } from './face.ts';
 import { FINGERS, handJoint, handShape, sculptHand, THUMB, type HandShape } from './hand.ts';
-import { flesh } from './sculpt.ts';
 import { whoIs } from './who.ts';
 
+/** Skin as pigment: a little deeper and redder than the swatch, so that full sun does not bleach it. */
+const flesh = (hex: number): RGB => { const c = rgb(hex), l = luma(c); return tint(blend(c, [l * 1.05, l * 0.97, l * 1.0], mix(0.30, 0.02, clamp(l * 1.5))), mix(0.98, 0.93, l), mix(0.97, 0.855, l), mix(1.02, 0.83, l)); };
+/** Cloth, a little off its darkest and its brightest. */
+const hue = (hex: number): RGB => { const c: RGB = [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255]; return [mix(0.035, 0.93, c[0]), mix(0.035, 0.92, c[1]), mix(0.038, 0.9, c[2])]; };
 /** Joints of one arm. A half joint turns half way, as in the figures. */
 export const OWN = { up: 0, elb: 1, f0: 2, f1: 3, f2: 4, f3: 5, wr: 6, hand: 7, t1: 8, t1h: 9, t2: 10, t2h: 11, t3: 12 } as const;
 /** First of a finger's six: half, bone, half, bone, half, bone. */

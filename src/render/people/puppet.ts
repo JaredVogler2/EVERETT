@@ -2,12 +2,12 @@
 // settled first, the pelvis is hung from them, the back rises out of the
 // pelvis, the head finds what it is looking at, and the hands go last because
 // they have the most to say. Nothing is a recording. No three.js here.
-import { ARM, B } from './bones.ts';
-import { section } from './body.ts';
+import { ARM, B, BONES } from './bones.ts';
+import { section } from './measure.ts';
 import { mannerOf, paceOf, temperOf, type Self, type Style } from './gaits.ts';
 import { CURL, Mitt, type Hold, type Tool } from './mitts.ts';
 import { clamp, glide, luck, mix, qaxis, qmix, qmul, qput, qturn, ramp, Rig, wrapPi, type Arr } from './rig.ts';
-import type { Sculpted } from './sculpt.ts';
+import type { Sculpted } from './model.ts';
 import { AX, AY, AZ, FOOT, FPITCH, FROLL, FYAW, HOLD, PRINT, Stride, TOE, type Ground } from './stride.ts';
 import type { Gait, Side, Stance } from './types.ts';
 import { Mind } from './mind.ts';
@@ -45,7 +45,7 @@ export class Puppet {
   readonly rig: Rig; readonly me: Self; readonly body: Sculpted['body']; readonly mitts: [Mitt, Mitt]; readonly mind: Mind;
   /** Metres to a person of 1.7 m. */ readonly u: number;
   /** Shoulder to wrist, hip to ankle. */ readonly arm: number; readonly leg: number;
-  readonly seed: number; readonly looks: Sculpted['face']; readonly eye: readonly [number, number, number];
+  readonly seed: number; readonly looks: Sculpted['face']; /** which side of the face does more, -1..1 */ readonly odd: number; readonly eye: readonly [number, number, number];
   // ---- where the floor point is, in the space of the deck
   x = 0; y = 0; z = 0; yaw = 0; clock = 0;
   // ---- going
@@ -73,11 +73,10 @@ export class Puppet {
   private swing = new Float64Array(8); private was = new Float64Array(6); hideHead = false;
 
   constructor(made: Sculpted, matrices: Float32Array, seed: number) {
-    const b = made.body; this.body = b; this.rig = new Rig(made.joints, matrices); this.u = b.h / 1700; this.seed = seed | 0; this.looks = made.face; this.eye = made.eye; const leg = this.rig.legs[0], arm = this.rig.arms[0]; this.leg = leg.l1 + leg.l2; this.arm = arm.l1 + arm.l2;
+    const b = made.body; this.body = b; this.rig = new Rig(made.joints, matrices); this.u = b.h / 1700; this.seed = seed | 0; this.looks = made.face; this.odd = made.who.odd[2]; this.eye = made.eye; const leg = this.rig.legs[0], arm = this.rig.arms[0]; this.leg = leg.l1 + leg.l2; this.arm = arm.l1 + arm.l2;
     const own = made.who.seed; this.me = { body: b, age: b.age, kid: b.kid, old: b.old, fem: b.fem, leg: this.rig.hip, u: this.u, temper: temperOf(made.who.temper), feet: 'shoes', luck: n => luck(own * 977 + 13, n), lefty: luck(own, 91) < 0.12, girth: 0, skirt: 0 };
     this.mitts = [new Mitt(this.rig, 0, made.frames.L, made.hand, 1), new Mitt(this.rig, 1, made.frames.R, made.hand, 1)]; const J = this.rig.J, f = (B.footL) * 3, t = (B.toeL) * 3;
-    let tip = b.foot * 0.73e-3, heel = b.foot * 0.27e-3; { const { position: V, skinIndex: K } = made.lump; for (let i = 0, v = 0; i < V.length; i += 3, v += 4) if ((K[v] === B.toeL || K[v] === B.footL) && V[i + 1] < 0.03) { const on = V[i + 2] - J[f + 2]; if (on > tip) tip = on; else if (on < -heel && V[i + 1] < 0.012) heel = -on; } }
-    this.st = new Stride(J[f + 1], J[t + 1], J[t + 2] - J[f + 2], tip, heel); this.style = mannerOf('walk', 1.3, this.me, 0, false).s; this.mind = new Mind(this); this.place(0, 0, 0, 0, 'stand', 0, false);
+    this.st = new Stride(J[f + 1], J[t + 1], J[t + 2] - J[f + 2], b.tip, b.heel); this.style = mannerOf('walk', 1.3, this.me, 0, false).s; this.mind = new Mind(this); this.place(0, 0, 0, 0, 'stand', 0, false);
   }
   wear(feet: string, hat: boolean, skirt = 0) { this.me.feet = feet; this.hat = hat; this.me.skirt = skirt; }
   set ground(g: Ground) { this.st.ground = g; }
@@ -85,10 +84,10 @@ export class Puppet {
   // ---- being told things ----------------------------------------------------
   /** Two feet on the floor under the pelvis. */
   private stepOut(x: number, y: number, z: number, yaw: number) {
-    const w = this.standing() / 2, me = this.me, stagger = (me.luck(20) - 0.5) * 0.07 * this.u, c = Math.cos(yaw), n = Math.sin(yaw); for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, f = s * stagger, p = this.prints[i], out = (0.13 + 0.12 * me.luck(21 + i) + 0.05 * me.body.r) * (1 - 0.5 * me.kid); p[0] = x + c * w * s + n * f; p[1] = y; p[2] = z - n * w * s + c * f; p[3] = yaw + s * out; p[4] = p[5] = 0; this.st.feel(p, 0, 0); }
+    const w = this.standing() / 2, me = this.me, stagger = (me.luck(20) - 0.5) * 0.07 * this.u, c = Math.cos(yaw), n = Math.sin(yaw); for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, f = s * stagger, p = this.prints[i], out = (0.09 + 0.11 * me.luck(21 + i) + 0.05 * me.body.r) * (1 - 0.5 * me.kid); p[0] = x + c * w * s + n * f; p[1] = y; p[2] = z - n * w * s + c * f; p[3] = yaw + s * out; p[4] = p[5] = 0; this.st.feel(p, 0, 0); }
   }
   /** Distance between the feet when there is nothing to do. */
-  standing() { const b = this.body; return (2 * b.hipX + (14 + 26 * b.b + 24 * b.r + 40 * b.kid) * this.u) / 1000 + (this.me.old > 0.5 ? 0.03 : 0); }
+  standing() { const b = this.body; return 2 * this.rig.J[B.footL * 3] + (4 + 26 * b.b * (1 - 0.6 * b.fem) + 20 * b.r + 22 * b.kid) * this.u / 1000 + (this.me.old > 0.5 ? 0.03 : 0); }
   place(x: number, y: number, z: number, face: number, pose: Stance, seat: number, soft: boolean) {
     const ox = this.x, oy = this.y, oz = this.z, ow = this.yaw; this.mode = 0; this.st.on = false; this.spinning = false; this.after = null; this.afterFace = null; this.swivel.on = false; this.x = x; this.y = y; this.z = z; this.yaw = face; this.posed = this.clock; this.pose = pose; this.seat = seat;
     if (soft) { this.rebase(ox, oy, oz, ow); this.begin(0.8); this.stepOut(x, y, z, face); }
@@ -118,7 +117,7 @@ export class Puppet {
   }
   /** line is x y z ... in the space of the deck. Returns seconds. */
   walk(line: number[], gait: Gait, v?: number, face: number | null = null): number {
-    const n = line.length / 3; if (!n) return 0; const st = this.st, far = Math.hypot(line[0] - this.x, line[2] - this.z) > 1.2 || Math.abs(line[1] - this.y) > 1.2, pace = Math.max(0.15, v ?? paceOf(gait, this.me, this.weary())), { m, s } = mannerOf(gait, pace, this.me, this.weary(), !!(this.held[0]?.both || this.held[1]?.both)); this.after = null; this.afterFace = null; this.swivel.on = false;
+    const n = line.length / 3; if (!n) return 0; this.line = { go: line.slice(), gait, v, face }; const st = this.st, far = Math.hypot(line[0] - this.x, line[2] - this.z) > 1.2 || Math.abs(line[1] - this.y) > 1.2, pace = Math.max(0.15, v ?? paceOf(gait, this.me, this.weary())), { m, s } = mannerOf(gait, pace, this.me, this.weary(), !!(this.held[0]?.both || this.held[1]?.both)); this.after = null; this.afterFace = null; this.swivel.on = false;
     if (far) this.place(line[0], line[1], line[2], n > 1 ? Math.atan2(line[3] - line[0], line[5] - line[2]) : this.yaw, 'stand', 0, false); const go = line.slice(), now = this.now; this.wait = 0;
     if (this.mode === 2) { st.current(this.prints); st.velocity(V1); now.x = this.x; now.z = this.z; now.vx = V1[0]; now.vz = V1[1]; }
     else {
@@ -126,6 +125,15 @@ export class Puppet {
       const c = Math.cos(this.yaw), sn = Math.sin(this.yaw); if (up) { now.x = this.x + this.Cs[X] * c + this.Cs[Z] * sn; now.z = this.z - this.Cs[X] * sn + this.Cs[Z] * c; } else { now.x = (this.prints[0][0] + this.prints[1][0]) / 2; now.z = (this.prints[0][2] + this.prints[1][2]) / 2; } for (let i = 0; i < 2; i++) { st.stance(this.prints[i], 0, 0, st.feet[i]); st.feet[i][HOLD] = 1; }
     }
     go[0] = now.x; go[2] = now.z; go[1] = this.y; const T = st.plan(go, m, this.yaw, now, this.prints, this.standing(), face, this.me.lefty); this.gait = gait; this.style = s; this.spinning = false; this.beat = Math.floor(st.phi0at() + 1e-6); this.mode = 1; if (this.wait <= 0) this.depart(); return T + this.wait;
+  }
+  /** The last line anybody asked them to walk, for whoever has to go on with it. */
+  private line: { go: number[]; gait: Gait; v: number | undefined; face: number | null } | null = null;
+  /** Go on from where somebody else was: the same person, in the body they were waiting for. */
+  become(o: Puppet): void {
+    this.clock = o.clock; this.wheel = o.wheel; this.steer = o.steer; this.hideHead = o.hideHead; Object.assign(this.mood, o.mood); const l = o.line, going = (o.mode === 1 || o.mode === 2 && !o.spinning) && l; this.place(o.x, o.y, o.z, o.yaw, o.pose, o.seat, false);
+    for (const [a, b] of [[this.at, o.at], [this.look, o.look], [this.go[0], o.go[0]], [this.go[1], o.go[1]]] as const) { a.on = b.on; for (let i = 0; i < 3; i++) a.p[i] = b.p[i]; } for (let i = 0; i < 2; i++) { this.goU[i] = o.goU[i]; this.goT[i] = o.goT[i]; }
+    if (going) { let best = 1e9, k = 0; for (let i = 0; i < l.go.length; i += 3) { const d = Math.hypot(l.go[i] - o.x, l.go[i + 2] - o.z); if (d < best) { best = d; k = i; } } const rest = l.go.slice(Math.min(k + 3, l.go.length - 3)); this.walk([o.x, o.y, o.z, ...rest], l.gait, l.v, l.face); this.after = o.after; this.afterFace = o.afterFace; }
+    else if (o.actName !== 'idle' && !o.actName.startsWith('i.')) { this.do(o.actName, { hand: o.actHand ? 'R' : 'L', seconds: o.actLen, loop: o.actLoop, strength: o.actK }); this.actT = o.actT; } if (o.mind.talking) this.mind.speak(o.mind.left, o.mind.energy);
   }
   private now = { x: 0, z: 0, vx: 0, vz: 0 };
   weary() { return clamp(this.mood.tired * 0.6 + this.mind.puff * 0.15 - this.mood.joy * 0.12, -0.3, 1); }
@@ -226,7 +234,7 @@ export class Puppet {
 
   private trunk() {
     const C = this.C, H = this.H, w = this.Hw, rig = this.rig, feet = this.pose !== 'sit' && this.pose !== 'drive' && this.pose !== 'lie' && this.pose !== 'perch', b = H[0] * w, up = rig.hip; rig.trunk(C[X] + H[3] * w, C[Y] - H[5] * w + this.lift, C[Z] + H[4] * w - (feet ? 0.2 * up * Math.sin(b) : 0), C[YAW], C[PITCH] + b * 0.62, C[ROLL] + H[2] * w * 0.4, C[BEND] + b * 0.38, C[TWIST] + H[1] * w, C[SIDE] + H[2] * w * 0.6, C[SPIN]);
-    for (let i = 0; i < 2; i++) { const s = i as 0 | 1; rig.girdle(s, C[UPL + i] + H[8 + i] * w, C[FOL + i] + H[6 + i] * w); const p = (rig.arms[i].i) * 3; for (let k = 0; k < 3; k++) this.S0[i * 3 + k] = rig.P[p + k]; }
+    for (let i = 0; i < 2; i++) { const s = i as 0 | 1; rig.girdle(s, C[UPL + i] + H[8 + i] * w - DROP, C[FOL + i] + H[6 + i] * w); const p = (rig.arms[i].i) * 3; for (let k = 0; k < 3; k++) this.S0[i * 3 + k] = rig.P[p + k]; }
     // The gesture frame: mostly which way the chest faces.
     const Q = rig.Q, c = B.chest * 4, yaw = Math.atan2(2 * (Q[c] * Q[c + 2] + Q[c + 3] * Q[c + 1]), 1 - 2 * (Q[c] * Q[c] + Q[c + 1] * Q[c + 1])), lean = 1 - C[LEVEL] * 0.72; qturn(Q1, 0, C[LEVEL] < 0.5 ? 0 : yaw, 0, 0); if (C[LEVEL] < 0.5) for (let k = 0; k < 4; k++) this.F[k] = Q[c + k]; else qmix(this.F, 0, Q1, 0, Q, c, lean);
   }
@@ -250,7 +258,7 @@ export class Puppet {
   tiptoe = 0;
   /** The pelvis can be no further from a planted foot than a leg is long. */
   private hangPelvis() {
-    this.tiptoe = Math.max(this.lift, -this.H[5] * this.Hw); if (!upright(this.pose) && this.turnover >= 1 && this.mode !== 1) return; const rig = this.rig, P = rig.P, most = this.leg * 0.9925; let sum = 1, lack = 0; const k = 0.011 * this.u, sit = !upright(this.pose);
+    this.tiptoe = Math.max(this.lift, -this.H[5] * this.Hw); if (!upright(this.pose) && this.turnover >= 1 && this.mode !== 1) return; const rig = this.rig, P = rig.P, most = this.leg * (this.mode === 2 ? 0.9925 : 0.9968 - 0.004 * this.me.old); let sum = 1, lack = 0; const k = 0.011 * this.u, sit = !upright(this.pose);
     if (this.tiptoe > 0.002) this.rise(this.tiptoe);
     for (let i = 0; i < 2; i++) { const l = this.L[i], j = rig.legs[i].i * 3, dx = P[j] - l[0], dz = P[j + 2] - l[2], h2 = most * most - dx * dx - dz * dz, cap = l[1] + Math.sqrt(Math.max(0.0004, h2)) - P[j + 1] + (1 - Math.min(1, l[7])) * 0.5 + (sit ? 0.12 : 0); if (cap < 0.2) sum += Math.exp(-cap / k); if (cap < lack) lack = cap; }
     const dy = sum > 1.0001 ? Math.min(lack, -k * Math.log(sum)) : 0; if (dy < -1e-6) { for (let b = 0; b <= B.eyeR; b++) P[b * 3 + 1] += dy; for (let b = 0; b < 2; b++) { const c = b ? B.clavR : B.clavL; P[c * 3 + 1] += dy; P[c * 3 + 4] += dy; this.S0[b * 3 + 1] += dy; P[rig.legs[b].i * 3 + 1] += dy; } }
@@ -269,8 +277,8 @@ export class Puppet {
       if (this.Aw[i] > 0) arc(g, g, this.A[i], Math.min(1, this.Aw[i])); this.easeG[i].run(g, dt);
       if (this.goW[i] > 0) { this.settleOn(s, 1, this.go[i].p, 0, G1); arc(g, g, G1, this.goW[i]); }
       // A raised arm takes its shoulder up with it, and a stretched one brings it forward.
-      const a = (rig.arms[i].i + 1) * 3, j = i * 3, l = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) || 1, wx = this.S0[j] + g[0], wy = this.S0[j + 1] + g[1], wz = this.S0[j + 2] + g[2], up = 0.34 * ramp(-0.35, 0.95, g[1] / l) * ramp(0.4, 0.9, l / this.arm), fo = 0.16 * ramp(0.1, 0.9, g[2] / l) * ramp(0.6, 1, l / this.arm);
-      if (up + fo > 0.002) rig.girdle(s, this.C[UPL + i] + this.H[8 + i] * this.Hw + up, this.C[FOL + i] + this.H[6 + i] * this.Hw + fo); void a;
+      const a = (rig.arms[i].i + 1) * 3, j = i * 3, l = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) || 1, wx = this.S0[j] + g[0], wy = this.S0[j + 1] + g[1], wz = this.S0[j + 2] + g[2], up = DROP * ramp(-0.9, -0.45, g[1] / l) + 0.34 * ramp(-0.35, 0.95, g[1] / l) * ramp(0.4, 0.9, l / this.arm), fo = 0.16 * ramp(0.1, 0.9, g[2] / l) * ramp(0.6, 1, l / this.arm);
+      if (up + fo > 0.002) rig.girdle(s, this.C[UPL + i] + this.H[8 + i] * this.Hw - DROP + up, this.C[FOL + i] + this.H[6 + i] * this.Hw + fo); void a;
       rig.solve(rig.arms[i], wx, wy, wz, g[3], g[4], g[5]); const q = (this.mitts[i].at + ARM.hand) * 4; for (let k = 0; k < 4; k++) rig.Q[q + k] = g[6 + k]; rig.shrugged(s); rig.wring(s); this.mitts[i].curl(g, 10);
     }
   }
@@ -282,10 +290,10 @@ export class Puppet {
     qturn(Q1, 0, this.C[YAW], w[0] * 0.25, w[1] * 0.25); qmix(Q, B.bag * 4, Q, 0, Q1, 0, 0.75 * lvl); rig.hang(B.bag, B.hips); rig.hem(rig.hip * 0.07);
     if (this.hideHead) { const p = B.neck * 3; for (let b = B.head; b <= B.lipU; b++) this.fold(b, P[p], P[p + 1] - 0.05, P[p + 2] - 0.02); this.fold(B.tail, P[p], P[p + 1] - 0.05, P[p + 2]); this.fold(B.tail2, P[p], P[p + 1] - 0.05, P[p + 2]); }
   }
-  private folded = new Uint8Array(64);
+  private folded = new Uint8Array(BONES);
   private fold(b: number, x: number, y: number, z: number) { this.folded[b] = 1; this.rig.P[b * 3] = x; this.rig.P[b * 3 + 1] = y; this.rig.P[b * 3 + 2] = z; }
   /** The matrices, with a head that has been put away shrunk to nothing. */
-  private tuck() { if (!this.hideHead) return; const M = this.rig.M, P = this.rig.P; for (let b = 0; b < 60; b++) if (this.folded[b]) { const m = b * 16; for (let i = 0; i < 12; i++) M[m + i] = 0; M[m + 12] = P[b * 3]; M[m + 13] = P[b * 3 + 1]; M[m + 14] = P[b * 3 + 2]; } }
+  private tuck() { if (!this.hideHead) return; const M = this.rig.M, P = this.rig.P; for (let b = 0; b < BONES; b++) if (this.folded[b]) { const m = b * 16; for (let i = 0; i < 12; i++) M[m + i] = 0; M[m + 12] = P[b * 3]; M[m + 13] = P[b * 3 + 1]; M[m + 14] = P[b * 3 + 2]; } const n = B.neck * 16, q = B.neck * 3; for (let c = 0; c < 3; c++) { for (let r = 0; r < 3; r++) M[n + c * 4 + r] *= .42; M[n + 12 + c] = P[q + c] + (M[n + 12 + c] - P[q + c]) * .42; } /* and the neck draws down into the collar */ }
 
   /** Footprints as legs, for anyone whose feet are on the floor. */
   planted(L: [Arr, Arr], knee = 0): void {
@@ -296,6 +304,8 @@ export class Puppet {
   private flat: [Arr, Arr] = [new Float64Array(FOOT), new Float64Array(FOOT)];
 }
 const G1 = new Float64Array(GOAL);
+/** How far a shoulder comes down when its arm does nothing but hang. */
+const DROP = 0.13;
 const hump = (u: number, at: number) => { const t = u < at ? u / at : (1 - u) / (1 - at); return t <= 0 ? 0 : t * t * (3 - 2 * t); };
 const hump1 = (t: number) => 4 * t * (1 - t);
 export const upright = (p: Stance) => p === 'stand' || p === 'lean' || p === 'helm';

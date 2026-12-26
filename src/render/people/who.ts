@@ -34,6 +34,9 @@ const FACES: Record<number, Cut> = {
   35: { bone: .5, jaw: -.3, nose: -.1, wings: .1, slant: .5, lips: .1, lid: .4, brow: .1, smile: .3, hump: -.3 }, 36: { nose: .6, wings: .4, tip: -.2, cheek: .4, jaw: .5, chin: -.1, ears: .6, bags: .5, brow: .4, smile: .2, lines: .3, tilt: .4 },
   37: { nose: .5, hump: .4, jaw: .4, cheek: .2, ridge: .5, brow: 1, lid: .4, ears: .3, smile: .1, rose: .6 }, 38: { face: .3, nose: .2, wings: .6, jaw: .3, chin: .2, lips: .5, mouth: .5, smile: .8, ears: .3, eyes: .2, bone: .3, arch: .2 },
 };
+/** The same words for somebody known by number. */
+export const cutOf = (id: number): Cut => FACES[id] ?? {};
+export const softOf = (id: number): number => SOFT[id] ?? 0.35;
 const WORDS = ['nose', 'long', 'hump', 'tip', 'wings', 'jaw', 'chin', 'face', 'cheek', 'bone', 'ridge', 'skull', 'brow', 'arch', 'tilt', 'eyes', 'gap', 'slant', 'lid', 'bags', 'mouth', 'lips', 'smile', 'ears', 'jug', 'rose', 'lines'] as const;
 /** Nobody is ordinary all over: a little of everything, and two things people would mention. */
 function anyone(rnd: (n: number) => number): Cut { const c: Cut = {}; WORDS.forEach((w, i) => { c[w] = (rnd(200 + i) + rnd(240 + i) - 1) * 0.7; }); for (const n of [280, 284]) { const w = WORDS[Math.floor(rnd(n) * 26)], up = w === 'gap' || w === 'slant' || w === 'tilt' ? 0.5 : 0.85; c[w] = (rnd(n + 1) < 0.62 ? 1 : -1) * up; } c.smile = (c.smile ?? 0) + 0.15; return c; }

@@ -2,36 +2,20 @@
 // thin layer between them and the rest of the town. Decks move, so everything
 // that is said in world space is kept with whatever it belongs to and looked
 // up again every frame.
-import { BufferAttribute, BufferGeometry, DataTexture, DetachedBindMode, FloatType, Group, Matrix4, Quaternion, RGBAFormat, Skeleton, SkinnedMesh, Sphere, Vector3, type Object3D, type ShaderMaterial } from 'three';
-import { B, BONES } from './bones.ts';
-import type { Lump } from './clay.ts';
-import { paintMaterial } from '../paint.ts';
+import { Group, Matrix4, SkinnedMesh, Vector3, type Object3D } from 'three';
+import type { Look } from '../../core/cast.ts';
+import { B } from './bones.ts';
+import { bring, has } from './data.ts';
 import { PEN, type Hold } from './mitts.ts';
 import type { Aim, Held, HeldKind } from './parts.ts';
 import { Puppet } from './puppet.ts';
 import { clamp, qmul, qput, qxy } from './rig.ts';
 import { gauge } from './gauge.ts';
-import { sculpt, type Sculpted, type SculptOptions } from './sculpt.ts';
+import { needs, sculpt, type Sculpted, type SculptOptions } from './model.ts';
+import { rough } from './rough.ts';
+import { Joints, Shell } from './shell.ts';
 import type { Doing, Figure, Gait, Grip, Riding, Side, Stance } from './types.ts';
-
-export const geometryOf = (l: Lump): BufferGeometry => {
-  const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(l.position, 3)); g.setAttribute('normal', new BufferAttribute(l.normal, 4, true)); g.setAttribute('aColor', new BufferAttribute(l.color, 4, true)); g.setAttribute('aAux', new BufferAttribute(l.aux, 4, true)); g.setAttribute('aUv', new BufferAttribute(l.uv, 2));
-  g.setAttribute('skinIndex', new BufferAttribute(l.skinIndex, 4)); g.setAttribute('skinWeight', new BufferAttribute(l.skinWeight, 4, true)); g.setIndex(new BufferAttribute(l.index, 1)); return g;
-};
-
-/** Matrices come ready made from the puppet, in the space of the root. All that is left is to hand them over once a frame. */
-export class Joints extends Skeleton {
-  fresh = true;
-  constructor() { super(); const t = new DataTexture(new Float32Array(1024), 16, 16, RGBAFormat, FloatType); this.boneMatrices = t.image.data as unknown as Float32Array; this.boneTexture = t; for (let i = 0; i < 64; i++) this.boneMatrices.set(ONE, i * 16); t.needsUpdate = true; }
-  override update(): void { if (this.fresh) { this.boneTexture!.needsUpdate = true; this.fresh = false; } }
-}
-const ONE = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-
-/** The town's paint, with two things only people need: they can fade out, grain by grain, and their own sleeves keep out of their eyes. */
-export function skinMaterial(indoor = 1): ShaderMaterial {
-  const m = paintMaterial({ indoor }); m.uniforms.uGone = { value: 0 }; m.uniforms.uShy = { value: 0 };
-  m.fragmentShader = m.fragmentShader.replace('/*first*/', 'float gone=uGone; if(uShy>0.) gone=max(gone,1.-smoothstep(uShy*.62,uShy,distance(vAt,cameraPosition)));\n  if(gone>.004&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<gone) discard;').replace('uniform float uIndoor,', 'uniform float uGone,uShy; uniform float uIndoor,'); return m;
-}
+export { skinMaterial } from './glove.ts';
 
 /** A place somebody else named. Kept in the space of whatever it is on. */
 class Pin {
@@ -47,10 +31,10 @@ const HELD: Record<HeldKind, Hold> = { page: 'page', tray: 'palm', tool: 'wrap',
 
 /** A thing in a hand, and how it lies there. */
 class Grasp {
-  readonly node = new Group(); thing: Object3D | null = null; held: Held | null = null; private q = new Float64Array(4); private o = new Float64Array(3);
+  readonly node = new Group(); thing: Object3D | null = null; grip: Grip | undefined; held: Held | null = null; private q = new Float64Array(4); private o = new Float64Array(3);
   constructor() { this.node.matrixAutoUpdate = false; }
   take(thing: Object3D | null, grip: Grip | undefined, p: Puppet, s: 0 | 1): Held | null {
-    if (this.thing && this.thing !== thing && this.thing.parent === this.node) this.node.remove(this.thing); this.thing = thing; this.held = null; if (!thing) return null;
+    if (this.thing && this.thing !== thing && this.thing.parent === this.node) this.node.remove(this.thing); this.thing = thing; this.grip = grip; this.held = null; if (!thing) return null;
     this.node.add(thing); this.node.matrix.identity(); this.node.matrixWorld.identity(); const G = gauge(thing, grip), { x, box } = G, slip = G.sort === 'slip', coin = G.sort === 'coin', m = p.mitts[s], /** a sheet or a book, made with one edge at its origin and the other at grip2 */ leaf = !!G.grip2 && !slip && (G.sort === 'page' || G.sort === 'cup' && !grip && G.z < 0.05 && Math.min(x, G.y) > G.z * 3), far = box.min.x + 0.012, wide = -far * 190000 / p.body.hand, k: HeldKind = slip || leaf ? 'page' : coin ? (grip === 'palm' ? 'palm' : 'small') : G.sort as HeldKind;
     const h: Held = { kind: k, curl: grip && grip !== 'open' && k !== 'page' && k !== 'pen' ? grip : HELD[k], both: k === 'box' || k === 'page' && !slip && (leaf ? wide > 150 : x > 0.3), half: leaf ? -far / 2 : x / 2, tip: k === 'tool' || k === 'pen' ? Math.max(0, box.max.x) : 0 }; this.held = h;
     // How far along the hand the edge lies: in the crook of the thumb, or a little further out so that the fingers of two hands do not meet behind it.
@@ -80,17 +64,25 @@ export interface Person extends Figure {
   /** For tests and for the curious. */ readonly puppet: Puppet; readonly mesh: SkinnedMesh; readonly triangles: number;
 }
 
-export function makeFigure(opt: MakeOptions, made?: Sculpted): Person { return new Somebody(opt, made ?? sculpt(opt)); }
+/** Shaped already, or shaped here and now, or, when the files that people are made of have not arrived yet, a little later. */
+export function makeFigure(opt: MakeOptions, made?: Sculpted): Person { return new Somebody(opt, made ?? (needs(opt).every(has) ? sculpt(opt) : null)); }
+const NOBODY = new SkinnedMesh();
 
 class Somebody implements Person {
-  readonly root = new Group(); readonly height: number; readonly puppet: Puppet; readonly mesh: SkinnedMesh; readonly triangles: number; groundAt?: Figure['groundAt']; footfall?: Figure['footfall'];
-  private mat: ShaderMaterial; private joints = new Joints(); private hands: [Grasp, Grasp] = [new Grasp(), new Grasp()]; private at = new Pin(); private look = new Pin(); private go: [Pin, Pin] = [new Pin(), new Pin()]; private home: Object3D | null = null; private step = new Vector3(); private gone = 0;
-  constructor(opt: MakeOptions, made: Sculpted) {
-    this.height = made.height; const g = geometryOf(made.lump); this.triangles = made.lump.index.length / 3; this.mat = skinMaterial(); this.puppet = new Puppet(made, this.joints.boneMatrices!, opt.seed); const p = this.puppet, l = opt.look; p.wear(l.feet, !!l.hat, l.legs === 'skirt' || l.top === 'dress' ? 1 : l.top === 'nightshirt' || l.top === 'raincoat' ? 0.5 : l.top === 'apron' ? 0.3 : 0);
-    const m = this.mesh = new SkinnedMesh(g, this.mat); m.bindMode = DetachedBindMode; m.skeleton = this.joints; m.castShadow = m.receiveShadow = true; m.boundingSphere = new Sphere(new Vector3(0, this.height * 0.55, 0), this.height * 0.95); g.boundingSphere = m.boundingSphere; this.root.add(m); for (const h of this.hands) this.root.add(h.node); this.root.name = 'person';
-    p.ground = (x, z, near) => this.groundAt ? this.groundAt(x, z, near) : near; p.sense = this.sense; p.stepped = (s, x, y, z, speed) => { if (!this.footfall) return; this.step.set(x, y, z); const q = this.root.parent; if (q) { q.updateWorldMatrix(true, false); this.step.applyMatrix4(q.matrixWorld); } this.footfall(s ? 'R' : 'L', this.step, speed); };
-    p.update(0); this.seat();
+  readonly root = new Group(); height!: number; puppet!: Puppet; triangles = 0; groundAt?: Figure['groundAt']; footfall?: Figure['footfall'];
+  private shell: Shell | null = null; private joints!: Joints; private readonly opt: MakeOptions; private hands: [Grasp, Grasp] = [new Grasp(), new Grasp()]; private at = new Pin(); private look = new Pin(); private go: [Pin, Pin] = [new Pin(), new Pin()]; private home: Object3D | null = null; private step = new Vector3(); private gone = 0; private air = 1; private over = false;
+  constructor(opt: MakeOptions, made: Sculpted | null) {
+    this.opt = opt; this.root.name = 'person'; for (const h of this.hands) this.root.add(h.node); this.embody(made ?? rough(opt), !!made); this.puppet.update(0); this.seat();
+    if (!made) void this.wait();
   }
+  /** Asked for again and again until it is there: somebody without a body is worse than a slow line. */
+  private async wait(): Promise<void> { for (let n = 0; !this.over; n++) { try { await bring(needs(this.opt)); break; } catch { await new Promise(f => setTimeout(f, Math.min(8000, 400 * 2 ** n))); } } if (this.over) return; const was = this.puppet; this.embody(sculpt(this.opt), true); this.puppet.become(was); for (let i = 0; i < 2; i++) { const g = this.hands[i], t = g.thing; if (t) this.puppet.hold(i as 0 | 1, g.take(t, g.grip, this.puppet, i as 0 | 1)); } this.update(0); }
+  private embody(made: Sculpted, whole: boolean): void {
+    this.height = made.height; this.triangles = made.triangles[0] + made.triangles[1] + made.triangles[2] || made.triangles[3]; const l: Look = this.opt.look; if (whole) { const s = this.shell = new Shell(made, l); this.joints = s.joints; s.node.traverse(o => { o.layers.mask = this.root.layers.mask; }); s.sky(this.air); s.ghost(this.gone); s.mesh.visible = this.gone < 0.995; this.root.add(s.node); } else this.joints = new Joints();
+    const p = this.puppet = new Puppet(made, this.joints.boneMatrices!, this.opt.seed); p.wear(l.feet, !!l.hat, l.legs === 'skirt' || l.top === 'dress' ? 1 : l.top === 'nightshirt' || l.top === 'raincoat' ? 0.5 : l.top === 'apron' ? 0.3 : 0);
+    p.ground = (x, z, near) => this.groundAt ? this.groundAt(x, z, near) : near; p.sense = this.sense; p.stepped = (s, x, y, z, speed) => { if (!this.footfall) return; this.step.set(x, y, z); const q = this.root.parent; if (q) { q.updateWorldMatrix(true, false); this.step.applyMatrix4(q.matrixWorld); } this.footfall(s ? 'R' : 'L', this.step, speed); };
+  }
+  get mesh(): SkinnedMesh { return this.shell?.mesh ?? NOBODY; }
   // ---- spaces
   private seat() { const p = this.puppet; this.root.position.set(p.x, p.y, p.z); this.root.quaternion.set(0, Math.sin(p.yaw / 2), 0, Math.cos(p.yaw / 2)); }
   /** Somebody has moved us to another deck since we last looked. */
@@ -120,11 +112,10 @@ class Somebody implements Person {
     const p = this.puppet, r = p.rig, J = r.J, e = p.eye; switch (name) { case 'eyes': r.spot(B.head, 0, e[1], e[2], D, 0); break; case 'crown': r.spot(B.head, 0, this.height, J[B.head * 3 + 2], D, 0); break; case 'chest': r.spot(B.chest, 0, J[B.chest * 3 + 1] + 0.06 * p.u, p.belly(J[B.chest * 3 + 1]), D, 0); break; case 'pocket': r.spot(B.hips, -0.13 * p.u, r.hip + 0.02 * p.u, 0.07 * p.u, D, 0); break; default: { const i = name === 'handL' ? 0 : 1, b = i ? B.handR : B.handL; p.mitts[i].plan(80, 0, -20, D, 4); r.spot(b, J[b * 3] + D[4], J[b * 3 + 1] + D[5], J[b * 3 + 2] + D[6], D, 0); } }
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw); out.set(p.x + D[0] * c + D[2] * s, p.y + D[1], p.z - D[0] * s + D[2] * c); const q = this.root.parent; if (q) { q.updateWorldMatrix(true, false); out.applyMatrix4(q.matrixWorld); } return out;
   }
-  sky(k: number) { this.mat.uniforms.uIndoor.value = k; }
+  sky(k: number) { this.air = k; this.shell?.sky(k); }
   wheel(at: { y: number; z: number; r: number; tilt: number } | null) { this.puppet.wheel = at && { y: at.y, z: at.z, r: at.r, tilt: at.tilt * Math.PI / 180 }; } steer(angle: number) { this.puppet.steer = angle; }
-  ghost(k: number) { if (k === this.gone) return; this.gone = k; this.mat.uniforms.uGone.value = k; this.mesh.visible = k < 0.995; for (const h of this.hands) h.node.visible = k < 0.5; }
+  ghost(k: number) { if (k === this.gone) return; this.gone = k; const s = this.shell; if (s) { s.ghost(k); s.mesh.visible = k < 0.995; } for (const h of this.hands) h.node.visible = k < 0.5; }
   hideHead(on: boolean) { this.puppet.hideHead = on; }
-  update(dt: number) { this.adopt(); this.puppet.update(dt); this.joints.fresh = true; this.seat(); for (let i = 0; i < 2; i++) if (this.hands[i].held) this.hands[i].follow(this.puppet, i as 0 | 1); }
-  dispose() { this.mesh.geometry.dispose(); this.joints.dispose(); this.mat.dispose(); for (const h of this.hands) h.node.clear(); this.root.removeFromParent(); }
+  update(dt: number) { this.adopt(); this.puppet.update(dt); this.joints.fresh = true; this.shell?.face(this.puppet.mind.face); this.seat(); for (let i = 0; i < 2; i++) if (this.hands[i].held) this.hands[i].follow(this.puppet, i as 0 | 1); }
+  dispose() { this.over = true; if (this.shell) this.shell.dispose(); else this.joints.dispose(); for (const h of this.hands) h.node.clear(); this.root.removeFromParent(); }
 }
-void BONES; void Quaternion;

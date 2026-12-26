@@ -2,6 +2,7 @@
 // are looking, what their face is doing about it, and the little things hands
 // do when nobody has asked them for anything.
 import { B } from './bones.ts';
+import { BODY, body, has } from './data.ts';
 import { BROW, FROWN, JAW, LEVEL, LID, LIP, NF, NOD, PITCH, BEND, SMILE, SQUINT, TILT, TURN, TWIST, UPL, UPR, WIDE, WORRY, YAW } from './parts.ts';
 import type { Puppet } from './puppet.ts';
 import { chase, clamp, glide, hump, luck, mix, qback, qmix, qmul, qput, qturn, ramp, wrapPi, type Arr } from './rig.ts';
@@ -25,7 +26,7 @@ export class Mind {
   private roll(): number { return luck(this.p.seed ^ 0x5bd1, this.n++); }
   private between(a: number, b: number) { return a + (b - a) * this.roll(); }
   whim() { return this.roll(); }
-  get talking() { return this.sT < this.sLen; }
+  get talking() { return this.sT < this.sLen; } get left() { return Math.max(0, this.sLen - this.sT); } get energy() { return this.sE; }
   /** How hard the last syllable was leant on. */ get stress() { return this.emph; }
   /** Over a shoulder, once. */ glance() { if (this.glanced > 0) return; this.glanced = 2.4; this.wander[0] = (this.roll() < 0.5 ? -1 : 1) * this.between(0.7, 1.25); this.wander[1] = this.between(-0.06, 0.12); this.wNextLook = this.between(1.1, 1.7); }
   private glanced = 0; private line = 0;
@@ -39,7 +40,7 @@ export class Mind {
   settle() { this.wNext = this.between(0.6, 2.4); this.idleAt = this.between(3, 9); this.restNext = this.between(1.5, 7); this.wNextLook = 0.2; }
   /** The root has turned by this much the other way under a head that is minding its own business. */
   spun(d: number) { this.g[0] = wrapPi(this.g[0] + d); }
-  speak(seconds: number, energy: number) { this.sT = 0; this.sLen = Math.max(0, seconds); this.sE = clamp(energy, 0, 1); this.syl.fill(0); this.syl[0] = 0.14; this.syl[1] = 0.14; this.phrase = 4 + Math.floor(this.roll() * 5); }
+  speak(seconds: number, energy: number) { this.sT = 0; this.sLen = Math.max(0, seconds); this.sE = clamp(energy, 0, 1); this.syl.fill(0); this.syl[0] = 0.14; this.syl[1] = 0.14; this.syl[3] = this.syl[4] = -1; this.phrase = 4 + Math.floor(this.roll() * 5); }
   /** Slow noise of this person's own. */
   drift(i: number) { const t = this.p.clock, a = luck(this.p.seed, 300 + i) * 6.28, b = luck(this.p.seed, 310 + i) * 6.28; return Math.sin(t * 0.71 + a) * 0.6 + Math.sin(t * 1.37 + b) * 0.4; }
 
@@ -96,32 +97,46 @@ export class Mind {
     const ey0 = clamp(wrapPi((level > 0.5 ? yaw : yaw) + this.jitter[0] - this.line - hh), -0.62, 0.62) * (1 - this.asleep), ep0 = clamp(pitch + this.jitter[1] - hq, -0.42, 0.52) * (1 - this.asleep) + 0.25 * this.asleep; if (this.woke) { g[4] = ey0; g[6] = ep0; g[5] = g[7] = 0; } if (Math.abs(ey0 - g[4]) > 0.45 && this.blinkT > 1.2) this.blinkT = 0; chase(g, 4, ey0, 62, dt); chase(g, 6, ep0, 62, dt); this.woke = false; this.want = d;
   }
 
-  /** Syllables, in phrases, with a breath between. A mouth is never a metronome. */
+  /** Syllables, in phrases, with a breath between. A mouth is never a metronome. Every syllable is a consonant that shapes the lips and a vowel that opens them. */
   private chatter(dt: number) {
-    const { syl, say, bob } = this; let jaw = 0, wide = 0, lip = 0; if (this.talking) {
+    const { syl, say, bob, sound } = this; let jaw = 0, vowel = -1, start = -1, a = 0, b = 0; if (this.talking) {
       this.sT += dt; syl[0] -= dt; let guard = 0; while (syl[0] <= 0 && guard++ < 6) {
-        this.phrase--; if (this.phrase < 0) { const long = this.between(0.2, 0.46); syl[0] += long; syl[1] = long; syl[2] = 0; syl[3] = 0; this.phrase = 4 + Math.floor(this.roll() * 8); break; }
-        const strong = this.roll() < 0.27, len = this.between(0.115, 0.2) * (strong ? 1.35 : 1) * (1.12 - 0.2 * this.sE); syl[0] += len; syl[1] = len; syl[2] = (strong ? this.between(0.7, 1) : this.between(0.22, 0.66)) * (0.5 + 0.6 * this.sE); syl[3] = (this.roll() - 0.45) * 1.5; syl[4] = this.roll() < 0.3 ? 1 : 0; if (strong) { this.emph = this.between(0.45, 1) * (0.5 + 0.7 * this.sE); if (this.roll() < 0.4) this.lifted = 1; }
+        this.phrase--; if (this.phrase < 0) { const long = this.between(0.2, 0.46); syl[0] += long; syl[1] = long; syl[2] = 0; syl[3] = syl[4] = -1; this.phrase = 4 + Math.floor(this.roll() * 8); break; }
+        const strong = this.roll() < 0.27, len = this.between(0.115, 0.2) * (strong ? 1.35 : 1) * (1.12 - 0.2 * this.sE); syl[0] += len; syl[1] = len; syl[2] = (strong ? this.between(0.7, 1) : this.between(0.3, 0.66)) * (0.5 + 0.6 * this.sE); syl[3] = pick(VOWELS, this.roll()); syl[4] = VOWELS.length + pick(CONSONANTS, this.roll()); if (strong) { this.emph = this.between(0.45, 1) * (0.5 + 0.7 * this.sE); if (this.roll() < 0.4) this.lifted = 1; }
       }
-      const u = clamp(1 - syl[0] / (syl[1] || 1), 0, 1), end = ramp(this.sLen, this.sLen - 0.18, this.sT); jaw = syl[2] * Math.sin(Math.PI * Math.min(1, u * 1.12)) * end; wide = syl[3] * Math.sin(Math.PI * u) * end; lip = syl[4] * jaw * 0.6;
-    } chase(say, 0, jaw, 30, dt); chase(say, 2, wide, 22, dt); chase(say, 4, lip, 26, dt); this.emph *= Math.exp(-dt * 7.5); this.lifted *= Math.exp(-dt * 1.6); chase(bob, 0, this.emph * 0.105, 11, dt); chase(bob, 2, this.talking ? this.lifted * 0.05 * (this.side || 1) : 0, 5, dt);
+      const u = clamp(1 - syl[0] / (syl[1] || 1), 0, 1), end = ramp(this.sLen, this.sLen - 0.18, this.sT); if (syl[3] >= 0) { vowel = syl[3]; start = syl[4]; const open = Math.sin(Math.PI * Math.min(1, u * 1.12)); a = Math.pow(Math.max(0, open), 0.7) * Math.min(1, 0.35 + 0.75 * syl[2]) * end; b = clamp(1 - u / 0.42, 0, 1) * (0.55 + 0.3 * this.sE) * end; jaw = syl[2] * open * VOWELS[vowel][2] * end; }
+    }
+    for (let i = 0; i < SOUNDS; i++) chase(sound, i * 2, i === vowel ? a : i === start ? b : 0, 30, dt); chase(say, 0, jaw, 30, dt); this.emph *= Math.exp(-dt * 7.5); this.lifted *= Math.exp(-dt * 1.6); chase(bob, 0, this.emph * 0.105, 11, dt); chase(bob, 2, this.talking ? this.lifted * 0.05 * (this.side || 1) : 0, 5, dt);
   }
+  private sound = new Float64Array(SOUNDS * 2);
+  /** How far each movement of the face has gone, 0..1, in the order in which the skin has them. */ readonly face = new Float32Array(80);
+  private put(name: string, k: number) { const i = at![name]; if (i !== undefined) this.face[i] = clamp(this.face[i] + k, 0, 1); }
+  /** Left and right are never quite the same on anybody. */
+  private pair(name: readonly [string, string], k: number, more = 0) { if (k <= 0) return; this.put(name[0], k * (1 + more)); this.put(name[1], k * (1 - more)); }
 
   expression(dt: number) {
-    const p = this.p, rig = p.rig, { Q, P } = rig, E = this.E, F = this.F, m = p.mood, joy = m.joy, sad = Math.max(0, -joy), glad = Math.max(0, joy), tense = Math.max(0, -m.ease), h = B.head, q = p.looks, S = p.body.S / 1000, zz = this.asleep;
+    const p = this.p, rig = p.rig, { Q } = rig, E = this.E, F = this.F, m = p.mood, joy = m.joy, sad = Math.max(0, -joy), glad = Math.max(0, joy), tense = Math.max(0, -m.ease), h = B.head, zz = this.asleep;
     const base = T; base[0] = 0.02 * Math.max(0, m.tired) + 0.05 * zz + 0.1 * Math.max(0, this.puff - 0.3) * (1 + this.breath * 0.4); base[1] = 0.25 * glad; base[2] = 0.62 * glad - 0.4 * sad + 0.1 * Math.max(0, m.ease) - 0.08 * tense + 0.05 * p.me.temper.warmth; base[3] = 0.14 * glad + 0.22 * Math.max(0, m.wary) - 0.2 * Math.max(0, m.tired) + this.lifted * 0.7; base[4] = 0.4 * tense + 0.3 * Math.max(0, m.wary) + 0.1 * sad - 0.12 * glad; base[5] = 0.5 * sad + 0.32 * tense; base[6] = 0.3 * Math.max(0, m.wary) - 0.6 * Math.max(0, m.tired) - 0.12 * sad + this.lifted * 0.2; base[7] = 0.36 * glad + 0.18 * tense; base[8] = 0;
     for (let i = 0; i < NF; i++) chase(F, i * 2, base[i] * (1 - zz * 0.7) + E[i], i === JAW ? 20 : 9, dt); if (this.lastE) { for (let i = 0; i < NF; i++) { F[i * 2] = base[i]; F[i * 2 + 1] = 0; } this.lastE = false; }
-    const jaw = clamp(F[JAW * 2] + this.say[0] * 0.62, 0, 1.15), wide = clamp(F[WIDE * 2] + this.say[2], -1, 1), smile = clamp(F[SMILE * 2], -0.8, 1.2), brow = clamp(F[BROW * 2], -1, 1.3), frown = clamp(F[FROWN * 2], -0.3, 1.2), worry = clamp(F[WORRY * 2], -0.3, 1.2), lid = clamp(F[LID * 2], -1, 1), squint = clamp(F[SQUINT * 2], 0, 1.2), lip = clamp(F[LIP * 2] + this.say[4], 0, 1);
-    qturn(T, 0, 0, jaw * 0.27, 0); qmul(Q, B.jaw * 4, Q, h * 4, T, 0); rig.hang(B.jaw, h);
-    const put = this.shift; for (let i = 0; i < 2; i++) { const k = i ? -1 : 1, up = smile * (smile > 0 ? 5.6 : 4) - jaw * 7.5 * (1 - 0.3 * Math.max(0, smile)); put.call(this, B.cornL + i, k * (2.6 * Math.max(0, smile) + 2.8 * wide), up, -2.2 * Math.max(0, smile) + (wide < 0 ? -2.4 * wide : 0), S, 0); put.call(this, B.browL + i, -k * 2.2 * frown, brow * 5 - frown * 3.2 + worry * 1.4 + (q.s2 * k * 0.5) * brow, 0.6 * frown, S, k * (0.16 * frown - 0.24 * worry - 0.03 * brow)); }
-    put.call(this, B.lipU, 0, lip * 3 + Math.max(0, smile) * 0.8, 0, S, 0);
-    // Eyes, and lids that go with them.
-    const t = this.blinkT, blink = t < 0.075 ? ramp(0, 0.075, t) : t < 0.11 ? 1 : 1 - glide(0.11, 0.27, t), full = (q.eyU + q.eyL * 0.8) * RAD, g = this.g, open = lid > 0 ? -0.09 * lid : -lid * 0.24, up0 = g[6] > 0 ? g[6] * 0.78 : g[6] * 0.45, shut = Math.max(blink, zz > 0.3 ? ramp(0.3, 0.8, zz) : 0);
-    for (let i = 0; i < 2; i++) { const e = h * 4, rest = clamp(open + up0 + squint * 0.07 + 0.02 * q.s1 * (i ? -1 : 1), -0.2, full * 0.86); qturn(T, 0, 0, mix(rest, full, shut), 0); qmul(Q, (B.lidUL + i) * 4, Q, e, T, 0); rig.hang(B.lidUL + i, h); qturn(T, 0, 0, clamp(g[6] * 0.34, -0.1, 0.16) - squint * 0.15 - shut * 0.1, 0); qmul(Q, (B.lidDL + i) * 4, Q, e, T, 0); rig.hang(B.lidDL + i, h); qturn(T, 0, g[4] + (this.p.look.on ? (i ? 1 : -1) * 0.012 : 0), g[6], 0); qmul(Q, (B.eyeL + i) * 4, Q, e, T, 0); rig.hang(B.eyeL + i, h); }
-    void P;
+    const jaw = clamp(F[JAW * 2], 0, 1.15), wide = clamp(F[WIDE * 2], -1, 1), smile = clamp(F[SMILE * 2], -0.8, 1.2), brow = clamp(F[BROW * 2], -1, 1.3), frown = clamp(F[FROWN * 2], -0.3, 1.2), worry = clamp(F[WORRY * 2], -0.3, 1.2), lid = clamp(F[LID * 2], -1, 1), squint = clamp(F[SQUINT * 2], 0, 1.2), lip = clamp(F[LIP * 2], 0, 1);
+    // The eyes turn in the head; everything else on it is the skin's to do.
+    const t = this.blinkT, blink = t < 0.075 ? ramp(0, 0.075, t) : t < 0.11 ? 1 : 1 - glide(0.11, 0.27, t), g = this.g, shut = Math.max(blink, zz > 0.3 ? ramp(0.3, 0.8, zz) : 0);
+    for (let b = B.jaw; b <= B.lipU; b++) { if (b === B.eyeL || b === B.eyeR) { qturn(T, 0, g[4] + (p.look.on ? (b === B.eyeR ? 1 : -1) * 0.012 : 0), g[6], 0); qmul(Q, b * 4, Q, h * 4, T, 0); } else rig.copy(b, h); rig.hang(b, h); }
+    if (!at) { if (!has(BODY)) return; at = body().unitAt; } const W = this.face, odd = p.odd * 0.14, up = Math.max(0, smile), down = Math.max(0, -smile), live = 1 - zz, see = 1 - shut; W.fill(0);
+    this.put('jawOpen', jaw * 0.6 + this.say[0] * 0.2); this.pair(SMILE_, up * 0.6, odd); this.pair(CHEEK, up * 0.34); this.pair(FROWN_, down * 0.72 + worry * 0.1, -odd); this.put('mouthShrugLower', down * 0.24 + tense * 0.12); this.pair(PRESS, tense * 0.34 * live); this.pair(STRETCH, wide * 0.4); this.put('mouthPucker', -wide * 0.62); this.put('mouthFunnel', -wide * 0.2 + 0.16 * Math.max(0, this.puff - 0.3)); this.pair(LIP_, lip * 0.5);
+    this.pair(OUTER, brow * 0.55 + 0.02 * live * (1 + this.drift(9)), odd * 1.4); this.put('browInnerUp', brow * 0.4 + worry * 0.72 + 0.02 * live * (1 + this.drift(10))); this.pair(BROWS, frown * 0.8 - Math.min(0, brow) * 0.35 + worry * 0.08); this.pair(SNEER, frown * 0.1 + lip * 0.2);
+    this.pair(BLINK, mix(Math.max(0, -lid) * 0.55, 1, shut)); this.pair(OPEN, lid * 0.75 * see); this.pair(SQUINT_, (squint * 0.62 + up * 0.2) * see); this.pair(LOOKDOWN, g[6] / 0.5 * see); this.pair(LOOKUP, -g[6] / 0.44 * see);
+    for (let i = 0; i < SOUNDS; i++) { const k = this.sound[i * 2]; if (k > 0.004) this.put(i < VOWELS.length ? VOWELS[i][0] : CONSONANTS[i - VOWELS.length][0], k); }
   }
   private lastE = true;
-  /** Nudge a patch of face, in millimetres. */
-  private shift(b: number, x: number, y: number, z: number, S: number, roll: number) { const rig = this.p.rig, J = rig.J, j = b * 3; rig.spot(B.head, J[j] + x * S, J[j + 1] + y * S, J[j + 2] + z * S, rig.P, j); if (roll) { qturn(T, 0, 0, 0, roll); qmul(rig.Q, b * 4, rig.Q, B.head * 4, T, 0); } else rig.copy(b, B.head); }
 }
+
+/** The sounds of plain speech: how often each is met, and how far the jaw drops for it. */
+const VOWELS: readonly (readonly [string, number, number])[] = [['aa_02', .16, 1], ['ao_03', .12, .8], ['ey_eh_uh_04', .34, .62], ['er_05', .07, .4], ['y_iy_ih_ix_06', .21, .3], ['w_uw_07', .10, .25]];
+const CONSONANTS: readonly (readonly [string, number])[] = [['l_14', .13], ['s_z_15', .14], ['sh_ch_jh_zh_16', .05], ['th_dh_17', .09], ['f_v_18', .07], ['d_t_n_19', .27], ['k_g_ng_20', .10], ['p_b_m_21', .15]];
+const SOUNDS = VOWELS.length + CONSONANTS.length, both = (n: string): readonly [string, string] => [n + 'Left', n + 'Right'];
+const SMILE_ = both('mouthSmile'), CHEEK = both('cheekSquint'), FROWN_ = both('mouthFrown'), PRESS = both('mouthPress'), STRETCH = both('mouthStretch'), LIP_ = both('mouthUpperUp'), OUTER = both('browOuterUp'), BROWS = both('browDown'), SNEER = both('noseSneer'), BLINK = both('eyeBlink'), OPEN = both('eyeWide'), SQUINT_ = both('eyeSquint'), LOOKDOWN = both('eyeLookDown'), LOOKUP = both('eyeLookUp');
+function pick(l: readonly (readonly [string, number, number?])[], u: number): number { for (let i = 0; i < l.length; i++) { u -= l[i][1]; if (u <= 0) return i; } return l.length - 1; }
+/** Which movement is which, once the data is there. */
+let at: Record<string, number> | null = null;
 void hump;
