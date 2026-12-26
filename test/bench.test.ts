@@ -115,7 +115,7 @@ test('somebody who does not know what is good for them can do nothing here that 
   const been = new Set<string>(); let left = 0, steps = 0;
   for (const [i, g] of [SOME[1], SOME[4], SOME[6]].entries()) {
     const all = g.list().map(h => [h.id, g.digest(h.id)] as const), log = JSON.stringify(g.log); let d = sit(g, i === 1 ? { want: ['robotics', 'freight'], keep: [] } : {});
-    for (let n = 0; n < 260; n++) { const v = d.view, a = pick(can(v), i + 1, 'table', n); been.add(v.key.split('/')[1].replace(/#\d+/, '') + '=' + a.replace(/[.\d].*$|=.*$/, '')); steps++; const r = quickly(d.answer(a)); if ('k' in r) { left++; d = sit(g, roll(2, i + 1, 'laid', n) ? { at: pick(OUTCOMES.filter(q => q.settled(g.world)), i + 1, 'at', n).id } : {}); } else sound(r); }
+    for (let n = 0; n < 260; n++) { const v = d.view, a = pick(can(v), i + 1, 'table', n); been.add(v.key.split('/')[1].replace(/#\d+/, '') + '=' + a.replace(/[.\d].*$|=.*$/, '')); steps++; if (v.acts.some(x => x.id === a && x.meta)) continue; /* A door, and not the table's to open. test/unravel.test.ts goes through it. */ const r = quickly(d.answer(a)); if ('k' in r) { left++; d = sit(g, roll(2, i + 1, 'laid', n) ? { at: pick(OUTCOMES.filter(q => q.settled(g.world)), i + 1, 'at', n).id } : {}); } else sound(r); }
     assert.equal(JSON.stringify(g.log), log); for (const [id, was] of all) assert.equal(g.digest(id), was);
   }
   assert.ok(left > 3 && been.size > 45, `${steps} steps, ${been.size} different things done, got up ${left} times`);

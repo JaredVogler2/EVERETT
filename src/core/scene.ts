@@ -38,7 +38,7 @@ export interface Act {
   /** Which way of paying attention this comes from. It is only on offer to somebody who carries it. */
   habit?: string;
   /** Not something this person does: a door the player opens in the game itself. Never enters a history. */
-  meta?: 'fork' | 'bench' | 'histories' | 'keepsakes' | 'pause';
+  meta?: 'fork' | 'bench' | 'loom' | 'histories' | 'keepsakes' | 'pause';
 }
 /** An answer. `w` is how long they took over it, in tenths of a second. It is remembered but never decides anything. `s` marks an answer the person gave by themselves, with nobody playing them. */
 export interface Reply { a: string; p?: unknown; w?: number; s?: 1 }
@@ -50,7 +50,7 @@ export type Via = 'far' | 'radio' | 'phone' | 'page' | 'wall' | 'low';
  * What kind of knowing it is matters as much as what it says: something that
  * happened, something a person thought, or the way a thing works.
  */
-export interface Row { k: 'ask' | 'keep' | 'record' | 'belief' | 'rule' | 'had' | 'hadnt' | 'changed' | 'gain' | 'loss' | 'took' | 'same' | 'guess' | 'proof'; text: string; t?: number }
+export interface Row { k: 'ask' | 'keep' | 'record' | 'belief' | 'rule' | 'had' | 'hadnt' | 'changed' | 'gain' | 'loss' | 'took' | 'same' | 'guess' | 'proof'; text: string; t?: number; /** A heading of its own: which of two histories it is about. */ head?: string }
 /** The same minute from the same spot in another history, and what there is to say about each. */
 export interface Pair { k: Row['k']; t: number; stage: Tableau; was: string; now: string; names: [string, string] }
 /**

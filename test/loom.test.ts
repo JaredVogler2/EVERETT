@@ -1,0 +1,86 @@
+// A thread on a boarded-up building, and what's at the other end of it. Everything it says has to be in the town's own
+// record, one thing the reason for the next, and the other town has to be one that was lived through, not one anybody wrote.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { annal, shared } from '../src/content/annals.ts';
+import { alone, flip, GATE, TWICE } from '../src/content/came.ts';
+import { ago, apart, asFar, Loom, loose, made, skeinOf, SPOTS, stamp, unlike, type Loose, type Skein, type Stitch } from '../src/content/loom.ts';
+import { DAY, START, YEAR } from '../src/core/clock.ts';
+import { Game, quickly } from '../src/core/game.ts';
+import type { View, Work } from '../src/core/scene.ts';
+import type { TownApi, TownEvent } from '../src/core/town/types.ts';
+import { rig } from './wander.ts';
+
+const done = <T>(g: Generator<Work, T, void>): T => quickly(g), room = (v: View): string => v.key.replace(/[~#].*/, '');
+/** The town of that number, so many years after that evening, with nobody in the story lifting a finger. */
+const lived = (i: number, other = false): TownApi => { const x = TWICE[i]; return done(alone(rig().town(x.seed), other ? flip(x.c, x.key, x.other) : x.c, START + x.year * YEAR)); };
+const far = new Map<number, { mine: TownApi; other: TownApi }>(), both = (i: number) => { let f = far.get(i); if (!f) far.set(i, f = { mine: lived(i), other: lived(i, true) }); return f; };
+/** Somebody at the table on the first evening, and nothing lived since. */
+const evening = (seed: number, c = TWICE[0].c): Game => { const g = quickly(Game.start(rig(), seed, 'nell')); let n = 0; while (g.view.scene !== 'under' && n++ < 200) { const v = g.view, want = { 'nell/bell': c.pilot, 'kit/token': c.runner, 'ruth/gate': c.driver }[v.key.replace(/[~#].*/, '')], a = v.acts.find(x => x.id === want && !x.off)?.id; quickly(g.step(a ?? g.suggest())); } return g; };
+const pulled = (i: number): { l: Loom; f: Loose; g: Game } => {
+  const x = TWICE[i], { mine, other } = both(i), t = mine.now, p = mine.place!(x.place, t)!, event = made(p).find(e => skeinOf(mine, x.place, e, x.key, t))!; assert.ok(event, `${x.place}: nothing leads back`);
+  const g = evening(x.seed, x.c), f: Loose = { place: x.place, event, key: x.key, to: x.other, imagined: null, far: { mine, other } }, l = new Loom(g, f); l.fresh = () => rig().town(x.seed); done(l.open()); return { l, f, g };
+};
+
+test('what two lines have in common is said in both, in one sentence and a few words', () => {
+  assert.deepEqual(shared('Samir Tavares, engine fitter, was let go from the works.', 'Samir Tavares was taken on at the works as an engine fitter.'), ['Samir Tavares', 'Samir Tavares']);
+  assert.deepEqual(shared('Ivo’s brother caught his train.', 'Etta was born, to Joelle and Ivo.'), ['Ivo’s', 'Ivo']);
+  assert.equal(shared('Nell held the boat.', 'Ruth went at 6:20.'), null); assert.equal(shared('They were taken on. Jo went home.', 'She was taken on. Kit went home.'), null, 'nothing worth a thread');
+  const [a, b] = shared('The works was late with the survey plane for Heron Flats Timber. There was no bay free.', 'Heron Flats Timber took the survey plane away from the works unfinished.')!; assert.equal(a, 'Heron Flats Timber'); assert.equal(b, a);
+});
+
+test('the time between two things is said the way anybody would say it', () => {
+  const t = START + 3 * YEAR + 100 * DAY; assert.deepEqual([0, 1, 3, 7, 14, 24, 32, 64, 330, 400, 560, 1100].map(d => apart(t, t + d * DAY, 'before')), ['The same day', 'The day before', 'Three days before', 'A week before', 'Two weeks before', 'Three weeks before', 'A month before', 'Two months before', 'Eleven months before', 'A year before', 'Two years before', 'Three years before']);
+  assert.equal(apart(t + 700 * DAY, t, 'after'), 'Two years after'); assert.equal(stamp(START + 18 * 60), 'That evening'); assert.match(stamp(START + 18.5 * YEAR), /^[A-Z][a-z]+, eighteen years on$/); assert.match(ago(t, t + 5 * YEAR), /^Five years ago, in [A-Z][a-z]+$/);
+});
+
+test('ten threads: every line is in the record, each because of the next, and all but a few with a word in common', () => {
+  let n = 0, none = 0, longest = 0; const ends = new Set<string>();
+  for (const [i, x] of TWICE.entries()) {
+    const { mine } = both(i), t = mine.now, p = mine.place!(x.place, t)!, k = made(p).map(e => skeinOf(mine, x.place, e, x.key, t)).find(k => k) as Skein; assert.ok(k, `${x.seed} ${x.place}`); longest = Math.max(longest, k.pages.length); assert.ok(k.pages.length <= 40);
+    const on = k.pages.filter(s => s.on), spine = mine.because!(k.pages.find(s => s.on)!.id, { to: x.key })!.spine; assert.equal(spine.at(-1)!.id, on.at(-1)!.id); assert.equal(spine.at(-1)!.note, `${x.key} ${k.option}`); ends.add(on.at(-1)!.say);
+    // What was left out of the thread is the same thing over again.
+    const have = new Set(on.map(s => s.id)); spine.forEach((e, j) => { if (!have.has(e.id)) assert.equal(spine[j - 1].kind, e.kind, 'left out'); if (j) assert.ok(spine[j - 1].why.includes(e.id)); });
+    k.pages.forEach((s, j) => {
+      const e = mine.event(s.id) as TownEvent; assert.equal(e.t, s.t); assert.equal(e.kind, s.kind); if (j) assert.ok(k.pages[j - 1].t >= s.t, 'latest first'); assert.ok(s.who.length <= 10); for (const q of s.who) assert.ok(mine.person(q), 'somebody');
+      for (const line of [s.say, s.more ?? 'So.', `${s.when}.`, `${s.date}.`]) { assert.match(line, /^[A-Z0-9].*[.]$/, line); assert.doesNotMatch(line, /undefined|null|NaN|someone|'|"|  | ,|\.\./, line); } if (s.up) assert.ok(s.say.includes(s.up)); if (s.down) assert.ok(s.say.includes(s.down));
+    });
+    on.forEach((s, j) => { if (j) { n++; if (!s.up) { none++; } assert.equal(!!s.up, !!on[j - 1].down); } });
+  }
+  assert.ok(none / n < .12, `${none} of ${n} have nothing in common`); console.log(`# ten threads, the longest ${longest} rows; ${n - none} of ${n} neighbours share a word`); console.log(`# they end in: ${[...ends].join(' / ')}`);
+});
+
+test('the works in the first town a player is ever given: pull it, do the other thing, and leave it as it was', () => {
+  const { l, g } = pulled(0), before = g.digest(g.here); assert.equal(room(l.view), 'bench/loom'); assert.equal(l.view.stage.place, 'yard'); assert.ok(l.skein!.pages.length > 12);
+  const knot = done(l.answer('end')) as View; assert.equal(room(knot), 'bench/knot'); assert.equal(knot.t, l.at(GATE)!.t, 'at the very minute'); assert.deepEqual(knot.acts.filter(a => a.weigh).map(a => a.id), ['if.hold']);
+  const weft = done(l.answer('if.hold')) as View; assert.equal(room(weft), 'bench/weft'); const rows = weft.beats.flatMap(b => b.b === 'note' ? b.rows : []); assert.deepEqual(rows.slice(0, 2).map(r => r.head), ['Ruth held the bus', 'Ruth went at 6:20']); assert.equal(rows[1].text.startsWith('It’s boarded up.'), true);
+  // What it says of the other town is what's so in it.
+  const { mine, other } = both(0), t = l.skein!.t, a = mine.place!('works', t)!, b = other.place!('works', t)!; assert.equal(a.use, 'boarded'); assert.equal(b.use, 'used'); assert.ok(unlike(a, b) >= 100); assert.match(rows[0].text, /people work there\.$/); assert.ok(l.weft!.pages.every((s: Stitch, i: number) => other.event(s.id)?.t === s.t && (!i || l.weft!.pages[i - 1].t <= s.t)));
+  // Again, from the top, and by the other way out.
+  assert.equal(room(done(l.answer('again')) as View), 'bench/loom'); assert.equal(room(done(l.answer('end')) as View), 'bench/knot'); assert.equal(room(done(l.answer('back')) as View), 'bench/loom'); assert.deepEqual(done(l.answer('up')), { k: 'up' }); assert.equal(g.digest(g.here), before, 'nothing has happened');
+});
+
+test('the other town is the same one anybody would get by living it again', () => {
+  for (const i of [0, 3]) { const { l } = pulled(i), x = TWICE[i]; (l as unknown as { lives: Map<string, unknown> }).lives.clear(); const o = done(l.lived(x.other))!; assert.equal((o as unknown as { digest(): string }).digest(), (both(i).other as unknown as { digest(): string }).digest(), `${x.seed}`); }
+});
+
+test('taken out of a history half lived: it was found by living it, it can be gone on with, and the old one is still there', () => {
+  let found = 0;
+  for (const [seed, until, more] of [[3, 'gus3', 0], [1, 'dell2', 3], [2, 'pim2', 0]] as const) {
+    const g = quickly(Game.start(rig(), seed, 'nell')); let n = 0; while (g.view.scene !== until && n++ < 900) quickly(g.step(g.suggest())); for (let i = 0; i < more; i++) quickly(g.step(g.suggest()));
+    const w = g.lived(), home = g.here, was = g.digest(home), at = g.view, f = quickly(loose(g, SPOTS, w.t)); if (!f) continue; found++; assert.equal(g.digest(home), was); assert.ok(f.imagined);
+    const l = new Loom(g, f), first = done(l.open()); assert.equal(room(first), 'bench/loom'); assert.ok(first.t < at.t + 1 && first.t <= w.town.now, 'nothing that has not happened yet'); const d = l.at(f.key)!; assert.ok(d.t < l.skein!.t);
+    done(l.answer('end')); done(l.answer(`if.${f.to}`)); const go = done(l.answer('in')) as { k: 'in'; imagined: Parameters<Game['adopt']>[0] }; assert.equal(go.k, 'in');
+    // The same scene, from where it begins, in a town where that one thing was done the other way.
+    const id = done(g.adopt(go.imagined, '')); assert.equal(g.here, id); assert.equal(g.view.scene, until, `${seed}: comes out in ${g.view.key}`); assert.equal(g.lived().decisions.find(x => x.key === f.key)!.chosen, f.to); assert.equal(g.digest(home), was, 'the one it grew out of');
+    const saved = quickly(Game.open(rig(), JSON.parse(JSON.stringify(g.save())), {})); assert.equal(saved.digest(id), g.digest(id), 'and it can be put away and opened'); quickly(g.visit(home)); assert.equal(g.view.key, at.key);
+  }
+  assert.ok(found >= 2, `${found} of three had a thread on them`);
+});
+
+test('stopped halfway, it is still in your hand; and a thing nobody decided has no thread on it', () => {
+  const { l } = pulled(0); (l as unknown as { lives: Map<string, unknown> }).lives.clear(); done(l.answer('end')); const go = l.answer('if.hold'); let r = go.next(), n = 0; while (!r.done) { if (++n === 3) l.halted = true; r = go.next(); } assert.equal(room(r.value as View), 'bench/knot', 'back where it was decided'); assert.equal(room(done(l.answer('if.hold')) as View), 'bench/weft');
+  assert.throws(() => done(l.answer('sideways')), RangeError); assert.equal(room(l.view), 'bench/weft');
+  const g = evening(5), w = g.lived(); assert.equal(quickly(loose(g, SPOTS, w.t)), null, 'not on the evening itself'); const { mine } = both(0), p = mine.place!('works', mine.now)!; assert.equal(skeinOf(mine, 'works', p.event, 'nell/sideways', mine.now), null); assert.equal(skeinOf(mine, 'works', 0, GATE, mine.now), null);
+  assert.equal(asFar({ world: w, changes: {}, log: [], stops: [], from: 'a' }, w, GATE).log.length, 0); assert.match(annal(mine, mine.event(p.event)!), /[.]$/);
+});

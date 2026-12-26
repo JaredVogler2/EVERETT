@@ -28,6 +28,8 @@ export interface Figure {
   /** Walk a line of floor points. Returns the seconds it will take. Feet stay planted. */
   walk(path: Vector3[], gait?: Gait, metresPerSecond?: number): number;
   readonly walking: boolean;
+  /** Where in the walk they were last given they are, in seconds from its start, forward or back. Time no longer moves them along it by itself. null lets them go on from there. */
+  along?(seconds: number | null): void;
   stop(): void;
   turn(face: number, seconds?: number): void;
   gaze(at: Vector3 | null, opt?: Riding): void;

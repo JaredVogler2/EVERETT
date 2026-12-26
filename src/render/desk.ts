@@ -27,7 +27,7 @@ const THEIRS: Record<number, Spec> = {
 /** Left to right, in the order they did anything. */
 const ROW = [1, 3, 9, 12, 14, 4];
 const EXTRA: Record<string, Spec> = { token: { piece: 'onTable', opt: { kind: 'fares' }, x: 1.09, z: .3 }, chart: { piece: 'onTable', opt: { kind: 'notes' }, size: 1.05, x: -1.09, z: .3, ry: .3 }, scroll: { piece: 'onTable', opt: { kind: 'scroll' }, x: -1.09, z: -.2, ry: 1.45 } };
-const EDGE = .545;
+const EDGE = .545, /** Where the wood ends. */ RIM = TOP.z + .008;
 /** Other people's questions: how big they are drawn, where the stack is, and where the one that's being asked lies while it's asked. */
 const SLIP = 1.9, PILE = { x: .71, z: .535, ry: -.11 }, ASKED = { x: 0, z: .4, ry: .035 }, /** Clear of the chart, which has never lain flat either. */ OVER = .024, ROWS = .172;
 /** Spread out, two rows of them at most, and nobody has laid them straight. With a phone held upright it's two across, and as far back as that takes, or nobody could read what they say. */
@@ -111,7 +111,7 @@ export class Table {
   glance(name: string, out = new Vector3()): Vector3 { const mid = this.where('', new Vector3()); if (name === 'slips') return out.set(mid.x, mid.y, mid.z + (this.rows ? .56 - (this.rows - 1) * ROWS / 2 : .37)); if (!name) return out.copy(mid); this.where(name, out); return out.set(mid.x + (out.x - mid.x) * .46, mid.y, mid.z + (out.z - mid.z) * .3 + .04); }
   /** Where to put a finger, or higher up, where to tie something. */
   where(name: string, out = new Vector3(), high = false): Vector3 {
-    const at = (x: number, y: number, z: number) => out.set(x, y, z).add(this.group.getWorldPosition(this.seat)); switch (name) { case '': return at(0, 0, -.02); case 'pin': if (this.pin) return out.copy(this.pin); return at(0, .02, 0); case 'river': return at(0, .01, .2); case 'end': return at(0, .05, -.58); case 'hands': return at(-.22, .02, EDGE + .02); case 'other': return at(-1.09, .05, -.36); case 'token': return at(1.09, .04, .3); case 'chart': return at(-1.09, .02, .3); case 'cards': return at(PILE.x, .03, PILE.z - .02); case 'slips': return at(0, .02, .46); }
+    const at = (x: number, y: number, z: number) => out.set(x, y, z).add(this.group.getWorldPosition(this.seat)); switch (name) { case '': return at(0, 0, -.02); case 'pin': if (this.pin) return out.copy(this.pin); return at(0, .02, 0); case 'river': return at(0, .01, .2); case 'end': return at(0, .05, -.58); case 'loose': return at(.46, high ? .008 : .02, RIM); case 'hands': return at(-.22, .02, EDGE + .02); case 'other': return at(-1.09, .05, -.36); case 'token': return at(1.09, .04, .3); case 'chart': return at(-1.09, .02, .3); case 'cards': return at(PILE.x, .03, PILE.z - .02); case 'slips': return at(0, .02, .46); }
     if (/^s\d+$/.test(name)) { const c = this.items.get('s:' + name.slice(1)); return c ? at(c.to[0] + .134, .01, c.to[1] - .07) : at(PILE.x, .04, PILE.z); }
     const i = this.items.get('q:' + name) ?? this.items.get((name[0] === 'p' ? 'p:' : 'h:') + name.slice(1)); if (!i) { const s = THINGS[name]; return s ? at(s.x, .08, s.z) : at(0, .05, 0); } return at(i.to[0], i.key[0] === 'q' ? high ? Math.min(.2, i.tall * .62) : Math.min(.05, i.tall * .5) : i.tall * .7, i.to[1] + (i.key[0] === 'q' && !high ? .045 : 0));
   }

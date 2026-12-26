@@ -96,9 +96,10 @@ class Somebody implements Person {
   private rider(at: Vector3, opt: Riding | undefined, within: number): Object3D | null { if (opt?.on) return opt.on; const q = this.root.parent; if (!q) return null; this.root.updateWorldMatrix(true, false); W.setFromMatrixPosition(this.root.matrixWorld); return Math.hypot(at.x - W.x, at.z - W.z) < within ? q : null; }
 
   // ---- the contract
-  place(at: Vector3, face: number, stance: Stance = 'stand', seat?: number) { this.adopt(); const p = this.puppet, d = Math.hypot(at.x - p.x, at.z - p.z); p.place(at.x, at.y, at.z, face, stance, seat ?? SEAT[stance] ?? 0, p.since < 1.4 && d < 0.95 && Math.abs(at.y - p.y) < 0.6); if (p.since >= 1.4 || d >= 0.95) { this.at.drop(); p.at.on = false; } this.update(0); /* pose them now: somebody may look before the next update */ }
+  place(at: Vector3, face: number, stance: Stance = 'stand', seat?: number) { this.adopt(); this.puppet.along = null; const p = this.puppet, d = Math.hypot(at.x - p.x, at.z - p.z); p.place(at.x, at.y, at.z, face, stance, seat ?? SEAT[stance] ?? 0, p.since < 1.4 && d < 0.95 && Math.abs(at.y - p.y) < 0.6); if (p.since >= 1.4 || d >= 0.95) { this.at.drop(); p.at.on = false; } this.update(0); /* pose them now: somebody may look before the next update */ }
   stance(s: Stance, seat?: number, seconds = 0.8) { this.adopt(); this.puppet.stance(s, seat ?? SEAT[s] ?? 0, seconds); }
-  walk(path: Vector3[], gait: Gait = 'walk', metresPerSecond?: number): number { this.adopt(); if (!path.length) return 0; const l: number[] = []; for (const p of path) l.push(p.x, p.y, p.z); const t = this.puppet.walk(l, gait, metresPerSecond); this.update(0); return t; }
+  walk(path: Vector3[], gait: Gait = 'walk', metresPerSecond?: number): number { this.adopt(); this.puppet.along = null; if (!path.length) return 0; const l: number[] = []; for (const p of path) l.push(p.x, p.y, p.z); const t = this.puppet.walk(l, gait, metresPerSecond); this.update(0); return t; }
+  along(seconds: number | null) { this.puppet.along = seconds; }
   get walking() { return this.puppet.mode !== 0 && !this.puppet.spinning; }
   stop() { this.adopt(); this.puppet.halt(); }
   turn(face: number, seconds = 0.6) { this.adopt(); this.puppet.face(face, seconds); }

@@ -21,7 +21,7 @@ import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank }
 import type { Shop } from './shopfront.ts';
 
 export interface Where { at: Vector3; face: number; pose: Mark['pose']; h: number; body: Body; stand: boolean }
-interface Part { entry: Entry; cut: Cut; mesh: Mesh; lights: PlacedLight[]; mid: Vector3; size: number }
+export interface Part { entry: Entry; cut: Cut; mesh: Mesh; lights: PlacedLight[]; mid: Vector3; size: number }
 
 /** Something that carries people. The land is one and never goes anywhere. */
 export class Body {
@@ -83,7 +83,9 @@ export class TownSet {
   /** What the town's record says about its buildings, by the minute something is set in. */
   known: Readonly<Record<number, Walls>> = {};
   /** The scene that is coming is set at this minute. If nobody has looked it up, everything stays the way it was last seen. */
-  asOf(t: number): void { const w = this.known[t]; if (w || !onRecord(t)) for (const [id, o] of kept(w ?? null)) this.record.set(id, o); }
+  asOf(t: number): void { const w = this.known[t]; if (w || !onRecord(t)) this.recall(w ?? null); }
+  /** Every building as it says here, from the next time any of them is put up. */
+  recall(w: Walls | null): void { for (const [id, o] of kept(w)) this.record.set(id, o); }
   private raise(e: Entry): Promise<void> {
     const id = idOf(e), opt = this.options(e), at = this.seat.get(id) ?? e.at, key = JSON.stringify([opt, at ?? 0]); if (this.standing.get(id) === key) return Promise.resolve(); const c = this.coming.get(id); if (c?.key === key) return c.job;
     const job = (async () => {
@@ -94,6 +96,23 @@ export class TownSet {
       if (cut.flat) { mesh.updateMatrix(); this.stage.bounce.part(id, body.id, body === this.land ? null : body.group, cut.flat, cut.zones, (mesh.geometry.boundingBox ?? new Box3()).clone().applyMatrix4(mesh.matrix), x, y, z, ry); delete cut.flat; }
     })(); this.coming.set(id, { key, job }); return job;
   }
+  /** Pieces somebody has taken out of the picture, to put their own versions of them where they stood. */
+  readonly lent = new Set<string>(); /** Which banks are drawn in full from here. */ near: Record<'yard' | 'landing' | 'rise', boolean> = { yard: false, landing: false, rise: false };
+  /** What a piece is made of under this record, in this year, if no scene has said anything about it. */
+  like(e: Entry, w: Walls | null, year: number): Options { const id = idOf(e); return { ...e.opt, ...kept(w).find(([p]) => p === id)?.[1], ...aged(year, this.now.way).find(([p]) => p === id)?.[1] }; }
+  /** One more of it, made of something else, in the very same place. Nobody sees it until it is made visible. */
+  async spare(e: Entry, opt: Options): Promise<Part | null> {
+    const cut = await this.shop.cut(e.piece, opt); if (!cut) return null; const mesh = standing(cut, this.paint), [x, y, z] = this.seat.get(idOf(e)) ?? e.at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = idOf(e); mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.visible = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); if (cut.index.length && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); this.land.group.add(mesh); if (e.inside) this.stage.water.hide.push(mesh);
+    const ball = cut.index.length ? mesh.geometry.boundingSphere! : null; return { entry: e, cut, mesh, lights: cut.lights.map(l => placeLight(l, x, y, z, ry)), mid: ball ? ball.center.clone().applyAxisAngle(new Vector3(0, 1, 0), ry).add(new Vector3(x, y, z)) : new Vector3(x, y, z), size: ball?.radius ?? 0 };
+  }
+  /** Whether anybody could see it from here, if it was there. */
+  sees(p: Part, eye: Vector3): boolean { const e = p.entry, a = e.area; return p.cut.index.length > 0 && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? this.near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); }
+  /** A part of town as the record has it at some other time, put up while nobody is there to see. */
+  lay(w: Walls | null, year: number, ...areas: Area[]): Promise<void> { const said = new Map(kept(w)), time = new Map(aged(year, this.now.way)); for (const e of LAYOUT) if (areas.includes(e.area)) { const id = idOf(e), y = time.get(id); if (said.has(id)) this.record.set(id, said.get(id)!); if (y) this.put([[id, y]]); } return this.need(...areas); }
+  /** Done with it. */
+  scrap(p: Part): void { p.mesh.removeFromParent(); p.mesh.geometry.dispose(); for (const c of p.mesh.children) (c as Mesh).geometry?.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== p.mesh); }
+  /** What is standing there now, and what it was made of. */
+  now_(id: string): { part: Part; made: string } | null { const p = this.land.parts.get(id), k = this.standing.get(id); return p && k ? { part: p, made: k } : null; }
   /** Work out again who can stand where, once, however many pieces went up. */
   private refresh() {
     let any = false; for (const b of Object.values(this.bodies)) if (b.stale) { b.stale = false; any = true; const off = b.deck.off; dress(b.deck, [...b.parts.values()].map(p => ({ entry: { ...p.entry, at: this.seat.get(idOf(p.entry)) ?? p.entry.at }, cut: p.cut }))); b.deck.off = b === this.land ? false : off && !b.parts.size; this.ground.reset(b.deck); } if (!any) return;
@@ -201,8 +220,9 @@ export class TownSet {
     this.cars.forEach((m, i) => { const c = this.carList[i], g = c && this.carParts.get(c.kind); m.visible = !!g && !deep && !inland; if (!g) return; if (m.geometry !== g) m.geometry = g; m.position.set(-249.5, 2.1, c.z); m.rotation.y = -Math.PI / 2; });
     this.land.group.visible = !deep; this.air.visible = !deep && !inland; this.stage.deep = deep; if (deep) { if (!this.deep.group.visible) this.deep.enter(this.bodies.under.group.position, this.lines); this.deep.still = this.still; this.deep.update(dt, time, eye); } else if (this.deep.group.visible) this.deep.leave();
     // Both banks in outline from the middle of the river, only the near one in full, and no rooms nobody could see into.
-    const near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };
-    for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (!inland || a === 'station') && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); if (e.when) this.stage.bounce.stand(idOf(e), e.when(this.now)); }
+    const near = this.near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };
+    for (const p of this.land.parts.values()) { const e = p.entry, a = e.area; if (!p.cut.index.length) continue; p.mesh.visible = (!inland || a === 'station') && this.sees(p, eye); if (e.when) this.stage.bounce.stand(idOf(e), e.when(this.now)); }
+    for (const id of this.lent) { const p = this.land.parts.get(id); if (p) p.mesh.visible = false; }
     // Nobody sees a screw across the street.
     for (const b of Object.values(this.bodies)) for (const p of b.parts.values()) { const f = p.mesh.userData.fine as Mesh | undefined; if (f) f.visible = b === this.land ? eye.distanceTo(p.mid) < p.size + 24 : eye.distanceTo(b.group.position) < 34; }
     for (const a of ['yard', 'landing', 'rise'] as const) { const m = this.far.get(a); if (m) m.visible = !deep && !inland && (!near[a] || !full[a]); }

@@ -441,7 +441,7 @@ export const gus2: Script = function* (s) {
   }
   put(s, 'bay', way); deed(s, 'g.bay.' + way);
   const because = roots(w, GUS, 'gus2/bay', way), set = (p: object, asked?: true) => w.town.tell({ k: 'works', set: p, by: GUS, because, ...(asked ? { asked } : {}) });
-  if (way === 'shut') { set({ bays: 3 }); s.say(GUS, 'Four. Just Four.', { to: LINUS }).say(LINUS, 'Till spring.').say(GUS, 'Don’t say till spring.'); }
+  if (way === 'shut') { set({ bays: Math.min(3, w.town.place?.('works', s.t)?.bays ?? 3) }); s.say(GUS, 'Four. Just Four.', { to: LINUS }).say(LINUS, 'Till spring.').say(GUS, 'Don’t say till spring.'); }
   else if (way === 'night') { set({ night: false }); s.say(GUS, 'The nights. After New Year’s, and not a day before.', { to: LINUS }).say(LINUS, 'I’ll do the letters.').say(GUS, 'I’ve done them. I said them.'); }
   else if (way === 'crew') { set({ owner: 'cooperative' }); s.thing('names', 'office.paper').say(GUS, 'Here.', { to: LINUS }).see('He reads the names twice. He gets a pen out of his good coat, and writes VANE at the bottom, under the others, the same size.').say(LINUS, 'You’ll want somebody who can add.'); }
   else if (way === 'house') { w.town.tell({ k: 'loan', cents: 6_000_000, by: GUS, because }); s.me({ act: 'write', at: 'office.deed' }).hear('pencil', undefined, { at: 'office.deed' }).say(LINUS, 'I said I’d stand on the pier and watch you do it.').say(GUS, 'It’s raining.').say(LINUS, 'Then I’ll watch from here.'); }

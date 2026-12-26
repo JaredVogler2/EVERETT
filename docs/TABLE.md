@@ -4,6 +4,8 @@ A table on the bed of the river, with a chart of the Cut on it and everything th
 
 This page is about the stack of bus transfers on the corner of it, *What people lie awake with*. The questions are in `src/content/cards.ts`, the paper in `src/render/props/transfers.ts`, and the handwriting in `src/render/props/hand.ts`.
 
+Once Nell, Kit and Ruth have all decided, a red thread hangs over the edge of the table. That one leads twenty years ahead: [docs/THREAD.md](THREAD.md).
+
 ## Whose they are
 
 Each slip is one person's own question about the history you are in, written on the back of a transfer in that person's hand. It is only there when it fits: nobody asks for something they already have.

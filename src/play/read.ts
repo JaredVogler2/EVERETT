@@ -33,6 +33,8 @@ export class Reader {
     if (f.view.pair) for (const l of pairOf(f.view.pair)) { const e = this.line(l, you); at ??= e; this.page.append(e); }
     while (this.page.childElementCount > 500) this.page.firstElementChild!.remove(); this.offer(f.view.acts); (at ?? this.page.lastElementChild)?.scrollIntoView({ block: 'start', behavior: 'auto' });
   }
+  /** One more, that nobody in the story had to think of. */
+  also(a: Act) { const f = this.frame; if (f && !this.grip.act && !this.acts.querySelector(`[data-id="${a.id}"]`)) this.offer([...f.view.acts, a]); }
   private offer(acts: readonly Act[]) {
     this.acts.textContent = ''; this.grip.close(); acts.forEach((a, i) => {
       const b = el('button', 'r-act' + (a.weigh ? ' weigh' : '') + (a.meta ? ' meta' : '')); b.type = 'button'; b.dataset.id = a.id; const price = priceOf(a); const say = el('span', 'r-say', a.say); if (a.habit) say.prepend(sign(a.habit)); b.append(el('span', 'r-n', String(i + 1)), say); if (price) b.append(el('span', 'r-cost', price)); if (a.aside) b.append(el('span', 'r-aside', a.aside)); if (a.off) { b.append(el('span', 'r-aside', a.off)); b.setAttribute('aria-disabled', 'true'); }

@@ -27,6 +27,7 @@ export class Eye {
   private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; home: boolean; pass?: (k: number) => void; done: () => void } | null = null;
   private route: { way: V3[]; i: number; v: number; body: Body; done: () => void } | null = null;
   readonly at = new Vector3(); readonly ahead = new Vector3(0, 0, 1); private dt = 0;
+  /** Nobody's eyes: exactly here, looking there, for as long as somebody else says so. */ hold: { at: Vector3; to: Vector3; fov: number } | null = null;
   /** One of your own feet has come down, at so many metres a second. */
   onstep: (at: Vector3, speed: number) => void = () => {}; private trod = 0;
 
@@ -94,8 +95,9 @@ export class Eye {
     }
     if (this.limit) { const [f, r, a, b] = this.limit, d = turnBy(f, this.yaw); if (Math.abs(d) > r) this.yaw = f + r * Math.sign(d); this.pitch = clamp(this.pitch, a, b); }
     this.zoom += (this.zoomTo - this.zoom) * ease(3.2, dt); this.place(time);
-    if (this.flight) this.glide(dt);
+    if (this.flight) this.glide(dt); if (this.hold) this.stay(this.hold);
   }
+  private stay(h: { at: Vector3; to: Vector3; fov: number }) { const cam = this.camera; cam.position.copy(h.at); cam.up.copy(UP); cam.lookAt(h.to); cam.updateMatrixWorld(true); this.at.copy(h.at); this.ahead.copy(h.to).sub(h.at).normalize(); if (Math.abs(cam.fov - h.fov) > .02) { cam.fov = h.fov; cam.updateProjectionMatrix(); } }
   private follow(dt: number) {
     const r = this.route!; let left = r.v * dt; const here = this.feet;
     while (left > 0 && r.i < r.way.length - 1) {

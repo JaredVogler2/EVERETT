@@ -220,8 +220,11 @@ export class Puppet {
     this.trunk(); this.wants(dt); this.trunk(); this.hangPelvis(); this.legs(); this.mind.head(dt); this.arms(dt); this.mind.expression(dt); this.loose(dt); this.rig.write(); this.tuck();
   }
 
+  /** Where in their walk they are, when somebody else is saying so. */
+  along: number | null = null;
   private travel(dt: number) {
     const w = this.swivel; if (w.on) { w.t += dt; const u = ramp(0, 1, w.t / w.T), to = w.from + w.by * u; this.mind.spun(this.yaw - to); this.yaw = to; if (w.t >= w.T) { w.on = false; this.yaw = wrapPi(this.yaw); } }
+    if (this.along !== null && (this.mode === 1 || this.mode === 2 && !this.spinning)) { if (this.mode === 1) { this.wait = 0; this.depart(); } const st = this.st, was = this.yaw; if (dt > 0) st.note(dt); st.at(clamp(this.along, 0, Math.max(0, st.T - 1e-6))); this.x = st.x; this.y = st.y; this.z = st.z; this.yaw = st.yaw; this.mind.spun(was - this.yaw); this.beat = Math.floor(st.phi + 1e-6); return; }
     if (this.mode === 1) { this.wait -= dt; if (this.wait <= 0) this.depart(); return; } if (this.mode !== 2) return; const st = this.st; if (dt > 0) st.note(dt); st.at(st.t + dt); const was = this.yaw; this.x = st.x; this.y = st.y; this.z = st.z; this.yaw = st.yaw; this.mind.spun(was - this.yaw);
     while (this.beat + 1 <= st.phi + 1e-6 && this.beat < st.N) { this.beat++; const s = st.fall(this.beat, V1); this.stepped?.(s, V1[0], V1[1], V1[2], st.speed); } if (st.t >= st.T - 1e-9) this.arrive();
   }

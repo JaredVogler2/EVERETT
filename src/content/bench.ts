@@ -110,6 +110,8 @@ const people = (t: Table): Pid[] => [...new Set(t.made.map(d => d.who))];
 const theirs = (t: Table, pid: Pid) => t.made.filter(d => d.who === pid);
 /** Whoever could still be said to have done something else. */
 const able = (t: Table): Pid[] => { const no = closed(t); return people(t).filter(p => theirs(t, p).some(d => !no(d) && !(d.key in t.draft) && d.options.some(o => !o.off && o.id !== d.chosen))); };
+/** All three of them have done what they did, so there are years to pull on. */
+const open_ = (t: Table): boolean => { const c = t.w.story.choices; return !!(c.pilot && c.runner && c.driver); };
 /** Stand at it, or stay there. What is on which side is what is so in whichever history is being shown. */
 function lay(s: Scene, t: Table, up = '', now: World = t.w, how: '' | 'spread' | 'held' = ''): void {
   const on = asked(t).filter(q => shift(q) === t.late && (!q.quiet || t.turned.has(q.id) || t.want.map(bare).includes(q.id) || t.keep.map(bare).includes(q.id)));
@@ -117,7 +119,7 @@ function lay(s: Scene, t: Table, up = '', now: World = t.w, how: '' | 'spread' |
   const all = deck(t), line = (x: Slip) => `${x.who}|${HAND[x.who]}|${x.ask}`;
   s.set('desk', { late: t.late, things: on.map(q => q.id).join(' '), across: on.filter(q => q.met(now)).map(q => q.id).join(' '), asked: t.want.map(bare).join(' '), kept: (t.slip ? added(t) : t.keep).map(bare).join(' '), out: [...t.out].join(' '), hands: how === 'spread' ? '' : people(t).join(' '), up, slips: all.map(line).join('\n'), spread: how === 'spread', slip: t.slip ? line(t.slip) : '', any: t.any.join(' '), own: (t.slip?.keep ?? []).filter(x => t.keep.includes(x)).join(' '), before: t.before, held: how === 'held', punched: [...t.told].join(' ') });
   // What is being talked about has a thread round it already, and the other end of that goes to where it happened.
-  s.set('thread', up ? { on: true, at: `under.desk.${up}`, to: 'chart:' + spot(SEEN[up] ?? up, t.w), from: '' } : { on: false });
+  s.set('thread', up ? { on: true, at: `under.desk.${up}`, to: 'chart:' + spot(SEEN[up] ?? up, t.w), from: '' } : how !== 'spread' && how !== 'held' && open_(t) && now === t.w ? { on: true, at: 'under.desk.loose', to: '', from: 'chart:square' } : { on: false });
 }
 const wanting = (t: Table): Row[] => t.slip ? [{ k: 'ask', text: `${principal(t.slip.who)!.first}: “${t.words}”` }, ...added(t).map((x): Row => ({ k: 'keep', text: x[0] === '!' ? ask(x).no : ask(x).yes }))] : [...t.want.map((x): Row => ({ k: 'ask', text: x[0] === '!' ? 'Could it have gone the other way?' : ask(x).ask })), ...t.keep.map((x): Row => ({ k: 'keep', text: x[0] === '!' ? ask(x).no : ask(x).yes }))];
 const UP: Act = { id: 'up', say: 'Let go', on: 'me', how: 'leave' };
@@ -131,6 +133,7 @@ const table: Room = function* (s, t) {
     ...(both ? [{ id: 'end', say: t.late ? 'The old evening' : 'Eighteen years along', on: 'under.desk.end', how: 'walk' } as Act] : []),
     { id: 'who', say: 'Who can be asked', aside: t.out.size ? `Not ${listed([...t.out].map(p => s.name(p)), 'or')}` : 'Anybody', on: 'under.desk.hands', how: 'look' },
     { id: 'cards', say: 'What people lie awake with', on: 'under.desk.cards', how: 'take' },
+    ...(open_(t) ? [{ id: 'far', say: 'There’s a loose end', aside: 'Twenty years of it', on: 'under.desk.loose', how: 'pull', meta: 'loom', with: { ahead: 20 } } as Act] : []),
     ...(more ? [{ id: 'beside', say: 'Put another evening next to it', on: 'under.desk.other', how: 'put' } as Act] : []), UP,
   ], { self: things[0].id });
   if (a === 'up') return { k: 'up' }; if (a === 'cards') return cards; if (a === 'find') return find; if (a === 'who') return who; if (a === 'beside') return evenings; if (a === 'end') { t.late = !t.late; return table; } return thing(a);
@@ -374,6 +377,8 @@ export class Desk {
     this.game = game; this.laid = laid; const w = game.lived(); this.s = new Scene('bench', w.clone());
     this.t = { game, id: game.here, w, made: [], want: [...(laid.want ?? [])], keep: [...(laid.keep ?? [])], out: new Set(laid.out), late: false, draft: {}, found: null, verdict: null, tie: 0, pair: null, halt: () => this.halted, turned: new Set(), runs: RUNS, slip: null, words: '', any: [], before: false, eased: new Set(), own: null, told: new Set() };
   }
+  /** Back from wherever a loose end went. The table is as it was left. */
+  *again(): Generator<Work, View, void> { this.s = new Scene('bench', this.t.w.clone()); this.t.pair = null; this.sit(table); const v = yield* this.run(this.going.next()); if ('k' in v) throw new Error('Nobody sat down'); return v; }
   /** Whether there is anything on the table yet. */
   static ready(w: World): boolean { return OUTCOMES.some(q => q.settled(w)); }
   *open(): Generator<Work, View, void> {

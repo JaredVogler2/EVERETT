@@ -48,6 +48,8 @@ export const look = {
   uLampAt: { value: Array.from({ length: LAMPS }, () => new Vector4(0, -999, 0, 1)) },    // xyz, radius
   uLampTint: { value: Array.from({ length: LAMPS }, () => new Color(0, 0, 0)) },
   uFade: { value: 0 },             // to black
+  /** A curtain that is knitted: whether it is, how much of it is simply there, how much has been knitted from the foot of the picture up, and how large the stitches are. */
+  uWool: { value: new Vector4(0, 0, 0, 1) }, uWoolHue: { value: new Color(.62, .042, .014) },
   uTintWash: { value: new Vector4(0, 0, 0, 0) },  // rgb, amount. Undertow and memory washes.
   uStill: { value: 0 },            // 1 when motion should rest
   uMemory: { value: 0 },           // 1 when this has already happened

@@ -44,7 +44,7 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | Rain that falls on roofs and drips from eaves, wet ground that mirrors the street, clear glass | first version in; glass only in the wheelhouse | [rain](docs/RENDERER.md), `tools/shot.mjs` with `weather=rain` |
 | People: bodies, faces, skin, hair and clothes worked out from public-domain body data, at three distances | first round in; second at work on hands, talking faces and cloth | [how they are made](docs/PEOPLE.md), `test/people.test.ts`, `test/people-cloth.test.ts` |
 | The first evening's real consequences, and what they do to buildings | in | [why, and what came of it](docs/ARCHITECTURE.md), `test/came.test.ts`, `test/walls.test.ts`, `test/town/` |
-| Pulling the thread: a place undone year by year, back to one evening, then lived again the other way | being built | |
+| Pulling the thread: a place undone year by year, back to one evening, then lived again the other way | in | [how it works](docs/THREAD.md), `test/loom.test.ts`, `test/unravel.test.ts` |
 | Land: flat marsh, creeks, tree line, live oaks, palmettos, pines, gardens, seasons, river bed | in | `src/render/land/`, `src/render/pieces/grow.ts`, `src/render/woods.ts` |
 | Wheelhouse rebuilt at arm's length | in | `src/render/pieces/wheelhouse.ts` |
 | Docks, boats at work, birds; the bus and the other rooms at arm's length | open | |
@@ -58,7 +58,9 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 
 **What is wrong with the people, from their maker's own list.** Faces hardly act and mouths don't follow what is said. The player's own hands are still the old ones. Hands miss what they give or take by a few centimeters. Hair and cloth don't move. Dark skin shines too much against a bright window. Bags are boxes. Knitwear hangs from the neck to the elbow like a sack.
 
-**Next action** · The thread scene in the game, then the bus at arm's length, people at work on the water and the rest of the windows.
+**What is wrong with the thread scene.** Up to 1.9 million triangles while two years stand in one place, against 1.2 million allowed. The bus, where the most important decision is staged, is crude at arm's length. Workshop Row and Marsh Row are bare boxes, so nothing leads there. On a phone 320 pixels wide a label covers the bell cord it points at.
+
+**Next action** · The bus at arm's length, labels that keep off what they point at, the lanterns on the rail, people at work on the water and the rest of the windows.
 
 ## Commands
 

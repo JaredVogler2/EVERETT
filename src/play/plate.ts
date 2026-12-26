@@ -7,7 +7,7 @@ import { headOf } from './print.ts';
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 /** One line of it, the same wherever it is printed. */
-export function rowIn(r: Pick<Row, 'k' | 'text' | 't'>, tag: 'p' | 'div' = 'div', last?: Pick<Row, 'k' | 't' | 'text'>): HTMLElement { const d = el(tag, `row-${r.k}`), head = last && headOf(last) === headOf(r) ? '' : headOf(r); if (last && !head) d.classList.add('more'); const s = el('span', 'row-say'); if (head) d.append(el('b', '', head), ' '); dress(s, r.text); d.append(s); return d; }
+export function rowIn(r: Pick<Row, 'k' | 'text' | 't' | 'head'>, tag: 'p' | 'div' = 'div', last?: Pick<Row, 'k' | 't' | 'head'>): HTMLElement { const d = el(tag, `row-${r.k}`), head = last && headOf(last) === headOf(r) ? '' : headOf(r); if (last && !head) d.classList.add('more'); const s = el('span', 'row-say'); if (head) d.append(el('b', '', head), ' '); dress(s, r.text); d.append(s); return d; }
 
 export class Plate {
   readonly root = el('div', 'plate'); private rows: readonly Row[] = []; private size: { x: number; y: number; w: number; h: number } | null = null;

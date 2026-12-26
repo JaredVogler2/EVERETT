@@ -25,13 +25,15 @@ import type { Bench, Toy } from './toys.ts';
 import { pecking, type Things } from './things.ts';
 import { PECK } from '../render/props/rigs.ts';
 
-export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void; plate: Plate; seam: Seam }
-export interface Curtain { fade(to: number, s: number): Promise<void>; lids(open: number, s: number): Promise<void>; card(title: string, sub?: string, s?: number): Promise<void> }
+export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void; plate: Plate; seam: Seam; /** How much of the foot of the picture has words over it, pixels. */ foot?: () => number }
+export type V3 = [number, number, number];
+export interface Curtain { fade(to: number, s: number): Promise<void>; lids(open: number, s: number): Promise<void>; card(title: string, sub?: string, s?: number, until?: Promise<unknown> | null): Promise<void>; /** Whether it is knitted. */ readonly wool: boolean; soften(hue: V3, k: number): void; knit(hue: V3, s: number): Promise<void> }
+/** Wool for the curtain: yours, and the other one's. */
+export const YARN: V3 = [.52, .036, .012], SPUN: V3 = [.72, .41, .115];
 type Of<K extends Beat['b']> = Extract<Beat, { b: K }>;
 const SETUP = new Set<Beat['b']>(['be', 'thing', 'ride', 'set', 'sky', 'music']);
 /** Cold river, and a lamp from very close up. */
 const DEEP: V3 = [.004, .02, .03], WARM: V3 = [1.5, 1.02, .52];
-export type V3 = [number, number, number];
 /** Handles that aren't the bird's: which thing goes round, how thick its grip is, and what you're watching while you do it. */
 const ARMS: Record<Handle, { id: string; size: number; see: Handle; far: number }> = { 'mud.crank': { id: 'winchArm', size: .052, see: 'mud.nose', far: .042 }, 'repair.crank': { id: 'dynamoArm', size: .03, see: 'repair.dots2', far: .2 } };
 const GRIP: Partial<Record<Gesture, Grip>> = { pull: 'wrap', hold: 'wrap', take: 'wrap', put: 'wrap', give: 'pinch', knock: 'fist', turn: 'rest', wind: 'pinch', write: 'pinch', light: 'pinch', peg: 'pinch', tune: 'wrap', crank: 'wrap', steer: 'rest' };
@@ -41,6 +43,7 @@ export class Performer {
   /** Story minutes, moving smoothly. The rules only ever know whole ones. */
   t = 0; limit = 0; weather: Weather = 'fair'; private started = false;
   playing = false; you = 0; place = ''; scene = '';
+  /** Where a loose thread hangs, if there is one. */ readonly end = new Vector3();
   /** Used when something should be looked at while it speaks. */
   private last: View | null = null;
   constructor(crew: Crew) { this.c = crew; this.between = new Between(this); }
@@ -50,7 +53,7 @@ export class Performer {
   point(h: Handle, out = new Vector3()): Vector3 {
     if (h === 'me') return out.copy(this.c.eye.at).addScaledVector(UPWARD, -.42).addScaledVector(this.c.eye.ahead, .34);
     if (h.startsWith('me.')) return out.copy(this.c.eye.at).addScaledVector(UPWARD, -.5).addScaledVector(this.c.eye.ahead, .3);
-    if (h === 'under.desk') return this.c.set.deep.where(h, out); if (h.startsWith('chart:')) { const at = this.point(h.slice(6), out); return this.c.set.deep.desk.chart(at.x, at.z, out); }
+    if (h === 'loom.at') return out.copy(this.end); if (h === 'under.desk') return this.c.set.deep.where(h, out); if (h.startsWith('chart:')) { const at = this.point(h.slice(6), out); return this.c.set.deep.desk.chart(at.x, at.z, out); }
     const p = /^p:(\d+)$/.exec(h); if (p) { const pid = Number(p[1]); if (pid === this.you) return this.point('me', out); const e = this.c.actors.point(pid, 'eyes'); return e ? out.copy(e) : out.copy(this.c.set.where('square').at); }
     const w = this.c.set.where(h); out.copy(w.at); if (w.stand) out.y += w.pose === 'sit' ? w.h + .6 : 1.35; return out;
   }
@@ -58,6 +61,13 @@ export class Performer {
   sight(h: Handle, out = new Vector3()): Vector3 { return h.startsWith('under.desk') ? this.c.set.deep.desk.glance(h.slice(11), out) : this.point(h, out); }
   /** Somewhere to tie a thread. To a person, it's round the wrist. */
   knot(h: Handle, out = new Vector3()): Vector3 { if (h.startsWith('under.desk.')) return this.c.set.deep.desk.where(h.slice(11), out, true); this.point(h, out); if (h.startsWith('p:')) out.y -= .62; else if (!h.includes(':') && !h.startsWith('under.') && this.c.set.where(h).stand) out.y -= .3; return out; }
+  /** What a thread could be wound round: somebody's wrist, whichever of them is more in the picture, or the thing itself. */
+  wrist(h: Handle): () => Vector3 {
+    const p = /^p:(\d+)$/.exec(h), out = new Vector3(), a = this.c.actors, e = this.c.eye; if (!p) return () => this.point(h, out); const pid = Number(p[1]), seen = (n: 'handL' | 'handR') => { const q = a.point(pid, n); return q ? out.copy(q).sub(e.at).normalize().dot(e.ahead) : -2; }, hand = seen('handL') > seen('handR') ? 'handL' : 'handR';
+    return () => { const q = a.point(pid, hand); return q ? out.copy(q) : this.point(h, out); };
+  }
+  /** Somebody's face and what they have in their hand, in one picture. */
+  both(h: Handle): () => Vector3 { const hand = this.wrist(h), out = new Vector3(), p = /^p:(\d+)$/.exec(h); return () => { const q = p && this.c.actors.point(Number(p[1]), 'eyes'); return q ? out.copy(q).lerp(hand(), .5) : out.copy(hand()); }; }
   private xyz(h: Handle): XYZ { const p = this.point(h); return [p.x, p.y, p.z]; }
 
   // ---- curtain up in the middle of a scene
