@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { smallest } from '../src/core/butterfly.ts';
 import { castId } from '../src/core/cast.ts';
 import { pick, roll } from '../src/core/dice.ts';
-import { quickly, type Game } from '../src/core/game.ts';
+import { quickly, Game } from '../src/core/game.ts';
 import type { View } from '../src/core/scene.ts';
 import { Desk, type Laid, type Leave } from '../src/content/bench.ts';
 import { outcome, OUTCOMES, question } from '../src/content/goals.ts';
@@ -14,7 +14,7 @@ import { linesOf, pairOf } from '../src/play/print.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { EVERY, straight } from './histories.ts';
 import { Theatre } from './theatre.ts';
-import { wander, words } from './wander.ts';
+import { rig, wander, words } from './wander.ts';
 
 const WRONG = /undefined|NaN|\[object|null|  |‘‘|’’|\bsomeone\b|\.\.(?!\.)|’s’s|, \.|“”|\?\?|\bnobody couldn/i;
 const KINDS = ['ask', 'keep', 'record', 'belief', 'rule', 'had', 'hadnt', 'changed', 'gain', 'loss', 'took', 'same', 'guess', 'proof'];
@@ -96,6 +96,47 @@ test('looking can be stopped, says so, and can go on', () => {
   const g = straight(['wait', 'give', 'hold', 'workshop', 'workshop', 'home'], 2), d = sit(g, { want: ['freight', 'show', 'train'] }), it = d.answer('find'); let n = 0, r = it.next(), last = '';
   while (!r.done) { last = r.value.say ?? ''; if (++n === 12) d.halted = true; r = it.next(); } assert.match(last, /done differently|Looking/);
   const v = stays(r.value); assert.match(v.key, /^bench\/(none|watch)/); if (v.key.startsWith('bench/none')) { assert.ok(can(v).includes('more')); assert.ok(rows(v).some(x => /There are more/.test(x.text))); } else { skip(d); say(d, 'how'); assert.ok(rows(d.view).some(x => /more to try/.test(x.text))); }
+});
+
+test('already, not yet and a changed history are three different answers, none of them a failed search', () => {
+  const g = Game.create(rig(), 3);
+  while (g.view.scene !== 'under') g.act(g.suggest());
+  const early = sit(g, { want: ['freight'] }), v = say(early, 'find');
+  assert.match(rows(v).at(-1)!.text, /haven’t got that far/);
+  assert.deepEqual(can(v), ['table', 'up']);
+  assert.match(say(early, 'table').key, /^bench\/table/);
+  const later = straight(['sail', 'give', 'leave', 'freight', 'freight', 'stay'], 3);
+  assert.ok(question('freight')!.met(later.world));
+  const already = say(sit(later, { want: ['freight'] }), 'find');
+  assert.match(rows(already).at(-1)!.text, /happened that way/);
+  assert.deepEqual(can(already), ['table', 'up']);
+  const stale = sit(later, { want: ['child'] }), it = stale.answer('find');
+  assert.ok(!it.next().done);
+  later.act('shelf');
+  const moved = stays(quickly(it));
+  assert.match(rows(moved).at(-1)!.text, /history moved on/);
+  assert.deepEqual(can(moved), ['up']);
+  assert.deepEqual(quickly(stale.answer('up')), { k: 'up' });
+  assert.equal(later.found.length, 0);
+});
+
+test('finding a way before stopping is not an exhaustive comparison, and the player can continue', () => {
+  const g = straight(['sail', 'give', 'leave', 'freight', 'freight', 'stay'], 3);
+  const d = sit(g, { want: ['story'] }), it = d.answer('find');
+  for (let i = 0; i < 4; i++) assert.ok(!it.next().done);
+  d.halted = true;
+  stays(quickly(it));
+  const partial = skip(d);
+  assert.match(partial.key, /^bench\/after/);
+  assert.ok(can(partial).includes('in') && can(partial).includes('more'));
+  assert.match(rows(partial)[0].text, /There are more to try/);
+  assert.equal(g.found.length, 0);
+  say(d, 'more');
+  const complete = skip(d);
+  assert.ok(can(complete).includes('in') && !can(complete).includes('more'));
+  assert.doesNotMatch(rows(say(d, 'how')).map(r => r.text).join(' '), /more to try|so far/);
+  const r = quickly(d.answer('in')) as Extract<Leave, { k: 'in' }>;
+  assert.ok(question('story')!.met(r.imagined.world));
 });
 
 test('walking into a found history makes it the one that is happening, and the first is where it was', () => {

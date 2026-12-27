@@ -269,11 +269,26 @@ const find: Room = function* (s, t) {
   void s; t.draft = {}; const v = yield* through(smallest(t.game, goals(t), { want: wished(t), keep: t.keep, fixed: closed(t), halt: t.halt, runs: t.made.filter(d => !closed(t)(d)).length > 8 ? t.runs : Infinity }, undefined, t.id)); if (v.why === 'none') keep(t, t.guess === 0 ? 'idea' : 'no', `${t.guess === 0 ? 'You had it' : 'No'}. ${proof(t, v)}`); else if (v.why === 'found' && t.slip) keep(t, 'yes', `Yes. ${ifOnly(t, v.finding!)}`); t.verdict = v; t.tie = 0; t.other = undefined; t.found = v.finding; if (!v.finding) return none; note(t, v.finding); return watch(0);
 };
 const ways = (t: Table): Finding[] => t.verdict?.finding ? [t.verdict.finding, ...t.verdict.ties] : t.found ? [t.found] : [];
+const MORE: Act = { id: 'more', say: 'Keep looking', on: 'under.desk.river', how: 'turn' };
 const none: Room = function* (s, t) {
-  lay(s, t); const v = t.verdict!, over = v.why !== 'none', shut = t.keep.length > 0 || t.out.size > 0 || t.want.length > 1, rather = t.slip?.rather.filter(r => !t.eased.has(r.id)) ?? [];
-  s.note([...wanting(t), over ? { k: 'proof', text: `${cap(count(v.checked))} histories so far, and none of them does it. There are more.` } : { k: 'proof', text: `No. ${proof(t, v)}` }, ...(t.guess !== undefined && !over && (t.slip || t.guess === 0) ? [{ k: 'guess', text: (t.guess ? s.name(t.guess) : nay(t)) + '.' } as Row] : [])]);
+  lay(s, t);
+  const v = t.verdict!;
+  if (v.why === 'already' || v.why === 'unsettled' || v.why === 'stale') {
+    const text = v.why === 'already' ? 'It happened that way. You don’t have to change a thing.'
+      : v.why === 'unsettled' ? 'You haven’t got that far yet. Come back when you have.'
+      : 'That history moved on while you were looking. Come back to the table and ask again.';
+    s.note([...wanting(t), { k: 'proof', text }]);
+    const { a } = yield* s.ask('none', v.why === 'stale' ? [UP] : [
+      { id: 'table', say: 'Something else, then', on: 'me', how: 'look' }, UP,
+    ], { self: 'up' });
+    if (a === 'up') return { k: 'up' };
+    if (t.slip) return cards;
+    t.want = []; return table;
+  }
+  const over = !v.exact, shut = t.keep.length > 0 || t.out.size > 0 || t.want.length > 1, rather = t.slip?.rather.filter(r => !t.eased.has(r.id)) ?? [];
+  s.note([...wanting(t), over ? { k: 'proof', text: v.checked === 1 ? 'We only looked at this history. There are more to try.' : `${cap(count(v.checked))} histories so far, and none of them does it. There are more.` } : { k: 'proof', text: `No. ${proof(t, v)}` }, ...(t.guess !== undefined && !over && (t.slip || t.guess === 0) ? [{ k: 'guess', text: (t.guess ? s.name(t.guess) : nay(t)) + '.' } as Row] : [])]);
   const { a } = yield* s.ask('none', [
-    ...(over ? [{ id: 'more', say: 'Keep looking', on: 'under.desk.river', how: 'turn' } as Act] : []),
+    ...(over ? [MORE] : []),
     ...rather.map((r): Act => ({ id: 'or.' + r.id, say: r.say, on: r.on, how: 'take' })), ...(shut ? [...added(t).map((x): Act => ({ id: 'keep.' + x, say: `What if ${x[0] === '!' ? 'that could change' : NOT[x]}?`, on: `under.desk.${bare(x)}`, how: 'take' })), ...(t.slip ? [] : [...t.out]).map((p): Act => ({ id: 'out.' + p, say: `Ask ${s.name(p)} after all`, on: `under.desk.p${p}`, how: 'put' })), ...(t.want.length > 1 && !t.slip ? t.want.map((x): Act => ({ id: 'want.' + x, say: `Without ${THING[bare(x)].charAt(0).toLowerCase()}${THING[bare(x)].slice(1)}`, on: `under.desk.${bare(x)}`, how: 'take' })) : [])] : []),
     { id: 'why', say: 'Why not?', on: t.slip ? 'me' : 'under.desk.chart', how: 'pull' },
     { id: 'table', say: t.slip ? 'Somebody else’s, then' : 'Something else, then', on: 'me', how: 'look' }, UP,
@@ -333,7 +348,9 @@ const after: Room = function* (s, t) {
   const took = f.changes.map(c => deed(t, c.key, c.to).took).filter((x, i, l): x is string => !!x && l.indexOf(x) === i), first = wants[0] ?? f.gained.find(x => x[0] !== '!') ?? f.lost.find(x => x[0] !== '!'); if (first) t.late = shift(ask(first)); lay(s, t, '', b);
   const broken = t.other ? [] : t.keep.filter(x => !f.facts[x]);
   const release = added(t).filter(x => broken.includes(x));
+  const incomplete = t.verdict?.why === 'budget';
   const rows: Row[] = [
+    ...(incomplete ? [{ k: 'proof', text: 'This way works. There are more to try. Another might cost less.' } as Row] : []),
     ...broken.map((x): Row => ({ k: 'keep', text: `You asked to keep this. ${x[0] === '!' ? ask(x).no : ask(x).yes}` })),
     ...all.filter(x => x.k === 'changed').map((x): Row => ({ k: 'changed', text: x.now })), ...(all.some(x => x.k === 'changed') ? [] : [{ k: 'same', text: 'The choices these evenings shared went the same way.' } as Row]),
     ...(f.unavailable ?? []).map((c): Row => ({ k: 'proof', text: c.key === 'kit/token' && b.story.choices.seat === 'give'
@@ -350,6 +367,7 @@ const after: Room = function* (s, t) {
       { id: 'in', say: t.other ? 'Go and live in that one' : 'Walk into this one', aside: 'The one you’re in stays as it was.', on: 'under.desk.river', how: 'walk', weigh: true,
         ...(broken.length ? { off: release.length ? 'Take the token back first.' : 'That breaks a promise on the slip.' } : {}) },
       ...release.map((x): Act => ({ id: 'release.' + x, say: 'Take the token back', aside: outcome(ask(x), t.w), on: `under.desk.${bare(x)}`, how: 'take' })),
+      ...(incomplete ? [MORE] : []),
       ...(!t.other && !t.verdict && some && (!done || f.changes.length > 1) ? [{ id: 'find', say: done ? 'Could it be done with less?' : 'What would it have taken?', on: 'under.desk.chart', how: 'turn' } as Act] : []),
       ...(!t.other && done ? lost.map((id): Act => ({ id: 'not.' + id, say: `Not if ${NOT[id]}`, on: `under.desk.${id}`, how: 'put' })) : []),
       ...(ties > 0 ? [{ id: 'tie', say: 'There’s another way', aside: ties > 1 ? `${cap(count(ties))} more need as few.` : 'It needs as few.', on: 'under.desk.other', how: 'turn' } as Act] : []),
@@ -360,6 +378,7 @@ const after: Room = function* (s, t) {
       { id: 'again', say: 'Show me again', on: 'me', how: 'look' }, { id: 'leave', say: 'Leave it as it was', on: 'me', how: 'put' },
     ], { self: 'leave' });
     if (a === 'shore') { yield* shore(s, b); return after; }
+    if (a === 'more') { t.runs *= 3; return find; }
     if (a === 'in') return t.other ? { k: 'visit', id: t.other } : { k: 'in', imagined: f.imagined };
     if (a === 'how') { how = true; extra = receipt(t); continue; } if (a === 'sum') { extra = []; how = shook = false; continue; }
     if (a === 'shake') { shook = true; const r = yield* through(shaken(t.game, goals(t), [...wished(t), ...t.keep], Object.fromEntries(f.changes.map(c => [c.key, c.to])), SHOCKS.map(x => x.bend), t.id), 'A slightly different evening'); extra = shaky(r); continue; }
