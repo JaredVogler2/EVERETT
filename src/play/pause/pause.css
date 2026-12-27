@@ -57,7 +57,10 @@
 .down-head h2 { font-size: min(2.9em, 17vw); line-height: 1; font-variant-numeric: tabular-nums; }
 .down-place { margin-top: .45em !important; font-size: 1.08em; line-height: 1.35; color: #ebe1cb; }
 .down-head .yes { margin: 1.15em 0 1.5em; }
-.down-said { max-height: 27vh; overflow-y: auto; overscroll-behavior: contain; margin: 2px -10px 1.2em; padding: 4px 10px 6px; -webkit-mask-image: linear-gradient(transparent, #000 1.1em); mask-image: linear-gradient(transparent, #000 1.1em); }
+/* Keep the end in sight on rotation. There is just one child. Its paragraphs
+   stay in reading order for both speech and the screen. */
+.transcript { flex: none; }
+.down-said { display: flex; flex-direction: column-reverse; scroll-margin-block: 8px; max-height: 27vh; overflow-y: auto; overscroll-behavior: contain; margin: 2px -10px 1.2em; padding: 4px 10px 6px; -webkit-mask-image: linear-gradient(transparent, #000 1.1em); mask-image: linear-gradient(transparent, #000 1.1em); }
 .said { padding: .22em 0; } .said:first-child { padding-top: .8em; } .said b { font-weight: 400; color: var(--brass); margin-right: .15em; } .said.mine b { color: #a9c7c0; }
 .said.think { font-style: italic; } .said.see { color: #e0d6c0; } .said.hear { color: #bcd3cc; } .said.hear::before { content: "♪ "; } .said.note b { font-style: italic; color: var(--quiet); }
 .said.did { margin: .7em 0 .5em !important; padding: 0 0 0 .8em; border-left: 2px solid var(--rule); color: var(--quiet); }

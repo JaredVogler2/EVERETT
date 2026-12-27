@@ -28,6 +28,13 @@ export class Panel {
   constructor(app: App, sections: Record<Place, Section>, heard: () => readonly Heard[]) {
     this.app = app; this.sections = sections; this.heard = heard; this.steps = new Steps(left => { if (!this.open) return; if (left < 1) this.shut(); else this.first(); });
     this.box.append(this.head, this.lines, this.list, this.page); document.body.append(this.box);
+    // At double size the transcript can have a second scroll area around it.
+    // Keep the whole box in reach when a keyboard user turns the screen.
+    const reveal = () => {
+      const box = this.lines.lastElementChild;
+      if (box && box === document.activeElement && box.matches(':focus-visible')) box.scrollIntoView({ block: 'nearest' });
+    };
+    this.lines.addEventListener('focusin', reveal); window.addEventListener('resize', reveal);
     this.box.addEventListener('cancel', e => { if (e.target !== this.box) return; e.preventDefault(); this.back(); }); this.box.addEventListener('close', () => this.closed());
     // Left to the browser, Escape closes all of it at once every so often, however far in somebody is.
     window.addEventListener('keydown', e => { if (!this.open || e.key !== 'Escape' || e.isComposing || this.hold()) return; e.preventDefault(); e.stopImmediatePropagation(); this.back(); }, true);
@@ -41,12 +48,12 @@ export class Panel {
     const v = f.view, who = f.people[v.who]?.first ?? '', where = whereText(v.stage.place, v.stage.you.mark), h = el('h2', '', clockText(v.t)), p = el('p', 'down-place', `${who ? who + (where ? `, ${where}` : '') : upper(where)}. ${dayText(v.t)}.`);
     this.head.replaceChildren(h, p, button('yes', 'Carry on', () => this.carryOn())); this.box.setAttribute('aria-labelledby', `${id(h)} ${id(p)}`);
     this.tell(); this.list.setAttribute('aria-label', 'Other things'); this.list.replaceChildren(...(Object.entries(this.sections) as [Place, Section][]).map(([k, s]) => { const b = button('row', '', () => this.go(k)), a = el('span', 'aside', s.aside?.() ?? ''); b.dataset.go = k; b.append(el('span', '', s.name), a); return b; }));
-    this.straight = !!place; this.box.dataset.at = ''; this.page.replaceChildren(); this.box.showModal(); if (place) this.go(place); else { this.steps.to(1); this.box.scrollTop = 0; this.head.querySelector<HTMLElement>('.yes')!.focus({ preventScroll: true }); const s = this.lines.lastElementChild; if (s) s.scrollTop = s.scrollHeight; }
+    this.straight = !!place; this.box.dataset.at = ''; this.page.replaceChildren(); this.box.showModal(); if (place) this.go(place); else { this.steps.to(1); this.box.scrollTop = 0; this.head.querySelector<HTMLElement>('.yes')!.focus({ preventScroll: true }); }
   }
   /** The last things anybody said, oldest first, and open at the end. */
   private tell() {
-    const said = this.heard().slice(-60), h = el('h3', '', 'Just now'), box = el('div', 'down-said'); this.lines.replaceChildren(h, box); this.lines.hidden = !said.length; box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-labelledby', id(h));
-    for (const s of said) { const p = el('p', 'said ' + s.kind + ('mine' in s && s.mine ? ' mine' : '')); if ((s.kind === 'say' || s.kind === 'note') && s.who) { const how = 'via' in s && s.via && VIA[s.via]; p.append(el('b', '', s.who + (how ? ` (${how})` : '')), ' '); } const t = el('span'); dress(t, s.text); p.append(t); box.append(p); }
+    const said = this.heard().slice(-60), h = el('h3', '', 'Just now'), box = el('div', 'down-said'), story = el('div', 'transcript'); box.append(story); this.lines.replaceChildren(h, box); this.lines.hidden = !said.length; box.tabIndex = 0; box.setAttribute('role', 'region'); box.setAttribute('aria-labelledby', id(h));
+    for (const s of said) { const p = el('p', 'said ' + s.kind + ('mine' in s && s.mine ? ' mine' : '')); if ((s.kind === 'say' || s.kind === 'note') && s.who) { const how = 'via' in s && s.via && VIA[s.via]; p.append(el('b', '', s.who + (how ? ` (${how})` : '')), ' '); } const t = el('span'); dress(t, s.text); p.append(t); story.append(p); }
   }
   /** What a row says about itself may have changed while it was open. */
   refresh() { if (this.open) for (const b of this.list.querySelectorAll<HTMLElement>('.row')) { const s = this.sections[b.dataset.go as Place].aside?.() ?? '', a = b.querySelector('.aside')!; if (a.textContent !== s) a.textContent = s; } }
