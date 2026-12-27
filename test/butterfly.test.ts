@@ -69,6 +69,38 @@ test('a thing worth keeping can rule an answer out', () => {
   assert.throws(() => quickly(smallest(g, QUESTIONS, { want: ['a nice day'] })), RangeError);
 });
 
+// The last progress event is a genuine suspension point. A new action can
+// land there even though no more candidates remain for the solver to test.
+test('changing a history after the final replay invalidates even a winning result', () => {
+  const g = straight(EVERY[0]), want = ['story'];
+  assert.equal(question('story')!.met(g.world), false);
+  let last = false;
+  const it = smallest(g, QUESTIONS, { want }, p => { last = p.checked === p.of && !!p.best; });
+  while (!last) assert.equal(it.next().done, false, 'the first layer should include a way to wait for Kit');
+  const before = g.log.length;
+  g.act('shelf');
+  assert.ok(g.log.length > before);
+  const v = quickly(it);
+  assert.equal(v.why, 'stale');
+  assert.equal(v.exact, false);
+  assert.equal(v.finding, null);
+  assert.deepEqual(v.ties, []);
+  assert.deepEqual(v.needed, []);
+  assert.equal(v.checked, v.layers.reduce((n, k) => n + k, 0));
+});
+
+test('looking at a different history leaves an unchanged search usable', () => {
+  const g = straight(EVERY[0]), id = g.here;
+  const it = smallest(g, QUESTIONS, { want: ['story'] });
+  assert.equal(it.next().done, false);
+  quickly(g.fork(g.log.length, 'Another evening'));
+  assert.notEqual(g.here, id);
+  const v = quickly(it);
+  assert.equal(v.why, 'found');
+  assert.equal(v.exact, true);
+  assert.equal(v.finding!.imagined.from, id);
+});
+
 test('running out of patience is admitted', () => {
   const g = straight(['wait', 'give', 'leave', 'workshop', 'workshop', 'stay']);
   const v = quickly(smallest(g, QUESTIONS, { want: MAIN, runs: 12 })); assert.equal(v.why, 'budget'); assert.equal(v.exact, false); assert.equal(v.changes, null); assert.ok(v.checked <= 12);
