@@ -159,6 +159,9 @@ const CORNERS = ['front.c6', 'front.c9', 'front.c5'], CHAIRS = ['home.chair2', '
 const SEEN: Record<string, string> = { rail: 'lantern.7', lantern: 'lantern.7', hall: 'hall.roof', shelter: 'shelter.sign', landing: 'landing.head', pier: 'landing.head', rise: 'rise.gate' };
 export const life: Script = function* (s) {
   const w = s.world, story = w.story, arg = story.arg; let me = Number(arg.life); const entry = String(arg.entry ?? 'day'), skip = Number(arg.skip ?? 0); delete arg.entry; delete arg.skip;
+  // Old saves can come back from the shift or the visit to Thea with
+  // the clock still on that day. Their town has carried on meanwhile.
+  w.t = Math.max(w.t, w.town.now);
   let touched: Pid = 0; const from = w.t; landed(s);
   if (['boats', 'bridge', 'call', 'none'].includes(entry)) {
     const six = midnight(w) + 18 * 60 + 10; if (Math.abs(w.t - six) > 5) yield* s.live(six > w.t ? six : six + DAY); lived(s, me); yield* arrive(s, me, entry); home(s, me, true);

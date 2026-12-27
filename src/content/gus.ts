@@ -31,7 +31,9 @@ const TAPS = [...KNOCK];
 export const gus1: Script = function* (s) {
   const w = s.world, story = w.story, slept = sleptAtYard(w), kit = slept === KIT, dell = slept === DELL, late = story.evening?.late ?? false, them = s.name(slept), him = kit || dell;
   for (const g of cameOf(w)) { yield* s.live(g.t); for (const c of g.tell) w.town.tell(c); }
-  yield* s.live(SATURDAY + 7 * 60 + 20); settle(w); lived(s, GUS);
+  // They may already have seen Wren's shift eighteen years from here.
+  const start = SATURDAY + 7 * 60 + 20;
+  yield* s.live(start); w.t = start; settle(w); lived(s, GUS);
   s.moor('ferry', 'east').moor('launch', 'west').set('hangarInside', { year: 0, bays: 3, four: 'shut', lamps: 'low', note: 'raffle', over: '' }).set('floor.clock', { fast: 0 });
   s.cut('works', GUS, 'bay4.gate', { t: SATURDAY + 7 * 60 + 24, look: 'bay4.lock', title: 'Saturday', sub: 'The next morning', weather: 'fog' });
   s.see('A padlock the size of your fist, furred with salt, on a steel gate at the back of a dark shed. A brass key. It’s so cold that neither of them wants to know the other.');
@@ -742,7 +744,8 @@ function* theNote(s: Scene, learned: boolean): Part {
 // ================================================================ Monday, and somebody else
 export const thea: Script = function* (s) {
   const w = s.world, day = SUNDAY + 1440, flour = get(w, 'flour'), lantern = get(w, 'lantern') === 'dell';
-  yield* s.live(day + 10 * 60); lived(s, THEA);
+  const back = Math.max(s.t, w.town.now), start = day + 10 * 60;
+  yield* s.live(Math.max(w.town.now, start)); w.t = start; lived(s, THEA);
   s.cut('rise', THEA, 'gus.gate', { t: day + 10 * 60 + 12, look: 'gus.door', title: 'Monday', weather: 'fair' }).set('gusHouse', { year: 4 }).thing('chairTape', 'gus.chair', 'on').put(LORETTA, 'gus.top', { act: 'fold', gaze: `p:${THEA}` });
   if (lantern) s.thing('lantern', 'gus.step', 'out');
   s.see(`Your mother’s porch. The door’s open. Loretta Quarles is standing on the step in her clinic shoes${lantern ? ', and by her feet there’s a lantern somebody has blown out' : ''}.`);
@@ -779,5 +782,6 @@ export const thea: Script = function* (s) {
   else if (house === 'let') { s.say(THEA, 'I thought, June and Bix.').say(FINCH, 'They’ll be loud.').say(THEA, 'She’d have hated it quiet.').see('He looks at the window of the front room as if he’s seeing where you’d put a drum kit.'); }
   else s.say(THEA, 'I’ll have to sell it.').rest(1).say(FINCH, 'Whoever has it, tell them the third step’s a C sharp.').hear('step', undefined, { at: 'gus.step', beats: [0] });
   const l = w.story.lives[w.story.lives.length - 1]; l.to = s.t; l.end = 'stayed'; put(s, 'theaDone');
+  w.t = Math.max(back, s.t);
   s.fade('under', 3); w.story.next = 'under';
 };

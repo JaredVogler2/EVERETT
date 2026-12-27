@@ -21,7 +21,7 @@ export const THREADS: Thread[] = [
   { id: 'beside', scene: 'beside', say: 'Somebody tapping on a ledge', aside: 'Ten past six, again. The next seat along.', on: 'under.beside', open: w => w.story.seen.includes('nell') && (flag(w, 'w18.done') || flag(w, 'g.done')) },
   // After those, whoever there is.
   { id: 'back', scene: 'life', say: w => `The light ${w.town.person(Number(w.story.arg.life))?.first ?? 'you'} put out`, aside: 'The next morning', on: 'under.life', open: w => flag(w, 'p.done') && !!w.story.arg.life && w.town.person(Number(w.story.arg.life))?.died === undefined, arg: () => ({ entry: 'day' }) },
-  { id: 'run', scene: 'life', say: 'Somebody running', aside: 'Ten past six', on: 'under.run', open: w => flag(w, 'p.done'), arg: w => ({ life: runner(w, w.t), entry: String(w.story.flags['p.way'] ?? 'boats') }) },
+  { id: 'run', scene: 'life', say: 'Somebody running', aside: 'Ten past six', on: 'under.run', open: w => flag(w, 'p.done'), arg: w => ({ life: runner(w, Math.max(w.t, w.town.now)), entry: String(w.story.flags['p.way'] ?? 'boats') }) },
   { id: 'wren18', scene: 'wren18', say: 'Something small, wound up tight', aside: 'Eighteen years on, if it goes this way', on: 'under.wren', open: w => !flag(w, 'w18.done') },
 ];
 

@@ -29,6 +29,8 @@ export const handedFrom = (w: World): Inheritance => {
 export const planned = (w: World): ShiftFacts => { const f = w.story.flags; return shift(handedFrom(w), { first: f['w18.first'] as Job, bench: f['w18.bench'] as Job, until: f['w18.until'] as 'home' | 'stay', look: f['w18.look'] === 'quick' ? 'quick' : 'close' }); };
 
 export const wren18: Script = function* (s) {
+  // This shift is a glimpse. It can also be visited from years later.
+  const back = s.t;
   const story = s.world.story, from = handedFrom(s.world), fit = fits(from), fair = SHIFT.fair, bell = story.bell.length ? story.bell : [...KNOCK];
   s.cut('works', WREN, 'floor.coats', { t: THREE_PM - 9, look: 'floor.coat', title: 'Eighteen years on', sub: 'One way it could go', weather: 'fair' }).thing('coat', 'floor.coat');
   s.set('hangarInside', { year: 18, bays: 2, four: 'shut', ...chalked(s.world, 18) }).set('floor.clock', { fast: 4 });
@@ -121,6 +123,7 @@ export const wren18: Script = function* (s) {
     yield* run(SHIFT.close); yield* theCrate(s, seen.has('job'));
   }
   story.flags['w18.done'] = true;
+  s.world.t = Math.max(back, s.t);
   s.fade('under', 3); story.next = 'under';
 };
 
