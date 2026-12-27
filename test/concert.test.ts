@@ -98,11 +98,8 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
   assert.ok(a[0] > d[0] && d[0] > b[0]);
   assert.ok([a, b].every(p => bar.solids.some(s => Math.abs(s.x - p[0]) < .01 && Math.abs(s.z - p[2]) < .01 && Math.abs(s.y1 - p[1]) < .01)));
   assert.ok(bar.anchors['spit.lamp0'][1] > .81);
-  // A seated mark can still float above the mesh, especially out on the
-  // sloping part of the island. Check the seat top and the bed below it.
-  for (const name of ['spit.drummer', 'spit.chair', 'spit.piano', 'spit.c', 'spit.o']) {
-    const { at: [x, y, z], h } = bar.marks[name];
-    const ray = new Ray(new Vector3(x, y + 2, z), new Vector3(0, -1, 0)), hit = new Vector3();
+  function surfaces(x: number, z: number) {
+    const ray = new Ray(new Vector3(x, 2.5, z), new Vector3(0, -1, 0)), hit = new Vector3(), wood: number[] = [];
     const p = new Vector3(), q = new Vector3(), r = new Vector3();
     let sand = -Infinity, seat = -Infinity;
     for (let i = 0; i < bar.index.length; i += 3) {
@@ -110,10 +107,33 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
       if (!ray.intersectTriangle(p, q, r, false, hit)) continue;
       if (bar.aux[4 * bar.index[i]] % 16 === M.ground) sand = Math.max(sand, hit.y);
       else seat = Math.max(seat, hit.y);
+      if (bar.aux[4 * bar.index[i]] % 16 === M.wood) wood.push(hit.y);
     }
+    return { sand, seat, wood };
+  }
+  // A seated mark can still float above the mesh, especially out on the
+  // sloping part of the island. Check the seat top and the bed below it.
+  for (const name of ['spit.drummer', 'spit.chair', 'spit.piano', 'spit.c', 'spit.o']) {
+    const { at: [x, y, z], h } = bar.marks[name];
+    const { sand, seat } = surfaces(x, z);
     assert.ok(Math.abs(y - sand) < .02, name + ' rests on the sand');
     assert.ok(Math.abs(y + h - seat) < .007, name + ' has a lid to sit on');
   }
+  for (const d of [-.56, .56]) {
+    const { sand, wood } = surfaces(6.14 + d * Math.cos(.34), 29.42 - d * Math.sin(.34));
+    assert.ok(Math.min(...wood) < sand);
+    assert.ok(Math.max(...wood) > .54 && Math.max(...wood) < .7, 'shoes are dry until the extra wash');
+    const joint = wood.filter(y => y > .47 && y < .54);
+    assert.ok(joint.length >= 2 && Math.max(...joint) - Math.min(...joint) < .004, 'both feet of the plank meet the offcuts');
+  }
+  // The small stones used to hang over the sloping parts of the bar.
+  const stones: Vector3[] = [], ground: Vector3[] = [];
+  for (let i = 0; i < bar.position.length / 3; i++) {
+    const m = bar.aux[i * 4] % 16;
+    if (m === M.stone || m === M.ground) (m === M.stone ? stones : ground).push(new Vector3().fromArray(bar.position, i * 3));
+  }
+  const loose = stones.filter(p => p.z > 14 && p.z < 45);
+  assert.ok(loose.length && loose.every(p => ground.some(q => Math.abs(p.y - q.y) < .015 && p.distanceTo(q) < .045)));
   // The damp patches are in the sand mesh, so a rising surface leaves
   // nothing stuck to the water under the musicians.
   assert.ok(bar.more);

@@ -43,7 +43,8 @@ const S = LAND.spit;
 // portrait the seated players' faces then clear June's and Bix's shoulders.
 const MIKE: V2 = [5.57, 30.34], REED: V2 = [6.44, 30.41], BRUSHES: V2 = [4.87, 30.06], TUBA: V2 = [7.13, 30.06];
 const CHAIR: V2 = [2.3, 31.9], TIN: V2 = [8.95, 32.55];
-const STOOL = 33.71;
+const COIL: V2 = [5.29, 31.47], SHOES: V2 = [6.14, 29.42];
+const STOOL = 33.71, SLANT = .34, LIFT = .082;
 
 /** Where to come back for the band. Blue and bone for the feet, like the
  * pole they take soundings with. The lower line will go under first. */
@@ -98,9 +99,10 @@ function pressed(x: number, z: number) {
   const feet = (a: number, b: number) => .28 * shade(a, b, .39, .29) + .3 * (shade(a - .13, b, .112, .17) + shade(a + .13, b, .112, .17));
   const boxes = shade(...BRUSHES, .33, .34) + shade(...TUBA, .32, .34) + shade(5.86, 28.92, .35, .32)
     + shade(4.9, 32.36, .34, .33) + shade(7.1, 32.36, .34, .33) + shade(5.26, 31.12, .2, .19);
-  const plank = shade(6.42, 29.32 - .54 * (x - 6.42), .85, .25);
+  const plank = shade(SHOES[0], SHOES[1] - Math.tan(SLANT) * (x - SHOES[0]), .85, .25);
+  const coil = shade(...COIL, .235, .21) + .35 * shade(COIL[0] + .1, COIL[1] - .19, .14, .17);
   const seats = shade(...CHAIR, .36, .35) + shade(...TIN, .33, .32);
-  return Math.min(.76, feet(MIKE[0], MIKE[1] + .08) + feet(REED[0], REED[1] + .08) + (boxes + seats) * .72 + plank * .55);
+  return Math.min(.76, feet(MIKE[0], MIKE[1] + .08) + feet(REED[0], REED[1] + .08) + (boxes + seats) * .72 + plank * .55 + coil * .55);
 }
 /** More corners on the two middle strips. Keep the shoreline and the
  * shape of the pools exactly as they are on other visits to the island. */
@@ -123,12 +125,29 @@ export function spit(opt?: Opt): Mesh {
     const axis = (k: number) => lerp(lerp(rows[b][a][k], rows[b][a + 1][k], r - a), lerp(rows[b + 1][a][k], rows[b + 1][a + 1][k], r - a), c - b);
     const x = axis(0), z = axis(2), deep = concert ? pressed(x, z) : 0;
     const u = Math.abs(r / nx - .5) * 2, q = patchy(x, z, 2.6), low = ease(.35, .95, u + .35 * (q - .5));
-    return { p: [x, axis(1), z], n: [(r / nx - .5) * .25, 1, 0], u: x, v: -z, dim: 1 - deep,
+    // Small runnels where the ebb has cut into the sides. Preserve the
+    // floor under the players and the seam with the submerged skirt.
+    const edge = ease(.61, .8, u) * (1 - ease(.85, 1, u));
+    const scallop = edge ? edge * .074 * (patchy(x, z, .59) - .5) : 0;
+    return { p: [x, axis(1) + scallop, z], n: [(r / nx - .5) * .25, 1, 0], u: x, v: -z, dim: 1 - deep,
       c: dry ? shade(shade(pale, 0xc4b591, q), wet, low + .32 * deep) : shade(0x7f7552, 0x4f5a4a, u), damp: dry ? .62 * low + .24 * deep : .6, worn: .1 };
   });
   // Skirt, so the water has something to be shallow against.
   k.paint({ c: 0x4c4a3c, m: M.ground, v: 3, vary: 0 }); for (const j of [0, nx]) for (let i = 0; i < nz; i += 2) { const a = rows[i][j], b = rows[Math.min(nz, i + 2)][j], s = j ? 1 : -1, lo = (p: V3): V3 => [p[0] + s * 1.6, -1.8, p[2]]; s > 0 ? k.quad(b, a, lo(a), lo(b)) : k.quad(a, b, lo(b), lo(a)); }
-  if (dry) { k.paint({ c: 0x31434a, m: M.glass, vary: 0.01 }); for (const [x, z, a, b, t] of [[3.9, 20.6, 1.3, 0.36, 0.2], [8.6, 36.4, 1.6, 0.42, -0.3], [4.6, 40.6, 1.1, 0.34, 0.1]] as const) dip(k).fan(Array.from({ length: 11 }, (_, i): V3 => { const q = -i / 11 * TAU, e = 0.8 + 0.4 * hash(i, z); return [x + Math.cos(q) * a * e + t * Math.sin(q), top - 0.045, z + Math.sin(q) * b * e]; })); for (let i = 0; i < 20; i++) { const x = S.x + (k.rand() - 0.5) * 10, z = NORTH + 4 + k.rand() * 32, r = 0.018 + k.rand() * 0.022; k.paint({ c: [0xe2d8c2, 0xb8a48c, 0x6a6258][i % 3], m: M.stone, vary: 0.1 }).lathe([[r, 0], [0.001, r * 0.6]], 5, x, top + 0.004 - 0.66 * Math.abs((x - S.x) / 8.2) ** 1.9, z, { caps: false }); } }
+  if (dry) {
+    k.paint({ c: 0x31434a, m: M.glass, vary: 0.01 }); for (const [x, z, a, b, t] of [[3.9, 20.6, 1.3, 0.36, 0.2], [8.6, 36.4, 1.6, 0.42, -0.3], [4.6, 40.6, 1.1, 0.34, 0.1]] as const) dip(k).fan(Array.from({ length: 11 }, (_, i): V3 => { const q = -i / 11 * TAU, e = 0.8 + 0.4 * hash(i, z); return [x + Math.cos(q) * a * e + t * Math.sin(q), top - 0.045, z + Math.sin(q) * b * e]; }));
+    // Pick a point on the actual net. The old cylindrical approximation
+    // left the stones hanging in the air toward either end of the bar.
+    for (let i = 0; i < 20; i++) {
+      const row = i + 3, side = hash(i, 17), central = row >= 12 && row <= 15;
+      const column = central ? (side < .5 ? 3 : 9) : 3 + Math.floor(7 * side);
+      const [x, y, z] = rows[row][column], r = .017 + .019 * hash(i, 34);
+      k.at(x, y, z, side * TAU, k => {
+        k.paint({ c: [0xd2c4ab, 0xab977d, 0x6a6258][i % 3], m: M.stone, vary: .08 });
+        k.size(.56 + .32 * side, 1, 1).lathe([[r, -.009], [r * .94, .001], [r * .56, r * .24], [.001, r * .31]], 7, 0, 0, 0, { caps: false });
+      });
+    }
+  }
   // What stays: a hummock, three pines that have been told about the wind, and a punt that nearly made it.
   const hx = 2.6, hz = 54.5, dome: V2[] = [[0, 1.38], [1.2, 1.36], [3.4, 1.2], [4.9, 1.0], [6.2, 0.75], [7.0, 0.5], [7.7, 0.2], [9.4, -0.9]], up = (r: number) => { const i = Math.max(1, dome.findIndex(d => d[0] >= r)), [a, b] = [dome[i - 1], dome[i]]; return lerp(a[1], b[1], (r - a[0]) / (b[0] - a[0])); };
   // Sand as far up as the river ever comes, and above that whatever has got hold of it.
@@ -141,6 +160,7 @@ export function spit(opt?: Opt): Mesh {
   k.at(-1.6, 0.35, 50.0, 0.35, k => { k.roll(0.09).paint(SOAKED).box(0.11, 1.9, 0.11, 0, -0.4, 0).paint(tint(P.white, 0xc9c0a6)).box(0.86, 0.34, 0.03, 0.02, 1.12, 0.07); k.paint(tint(P.navy, 0x33424c)).letters('SOFT', 0.17, 0.02, 1.2, 0.087, { weight: 0.032, track: 0.3 }); });
   // Where five people sit down, and what they sit on. Everybody within three metres of the drum, nobody in front of anybody, and the river behind her.
   const ground = (x: number, z: number) => { const v = (z - NORTH) / (SOUTH - NORTH); return sand((x - mid(v)) / wide(v), v) - 0.012; }, box = (x: number, z: number, ry: number, w: number, h: number, d: number, c: number, up = 0) => k.at(x, ground(x, z) + up, z, ry, k => crate(k, w, h, d, { c, m: M.wood, vary: 0.1 }, 'over'));
+  const caseTop = ground(5.86, 28.92) + .4;
   const y = top - 0.02; k.floor(4.4, 25, S.x, y, 30); for (const s of [-1, 1]) k.at(S.x + s * 4.1, 0, 30, s > 0 ? 0 : Math.PI, k => { k.floor(3.8, 23, 0, y - 0.03, 0, y - 0.32); }); for (const [z0, z1, w] of [[12.6, 17.6, 6.4], [42.4, 47.4, 6.4]] as const) k.floor(w, z1 - z0, mid((z0 - NORTH) / 38), y - 0.05, (z0 + z1) / 2);
   k.mark('spit.stage', S.x, y, S.z, Math.PI).mark('spit.edge', 6.2, y - .05, 14.2, 0);
   if (concert) {
@@ -156,6 +176,16 @@ export function spit(opt?: Opt): Mesh {
     k.anchor('spit.lamp1', 7.1, ground(7.1, 32.36) + .92, 32.36).anchor('spit.lamp2', 4.9, ground(4.9, 32.36) + .92, 32.355);
     // A worn pile by the SOFT sign. Even the last high wash leaves the light clear.
     k.paint(SOAKED).cyl(.155, 1.34, 1.9, -.35, 47.1, 9).solid(.31, .31, 1.9, 47.1, -.35, 1.34, true).anchor('spit.lamp0', 1.9, .99, 47.1);
+    // Two offcuts under the plank keep the soles out of the first wash.
+    k.at(SHOES[0], ground(...SHOES) + LIFT, SHOES[1], SLANT, k => {
+      // The battens on the underside start 15 mm above the prop's origin.
+      for (const x of [-.56, .56]) k.paint(SOAKED).box(.135, .147, .302, x, -.131, -.004);
+    });
+    // The towel hangs from a bar on the front of the case stand.
+    k.at(5.86, caseTop, 28.92, .25, k => {
+      rod(k.paint(P.brass), [-.225, -.002, .21], [.225, -.002, .21], .006, 6);
+      for (const x of [-.222, .222]) k.paint(P.iron).box(.014, .03, .05, x, -.023, .19);
+    });
     bucket(k, 5.26, ground(5.26, 31.12), 31.12, tint(P.steel, 0x7f8f92), 0.13, 0.24, 0.6);
     k.at(CHAIR[0], ground(...CHAIR), CHAIR[1], 1.9, fishBox);
     k.at(TIN[0], ground(...TIN), TIN[1], -1.2, pianoSeat);
@@ -168,9 +198,23 @@ export function spit(opt?: Opt): Mesh {
     k.mark('spit.piano', TIN[0], ground(...TIN), TIN[1], -2.75, 'sit', .48);
     k.anchor('spit.drum', S.x, y, STOOL - .9);
   } else k.at(17.0, 0, 22.6, 2.9, k => { k.floor(2.4, 0.66, -0.2, 0.055, 0).mark('spit.boat', 0.16, 0.055, 0, -HALF, 'sit', 0.255); });
-  k.anchor('spit.west', -34, 2.4, 22).anchor('spit.east', 44, 2.4, 20).anchor('spit.sign', -1.55, 1.65, 50.1).anchor('spit.heron', 8.8, y - 0.08, 19.4); k.zone('spit', 13, 6, 38, S.x, y - 0.3, 30, 1, 'open'); if (!dry) return k.build(); const m = k.build(), put = (n: string, x: number, z: number, ry: number, up = 0, o: Opt = {}) => shift(PROPS[n](o), x, ground(x, z) + up, z, ry), lie = (n: string, x: number, z: number, ry: number) => { const m = shift(PROPS[n](), x, 0.012, z, ry), p = m.position; for (let i = 0; i < p.length; i += 3) p[i + 1] += ground(p[i], p[i + 2]); return m; };
-  // His bag with nothing in it. Her reeds and a rag. All ten shoes in a row on a plank, so the river would have to ask. A line, a flask, a tea towel.
-  const gear = concert ? [lie('tubaBag', 8.2, 30.02, 0.9), put('clarinetCase', 5.79, 28.94, 0.3, 0.418), put('shoesOnPlank', 6.42, 29.32, 0.5, -0.006), lie('lineCoil', 5.46, 31.74, 0.7), put('campStool', 4.12, 29.98, 0.6, 0.004), put('flask', 6.04, 28.86, 1.1, 0.401, { far: 1 }), put('teaTowel', 6.0, 29.07, 0.25, 0.401)] : [shift(rowboat(), 17.0, 0, 22.6, 2.9)];
+  k.anchor('spit.west', -34, 2.4, 22).anchor('spit.east', 44, 2.4, 20).anchor('spit.sign', -1.55, 1.65, 50.1).anchor('spit.heron', 8.8, y - 0.08, 19.4); k.zone('spit', 13, 6, 38, S.x, y - 0.3, 30, 1, 'open'); if (!dry) return k.build();
+  const m = k.build();
+  function lie(n: string, x: number, z: number, ry: number) {
+    const item = shift(PROPS[n](), x, .007, z, ry), p = item.position;
+    for (let i = 0; i < p.length; i += 3) p[i + 1] += ground(p[i], p[i + 2]);
+    return item;
+  }
+  // His bag with nothing in it. Her reeds and a rag. All ten shoes in a
+  // row on a plank, so the river would have to ask. A line and a flask.
+  const gear = concert ? [
+    lie('tubaBag', 8.2, 30.02, .9),
+    shift(PROPS.clarinetCase(), 5.79, caseTop + .017, 28.94, .3),
+    shift(PROPS.shoesOnPlank(), SHOES[0], ground(...SHOES) + LIFT, SHOES[1], SLANT),
+    lie('lineCoil', ...COIL, .89), lie('campStool', 4.12, 29.98, .6),
+    shift(PROPS.flask({ far: 1 }), 6.02, caseTop, 28.85, 1.1),
+    shift(PROPS.teaTowel(), 5.86 + .21 * Math.sin(.25), caseTop, 28.92 + .21 * Math.cos(.25), .25),
+  ] : [shift(rowboat(), 17, 0, 22.6, 2.9)];
   const w = weld([m, ...gear]); return { ...m, position: w.position, normal: w.normal, color: w.color, aux: w.aux, uv: w.uv, edge: w.edge, more: w.more, index: w.index };
 }
 /** Put a finished mesh down somewhere, as geometry only. */
