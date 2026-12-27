@@ -121,10 +121,13 @@ test('the whole rail, including the one outlier, fits in each shot from the stoo
     };
     for (const bank of ['yard', 'town'] as const) {
       turn(bank === 'yard' ? 'west' : 'east', 1); turn(bank + 'Lights', 1.7);
+      let left = 1, right = -1;
       for (const { x, y, z } of listeners(bank, show[bank], true)) {
         const p = new Vector3(x, y + 2.1, z).project(cam);
         assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1);
+        left = Math.min(left, p.x); right = Math.max(right, p.x);
       }
+      assert.ok(right - left > 1, 'the lights fill at least half the width');
       turn('band', 1);
     }
   }
@@ -168,7 +171,15 @@ test('the recorded tide moves the boat, never reverses and clears between storie
   assert.equal(ferry().x, 6.2); assert.equal(ferry().speed, 0);
   c.say({ finish: true }, false);
   assert.ok(tide(show.back, 2) > .54); assert.ok(Math.abs(tide(show.back, 2) - .70) < .001);
+  let disposed = 0;
+  air.traverse(mesh => {
+    if (mesh instanceof InstancedMesh) {
+      mesh.addEventListener('dispose', () => disposed++);
+      mesh.geometry.addEventListener('dispose', () => disposed++);
+    }
+  });
   c.forget(); assert.equal(air.children.length, 0); assert.equal(tide(show.back), 0);
+  assert.equal(disposed, 8, 'release the four instance buffers and four geometries');
   c.say({ ...show, held: true, swing: 'quiet' }, true); assert.equal(tide(show.back), .81); assert.equal(ferry().x, 6.2);
   c.say({ finish: true }, false); assert.equal(tide(show.back, 8), .81);
   c.forget(); paint.dispose();
