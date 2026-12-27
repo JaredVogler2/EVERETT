@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, InstancedMesh, PerspectiveCamera, ShaderMaterial, Vector3 } from 'three';
+import { Group, InstancedMesh, PerspectiveCamera, Ray, ShaderMaterial, Vector3 } from 'three';
 import { LINUS, PIM } from '../src/core/evening.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import { Ground, deck } from '../src/play/ground.ts';
@@ -87,15 +87,36 @@ test('there is room between the families and a single distant light only on the 
 
 test('the lamp stands and the rowboat are independent of the tide', () => {
   const bar = spit({ height: 1, concert: true });
+  const ordinary = spit({ height: 1 });
+  assert.ok(ordinary.marks['spit.boat'] && ordinary.marks['spit.edge']);
+  assert.equal(ordinary.marks['spit.drummer'], undefined);
+  assert.equal(ordinary.anchors['spit.lamp1'], undefined);
+  assert.equal(ordinary.anchors['spit.drum'], undefined);
   assert.equal(bar.marks['spit.boat'], undefined);
   const a = bar.anchors['spit.lamp1'], b = bar.anchors['spit.lamp2'], d = bar.anchors['spit.drum'];
   assert.ok(a[0] > d[0] && d[0] > b[0]);
   assert.ok([a, b].every(p => bar.solids.some(s => Math.abs(s.x - p[0]) < .01 && Math.abs(s.z - p[2]) < .01 && Math.abs(s.y1 - p[1]) < .01)));
   assert.ok(bar.anchors['spit.lamp0'][1] > .81);
+  // A seated mark can still float above the mesh, especially out on the
+  // sloping part of the island. Check the seat top and the bed below it.
+  for (const name of ['spit.drummer', 'spit.chair', 'spit.piano', 'spit.c', 'spit.o']) {
+    const { at: [x, y, z], h } = bar.marks[name];
+    const ray = new Ray(new Vector3(x, y + 2, z), new Vector3(0, -1, 0)), hit = new Vector3();
+    const p = new Vector3(), q = new Vector3(), r = new Vector3();
+    let sand = -Infinity, seat = -Infinity;
+    for (let i = 0; i < bar.index.length; i += 3) {
+      p.fromArray(bar.position, 3 * bar.index[i]); q.fromArray(bar.position, 3 * bar.index[i + 1]); r.fromArray(bar.position, 3 * bar.index[i + 2]);
+      if (!ray.intersectTriangle(p, q, r, false, hit)) continue;
+      if (bar.aux[4 * bar.index[i]] % 16 === M.ground) sand = Math.max(sand, hit.y);
+      else seat = Math.max(seat, hit.y);
+    }
+    assert.ok(Math.abs(y - sand) < .02, name + ' rests on the sand');
+    assert.ok(Math.abs(y + h - seat) < .007, name + ' has a lid to sit on');
+  }
   // The damp patches are in the sand mesh, so a rising surface leaves
   // nothing stuck to the water under the musicians.
   assert.ok(bar.more);
-  for (const name of ['spit.mike', 'spit.b', 'spit.c', 'spit.o']) {
+  for (const name of ['spit.mike', 'spit.b', 'spit.c', 'spit.o', 'spit.chair', 'spit.piano']) {
     const [x, y, z] = bar.marks[name].at;
     let dark = false;
     for (let i = 0; i < bar.position.length / 3; i++) {
@@ -106,12 +127,20 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
   }
 });
 
-test('the whole rail, including the one outlier, fits in each shot from the stool', () => {
+test('all four faces and then the whole rail fit in the shots from the stool', () => {
   const bar = spit({ height: 1, concert: true }), set = new Theatre({}).set;
   const stool = bar.marks['spit.drummer'], point = (name: string) => new Vector3(...bar.anchors['spit.' + name]);
   for (const aspect of [1440 / 900, 390 / 844, 844 / 390]) {
     const cam = new PerspectiveCamera(58, aspect, .03, 600), eye = new Eye(cam, set);
     eye.settle({ ...stool, body: set.land, stand: true, at: new Vector3(...stool.at) }, 'sit', point('band'));
+    cam.updateMatrixWorld();
+    for (const name of ['spit.mike', 'spit.b', 'spit.c', 'spit.o']) {
+      const mark = bar.marks[name], [x, y, z] = mark.at;
+      for (const side of [-.13, .13]) {
+        const head = new Vector3(x + side, y + (mark.pose === 'sit' ? 1.26 : 1.64), z).project(cam);
+        assert.ok(Math.abs(head.x) < .97 && Math.abs(head.y) < .85, name + ' has both cheeks in frame');
+      }
+    }
     const turn = (name: string, seconds: number) => {
       const near = CLOSE['spit.' + name], at = () => point(name);
       eye.attend(at, { force: true, rate: 2.6, hold: !!near });

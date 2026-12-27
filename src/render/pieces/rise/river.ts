@@ -39,23 +39,76 @@ export function rowboat(opt?: Opt): Mesh {
 
 // ---- the spit
 const S = LAND.spit;
+// Keep the cases behind the standing pair. From Dell's stool, even in
+// portrait the seated players' faces then clear June's and Bix's shoulders.
+const MIKE: V2 = [5.57, 30.34], REED: V2 = [6.44, 30.41], BRUSHES: V2 = [4.87, 30.06], TUBA: V2 = [7.13, 30.06];
+const CHAIR: V2 = [2.3, 31.9], TIN: V2 = [8.95, 32.55];
+const STOOL = 33.71;
+
+/** Where to come back for the band. Blue and bone for the feet, like the
+ * pole they take soundings with. The lower line will go under first. */
+function landingLine(k: Kit) {
+  k.at(6.17, 0, 12.6, .18, k => {
+    k.paint(SOAKED).box(.16, 2.24, .16, 0, -.28, 0).solid(.16, .16, 0, 0, -.28, 2.24);
+    for (let i = 1; i <= 5; i++) {
+      const y = .3048 * i;
+      k.paint(tint(P.white, i % 2 ? 0xddd2b5 : 0x305464)).box(.135, .303, .015, 0, y, .087);
+      k.paint(P.iron).box(.053, .019, .01, -.041, y + .15, .098);
+    }
+    k.paint(P.iron).box(.183, .036, .176, 0, 1.861, 0).torus(.052, .012, .096, .826, .072, 8, 4);
+    k.paint(SILVER).cyl(.1, 1.22, .8, -.34, -.1, 7, .082).solid(.2, .2, .8, -.1, -.34, 1.22, true);
+    k.paint({ c: 0xb79d71, m: M.rope, vary: .09 });
+    k.tube([[.08, .79, .07], [.19, .71, .08], [.38, .58, .066], [.53, .56, .048], [.71, .64, .01], [.8, .736, 0]], .019, 4, false);
+    k.at(.8, .735, -.1, 0, k => { k.pitch(HALF); for (const z of [0, .036]) k.torus(.1, .019, 0, 0, z, 8, 4); });
+    k.tube([[.89, .7, -.04], [.92, .59, -.03], [.91, .44, -.012], [.95, .26, .07]], .017, 4, false);
+  });
+}
+
+// Two possible seats, one in each turn to the banks.
+function fishBox(k: Kit) {
+  crate(k, .5, .46, .4, { c: 0x8a7c62, m: M.wood, vary: .1 }, 'over');
+  for (const x of [-.19, .19]) {
+    k.paint(tint(P.iron, 0x444c50)).box(.025, .42, .008, x, .021, .203);
+    for (const y of [.053, .411]) k.paint(P.steel).box(.01, .01, .009, x, y, .21);
+  }
+  k.paint(P.rope).tube([[-.112, .4, .2], [-.081, .349, .222], [.004, .322, .232], [.08, .344, .225], [.112, .4, .2]], .012, 4, false);
+}
+
+/** Someone has sewn a pad to the lid. Leave the bail down for Thea. */
+function pianoSeat(k: Kit) {
+  const side = (p: Paint, profile: V2[]) => k.paint(p).lathe(profile, 12, 0, 0, 0, { caps: false });
+  side(tint(P.steel, 0x768484, { vary: .06 }), [[.166, -.025], [.17, .032], [.19, .29], [.194, .43]]);
+  side(tint(P.iron, 0x51514a), [[.174, -.025], [.176, .019], [.171, .028]]);
+  side(tint(P.white, 0x9f8850), [[.176, .087], [.179, .113]]);
+  side(P.steel, [[.192, .408], [.203, .414], [.203, .441], [.187, .447]]);
+  k.paint(tint(P.canvas, 0xa28c6c, { wind: 0 })).lathe([[.184, .441], [.205, .45], [.205, .467], [.18, .48], [.072, .485], [.051, .48]], 12);
+  k.at(0, .462, 0, 0, k => { k.pitch(HALF).paint(P.rope).torus(.205, .004, 0, 0, 0, 14, 3); });
+  for (const x of [-.194, .194]) k.paint(P.iron).box(.027, .056, .042, x, .302, 0);
+  k.paint(P.steel).tube(Array.from({ length: 13 }, (_, i): V3 => {
+    const a = Math.PI * i / 12; return [.206 * Math.cos(a), .33 - .106 * Math.sin(a), .214 * Math.sin(a)];
+  }), .005, 4, false);
+  rod(k.paint(SILVER), [-.06, .226, .211], [.06, .226, .211], .015);
+}
+
 // The sand holds water where they have trampled it. The boxes, the plank
 // of shoes and the bucket also shut out some of the sky. Keep this in the
 // ground itself so the river can cover it without a second layer of paint.
 function pressed(x: number, z: number) {
   const shade = (a: number, b: number, w: number, d: number) => Math.exp(-(((x - a) / w) ** 2 + ((z - b) / d) ** 2));
   const feet = (a: number, b: number) => .28 * shade(a, b, .39, .29) + .3 * (shade(a - .13, b, .112, .17) + shade(a + .13, b, .112, .17));
-  const boxes = shade(4.79, 30.854, .33, .34) + shade(7.26, 30.825, .32, .34) + shade(5.86, 28.92, .35, .32)
+  const boxes = shade(...BRUSHES, .33, .34) + shade(...TUBA, .32, .34) + shade(5.86, 28.92, .35, .32)
     + shade(4.9, 32.36, .34, .33) + shade(7.1, 32.36, .34, .33) + shade(5.26, 31.12, .2, .19);
   const plank = shade(6.42, 29.32 - .54 * (x - 6.42), .85, .25);
-  return Math.min(.76, feet(5.54, 30.42) + feet(6.55, 30.49) + boxes * .72 + plank * .55);
+  const seats = shade(...CHAIR, .36, .35) + shade(...TIN, .33, .32);
+  return Math.min(.76, feet(MIKE[0], MIKE[1] + .08) + feet(REED[0], REED[1] + .08) + (boxes + seats) * .72 + plank * .55);
 }
 /** More corners on the two middle strips. Keep the shoreline and the
  * shape of the pools exactly as they are on other visits to the island. */
-function sandGrid(n: number, close: boolean) {
+function sandGrid(n: number, close: boolean, across = false) {
   const axis: number[] = [];
   for (let i = 0; i < n; i++) {
-    const d = Math.abs(i + .5 - n / 2), steps = !close ? 1 : d < 1 ? 14 : d < 2 ? 4 : 1;
+    const seats = across && (i === 2 || i === 8);
+    const d = Math.abs(i + .5 - n / 2), steps = !close ? 1 : d < 1 ? 14 : d < 2 || seats ? 4 : 1;
     for (let j = 0; j < steps; j++) axis.push(i + j / steps);
   }
   axis.push(n); return axis;
@@ -64,11 +117,11 @@ function sandGrid(n: number, close: boolean) {
 export function spit(opt?: Opt): Mesh {
   const k = bench(4820), dry = num(opt, 'height', 0) >= .5, top = dry ? .44 : -.3, { wide, mid, sand } = profile(top);
   const nz = 26, nx = 12, wet = 0x85765b, pale = 0xb9a883, SAND: Paint = { c: pale, m: M.ground, v: 3, vary: 0 }, rows: V3[][] = []; for (let i = 0; i <= nz; i++) { const v = i / nz, z = lerp(NORTH, SOUTH, v), w = wide(v), m = mid(v); rows.push(Array.from({ length: nx + 1 }, (_, j): V3 => { const u = (j / nx - 0.5) * 2; return [m + u * w * (1 + 0.05 * Math.sin(i * 2.3 + j)), sand(u, v), z + 0.4 * Math.sin(u * 2.1 + v * 7) * (i % nz ? 1 : 0)]; })); }
-  const close = dry && !!opt?.concert, across = sandGrid(nx, close), along = sandGrid(nz, close);
+  const concert = dry && !!opt?.concert, across = sandGrid(nx, concert, true), along = sandGrid(nz, concert);
   k.paint(SAND).net(across.length - 1, along.length - 1, (i, j) => {
     const r = across[i], c = along[j], a = Math.min(nx - 1, Math.floor(r)), b = Math.min(nz - 1, Math.floor(c));
     const axis = (k: number) => lerp(lerp(rows[b][a][k], rows[b][a + 1][k], r - a), lerp(rows[b + 1][a][k], rows[b + 1][a + 1][k], r - a), c - b);
-    const x = axis(0), z = axis(2), deep = close ? pressed(x, z) : 0;
+    const x = axis(0), z = axis(2), deep = concert ? pressed(x, z) : 0;
     const u = Math.abs(r / nx - .5) * 2, q = patchy(x, z, 2.6), low = ease(.35, .95, u + .35 * (q - .5));
     return { p: [x, axis(1), z], n: [(r / nx - .5) * .25, 1, 0], u: x, v: -z, dim: 1 - deep,
       c: dry ? shade(shade(pale, 0xc4b591, q), wet, low + .32 * deep) : shade(0x7f7552, 0x4f5a4a, u), damp: dry ? .62 * low + .24 * deep : .6, worn: .1 };
@@ -88,13 +141,15 @@ export function spit(opt?: Opt): Mesh {
   k.at(-1.6, 0.35, 50.0, 0.35, k => { k.roll(0.09).paint(SOAKED).box(0.11, 1.9, 0.11, 0, -0.4, 0).paint(tint(P.white, 0xc9c0a6)).box(0.86, 0.34, 0.03, 0.02, 1.12, 0.07); k.paint(tint(P.navy, 0x33424c)).letters('SOFT', 0.17, 0.02, 1.2, 0.087, { weight: 0.032, track: 0.3 }); });
   // Where five people sit down, and what they sit on. Everybody within three metres of the drum, nobody in front of anybody, and the river behind her.
   const ground = (x: number, z: number) => { const v = (z - NORTH) / (SOUTH - NORTH); return sand((x - mid(v)) / wide(v), v) - 0.012; }, box = (x: number, z: number, ry: number, w: number, h: number, d: number, c: number, up = 0) => k.at(x, ground(x, z) + up, z, ry, k => crate(k, w, h, d, { c, m: M.wood, vary: 0.1 }, 'over'));
-  if (dry) {
-    box(7.26, 30.825, -0.43, 0.46, 0.5, 0.4, 0x8a7c62); box(4.79, 30.854, 0.42, 0.5, 0.45, 0.38, 0x77705f); box(5.86, 28.92, 0.25, 0.5, 0.4, 0.36, 0x857a66);
+  const y = top - 0.02; k.floor(4.4, 25, S.x, y, 30); for (const s of [-1, 1]) k.at(S.x + s * 4.1, 0, 30, s > 0 ? 0 : Math.PI, k => { k.floor(3.8, 23, 0, y - 0.03, 0, y - 0.32); }); for (const [z0, z1, w] of [[12.6, 17.6, 6.4], [42.4, 47.4, 6.4]] as const) k.floor(w, z1 - z0, mid((z0 - NORTH) / 38), y - 0.05, (z0 + z1) / 2);
+  k.mark('spit.stage', S.x, y, S.z, Math.PI).mark('spit.edge', 6.2, y - .05, 14.2, 0);
+  if (concert) {
+    landingLine(k);
+    box(...TUBA, -.34, .46, .5, .4, 0x8a7c62); box(...BRUSHES, .34, .5, .45, .38, 0x77705f); box(5.86, 28.92, .25, .5, .4, .36, 0x857a66);
     // A light for each side of the drum, as high as a chest and not a finger higher: two boxes for the one, a keg and a box for the other.
     box(4.9, 32.36, 0.3, 0.38, 0.46, 0.34, 0x7f7462); box(4.9, 32.355, -0.08, 0.33, 0.46, 0.3, 0x8d8068, 0.46); k.solid(0.38, 0.36, 4.9, 32.36, ground(4.9, 32.36), 0.92);
     k.at(7.1, ground(7.1, 32.36), 32.36, 0.4, k => { k.paint({ c: 0x6f5e45, m: M.wood, vary: 0.1 }).lathe([[0.185, 0], [0.222, 0.13], [0.234, 0.26], [0.222, 0.39], [0.185, 0.52], [0.176, 0.505], [0.001, 0.505]], 14, 0, 0, 0, { caps: false }); k.paint(P.iron); for (const [q, r] of [[0.05, 0.203], [0.17, 0.231], [0.35, 0.231], [0.47, 0.203]] as const) k.lathe([[r, q - 0.014], [r + 0.002, q + 0.014]], 14, 0, 0, 0, { caps: false }); }); box(7.1, 32.36, -0.3, 0.34, 0.4, 0.3, 0x807560, 0.52); k.solid(0.44, 0.44, 7.1, 32.36, ground(7.1, 32.36), 0.92);
-    // From the stool, keep June and the clarinet in the narrowest frame.
-    k.anchor('spit.band', 5.98, 1.36, 30.38);
+    k.anchor('spit.band', S.x, 1.08, 30.38);
     // The rail itself, for the verse. The nearer marks below are where
     // the two echoes come from and stay far enough apart to hear in stereo.
     k.anchor('spit.yardLights', -229, 3.8, -8).anchor('spit.townLights', 205, 3.8, 12);
@@ -102,16 +157,21 @@ export function spit(opt?: Opt): Mesh {
     // A worn pile by the SOFT sign. Even the last high wash leaves the light clear.
     k.paint(SOAKED).cyl(.155, 1.34, 1.9, -.35, 47.1, 9).solid(.31, .31, 1.9, 47.1, -.35, 1.34, true).anchor('spit.lamp0', 1.9, .99, 47.1);
     bucket(k, 5.26, ground(5.26, 31.12), 31.12, tint(P.steel, 0x7f8f92), 0.13, 0.24, 0.6);
-  }
-  // Two boxes from the fish tables, one to sit on. The river can have them back.
-  k.at(2.3, top - 0.14, 31.9, 1.9, k => crate(k, 0.5, 0.44, 0.4, { c: 0x8a7c62, m: M.wood, vary: 0.1 }));
-  k.at(S.x, top - 0.03, 33.1, 0.12, k => crate(k, 0.44, 0.48, 0.42, { c: 0x7d7360, m: M.wood, vary: 0.1 })); k.at(8.95, ground(8.95, 32.55), 32.55, -2.75, k => { k.paint({ c: 0x6f7f84, m: M.paint, vary: 0.04 }).cyl(0.2, 0.46, 0, 0, 0, 10); k.paint(tint(P.canvas, 0x8a7f63, { m: M.cloth })).cyl(0.21, 0.03, 0, 0.455, 0, 10); });
-  const y = top - 0.02; k.floor(4.4, 25, S.x, y, 30); for (const s of [-1, 1]) k.at(S.x + s * 4.1, 0, 30, s > 0 ? 0 : Math.PI, k => { k.floor(3.8, 23, 0, y - 0.03, 0, y - 0.32); }); for (const [z0, z1, w] of [[12.6, 17.6, 6.4], [42.4, 47.4, 6.4]] as const) k.floor(w, z1 - z0, mid((z0 - NORTH) / 38), y - 0.05, (z0 + z1) / 2);
-  k.mark('spit.stage', S.x, y, S.z, Math.PI).mark('spit.edge', 6.2, y - 0.05, 14.2, 0).mark('spit.mike', 5.54, ground(5.54, 30.34), 30.34, 0.2).mark('spit.b', 6.55, ground(6.55, 30.41), 30.41, -0.16).mark('spit.c', 4.81, ground(4.81, 30.9), 30.9, 0.42, 'sit', 0.45).mark('spit.o', 7.24, ground(7.24, 30.87), 30.87, -0.43, 'sit', 0.5).mark('spit.drummer', S.x, y, 33.1, Math.PI, 'sit', 0.5).mark('spit.chair', 2.3, y - 0.12, 31.9, 1.9, 'sit', 0.46).mark('spit.piano', 8.95, ground(8.95, 32.55), 32.55, -2.75, 'sit', 0.48);
-  if (!opt?.concert) k.at(17.0, 0, 22.6, 2.9, k => { k.floor(2.4, 0.66, -0.2, 0.055, 0).mark('spit.boat', 0.16, 0.055, 0, -HALF, 'sit', 0.255); });
-  k.anchor('spit.drum', S.x, y, 32.2).anchor('spit.west', -34, 2.4, 22).anchor('spit.east', 44, 2.4, 20).anchor('spit.sign', -1.55, 1.65, 50.1).anchor('spit.heron', 8.8, y - 0.08, 19.4); k.zone('spit', 13, 6, 38, S.x, y - 0.3, 30, 1, 'open'); if (!dry) return k.build(); const m = k.build(), put = (n: string, x: number, z: number, ry: number, up = 0, o: Opt = {}) => shift(PROPS[n](o), x, ground(x, z) + up, z, ry), lie = (n: string, x: number, z: number, ry: number) => { const m = shift(PROPS[n](), x, 0.012, z, ry), p = m.position; for (let i = 0; i < p.length; i += 3) p[i + 1] += ground(p[i], p[i + 2]); return m; };
+    k.at(CHAIR[0], ground(...CHAIR), CHAIR[1], 1.9, fishBox);
+    k.at(TIN[0], ground(...TIN), TIN[1], -1.2, pianoSeat);
+    box(S.x, STOOL, .12, .44, .5, .42, 0x7d7360);
+    k.mark('spit.mike', MIKE[0], ground(...MIKE), MIKE[1], .16).mark('spit.b', REED[0], ground(...REED), REED[1], -.15);
+    k.mark('spit.c', BRUSHES[0], ground(...BRUSHES), BRUSHES[1], .34, 'sit', .45);
+    k.mark('spit.o', TUBA[0], ground(...TUBA), TUBA[1], -.34, 'sit', .5);
+    k.mark('spit.drummer', S.x, y, STOOL, Math.PI, 'sit', .5);
+    k.mark('spit.chair', CHAIR[0], ground(...CHAIR), CHAIR[1], 1.9, 'sit', .46);
+    k.mark('spit.piano', TIN[0], ground(...TIN), TIN[1], -2.75, 'sit', .48);
+    k.anchor('spit.drum', S.x, y, STOOL - .9);
+  } else k.at(17.0, 0, 22.6, 2.9, k => { k.floor(2.4, 0.66, -0.2, 0.055, 0).mark('spit.boat', 0.16, 0.055, 0, -HALF, 'sit', 0.255); });
+  k.anchor('spit.west', -34, 2.4, 22).anchor('spit.east', 44, 2.4, 20).anchor('spit.sign', -1.55, 1.65, 50.1).anchor('spit.heron', 8.8, y - 0.08, 19.4); k.zone('spit', 13, 6, 38, S.x, y - 0.3, 30, 1, 'open'); if (!dry) return k.build(); const m = k.build(), put = (n: string, x: number, z: number, ry: number, up = 0, o: Opt = {}) => shift(PROPS[n](o), x, ground(x, z) + up, z, ry), lie = (n: string, x: number, z: number, ry: number) => { const m = shift(PROPS[n](), x, 0.012, z, ry), p = m.position; for (let i = 0; i < p.length; i += 3) p[i + 1] += ground(p[i], p[i + 2]); return m; };
   // His bag with nothing in it. Her reeds and a rag. All ten shoes in a row on a plank, so the river would have to ask. A line, a flask, a tea towel.
-  const w = weld([m, ...(opt?.concert ? [] : [shift(rowboat(), 17.0, 0, 22.6, 2.9)]), lie('tubaBag', 8.2, 30.75, 0.9), put('clarinetCase', 5.79, 28.94, 0.3, 0.418), put('shoesOnPlank', 6.42, 29.32, 0.5, -0.006), lie('lineCoil', 5.46, 31.74, 0.7), put('campStool', 4.12, 30.62, 0.6, 0.004), put('flask', 6.04, 28.86, 1.1, 0.401, { far: 1 }), put('teaTowel', 6.0, 29.07, 0.25, 0.401)]); return { ...m, position: w.position, normal: w.normal, color: w.color, aux: w.aux, uv: w.uv, edge: w.edge, more: w.more, index: w.index };
+  const gear = concert ? [lie('tubaBag', 8.2, 30.02, 0.9), put('clarinetCase', 5.79, 28.94, 0.3, 0.418), put('shoesOnPlank', 6.42, 29.32, 0.5, -0.006), lie('lineCoil', 5.46, 31.74, 0.7), put('campStool', 4.12, 29.98, 0.6, 0.004), put('flask', 6.04, 28.86, 1.1, 0.401, { far: 1 }), put('teaTowel', 6.0, 29.07, 0.25, 0.401)] : [shift(rowboat(), 17.0, 0, 22.6, 2.9)];
+  const w = weld([m, ...gear]); return { ...m, position: w.position, normal: w.normal, color: w.color, aux: w.aux, uv: w.uv, edge: w.edge, more: w.more, index: w.index };
 }
 /** Put a finished mesh down somewhere, as geometry only. */
 function shift(m: Mesh, x: number, y: number, z: number, ry: number): Mesh { const c = Math.cos(ry), s = Math.sin(ry), p = m.position.slice(), n = m.normal.slice(); for (let i = 0; i < p.length; i += 3) { const a = p[i], b = p[i + 2]; p[i] = x + a * c + b * s; p[i + 1] += y; p[i + 2] = z - a * s + b * c; } for (let i = 0; i < n.length; i += 4) { const a = n[i], b = n[i + 2]; n[i] = Math.round(a * c + b * s); n[i + 2] = Math.round(-a * s + b * c); } return { ...m, position: p, normal: n, marks: {}, anchors: {}, floors: [], solids: [], zones: [], lights: [] }; }
