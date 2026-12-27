@@ -1,7 +1,8 @@
 // Under the hull. Every lamp anybody has hung out for somebody else lets a
 // line of light down through the water, and here you can get hold of one.
 import { KNOCK, spoken } from '../core/rhythm.ts';
-import type { Act, Script } from '../core/scene.ts';
+import type { Cmd } from '../core/game.ts';
+import type { Act, Ask, Reply, Script } from '../core/scene.ts';
 import type { World } from '../core/world.ts';
 import { AFTERNOONS, NOON } from './afternoons/index.ts';
 import { clear } from './afternoons/noon.ts';
@@ -26,6 +27,42 @@ export const THREADS: Thread[] = [
 
 /** How much of what people have dropped you can look at in one go. */
 export const REACH = 5;
+
+// An afternoon can vanish, or move to another page of the shelf. One trip
+// back to the lights then takes the place of a whole visit to the river.
+// Follow the player's destinations in order, never the new visit numbers.
+const drift = /^under(?:~\d+)?\/drift(?:#\d+)?$/, shelf = /^under(?:~\d+)?\/shelf(?:#\d+)?$/;
+export function retrace(log: readonly Cmd[], at: number) {
+  let i = at;
+  const pages = new Set<string>();
+  return (ask: Ask): Reply | undefined => {
+    const can = (a: string) => ask.acts.some(x => x.id === a && !x.off && !x.meta);
+    const alone: Reply = { a: ask.self, s: 1 };
+    if (drift.test(ask.key)) {
+      pages.clear();
+      while (i < log.length) {
+        const c = log[i++];
+        if (!drift.test(c.k)) continue;
+        if (c.s) return alone;
+        if (can(c.a)) return { a: c.a, w: c.w };
+      }
+      return alone;
+    }
+    if (!shelf.test(ask.key)) return;
+    // Keep real page turns, even if the player went all the way round.
+    while (i < log.length && shelf.test(log[i].k)) {
+      const c = log[i];
+      if (c.s) { i++; return alone; }
+      if (can(c.a)) { i++; return { a: c.a, w: c.w }; }
+      if (c.a === 'along') { i++; continue; }
+      // A different number of things got lost. Look once on each page.
+      const page = ask.acts[0].id;
+      if (can('along') && !pages.has(page)) { pages.add(page); return { a: 'along' }; }
+      i++; break;
+    }
+    return alone;
+  };
+}
 
 export const under: Script = function* (s) {
   // Going off for somebody's afternoon and coming back is still the same time down here.

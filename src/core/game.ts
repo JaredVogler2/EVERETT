@@ -26,6 +26,8 @@ export interface Rig {
   content: string;
   /** Scenes that can also open a history of their own, and what each has to be told about the one it is leaving. */
   doors?: Record<string, (w: World) => Record<string, unknown>>;
+  /** Navigation through optional scenes can outlive the visit numbers in the log. */
+  retrace?: (log: readonly Cmd[], at: number) => (ask: Ask) => Reply | undefined;
 }
 export interface GameDoc { rules: string; content: string; seed: number; here: string; count: number; branches: Branch[]; /** What's been found out at the table. It belongs to the town, not to any one history of it. */ table?: Found[] }
 /** A scene boundary put away for later, so that opening a save does not mean living it all again. */
@@ -290,8 +292,12 @@ export class Game {
     const first = o.bend ? undefined : known.find(d => d.key in changes); let i = 0; if (first) for (let n = 0; n < stops.length; n++) if (stops[n].tag === first.scene) i = n;
     const stop: Stop = o.bend ? { ...stops[0], world: stops[0].world.clone() } : stops[i]; if (o.bend) Object.assign(stop.world.story.flags, o.bend);
     const said = new Map(b.log.map(c => [c.k, c])), meant = new Map(was.decisions.map(d => [d.key, said.get(d.ask)])), log = (o.after?.log ?? b.log).slice(0, stop.at).map(copyAnswer), run = new Run(this.rig, stop, [], stops.slice(0, i + 1));
+    // Start at this stop in the history whose prefix we actually kept. A
+    // replay back at the beginning always has the original choices to use.
+    const retrace = this.rig.retrace?.(stop.at && o.after ? o.after.log : b.log, stop.at);
     run.world.changes = { ...all };
     const answer = (ask: Ask): Reply => {
+      const way = retrace?.(ask); if (way) return way;
       const can = (a?: string) => ask.acts.some(x => x.id === a && !x.off && !x.meta), change = all[ask.settles], old = said.get(ask.key), then = meant.get(ask.settles);
       const again = (c: Cmd): Reply => c.s ? { a: ask.self, s: 1 } : { a: c.a, p: c.p === undefined ? undefined : structuredClone(c.p), w: c.w };   // left to themselves then, left to themselves now
       // They look around as they did before, and then do the other thing.
