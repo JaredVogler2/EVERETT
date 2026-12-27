@@ -111,7 +111,12 @@ export class Performer {
   async stand_(s: Tableau, t: number, scene: string, gone: () => boolean): Promise<void> {
     const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), [...this.covers(s.place, new Map<number, { mark?: Handle; stance?: string; act?: string }>([[s.you.pid, s.you], ...Object.entries(s.cast).map(([pid, p]): [number, typeof p] => [Number(pid), p])])), ...Object.entries(s.sets)]), c.actors.ready(cast)]); if (gone()) return;
     light.uMemory.value = s.sets.memory?.on ? 1 : 0; for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, t, 0, c.eye.at, c.eye.ahead);
-    c.actors.only(new Set(cast)); for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p); c.things.clear(new Set(Object.keys(s.things))); for (const [id, x] of Object.entries(s.things)) void c.things.put(id, x.at, x.state);
+    c.actors.only(new Set(cast));
+    for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p);
+    c.things.clear(new Set(Object.keys(s.things)));
+    // A comparison freezes one side as soon as this promise resolves.
+    // Keep every prop in the shot, including the last one out of the shop.
+    await Promise.all(Object.entries(s.things).map(([id, x]) => c.things.put(id, x.at, x.state)));
   }
   private stand(pid: number, mark: Handle, p: Tableau['cast'][string], soft = false) { if (this.c.actors.people[pid]) this.c.actors.put(pid, mark, p, false, soft); }
   /** On their way out when the picture changes. */
