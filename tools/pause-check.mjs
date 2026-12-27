@@ -180,6 +180,26 @@ check('reading it instead, from the door to the first bell and back again',async
   await kept(page); const was=await how(page); await page.reload(); await back(page); assert.equal(await page.evaluate(()=>everett.settings.mode),'read','it is remembered'); assert.ok(await page.getByRole('button',{name:'Watch it instead of reading it'}).isVisible()); await picture(page,'back-reading'); await goOn(page); assert.deepEqual(await how(page),was); await ctx.close();
 });
 
+check('Pim can give the hammer back while the note is still moving',async g=>{
+  const {ctx,open}=await person(g,{hasTouch:true}), page=await open('&read&from=gus1&until=gus1/tuner');
+  await asked(page);
+  const was=await how(page), pim=page.getByRole('button',{name:/Give Pim the hammer/});
+  assert.equal(was.key,'gus1/tuner');
+  for(const touch of [true,false]){
+    if(touch)await pim.tap(); else await page.keyboard.press('Enter');
+    await page.locator('.r-grip .pitch').filter({hasText:'sharp'}).waitFor();
+    if(touch)await page.getByRole('button',{name:'Not yet'}).tap(); else await page.keyboard.press('Escape');
+    assert.equal(await focus(page),'pim');
+    assert.deepEqual(await how(page),was);
+  }
+  // Left to herself, she gets there without any need to time a key press.
+  await pim.tap();
+  await page.locator('.read-acts [data-id=left]').waitFor();
+  assert.equal((await how(page)).key,'gus1/left');
+  assert.match(await text(page,'.read-page'),/One note\. It stands up straight\./);
+  await ctx.close();
+});
+
 // ---- and the next ----
 check('reload in the middle of a scene, of a crossing, and between two people',async g=>{
   const {ctx,open}=await person(g), page=await open(READ); await begin(page); const seen=[];
