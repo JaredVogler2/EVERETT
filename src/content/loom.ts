@@ -10,7 +10,7 @@ import { DELL, GUS, KIT, LINUS, PIM, type EveningChoices } from '../core/evening
 import { inside } from '../core/far.ts';
 import type { Game, Imagined } from '../core/game.ts';
 import type { SpotId } from '../core/places.ts';
-import { Scene, type Act, type Ask, type Decision, type Part, type Row, type View, type Work } from '../core/scene.ts';
+import { Scene, TOWN_BATCH, type Act, type Ask, type Decision, type Part, type Row, type View, type Work } from '../core/scene.ts';
 import type { PlaceView, TownApi, TownEvent, TownEventKind } from '../core/town/types.ts';
 import type { World } from '../core/world.ts';
 import { annal, called, FLOOR, named, shared } from './annals.ts';
@@ -125,7 +125,7 @@ function woven(town: TownApi, place: string, key: string, t: number): Stitch[] {
 const EVE = [GATE, TOKEN, BELL];
 /** What could have been said instead. */
 const others = (d: Decision): string[] => d.options.filter(o => !o.off && o.id !== d.chosen).map(o => o.id);
-function* later(town: TownApi, t: number, halt: () => boolean): Generator<Work, TownApi | null, void> { if (town.now >= t) return town; const c = town.clone(); while (!c.advance(t, 20_000)) { if (halt()) return null; yield { k: 'work', done: 0, of: 1 }; } return c; }
+function* later(town: TownApi, t: number, halt: () => boolean): Generator<Work, TownApi | null, void> { if (town.now >= t) return town; const c = town.clone(); while (!c.advance(t, TOWN_BATCH)) { if (halt()) return null; yield { k: 'work', done: 0, of: 1 }; } return c; }
 /** The minute both towns are looked at: the last one before whatever is going on now had begun. A scene tells the town things as it goes along, and only one of the two has got as far as that. */
 export const minute = (w: World): number => Math.min(w.t, w.town.now) - 1;
 /** How often a scene has been begun. */

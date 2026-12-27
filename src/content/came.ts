@@ -4,7 +4,7 @@
 import { at, DAY, HOUR } from '../core/clock.ts';
 import { evening, EVENING, JO, PIM, KIT, NELL, RUTH, SIX_PM } from '../core/evening.ts';
 import type { EveningChoices, EveningFacts, EveningNumbers } from '../core/evening.ts';
-import type { Work } from '../core/scene.ts';
+import { TOWN_BATCH, type Work } from '../core/scene.ts';
 import type { Feature } from '../core/town/lots.ts';
 import type { PlaceView, TownApi, TownCommand } from '../core/town/types.ts';
 import type { World } from '../core/world.ts';
@@ -60,7 +60,7 @@ export function cameOf(w: World): Told[] {
 
 // ---- one town twice
 /** A town that had this evening and nobody to decide anything after it, as it stands at `until`. A slice at a time, saying how many of the days are done. */
-export function* alone(t: TownApi, c: EveningChoices, until: number, steps = 4000): Generator<Work, TownApi, void> {
+export function* alone(t: TownApi, c: EveningChoices, until: number, steps = TOWN_BATCH): Generator<Work, TownApi, void> {
   const from = t.now, of = Math.max(1, Math.ceil((until - from) / DAY)), on = function* (to: number): Generator<Work, void, void> { while (!t.advance(to, steps)) yield { k: 'work', done: Math.floor((t.now - from) / DAY), of }; };
   for (const g of came(c, evening(c), EVENING)) { if (g.t < from) continue; if (g.t > until) break; yield* on(g.t); for (const o of g.tell) t.tell(o); }
   yield* on(until); return t;

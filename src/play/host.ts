@@ -58,7 +58,7 @@ export type Answer<R extends Request> = Answers[R['k']];
 /** How far along something long has got, and what it is in the middle of. */
 export type Step = (done: number, of: number, say?: string) => void;
 
-const SLICE = 24;
+const SLICE = 12;
 /** Everyone the page is about to have to draw or name. */
 function mentioned(v: View): Set<Pid> {
   const s = new Set<Pid>([v.who, v.stage.you.pid]), both = [v.stage, ...(v.pair ? [v.pair.stage] : [])]; for (const o of both) for (const k of Object.keys(o.cast)) s.add(Number(k));
@@ -69,6 +69,7 @@ function mentioned(v: View): Set<Pid> {
 
 export class Host {
   private game: TheGame | null = null; private queue: Promise<unknown> = Promise.resolve();
+  private pending = new Set<number>(); private active?: number;
   private stopped = new Set<number>(); private pause: () => Promise<void>;
   /** A copy for asking who is about, so that looking never builds the story's own town. */
   private peek: { world: World; key: string; walls: Map<number, Walls> } | null = null;
@@ -76,24 +77,43 @@ export class Host {
 
   /** One at a time, in the order they were asked. An answer that is on its way to a disk does not hold up the next one. */
   ask<R extends Request>(r: R, id = 0, step?: Step): Promise<Answer<R>> {
-    const run = this.queue.then(() => this.answer(r, id, step)); this.queue = run.catch(() => {}); return run.then(x => x instanceof Later ? x.rest : x) as Promise<Answer<R>>;
+    this.pending.add(id);
+    const run = this.queue.then(async () => {
+      this.active = id;
+      try { return await this.answer(r, id, step); }
+      finally { this.pending.delete(id); this.stopped.delete(id); this.active = undefined; }
+    });
+    this.queue = run.catch(() => {});
+    return run.then(x => x instanceof Later ? x.rest : x) as Promise<Answer<R>>;
   }
-  stop(id: number) { this.stopped.add(id); if (this.desk) this.desk.halted = true; }
+  stop(id: number) {
+    if (!this.pending.has(id)) return;
+    this.stopped.add(id);
+    if (this.active === id && this.desk) this.desk.halted = true;
+  }
 
   private async slice<T>(g: Generator<Work, T, void>, id: number, step?: Step, canStop = false): Promise<T> {
     let t = performance.now();
     for (;;) {
+      if (canStop && this.stopped.has(id)) { g.return(undefined as never); throw new Error('stopped'); }
       const r = g.next(); if (r.done) return r.value;
-      if (performance.now() - t > SLICE) { step?.(r.value.done, r.value.of, r.value.say); await this.pause(); if (canStop && this.stopped.delete(id)) throw new Error('stopped'); t = performance.now(); }
+      if (performance.now() - t > SLICE) { step?.(r.value.done, r.value.of, r.value.say); await this.pause(); t = performance.now(); }
     }
+  }
+  /** Branch letters and scene counts repeat in every save. A loose thread
+   * or half-lived alternative belongs only to the town we found it in. */
+  private seat(game: TheGame): Frame {
+    this.game = game; this.peek = null; this.had.clear();
+    this.desk = null; this.table_ = null; this.slack = null; this.lives = { of: '', map: new Map() };
+    return this.frame();
   }
   private get g(): TheGame { if (!this.game) throw new Error('Nothing has been started'); return this.game; }
   private async answer(r: Request, id: number, step?: Step): Promise<Answers[keyof Answers] | Later> {
     if (r.k === 'start' || r.k === 'open' || r.k === 'act' || r.k === 'fork' || r.k === 'enter' || r.k === 'visit') this.desk = null;
     switch (r.k) {
       case 'loose': { const had = this.had.get(this.g.here), l = await this.pull(r.places.filter(p => !had?.has(p)), id, step); return l && { place: l.place, name: this.g.world.town.place?.(l.place)?.name ?? l.place, spot: this.g.world.town.place?.(l.place)?.spot ?? 'floor' }; }
-      case 'start': this.game = await this.slice(Game.start(rig(), r.seed, r.scene, r.carry && carrying(r.carry)), id, step); this.peek = null; this.had.clear(); return this.frame();
-      case 'open': this.game = await this.slice(Game.open(rig(), r.doc, r.shelves), id, step); this.peek = null; this.had.clear(); return this.frame();
+      case 'start': return this.seat(await this.slice(Game.start(rig(), r.seed, r.scene, r.carry && carrying(r.carry)), id, step));
+      case 'open': return this.seat(await this.slice(Game.open(rig(), r.doc, r.shelves), id, step));
       case 'act': await this.slice(this.g.step(r.a, r.p, r.w), id, step); return this.frame();
       case 'fork': { const from = r.from ?? this.g.here, at = typeof r.at === 'number' ? r.at : this.g.find(r.at, from); if (at < 0) throw new RangeError('That never came up'); await this.slice(this.g.fork(at, r.name ?? '', from), id, step); this.peek = null; return this.frame(); }
       case 'enter': await this.slice(this.g.enter(r.a, r.p, r.w), id, step); this.peek = null; return this.frame();
@@ -137,7 +157,7 @@ export class Host {
     const under = this.desk instanceof Loom ? this.table_ : null; this.desk = null; if (v.k === 'up' && under) { this.desk = under; return this.table(await this.slice(under.again(), id, step), id, step); }
     this.peek = null; if (v.k === 'in') await this.slice(this.g.adopt(v.imagined, ''), id, step); else if (v.k === 'visit') await this.slice(this.g.visit(v.id), id, step); return this.frame();
   }
-  private vault = new Vault({ now: () => ({ doc: this.g.save(), shelves: this.g.shelves() }), raise: (doc, shelves) => this.slice(Game.open(rig(), doc, shelves), 0), seat: g => { this.game = g; this.peek = null; return this.frame(); } });
+  private vault = new Vault({ now: () => ({ doc: this.g.save(), shelves: this.g.shelves() }), raise: (doc, shelves) => this.slice(Game.open(rig(), doc, shelves), 0), seat: g => this.seat(g) });
   private known(w: World, pid: Pid, t = w.t): Known {
     const p = principal(pid), year = yearOf(t); if (p) return { first: p.first, last: p.last, pron: p.pron, age: p.age + year };
     const q = w.town.person(pid); return q ? { first: q.first, last: q.last, pron: q.pron, age: q.age } : { first: 'Somebody', last: '', pron: 'they', age: 40 };

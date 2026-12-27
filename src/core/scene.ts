@@ -129,6 +129,9 @@ export interface AskOptions {
   touches?: string[];
 }
 export interface Ask { k: 'ask'; key: string; /** The decision this question would settle. */ settles: string; acts: Act[]; who: Pid; self: string }
+/** Bound the work between opportunities to pause or cancel a replay.
+ * A single wake-up can update a whole workplace or neighbourhood. */
+export const TOWN_BATCH = 64;
 export interface Work { k: 'work'; done: number; of: number; /** What is being gone through, when it’s worth saying. */ say?: string }
 /** Part of a scene, split off, that still gets to ask things. */
 export type Part<T = void> = Generator<Ask | Work, T, Reply | undefined>;
@@ -250,7 +253,7 @@ export class Scene {
   /** Let the town live until t. Yields so that a long stretch can be watched, or called off. */
   *live(to: number): Generator<Work, void, Reply | undefined> {
     const from = this.world.town.now;
-    while (!this.world.town.advance(to, 6000)) yield { k: 'work', done: this.world.town.now - from, of: to - from };
+    while (!this.world.town.advance(to, TOWN_BATCH)) yield { k: 'work', done: this.world.town.now - from, of: to - from };
     this.world.t = Math.max(this.world.t, to); this.stage.t = this.world.t;
   }
 }

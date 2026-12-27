@@ -74,6 +74,20 @@ test('a synchronous post failure during loading retries locally, but a live work
 });
 /** Four years after an evening that was played, so that there is something to look into, and it takes a while. */
 const later = wander(3, 'nell', (_g, sc) => sc.at(-1) === 'gus3', { most: 300, town: 14 }).game.save();
+test('a loose thread must be found afresh after a save is opened', async () => {
+  const h = new Host(), ask = { k: 'loose' as const, places: ['works', 'playSquare', 'hats', 'station'] };
+  await h.ask({ k: 'open', doc: later });
+  const result = await h.ask(ask, 81);
+  assert.ok(result);
+  let ticks = 0;
+  assert.deepEqual(await h.ask(ask, 82, () => ticks++), result);
+  assert.equal(ticks, 0, 'within one scene the answer was already there');
+  // Same branch letter, same number of scenes. Even the very same save.
+  await h.ask({ k: 'open', doc: later });
+  await assert.rejects(h.ask(ask, 83, () => { ticks++; h.stop(83); }), /stopped/);
+  assert.equal(ticks, 1);
+});
+
 for (const threaded of [true, false]) test(`a long question is called off half way, ${threaded ? 'in a worker' : 'on the page'}: it stops, and nothing has happened`, async () => {
   const l = new Link(threaded ? () => on(new Thread()) : null), ask: Request = { k: 'loose', places: ['works', 'playSquare', 'hats', 'station'] }; await l.ask({ k: 'open', doc: later }); const before = await l.ask({ k: 'digest' }); let told = 0, all = 0;
   const j = l.job(ask, () => { if (++told === 2) j.stop(); }), r = await j.answer.then(x => String(x), (e: Error) => e.message); assert.match(r, /^(stopped|null)$/); assert.ok(told >= 2 && told < 12, `${told} times before it stopped`);
