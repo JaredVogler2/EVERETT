@@ -6,7 +6,7 @@ What it should look like is in [LOOK.md](LOOK.md). This page is for whoever has 
 
 `Stage.render()` in `src/render/stage.ts`, in this order:
 
-1. **Matter** (`matter.ts`). A few more surface pictures are unpacked and sent to the graphics chip. Color, relief and roughness for 38 scanned surfaces and twelve drawn leaves sit in two texture arrays: color with a paint mask, and slope, roughness and height.
+1. **Matter** (`matter.ts`, `sheets.ts`). Color, relief and roughness for 38 scanned surfaces and twelve drawn leaves sit in two texture arrays. The renderer clears each layer to its own neutral value before play. At most six source images may be decoding or waiting for upload together. It rebuilds the mip chain after eight layers, eight calls with a dirty chain or the final upload, whichever comes first. On the low tier [a full WebGL readback](../evidence/19.md) matched all 100 original layers. This bounds the decoded backlog even when a background tab misses frames.
 2. **Sky** (`air.ts`, `look.ts`, `sky.ts`, `cloud.ts`). The clear sky for this height of the sun is worked out on the processor, a few rows at a time, by following light through gas, dust and ozone. Clouds are marched into a panorama, one sixty-fourth of it at a time, and two finished panoramas are blended. The sky lights the town, so there is no separate number for "ambient".
 3. **Bounced light** (`bounce/`). See below.
 4. **Sun shadows** (`stage.ts`). Two or three rings of shadow round the camera. The far ones are redrawn less often (`suns` in `TIERS`), at once if you have gone too far from their middle, and never two in one frame. On a boat or the bus the near one is redrawn whenever you have moved three centimeters. A post whose shadow lags behind it flickers.

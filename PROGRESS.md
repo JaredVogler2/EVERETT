@@ -77,6 +77,12 @@ Status: active
 Evidence: [trying to break it](evidence/18.md)
 A hundred towns for thirty years, every law kept. All 21 planted faults are noticed. Open: the table of selfish people on more than two towns, the long browser run, the acceptance run in one piece, and any browser but Chromium.
 
+## 19 · Loading and recovery
+Status: active
+Evidence: [WebGL readback and worker recovery](evidence/19.md)
+
+`node tools/atlas-check.mjs --before .cache/original --site .cache/film1 --tier low` on Chromium and software EGL measured 50 → 6 simultaneous decoded scans. Every finished pixel matched. See the report for flags. `node --test test/sheets.test.ts test/link.test.ts test/shop.test.ts` exercises failures and retries. Next measure higher detail, long sessions and real hardware. A capped queue says nothing about phone temperature or speed.
+
 ## The visual program
 
 The owner asked on 25 December for the whole game to be raised to a console-quality look on real browsers and phones: [the directive](directors-book/visual-excellence.md). The decisions and the inspection routine are in [docs/LOOK.md](docs/LOOK.md). The state is kept here.
