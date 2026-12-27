@@ -25,7 +25,16 @@ const gripes=[]; const watch=page=>{
   page.on('pageerror',e=>gripes.push('PAGE ERROR '+e.message)); page.on('console',m=>{if(m.type()==='error'&&!/WebSocket|vite/i.test(m.text()))gripes.push('CONSOLE '+m.text());});      // the dev server talks to itself
   page.on('request',r=>{if(!/^(blob|data):/.test(r.url())&&!r.url().endsWith(':'+port+new URL(r.url()).pathname+new URL(r.url()).search))gripes.push('REQUEST '+r.url());}); return page;
 };
-const enter=async(ctx,{url=base,before}={})=>{const page=watch(await ctx.newPage()); if(before)await page.addInitScript(before); await page.goto(url+'/save.html'); await page.waitForFunction(()=>document.title==='ready'); return page;};
+// Vite's initial compilation can be slow on a shared builder. Only the
+// fixture boot uses the longer timeout. All keeper deadlines stay intact.
+const startup = Number(process.env.EVERETT_TEST_TIMEOUT) || 30000;
+const enter=async(ctx,{url=base,before}={})=>{
+  const page=watch(await ctx.newPage());
+  if(before) await page.addInitScript(before);
+  await page.goto(url+'/save.html', {timeout:startup});
+  await page.waitForFunction(()=>document.title==='ready', null, {timeout:startup});
+  return page;
+};
 const clean=async()=>(await browser()).newContext();
 /** A profile on the disk, which outlives the browser that uses it. */
 const profile=name=>{
@@ -33,7 +42,10 @@ const profile=name=>{
   /** Only processes we started, told apart by the directory we gave them. */
   const mine=()=>readdirSync('/proc').filter(p=>/^\d+$/.test(p)).filter(p=>{try{return readFileSync(`/proc/${p}/cmdline`,'utf8').split('\0').includes('--user-data-dir='+dir);}catch{return false;}});
   return {
-    open:async()=>{ctx=await chromium.launchPersistentContext(dir,{args}); return enter(ctx);},
+    open:async()=>{
+      ctx=await chromium.launchPersistentContext(dir,{args,timeout:startup});
+      try{return await enter(ctx);}catch(e){await ctx.close();throw e;}
+    },
     /** The lights go out. Nothing is told, nothing is flushed. */
     kill:async()=>{
       if(process.platform==='linux'){const pids=mine(); assert.ok(pids.length,'found our own browser'); for(const p of pids)process.kill(Number(p),'SIGKILL');}
