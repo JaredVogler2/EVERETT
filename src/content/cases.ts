@@ -104,7 +104,10 @@ const desk: Finder = (w, me) => {
 /** The other end of somebody running. */
 const stop: Finder = (w, me) => {
   const v = person(w, me), boat = v.job?.firm === 'crossing' && /pilot|launch/.test(v.job.role); if (!boat && !(v.job?.firm === 'buses' && v.job.role === 'driver')) return; const x = runner(w, w.t, [me]); if (!x) return; const r = person(w, x), h = how(r), pax = near(w, me, t => t.to !== x)[0]?.to;
-  const launch = boat && v.job?.spot === 'launch', handle = launch ? 'launch.line' : boat ? 'ferry.cord' : 'bus.doors';
+  // Relief pilots can be on the other boat for a single watch.
+  const watch = boat ? w.town.day?.(me, w.t).find(x => x.doing === 'working' && (x.spot === 'launch' || x.spot === 'wheelhouse')) : undefined;
+  const launch = boat && (watch?.spot ?? v.job?.spot) === 'launch';
+  const handle = launch ? 'launch.line' : boat ? 'ferry.cord' : 'bus.doors';
   return { id: 'stop', who: x, weight: 50, when: WORK, say: launch ? 'Look back at the pier' : 'Look in the mirror', on: launch ? 'launch.aft' : boat ? 'ferry.port' : 'bus.mirror', *play(s) {
     if (launch) s.moor('launch', 'west').cut('launch', me, 'launch.helm', { look: 'pier.kit', on: 'launch', stance: 'sit' }).put(x, 'pier.kit', { act: 'breathless' });
     else if (boat) s.moor('ferry', 'west').cut('ferry', me, 'ferry.nell', { look: 'ferry.port', on: 'ferry', stance: 'helm' }).put(x, 'pier.kit', { act: 'breathless' }); else s.moor('bus', 'road').cut('bus', me, 'bus.driver', { look: 'bus.mirror', stance: 'drive', on: 'bus' }).put(x, 'shelter.c', { act: 'breathless' });
