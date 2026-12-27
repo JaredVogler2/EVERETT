@@ -15,7 +15,7 @@ import { Works } from '../works/index.ts';
 import { AT, SPOT_IDS, WAKE, WAKES } from './codes.ts';
 import { tell } from './commands.ts';
 import { faces, late, missed, november, schooling, timetable } from './cross.ts';
-import { Looker, T_FROM, T_MISSED, T_NEED, T_THERE, T_TO, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
+import { Looker, nextCountDay, T_FROM, T_MISSED, T_NEED, T_THERE, T_TO, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
 import { create } from './gen.ts';
 import { crowd, fabric, placeNo, row, view } from './fabric.ts';
 import { alone, arrives, birth, die, fallIll, getWell, leaves, looks, ON_THEIR_OWN, review, split, together } from './life.ts';
@@ -27,7 +27,7 @@ import type { Packed } from './state.ts';
 import { playground } from './play.ts';
 import { counter } from './shops.ts';
 import { changeWatches } from './migrate.ts';
-import { lapsed, rumour } from './talk.ts';
+import { changedTimetable, lapsed, rumour } from './talk.ts';
 import { Apart } from './apart.ts';
 import { because, decisions, history, led, reel, stood, whose } from './trace.ts';
 import { CALLS, RUNS, STOP_FROM } from './travel.ts';
@@ -120,13 +120,22 @@ export class Town implements TownApi {
     const s = this.s, D = s.diary; if (!(to >= s.now)) return true; to = Math.floor(to);
     if (!s.relief && to > s.now && steps > 0) { changeWatches(s); this.look.stamp++; }
     let i = D.next(to); if (i) this.look.stamp++;
+    // A rules 8 diary may still have missed boats queued by journey index.
+    // Keep its existing counts, including this morning's if already made.
+    if (!s.schoolFrom && to > s.now && (steps > 0 || !i)) s.schoolFrom = nextCountDay(s.now);
     while (i) { if (steps-- <= 0) return false; wake(s, i); i = D.next(to); }
     if (to > s.now) { s.now = to; this.look.stamp++; } return true;
   }
   clone(): Town { return new Town(this.s.copy()); }
   pack(): Packed { return this.s.pack(); }
   digest(): string { return this.s.digest(); }
-  tell(c: TownCommand): TownReply { const r = tell(this.s, c); this.look.stamp++; return r; }
+  tell(c: TownCommand): TownReply {
+    const r = tell(this.s, c);
+    // A hold revises even the timetable settled at four this morning.
+    if (r.ok && c.k === 'held') { this.look = new Looker(this.s); changedTimetable(this.s); }
+    else this.look.stamp++;
+    return r;
+  }
 
   person(id: Pid): PersonView | undefined { return see.person(this.s, id); }
   living(): Pid[] { return see.living(this.s); }

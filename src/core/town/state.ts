@@ -136,7 +136,7 @@ export class Plans extends Table {
 
 const TABLES = ['people', 'houses', 'homes', 'posts', 'asks', 'vows', 'plans'] as const;
 const LOGS = ['events', 'cast', 'causes', 'days', 'gaps', 'facts', 'boats', 'walls'] as const;
-const PLAIN = ['seed', 'now', 'mask', 'boatWhy', 'worksWhy', 'worksOpen', 'worksRev', 'budget', 'worked', 'cutAt', 'petition', 'shutBy', 'talked', 'owned', 'relief'] as const;
+const PLAIN = ['seed', 'now', 'mask', 'boatWhy', 'worksWhy', 'worksOpen', 'worksRev', 'budget', 'worked', 'cutAt', 'petition', 'shutBy', 'talked', 'owned', 'relief', 'schoolFrom'] as const;
 const SMALL = ['account', 'level', 'aimed', 'chief', 'riders', 'left', 'slack', 'asking', 'names', 'tally', 'roots', 'places', 'lack', 'held', 'taken', 'filled', 'shops'] as const;
 /** Money that is nobody's here: the rest of the world, and the works, which keeps its own books. */
 export const OUTSIDE = FIRMS.length, THE_WORKS = FIRMS.length + 1;
@@ -164,6 +164,8 @@ export class State {
   owned = 0;
   /** When the crossing began using two watches. Zero until an older town moves forward. */
   relief = 1;
+  /** First midnight whose school crossings honour absences known by dawn. */
+  schoolFrom = START;
   people = new People(1); houses = new Houses(1); homes = new Homes(1); posts = new Posts(1); asks = new Asks(1); vows = new Vows(1); plans = new Plans(1);
   /** t, kind|spot|counts, n, words, first in cast, first in causes */
   events = new Log(6);
@@ -278,7 +280,7 @@ export class State {
   /** One short text that changes if anything that matters has. */
   digest(): string {
     const d = new Digest();
-    for (const k of PLAIN) if ((k !== 'owned' && k !== 'relief') || this[k]) d.int(this[k]);
+    for (const k of PLAIN) if ((k !== 'owned' && k !== 'relief' && k !== 'schoolFrom') || this[k]) d.int(this[k]);
     for (const k of TABLES) { d.text(k).int(this[k].n); this[k].each((_, c, count) => d.ints(c, count)); }
     for (const k of LOGS) { const l = this[k]; d.text(k).int(l.n); for (let i = 0, left = (l.n + 1) * l.wide; left > 0 && i < l.sheets.length; i++) { d.ints(l.sheets[i], Math.min(left, l.sheets[i].length)); left -= l.sheets[i].length; } }
     for (const k of SMALL) d.ints(this[k]);

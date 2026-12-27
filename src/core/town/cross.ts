@@ -24,7 +24,12 @@ export const clockShort = (m: number): string => `${Math.floor(m / 60) % 12 || 1
 const CLUB_SHUT = hm(18, 45);
 /** The day as it was worked out this morning. Worked out again after a copy, to the same answer. */
 const kept = new WeakMap<State, Day>();
-export function dayFor(s: State, d: number): Day { const k = kept.get(s); if (k && k.d === d) return k; const made = dayOn(s, d); kept.set(s, made); return made; }
+export function dayFor(s: State, d: number): Day {
+  // A boat can be held before four. Absences can still change that count.
+  if (s.now < d * DAY + hm(4)) return dayOn(s, d);
+  const k = kept.get(s); if (k && k.d === d) return k;
+  const made = dayOn(s, d); kept.set(s, made); return made;
+}
 
 /** Something about today has changed. */
 export const again = (s: State): void => { kept.delete(s); };

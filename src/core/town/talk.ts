@@ -64,6 +64,8 @@ export function pass(s: State, p: number, q: number, f: number, said?: number, v
 // Separate from the player's calendar. Looking ahead, switching timelines
 // or loading a checkpoint must never arrange a meeting.
 const social = new WeakMap<State, Looker>();
+/** A held boat or bus can change who is standing together today. */
+export function changedTimetable(s: State): void { social.delete(s); }
 /** The wake-up: somebody finds a chance to say it. */
 export function rumour(s: State, p: number, arg: number): void {
   if (!s.here(p)) return;
