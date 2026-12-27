@@ -1,6 +1,15 @@
 # Production ledger
 
-Branch `claude/magical-ptolemy-q0w3l1`. The study in `study/` is untouched and still passes its tests. This file is the plan, the state and the next action. Evidence lives in `evidence/`.
+Branch `everett/production-playtest`, from main `b1b7978`. The study in `study/` is untouched and still passes its tests. This file is the plan, the state and the next action. Evidence lives in `evidence/`.
+
+## Continuation · 27 December 2026
+
+1. Reproduce the crossing from the portable study, clean build and production inputs. Compare every line and question against the previous face measurements. Start with the first weak view after Nell rings.
+2. Follow a resident through the timetable and household changes. Keep old saves, measured outcomes and the replay fixtures honest. Recheck the choices, inheritance, habits, alternate histories and the twelve afternoons.
+3. Inspect the sandbar, cabin, mess and close-up work at desktop and phone sizes. Retake matching frames after each repair. Check cold load, worker failures, memory, offline play, accessible controls and the cost of the busiest views.
+4. Exercise the static build under a prefix and at root. Package local play, showcase stills and evidence for a fresh review. Report hardware, human and release gaps separately. No publication.
+
+Baseline on this branch, Node 24.22.3, Chromium in software, four CPU cores available. `npm ci && npm run build && npm run typecheck` succeeded, static version `faf6b418abb5a03a`. The independent browser and town reviews run alongside the checks below.
 
 ## The plan on one screen
 
