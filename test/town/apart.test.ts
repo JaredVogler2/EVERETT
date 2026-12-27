@@ -71,6 +71,29 @@ test('the same report can have different numbers in the two registers', () => {
   assert.ok(!diff.only(l.id, 'here')); assert.ok(!diff.only(r.id, 'there'));
 });
 
+test('different first hires for the same work are a comparison, never a recorded cause', () => {
+  const fresh = Town.create(7, { residents: 240 });
+  const job = { k: 'hire', firm: 'grocer', role: 'sorter', spot: 'grocer', wage: 210_000, start: 540, end: 1020 } as const;
+  for (const [other, lag, match] of [
+    [{}, 1, true], [{ role: 'stockist' }, 1, false], [{ wage: 220_000 }, 1, false],
+    [{ spot: 'repair' }, 1, false], [{}, 2, false],
+  ] as const) {
+    const a = fresh.clone(), b = fresh.clone();
+    assert.ok(a.tell({ k: 'chose', who: 3, key: 'test/job', option: 'yes' }).ok);
+    a.advance(START + 1); b.advance(START + lag);
+    const l = a.tell({ ...job, who: 3 }), r = b.tell({ ...job, ...other, who: 8 });
+    assert.ok(l.ok && r.ok);
+    const path = parting(a, b).of(r.event!, 'there')!;
+    assert.deepEqual(path.steps[0].event.why, []);
+    assert.equal(path.steps[1]?.about.by === 'instead', match);
+    if (match) {
+      assert.equal(path.steps[1].event.id, l.event);
+      assert.equal(path.ends, 'decision');
+      assert.equal(path.parted, path.steps[0]);
+    }
+  }
+});
+
 test('a town beside itself has nothing to say', () => {
   const t = after(3, ONE, 2), two = parting(t, t.clone()), s = two.shares(); assert.equal(two.same, t.stats().events); assert.equal(two.t, t.now); assert.deepEqual([s.here, s.there, s.record, s.chained, s.compared, s.neither], [0, 0, 0, 0, 0, 0]); assert.deepEqual(s.years, []);
   assert.equal(two.of(two.same), undefined, 'it is in both'); assert.equal(two.of(0), undefined); assert.equal(two.of(1e9), undefined); assert.equal(two.of(-4, 'there'), undefined);

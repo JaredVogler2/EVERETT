@@ -125,6 +125,16 @@ export class Apart {
   private known(c: number): number[] {
     const w = c & 1, e = c >> 1, s = this.s[w], E = s.events, t = E.get(e, 0), at = E.get(e, 4), n = Math.min(2, E.get(e, 1) >>> 16 & 255), out = new Set<number>(); for (let i = at; i < at + n; i++) { const p = s.cast.get(i, 0), T = s.people; for (let k = p * TIES_EACH, z = k + TIES_EACH; k < z; k++) if (T.tTo[k] && (!T.tWhy[k] || E.get(T.tWhy[k], 0) < t)) out.add(s.lot(T.tTo[k])); } return [...out];
   }
+  /** A first hire need not have a previous occupant or an opening on file.
+   * The same work at the same rate and place, in the very same minute on
+   * the other side, is still a comparison. It is never a recorded cause. */
+  private sameWork(c: number, other: number): boolean {
+    if (this.kind(c) !== KIND.hired || this.kind(other) !== KIND.hired) return false;
+    const a = this.s[c & 1], b = this.s[other & 1], e = c >> 1, f = other >> 1;
+    const spot = a.events.get(e, 1) >> 8 & 255, role = a.events.get(e, 3);
+    return !!spot && !!role && spot === (b.events.get(f, 1) >> 8 & 255) &&
+      a.events.get(e, 2) === b.events.get(f, 2) && a.words.list[role] === b.words.list[b.events.get(f, 3)];
+  }
   /** Goes through everything that is in only one of them, once, in order. Each finds the shortest way back there is to the thing somebody decided, by the record first. */
   private walk(): void {
     const last = [new Map<number, number>(), new Map<number, number>()], one = this.one, of: number[] = [], street = (c: number): number => { const s = this.s[c & 1], k = this.kind(c), n = s.events.get(c >> 1, 2); return DOORS.has(k) && n > 0 ? key(STREET, s.homes.spot[n]) : 0; };
@@ -142,7 +152,13 @@ export class Apart {
       for (let k = a; k < a + n; k++) { const v = C.get(k, 0); if (v > this.same && !this.twin[w][v] && (this.cost[w][v] < best || this.cost[w][v] === best && best < FAR && v * 2 + w > via)) { best = this.cost[w][v]; via = v * 2 + w; } }
       if (best >= FAR) {
         const go = (o: number | undefined, by: number, k: number): void => { if (!o) return; const v = this.cost[o & 1][o >> 1] + STEP + EXTRA[by]; if (v < best || v === best && this.time(o) > this.time(via)) { best = v; via = o; how = by; what = k; } };
-        this.things(c, of); const mine = of.slice(); for (let x = i; x < z; x++) { const o = one[x]; if ((o & 1) === w || this.cost[o & 1][o >> 1] >= FAR) continue; this.things(o, of); const k = mine.find(m => of.includes(m)); if (k !== undefined) go(o, INSTEAD, k); }
+        this.things(c, of); const mine = of.slice();
+        for (let x = i; x < z; x++) {
+          const o = one[x]; if ((o & 1) === w || this.cost[o & 1][o >> 1] >= FAR) continue;
+          this.things(o, of); const k = mine.find(m => of.includes(m));
+          if (k !== undefined) go(o, INSTEAD, k);
+          else if (this.sameWork(c, o)) go(o, INSTEAD, 0);
+        }
         for (const k of mine) for (const l of last) { if (k % 16 === PERSON) go(l.get(k + 1) ?? l.get(k), PERSON, k); else go(l.get(k), k % 16, k); }
         if (best >= FAR) for (const p of this.house(c)) for (const l of last) go(l.get(key(PERSON, p) + 1), HOUSE, key(PERSON, p));
         if (best >= FAR) for (const p of this.known(c)) for (const l of last) go(l.get(key(PERSON, p) + 1), KNOWN, key(PERSON, p));
