@@ -29,6 +29,7 @@ test('a borrowed knock keeps the existing 160 ms of slack once, including on a l
 
 test('a hand can take over before, during or after the first rebound', () => {
   for (const ms of clocks) {
+    assert.deepEqual(play(ms, [0, 39]), KNOCK);
     assert.deepEqual(play(ms, [0, 201, 612, 622, 948]), [0, 20, 61, 95]);
     assert.deepEqual(play(ms, [0, 372, 611]), [0, 37, 61]);
     assert.deepEqual(play(ms, [0, 604, 930]), [0, 34, 60, 93]);

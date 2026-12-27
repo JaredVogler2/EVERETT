@@ -66,7 +66,12 @@ export class App {
   async again(a: Act) { const at = String(a.with?.at ?? ''); if (!at || this.busy) return; this.busy = true; try { await this.leap(await this.link.ask({ k: 'fork', at })); } catch (e) { this.busy = false; console.error(e); } }
   private shut = false; private stale = false;
   /** Put the game down. Nothing moves and nothing is heard until it is picked up again. */
-  setDown(on: boolean) { if (this.shut === on) return; this.shut = on; this.stale = true; this.ui.inert = on; if (this.input) this.input.off = on; document.documentElement.classList.toggle('held', on); if (on) this.sound.rest(); else { this.last = 0; this.sound.wake(); } }
+  setDown(on: boolean) { if (this.shut === on) return; this.shut = on; this.stale = true; this.ui.inert = on; if (this.input) this.input.off = on; document.documentElement.classList.toggle('held', on); this.rest(); }
+  private rest() {
+    const stopped = this.shut || document.hidden, ms = performance.now();
+    this.grip.pause(stopped, ms); this.reader.pause(stopped, ms);
+    if (stopped) this.sound.rest(); else { this.last = 0; this.sound.wake(); }
+  }
   get down(): boolean { return this.shut; }
   /** How finely it is drawn. Seen at once, even while the game is put down. */
   draw(t: Settings['tier']) { this.auto = t === 'auto'; this.pace = null; this.stage?.setTier(t === 'auto' ? thisOne() : t); this.stage?.sharpen(1); this.stale = true; }
@@ -74,7 +79,7 @@ export class App {
   constructor(canvas: HTMLCanvasElement, ui: HTMLElement, parts: Parts) {
     this.canvas = canvas; this.ui = ui; this.parts = parts; this.sound = parts.sound; this.link = new Link(parts.game); this.loose = new LooseEnd(r => this.link.job(r)); this.reader = new Reader(ui); this.looking = new Looking(ui);
     this.reader.onact = (a, p) => this.submit(a, p); this.reader.ondoor = a => this.ondoor(a); this.reader.sound = this.sound;
-    document.addEventListener('visibilitychange', () => { if (document.hidden) this.sound.rest(); else if (!this.shut) { this.last = 0; this.sound.wake(); } });
+    document.addEventListener('visibilitychange', () => this.rest());
     this.corner.type = 'button'; this.corner.setAttribute('aria-label', 'Pause and settings'); this.corner.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>'; this.corner.addEventListener('click', () => this.ondoor(null));
     ui.append(this.corner); this.wear(); /* Whoever's machine asks for less motion asks it at any time. */ try { matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => { if (this.settings.motion === 'auto') this.wear(); }); } catch { /* An old browser: then from the next time. */ }
   }

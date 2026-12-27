@@ -85,5 +85,6 @@ export class Reader {
     this.grip.root.scrollIntoView({ block: 'nearest' });
   }
   wait(on: boolean) { this.acts.classList.toggle('busy', on); }
+  pause(on: boolean, ms: number) { this.last = ms; this.grip.pause(on, ms); }
   tick(ms: number) { const dt = Math.min(.1, (ms - this.last) / 1000); this.last = ms; if (this.open && this.grip.toy) { this.grip.toy.tick(ms, dt); this.grip.update(); } }
 }

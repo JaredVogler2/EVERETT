@@ -19,6 +19,8 @@ export interface Toy {
   /** Started. There's no "not yet" after this. */
   readonly begun: boolean;
   press(ms: number): void; let?(ms: number): void;
+  /** Only instruments that remember real times need the length of a pause. */
+  pause?(on: boolean, ms: number): void;
   /** The dial, moved by a hand. */
   turn?(v: number): void;
   tick(ms: number, dt: number): void;
@@ -35,10 +37,22 @@ export interface Bench {
 type Done = (payload?: Record<string, unknown>) => void;
 const num = (a: Act, k: string, d = 0) => { const v = a.with?.[k]; return typeof v === 'number' ? v : d; };
 
+/** Time under a menu or in another tab is never part of the player's rhythm. */
+class Timed {
+  private stopped: number | null = null;
+  private away = 0;
+  pause(on: boolean, ms: number) {
+    if (on) this.stopped ??= ms;
+    else if (this.stopped !== null) { this.away += ms - this.stopped; this.stopped = null; }
+  }
+  protected at(ms: number) { return (this.stopped ?? ms) - this.away; }
+}
+
 /** Anything that's only struck. One strike is enough: the thing itself knows how it goes on. */
-class Struck implements Toy {
+class Struck extends Timed implements Toy {
   readonly verb: string; readonly leave: string; private s: Strike; private call: readonly number[] | null; private said = 0; private from = 0;
   constructor(a: Act, tool: Tool, b: Bench, done: Done) {
+    super();
     this.verb = tool === 'bell' ? 'Pull' : tool === 'drum' ? 'Hit it' : tool === 'lamp' ? 'Blink' : 'Knock'; this.leave = tool === 'bell' ? 'Let go' : 'Not yet'; const lead = (a.with?.lead ?? a.with?.call) as number[] | undefined, echo = num(a, 'echo') * 10, kit = a.with?.kit;
     this.call = tool === 'drum' && Array.isArray(a.with?.call) ? a.with.call as number[] : null;
     this.s = new Strike({ tool, lead, quiet: tool === 'bell' ? 1.7 : tool === 'drum' ? 1.5 : 1.3, onstrike: (n, by) => {
@@ -49,8 +63,9 @@ class Struck implements Toy {
   }
   private hum: (i: number) => void;
   get begun() { return this.s.begun; }
-  press(ms: number) { this.call = null; this.s.press(ms); }
+  press(ms: number) { this.call = null; this.s.press(this.at(ms)); }
   tick(ms: number) {
+    ms = this.at(ms);
     this.s.tick(ms); if (!this.call || this.s.begun) return; this.from ||= ms + 700;          // how you played it last time, very quietly, for as long as you haven't started
     const c = this.call, end = c[c.length - 1] * 10 + 2600, t = (ms - this.from) % end; if (t < 0) return; if (this.said >= c.length && t < 200) this.said = 0; if (this.said < c.length && t >= c[this.said] * 10 && t < c[this.said] * 10 + 400) this.hum(this.said++);
   }
@@ -60,22 +75,24 @@ class Struck implements Toy {
 /** His hand leaves holes. These are the notes that go in them, bar by bar. Semitones from the D the hall piano is always asked for. */
 const BARS: { his: (number | null)[]; yours: number[] }[] = [{ his: [15, 15, null], yours: [-16, -9, -4] }, { his: [17, 17, 13], yours: [-11, -4, 5] }, { his: [15, 15, null], yours: [-12, -7, -4] }, { his: [10, 10, 7], yours: [-9, -2, 1] }];
 const HIS = [0, .51, 2.64], HOLES = [1.05, 1.57, 2.1], BAR = 4.5;
-class LeftHand implements Toy {
-  readonly verb = 'Play'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private s = 0; private next = 0; private hole = 0; private beats: number[] = []; private first = 0; private last = 0; private far: boolean; private n = 0; private over = false; private auto: number[] = [];
-  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; this.far = !!a.with?.quiet; }
-  get begun() { return this.beats.length > 0; }
+class LeftHand extends Timed implements Toy {
+  readonly verb = 'Play'; readonly leave = 'Not yet'; private b: Bench; private s = 0; private next = 0; private hole = 0; private far: boolean; private n = 0; private strikes: Strike;
+  constructor(a: Act, b: Bench, done: Done) {
+    super(); this.b = b; this.far = !!a.with?.quiet;
+    this.strikes = new Strike({ tool: 'left', lead: [0, 62, 124], quiet: 1.7, onstrike: (_, by) => this.note(by), ondone: beats => done({ beats }) });
+  }
+  get begun() { return this.strikes.begun; }
   private note(by: 'hand' | 'self') {
     const bar = BARS[Math.floor(this.s / BAR) % BARS.length], p = bar.yours[this.n++ % 3]; this.b.show('note', p, by === 'hand' ? 1 : .6); this.b.ring(.7);
     if (this.far) this.b.play('knock', { gain: .16, force: .1, seed: this.n }); else this.b.play('pianoNote', { pitch: p, force: by === 'hand' ? .5 : .36, detune: 0, seed: this.n });
   }
-  press(ms: number) { if (this.over || this.beats.length >= 9) return; if (!this.beats.length) this.first = ms; const at = Math.round((ms - this.first) / 10); if (this.beats.length && at - this.beats[this.beats.length - 1] < 8) return; this.beats.push(at); this.last = ms; this.auto = []; if (this.beats.length === 1) this.auto = [ms + 620, ms + 1240]; this.note('hand'); }
+  press(ms: number) { this.strikes.press(this.at(ms)); }
   tick(ms: number, dt: number) {
-    if (this.over) return; const was = this.s; this.s += Math.min(dt, .1); const bar = Math.floor(this.s / BAR), t = this.s % BAR; if (bar !== Math.floor(was / BAR)) { this.next = 0; this.hole = 0; this.n = 0; }
+    if (this.strikes.over) return; const was = this.s; this.s += Math.min(dt, .1); const bar = Math.floor(this.s / BAR), t = this.s % BAR; if (bar !== Math.floor(was / BAR)) { this.next = 0; this.hole = 0; this.n = 0; }
     // Finch does the top, whether or not anybody comes in underneath.
     while (this.next < 3 && t >= HIS[this.next]) { const p = BARS[bar % BARS.length].his[this.next++], o = { where: 'piano', gain: this.far ? .34 : .62, force: .34, detune: 0 }; if (p === null) this.b.play('pianoDamp', o); else this.b.play('pianoNote', { ...o, pitch: p }); }
-    if (this.hole < 3 && t >= HOLES[this.hole] - .34) { this.hole++; if (this.beats.length === 0) this.b.ring(-.5); }            // a ring that closes on the key at the moment he leaves for you
-    while (this.auto.length && ms >= this.auto[0]) { const at = this.auto.shift()!; this.beats.push(Math.round((at - this.first) / 10)); this.last = ms; this.note('self'); }
-    if (this.beats.length && !this.auto.length && (ms - this.last > 1700 || this.beats.length >= 9)) { this.over = true; this.done({ beats: this.beats }); }
+    if (this.hole < 3 && t >= HOLES[this.hole] - .34) { this.hole++; if (!this.begun) this.b.ring(-.5); } // the ring closes on the key when he leaves it for you
+    this.strikes.tick(this.at(ms));
   }
 }
 
@@ -128,14 +145,36 @@ class Wheel implements Toy {
 
 // ---- oars, two of them or one long one
 const PULL = 1.75;
-class Rowing implements Toy {
-  readonly verb = 'Pull'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private beats: number[] = []; private first = 0; private phase = 1; private rate = 1 / PULL; private last = 0; private way = 0; private over = false; private gap = 0; private wet = false; private most: number;
-  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; this.most = num(a, 'most', 6); }
+class Rowing extends Timed implements Toy {
+  readonly verb = 'Pull'; readonly leave = 'Not yet'; private b: Bench; private done: Done; private beats: number[] = []; private first = 0; private rate = 1 / PULL; private last = 0; private way = 0; private over = false; private gap = 0; private wet = false; private most: number;
+  constructor(a: Act, b: Bench, done: Done) { super(); this.b = b; this.done = done; this.most = num(a, 'most', 6); }
   get begun() { return this.beats.length > 0; }
-  press(ms: number) { if (this.over || this.phase < .62 || this.beats.length >= this.most) return; if (!this.beats.length) this.first = ms; else { this.gap = clamp(ms - this.last, 900, 3200); this.rate = 1000 / clamp(this.gap * .96, 1150, PULL * 1000); } this.beats.push(Math.round((ms - this.first) / 10)); this.last = ms; this.phase = 0; this.wet = false; this.b.play('rope', { gain: .35, force: .3, seed: this.beats.length }); }
+  private phase(ms: number) { return this.begun ? Math.min(1, (ms - this.last) * this.rate / 1000) : 1; }
+  private pull(ms: number) {
+    if (!this.begun) this.first = ms;
+    else { this.gap = clamp(ms - this.last, 900, 3200); this.rate = 1000 / clamp(this.gap * .96, 1150, PULL * 1000); }
+    this.beats.push(Math.round((ms - this.first) / 10)); this.last = ms; this.wet = false; this.b.play('rope', { gain: .35, force: .3, seed: this.beats.length });
+  }
+  /** Arms remember the interval. Even a very late frame cannot stretch it. */
+  private follow(ms: number) {
+    while (this.begun && this.beats.length < this.most) {
+      const next = this.last + (this.gap || PULL * 1000) + 750;
+      if (next > ms) break;
+      this.pull(next);
+    }
+  }
+  press(ms: number) {
+    if (this.over) return;
+    ms = this.at(ms); this.follow(ms);
+    if (this.phase(ms) >= .62 && this.beats.length < this.most) this.pull(ms);
+  }
   tick(ms: number, dt: number) {
-    if (this.over) return; if (this.phase < 1) { this.phase = Math.min(1, this.phase + dt * this.rate); if (!this.wet && this.phase > .12) { this.wet = true; this.b.play('splash', { gain: .4, force: .25, seed: this.beats.length }); this.b.ring(.6); } } const drive = this.phase > .12 && this.phase < .52 ? Math.sin((this.phase - .12) / .4 * Math.PI) : 0; this.way += (drive * 1.5 - this.way * .55) * dt; this.b.show('oar', this.phase); this.b.show('surge', this.way * dt);
-    if (this.beats.length && this.phase >= 1) { if (this.beats.length >= this.most) { this.over = true; this.done({ beats: this.beats }); } else if (ms - this.last > (this.gap || PULL * 1000) + 750) this.press(ms); }          // arms remember
+    if (this.over) return;
+    ms = this.at(ms); this.follow(ms);
+    const phase = this.phase(ms);
+    if (this.begun && !this.wet && phase > .12) { this.wet = true; this.b.play('splash', { gain: .4, force: .25, seed: this.beats.length }); this.b.ring(.6); }
+    const drive = phase > .12 && phase < .52 ? Math.sin((phase - .12) / .4 * Math.PI) : 0; this.way += (drive * 1.5 - this.way * .55) * dt; this.b.show('oar', phase); this.b.show('surge', this.way * dt);
+    if (phase >= 1 && this.beats.length >= this.most) { this.over = true; this.done({ beats: this.beats }); }
   }
 }
 

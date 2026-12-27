@@ -33,6 +33,10 @@ export class Grip {
     no.addEventListener('click', () => this.back()); (this.slide ?? yes).focus({ preventScroll: true });
   }
   private up() { if (!this.down) return; this.down = false; this.toy?.let?.(performance.now()); }
+  pause(on: boolean, ms: number) {
+    if (on) this.up(); // A released key in the pause menu won't come back here.
+    this.toy?.pause?.(on, ms);
+  }
   /** Space, from anywhere. */
   press() { if (!this.yes) return; if (this.toy) { this.onpress(); this.toy.press(performance.now()); const no = this.root.lastElementChild as HTMLElement | null; if (this.toy?.begun && no) no.hidden = true; this.toy?.let?.(performance.now()); } else this.yes.focus(); }
   back() { if (this.act && !this.toy?.begun) this.onno(); }
