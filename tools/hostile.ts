@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import type { Told } from '../test/hostile/agents.ts';
 import type { Broken, Law, Watched, Year } from '../test/hostile/laws.ts';
 import type { Life } from '../test/hostile/lives.ts';
+import type { Town } from '../src/core/town/index.ts';
 
 interface Line { kind: 'town' | 'life'; seed: number; years: number; source: string; /** By the clock, and of one core. */ ms: number; cpu: number; mb: number; broken: Broken[]; digest: string; error?: string; class?: string; story?: string; min?: number; max?: number; residents?: number; wakes?: number; events?: number; counts?: Record<string, number>; yearly?: Year[]; life?: Life }
 type Job = { kind: 'town' | 'life'; seed: number; years: number; source: string };
@@ -32,13 +33,18 @@ const TOWN = (): string => source('src/core/town', 'src/core/works'), LIFE = ():
 
 // ---- one of the processes that does the work
 async function work(): Promise<void> {
-  const { watch } = await import('../test/hostile/laws.ts'), { outcome } = await import('../test/hostile/outcome.ts'), { lived } = await import('../test/hostile/lives.ts'), { START, YEAR } = await import('../src/core/clock.ts'), { Town } = await import('../src/core/town/index.ts');
+  const { watch } = await import('../test/hostile/laws.ts'), { outcome } = await import('../test/hostile/outcome.ts'), { lived } = await import('../test/hostile/lives.ts');
   process.on('message', (j: Job) => {
     const t0 = performance.now(), c0 = process.cpuUsage(), base = { kind: j.kind, seed: j.seed, years: j.years, source: j.source }; let line: Line;
     try {
       if (j.kind === 'town') {
-        // One ordinary day and one weekend day in each decade are followed minute by minute.
-        const w: Watched = watch(j.seed, j.years, { beliefs: true, again: true, days: y => y % 10 === 0 ? [(j.seed * 37 + y * 11) % 365] : y % 10 === 7 ? [(j.seed * 53 + y * 17) % 365] : [] }), t = Town.create(j.seed); t.advance(START + j.years * YEAR);
+        // Keep the daily, single-call and interrupted replays. Report the
+        // watched town itself, even when a replay did not agree with it.
+        let t!: Town;
+        const w: Watched = watch(j.seed, j.years, {
+          beliefs: true, again: true, finished: town => { t = town; },
+          days: y => y % 10 === 0 ? [(j.seed * 37 + y * 11) % 365] : y % 10 === 7 ? [(j.seed * 53 + y * 17) % 365] : [],
+        });
         const o = outcome(t, w.residents); line = { ...base, ms: 0, cpu: 0, mb: 0, broken: w.broken, digest: w.digest, class: o.class, story: o.story, min: w.min, max: w.max, residents: w.residents, wakes: w.wakes, events: w.events, counts: w.counts, yearly: w.yearly };
       } else { const l = lived(j.seed, j.years); line = { ...base, ms: 0, cpu: 0, mb: 0, broken: l.broken, digest: l.digest, life: l.life }; }
     } catch (x) { line = { ...base, ms: 0, cpu: 0, mb: 0, broken: [], digest: '', error: String((x as Error).stack ?? x).slice(0, 900) }; }

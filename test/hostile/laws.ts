@@ -25,7 +25,13 @@ export type Law = keyof typeof LAWS;
 export interface Broken { law: Law; n: number; first: string[] }
 export interface Year { year: number; living: number; households: number; vacant: number; working: number; seeking: number; children: number; solitary: number; short: number; bridges: number; sailings: number; crossing: string; worksOpen: boolean; /** People who could be the next life. */ lives: number; money: { households: number; firms: number; works: number } }
 export interface Watched { seed: number; years: number; residents: number; min: number; max: number; wakes: number; events: number; broken: Broken[]; yearly: Year[]; counts: Record<string, number>; digest: string }
-export interface Look { /** Days in each year to follow minute by minute. */ days?: (year: number) => number[]; /** Follow every belief, every day. */ beliefs?: boolean; /** Live it again in one go, and in odd pieces, and compare. */ again?: boolean; /** Done to the town at the start of each half year. */ hand?: (t: Town, half: number) => void }
+export interface Look {
+  /** Days in each year to follow minute by minute. */ days?: (year: number) => number[];
+  /** Follow every belief, every day. */ beliefs?: boolean;
+  /** Live it again in one go, and in odd pieces, and compare. */ again?: boolean;
+  /** Done to the town at the start of each half year. */ hand?: (t: Town, half: number) => void;
+  /** Inspect the actual town after collecting its digest and checking every law. */ finished?: (t: Town) => void;
+}
 
 const UPROOT = new Set<string>(['moved', 'evicted', 'parted', 'partnered', 'born', 'ill', 'arrived']), FAMOUS = new Set([...CAST, ...LATER].map(p => p.id)), WET = new Set<string>(['ferry', 'launch', 'bus', 'boat', 'wheelhouse']), ALL = Object.keys(SPOTS) as SpotId[];
 export const hm = (x: number): string => { const m = ((x % DAY) + DAY) % DAY; return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
@@ -57,6 +63,7 @@ export function watch(seed: number, years: number, look: Look = {}, residents?: 
   const events = t.events(); causes(events, no, count); afterwards(t, events, no, count); books(t, opened, held, no); descent(t, events, no, count); vows(t, no, count); if (look.beliefs) seen(t, no, count);
   const digest = t.digest();
   if (look.again) { const whole = Town.create(seed, { residents }), d = dice('pieces', seed); if (!look.hand) { whole.advance(first + years * YEAR); if (whole.digest() !== digest) no('steps', 'lived in one go it is another town'); const odd = Town.create(seed, { residents }); let u: Town = odd; for (let to = first; to < first + years * YEAR;) { to = Math.min(first + years * YEAR, to + 1 + d(YEAR)); while (!u.advance(to - 1, 1 + d(9000))); u.advance(to); const how = d(4); if (how === 0) u = u.clone(); else if (how === 1) u = Town.unpack(structuredClone(u.pack())); else if (how === 2) { u.census(); u.present('ferry', u.now - d(DAY)); u.whereabouts(1 + d(start), u.now + d(3 * DAY)); u.plate(1 + d(start)); } } if (u.digest() !== digest) no('steps', 'lived in odd pieces, copied and put away on the way, it is another town'); } }
+  look.finished?.(t);
   return { seed, years, residents: start, min, max, wakes, events: events.length, broken: [...found.values()], yearly, counts, digest };
 }
 const sum = (s: Tables): number => { let n = 0; const c = s.houses.cash; for (let h = s.houses.n; h > 0; h--) n += c[h]; for (let f = 0; f < s.account.length; f++) n += s.account[f]; return n; };
