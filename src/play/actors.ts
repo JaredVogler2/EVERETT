@@ -30,14 +30,33 @@ export class Actors {
   constructor(set: TownSet, make: MakeFigure, time: { wait: (s: number) => Promise<void>; until: (f: () => boolean, most?: number) => Promise<void> }, look: (name: string) => Vector3, sculptor: Sculptor | null = null) { this.set = set; this.make = make; this.sculptor = sculptor; this.wait = s => time.wait(s); this.until = (f, most) => time.until(f, most); this.look = look; }
 
   get people(): Record<number, Person> { return this.folk; }
-  set people(l: Record<number, Person>) { for (const [pid, o] of this.worn) { const p = l[pid]; if (p && p !== o.now) { o.was = p; l[pid] = o.now = dressed(p, o.on); } } this.folk = l; }
+  set people(l: Record<number, Person>) {
+    for (const [pid, o] of this.worn) {
+      const p = l[pid];
+      if (!p || p === o.now) continue;
+      // A quick answer can bring the same cast list back while the shop
+      // is still making their clothes. Keep that request alive.
+      if (p !== o.was) { o.was = p; o.now = dressed(p, o.on); }
+      l[pid] = o.now;
+    }
+    this.folk = l;
+  }
   /** What somebody has put on since, over whatever they came in. */
   private worn = new Map<number, { was: Person; now: Person; on: Map<string, (l: Look) => Look> }>();
   /** On it goes, or off again. Clothes are part of how a person is made, so they are made again, and change between one frame and the next. True if there is a new body for things to be handed to. */
   async wear(pid: number, id: string, how: ((l: Look) => Look) | null): Promise<boolean> {
     const p = this.folk[pid], o = this.worn.get(pid) ?? (how && p ? { was: p, now: p, on: new Map<string, (l: Look) => Look>() } : null); if (!o) return false; if (how) o.on.set(id, how); else o.on.delete(id); const now = this.folk[pid] = o.now = dressed(o.was, o.on); if (o.on.size) this.worn.set(pid, o); else this.worn.delete(pid);
     this.spare.get(pid)?.dispose(); this.spare.delete(pid); this.clay.delete(pid); const a = this.cast.get(pid); if (!a) return false; await a.busy; const made = await this.sculptor?.({ look: now.look, age: now.age, seed: now.seed, pron: now.pron, detail: 'near' }); if (this.cast.get(pid) !== a || this.folk[pid] !== now) return false; if (made) this.clay.set(pid, made);
-    const old = a.fig, r = old.root, fig = a.fig = this.body(pid); r.parent!.add(fig.root); fig.place(r.position, 2 * Math.atan2(r.quaternion.y, r.quaternion.w), a.stance, this.set.where(a.mark).h); fig.root.visible = pid !== this.you; if (a.mood) this.mood(pid, a.mood); this.shade(a); this.gaze(pid, a.gaze); if (a.loop) this.act(pid, a.loop, a.on, true); old.hold('L', null); old.hold('R', null); old.dispose(); return true;
+    const old = a.fig, r = old.root, fig = a.fig = this.body(pid);
+    r.parent!.add(fig.root);
+    if (!fig.resume?.(old)) {
+      fig.place(r.position, 2 * Math.atan2(r.quaternion.y, r.quaternion.w), a.stance, this.set.where(a.mark).h);
+      if (a.mood) this.mood(pid, a.mood);
+      this.gaze(pid, a.gaze);
+      if (a.loop) this.act(pid, a.loop, a.on, true);
+    }
+    fig.root.visible = pid !== this.you; this.shade(a);
+    old.hold('L', null); old.hold('R', null); old.dispose(); return true;
   }
 
   /** Have these people's bodies ready before anybody has to look at them. */
@@ -95,7 +114,19 @@ export class Actors {
   }
   /** Time has gone by while nobody was looking. Whoever is on their way is that much nearer. */
   ahead(seconds: number): void { for (const a of this.cast.values()) if (a.busy) for (let t = 0; t < seconds && a.fig.walking; t += .1) a.fig.update(.1); }
-  act(pid: number, name: string, at?: string, loop = false, seconds?: number, hand?: 'L' | 'R'): number { const a = this.cast.get(pid); if (!a) return 0; if (a.free) { a.free = false; if (loop && a.loop === name && a.on === at) return 0; } if (a.back && (loop || at)) { a.fig.turn(a.back.face, .5); delete a.back; } const keep = name !== 'breathless' && loop; if (name === 'breathless') seconds ??= 7; a.loop = keep ? name : null; if (keep && at) a.on = at; else delete a.on; a.placed = !!at; return a.fig.act(name as Doing, { ...(at ? { at: this.look(at) } : {}), ...(keep ? { loop: true } : {}), ...(seconds ? { seconds } : {}), ...(hand ? { hand } : {}) }); }
+  act(pid: number, name: string, at?: string, loop = false, seconds?: number, hand?: 'L' | 'R', taps?: readonly number[]): number {
+    const a = this.cast.get(pid); if (!a) return 0;
+    if (a.free) { a.free = false; if (!taps && loop && a.loop === name && a.on === at) return 0; }
+    if (a.back && (loop || at)) { a.fig.turn(a.back.face, .5); delete a.back; }
+    const keep = name !== 'breathless' && loop; if (name === 'breathless') seconds ??= 7;
+    a.loop = keep ? name : null;
+    if (keep && at) a.on = at; else delete a.on;
+    a.placed = !!at;
+    return a.fig.act(name as Doing, {
+      ...(taps ? { taps } : {}), ...(at ? { at: this.look(at) } : {}), ...(keep ? { loop: true } : {}),
+      ...(seconds ? { seconds } : {}), ...(hand ? { hand } : {}),
+    });
+  }
   gaze(pid: number, at: string | null) { const a = this.cast.get(pid); if (!a) return; delete a.peek; a.gaze = at; a.fig.gaze(at ? this.face(at) : null); }
   /** Where to look. At you means into your eyes. Things that are handed to you go lower. */
   private face(at: string): Vector3 { return at === 'me' || at === `p:${this.you}` ? this.eyes() : this.look(at); }

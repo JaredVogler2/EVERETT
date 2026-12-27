@@ -16,7 +16,7 @@ import { staged } from '../src/render/props/staged.ts';
 
 type V = [number, number, number];
 const CLOSE = 0.015, tris = (n: string, o = {}) => PROPS[n](o).index.length / 3;
-const prop = (id: string) => { const m = PROPS[id](), g = new Group(), geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(m.position, 3)); geo.setIndex(new BufferAttribute(m.index, 1)); g.add(new Mesh(geo)); for (const [k, v] of Object.entries(m.anchors)) { const o = new Object3D(); o.name = k; o.position.set(...(v as V)); g.add(o); } return g; };
+const prop = (id: string, opt = {}) => { const m = PROPS[id](opt), g = new Group(), geo = new BufferGeometry(); geo.setAttribute('position', new BufferAttribute(m.position, 3)); geo.setIndex(new BufferAttribute(m.index, 1)); g.add(new Mesh(geo)); for (const [k, v] of Object.entries(m.anchors)) { const o = new Object3D(); o.name = k; o.position.set(...(v as V)); g.add(o); } return g; };
 /** From a point to a triangle. */
 const A = new Vector3(), E = new Vector3(), F = new Vector3(), Q = new Vector3();
 function off(p: Vector3, t: Vector3[], i: number): number {
@@ -70,6 +70,43 @@ test('the bell fits the portrait and stays clear of Osric’s eyes while he list
   }
   assert.equal(obscured, 0, 'the bell is between Dell and Osric’s face');
   assert.ok(edge < 1 && edge > .5, `outermost point of the brass at ${edge}`);
+});
+
+test('Osric supports the bell through a turn, a change of detail and lifting it to his lips', () => {
+  const bar = spit({ height: 1, concert: true }), seat = bar.marks['spit.o'], c = principal(22)!;
+  const f = makeFigure({ look: { ...c.look, feet: 'barefoot' }, age: c.age + 15,
+    pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });
+  f.place(new Vector3(...seat.at), seat.face, seat.pose, seat.h);
+  let brass = prop('tubaPlayed');
+  f.hold('R', brass);
+  const at = new Vector3(), rim = () => brass.getObjectByName('tuba.bell')!.getWorldPosition(at);
+  const last = new Vector3(), l = new Vector3(), r = new Vector3();
+  let frames = 0;
+  for (const [look, act, seconds] of [
+    ['drum', 'tubaRest', 12], ['west', 'tubaRest', 12], ['drum', 'tubaRest', 8],
+    ['drum', 'tuba', 12], ['drum', 'tubaRest', 3],
+  ] as const) {
+    f.act(act, { loop: true });
+    f.gaze(new Vector3(...bar.anchors['spit.' + look]));
+    for (let i = 0; i < seconds * 30; i++, frames++) {
+      // The new mesh may arrive between pose updates. Its very first draw
+      // needs to inherit the transform of the previous one.
+      if (act === 'tuba' && [35, 80, 150, 195].includes(i)) {
+        brass = prop('tubaPlayed', i === 80 ? { far: 1 } : i === 195 ? {} : { mid: 1 });
+        f.hold('R', brass);
+        assert.ok(rim().distanceTo(last) < 1e-6, 'instrument jumped during replacement');
+      }
+      f.update(1 / 30); f.root.updateMatrixWorld(true);
+      if (frames) {
+        const label = look + ' at ' + frames;
+        assert.ok(rim().distanceTo(last) < .020, label + ' bell');
+        assert.ok(f.point('handL').distanceTo(l) < .020 && f.point('handR').distanceTo(r) < .020, label + ' grip');
+        for (const d of f.puppet.play!.gaps) assert.ok(Math.abs(d) < CLOSE, label + ' lap, mm ' + d * 1000);
+      }
+      last.copy(rim()); f.point('handL', l); f.point('handR', r);
+    }
+  }
+  f.dispose();
 });
 /** Two seconds to get hold of it, and then once round, looking at every frame and hard at every fifteenth. */
 function round(p: Player, look: (n: number) => void) { for (let i = 0; i < 60; i++) p.fig.update(1 / 30); const o = p.fig.puppet.play!.o, was = o.slice(); let worst = 0; for (let n = 0; n < ROUND * 30; n++) { p.fig.update(1 / 30); worst = Math.max(worst, Math.hypot(o[0] - was[0], o[1] - was[1], o[2] - was[2])); was.set(o); if (n % 15 === 0) look(n); } assert.ok(worst < 0.03, `it jumps ${(worst * 100).toFixed(1)} cm in a frame`); }

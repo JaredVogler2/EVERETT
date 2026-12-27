@@ -11,7 +11,7 @@ import { CURL, Mitt, type Hold, type Tool } from './mitts.ts';
 import { clamp, glide, luck, mix, qaxis, qmix, qmul, qput, qturn, ramp, Rig, wrapPi, type Arr } from './rig.ts';
 import type { Sculpted } from './model.ts';
 import { AX, AY, AZ, FOOT, FPITCH, FROLL, FYAW, HOLD, PRINT, Stride, TOE, type Ground } from './stride.ts';
-import type { Gait, Side, Stance } from './types.ts';
+import type { ActOptions, Gait, Side, Stance } from './types.ts';
 import type { Mood } from './feel.ts';
 import { Mind } from './mind.ts';
 import { poseBody, poseArm, riseTime } from './stances.ts';
@@ -22,6 +22,7 @@ import { aim, arc, BEND, FOL, GOAL, LEGN, LEVEL, NC, PITCH, ROLL, SIDE, SPIN, TW
 class Carry {
   readonly last: Arr; private vel: Arr; private o: Arr; private v: Arr; cut = false; fresh = true; quiet = true;
   constructor(n: number) { this.last = new Float64Array(n); this.vel = new Float64Array(n); this.o = new Float64Array(n); this.v = new Float64Array(n); }
+  from(was: Carry) { this.last.set(was.last); this.vel.set(was.vel); this.fresh = was.fresh; this.cut = true; }
   run(a: Arr, dt: number, w: number): void {
     const { last, vel, o, v } = this, n = last.length; if (this.fresh) { last.set(a); vel.fill(0); o.fill(0); v.fill(0); this.fresh = this.cut = false; this.quiet = true; return; }
     if (this.cut) { for (let i = 0; i < n; i++) { o[i] = last[i] - a[i]; v[i] = clamp(vel[i], -4, 4); } this.cut = false; this.quiet = false; }
@@ -32,6 +33,7 @@ class Carry {
 /** The same for an arm, which has a turn in the middle of it. */
 class CarryArm {
   readonly last = new Float64Array(GOAL); private vel = new Float64Array(GOAL); private o = new Float64Array(GOAL); private v = new Float64Array(GOAL); private r0 = new Float64Array(3); private rt = 0; cut = false; fresh = true; quiet = true; w = 11;
+  from(was: CarryArm) { this.last.set(was.last); this.vel.set(was.vel); this.fresh = was.fresh; this.cut = true; }
   run(a: Arr, dt: number): void {
     const { last, vel, o, v, r0 } = this; if (this.fresh) { last.set(a); vel.fill(0); o.fill(0); v.fill(0); this.fresh = this.cut = false; this.quiet = true; return; }
     if (this.cut) { for (let i = 0; i < GOAL; i++) { o[i] = last[i] - a[i]; v[i] = i < 3 ? clamp(vel[i], -3, 3) : 0; } this.cut = false; this.quiet = false; this.rt = 0; Q1[0] = -a[6]; Q1[1] = -a[7]; Q1[2] = -a[8]; Q1[3] = a[9]; qmul(Q1, 4, last, 6, Q1, 0); const s = Q1[7] < 0 ? -1 : 1, l = Math.sqrt(Q1[4] * Q1[4] + Q1[5] * Q1[5] + Q1[6] * Q1[6]), g = l > 1e-7 ? 2 * Math.atan2(l, s * Q1[7]) * s / l : 0; r0[0] = Q1[4] * g; r0[1] = Q1[5] * g; r0[2] = Q1[6] * g; }
@@ -47,7 +49,7 @@ const Q1 = new Float64Array(16), V1 = new Float64Array(24), V2 = new Float64Arra
 /** What people do again and again without anybody counting. Whatever has a sound or a crank to keep time with is not in it. */
 const ROUNDS = new Set(['eat', 'drink', 'read', 'write', 'type', 'stir', 'sand', 'sweep', 'fold']);
 export class Puppet {
-  readonly rig: Rig; readonly me: Self; readonly body: Sculpted['body']; readonly mitts: [Mitt, Mitt]; readonly mind: Mind;
+  readonly rig: Rig; readonly me: Self; readonly body: Sculpted['body']; readonly mitts: [Mitt, Mitt]; mind: Mind;
   /** Metres to a person of 1.7 m. */ readonly u: number;
   /** Shoulder to wrist, hip to ankle. */ readonly arm: number; readonly leg: number;
   readonly seed: number; readonly looks: Sculpted['face']; /** which side of the face does more, -1..1 */ readonly odd: number; readonly eye: readonly [number, number, number];
@@ -76,6 +78,7 @@ export class Puppet {
   readonly look = aim(); /** for a wheel that is not where wheels usually are, and how far it is turned */ wheel: { y: number; z: number; r: number; tilt: number } | null = null; steer = 0;
   readonly mood: Mood = { ease: 0, joy: 0, tired: 0, wary: 0, feel: null, much: 1 };
   /** What they are playing, if they are, and how many beats into the tune they have got. `pulse`: seconds to a beat, for somebody who keeps a time of their own. */ play: Played | null = null; beats = 0; pulse = 0;
+  taps?: readonly number[];
   // ---- small motions of loose things
   private swing = new Float64Array(8); private was = new Float64Array(6); hideHead = false;
 
@@ -143,7 +146,17 @@ export class Puppet {
     for (const [a, b] of [[this.at, o.at], [this.look, o.look], [this.go[0], o.go[0]], [this.go[1], o.go[1]]] as const) { a.on = b.on; for (let i = 0; i < 3; i++) a.p[i] = b.p[i]; } for (let i = 0; i < 2; i++) { this.goU[i] = o.goU[i]; this.goT[i] = o.goT[i]; }
     if (going && o.film !== null) { this.place(...l.from, 'stand', 0, false); this.walk(l.go, l.gait, l.v, l.face); this.along(o.film); }
     else if (going) { let best = 1e9, k = 0; for (let i = 0; i < l.go.length; i += 3) { const d = Math.hypot(l.go[i] - o.x, l.go[i + 2] - o.z); if (d < best) { best = d; k = i; } } const rest = l.go.slice(Math.min(k + 3, l.go.length - 3)); this.walk([o.x, o.y, o.z, ...rest], l.gait, l.v, l.face); this.after = o.after; this.afterFace = o.afterFace; }
-    else if (o.actName !== 'idle' && !o.actName.startsWith('i.')) { this.do(o.actName, { hand: o.actHand ? 'R' : 'L', seconds: o.actLen, loop: o.actLoop, strength: o.actK }); this.actT = o.actT; this.lead = o.lead; this.pace = o.pace; } if (o.mind.talking) this.mind.goOn(o.mind); this.mind.moved(true);
+    else if (o.actName !== 'idle' && !o.actName.startsWith('i.')) {
+      this.do(o.actName, { hand: o.actHand ? 'R' : 'L', seconds: o.actLen, loop: o.actLoop, strength: o.actK, taps: o.taps });
+      this.actT = o.actT; this.lead = o.lead; this.pace = o.pace;
+    }
+    this.mind = o.mind.inhabit(this);
+    if (!going) {
+      // Carry the last pose and its velocity into the refitted body.
+      this.easeC.from(o.easeC);
+      for (const i of [0, 1]) this.easeG[i].from(o.easeG[i]);
+    }
+    this.beats = o.beats; this.pulse = o.pulse; this.placed = o.placed;
   }
   private now = { x: 0, z: 0, vx: 0, vz: 0 };
   weary() { const m = this.mood, f = m.feel; return clamp((m.tired + (f === 'tired' ? m.much : f === 'grieving' ? m.much * 0.8 : 0)) * 0.6 + this.mind.puff * 0.15 - (f ? f === 'glad' ? m.much : f === 'angry' ? m.much * 1.4 : 0 : m.joy) * 0.12, -0.3, 1); }
@@ -173,7 +186,8 @@ export class Puppet {
   // ---- gestures
   /** The time an act goes by. Everyday rounds have a beat of their own, which wanders a little. */
   private get when(): number { return this.pace === 1 ? this.actT : this.lead + this.pace * this.actT + 0.5 * Math.sin(0.37 * this.actT + this.lead); }
-  do(name: string, opt: { hand?: Side; seconds?: number; loop?: boolean; strength?: number; beat?: number }): number {
+  do(name: string, opt: ActOptions): number {
+    this.taps = opt.taps;
     const m = ACTS[name] ?? ACTS.idle; if (opt.beat !== undefined) this.pulse = opt.beat; if (MUSIC.has(name) && !MUSIC.has(this.actName)) this.beats = joinIn(this); this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; this.easeG[0].w = this.easeG[1].w = 11; this.act = m; this.actName = name; this.actT = 0; this.actK = opt.strength ?? 1; this.firm.fill(0); this.own.fill(0); this.actLoop = opt.loop ?? !!m.loop; this.lead = 0; this.pace = 1; if (this.actLoop && ROUNDS.has(name)) { this.lead = this.mind.whim() * 7.4; this.pace = 0.861 + 0.28 * this.mind.whim(); } const h = opt.hand ?? this.handy(m); this.actHand = h === 'L' ? 0 : 1; const len = m.len + (this.at.on ? 0.15 : 0); this.actLen = opt.seconds ?? len; return m === ACTS.idle ? 0.4 : this.actLen;
   }
   /** Talk for a while. Most people's hands join in; some people's hardly do. */
@@ -236,7 +250,7 @@ export class Puppet {
     dt = dt > 0 ? Math.min(dt, 0.25) : 0; this.clock += dt; this.since += dt; this.travel(dt); this.sense?.(); this.mind.tick(dt); const C = this.C, m = this.act;
     // An act that has run its course lets go by itself.
     this.actT += dt; keep(this, dt); const inn = m.in ?? 0.4, out = m.out ?? 0.45; this.env = m === ACTS.idle ? 0 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT)); if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
-    this.lift = 0; C.fill(0); C[LEVEL] = 1; poseBody(this, C, this.L);
+    this.lift = 0; C.fill(0); C[LEVEL] = 1; poseBody(this, C, this.L); this.play?.stance(this);
     if (this.turnover < 1) this.changeOver(dt); this.Cs.set(C); for (let i = 0; i < 2; i++) this.Lf[i].set(this.L[i]);
     this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.when, this.env * this.actK); this.play?.body(this, C); this.easeC.run(C, dt, 7.5);
     // Hands that want something out of reach take the shoulders with them.

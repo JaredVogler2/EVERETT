@@ -16,7 +16,7 @@ import { gauge } from './gauge.ts';
 import { needs, sculpt, type Sculpted, type SculptOptions } from './model.ts';
 import { rough } from './rough.ts';
 import { Joints, Shell } from './shell.ts';
-import type { Doing, Figure, Gait, Grip, Riding, Side, Stance, Feel } from './types.ts';
+import type { ActOptions, Doing, Figure, Gait, Grip, Riding, Side, Stance, Feel } from './types.ts';
 import { TURNING } from './feel.ts';
 export { skinMaterial } from './glove.ts';
 
@@ -113,7 +113,29 @@ class Somebody implements Person {
     if (!made) void this.wait();
   }
   /** Asked for again and again until it is there: somebody without a body is worse than a slow line. */
-  private async wait(): Promise<void> { for (let n = 0; !this.over; n++) { try { await bring(needs(this.opt)); break; } catch { await new Promise(f => setTimeout(f, Math.min(8000, 400 * 2 ** n))); } } if (this.over) return; const was = this.puppet; this.embody(sculpt(this.opt), true); this.puppet.become(was); for (let i = 0; i < 2; i++) { const g = this.hands[i], t = g.thing; if (t) this.puppet.hold(i as 0 | 1, g.take(t, g.grip, this.puppet, i as 0 | 1, this.pads(i as 0 | 1))); } this.puppet.beats = was.beats; this.puppet.pulse = was.pulse; const o = this.tune.children[0]; if (o) { this.cut = 0; this.plays(o); if (was.play) this.puppet.play!.up = was.play.up; } this.update(0); }
+  private async wait(): Promise<void> {
+    for (let n = 0; !this.over; n++) {
+      try { await bring(needs(this.opt)); break; }
+      catch { await new Promise(f => setTimeout(f, Math.min(8000, 400 * 2 ** n))); }
+    }
+    if (this.over) return;
+    const was = this.puppet;
+    this.embody(sculpt(this.opt), true);
+    this.puppet.become(was);
+    for (const i of [0, 1] as const) {
+      const g = this.hands[i], t = g.thing;
+      if (t) this.puppet.hold(i, g.take(t, g.grip, this.puppet, i, this.pads(i)));
+    }
+    this.rejoin(was, this.tune.children[0]);
+    this.update(0);
+  }
+  /** Refit to the new hands and lap at the same point in the lift. */
+  private rejoin(was: Puppet, instrument?: Object3D) {
+    if (!was.play || !instrument) return;
+    this.cut = 0;
+    this.plays(instrument);
+    this.puppet.play!.up = was.play.up;
+  }
   /** The skin of a hand, looked up the first time there is something to put in it. */
   private pads(s: 0 | 1): Pads | null { return this.made ? this.feel[s] ??= new Pads(this.made, this.puppet.mitts[s], this.puppet.rig.J) : null; }
   private embody(made: Sculpted, whole: boolean): void {
@@ -136,6 +158,16 @@ class Somebody implements Person {
   private rider(at: Vector3, opt: Riding | undefined, within: number): Object3D | null { if (opt?.on) return opt.on; const q = this.root.parent; if (!q) return null; this.root.updateWorldMatrix(true, false); W.setFromMatrixPosition(this.root.matrixWorld); return Math.hypot(at.x - W.x, at.z - W.z) < within ? q : null; }
 
   // ---- the contract
+  resume(previous: Figure): boolean {
+    if (!(previous instanceof Somebody)) return false;
+    this.adopt();
+    this.at = previous.at; this.look = previous.look; this.go = previous.go;
+    this.puppet.become(previous.puppet);
+    this.rejoin(previous.puppet, previous.tune.children[0]);
+    this.ghost(previous.gone);
+    this.update(0);
+    return true;
+  }
   place(at: Vector3, face: number, stance: Stance = 'stand', seat?: number) { this.adopt(); const p = this.puppet, d = Math.hypot(at.x - p.x, at.z - p.z); p.place(at.x, at.y, at.z, face, stance, seat ?? SEAT[stance] ?? 0, p.since < 1.4 && d < 0.95 && Math.abs(at.y - p.y) < 0.6); if (p.since >= 1.4 || d >= 0.95) { this.at.drop(); p.at.on = false; } this.update(0); /* pose them now: somebody may look before the next update */ }
   stance(s: Stance, seat?: number, seconds = 0.8) { this.adopt(); this.puppet.stance(s, seat ?? SEAT[s] ?? 0, seconds); }
   walk(path: Vector3[], gait: Gait = 'walk', metresPerSecond?: number): number { this.adopt(); if (!path.length) return 0; const l: number[] = []; for (const p of path) l.push(p.x, p.y, p.z); const t = this.puppet.walk(l, gait, metresPerSecond); this.update(0); return t; }
@@ -152,7 +184,7 @@ class Somebody implements Person {
       const y = low + Math.min(0.11, (top - low) * 0.4); let a = 9, b = -9, n = 9, f = -9; for (const all of [false, true]) { if (b > a) break; for (let i = 0; i < pts.length; i += 3) if (all || Math.abs(pts[i + 1] - y) < 0.07 || top - low > 0.2 && pts[i + 1] < y) { a = Math.min(a, pts[i]); b = Math.max(b, pts[i]); n = Math.min(n, pts[i + 2]); f = Math.max(f, pts[i + 2]); } } if (b - a > 0.08) return Float64Array.of(a, b, y, n + (f - n) * 0.45);
     } return null;
   }
-  act(name: Doing, opt: { hand?: Side; at?: Vector3; seconds?: number; loop?: boolean; strength?: number; beat?: number } & Riding = {}): number { this.adopt(); const p = this.puppet; p.load = (name as string) === 'carry' ? this.burden() : null; this.kids = this.root.children.length; if (opt.at) { this.at.put(opt.at, this.rider(opt.at, opt, 1.4)); p.at.on = true; this.sense(); } else { this.at.drop(); p.at.on = false; } return p.do(name, opt); }
+  act(name: Doing, opt: ActOptions & Riding & { at?: Vector3 } = {}): number { this.adopt(); const p = this.puppet; p.load = (name as string) === 'carry' ? this.burden() : null; this.kids = this.root.children.length; if (opt.at) { this.at.put(opt.at, this.rider(opt.at, opt, 1.4)); p.at.on = true; this.sense(); } else { this.at.drop(); p.at.on = false; } return p.do(name, opt); }
   reach(hand: Side, at: Vector3 | null, seconds = 0.6, opt?: Riding) { this.adopt(); const i = hand === 'L' ? 0 : 1; if (at) this.go[i].put(at, this.rider(at, opt, 1.4)); this.puppet.reach(i, !!at, seconds); if (at) this.sense(); }
   /** An instrument belongs to the body: it hangs from the root, and both hands and the mouth go to it (band.ts). */
   private plays(thing: Object3D | null): void {

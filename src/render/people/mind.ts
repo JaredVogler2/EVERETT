@@ -52,8 +52,8 @@ export class Mind {
   settle() { this.wNext = this.between(0.6, 2.4); this.idleAt = this.between(3, 9); this.restNext = this.between(1.5, 7); this.wNextLook = 0.2; }
   /** The root has turned by this much the other way under a head that is minding its own business. */
   spun(d: number) { this.g[0] = wrapPi(this.g[0] + d); }
-  /** Take over a line in the middle of it. */
-  goOn(o: Mind) { this.speak(o.sLen, o.sE); this.sT = o.sT; this.talk = o.talk; this.ti = o.ti; this.tn = o.tn; this.think.set(o.think); this.heart.copy(o.heart); }
+  /** Same person, new skin. Even a blink or half a word carries on. */
+  inhabit(p: Puppet): Mind { this.p = p; return this; }
   speak(seconds: number, energy: number, text?: string) {
     this.talk = text && seconds > 0.15 ? utter(text, seconds, 1 + 0.10 * this.p.me.old + 0.12 * this.heart.w[0] + 0.12 * this.heart.w[4] - 0.08 * this.heart.w[1], energy) : null; this.ti = this.tn = 0; const q = this.talk, h = this.think; h.fill(-1);
     if (q) { // They look away to find the words, and come back to finish.
@@ -102,7 +102,17 @@ export class Mind {
     qput(Q, c, 0, p.eye[1] - J[n + 1], p.eye[2] * 0.4, T, 0); const ex = P[n] + T[0] * (1 - level) , ey = P[n + 1] + mix(T[1], p.eye[1] - J[n + 1], level), ez = P[n + 2] + T[2] * (1 - level) + 0.05 * p.u * level;
     const cy = Math.atan2(2 * (Q[c] * Q[c + 2] + Q[c + 3] * Q[c + 1]), 1 - 2 * (Q[c] * Q[c] + Q[c + 1] * Q[c + 1])), cp = Math.asin(clamp(2 * (Q[c + 3] * Q[c] - Q[c + 1] * Q[c + 2]), -1, 1)), cr = Math.atan2(2 * (Q[c] * Q[c + 1] + Q[c + 3] * Q[c + 2]), 1 - 2 * (Q[c] * Q[c] + Q[c + 2] * Q[c + 2]));
     // What to look at: the work in hand, then whoever they were told to look at, then the way ahead, then anything.
-    const act = p.act, busy = p.actName !== 'idle' && (act.look ?? 0) > 0 && p.env > 0.02; this.workNext -= dt; if (this.workNext <= 0) { this.work = this.roll() < (act.look ?? 0) ? 1 : 0; this.workNext = this.work ? this.between(2.2, 6) : this.between(0.9, 2.2); } const once = !p.actLoop && p.at.on ? (p.actT < (act.hit ?? 0.7) + 0.2 ? 1 : 0) : this.work; let yaw: number, pitch: number, know = true, tx: number, ty: number, tz: number, w = 7.2 - 2.2 * me.old + 1.2 * me.kid + 1.2 * Math.max(0, m.wary);
+    const act = p.act, busy = p.actName !== 'idle' && (act.look ?? 0) > 0 && p.env > 0.02;
+    this.workNext -= dt;
+    if (this.workNext <= 0) {
+      this.work = this.roll() < (act.look ?? 0) ? 1 : 0;
+      this.workNext = this.work ? this.between(2.2, 6) : this.between(.9, 2.2);
+    }
+    // Dell checks the wood as he lands the first tap. His fingers can
+    // keep going while he looks back across the Cut.
+    const first = p.at.on && (!p.actLoop || (p.taps?.length && p.look.on));
+    const once = first ? p.actT < (act.hit ?? .7) + .2 : this.work;
+    let yaw: number, pitch: number, know = true, tx: number, ty: number, tz: number, w = 7.2 - 2.2 * me.old + 1.2 * me.kid + 1.2 * Math.max(0, m.wary);
     if (busy && once) { if (p.at.on) { tx = p.at.p[0]; ty = p.at.p[1]; tz = p.at.p[2]; } else { const h = act.twoHands ? 0.5 : p.h ? 0 : 1, a = (p.mitts[0].at + 6) * 3, b = (p.mitts[1].at + 6) * 3; tx = P[a] * h + P[b] * (1 - h); ty = P[a + 1] * h + P[b + 1] * (1 - h); tz = P[a + 2] * h + P[b + 2] * (1 - h) + 0.08; } }
     else if (p.look.on) { tx = p.look.p[0]; ty = p.look.p[1]; tz = p.look.p[2]; } else { know = false; tx = ty = tz = 0; }
     w *= this.heart.pace(HEAD); this.avert(dt, know && !(busy && once)); const av = this.av, away = av[2], down = know ? 0 : this.heart.pace(DOWN);

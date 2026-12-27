@@ -19,10 +19,22 @@ export type Grip = 'open' | 'rest' | 'fist' | 'pinch' | 'palm' | 'point' | 'wrap
 /** What a world target belongs to. Given `on`, it rides along with that deck, wall or person; without it, it stays put in the world. */
 export interface Riding { on?: Object3D }
 
+/** Seconds to bring the hands up from a lap before the first sound. */
+export const DRUM_LIFT = .5;
+export interface ActOptions {
+  hand?: Side; seconds?: number; loop?: boolean; strength?: number;
+  /** Seconds to a beat, for whatever goes by the beat. The band starts at 88. */
+  beat?: number;
+  /** Strike times in seconds from the start of a phrase, after DRUM_LIFT. */
+  taps?: readonly number[];
+}
+
 /** Someone else, seen from outside. The origin is on the floor between the feet and they look along +Z.
  *  `place`, `walk`, `turn` and `groundAt` speak the space of root's parent (the land, or a moving deck).
  *  `gaze`, `act({ at })`, `reach` and `point` speak world space, and are followed every frame as the deck moves. */
 export interface Figure {
+  /** Continue in a new outfit, in place of the body that was wearing the old one. */
+  resume?(previous: Figure): boolean;
   readonly root: Object3D;
   /** Standing height, metres. Eyes are at about .935 of it. */
   readonly height: number;
@@ -40,7 +52,7 @@ export interface Figure {
   /** Look up from whatever the hands are doing, for this long. The hands go on. */
   heed?(seconds: number): void;
   /** A gesture. `at` is a world point the working hand should really touch. Returns its length in seconds. */
-  act(name: Doing, opt?: { hand?: Side; at?: Vector3; seconds?: number; loop?: boolean; strength?: number; /** seconds to a beat, for whatever goes by the beat. 60/88 if nobody has said (`keepTime`) */ beat?: number } & Riding): number;
+  act(name: Doing, opt?: ActOptions & Riding & { at?: Vector3 }): number;
   reach(hand: Side, at: Vector3 | null, seconds?: number, opt?: Riding): void;
   /** Something that is played (its anchors are called `tuba.…`, `clarinet.…` or `case.…`) goes to the body and both hands, whichever hand is named; null in the right hand takes it away again. */
   hold(hand: Side, thing: Object3D | null, grip?: Grip): void;

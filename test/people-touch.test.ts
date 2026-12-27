@@ -3,10 +3,16 @@
 // palm, how far apart, and how deep in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Group, Mesh, Object3D, Ray, Triangle, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, Object3D, PerspectiveCamera, Quaternion, Ray, Triangle, Vector3 } from 'three';
 import { castId, principal } from '../src/core/cast.ts';
 import { DELL } from '../src/core/evening.ts';
+import type { View } from '../src/core/scene.ts';
+import { Actors } from '../src/play/actors.ts';
+import { Eye } from '../src/play/eye.ts';
+import { Performer, type Crew } from '../src/play/performer.ts';
+import { Pulse } from '../src/play/pulse.ts';
 import { ferryHouse } from '../src/render/pieces/ferry.ts';
+import { spit } from '../src/render/pieces/rise/river.ts';
 import { ACTS } from '../src/render/people/acts.ts';
 import { mouth } from '../src/render/people/band.ts';
 import { ARM, armAt, B, KNUCKLE, knuckleAt } from '../src/render/people/bones.ts';
@@ -14,10 +20,11 @@ import { makeFigure, type Doing, type Person, type Side } from '../src/render/pe
 import { toGeometry } from '../src/render/paint.ts';
 import { staged } from '../src/render/props/staged.ts';
 import { make } from '../src/worker/shop.ts';
+import { Theatre } from './theatre.ts';
 
 const somebody = (id: number): Person => { const c = principal(id)!, f = makeFigure({ look: c.look, age: c.age, seed: c.id }); f.place(new Vector3(), 0, 'stand'); return f; }, name = (id: number) => principal(id)!.key;
 /** A prop as a scene would hand it over, with the places it is known by. */
-function prop(id: string): Group { const w = staged(id, 'p:1')!, m = make({ id: 0, name: w.piece, opt: w.opt }).mesh!, g = new Group(); g.add(new Mesh(toGeometry(m))); for (const [k, v] of Object.entries(m.anchors)) { const o = new Object3D(); o.name = k; o.position.set(...v); g.add(o); } return g; }
+function prop(id: string, state?: string): Group { const w = staged(id, 'p:1', state)!, m = make({ id: 0, name: w.piece, opt: w.opt }).mesh!, g = new Group(); g.add(new Mesh(toGeometry(m))); for (const [k, v] of Object.entries(m.anchors)) { const o = new Object3D(); o.name = k; o.position.set(...v); g.add(o); } return g; }
 type Finger = 'thumb' | 'index' | 'others' | 'palm';
 const bones = (s: Side): Record<Finger, number[]> => { const a = armAt(s), k = knuckleAt(s), { th3, in3, ...rest } = KNUCKLE; return { thumb: [a + ARM.th1, a + ARM.th2, k + th3], index: [a + ARM.in1, a + ARM.in2, k + in3], others: [a + ARM.fi1, a + ARM.fi2, ...Object.values(rest).map(x => k + x)], palm: [a + ARM.hand] }; };
 class Skin {
@@ -148,6 +155,78 @@ test('both of Dell’s hands strike the real grab rail and lift off again', () =
   f.dispose();
 });
 
+for (const fps of [30, 60]) test(`Dell taps the heard phrase at ${fps} Hz, including the lift from his lap`, async () => {
+  const m = ferryHouse(), rail = 'ferry.dellRail', at = new Vector3(...m.anchors[rail]), seat = m.marks['ferry.dell'];
+  const c = principal(DELL)!, f = makeFigure({ look: c.look, age: c.age, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });
+  f.place(new Vector3(...seat.at), seat.face, 'sit', seat.h);
+  const clock = new Vector3(150, 4, 5);
+  f.gaze(clock);
+  for (let i = 0; i < fps; i++) f.update(1 / fps);
+  const skin = new Skin(f), tip = new Vector3(), hands = (['L', 'R'] as const).map(s => ({
+    vertices: skin.of(Object.values(bones(s)).flat()), lifted: false,
+  }));
+  const pulse = new Pulse(), set = { where: () => ({ at }), deep: { desk: {} } } as unknown as Crew['set'];
+  const actors = new Actors(set, makeFigure, pulse, () => at);
+  actors.cast.set(c.id, { pid: c.id, fig: f, stance: 'sit', body: set.land, mark: 'ferry.dell',
+    loop: null, gaze: 'landing.clock', busy: null, trip: 0, bound: null, fade: 0 });
+  const skip = fps === 30, sound: number[] = [], seen: number[] = [], strikes: number[] = [], captions: string[] = [];
+  const performer = new Performer({
+    pulse, actors, set, stage: { scene: new Group() }, motion: () => !skip,
+    sound: { rhythm(_cue: string, times: number[], o: { delay?: number }) {
+      sound.push(...times.map(t => pulse.now + t + (o.delay ?? 0)));
+    } },
+    ring: () => seen.push(pulse.now),
+    captions: { hold() {}, show(x: { text: string }) { captions.push(x.text); return 1; },
+      read(clock: Pulse, s: number) { return clock.wait(s); } },
+  } as unknown as Crew);
+  // Change the timing on the hurried run to catch a gesture which only
+  // knows how to play the first rhythm in the story.
+  const beats = skip ? [0, 34, 53, 117] : [0, 42, 63, 104], text = 'Tap. Tap-tap. Tap.';
+  let done = -1;
+  const playing = performer.play({ scene: 'nell', t: 412927, beats: [
+    { b: 'hear', at: rail, cue: 'drumRim', text, beats, gain: .5 },
+    { b: 'do', who: DELL, at: rail, act: 'drum', loop: true },
+  ] } as View, {}).then(() => { done = pulse.now; });
+  if (skip) pulse.hurry();
+  for (let frame = 1; frame <= 2 * fps; frame++) {
+    pulse.tick(1 / fps);
+    f.update(1 / fps); f.root.updateMatrixWorld(true);
+    await new Promise<void>(r => setImmediate(r));
+    if (frame === fps / 2 || frame === 1.5 * fps) {
+      const target = frame < fps ? at : clock;
+      const q = new Quaternion().fromArray(f.puppet.rig.Q, B.eyeL * 4);
+      const looking = new Vector3(0, 0, 1).applyQuaternion(q).transformDirection(f.root.matrixWorld);
+      const away = looking.angleTo(target.clone().sub(f.point('eyes')));
+      assert.ok(away < .2, 'eyes off the ' + (target === at ? 'rail' : 'clock') + ' by ' + away);
+    }
+    let raised = 0;
+    for (const h of hands) {
+      let low = Infinity;
+      for (const i of h.vertices) {
+        skin.at(i, tip);
+        // The solid part of the teak rail, allowing for the rounded edges.
+        if (Math.abs(tip.x - at.x) < .065 && Math.abs(tip.z - at.z) < .30) {
+          assert.ok(tip.y >= at.y - .003 || tip.y <= at.y - .042, 'through the rail at ' + frame);
+        }
+        low = Math.min(low, tip.y - at.y);
+      }
+      if (pulse.now < .445) continue;
+      if (low > .03) { h.lifted = true; raised++; }
+      if (h.lifted && low < .004) { strikes.push(pulse.now); h.lifted = false; }
+    }
+    assert.ok(raised < 2, 'both hands off the rail between taps');
+  }
+  assert.ok(done >= 0 && Math.abs(done - (skip ? 0 : 1.54)) < 1.01 / fps, 'time to the next line ' + done);
+  await playing;
+  assert.deepEqual(captions, [text]);
+  assert.deepEqual(sound, beats.map(n => .5 + n / 100));
+  for (const times of [strikes, seen]) {
+    assert.equal(times.length, beats.length, 'detected contacts ' + times.join(', '));
+    sound.forEach((t, i) => assert.ok(Math.abs(times[i] - t) < 1.01 / fps, 'tap at ' + times[i] + ', due ' + t));
+  }
+  f.dispose();
+});
+
 test('June’s fingers settle against the outside of her dress while she waits for the first note', () => {
   const c = principal(castId('june'))!;
   const f = makeFigure({ look: { ...c.look, feet: 'barefoot' }, age: c.age + 9, seed: Math.imul(c.id, 2654435761) >>> 0, pron: c.pron });
@@ -217,4 +296,142 @@ test('June stands on both bare soles as she breathes and waits on the sand', () 
     }
   }
   f.dispose();
+});
+
+// At stage distance, finding any lip vertex near the beak can still leave
+// a stripe of chin showing. Locate the opening between the two lips on
+// the finished head in its rest pose, then take it along with the head.
+function lipLine(f: Person): Vector3 {
+  const p = f.puppet, q = p.body.S / 1000, pos = f.mesh.geometry.getAttribute('position');
+  const mark = p.eye[1] + p.looks.muY * q, lower = new Vector3(0, 0, -Infinity), upper = lower.clone();
+  for (let i = 0; i < pos.count; i++) {
+    if (Math.abs(pos.getX(i)) > .003) continue;
+    const y = (pos.getY(i) - mark) / q;
+    if (y < 0 || y > 28) continue;
+    const lip = y < 10 ? lower : upper;
+    if (pos.getZ(i) > lip.z) lip.set(0, pos.getY(i), pos.getZ(i));
+  }
+  return lower.lerp(upper, .5);
+}
+
+test('the band keeps both footprints through the count, a whole phrase, and the return to rest', () => {
+  const set = spit({ height: 1, concert: true }), at = new Vector3();
+  const drum = new Vector3(...set.anchors['spit.drum']), stool = new Vector3(...set.marks['spit.drummer'].at);
+  const room = new Theatre({}).set, cam = new PerspectiveCamera(58, 390 / 844, .03, 600);
+  new Eye(cam, room).settle({ ...set.marks['spit.drummer'], body: room.land, stand: true, at: stool.clone() },
+    'sit', new Vector3(...set.anchors['spit.band']));
+  cam.updateMatrixWorld();
+  let bixRight = -Infinity, osricLeft = Infinity;
+  const eyes = (where: string, h: number) => new Vector3(...set.marks['spit.' + where].at).add(new Vector3(0, h, 0));
+  for (const [who, mark, act, instrument, gaze] of [
+    ['cass', 'c', 'brushes', 'case', eyes('mike', 1.6)],
+    ['osric', 'o', 'tuba', 'tuba', drum],
+    ['bix', 'b', 'clarinet', 'clarinet', eyes('c', 1.2)],
+    ['june', 'mike', 'sing', null, stool.add(new Vector3(0, 1.3, 0))],
+  ] as const) {
+    const c = principal(castId(who))!, m = set.marks['spit.' + mark], rest = `${act}Rest` as const;
+    const f = makeFigure({ look: { ...c.look, feet: 'barefoot', feetC: c.look.skin, bag: undefined }, age: c.age + 15,
+      seed: Math.imul(c.id, 2654435761) >>> 0, pron: c.pron });
+    f.place(new Vector3(...m.at), m.face, m.pose, m.h);
+    const thing = instrument && prop(instrument, 'played');
+    if (thing) f.hold('R', thing);
+    const lips = instrument === 'tuba' || instrument === 'clarinet' ? lipLine(f) : null;
+    const moving = new Float64Array(3), center = new Vector3();
+    if (instrument === 'case') { f.hold('L', prop('brush')); f.hold('R', prop('brush')); }
+    f.gaze(gaze); f.act(rest, { loop: true });
+    for (let i = 0; i < 90; i++) f.update(1 / 30);
+    f.root.updateMatrixWorld(true);
+    const skin = new Skin(f);
+    const feet = [[B.footL, B.toeL], [B.footR, B.toeR]].map(bones => skin.of(bones).map(i => ({
+      i, start: skin.at(i, new Vector3()), drift: 0,
+    })));
+    const hand = f.point('handR'), speed = new Vector3(), was = new Vector3();
+    let tap = 0, wave = 0;
+    for (let frame = 0; frame < 420; frame++) {
+      if (!frame || frame === 360) f.act(frame ? rest : act, { loop: true });
+      f.update(1 / 30); f.root.updateMatrixWorld(true);
+      if (lips && thing && frame >= 30 && frame < 360) {
+        f.puppet.on(B.head, 0, 0, lips.y, lips.z, moving);
+        f.root.localToWorld(center.fromArray(moving));
+        const off = thing.getWorldPosition(at).distanceTo(center);
+        assert.ok(off < .004, who + ' mouthpiece off the lip line at ' + frame + ', ' + mm(off));
+      }
+      for (const foot of feet) {
+        let low = Infinity;
+        for (const v of foot) {
+          skin.at(v.i, at);
+          low = Math.min(low, at.y - m.at[1]);
+          tap = Math.max(tap, Math.abs(at.y - v.start.y));
+          v.drift = Math.max(v.drift, v.start.distanceTo(at));
+          // In portrait, the reed player's left foot used to read as
+          // if it were planted on top of the seated player's toes.
+          if (who === 'bix') bixRight = Math.max(bixRight, at.project(cam).x);
+          if (who === 'osric') osricLeft = Math.min(osricLeft, at.project(cam).x);
+        }
+        assert.ok(Math.abs(low) < .004, who + ' sole above the mark at ' + frame + ', ' + mm(low));
+      }
+      if (act === 'sing') {
+        // At the end of her first line the opening gesture used to snap
+        // back out just as June had started bringing her hand in.
+        speed.subVectors(f.point('handR', at), hand);
+        wave = Math.max(wave, at.y - m.at[1]);
+        assert.ok(speed.distanceTo(was) < .012, 'June’s hand reversed abruptly at ' + frame);
+        hand.copy(at); was.copy(speed);
+      }
+    }
+    for (const foot of feet) assert.ok(foot.some(v => v.start.y < m.at[1] + .004 && v.drift < .005),
+      who + ' has no point of contact that stays on the ground');
+    assert.ok(tap > .008, who + ' stopped keeping time');
+    if (act === 'sing') assert.ok(wave > 1, 'June stopped opening her hand to the room');
+    f.dispose();
+  }
+  const pixels = (osricLeft - bixRight) * 390 / 2;
+  assert.ok(Number.isFinite(pixels) && pixels > 2, 'gap between Bix and Osric’s feet ' + pixels + 'px');
+});
+
+test('answering the call while Osric’s bare feet are being made keeps his place in the song', async () => {
+  const set = new Theatre({}).set, pos = spit({ height: 1, concert: true }).marks['spit.o'];
+  const at = new Vector3(...pos.at), c = principal(castId('osric'))!, changed: string[] = [];
+  set.where = () => ({ ...pos, at, body: set.land, stand: true });
+  let ready!: () => void;
+  const wait = new Promise<void>(r => { ready = r; });
+  const actors = new Actors(set, o => { changed.push(o.look.feet); return makeFigure(o); },
+    new Pulse(), () => at, async () => { await wait; return null; });
+  const people = { [c.id]: { ...c, age: c.age + 15, seed: Math.imul(c.id, 2654435761) >>> 0 } };
+  actors.people = { ...people };
+  const a = actors.put(c.id, 'spit.o', { act: 'tubaRest', stance: 'sit' }), horn = prop('tuba', 'played');
+  a.fig.hold('R', horn);
+  for (let i = 0; i < 60; i++) a.fig.update(1 / 30);
+  const barefoot = () => actors.wear(c.id, 'bare' + c.id, l => ({ ...l, feet: 'barefoot', feetC: l.skin, bag: undefined }));
+  const bare = barefoot();
+  // Each new frame repeats the same canonical person, in their street
+  // clothes. The previous outfit request is still waiting on the shop.
+  actors.people = { ...actors.people, ...people };
+  actors.act(c.id, 'tuba', undefined, true);
+  for (let i = 0; i < 9; i++) a.fig.update(1 / 30);
+  const { actT, beats, play } = (a.fig as Person).puppet;
+  const rim = horn.getObjectByName('tuba.bell')!, atRim = rim.getWorldPosition(new Vector3());
+  const eyes = a.fig.point('eyes'), hand = a.fig.point('handR');
+  ready();
+  assert.ok(await bare, 'the clothing delivery was discarded');
+  a.fig.hold('R', horn); // As Things.reseat does after a successful delivery.
+  assert.deepEqual(changed, [c.look.feet, 'barefoot']);
+  const p = (a.fig as Person).puppet;
+  assert.equal(p.actName, 'tuba');
+  assert.equal(p.actT, actT);
+  assert.equal(p.beats, beats);
+  assert.ok(play && play.up > 0 && play.up < 1, 'still lifting the horn');
+  assert.equal(p.play?.up, play.up);
+  const jump = rim.getWorldPosition(new Vector3()).distanceTo(atRim);
+  assert.ok(jump < .025, 'bell travelled ' + mm(jump) + ' in the change of shoes');
+  assert.ok(eyes.distanceTo(a.fig.point('eyes')) < .015, 'his head jumped');
+  assert.ok(hand.distanceTo(a.fig.point('handR')) < .02, 'his hand jumped');
+
+  // A different outfit, unlike a new frame, does supersede a request.
+  const missed = actors.wear(c.id, 'bare' + c.id, null), corrected = barefoot();
+  actors.people = { ...actors.people, ...people };
+  assert.equal(await missed, false);
+  assert.ok(await corrected);
+  assert.deepEqual(changed, [c.look.feet, 'barefoot', 'barefoot']);
+  actors.dispose();
 });

@@ -9,7 +9,7 @@ import type { Stage } from '../render/stage.ts';
 import { look as light } from '../render/look.ts';
 import type { Sound, Cue, XYZ } from '../audio/types.ts';
 import type { Hands } from '../render/people/own.ts';
-import type { Figure as Person_, Gait, Grip } from '../render/people/types.ts';
+import { DRUM_LIFT, type Figure as Person_, type Gait, type Grip } from '../render/people/types.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { Actors, Person } from './actors.ts';
 import { Captions } from './captions.ts';
@@ -169,6 +169,17 @@ export class Performer {
     for (let i = 0; i < b.length; i++) {
       const x = b[i]; if (gone()) return false;
       if (early.has(x)) continue;
+      // The heard phrase and the hands that keep it going start together.
+      // Use the half second already allowed after the sound to lift the hands.
+      const next = b[i + 1];
+      if (x.b === 'hear' && x.cue === 'drumRim' && x.beats?.length && x.at &&
+          next?.b === 'do' && next.act === 'drum' && next.at === x.at &&
+          next.loop && !next.text && next.who !== this.you) {
+        const playing = c.actors.act(next.who, next.act, next.at, true, next.s, next.hand, x.beats.map(b => b / 100));
+        await this.hear(x, playing ? DRUM_LIFT : 0);
+        i++;
+        continue;
+      }
       // Whoever is taken out just before the picture changes goes with the picture. Whoever you walk up to is there before you set off.
       if (x.b === 'be' && x.out) { const next = b.slice(i + 1).find(y => !(y.b === 'be' && y.out) && y.b !== 'ride'); if (next?.b === 'cut') { this.parting.add(x.who); continue; } }
       if (x.b === 'me' && x.mark) for (let j = i + 1; j < b.length; j++) { const y = b[j]; if (y.b === 'see' || y.b === 'thing' || (y.b === 'hear' && !y.text)) continue; if (y.b !== 'be' || !y.mark) break; if (y.who !== this.you && !c.actors.cast.has(y.who)) { early.add(y); void this.comes(y, gone, true); } }
@@ -251,11 +262,22 @@ export class Performer {
   /** Whether you're as good as looking at them already. A phone held upright is narrow, and along the foot of every picture there are words. */
   private faced(p: Vector3): boolean { const [x, y] = this.inPicture(p); return Math.abs(x) < .64 && y < .62 && y > -.3; }
   private side(p: Vector3): -1 | 1 | 2 { const e = this.c.eye, d = turnBy(e.yaw, e.toward(p).yaw); return Math.abs(d) > 2.4 ? 2 : d > 0 ? -1 : 1; }
-  private async hear(x: Of<'hear'>) {
+  private async hear(x: Of<'hear'>, delay = 0) {
     const c = this.c, at = x.at ? this.xyz(x.at) : undefined, s = x.text ? c.captions.show({ kind: 'hear', text: x.text }) : 0, own = this.rung && x.cue === 'bell'; let span = 0;
     if (x.beats) {
       span = (x.beats[x.beats.length - 1] ?? 0) / 100;
-      if (!own) { c.sound.rhythm(x.cue as Cue, x.beats.map(b => b / 100), { at, gain: x.gain, force: x.force }); x.beats.forEach(b => { void c.pulse.wait(b / 100, false).then(() => { if (x.cue === 'bell') { c.set.swing = 1; } if (x.cue === 'clap' && x.at) c.set.concert.clap(x.at); if (x.at) c.ring(this.point(x.at), x.gain ?? 1); if (x.at === 'office.window') this.blink('officeLamp'); if (x.at === 'wren.lamp') this.blink('wrenLamp'); if (x.at === 'hall.switch') this.blink('hall'); }); }); }
+      if (!own) {
+        const times = x.beats.map(b => b / 100);
+        c.sound.rhythm(x.cue as Cue, times, { at, gain: x.gain, force: x.force, ...(delay ? { delay } : {}) });
+        for (const time of times) void c.pulse.wait(delay + time, false).then(() => {
+          if (x.cue === 'bell') c.set.swing = 1;
+          if (x.cue === 'clap' && x.at) c.set.concert.clap(x.at);
+          if (x.at) c.ring(this.point(x.at), x.gain ?? 1);
+          if (x.at === 'office.window') this.blink('officeLamp');
+          if (x.at === 'wren.lamp') this.blink('wrenLamp');
+          if (x.at === 'hall.switch') this.blink('hall');
+        });
+      }
     } else c.sound.play(x.cue as Cue, { at, gain: x.gain, force: x.force });
     if (x.cue === 'peck' && x.beats) { const beats = x.beats.map(b => b / 100); if (x.at === 'fair.stand') void c.pulse.tween(span + .7, k => { const s = k * (span + .7); c.set.moving.beak = pecking(s, beats) / PECK; }, false).then(() => { c.set.moving.beak = null; }); else c.things.peck(x.at, beats); }
     if (own) { this.rung = false; return c.pulse.wait(.3); }

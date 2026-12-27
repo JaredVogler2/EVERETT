@@ -10,6 +10,7 @@ import { arc, BEND, BROW, FOL, FOR, FROWN, GOAL, JAW, LID, LIP, NOD, PITCH, ROLL
 import type { Puppet } from './puppet.ts';
 import { clamp, glide, hump, luck, mix, qput, ramp, type Arr } from './rig.ts';
 import { onLeg } from './stances.ts';
+import { DRUM_LIFT } from './types.ts';
 
 export interface Move {
   /** Seconds, once through. */ len: number; loop?: boolean; in?: number; out?: number; twoHands?: boolean; /** done with whatever is in the hand */ using?: boolean;
@@ -134,7 +135,40 @@ export const ACTS: Record<string, Move> = {
   stir: act(3.4, { loop: true, in: 0.45, out: 0.5, using: true, look: 0.7, hit: 0.5, body(p, C, _t, k) { C[BEND] += 0.05 * k; }, arms(p, t) { const s = p.h, a = TAU * 0.72 * Math.max(0, t - 0.5), r = 0.05 * p.u; aimAt(p, 0.08 * sg(s), 1.12, 0.42, v); v[0] += r * Math.sin(a) * sg(s); v[2] += r * (Math.cos(a) - 1); put(p, s, p.env, v, 0, 'pinch', -0.45, -0.32 + 0.08 * Math.cos(a), 0.82, 0.6, 0.72, 0.1, 0.8, -0.55, -0.2, 'pinch'); } }),
   eat: act(4.4, { loop: true, in: 0.5, out: 0.55, using: true, stretch: 0, body(p, C, t, k) { const x = Math.min(4.4, t % 7.4), up = glide(0.35, 1.05, x) * (1 - glide(1.5, 2.2, x)); C[NOD] += 0.10 * k * up; C[BEND] += 0.06 * k * up; const open = hump(0.75, 1.42, x), chew = ramp(1.5, 1.7, x) * (1 - ramp(3.9, 4.3, x)); add(p, JAW, k * (0.85 * open + 0.15 * chew * (0.5 - 0.5 * Math.cos(TAU * 1.55 * x)))); add(p, WIDE, 0.25 * k * chew * Math.sin(TAU * 0.78 * x)); }, arms(p, t) { const had = p.held[p.h]?.kind, tray = (had === 'palm' || had === 'tray') && !p.held[1 - p.h], s = tray ? p.o : p.h, x = Math.min(4.4, t % 7.4), up = glide(0.3, 1.05, x) * (1 - glide(1.55, 2.3, x)), b = p.held[s] ? 24 : 6; if (tray) { const g = p.h; p.hand(g, p.env * 0.6, -0.02, -0.56, 0.62, -0.62, 0.02, 0.8, -0.05, -1, 0.05, 0.35, -0.9, -0.3, 'palm'); p.mitts[g].tool('palm', p.A[g], 10, w3, 0, 0); v[0] = p.S0[g * 3] + p.A[g][0]; v[1] = p.S0[g * 3 + 1] + p.A[g][1]; v[2] = p.S0[g * 3 + 2] + p.A[g][2]; qput(p.A[g], 6, w3[0], w3[1], w3[2], w3, 3); for (let i = 0; i < 3; i++) v[i] += w3[3 + i]; v[1] += 0.03 * p.u; put(p, s, p.env, v, 0, 'pinch', -0.55, -0.55, 0.6, 0.35, 0.75, 0.3, 0.7, -0.6, -0.2, 'pinch'); } else if (p.at.on && !p.held[s]) { aimAt(p, 0, 0, 0, v); flat(p, s, v[0], v[2], v, 3); p.touch(s, p.env, v[0], v[1], v[2], 'pinch', v[3], -0.4, v[5], 0.4 * sg(s), 1, 0, sg(s) * 0.6, -0.8, -0.2, 'pinch'); } else p.hand(s, p.env, -0.14, -0.60, 0.50, -0.55, 0.12, 0.8, 0.65, 0.45, -0.1, 0.5, -0.85, -0.3, 'pinch'); if (up > 0) between(p, s, up, () => { mouthAt(p, s, 8, 4, 10 + b, v); put(p, s, p.env, v, 0, 'pinch', -0.62, 0.62, -0.18, 0.62, 0.35, 0.6, 0.55, -0.8, 0.1, 'pinch'); }); p.firm[s] = 0; } }),
   drink: act(3.6, { in: 0.5, out: 0.6, using: true, stretch: 0, body(p, C, t, k) { const x = p.actLoop ? t % 7.5 : t, sip = glide(0.7, 1.1, x) * (1 - glide(2, 2.5, x)); C[NOD] -= 0.24 * k * sip; C[BEND] -= 0.03 * k * sip; add(p, JAW, 0.12 * k * sip); add(p, WIDE, -0.5 * k * sip); add(p, LID, -0.3 * k * sip); }, arms(p, t) { const s = p.h, x = p.actLoop ? t % 7.5 : t, up = glide(0.15, 0.95, x) * (1 - glide(2.15, 2.95, x)), tip = glide(0.8, 1.2, x) * (1 - glide(1.9, 2.3, x)); p.hand(s, p.env, -0.10, -0.58, 0.52, -0.55, 0.05, 0.85, 0.85, 0.05, 0.45, 0.45, -0.88, -0.25, 'wrap'); if (up > 0) between(p, s, up, () => { mouthAt(p, s, 40, 22 - 10 * tip, 40, v); put(p, s, p.env, v, 0, 'grip', -0.80, 0.20 + 0.30 * tip, -0.12 + 0.05 * tip, 0.5, 0.05 + 0.2 * tip, 0.85, 0.46, -0.88, 0.12, 'wrap', 1.12); }); p.firm[s] = 0; } }),
-  drum: act(3.6, { loop: true, in: 0.42, out: 0.5, twoHands: true, look: 0.4, hit: 0.5, body(p, C, t, k) { const b = Math.max(0, t - 0.5) * 2.2; C[NOD] += 0.10 * k * (0.5 + 0.5 * Math.cos(TAU * b)); C[SIDE] += 0.03 * k * Math.sin(Math.PI * b); C[UPL] += 0.03 * k * Math.cos(TAU * b); C[UPR] -= 0.03 * k * Math.cos(TAU * b); add(p, SMILE, 0.15 * k); }, arms(p, t) { aimAt(p, 0, 0.95, 0.42, v); const r = Math.max(0, t - 0.5) * 8.8; for (let i = 0; i < 2; i++) { const s = i as S, q = sg(s), bar = p.held[s]?.kind === 'tool', x = beat(i, r), up = t < 0.5 ? 0.6 * (1 - glide(0.35, 0.5, t)) : x; v[3] = v[0] + q * (bar ? 0.045 : 0.085) * p.u; v[4] = v[1] + (bar ? 0.15 : 0.085) * p.u * up; v[5] = v[2] - 0.02 * p.u * up; if (bar) put(p, s, p.env, v, 3, 'bar', -0.72, -0.18 - 0.1 * up, 0.55 - 0.35 * up, 0.2, 0.95, -0.25 * up, 0.85, -0.5, -0.3, 'wrap', 1.1); else put(p, s, p.env, v, 3, 'tips', -0.25, -0.22 + 0.5 * up, 0.92, 0.12, 0.97, -0.3 * up, 0.65, -0.75, -0.25, 'claw'); } } }),
+  drum: act(3.6, { loop: true, in: 0.42, out: 0.5, twoHands: true, look: 0.4, hit: DRUM_LIFT,
+    body(p, C, t, k) {
+      // Bare fingers come to rest on the wood. The shoulder follows the
+      // accent, and the weight stays on the other hand through the silence.
+      const elapsed = t - DRUM_LIFT;
+      for (const s of [0, 1] as const) p.own[s] = p.held[s]?.kind === 'tool'
+        ? elapsed < 0 ? .6 * (1 - glide(-.15, 0, elapsed)) : beat(s, elapsed * 8.8)
+        : fingers(p, s, elapsed);
+      const left = p.own[0], right = p.own[1], turn = sg(p.h);
+      C[NOD] += .045 * k * (1 - left - right);
+      C[SIDE] += k * (.023 * turn + .035 * (right - left));
+      C[TWIST] += k * (.047 * turn + .035 * (left - right));
+      C[UPL] += .055 * k * left; C[UPR] += .055 * k * right;
+      add(p, SMILE, .15 * k);
+    },
+    arms(p, t) {
+      aimAt(p, 0, .95, .42, v);
+      for (const s of [0, 1] as const) {
+        const q = sg(s), up = p.own[s], u = p.u;
+        if (p.held[s]?.kind === 'tool') {
+          v[3] = v[0] + q * .045 * u; v[4] = v[1] + .15 * u * up; v[5] = v[2] - .02 * u * up;
+          put(p, s, p.env, v, 3, 'bar', -.72, -.18 - .1 * up, .55 - .35 * up, .2, .95, -.25 * up, .85, -.5, -.3, 'wrap', 1.1);
+        } else {
+          // Bring the hands up on the near side, then over the rim.
+          const back = 1 - glide(.30, .44, t), lead = s === p.h;
+          v[3] = v[0] + (.079 * q + .042 * sg(p.h)) * u;
+          v[4] = v[1] + (.17 * back + .073 * up) * u;
+          v[5] = v[2] + (.012 * q - .15 * back - .014 * up) * u;
+          put(p, s, p.env, v, 3, 'tips', lead ? -.26 : -.47, (lead ? -.16 : .01) + .3 * up, .92,
+            .08, .98, -.23 * up, lead ? .62 : .38, -.8, -.22, lead ? 'claw' : 'rest');
+        }
+      }
+    },
+  }),
   piano: act(4, { loop: true, in: 0.55, out: 0.6, twoHands: true, look: 0.5, hit: 0.6, body(p, C, t, k) { C[SIDE] += 0.05 * k * Math.sin(t * 0.9 + 1); C[BEND] += k * (0.07 + 0.04 * Math.sin(t * 1.3)); C[TILT] += 0.05 * k * Math.sin(t * 0.8); C[NOD] += 0.04 * k * Math.sin(t * 1.3 + 0.6); }, arms(p, t) { aimAt(p, 0, 0.95, 0.45, v); const x = Math.max(0, t - 0.6); for (let i = 0; i < 2; i++) { const s = i as S, q = sg(s), slow = i === 0 ? 2.1 : 4.2, r = x * slow + (i === 0 ? 0 : 0), n = Math.floor(r), f = r - n, a = luck(p.seed + 31 * i, n) - 0.5, b = luck(p.seed + 31 * i, n + 1) - 0.5, side = mix(a, b, glide(0.45, 0.95, f)); v[3] = v[0] + q * (0.15 + 0.13 * side) * p.u + 0.05 * p.u * Math.sin(t * 0.37 + i); v[4] = v[1] + 0.028 * p.u * bounce(f, i === 0 ? 0.55 : 0.35) * ramp(0, 0.05, x); v[5] = v[2]; put(p, s, p.env, v, 3, 'tips', -0.08, -0.30, 1, 0.05, 1, 0.30, 0.85, -0.42, -0.32, 'claw'); const g = p.A[s]; g[10] += 0.12 * Math.sin(r * 5 + i); g[12] -= 0.10 * Math.sin(r * 5 + i); } } }),
   pianoRight: act(4, { loop: true, in: 0.55, out: 0.6, stretch: 0, look: 0.5, hit: 0.6, body(p, C, t, k) { C[SIDE] += k * (0.05 * Math.sin(t * 0.9 + 1) - 0.03); C[BEND] += k * (0.07 + 0.04 * Math.sin(t * 1.3)); C[TILT] += 0.05 * k * Math.sin(t * 0.8); C[NOD] += 0.04 * k * Math.sin(t * 1.3 + 0.6); }, arms(p, t) { aimAt(p, 0, 0.95, 0.45, v); const x = Math.max(0, t - 0.6); { const i = 1, s = i as S, q = sg(s), r = x * 3.4, n = Math.floor(r), f = r - n, a = luck(p.seed + 31 * i, n) - 0.5, b = luck(p.seed + 31 * i, n + 1) - 0.5, side = mix(a, b, glide(0.45, 0.95, f)); v[3] = v[0] + q * (0.15 + 0.13 * side) * p.u + 0.05 * p.u * Math.sin(t * 0.37 + i); v[4] = v[1] + 0.028 * p.u * bounce(f, 0.4) * ramp(0, 0.05, x); v[5] = v[2]; put(p, s, p.env, v, 3, 'tips', -0.08, -0.30, 1, 0.05, 1, 0.30, 0.85, -0.42, -0.32, 'claw'); const g = p.A[s]; g[10] += 0.12 * Math.sin(r * 5 + i); g[12] -= 0.10 * Math.sin(r * 5 + i); } } }),
   knock: act(2, { in: 0.42, out: 0.5, look: 0.8, hit: 0.56, arms(p, t) { const s = p.h, q = sg(s), x = Math.max(0, t - 0.56) * 3.1, n = p.actLoop ? 9 : Math.max(2, Math.round((p.actLen - 0.56 - 0.62) * 3.1)), f = p.actLoop ? x % 6.5 : x, on = f < (p.actLoop ? 3 : n), lift = t < 0.56 ? 1 - glide(0.36, 0.56, t) * 1 : on ? bounce(f, 0.2) : p.actLoop ? hump(3, 6.5, f) * 0.8 : glide(0, 0.8, f - n) * 0.8; aimAt(p, 0.10 * q, 1.38, 0.55, v); const w = wall(p, v); flat(p, s, v[0], v[2], v, 3); lifted(p, s, v, 0, 0.095 * p.u * lift, 1 - w); p.touch(s, p.env, v[0], v[1], v[2], 'knuckle', v[3], mix(-0.55, 0.16 + 0.35 * lift, w), v[5], q * 0.72, mix(0.8, 0.7, w), 0, q * 0.6, -0.85, -0.1, 'fist'); }, body(p, C, _t, k) { C[BEND] += 0.02 * k; } }),
@@ -200,6 +234,7 @@ export const ACTS: Record<string, Move> = {
   sing: act(8, { loop: true, in: 0.5, out: 0.7, twoHands: true, stretch: 0, body(p, C, _t, k) { song(p, C, k); }, arms(p) { songArms(p); }, face(p, _t, k) { songFace(p, k); } }),
   singRest: act(6, { loop: true, in: 0.7, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) {
     // The hand is on the raised hip. The ribcage turns the other way.
+    singer(p);
     const over = sg(p.o) * (.72 + .28 * Math.sin(t * .65)) * k;
     C[X] += .042 * p.u * over;
     C[ROLL] += .073 * over;
@@ -230,7 +265,24 @@ function tug(p: Puppet, t: number): number { if (p.actLoop) { const x = Math.max
 function strike(t: number): number { if (t < 0.62) return glide(0.1, 0.42, t) * (1 - ramp(0.48, 0.62, t)); const x = ((t - 0.62) / 0.74) % 1; return x < 0.1 ? 0 : x < 0.68 ? glide(0.1, 0.62, x) : 1 - ((x - 0.68) / 0.32) ** 2; }
 /** A long pull and a quick return. */
 function heave(t: number): number { const x = (Math.max(0, t - 0.55) / 1.35) % 1; return x < 0.62 ? glide(0.02, 0.6, x) : 1 - glide(0.66, 0.98, x); }
-/** Two hands on a rail, one bar of eight. How far each is off the wood. */
+/** When we meet him already tapping, the same four beats are still going. */
+const TAPS = [0, .42, .63, 1.04] as const;
+function fingers(p: Puppet, s: S, elapsed: number): number {
+  const taps = p.taps?.length ? p.taps : TAPS, end = taps[taps.length - 1];
+  // Include the pickup to the next bar. The last tap has time to die away.
+  const t = p.actLoop ? (elapsed + .3) % (end + .67) - .3 : elapsed;
+  let up = 0;
+  for (let n = s === p.h ? 0 : 1; n < taps.length; n += 2) {
+    const x = t - taps[n];
+    if (x < -.27 || x > .23) continue;
+    // Swing up slowly, accelerate into the wood, then a much smaller rebound.
+    const stroke = x < -.09 ? glide(-.27, -.09, x) : x < 0 ? 1 - (1 + x / .09) ** 2 : .16 * hump(.055, .23, x);
+    const accent = !n ? 1 : n === taps.length - 1 ? .91 : .76;
+    up = Math.max(up, accent * stroke);
+  }
+  return up;
+}
+/** Sticks alternate through a bar of eight. */
 const BAR: readonly (readonly number[])[] = [[1, 0, 0, 1, 0, 0, 1, 0], [0, 0, 1, 0, 1, 1, 0, 1]];
 function beat(i: number, r: number): number { const B8 = BAR[i], n = Math.floor(r); let a = n; while (!B8[((a % 8) + 8) % 8]) a--; let b = n + 1; while (!B8[b % 8]) b++; const x = (r - a) / (b - a), q = Math.min(0.4, 0.22 / (b - a) * 1.4); return x < q ? 0 : Math.sin(Math.PI * (x - q) / (1 - q)) * Math.min(1, 0.45 + 0.28 * (b - a)); }
 /** Out from the body, an open hand, and wait there. */
@@ -245,7 +297,30 @@ const mod = (x: number, n: number) => x - Math.floor(x / n) * n;
 /** Which of these began last, how long ago that was, and how long it is to the next: in beats, going round. */
 function since(b: number, on: readonly number[], round: number): readonly [number, number, number] { const turn = Math.floor(b / round), x = b - turn * round; let i = on.length - 1; while (i >= 0 && on[i] > x) i--; return [turn * on.length + i, x - (i < 0 ? on[on.length - 1] - round : on[i]), (i + 1 < on.length ? on[i + 1] : on[0] + round) - x]; }
 /** A foot that keeps time: down on the beat, up in time for the next. From the heel, or from the toe, and then the knee goes with it. */
-const toeTap = (p: Puppet, i: S, x: number, k: number) => { const a = p.L[i], up = bounce(x, 0.34) * k; a[4] -= 0.30 * up; a[1] += 0.016 * up * p.u; }, heelTap = (p: Puppet, i: S, x: number, k: number) => { const a = p.L[i], up = bounce(x, 0.24) * k; a[1] += 0.030 * up * p.u; a[4] += 0.17 * up; a[6] -= 0.17 * up; };
+function toeTap(p: Puppet, i: S, x: number, k: number): void {
+  if (p.turnover < 1 || !p.L[i][7]) return;
+  const up = bounce(x, .34) * k;
+  if (p.play && p.pose === 'sit') {
+    p.play.rock(p, p.L[i], -.14 * up);
+    return;
+  }
+  const a = p.L[i], r = -.26 * up, high = p.rig.J[B.footL * 3 + 1];
+  // Pivot on the heel pad, slightly ahead of the rounded back of the shoe.
+  const heel = p.body.heel * .35, s = Math.sin(r), c = Math.cos(r) - 1;
+  const forward = high * s + heel * c;
+  a[0] += Math.sin(a[3]) * forward; a[1] += high * c - heel * s;
+  a[2] += Math.cos(a[3]) * forward; a[4] += r;
+}
+function heelTap(p: Puppet, i: S, x: number, k: number): void {
+  if (p.pose === 'sit' && p.turnover >= 1 && p.L[i][7]) p.play?.rock(p, p.L[i], .16 * bounce(x, .24) * k);
+}
+/** Take the stance before drawing breath, then sing from the same two footprints. */
+function singer(p: Puppet): void {
+  if (p.pose !== 'stand' || p.mode !== 0) return;
+  const foot = p.L[p.h], side = sg(p.h);
+  foot[0] += .045 * side * p.u; foot[2] += .07 * p.u;
+  foot[3] += .22 * side; foot[8] += .22 * side;
+}
 /** One, three; and the last bar walks. In beats, sixteen to a phrase. */
 const BASS = [0, 2, 4, 6, 8, 10, 12, 14, 15] as const, VALVES = [[0, 0, 0, 0], [1, 0, 0, 0], [1, 1, 0, 0], [0, 1, 0, 0], [0, 1, 1, 0], [1, 0, 0, 1], [0, 0, 0, 1], [1, 0, 1, 0]] as const, valves = (p: Puppet, n: number) => VALVES[Math.floor(luck(p.seed + 5, n) * 7.99)];
 function oompah(p: Puppet, C: Arr, k: number): void {
@@ -269,16 +344,35 @@ function sweepAndTap(p: Puppet, C: Arr, k: number): void {
 }
 /** Two bars of words and a breath, in eighths. The last one is long. */
 const LINE = [0, 2, 3, 4, 6, 7, 8] as const, AIR = 13.4, VOICE = ['aa_02', 'ao_03', 'ey_eh_uh_04', 'y_iy_ih_ix_06', 'er_05', 'w_uw_07'] as const;
-/** How far open, how much of the line is the long note, how much of it is breath, which word, and how far the arm has gone with it. */
-function sung(p: Puppet): readonly [number, number, number, number, number] { const e = eighth(p.beats + 0.04), [n, ago, left] = since(e, LINE, 16), last = mod(n, LINE.length) === LINE.length - 1, len = last ? AIR - 8 : ago + left, wide = last ? 1 : 0.45 + 0.4 * luck(p.seed + 23, n); return [wide * glide(0.04, 0.42, ago) * (1 - glide(len - 0.4, len, ago)) * (last ? 1 - 0.25 * glide(1, 4, ago) : 1), last ? glide(0.3, 2, ago) * (1 - glide(len - 0.8, len + 0.6, ago)) : 0, last ? hump(len + 0.2, 7.96, ago) : 0, n, last ? glide(0, 3.6, ago) * (1 - glide(len - 0.9, len + 2.4, ago)) : 0]; }
+/** How far open, how much of the line is the long note, how much of it is breath, which word. */
+function sung(p: Puppet): readonly [number, number, number, number] {
+  const e = eighth(p.beats + .04), [n, ago, left] = since(e, LINE, 16);
+  const last = mod(n, LINE.length) === LINE.length - 1, len = last ? AIR - 8 : ago + left;
+  const wide = last ? 1 : .45 + .4 * luck(p.seed + 23, n);
+  return [
+    wide * glide(.04, .42, ago) * (1 - glide(len - .4, len, ago)) * (last ? 1 - .25 * glide(1, 4, ago) : 1),
+    last ? glide(.3, 2, ago) * (1 - glide(len - .8, len + .6, ago)) : 0,
+    last ? hump(len + .2, 7.96, ago) : 0, n,
+  ];
+}
 function song(p: Puppet, C: Arr, k: number): void {
   const b = p.beats, [open, long, breath] = sung(p), hips = Math.sin(Math.PI * (b - 0.5)), slow = Math.sin(TAU * b / 8 + 0.4);
-  C[X] += k * 0.024 * p.u * hips; C[ROLL] += k * 0.075 * hips; C[SIDE] -= k * 0.085 * hips; C[Y] -= k * p.u * (0.010 + 0.006 * Math.cos(TAU * b)); C[YAW] += k * 0.05 * slow; C[TWIST] -= k * 0.06 * slow; C[BEND] += k * (0.02 - 0.07 * long - 0.03 * breath); C[NOD] += k * (0.03 - 0.13 * long + 0.03 * Math.cos(TAU * b)); C[TILT] += k * (0.07 * slow + 0.05 * long); C[UPL] += k * (0.09 * breath + 0.03 * long); C[UPR] += k * 0.09 * breath; add(p, BROW, k * (0.5 * long + 0.25 * open)); add(p, WORRY, 0.4 * k * long); add(p, LID, -k * long * (luck(p.seed + 29, Math.floor(b / 8)) < 0.6 ? 1.1 : 0.3)); add(p, SMILE, k * (0.30 - 0.18 * long)); toeTap(p, p.o, mod(b, 1), 0.45 * k); const l = p.L[p.h], e = sg(p.h) * k; if (p.pose === 'stand') { l[0] += 0.045 * e * p.u; l[2] += 0.07 * k * p.u; l[3] += 0.22 * e; l[8] += 0.22 * e; C[X] -= 0.02 * e * p.u; }
+  C[X] += k * 0.024 * p.u * hips; C[ROLL] += k * 0.075 * hips; C[SIDE] -= k * 0.085 * hips; C[Y] -= k * p.u * (0.010 + 0.006 * Math.cos(TAU * b)); C[YAW] += k * 0.05 * slow; C[TWIST] -= k * 0.06 * slow; C[BEND] += k * (0.02 - 0.07 * long - 0.03 * breath); C[NOD] += k * (0.03 - 0.13 * long + 0.03 * Math.cos(TAU * b)); C[TILT] += k * (0.07 * slow + 0.05 * long); C[UPL] += k * (0.09 * breath + 0.03 * long); C[UPR] += k * 0.09 * breath; add(p, BROW, k * (0.5 * long + 0.25 * open)); add(p, WORRY, 0.4 * k * long); add(p, LID, -k * long * (luck(p.seed + 29, Math.floor(b / 8)) < 0.6 ? 1.1 : 0.3)); add(p, SMILE, k * (0.30 - 0.18 * long)); singer(p); toeTap(p, p.o, mod(b, 1), .45 * k); if (p.pose === 'stand') C[X] -= .02 * sg(p.h) * k * p.u;
 }
 /** One hand on the hip keeps the beat there; the other opens when the line does. */
 function songArms(p: Puppet): void {
-  const b = p.beats, [, , , , wave] = sung(p), s = p.o, o = p.h; hip(p, s, p.env); const g = p.A[s], up = bounce(mod(b, 1), 0.3); p.dir(s, 0.026 * up * p.u, 0.012 * up * p.u, 0.010 * up * p.u, v, 0); for (let i = 0; i < 3; i++) g[i] += v[i]; g[10] -= 0.25 * up; g[12] -= 0.22 * up; if (up > 0.02) p.firm[s] = 0;
-  const w = mod(b, 16) > 7 ? 1 : 0.55, r = wave * w; p.hand(o, p.env * glide(0, 0.8, r / w), 0.16 + 0.20 * r, -0.86 + 0.44 * r + 0.02 * Math.sin(b * 2.1), 0.30 + 0.30 * r, 0.12 + 0.26 * r, 0.05 + 0.18 * r, 0.95, -0.55, 0.70 * r + 0.1, 0.20, 0.42, -0.85, -0.38, 'palm');
+  const b = p.beats, s = p.o; hip(p, s, p.env);
+  const g = p.A[s], up = bounce(mod(b, 1), .3);
+  p.dir(s, .026 * up * p.u, .012 * up * p.u, .010 * up * p.u, v, 0);
+  for (let i = 0; i < 3; i++) g[i] += v[i];
+  g[10] -= .25 * up; g[12] -= .22 * up; if (up > .02) p.firm[s] = 0;
+  // The arm carries through the swung syllables, opening further on each
+  // second line. Change its reach only once it's come to rest.
+  const phrase = mod(b + .04, 16), line = phrase % 8;
+  const wave = glide(3.9, 5.95, line) * (1 - glide(6, 7.98, line));
+  const r = wave * (phrase >= 8 ? 1 : .55);
+  p.hand(p.h, p.env * wave, .16 + .20 * r, -.86 + .44 * r + .02 * Math.sin(b * 2.1),
+    .30 + .30 * r, .12 + .26 * r, .05 + .18 * r, .95, -.55, .70 * r + .1, .20, .42, -.85, -.38, 'palm');
 }
 function songFace(p: Puppet, k: number): void { const [open, long, breath, n] = sung(p), w = mod(n, LINE.length) === LINE.length - 1 ? (luck(p.seed + 31, n) < 0.5 ? 0 : 1) : Math.floor(luck(p.seed + 37, n) * 5.99); show(p, VOICE[w], 0.85 * open * k); show(p, 'jawOpen', k * (0.16 * open + 0.16 * long + 0.22 * breath)); if (w === 1 || w === 5) show(p, 'mouthFunnel', 0.35 * open * k); }
 /** The one hand she kept: the bass on one and three, and what goes over it on two and four. */

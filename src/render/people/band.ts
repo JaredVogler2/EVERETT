@@ -9,7 +9,7 @@ import { BODY, body, has } from './data.ts';
 import type { Sculpted } from './model.ts';
 import type { Way } from './fit.ts';
 import type { Hold } from './mitts.ts';
-import { arc, BEND, FOL, FOR, GOAL, PITCH, YAW, type HeldKind } from './parts.ts';
+import { arc, BEND, FOL, FOR, GOAL, PITCH, TWIST, YAW, type HeldKind } from './parts.ts';
 import type { Puppet } from './puppet.ts';
 import { clamp, glide, mix, qaxis, qmix, qmul, qput, qturn, ramp, type Arr } from './rig.ts';
 
@@ -69,7 +69,10 @@ const TAKES: Record<Tune, readonly [Take, Take] | null> = {
 const AWAY: Record<Tune, V> = { tuba: [-0.03, -0.03, 0.058], clarinet: [0.02, -0.19, 0.09], case: [0, 0, 0] }, OUT: Record<Tune, V> = { tuba: [0, 0, 0], clarinet: [0.62, 0.34, 0.10], case: [0, 0, 0] };
 
 /** Where their lips are. */
-export function mouth(p: Puppet, o: Arr, j = 0, fore = 2.5): void { const q = p.body.S / 1000; p.on(B.head, 0, 0, p.eye[1] + p.looks.muY * q, p.body.headZ / 1000 + (p.looks.muZ + fore) * q, o, j); }
+export function mouth(p: Puppet, o: Arr, j = 0, fore = 2.5, rise = 0): void {
+  const q = p.body.S / 1000;
+  p.on(B.head, 0, 0, p.eye[1] + (p.looks.muY + rise) * q, p.body.headZ / 1000 + (p.looks.muZ + fore) * q, o, j);
+}
 const heading = (Q: Arr, i: number) => Math.atan2(2 * (Q[i] * Q[i + 2] + Q[i + 3] * Q[i + 1]), 1 - 2 * (Q[i] * Q[i] + Q[i + 1] * Q[i + 1]));
 
 export class Played {
@@ -81,7 +84,7 @@ export class Played {
   /** 0 waiting, 1 at the lips. */ up = 0; private lap: Lap; private under: Arr; private lean = Float64Array.of(0.2, 0.07); private on = Float64Array.of(1, 1); private low = 0;
   /** `points`: everything on it that a lap might feel, in its own space, x y z. */
   constructor(kind: Tune, at: Readonly<Record<string, V>>, points: readonly number[], made: Sculpted | null, was: Played | null) {
-    this.kind = kind; this.at = at; let foot = 9; for (let i = 1; i < points.length; i += 3) foot = Math.min(foot, points[i]); if (kind === 'case') { const b = at.back?.[2] ?? -0.145, w = 0.2, g: number[] = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) g.push(mix(-w, w, i / 8), foot, mix(b, -b, j / 6)); points = g; } const cell = new Map<string, number>(); for (let i = 0; i < points.length; i += 3) { if (points[i + 1] > foot + 0.2) continue; const k = `${Math.round(points[i] / 0.022)},${Math.round(points[i + 2] / 0.022)}`, b = cell.get(k); if (b === undefined || points[i + 1] < points[b + 1]) cell.set(k, i); } this.under = Float64Array.from([...cell.values()].flatMap(i => [points[i], points[i + 1], points[i + 2]])); this.lap = was?.lap ?? new Lap(made); if (was?.kind === kind) { this.up = was.up; this.lean.set(was.lean); this.on.set(was.on); this.low = was.low; } this.quiet();
+    this.kind = kind; this.at = at; let foot = 9; for (let i = 1; i < points.length; i += 3) foot = Math.min(foot, points[i]); if (kind === 'case') { const b = at.back?.[2] ?? -0.145, w = 0.2, g: number[] = []; for (let i = 0; i <= 8; i++) for (let j = 0; j <= 6; j++) g.push(mix(-w, w, i / 8), foot, mix(b, -b, j / 6)); points = g; } const cell = new Map<string, number>(); for (let i = 0; i < points.length; i += 3) { if (points[i + 1] > foot + 0.2) continue; const k = `${Math.round(points[i] / 0.022)},${Math.round(points[i + 2] / 0.022)}`, b = cell.get(k); if (b === undefined || points[i + 1] < points[b + 1]) cell.set(k, i); } this.under = Float64Array.from([...cell.values()].flatMap(i => [points[i], points[i + 1], points[i + 2]])); this.lap = was?.lap ?? new Lap(made); if (was?.kind === kind) { this.q.set(was.q); this.o.set(was.o); this.gaps.set(was.gaps); this.up = was.up; this.lean.set(was.lean); this.on.set(was.on); this.low = was.low; } this.quiet();
   }
   private quiet() { for (const f of this.press) f.fill(0); this.blow = 0; this.way.fill(0); this.tips[0].set([0.05, 0.10, 0.004, 0.86, 0.27]); this.tips[1].set([-0.045, 0.108, 0.004, 0.90, 0.27]); }
   /** Lay the hands on it. `close` looks at the thing itself, finger by finger. */
@@ -92,14 +95,65 @@ export class Played {
   /** The same thing cut coarser, or finer: the hands stay as they were. */
   like(o: Played): void { for (const s of [0, 1] as const) { this.rel[s].set(o.rel[s]); this.close[s] = o.close[s]; this.touch[s] = o.touch[s]; } }
 
+  /** Choose the footprints before interpolating a change of stance. */
+  stance(p: Puppet): void {
+    if (this.kind === 'clarinet') {
+      if (p.mode === 0 && p.pose === 'stand') for (const s of [0, 1]) {
+        const l = p.L[s], k = s ? -1 : 1;
+        // A wider base under the reed hand. Leave space for the brass.
+        l[0] += (s ? -.05 : -.016) * p.u; l[2] += k * .035 * p.u;
+        l[3] += k * .14; l[8] += k * .14;
+      }
+      return;
+    }
+    if (p.pose !== 'sit') return;
+    // Both the case and the tuba need a raised lap. Keep each player's tuck.
+    const brass = this.kind === 'tuba', up = brass ? ramp(.38, .5, p.seat) : 1;
+    for (const l of p.L) {
+      if (!l[7]) continue; // Feet dangling off a high seat.
+      l[2] -= .02 * p.u * up; l[4] += (brass ? .31 : .36) * up;
+      this.rock(p, l, 0);
+    }
+  }
+
+  /** Rock the ankle about the ball of this person's foot. */
+  rock(p: Puppet, l: Arr, by: number): void {
+    const J = p.rig.J, f = B.footL * 3, t = B.toeL * 3;
+    const toe = J[t + 1], high = J[f + 1] - toe, long = J[t + 2] - J[f + 2];
+    const rest = l[4], tilt = clamp(rest + by, 0, .78);
+    if (by) {
+      const forward = high * (Math.sin(tilt) - Math.sin(rest)) + long * (Math.cos(rest) - Math.cos(tilt));
+      l[0] += Math.sin(l[3]) * forward; l[2] += Math.cos(l[3]) * forward;
+    }
+    l[1] = toe + high * Math.cos(tilt) + long * Math.sin(tilt);
+    l[4] = tilt; l[6] = -tilt;
+  }
+
   /** Nobody plays anything slumped. Added to whatever else the back is doing. */
-  body(p: Puppet, C: Arr): void { if (this.kind === 'clarinet') { C[FOL] += 0.05; C[FOR] += 0.05; if (p.mode === 0 && p.pose === 'stand') for (const s of [0, 1]) { const l = p.L[s], k = s ? -1 : 1; l[0] += k * 0.05 * p.u; l[2] += k * 0.035 * p.u; l[3] += k * 0.14; l[8] += k * 0.14; } return; } const k = p.pose === 'sit' ? 1 : 0; if (this.kind === 'tuba') { C[PITCH] += 0.13 * k; C[BEND] -= 0.05 * k; C[FOL] += 0.13; C[FOR] += 0.15; /* a high seat, so up on the balls of the feet: it needs a lap */ const up = k * ramp(0.38, 0.5, p.seat); for (const l of p.L) { l[1] += 0.045 * p.u * up; l[2] -= 0.02 * p.u * up; l[4] += 0.31 * up; l[6] -= 0.31 * up; } } else { C[PITCH] += 0.20 * k; C[BEND] -= 0.05 * k; C[FOL] += 0.08; C[FOR] += 0.08; if (k) for (const l of p.L) { l[1] += 0.052 * p.u; l[2] -= 0.02 * p.u; l[4] += 0.36; l[6] -= 0.36; } } }
+  body(p: Puppet, C: Arr): void {
+    if (this.kind === 'clarinet') { C[FOL] += .05; C[FOR] += .05; return; }
+    const brass = this.kind === 'tuba';
+    C[FOL] += brass ? .13 : .08; C[FOR] += brass ? .15 : .08;
+    if (p.pose !== 'sit') return;
+    C[PITCH] += brass ? .13 : .20; C[BEND] -= .05;
+    // A heavy horn is pinned across two thighs. Let the eyes and neck turn
+    // further than the chest, or the mouthpiece drags it right off one leg.
+    if (brass) C[TWIST] = .19 * Math.tanh(C[TWIST] / .19);
+  }
 
   /** Every frame, once the head knows where it is and before the arms do. */
   lay(p: Puppet, dt: number): void {
     const want = MUSIC.has(p.actName) ? 1 : 0; this.up = p.clock - p.placed < 0.05 ? want : clamp(this.up + (want ? dt / 0.9 : -dt / 1.1), 0, 1); const k = glide(0, 1, this.up); p.mind.quietly(); this.low = k;
     if (this.kind === 'case') this.across(p); else {
-      this.face(p, k); const { P, Q, J } = p.rig, n = B.neck * 3, q = p.body.S / 1000, off = AWAY[this.kind]; qput(p.F, 0, off[0] * p.u - J[n], p.eye[1] + p.looks.muY * q + off[1] * p.u - J[n + 1], (p.body.headZ + p.looks.muZ * p.body.S) / 1000 + off[2] * p.u - J[n + 2], M, 0); mouth(p, M, 3); for (let i = 0; i < 3; i++) M[i] = mix(P[n + i] + M[i], M[3 + i], k);
+      this.face(p, k);
+      const { P, Q, J } = p.rig, n = B.neck * 3, q = p.body.S / 1000, off = AWAY[this.kind];
+      qput(p.F, 0, off[0] * p.u - J[n], p.eye[1] + p.looks.muY * q + off[1] * p.u - J[n + 1],
+        (p.body.headZ + p.looks.muZ * p.body.S) / 1000 + off[2] * p.u - J[n + 2], M, 0);
+      // The measured landmark is inside the lower lip. A reed enters at
+      // the parting above it. A brass cup rests further out on both lips.
+      if (this.kind === 'clarinet') mouth(p, M, 3, 8, 13);
+      else mouth(p, M, 3, 5, 9);
+      for (let i = 0; i < 3; i++) M[i] = mix(P[n + i] + M[i], M[3 + i], k);
       const c = heading(Q, B.chest * 4); if (this.kind === 'tuba') this.inLap(p, mix(p.C[YAW], c, 0.55) + this.way[1]); else { const out = OUT.clarinet; qturn(this.q, 0, mix(c + out[2], heading(Q, B.head * 4), 0.75 * k) + this.way[1], -(mix(out[1], out[0], k) + this.way[0]), this.way[2] - 0.05 * (1 - k)); this.o.set(M.subarray(0, 3)); }
     }
   }
