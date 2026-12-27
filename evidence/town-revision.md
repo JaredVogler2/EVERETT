@@ -1,6 +1,10 @@
-# Taking turns on the Cut · rules 7
+# Taking turns on the Cut
 
-Independent game design and simulation review, 27 December 2026. I compared the original town at `b1b7978` with rules 7 at `4c13e06`. The revised town and works source fingerprint is `0679764289d7`. Every comparison and limitation below refers to that version. These are synthetic runs under Node 24 on a shared Linux host. They say nothing about the frame rate on a phone.
+Independent game design and simulation review, 27 December 2026. These are synthetic runs under Node 24 on a shared Linux host. They say nothing about the frame rate on a phone.
+
+## Rules 7 · the change of watches
+
+I compared the original town at `b1b7978` with rules 7 at `4c13e06`, town and works source fingerprint `0679764289d7`. The measurements through [the rules 7 test commands](#repeating-the-checks) refer to that version. The [rules 8 review](#what-somebody-could-know-under-rules-8) follows those commands.
 
 ## Who brings the boat back
 
@@ -144,4 +148,41 @@ To inspect other histories, `node tools/twice.ts --look 13 --years 20` compares 
 node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap test/loom.test.ts
 node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap test/came-seen.test.ts
 node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap test/unravel.test.ts
+```
+
+## What somebody could know under rules 8
+
+This review uses the town and works fingerprint `4c9061800ccc`. The cost of changing how news travels reaches beyond a change of wording. Hearing a report alters a relationship. The next person offered a job, a room or a seat at somebody’s table can therefore change too.
+
+Two small tests caught problems in the comparisons themselves.
+
+- On the first morning I sold the works to Astley in one copy of the small town 7. The headcount was exactly the same in both histories. The old comparison gave the same count on both sides. Now each side also gives the name on its sign.
+- In two copies of the small town, Ari left his job. In one, Bram left his too. Ari still lived at the same address, and the comparison used to add that he did the same work. Neither copy had a job for him. The comparison now stops at the address. For Bram, the difference in work was visible the next day. Asking about that day five years later used to lose his line because he had passed retirement age. His age is now calculated at the time shown.
+
+Both checks passed with `node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap --test-name-pattern='same workers|uses the age' test/loom.test.ts`.
+
+On the reporting side I repeated `node tools/census.ts --seed 7 --years 2 --who 1 --sample 30 --on thu`. Nell had received notice of her partnership with Bram at 10:42 am on Saturday, November 4. Her entry now says how she learned it. The inspector distinguishes notices, phone calls and conversations in the same place. An older entry without that information can still name a teller if one was recorded. The thirty residents' sampled accounts agreed again after another two hundred days.
+
+## Two questions Gus could no longer answer
+
+I played town 7 from Gus's first morning, gave away a token, showed Dell how to hold the other side and went to the kitchen on payday. I asked Kit first and agreed to put the ride home in writing. Both choices had reached the town register. Going back to the first one through the register threw an exception in `tiedAt`. We had eight places to go back to and ten decisions that could lead there.
+
+The return to the stores hatch puts Gus on one side with the work order and Dell behind the counter. The ride is decided between Kit and Gus at the kitchen table. Each question uses the alternatives available then. A reconstruction at the works now consults the number of working bays on that date. Dell can still have the band together in Four. A minute across midnight is yesterday, and a memory from October can no longer say “this month” on November 1.
+
+For an import check I played those answers in `711053c` on rules 7. From Gus's first scene I chose `none` for the ride and `dell` for the extra pair of hands. On payday I chose `crew`, asked Kit first and chose `give`. I took the suggested answer everywhere else. After 30 actions I saved at `gus3/key`.
+
+- The original digest was `1d37be9cd2b4d135`. Rules 8 accepted the stored scene boundary under its original checksum `e08fcc3d74b7d96e`. The two questions still offered `if.stay` and `if.me` at the counter, and `if.no` at the table. When Gus held it herself the works looked the same. Declining the ride gave a different result. I checked the new choice in each replay and the unchanged original.
+- Opening just the answers also reached `gus3/key` with the same choices. A stored checkpoint carries forward the earlier history. Playing the answers again from the beginning uses the new rules throughout. The first route now has digest `3b6f673db57cee02`, the second `1263c52a3a33c754`. I put each away and opened it again with its new checkpoint. Each matched its own result.
+- There are two times to keep straight here. The town recorded orders at the start of each staged day. The scene kept the time of the question itself. On Saturday those times were 7:20 and 8:07 am. On payday they were 7:50 am and 1:45 pm. The return to the question uses the scene time. The underlying simulation still groups the orders at the earlier time.
+
+## The boards below the Astley sign
+
+In town 1 I let Nell wait and Ruth hold the bus. Twenty years after Kit gave away the token, the works were for rent. When he kept it, the works had boards over the windows. Both signs said ASTLEY ESTATES. The old comparison treated both as shut and could tell somebody that the place was unchanged. The revised comparison distinguishes an offer to let, boards, and an empty building. This pair fails the stricter test for a thread made entirely of events unique to one history. It cannot count toward the ten examples of an unbroken chain.
+
+The same distinction matters at the playground. Rough grass where no playground has ever stood, a playground under construction and a site where the swings were taken down each have a different entry. The first year of a new playground used to get rounded up. A pair of swings put up yesterday now reads “less than a year old”. I checked the wording for these states with controlled variations of a place record in the small town.
+
+All six focused checks below passed together in 499 seconds of wall time. For Gus the check goes on to her next scene, returns to each decision, plays the alternative, reads the answer in the new history and verifies the whole original save and digest. The Theatre check uses the actual scenery in memory to check seat positions, lines of sight and reach. It does not measure picture quality or phone performance.
+
+```sh
+node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap --test-name-pattern='Gus can be asked again|the time between two things|boards over the windows|a new playground|same workers|uses the age' test/unravel.test.ts test/loom.test.ts
 ```

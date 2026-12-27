@@ -40,8 +40,8 @@ export const SHOTS = {
 export type ShotId = keyof typeof SHOTS;
 
 const AT: Partial<Record<SpotId, ShotId>> = { gate: 'gate', court: 'gate', kitchen: 'gate', scrap: 'gate', crossing: 'gate', yardPierRoot: 'gate', floor: 'floor', bayFour: 'floor', office: 'floor', catwalk: 'floor', hangarDoor: 'floor', slip: 'floor', yardPierHead: 'pier', wheelhouse: 'pier', ferry: 'pier', launch: 'pier', station: 'stop', shelter: 'stop', bus: 'stop', square: 'stop', landing: 'stop', lanterns: 'stop', fishTables: 'bait', bait: 'bait', stair: 'bait', wrenRoom: 'bait', hall: 'green', stage: 'green', frontNorth: 'north', grocer: 'north', school: 'north', frontSouth: 'south', repair: 'south', club: 'south', riseFoot: 'rise', riseMid: 'rise', riseTop: 'rise', gusPorch: 'rise', dellPorch: 'rise', pump: 'rise', lampTower: 'rise', marshRow: 'marsh', workshopRow: 'lane' };
-/** Whoever decided it was driving a bus, or on a boat. Where they were living at the time is neither here nor there. */
-const DECIDED: Record<string, ShotId> = { 'nell/bell': 'pier', 'kit/token': 'pier', 'ruth/gate': 'stop', 'gus1/ride': 'floor', 'gus2/bay': 'floor', 'dell2/deal': 'gate', 'pim1/plan': 'stop', 'pim2/close': 'green' };
+/** Go back to where the question was asked. The register records a person's home. */
+const DECIDED: Record<string, ShotId> = { 'nell/bell': 'pier', 'kit/token': 'pier', 'ruth/gate': 'stop', 'gus1/ride': 'floor', 'gus1/hands': 'floor', 'gus2/ride': 'gate', 'gus2/bay': 'floor', 'dell2/deal': 'gate', 'pim1/plan': 'stop', 'pim2/close': 'green' };
 export const shotFor = (key: string): Shot => SHOTS[DECIDED[key] ?? 'stop'];
 /** Where something happened. */
 export const shotAt = (spot: SpotId | undefined): Shot | null => spot ? SHOTS[AT[spot] ?? 'stop'] : null;

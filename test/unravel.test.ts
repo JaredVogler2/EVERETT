@@ -9,6 +9,8 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { alone, flip, TWICE } from '../src/content/came.ts';
 import { Loom, made, skeinOf, TIED, tiedAt, type Loose } from '../src/content/loom.ts';
 import { DAY, START, YEAR, yearOf } from '../src/core/clock.ts';
+import { KIT } from '../src/core/evening.ts';
+import { inside } from '../src/core/far.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import { Scene, type Decision, type View, type Work } from '../src/core/scene.ts';
 import type { TownApi } from '../src/core/town/types.ts';
@@ -118,11 +120,58 @@ test('and from any of them to any other there is a way that goes through nothing
 test('a loose end hangs on the place it belongs to, and that is the place that is shown', () => {
   for (const l of Object.values(LOOSE)) for (const p of l) { assert.ok(PICTURED[p], `${p} has no picture`); assert.deepEqual(knotOf(p), shotOf(p, undefined).knot); } for (const k of TIED) assert.ok(shotFor(k).id); for (const [p, id] of Object.entries(PICTURED)) assert.ok(SHOTS[id], p); assert.equal(PICTURED['home:2'], 'bait', 'the rooms over the bait shop are over the bait shop');
 });
+function gusAtTheTable(): Game {
+  const g = quickly(Game.start(rig(), 7, 'gus1'));
+  const fixed: Record<string, string> = { 'gus1/ride': 'none', 'gus1/hands': 'dell', 'gus2/round': 'crew', 'gus2/names': `n${KIT}`, 'gus2/ride': 'give' };
+  for (let n = 0; n < 200 && room(g.view) !== 'gus2/bay' && !g.view.over; n++) {
+    const want = fixed[room(g.view)], a = g.view.acts.find(x => x.id === want && !x.off);
+    quickly(g.step(a?.id ?? g.suggest()));
+  }
+  assert.equal(room(g.view), 'gus2/bay'); return g;
+}
+test('Gus can be asked again about Dell at the stores hatch and Kit at the kitchen table', async () => {
+  const g = gusAtTheTable();
+  for (let n = 0; n < 100 && g.view.scene === 'gus2'; n++) quickly(g.step(g.suggest()));
+  assert.equal(g.view.scene, 'gus3');
+  const w = g.lived(), town = inside(w), th = new Theatre(PIECES), was = g.digest(), saved = g.save();
+  for (const [key, to, shot, deed] of [['gus1/hands', 'me', 'floor', /Gus showed Dell how/], ['gus2/ride', 'no', 'gate', /Gus put the ride home in writing/]] as const) {
+    const d = w.decisions.find(x => x.key === key)!, c = town.chosen!().find(x => x.key === key);
+    assert.ok(c, key); assert.equal(c.option, d.chosen);
+    const l = new Loom(g, { place: 'works', event: c.event, key, to, imagined: null });
+    done(l.open()); const v = done(l.answer('end')) as View; assert.equal(room(v), 'bench/knot'); assert.equal(v.t, d.t);
+    assert.ok(d.t < l.skein!.t && c.t < l.skein!.t);
+    assert.match(l.skein!.pages.at(-1)!.say, deed); assert.equal(shotFor(key).id, shot);
+    if (v.stage.place === 'works') assert.equal(v.stage.sets.hangarInside.bays, town.place!('works', d.t)!.bays);
+    const acts = v.acts.filter(a => a.weigh); assert.ok(acts.some(a => a.id === `if.${to}`));
+    assert.deepEqual(acts.map(a => a.id), d.options.filter(o => !o.off && o.id !== d.chosen).map(o => `if.${o.id}`));
+    for (const a of acts) assert.match(a.say, /^What if .*\?$/);
+    // As in App, the spool takes the controls at the edge of the screen.
+    await th.watch({ ...v, acts: v.acts.filter(a => !a.on?.startsWith('loom.')) }, {});
+    const after = done(l.answer(`if.${to}`)) as View;
+    assert.ok(['bench/weft', 'bench/same'].includes(room(after)));
+    const other = done(l.adoptable(to));
+    assert.equal(other?.world.decisions.find(x => x.key === key)?.chosen, to);
+    assert.equal(g.digest(), was); assert.deepEqual(g.save(), saved);
+  }
+  assert.deepEqual([...th.set.missing], []); assert.deepEqual(th.slips, []);
+});
 test('each of the things anybody ever decided can be gone back to, and whoever did it is there to be seen', async () => {
   const missing = new Set(TIED); let shown = 0;
-  for (const [seed, from, until] of [[2, 'nell', 'life'], [5, 'nell', 'dell2']] as const) {
-    const g = quickly(Game.start(rig(), seed, from)); let n = 0; while (g.view.scene !== until && n++ < 1200 && !g.view.over) quickly(g.step(g.suggest())); const w = g.lived(), th = new Theatre(PIECES);
-    for (const d of w.decisions as readonly Decision[]) { if (!missing.has(d.key)) continue; missing.delete(d.key); const s = new Scene('bench', { ...w, t: d.t } as never), on = tiedAt(s, w, d); await th.watch({ scene: 'bench', key: `bench/knot ${d.key}`, who: 0, t: s.world.t, beats: s.beats, stage: structuredClone(s.stage), acts: [{ id: 'if', say: 'What if?', on, how: 'talk' }] } as View, {}); shown++; } assert.deepEqual([...th.set.missing], []); assert.deepEqual(th.slips.map(x => `${x.key}: ${x.what}: ${x.detail}`), []);
+  for (const [seed, from, until] of [[2, 'nell', 'life'], [5, 'nell', 'dell2'], [7, 'gus1', 'gus2']] as const) {
+    const g = from === 'gus1' ? gusAtTheTable() : quickly(Game.start(rig(), seed, from)); let n = 0; while (g.view.scene !== until && n++ < 1200 && !g.view.over) quickly(g.step(g.suggest())); const w = g.lived(), th = new Theatre(PIECES);
+    for (const d of w.decisions as readonly Decision[]) {
+      if (!missing.has(d.key)) continue; missing.delete(d.key);
+      const then = w.clone(); then.t = d.t;
+      const s = new Scene('bench', then), on = tiedAt(s, w, d);
+      if (s.stage.place === 'works') {
+        const floor = s.stage.sets.hangarInside;
+        assert.equal(floor.year, yearOf(d.t)); assert.equal(floor.bays, w.town.place!('works', d.t)!.bays);
+        if (d.key === 'dell2/deal') assert.equal(floor.four, 'band');
+        if (d.scene === 'gus1') assert.equal(s.stage.weather, 'fog');
+      }
+      await th.watch({ scene: 'bench', key: `bench/knot ${d.key}`, who: 0, t: s.world.t, beats: s.beats, stage: structuredClone(s.stage), acts: [{ id: 'if', say: 'What if?', on, how: 'talk' }] } as View, {}); shown++;
+    }
+    assert.deepEqual([...th.set.missing], []); assert.deepEqual(th.slips.map(x => `${x.key}: ${x.what}: ${x.detail}`), []);
   } assert.deepEqual([...missing], [], 'never came up'); assert.equal(shown, TIED.length);
 });
 

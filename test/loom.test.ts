@@ -4,11 +4,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { annal, shared } from '../src/content/annals.ts';
 import { alone, flip, GATE, madeSo, TWICE } from '../src/content/came.ts';
-import { ago, apart, asFar, Loom, loose, made, skeinOf, SPOTS, stamp, told, unlike, type Loose, type Skein, type Stitch } from '../src/content/loom.ts';
+import { ago, apart, asFar, Loom, loose, made, skeinOf, SPOTS, stamp, stands, told, unlike, type Loose, type Skein, type Stitch } from '../src/content/loom.ts';
 import { DAY, START, YEAR } from '../src/core/clock.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import type { View, Work } from '../src/core/scene.ts';
 import type { TownApi, TownEvent } from '../src/core/town/types.ts';
+import { id, must, small } from './town/kit.ts';
 import { rig } from './wander.ts';
 
 const done = <T>(g: Generator<Work, T, void>): T => quickly(g), room = (v: View): string => v.key.replace(/[~#].*/, '');
@@ -30,6 +31,9 @@ test('what two lines have in common is said in both, in one sentence and a few w
 });
 
 test('the time between two things is said the way anybody would say it', () => {
+  assert.equal(ago(YEAR - 1, YEAR), 'Yesterday');
+  assert.equal(ago(YEAR - 1, YEAR + 4 * DAY), 'Last December');
+  assert.equal(ago(START, START + 18 * DAY), 'In October');
   const t = START + 3 * YEAR + 100 * DAY; assert.deepEqual([0, 1, 3, 7, 14, 24, 32, 64, 330, 400, 560, 1100].map(d => apart(t, t + d * DAY, 'before')), ['The same day', 'The day before', 'Three days before', 'A week before', 'Two weeks before', 'Three weeks before', 'A month before', 'Two months before', 'Eleven months before', 'A year before', 'Two years before', 'Three years before']);
   assert.equal(apart(t + 700 * DAY, t, 'after'), 'Two years after'); assert.equal(stamp(START + 18 * 60), 'That evening'); assert.match(stamp(START + 18.5 * YEAR), /^[A-Z][a-z]+, eighteen years on$/); assert.match(ago(t, t + 5 * YEAR), /^Five years ago, in [A-Z][a-z]+$/);
 });
@@ -56,6 +60,56 @@ function comparison(i: number): string[] {
   assert.ok(thread);
   return told(mine, other, thread, x.other).slice(0, 2).map(row => row.text);
 }
+
+test('the same workers under a different sign still leave a visible difference', () => {
+  const mine = small(7), sold = mine.clone();
+  must(sold, { k: 'works', by: id('gus'), set: { owner: 'astley' }, asked: true });
+  const page: Skein = { place: 'works', name: 'the works', spot: 'floor', key: 'gus2/bay', option: 'house', t: sold.now, pages: [] };
+  const before = mine.place('works')!, after = sold.place('works')!;
+  assert.equal(before.people, after.people);
+  assert.notEqual(before.sign!.text, after.sign!.text);
+  const [a, b] = told(mine, sold, page, 'sell');
+  assert.ok(a.text.includes(after.sign!.text));
+  assert.ok(b.text.includes(before.sign!.text));
+});
+
+test('boards over the windows and a notice to let are different even when nobody is at work', () => {
+  const t = small(7), empty = { ...t.place('works')!, use: 'empty' as const, people: 0, since: t.now };
+  const letOut = { ...empty, use: 'offered' as const }, shut = { ...empty, use: 'boarded' as const };
+  for (const [a, b] of [[empty, letOut], [letOut, shut], [shut, empty]]) {
+    assert.ok(unlike(a, b) >= 25); assert.equal(unlike(a, b), unlike(b, a)); assert.equal(unlike(a, a), 0);
+  }
+  assert.equal(stands(t, letOut, shut, t.now), 'It’s for rent.');
+  assert.equal(stands(t, shut, letOut, t.now), 'It’s boarded up.');
+  assert.equal(stands(t, empty, letOut, t.now), 'It’s shut.');
+});
+
+test('a new playground has its own first year and the swings can come down', () => {
+  const town = small(7), first = town.place('playSquare')!;
+  const say = (p: typeof first) => stands(town, p, first, town.now);
+  assert.equal(say(first), 'It’s rough grass.');
+  assert.equal(say({ ...first, use: 'building' }), 'They’re building a playground.');
+  const swings = { what: 'swings' as const, n: 2, t: town.now, event: 0, years: 0 };
+  assert.equal(say({ ...first, use: 'used', added: [swings] }), 'There are two swings, less than a year old.');
+  assert.equal(say({ ...first, use: 'gone' }), 'They’ve taken the swings down.');
+});
+
+test('the comparison uses the age on the page and only credits a job somebody held', () => {
+  const mine = small(7), other = mine.clone(), ari = id('ari'), bram = id('bram');
+  const page: Skein = { place: 'works', name: 'the works', spot: 'floor', key: GATE, option: 'leave', t: mine.now + DAY, pages: [] };
+  must(mine, { k: 'quit', who: ari });
+  must(mine, { k: 'quit', who: bram });
+  must(other, { k: 'quit', who: ari });
+  mine.advance(page.t); other.advance(page.t);
+  assert.equal(mine.stood(ari, page.t)!.work, null);
+  assert.equal(told(mine, mine.clone(), page, 'hold').find(r => r.k === 'same')?.text, 'Ari lives at the same address.');
+  const atWork = () => told(mine, other, page, 'hold').find(r => r.k === 'gain')?.text;
+  const then = atWork();
+  assert.match(then ?? '', /^Bram has work/);
+  mine.advance(page.t + 5 * YEAR);
+  assert.ok(mine.person(bram)!.age >= 66);
+  assert.equal(atWork(), then);
+});
 
 test('an empty union kitchen and a shop offered for rent are described differently', () => {
   const [empty, open] = comparison(4);

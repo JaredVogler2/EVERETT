@@ -21,7 +21,7 @@ import { State } from '../src/core/town/state.ts';
 import { FERRY_SEATS, LAUNCH_SEATS } from '../src/core/town/travel.ts';
 import { Works } from '../src/core/works/index.ts';
 import { SPOTS, type SpotId } from '../src/core/places.ts';
-import type { TownEventKind } from '../src/core/town/types.ts';
+import type { Belief, TownEventKind } from '../src/core/town/types.ts';
 
 const args = process.argv.slice(2), flag = (k: string): string | undefined => { const i = args.indexOf(`--${k}`); return i < 0 ? undefined : args[i + 1] ?? ''; }, num = (k: string, d: number): number => { const v = Number(flag(k) ?? d); if (!Number.isFinite(v)) { console.error(`--${k} wants a number.`); process.exit(1); } return v; };
 const known = ['seed', 'seeds', 'years', 'who', 'tie', 'queue', 'sample', 'hours', 'pairs', 'watches', 'late', 'on', 'whole', 'residents', 'way', 'nights', 'help']; for (const a of args) if (a.startsWith('--') && !known.includes(a.slice(2))) { console.error(`There is no ${a}. There is ${known.map(k => `--${k}`).join(' ')}.`); process.exit(1); }
@@ -72,6 +72,15 @@ function many(list: number[]): void {
   if (cols.length > 1) console.log(`\n${['start', 'end', 'fewest', 'most', 'born', 'died', 'in', 'out', 'paired', 'parted', 'trained', 'asked', 'taken', 'boats cut', 'boats back', 'boats now'].map((k, i) => { const l = cols.map(c => c[i]); return `${k} ${Math.min(...l)}–${Math.max(...l)}`; }).join(', ')}. The works shut at least once in ${shut.filter(n => n).length} of ${cols.length}.`);
 }
 
+/** A notice can come to a household without anybody seeing what happened.
+ * Older records name a teller at most. Leave the means of contact open. */
+function source(t: Town, b: Belief): string {
+  if (b.via === 'notice') return 'by notice';
+  if (!b.from) return 'no teller recorded';
+  const from = name(t, b.from);
+  return b.via === 'phone' ? `by phone from ${from}` : b.via === 'room' ? `in person from ${from}` : `from ${from}`;
+}
+
 /** One resident. */
 function who(t: Town, p: number): void {
   const v = t.person(p); if (!v) { console.log(`Nobody goes by ${p}.`); return; } const o = t.plate(p), sign = (n: number): string => n > 0 ? `+${n}` : String(n);
@@ -79,7 +88,7 @@ function who(t: Town, p: number): void {
   console.log(`  ${v.job ? `${v.job.role}, ${v.job.firm}, ${clock(v.job.start)} to ${clock(v.job.end)} at ${v.job.spot}, ${dollars(v.job.wage)} a month, since ${when(v.job.since)}` : 'no job'}. Can do: ${v.skills.join(', ') || 'nothing on paper'}. Wants: ${v.want.kind}. Patience, pride, warmth, caution, curiosity: ${v.temper.join(' ')}. Health ${v.health}.`);
   console.log(`\nTies\n${v.ties.map(x => `  ${(x.former ? 'former ' + x.former : x.kind).padEnd(20)}${name(t, x.to).padEnd(40)} trust ${pad(x.trust, 3)}  warmth ${pad(x.warmth, 3)}  strain ${pad(x.strain, 3)}  last met ${when(x.met)}`).join('\n') || '  none'}`);
   console.log(`\nWhat stays with them\n${v.memories.map(m => { const e = t.event(m.event)!; return `  ${pad(sign(m.tone), 4)}  ${when(m.t)}  ${e.kind} ${e.note ?? ''}${m.with ? `, ${name(t, m.with)}` : ''}`; }).join('\n') || '  nothing much'}`);
-  console.log(`\nWhat they know\n${t.beliefs(p).map(b => { const f = t.fact(b.fact)!; return `  ${pad(b.sure, 3)}% sure that ${name(t, f.subject)} ${f.what}, ${b.from ? `from ${name(t, b.from)}` : 'no teller recorded'}, ${when(b.t)}`; }).join('\n') || '  no news'}`);
+  console.log(`\nWhat they know\n${t.beliefs(p).map(b => { const f = t.fact(b.fact)!; return `  ${pad(b.sure, 3)}% sure that ${name(t, f.subject)} ${f.what}, ${source(t, b)}, ${when(b.t)}`; }).join('\n') || '  no news'}`);
   if (o) console.log(`\nOn their mind\n  ${[...o.promises.map(x => `${x.from === p ? 'they promised' : 'they were promised'} ${x.what} by ${when(x.due)}`), ...o.starting ? [`starting as ${o.starting.role}, ${when(o.starting.from)}`] : [], ...o.lookingTogether ? [`looking for a home with ${name(t, o.lookingTogether.with)}, ${when(o.lookingTogether.t)}`] : [], ...o.applied.map(a => `waiting to hear about ${a.trade}`), ...o.short ? [`${dollars(o.short)} behind on the rent`] : [], ...o.ill.map(q => `${name(t, q)} is ill`), ...o.leaving ? [`leaving ${when(o.leaving.t)}, ${o.leaving.why}`] : []].join('\n  ') || 'nothing in particular'}`);
   console.log(`\nWhat has happened\n${t.events({ who: p, limit: 60 }).slice().sort((a, b) => a.id - b.id).map(e => `  ${when(e.t).padEnd(34)} ${e.kind.padEnd(10)}${e.note ?? ''}${e.who.length > 1 ? `, with ${e.who.filter(q => q !== p).map(q => name(t, q)).join(', ')}` : ''}${e.why.length ? `  because of ${e.why.map(w => { const x = t.event(w)!; return `${x.kind}${x.note ? ` (${x.note})` : ''}`; }).join(' and ')}` : ''}`).join('\n')}`);
   const day = past(t); console.log(`\n${dateText(day)}\n${t.day(p, day).map(x => `  ${clock(x.from).padStart(8)}  ${x.doing.padEnd(10)}${x.spot}${x.note ? `, ${x.note}` : ''}${x.expectedBy ? `, ${t.person(x.expectedBy)!.first} expects them` : ''}`).join('\n')}`);

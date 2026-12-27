@@ -5,8 +5,8 @@
 // it, and the same spot looked at. Nobody writes what comes of it. If it comes
 // to the same, it says so.
 import type { Pid } from '../core/cast.ts';
-import { clockText, dateText, DAY, dayOfYear, monthOf, MONTHS, START, YEAR, yearOf } from '../core/clock.ts';
-import { DELL, GUS, LINUS, PIM, type EveningChoices } from '../core/evening.ts';
+import { clockText, dateText, DAY, dayOf, dayOfYear, monthOf, MONTHS, START, YEAR, yearOf } from '../core/clock.ts';
+import { DELL, GUS, KIT, LINUS, PIM, type EveningChoices } from '../core/evening.ts';
 import { inside } from '../core/far.ts';
 import type { Game, Imagined } from '../core/game.ts';
 import type { SpotId } from '../core/places.ts';
@@ -17,7 +17,7 @@ import { annal, called, FLOOR, named, shared } from './annals.ts';
 import type { Leave } from './bench.ts';
 import { alone, BELL, flip, GATE, TOKEN } from './came.ts';
 import { MOMENTS, show, when } from './moments.ts';
-import { say } from './tell.ts';
+import { say, workingBays } from './tell.ts';
 
 /** One row of it. The look of the place from before this happened is what is underneath. */
 export interface Stitch {
@@ -34,7 +34,13 @@ export interface Loose { place: string; event: number; key: string; to: string; 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1), years = (n: number): string => `${say(n)} year${n === 1 ? '' : 's'}`;
 const whole = (a: number, b: number): number => yearOf(b) - yearOf(a) - (dayOfYear(b) < dayOfYear(a) ? 1 : 0);
 /** "Two years ago, in June." */
-export const ago = (t: number, now: number): string => { const n = whole(t, now), m = MONTHS[monthOf(t)]; return n > 0 ? `${cap(years(n))} ago, in ${m}` : now - t < DAY ? 'Today' : now - t < 25 * DAY ? 'This month' : yearOf(t) === yearOf(now) ? `In ${m}` : `Last ${m}`; };
+export const ago = (t: number, now: number): string => {
+  const n = whole(t, now), m = MONTHS[monthOf(t)], days = dayOf(now) - dayOf(t);
+  if (days === 0) return 'Today'; if (days === 1) return 'Yesterday';
+  if (n > 0) return `${cap(years(n))} ago, in ${m}`;
+  if (yearOf(t) !== yearOf(now)) return `Last ${m}`;
+  return monthOf(t) === monthOf(now) ? 'This month' : `In ${m}`;
+};
 /** Told one after another, each is so long before the last, or so long after it. */
 export const apart = (a: number, b: number, word: 'before' | 'after'): string => {
   const d = Math.abs(a - b), n = Math.floor(Math.max(a, b) / DAY) - Math.floor(Math.min(a, b) / DAY), m = Math.round(d / (YEAR / 12)); if (n < 1) return 'The same day'; if (n < 2) return `The day ${word}`; if (n > 5 && n < 9) return `A week ${word}`; if (n < 11) return `${cap(say(n))} days ${word}`; if (n < 26) return `${n < 18 ? 'Two' : 'Three'} weeks ${word}`;
@@ -53,7 +59,10 @@ export function made(p: PlaceView): number[] {
 /** How different the same spot is in two towns, as far as anybody could tell by looking. */
 export function unlike(a: PlaceView | undefined, b: PlaceView | undefined): number {
   if (!a || !b) return a || b ? 40 : 0; const shut = (p: PlaceView): boolean => p.use !== 'used', key = (p: PlaceView): string => p.added.filter(x => x.what !== 'tree').map(x => `${x.what}${x.name ?? ''}`).sort().join(), big = a.id === 'works' ? 100 : PLAY.test(a.id) ? 95 : a.id === 'kitchen' ? 80 : SHOP.has(a.id) ? 70 : a.drawn || !HOME.test(a.id) ? 45 : 20;
-  return (shut(a) !== shut(b) ? big : 0) + (key(a) !== key(b) ? a.kind === 'home' ? 30 : 50 : 0) + (a.sign?.text !== b.sign?.text ? 30 : 0) + ((a.trade ?? '') !== (b.trade ?? '') ? 25 : 0) + (a.owner.kind !== b.owner.kind && !HOME.test(a.id) ? 12 : 0) + (a.paint?.color !== b.paint?.color ? 6 : 0);
+  // Boards over the windows and an offer to let are visible even if
+  // neither place has anybody working in it.
+  const use = shut(a) !== shut(b) ? big : a.use !== b.use ? 30 : 0;
+  return use + (key(a) !== key(b) ? a.kind === 'home' ? 30 : 50 : 0) + (a.sign?.text !== b.sign?.text ? 30 : 0) + ((a.trade ?? '') !== (b.trade ?? '') ? 25 : 0) + (a.owner.kind !== b.owner.kind && !HOME.test(a.id) ? 12 : 0) + (a.paint?.color !== b.paint?.color ? 6 : 0);
 }
 
 // ---- the rows
@@ -108,7 +117,7 @@ export function skeinOf(town: TownApi, place: string, event: number, key: string
 function woven(town: TownApi, place: string, key: string, t: number): Stitch[] {
   const last = [...town.chosen?.() ?? []].reverse().find(c => c.key === key), e = last && town.event(last.event); if (!town.place?.(place, t) || !e) return []; const out: Stitch[] = [];
   for (const { e: x, also, on } of [{ e, also: [] as TownEvent[], on: true }, ...passed(town, place, e.t, t, new Set([e.id]), 8).map(x => ({ ...x, on: false }))].sort((a, b) => a.e.t - b.e.t || a.e.id - b.e.id)) {
-    const l = x.kind === 'letgo' ? [x, ...also] : also.length ? also : together(town, x, new Set()), group = x.kind === 'letgo', last = out.at(-1); out.push({ t: x.t, id: x.id, kind: x.kind, say: group ? `${letGo(town, l, x.t)}.` : annal(town, x), ...(!group && l.length >= MANY ? { more: `${letGo(town, l, x.t)}.` } : {}), when: last ? apart(x.t, last.t, 'after') : 'That evening', date: stamp(x.t), who: [...new Set([...x.who, ...l.map(y => y.who[0])])].slice(0, 10), ...(x.spot ? { spot: x.spot } : {}), on });
+    const l = x.kind === 'letgo' ? [x, ...also] : also.length ? also : together(town, x, new Set()), group = x.kind === 'letgo', last = out.at(-1); out.push({ t: x.t, id: x.id, kind: x.kind, say: group ? `${letGo(town, l, x.t)}.` : annal(town, x), ...(!group && l.length >= MANY ? { more: `${letGo(town, l, x.t)}.` } : {}), when: last ? apart(x.t, last.t, 'after') : x.t < START + DAY ? 'That evening' : 'That day', date: stamp(x.t), who: [...new Set([...x.who, ...l.map(y => y.who[0])])].slice(0, 10), ...(x.spot ? { spot: x.spot } : {}), on });
   } return out;
 }
 
@@ -143,7 +152,7 @@ export function* loose(game: Game, places: readonly string[], t: number, runs = 
   const w = game.lived(), town = inside(w); t = Math.min(t, minute(w)); if (t < START + 300 * DAY) return null;
   interface Try { place: string; event: number; d: Decision; to: string; far: number; v: number }
   const tries: Try[] = [], first = (id: string): PlaceView | undefined => town.place?.(id, START + 60);
-  for (const place of places) { const p = town.place?.(place, t); if (!p) continue; const v = unlike(first(place), p); if (v < 12) continue; for (const event of made(p)) { const l = town.because?.(event).choices ?? []; if (!l.length) continue; for (const c of l) { const d = w.decisions.find(x => x.key === c.key); if (d && d.t < t) for (const to of others(d)) if (!tries.some(x => x.place === place && x.d === d && x.to === to)) tries.push({ place, event, d, to, far: c.far, v }); } break; } }
+  for (const place of places) { const p = town.place?.(place, t); if (!p) continue; const v = unlike(first(place), p); if (v < 12) continue; for (const event of made(p)) { const l = town.because?.(event).choices ?? []; if (!l.length) continue; for (const c of l) { const d = w.decisions.find(x => x.key === c.key); if (d && d.t < t && TIED.includes(c.key)) for (const to of others(d)) if (!tries.some(x => x.place === place && x.d === d && x.to === to)) tries.push({ place, event, d, to, far: c.far, v }); } break; } }
   const eve = (x: Try): number => EVE.includes(x.d.key) ? 0 : 1; tries.sort((a, b) => eve(a) - eve(b) || b.v - a.v || a.far - b.far);
   for (const x of tries) {
     const k = `${x.d.key}=${x.to}`; let o = lives.get(k); if (!o) { if (lives.size >= runs) continue; const r = yield* otherwise(game, x.d.key, x.to, t, halt); if (!r) return null; if (r.imagined.world.decisions.find(d => d.key === x.d.key)?.chosen !== x.to) continue; lives.set(k, o = r); }
@@ -167,23 +176,34 @@ const chosen = (w: World): EveningChoices | null => { const c = w.story.choices;
 
 // ---- where it was decided
 const IF: Record<string, Record<string, string>> = {
+  'gus1/hands': { stay: 'What if she’d asked for help till noon?', dell: 'What if she’d shown Dell how?', me: 'What if she’d held it herself?' },
+  'gus2/ride': { give: 'What if she’d put the ride home in writing?', no: 'What if she’d said she couldn’t promise Kit a ride?' },
   'nell/bell': { sail: 'What if she’d rung off at 6:10?', wait: 'What if she’d held it?' }, 'kit/token': { keep: 'What if he’d used it himself?', give: 'What if he’d given it to Jo?' }, 'ruth/gate': { leave: 'What if she’d gone at 6:20?', hold: 'What if she’d held it?' },
   'gus1/ride': { voucher: 'What if she’d written it on the board?', promise: 'What if she’d said it wouldn’t happen again?', none: 'What if she’d just given away a token?' }, 'gus2/bay': { shut: 'What if she’d shut Four?', night: 'What if she’d sent the nights home?', crew: 'What if she’d given it to the crew?', house: 'What if she’d put her house on it?', sell: 'What if she’d let him sell it?' },
   'dell2/deal': { share: 'What if they’d shared it?', hold: 'What if he’d held on to it?', give: 'What if he’d given it back?' }, 'pim1/plan': { knock: 'What if she’d asked for a boat that comes?', bridge: 'What if she’d asked for a bridge?', keep: 'What if she’d asked for the old boat?' }, 'pim2/close': { ask: 'What if she’d asked for it anyway?', free: 'What if she’d done it for nothing?', roof: 'What if she’d let it go?' },
 };
 /** What each of the two is called, once there are two. */
 const DEED: Record<string, string> = {
+  'gus1/hands stay': 'Gus asked for help till noon', 'gus1/hands dell': 'Gus showed Dell how', 'gus1/hands me': 'Gus held it herself',
+  'gus2/ride give': 'Gus put the ride home in writing', 'gus2/ride no': 'Gus said she couldn’t promise Kit a ride',
   'nell/bell sail': 'Nell rang off on time', 'nell/bell wait': 'Nell held the boat', 'kit/token keep': 'Kit used the token', 'kit/token give': 'Kit gave Jo the token', 'ruth/gate leave': 'Ruth went at 6:20', 'ruth/gate hold': 'Ruth held the bus', 'gus1/ride voucher': 'Gus wrote it on the board', 'gus1/ride promise': 'Gus gave her word', 'gus1/ride none': 'Gus gave away a token',
   'gus2/bay shut': 'Gus shut Bay Four', 'gus2/bay night': 'Gus sent the nights home', 'gus2/bay crew': 'Gus gave the works to the crew', 'gus2/bay house': 'Gus put her house on it', 'gus2/bay sell': 'Gus let Linus sell it', 'dell2/deal share': 'Dell and Linus shared it', 'dell2/deal hold': 'Dell held on to Bay Four', 'dell2/deal give': 'Dell gave Bay Four back',
   'pim1/plan knock': 'Pim asked for a boat that comes', 'pim1/plan bridge': 'Pim asked for a bridge', 'pim1/plan keep': 'Pim asked for the old boat', 'pim2/close ask': 'Pim asked for it anyway', 'pim2/close free': 'Pim did hers for nothing', 'pim2/close roof': 'Pim said mend the roof',
 };
 /** What it cost whoever it was. Only where somebody can say. */
 const TOOK: Record<string, string> = { 'nell/bell wait': 'Four minutes of Nell’s, and telling them so to their faces.', 'nell/bell sail': 'Nell, not looking around.', 'kit/token keep': 'Jo’s night, under other people’s coats.', 'kit/token give': 'Kit’s night, under other people’s coats.', 'ruth/gate hold': 'Three minutes of Ruth’s.', 'ruth/gate leave': 'Ruth, not looking in the mirror.' };
+/** The number of bays at this decision, even if the works have since changed hands. */
+const floorAt = (s: Scene, d: Decision) => ({
+  year: yearOf(d.t), bays: workingBays(s.world, 3, d.t),
+  four: d.key === 'dell2/deal' ? 'band' : 'idle', lamps: d.key === 'gus1/ride' ? 'low' : 'day',
+});
 const WHERE: Record<string, { on: string; id?: string; stage?: (s: Scene, d: Decision) => void }> = {
   'nell/bell': { on: 'ferry.cord', id: 'bell' }, 'kit/token': { on: 'p:3', id: 'token' }, 'ruth/gate': { on: 'p:9', id: 'gate' },
-  'gus1/ride': { on: `p:${GUS}`, stage: (s, d) => { s.cut('works', 0, 'office.stairs', { t: d.t, look: `p:${GUS}`, weather: 'fair' }).put(GUS, 'office.sill', { gaze: 'office.window' }); } },
-  'gus2/bay': { on: `p:${GUS}`, stage: (s, d) => { s.cut('works', 0, 'office.window', { t: d.t, look: `p:${GUS}`, weather: 'rain' }).put(GUS, 'office.gus', { stance: 'sit', gaze: `p:${LINUS}` }).put(LINUS, 'office.linus', { stance: 'sit', gaze: `p:${GUS}` }).thing('envelopes', 'office.envelopes', 2); } },
-  'dell2/deal': { on: `p:${DELL}`, stage: (s, d) => { s.cut('works', 0, 'bay4.caller', { t: d.t, look: `p:${DELL}`, weather: 'fair' }).set('hangarInside', { year: 9, four: 'band' }).put(DELL, 'bay4.drummer', { stance: 'sit', gaze: `p:${LINUS}` }).put(LINUS, 'bay4.tuba', { stance: 'sit', gaze: `p:${DELL}` }).thing('drumkit', 'bay4.drum', 'crate'); } },
+  'gus1/ride': { on: `p:${GUS}`, stage: (s, d) => { s.cut('works', 0, 'office.stairs', { t: d.t, look: `p:${GUS}`, weather: 'fog' }).set('hangarInside', floorAt(s, d)).put(GUS, 'office.sill', { gaze: 'office.window' }); } },
+  'gus1/hands': { on: `p:${GUS}`, stage: (s, d) => { s.cut('works', 0, 'floor.orders', { t: d.t, look: `p:${GUS}`, weather: 'fog' }).set('hangarInside', floorAt(s, d)).put(GUS, 'floor.stores', { gaze: `p:${DELL}` }).put(DELL, 'stores.hand', { gaze: `p:${GUS}` }).thing('workOrder', `p:${GUS}`, 'three'); } },
+  'gus2/ride': { on: `p:${GUS}`, stage: (s, d) => { s.cut('kitchen', 0, 'kitchen.seat3', { t: d.t, look: `p:${GUS}`, weather: 'rain', stance: 'sit' }).put(GUS, 'kitchen.head', { stance: 'sit', gaze: `p:${KIT}` }).put(KIT, 'kitchen.seat0', { stance: 'sit', gaze: `p:${GUS}` }); } },
+  'gus2/bay': { on: `p:${GUS}`, stage: (s, d) => { s.cut('works', 0, 'office.window', { t: d.t, look: `p:${GUS}`, weather: 'rain' }).set('hangarInside', floorAt(s, d)).put(GUS, 'office.gus', { stance: 'sit', gaze: `p:${LINUS}` }).put(LINUS, 'office.linus', { stance: 'sit', gaze: `p:${GUS}` }).thing('envelopes', 'office.envelopes', 2); } },
+  'dell2/deal': { on: `p:${DELL}`, stage: (s, d) => { s.cut('works', 0, 'bay4.caller', { t: d.t, look: `p:${DELL}`, weather: 'fair' }).set('hangarInside', floorAt(s, d)).put(DELL, 'bay4.drummer', { stance: 'sit', gaze: `p:${LINUS}` }).put(LINUS, 'bay4.tuba', { stance: 'sit', gaze: `p:${DELL}` }).thing('drumkit', 'bay4.drum', 'crate'); } },
   'pim1/plan': { on: `p:${PIM}`, stage: (s, d) => { s.cut('landing', 0, 'rail.3', { t: d.t, look: `p:${PIM}`, weather: 'fair' }).put(PIM, 'rail.4', { act: 'write', at: 'rail.letter' }); } },
   'pim2/close': { on: `p:${PIM}`, stage: (s, d) => { s.cut('hall', 0, 'hall.aisle', { t: d.t, look: `p:${PIM}`, weather: 'fair' }).set('hall', { use: 'meeting' }).put(PIM, 'hall.lectern', { gaze: 'hall.crowd' }); } },
 };
@@ -198,20 +218,40 @@ export function told(mine: TownApi, other: TownApi, k: Skein, to: string): Row[]
   const t = k.t, a = mine.place?.(k.place, t), b = other.place?.(k.place, t), out: Row[] = [], is = (town: TownApi, p: Pid) => p ? town.stood?.(p, t) : undefined, gain: [number, string][] = [], loss: [number, string][] = [], same: string[] = [];
   const [was, now] = [k.option, to].map(o => DEED[`${k.key} ${o}`] ?? 'As it was'); if (a) out.push({ k: 'changed', head: now, text: stands(other, b ?? null, a, t) }, { k: 'changed', head: was, text: stands(mine, a, b ?? null, t) });
   for (const x of folk(mine, other, [...new Set(k.pages.filter(y => y.on).flatMap(y => y.who))].filter(p => p > 63).slice(0, 14))) {
-    const u = is(mine, x.p), v = is(other, x.q); if (!v && !u) continue; const here = u?.is ?? 'not yet', there = v?.is ?? 'not yet', age = (mine.person(x.p) ?? other.person(x.q))!.age, job = (s: typeof u): string => s?.work ? s.work.role : '';
+    const u = is(mine, x.p), v = is(other, x.q); if (!v && !u) continue; const here = u?.is ?? 'not yet', there = v?.is ?? 'not yet', born = (mine.person(x.p) ?? other.person(x.q))!.born, age = Math.floor((t - born) / YEAR), job = (s: typeof u): string => s?.work ? s.work.role : '';
     const put = (l: [number, string][], v: number, s: string): void => { l.push([v - (x.p > 40 ? 15 : 0), s]); }; if (here === 'died' && there === 'here') put(gain, 60, `${x.name} is alive.`); else if (here === 'here' && there === 'died') put(loss, 60, `${x.name} is dead.`);
     else if (here === 'left' && there === 'here') put(gain, 40, `${x.name} never left.`); else if (here === 'here' && there === 'left') put(loss, 40, `${x.name} has gone.`); else if (here === 'not yet' && there === 'here') put(gain, 45, `${x.name} lives here.`); else if (here !== 'not yet' && there === 'not yet') put(loss, 45, `${x.name} never came.`);
     else if (here === 'here' && there === 'here' && age < 66 && age > 18) { if (!job(u) && job(v)) put(gain, 20, `${x.name} has work, as ${an(job(v))}.`); else if (job(u) && !job(v)) put(loss, 20, `${x.name} is out of work.`); }
   }
-  const best = (l: [number, string][]): string => l.reduce((m, x) => x[0] > m[0] ? x : m)[1]; if (gain.length) out.push({ k: 'gain', text: best(gain) }); if (loss.length) out.push({ k: 'loss', text: best(loss) }); if (!gain.length && !loss.length) for (const x of folk(mine, other, [])) { const u = is(mine, x.p), v = is(other, x.q); if (u?.is === 'here' && v?.is === 'here' && u.home?.name === v.home?.name && u.work?.role === v.work?.role && x.p > 1) { same.push(`${x.name} lives at the same address and does the same work.`); break; } }
+  const best = (l: [number, string][]): string => l.reduce((m, x) => x[0] > m[0] ? x : m)[1]; if (gain.length) out.push({ k: 'gain', text: best(gain) }); if (loss.length) out.push({ k: 'loss', text: best(loss) });
+  if (!gain.length && !loss.length) for (const x of folk(mine, other, [])) {
+    const u = is(mine, x.p), v = is(other, x.q);
+    if (u?.is !== 'here' || v?.is !== 'here' || !u.home || u.home.name !== v.home?.name || u.work?.role !== v.work?.role || x.p <= 1) continue;
+    same.push(`${x.name} lives at the same address${u.work?.role ? ' and does the same work' : ''}.`); break;
+  }
   if (same.length) out.push({ k: 'same', text: same[0] }); const cost = TOOK[`${k.key} ${to}`]; if (cost) out.push({ k: 'took', text: cost }); return out;
 }
 const an = (s: string): string => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${s}`;
 /** Say what somebody could see from the street in this particular history. */
-function stands(town: TownApi, p: PlaceView | null, other: PlaceView | null, t: number): string {
+export function stands(town: TownApi, p: PlaceView | null, other: PlaceView | null, t: number): string {
   const n = p?.people ?? 0, y = p ? Math.floor((t - p.since) / YEAR) : 0, been = p?.since && y > 0 ? ` It has been for ${years(y)}.` : '';
-  if (!p) return 'Nothing was ever built there.'; if (p.kind === 'works') return p.use === 'used' ? `${cap(say(n))} ${n === 1 ? 'person works' : 'people work'} there.` : p.use === 'boarded' ? `It’s boarded up.${been}` : `It’s shut.${been}`;
-  if (PLAY.test(p.id)) { const s = p.added.find(a => a.what === 'swings'); return p.use === 'used' && s ? `There are ${say(s.n ?? 2)} swings, and ${years(Math.max(1, s.years))} of feet under them.` : 'It’s rough grass.'; }
+  if (!p) return 'Nothing was ever built there.';
+  const changedSign = p.use === 'used' && other?.use === 'used' && p.sign?.text !== other.sign?.text;
+  const sign = changedSign ? p.sign ? `The sign reads ${p.sign.text}.` : 'There’s no sign.' : '';
+  if (p.kind === 'works') {
+    if (p.use === 'used') return `${sign ? sign + ' ' : ''}${cap(say(n))} ${n === 1 ? 'person works' : 'people work'} there.`;
+    if (p.use === 'offered') return `It’s for rent.${been}`;
+    if (p.use === 'boarded') return `It’s boarded up.${been}`;
+    return `It’s shut.${been}`;
+  }
+  if (PLAY.test(p.id)) {
+    if (p.use === 'building') return 'They’re building a playground.';
+    if (p.use === 'gone') return 'They’ve taken the swings down.';
+    const s = p.added.find(a => a.what === 'swings');
+    if (p.use !== 'used' || !s) return 'It’s rough grass.';
+    const age = s.years ? `and ${years(s.years)} of feet under them` : 'less than a year old';
+    return `${sign ? sign + ' ' : ''}There are ${say(s.n ?? 2)} swings, ${age}.`;
+  }
   if (p.use === 'never') return 'Nothing was ever built there.';
   if (p.use === 'building') return 'They’re building it.';
   if (p.use === 'gone') return 'It’s gone.';
@@ -232,6 +272,7 @@ function stands(town: TownApi, p: PlaceView | null, other: PlaceView | null, t: 
   if (p.use === 'offered') return `It’s for rent.${been}`;
   if (p.use === 'empty') return `It’s empty.${been}`;
   if (p.id === 'kitchen') return 'The union kitchen is open.';
+  if (sign) return sign;
   return p.trade ? `It sells ${p.trade}.` : p.sign?.text ? `It says ${p.sign.text} over the door.` : 'It’s open.';
 }
 /** What else is not the same, when this is. */
