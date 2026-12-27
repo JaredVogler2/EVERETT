@@ -148,6 +148,39 @@ await check('a file the browser has thrown out is noticed and mended',async ctx=
 });
 
 // ---- a new version ----
+await check('a replaced worker during the offline check can be asked again',async ctx=>{
+  host.tenants.set('/everett/',{dir:v1});
+  await ctx.addInitScript(()=>{
+    const send=ServiceWorker.prototype.postMessage;
+    globalThis.checks=0;
+    ServiceWorker.prototype.postMessage=function(...args){
+      if(args[0]==='everett check' && ++globalThis.checks===1)throw new DOMException('The worker went away','InvalidStateError');
+      return send.apply(this,args);
+    };
+  });
+  const page=await enter(ctx,'/everett/',{state:'ready'});
+  assert.ok(await page.evaluate(()=>globalThis.checks>=2),'the failed request was forgotten');
+  await host.stop(); assert.deepEqual(await all(page),everything(1));
+});
+await check('a lost update message releases the title screen and a later attempt works',async ctx=>{
+  const t={dir:v1}; host.tenants.set('/everett/',t);
+  const page=await enter(ctx,'/everett/',{state:'ready'});
+  t.dir=v2; await page.reload(); await is(page,'update');
+  const result=await page.evaluate(async()=>{
+    const send=ServiceWorker.prototype.postMessage;
+    let called=0;
+    ServiceWorker.prototype.postMessage=function(...args){
+      if(args[0]==='everett switch'){called++;throw new DOMException('The worker went away','InvalidStateError');}
+      return send.apply(this,args);
+    };
+    try {const ok=await site.takeUpdate();return {ok,called};}
+    finally {ServiceWorker.prototype.postMessage=send;}
+  });
+  assert.deepEqual(result,{ok:false,called:1});
+  assert.deepEqual(await all(page),everything(1));
+  assert.equal(await page.evaluate(()=>site.takeUpdate()),true);
+  await page.reload(); await is(page,'ready'); assert.deepEqual(await all(page),everything(2));
+});
 await check('an update waits while a game is played or another window is open, and then starts whole',async ctx=>{
   const at='/everett/', t={dir:v1}; host.tenants.set(at,t); const page=await enter(ctx,at,{state:'ready'}); assert.equal(await page.evaluate(()=>site.takeUpdate()),false,'there is none');
   await page.evaluate(async()=>{for(const n of ['everett / files 1','everett /everett/x/ files 1','everett','theirs'])await (await caches.open(n)).put('/x',new Response('theirs'));});

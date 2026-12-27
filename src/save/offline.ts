@@ -29,10 +29,27 @@ export const onOffline = (fn: (s: OfflineState) => void): (() => void) => { list
 export const playing = (on: boolean): void => { busy = on; };
 
 const set = (next: OfflineState): OfflineState => { if (next !== state) { state = next; for (const fn of [...listeners]) fn(next); } return state; };
+// The browser can retire a worker between finding it and sending a message.
+// A failed handoff must leave the player free to open the existing save.
 const ask = (worker: ServiceWorker, what: 'check' | 'switch'): Promise<unknown> => new Promise(done => {
-  const line = new MessageChannel(), late = setTimeout(() => done(false), 60_000);
-  line.port1.onmessage = e => { clearTimeout(late); line.port1.close(); done(e.data); };
-  worker.postMessage(`everett ${what}`, [line.port2]);
+  if (worker.state === 'redundant') return done(false);
+  const line = new MessageChannel();
+  let open = true;
+  const finish = (value: unknown): void => {
+    if (!open) return;
+    open = false;
+    clearTimeout(late);
+    worker.removeEventListener('statechange', gone);
+    line.port1.close();
+    done(value);
+  };
+  const gone = (): void => { if (worker.state === 'redundant') finish(false); };
+  const late = setTimeout(() => finish(false), 60_000);
+  worker.addEventListener('statechange', gone);
+  line.port1.onmessage = e => finish(e.data);
+  line.port1.onmessageerror = () => finish(false);
+  try { worker.postMessage(`everett ${what}`, [line.port2]); }
+  catch { line.port2.close(); finish(false); }
 });
 /** Has this worker read every one of its files back? Then the name of its version. Asked once per visit, and again only after a no. */
 function whole(worker: ServiceWorker): Promise<string | false> {
