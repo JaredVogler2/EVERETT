@@ -215,34 +215,40 @@ interface Who { p: Pid; q: Pid; name: string }
 function* folk(mine: TownApi, other: TownApi, extra: readonly Pid[]): Generator<Who> { for (const p of [...Array.from({ length: 40 }, (_, i) => i + 1), ...extra]) { const q = p <= 40 ? p : other.whose?.(mine.lot?.(p) ?? 0) ?? 0; if (mine.person(p) || other.person(q)) yield { p, q, name: mine.person(p) ? called(mine, p) : called(other, q) }; } }
 /** The same spot in both, then one thing somebody has there that they have not here, one the other way about, and what it took. All of it looked up. */
 export function told(mine: TownApi, other: TownApi, k: Skein, to: string): Row[] {
-  const t = k.t, a = mine.place?.(k.place, t), b = other.place?.(k.place, t), out: Row[] = [], is = (town: TownApi, p: Pid) => p ? town.stood?.(p, t) : undefined, gain: [number, string][] = [], loss: [number, string][] = [], same: string[] = [];
+  const t = k.t, a = mine.place?.(k.place, t), b = other.place?.(k.place, t), out: Row[] = [], is = (town: TownApi, p: Pid) => p ? town.stood?.(p, t) : undefined, gain: [number, string][] = [], loss: [number, string][] = [];
+  let same = '', resident = '';
   const [was, now] = [k.option, to].map(o => DEED[`${k.key} ${o}`] ?? 'As it was'); if (a) out.push({ k: 'changed', head: now, text: stands(other, b ?? null, a, t) }, { k: 'changed', head: was, text: stands(mine, a, b ?? null, t) });
   for (const x of folk(mine, other, [...new Set(k.pages.filter(y => y.on).flatMap(y => y.who))].filter(p => p > 63).slice(0, 14))) {
     const u = is(mine, x.p), v = is(other, x.q); if (!v && !u) continue; const here = u?.is ?? 'not yet', there = v?.is ?? 'not yet', born = (mine.person(x.p) ?? other.person(x.q))!.born, age = Math.floor((t - born) / YEAR), job = (s: typeof u): string => s?.work ? s.work.role : '';
+    // A shared address is worth recording even when a job has changed.
+    // Require a home on each side at the minute on this page.
+    if (!same && x.p > 1 && u?.is === 'here' && v?.is === 'here' && u.home && v.home) {
+      if (!resident) resident = `${x.name} lives in Bellwether.`;
+      if (u.home.id === v.home.id && u.home.name && u.home.name === v.home.name) {
+        const sameWork = u.work?.role && u.work.role === v.work?.role && u.work.firm === v.work.firm;
+        same = `${x.name} lives at the same address${sameWork ? ' and does the same work' : ''}.`;
+      }
+    }
     const put = (l: [number, string][], v: number, s: string): void => { l.push([v - (x.p > 40 ? 15 : 0), s]); }; if (here === 'died' && there === 'here') put(gain, 60, `${x.name} is alive.`); else if (here === 'here' && there === 'died') put(loss, 60, `${x.name} is dead.`);
-    else if (here === 'left' && there === 'here') put(gain, 40, `${x.name} never left.`); else if (here === 'here' && there === 'left') put(loss, 40, `${x.name} has gone.`); else if (here === 'not yet' && there === 'here') put(gain, 45, `${x.name} lives here.`); else if (here !== 'not yet' && there === 'not yet') put(loss, 45, `${x.name} never came.`);
+    else if (here === 'left' && there === 'here') put(gain, 40, `${x.name} lives here.`); else if (here === 'here' && there === 'left') put(loss, 40, `${x.name} has gone.`); else if (here === 'not yet' && there === 'here') put(gain, 45, `${x.name} lives here.`); else if (here === 'here' && there === 'not yet') put(loss, 45, `${x.name} isn’t in town.`);
     else if (here === 'here' && there === 'here' && age < 66 && age > 18) { if (!job(u) && job(v)) put(gain, 20, `${x.name} has work, as ${an(job(v))}.`); else if (job(u) && !job(v)) put(loss, 20, `${x.name} is out of work.`); }
   }
   const best = (l: [number, string][]): string => l.reduce((m, x) => x[0] > m[0] ? x : m)[1]; if (gain.length) out.push({ k: 'gain', text: best(gain) }); if (loss.length) out.push({ k: 'loss', text: best(loss) });
-  if (!gain.length && !loss.length) for (const x of folk(mine, other, [])) {
-    const u = is(mine, x.p), v = is(other, x.q);
-    if (u?.is !== 'here' || v?.is !== 'here' || !u.home || u.home.name !== v.home?.name || u.work?.role !== v.work?.role || x.p <= 1) continue;
-    same.push(`${x.name} lives at the same address${u.work?.role ? ' and does the same work' : ''}.`); break;
-  }
-  if (same.length) out.push({ k: 'same', text: same[0] }); const cost = TOOK[`${k.key} ${to}`]; if (cost) out.push({ k: 'took', text: cost }); return out;
+  if (same || resident) out.push({ k: 'same', text: same || resident }); const cost = TOOK[`${k.key} ${to}`]; if (cost) out.push({ k: 'took', text: cost }); return out;
 }
 const an = (s: string): string => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${s}`;
 /** Say what somebody could see from the street in this particular history. */
 export function stands(town: TownApi, p: PlaceView | null, other: PlaceView | null, t: number): string {
   const n = p?.people ?? 0, y = p ? Math.floor((t - p.since) / YEAR) : 0, been = p?.since && y > 0 ? ` It has been for ${years(y)}.` : '';
   if (!p) return 'Nothing was ever built there.';
-  const changedSign = p.use === 'used' && other?.use === 'used' && p.sign?.text !== other.sign?.text;
+  const changedSign = p.use === other?.use && p.sign?.text !== other.sign?.text;
   const sign = changedSign ? p.sign ? `The sign reads ${p.sign.text}.` : 'There’s no sign.' : '';
+  const closed = (state: string): string => state + been + (sign ? ' ' + sign : '');
   if (p.kind === 'works') {
     if (p.use === 'used') return `${sign ? sign + ' ' : ''}${cap(say(n))} ${n === 1 ? 'person works' : 'people work'} there.`;
-    if (p.use === 'offered') return `It’s for rent.${been}`;
-    if (p.use === 'boarded') return `It’s boarded up.${been}`;
-    return `It’s shut.${been}`;
+    if (p.use === 'offered') return closed('It’s for rent.');
+    if (p.use === 'boarded') return closed('It’s boarded up.');
+    return closed('It’s shut.');
   }
   if (PLAY.test(p.id)) {
     if (p.use === 'building') return 'They’re building a playground.';
@@ -268,9 +274,9 @@ export function stands(town: TownApi, p: PlaceView | null, other: PlaceView | nu
   if (put) return put.name ? `There’s a bench with ${put.name}’s name on it.` : 'There’s a bench.';
   if (gone && !here.length) return 'There’s no bench.';
   if (gone?.name) return `There’s no bench for ${gone.name}.`;
-  if (p.use === 'boarded') return `It’s boarded up.${been}`;
-  if (p.use === 'offered') return `It’s for rent.${been}`;
-  if (p.use === 'empty') return `It’s empty.${been}`;
+  if (p.use === 'boarded') return closed('It’s boarded up.');
+  if (p.use === 'offered') return closed('It’s for rent.');
+  if (p.use === 'empty') return closed('It’s empty.');
   if (p.id === 'kitchen') return 'The union kitchen is open.';
   if (sign) return sign;
   return p.trade ? `It sells ${p.trade}.` : p.sign?.text ? `It says ${p.sign.text} over the door.` : 'It’s open.';
