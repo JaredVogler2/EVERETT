@@ -108,7 +108,9 @@ function fuselage(k: Kit, kind: Craft, s: number, body: Paint, pale: Paint, has:
   const liner: Paint = { ...pale, c: 0xc9b98e, vary: 0.03 };
   k.openSky(1); hull(k, rings, outer, (r, i) => r >= 1 && r <= 5 && r >= clothed && !glazed(r, i) && outer(r, i) ? liner : null);
   // Bones, wherever nothing covers them yet.
-  const reach = Math.min(clothed, n - 1); if (clothed > 1) bones(k, rings, reach, s);
+  // The first bay stays open a little longer than the others. Until the
+  // metal goes on, its longerons are what hold the firewall to the cabin.
+  const reach = Math.min(clothed, n - 1); if (clothed > 1 || s <= .55) bones(k, rings, reach, s);
   // Firewall, floor, bulkhead, and just enough furniture to sit down and worry.
   k.paint(P.steel); { const f = hoop([2.3, 0.5, 1.43, 2.5]); dip(k).fan(f); dip(k.paint(liner)).fan([...f].reverse()); }
   if (s > 0.18) { k.openSky(0.5); k.paint(Q.ply).box(3.0, 0.03, 0.92, 0.1, 1.5, 0); k.paint({ ...Q.enamel, c: 0x2f3532 }).box(0.05, 0.36, 0.86, 1.42, 2.08, 0); for (let i = 0; i < 7; i++) { k.push().move(1.39, 2.3 - (i > 3 ? 0.14 : 0), -0.33 + (i % 4) * 0.2 + (i > 3 ? 0.08 : 0)).turn(-Math.PI / 2); if (s < 0.6 && i % 3 === 0) k.paint(P.black).cyl(0.045, 0.001); else k.pitch(Math.PI / 2).paint(P.cream).cyl(0.042, 0.012, 0, 0, 0, 9); k.pop(); }

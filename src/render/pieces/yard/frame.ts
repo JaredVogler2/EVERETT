@@ -8,7 +8,7 @@ import { Q, bars, blot, hash, mix, panel, pendant, rod, sheeted, stripe, tint, w
 import { HALL_EYES, fillOf, hallShade, settle } from './light.ts';
 import { DOOR, FRAMES, H, HOLES, LINE, MONITOR, OFFICE, RIDGE, ROOFLIGHTS, Y, fourUse, num, slopeAt, type Hole } from './plan.ts';
 
-const T = 0.22, CHORD = 8.32, HALF = (H.z1 - H.z0) / 2;
+const T = 0.22, ROOF_DROP = .12, CHORD = 8.32, HALF = (H.z1 - H.z0) / 2;
 type Side = 'west' | 'north' | 'south' | 'east';
 /** Stand inside and face a wall. s runs left to right. */
 const inside: Record<Side, { at: V3; ry: number; w: number; s: (v: number) => number }> = {
@@ -39,7 +39,10 @@ export function hangarFrame(o?: Options): Mesh {
       // Boards to the height of a sill, then limewashed iron.
       const doors = holes.filter(h => h.kind === 'door');
       sheeted(k, f.w, [Y, sill], () => sill, doors, { sheet: 0.27, lap: 0, raw: true, paint: c => ({ ...tint(hash(Math.floor(c / 14), seed) < 0.3 ? Q.dadoOld : Q.dado, 0x2f3f38, hash(c, seed) * 0.32) }) });
-      sheeted(k, f.w, gable ? [sill, 5.7, 8.3, 10.4, 12] : [sill, 5.7, 8.9], gable ? s => slopeAt(H.z0 + s) - 0.12 : () => H.eave - 0.12, holes, { sheet: 2.1, lap: 0.01, split: gable ? [HALF - 5, HALF, HALF + 5] : [], paint: (c, r) => tint(Q.lime, r > 1 ? 0xa08e70 : 0x8f8a70, hash(c, r, seed) * 0.42 + (r > 1 ? 0.1 : 0)) });
+      // The lining is a wall thickness in from the eaves. Meet the
+      // underside of the roof here so sky can't show above the rafters.
+      const top = (s: number) => slopeAt(gable ? H.z0 + s : f.at[2]) - ROOF_DROP;
+      sheeted(k, f.w, gable ? [sill, 5.7, 8.3, 10.4, 12] : [sill, 5.7, H.eave], top, holes, { sheet: 2.1, lap: 0.01, split: gable ? [HALF - 5, HALF, HALF + 5] : [], paint: (c, r) => tint(Q.lime, r > 1 ? 0xa08e70 : 0x8f8a70, hash(c, r, seed) * 0.42 + (r > 1 ? 0.1 : 0)) });
       k.paint(P.timber); let from = 0; for (const h of [...doors.sort((a, b) => a.a - b.a), { a: f.w, b: f.w }]) { if (h.a - from > 0.1) k.box(h.a - from, 0.07, 0.07, (from + h.a) / 2, sill - 0.03, 0.03).box(h.a - from, 0.14, 0.03, (from + h.a) / 2, Y, 0.015, { bottom: true }); from = h.b; }
       for (const h of holes) if (h.kind === 'door') jamb(k, h); else if (h.kind !== 'bay') light(k, h, seed);
       // Posts and rails. A rail stops where an opening starts.
@@ -112,7 +115,7 @@ function jamb(k: Kit, h: Rect) { k.paint(P.timber).quad([h.a, h.y0, 0], [h.a, h.
 const PURLINS = 8;
 function roofInside(k: Kit) {
   k.noGround();
-  const drop = 0.12;
+  const drop = ROOF_DROP;
   for (const south of [true, false]) {
     const lo = south ? H.z1 - T : H.z0 + T, hi = south ? MONITOR.z1 : MONITOR.z0, zs = Array.from({ length: PURLINS + 1 }, (_, i) => lo + (hi - lo) * i / PURLINS), cuts = ROOFLIGHTS.filter(r => (r.z0 > RIDGE) === south);
     const zz = [...new Set([...zs, ...cuts.flatMap(r => [r.z0, r.z1])])].sort((a, b) => a - b), xx = [...new Set([...FRAMES, ...cuts.flatMap(r => [r.x0, r.x1])])].sort((a, b) => a - b), y = (z: number) => slopeAt(z) - drop;

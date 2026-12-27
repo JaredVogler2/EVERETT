@@ -9,7 +9,7 @@ import type { World } from '../src/core/world.ts';
 import { workingBays } from '../src/content/tell.ts';
 import type { Fabric, PlaceView, TownApi } from '../src/core/town/types.ts';
 import { PIECES, type Options } from '../src/render/pieces/index.ts';
-import { chained, shutUp } from '../src/render/pieces/yard/plan.ts';
+import { CRAFT, H, chained, shutUp, slopeAt } from '../src/render/pieces/yard/plan.ts';
 import { Host, quickly } from '../src/play/host.ts';
 import { LAYOUT, idOf, meaning } from '../src/play/layout.ts';
 import { ROWS, kept, onRecord, recorded, SHOWS, wallsOf, type Walls } from '../src/play/walls.ts';
@@ -76,6 +76,39 @@ test('a closing and a reopening move the aircraft with the lights, even across t
 });
 test('how it already was on the first morning is never passed on as something that happened', () => {
   const t = START + 3 * 1440, w = wallsOf(fabric(t, place({ id: 'hats', use: 'empty', paint: { color: 'river', years: 9, event: 0, t: 0 } as never, sign: { text: 'PYNE & DAUGHTER HATS', event: 0 } as never }))); assert.deepEqual(w.hats, { y: 24 });
+});
+test('the fourth plane and its job card only go into a working bay, within the wall budget', () => {
+  const build = (bays: number, four?: string) => PIECES['craft.four']({ year: 24, bays, ...(four && { four }) });
+  const open = build(4), shut = build(3);
+  assert.ok(open.anchors['bay4.wing'] && open.anchors['bay4.tag']);
+  assert.ok(open.index.length / 3 < 6000);
+  // Without its metal skin, the only thing holding the firewall on is
+  // the spruce frame. Find the long edges on each side of the cockpit.
+  const [x, y, z] = CRAFT.bay4, sides = new Set<number>(), p = open.position;
+  for (let i = 0; i < open.index.length; i += 3) {
+    const face = [open.index[i], open.index[i + 1], open.index[i + 2]].map(v => v * 3);
+    if (!face.every(v => Math.abs(p[v] - x) < .6 && p[v + 1] > y + 1.35)) continue;
+    if (face.some(v => Math.abs(p[v + 2] - z - 1.5) < .02) && face.some(v => Math.abs(p[v + 2] - z - 2.3) < .02))
+      sides.add(Math.sign(p[face[0]] - x));
+  }
+  assert.deepEqual(sides, new Set([-1, 1]));
+  for (const m of [shut, build(4, 'empty'), build(4, 'band'), build(4, 'shut')]) {
+    assert.equal(m.anchors['bay4.tag'], undefined);
+    assert.equal(m.anchors['bay4.wing'], undefined);
+    assert.equal(m.index.length, shut.index.length);
+  }
+});
+test('the lining above each bank of hangar windows reaches the underside of the pitched roof', () => {
+  const { position: p, index } = PIECES.hangarInside({});
+  for (const z of [H.z0 + .22, H.z1 - .22]) {
+    const seams = new Set<number>();
+    for (let i = 0; i < index.length; i += 3) {
+      const face = [index[i], index[i + 1], index[i + 2]].map(v => v * 3);
+      if (!face.every(v => Math.abs(p[v + 2] - z) < .03) || !face.some(v => p[v + 1] < 8.4)) continue;
+      for (const v of face) if (Math.abs(p[v + 1] - slopeAt(z) + .12) < .002) seams.add(Math.floor(p[v]));
+    }
+    assert.ok(seams.size >= 16, 'meeting the roof along the wall at ' + z);
+  }
 });
 for (const [seed, y] of [[1, 18], [2, 30], [3, 34], [6, 24]] as const) test(`town ${seed} after ${y} years can be built, whole and at a price we can pay`, () => {
   const o = opts(look(seed, y)); let changed = 0;

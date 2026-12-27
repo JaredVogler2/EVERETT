@@ -4,7 +4,7 @@ import { Kit, weld, type Mesh, type V3 } from '../../kit.ts';
 import { LAND } from '../../../core/places.ts';
 import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
-import { Q, hash, rod, slab2, trestle } from './bits.ts';
+import { Q, hash, rod, scrawl, slab2, trestle } from './bits.ts';
 import { dolly } from './bays.ts';
 import { hallFills } from './frame.ts';
 import { yardFills } from './ground.ts';
@@ -62,7 +62,20 @@ export const craftMail = bay(3);
 /** Bay Four, on the years there is one. */
 export function craftFour(o?: Options): Mesh {
   const use = fourUse(o), year = yearOf(o), k = new Kit(74); k.ground(Y, 0.8, 0.6);
-  if (use === 'busy') return lit(o, parked(4, { kind: 'duster', stage: 0.78 }));
+  if (use === 'busy') {
+    // The fourth crew is covering the last wing. Look through the empty
+    // engine mount and you can see the firewall. A job card hangs from it.
+    const [x, y, z] = CRAFT.bay4;
+    k.at(x, y + 2, z + 2.66, 0, k => {
+      k.paint(P.rope).sag([-.07, .31, 0], [.07, .31, 0], .095, .005, 6, 3);
+      k.push().move(0, .215, 0).roll(-.12).turn(.16);
+      k.paint({ ...P.paper, c: 0xe6c489 }).box(.16, .21, .004, 0, -.21, 0);
+      k.paint(Q.wineIron).box(.16, .025, .005, 0, -.052, 0);
+      k.move(0, -.079, .002); scrawl(k, .12, 5, .019);
+      k.anchor('bay4.tag', 0, -.033, 0).pop();
+    });
+    return lit(o, [...parked(4, { kind: 'duster', stage: .46 }), k.build()]);
+  }
   if ((use === 'idle' || use === 'shut') && year < 1) { // one shoe on
     k.at(-306.3, Y + 0.74, -28.35, CRAFT_TURN, k => float(k, { ...P.alloy, c: 0xa3aaa6, vary: 0.05 }, 0.8, null, 0)); for (const z of [-30.2, -26.6]) k.at(-306.3, Y, z, 0, k => { trestle(k, 0.9, 0.7); k.paint(Q.brown).box(0.5, 0.05, 0.2, 0, 0.7, 0); }); k.solid(0.8, 6.2, -306.3, -28.2, Y, 1.4); k.anchor('bay4.float', -306.3, Y + 1.4, -27.6);
     return lit(o, [...parked(4, { kind: 'mail', stage: 0.93, feet: 'one', wait: false }), k.build()]);
