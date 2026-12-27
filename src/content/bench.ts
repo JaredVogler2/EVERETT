@@ -239,7 +239,7 @@ const whose: Room = function* (s, t) {
   const p = Number(a.slice(1)); if (!more) t.guess = p; return what(p);
 };
 const nay = (t: Table): string => t.slip?.no ?? 'Nobody could have';
-const drafted = (t: Table): Row[] => Object.entries(t.draft).map(([k, a]) => ({ k: 'changed', text: deed(t, k, a).did + '.' }));
+const drafted = (t: Table): Row[] => Object.entries(t.draft).map(([k, a]) => ({ k: 'changed', text: `What if ${deed(t, k, a).had}?` }));
 const what = (p: Pid): Room => function* (s, t) {
   const no = closed(t), one = !!t.slip && able(t).length === 1; lay(s, t); const mine = theirs(t, p).filter(d => !(d.key in t.draft) && !no(d)); s.note([...drafted(t), ...mine.map((d): Row => ({ k: 'record', t: d.t, text: deed(t, d.key, d.chosen).did + '.' }))]);
   const acts = mine.flatMap(d => d.options.filter(o => !o.off && o.id !== d.chosen).map((o): Act => ({ id: `${d.key}=${o.id}`, say: `What if ${deed(t, d.key, o.id).had}?`, on: `under.desk.p${p}`, how: 'turn' })));
@@ -293,10 +293,23 @@ interface Step { k: Row['k']; at?: string; t: number; was: string; now: string; 
 const held = (x: Step) => x.k === 'same' && x.kept === true;
 function steps(t: Table, f: Finding): Step[] {
   const a = t.w, b = f.imagined.world, wants = sought(t, f), of = (id: string, more?: true): Step => { const q = ask(id), at = SEEN[id] ?? id, was = outcome(q, a), now = outcome(q, b); return { k: q.met(a) === q.met(b) ? 'same' : q.met(b) ? 'gain' : 'loss', at, t: together(at, a, b), was, now, ...(more ? { more } : {}), kept: q.met(a) && q.met(b) }; };
-  return [...[...f.changes].sort((x, y) => x.t - y.t).map((c): Step => { const to = deed(t, c.key, c.to); return { k: 'changed', ...(to.at ? { at: to.at, t: together(to.at, a, b) } : { t: c.t }), was: deed(t, c.key, c.from).did + '.', now: to.did + '.' }; }), ...wants.map(id => of(id)).sort((x, y) => Number(held(x)) - Number(held(y))), ...[...f.gained, ...f.lost].filter(id => id[0] !== '!' && !wants.includes(id) && loud(ask(id))).map(id => of(id, true))].filter(x => x.at);
+  const choices = f.changes.map((c): Step => {
+    const to = deed(t, c.key, c.to);
+    return { k: 'changed', ...(to.at ? { at: to.at, t: together(to.at, a, b) } : { t: c.t }),
+      was: deed(t, c.key, c.from).did + '.', now: to.did + '.' };
+  });
+  // Dell's seat and Kit's token are two different decisions about the
+  // same place on the boat. They need not have a decision key in common.
+  const seat = t.other && lastSeat(a, b);
+  if (seat) choices.push({ k: 'changed', at: 'token', t: together('token', a, b), was: seat.was + '.', now: seat.now + '.' });
+  return [
+    ...choices.sort((x, y) => x.t - y.t),
+    ...wants.map(id => of(id)).sort((x, y) => Number(held(x)) - Number(held(y))),
+    ...[...f.gained, ...f.lost].filter(id => id[0] !== '!' && !wants.includes(id) && loud(ask(id))).map(id => of(id, true)),
+  ];
 }
 const watch = (i: number): Room => function* (s, t) {
-  const f = t.found!, b = f.imagined.world, all = steps(t, f); if (!all.length) return after; const x = all[i], from = apart(x.at!, t.w, b), rest = all[i + 1], o = new Scene('bench', b.clone());
+  const f = t.found!, b = f.imagined.world, all = steps(t, f).filter(x => x.at); if (!all.length) return after; const x = all[i], from = apart(x.at!, t.w, b), rest = all[i + 1], o = new Scene('bench', b.clone());
   show(o, b, x.at!, x.t, from, true); show(s, t.w, x.at!, x.t, from, true); s.set('memory', { on: true }).set('thread', { on: false });
   t.pair = { k: x.k, t: x.t, stage: o.stage, was: x.was, now: x.now, names: t.other ? ['This one', 'That one'] : ['The way it went', 'The other way'] };
   const { a } = yield* s.ask('watch', [
@@ -322,7 +335,10 @@ const after: Room = function* (s, t) {
   const release = added(t).filter(x => broken.includes(x));
   const rows: Row[] = [
     ...broken.map((x): Row => ({ k: 'keep', text: `You asked to keep this. ${x[0] === '!' ? ask(x).no : ask(x).yes}` })),
-    ...all.filter(x => x.k === 'changed').map((x): Row => ({ k: 'changed', text: x.now })), ...(f.changes.length ? [] : [{ k: 'same', text: 'Nobody did anything differently.' } as Row]),
+    ...all.filter(x => x.k === 'changed').map((x): Row => ({ k: 'changed', text: x.now })), ...(all.some(x => x.k === 'changed') ? [] : [{ k: 'same', text: 'The choices these evenings shared went the same way.' } as Row]),
+    ...(f.unavailable ?? []).map((c): Row => ({ k: 'proof', text: c.key === 'kit/token' && b.story.choices.seat === 'give'
+      ? 'With Dell on the pier, Kit didn’t have to choose who got the token.'
+      : `What if ${deed(t, c.key, c.to).had}? That choice never came up.` })),
     ...all.filter(x => x.k === 'same' && !held(x)).map((x): Row => ({ k: 'same', text: x.now })), ...gain.map((x): Row => ({ k: 'gain', text: x.now })), ...all.filter(held).map((x): Row => ({ k: 'same', text: x.now })), ...loss.map((x): Row => ({ k: 'loss', text: x.now })),
     ...(loss.length || !gain.length ? [] : [{ k: 'loss', text: 'Nothing that’s on this table.' } as Row, ...took.map((x): Row => ({ k: 'took', text: x }))]),
     ...(neutral ? [{ k: 'same', text: outcome(neutral, b) } as Row] : []), ...guessed(s, t, f),
@@ -380,7 +396,22 @@ const evenings: Room = function* (s, t) {
 };
 /** Whatever was settled in both, and not the same way. */
 const parted = (a: World, b: World): Change[] => a.decisions.flatMap(d => { const e = b.decisions.find(x => x.key === d.key); return e && e.chosen !== d.chosen ? [{ key: d.key, ask: d.ask, who: d.who, t: d.t, from: d.chosen, to: e.chosen }] : []; });
-const called = (t: Table, w: World): string => { const c = parted(t.w, w).find(x => DEEDS[x.key]); return c ? `The one where ${DEEDS[c.key][c.to].did}` : 'One very like it'; };
+function lastSeat(a: World, b: World) {
+  // When both evenings belong to Dell, parted() already compares his answer.
+  const seat = (w: World) => w.decisions.find(x => x.key === 'beside/seat');
+  const one = seat(a), two = seat(b);
+  if (!!one === !!two || (one ?? two)?.chosen !== 'up') return;
+  const carrier = (w: World) => w.decisions.find(x => x.key === 'kit/token');
+  const x = one ?? carrier(a), y = two ?? carrier(b);
+  if (x && y) return { was: DEEDS[x.key][x.chosen].did, now: DEEDS[y.key][y.chosen].did };
+}
+const called = (t: Table, w: World): string => {
+  const changes = parted(t.w, w), c = changes.find(x => DEEDS[x.key]);
+  const did = c ? DEEDS[c.key][c.to].did : lastSeat(t.w, w)?.now;
+  if (did) return `The one where ${did}`;
+  const first = changes[0];
+  return first ? `The one where ${deed(t, first.key, first.to).did}` : 'One very like it';
+};
 
 // ---- running it
 /** Everybody who had a part in either end of it, for the shelf of ready-made questions. */

@@ -9,6 +9,7 @@ import { Game, quickly } from '../src/core/game.ts';
 import { KNOCK } from '../src/core/rhythm.ts';
 import type { Act, View } from '../src/core/scene.ts';
 import type { World } from '../src/core/world.ts';
+import { Desk } from '../src/content/bench.ts';
 import { outcome, OUTCOMES, question } from '../src/content/goals.ts';
 import { offered } from '../src/content/habits.ts';
 import { nellDoes, pastOf, ruthDoes, type Goes, type Past } from '../src/content/overlap.ts';
@@ -32,6 +33,57 @@ const EVENING = 'nell/look:quay nell/look:dell nell/look:radio nell/radio:off ne
 /** The evening, a first shift, and then down again to where the tapping is. */
 const lived = (picks = EVENING, seed = 8) => go(Game.create(rig(), seed, 'nell'), picks + ' under/drift:wren18 under/drift:beside', after('beside'));
 const here = (w: World) => { const { evening, choices, flags, habits, active, lives, bell, answer, keepsakes, arg } = w.story; return JSON.stringify({ evening, choices, flags, habits, active, lives, bell, answer, keepsakes, arg, decisions: w.decisions }); };
+
+function inspect(g: Game, ...start: string[]) {
+  const d = new Desk(g);
+  quickly(d.open());
+  const pick = (...ids: string[]) => { for (const id of ids) quickly(d.answer(id)); };
+  const finish = () => { while (d.view.pair) pick('on'); return d.view.stage.note!; };
+  pick(...start);
+  return { d, pick, finish };
+}
+
+test('two sides of the last seat name the person who gave something away', () => {
+  const first = EVENING.replace('bell:sail', 'bell:wait').replace('gate:leave', 'gate:hold');
+  const g = go(lived(first), 'beside/now:watch beside/now:say beside/say:nothing beside/seat:up', after('under'));
+  const [a, b] = g.list().map(x => x.id);
+  const kit = 'Kit gave Jo the token.', dell = 'Dell gave up his seat.';
+  for (const [here, there, was, now] of [[a, b, kit, dell], [b, a, dell, kit]]) {
+    quickly(g.visit(here));
+    const { d, pick, finish } = inspect(g, 'beside');
+    assert.ok(d.view.acts.find(x => x.id === there)!.say.includes(now.slice(0, -1)));
+    pick(there);
+    assert.equal(d.view.pair?.k, 'changed');
+    assert.equal(d.view.pair?.was, was);
+    assert.equal(d.view.pair?.now, now);
+    assert.ok(finish().some(row => row.k === 'changed' && row.text === now));
+  }
+});
+
+test('Dell standing up takes the choice away from Kit, even when both were requested', () => {
+  const first = EVENING.replace('bell:sail', 'bell:wait').replace('token:give', 'token:keep').replace('gate:leave', 'gate:hold');
+  const g = go(lived(first), 'beside/now:watch beside/now:say beside/say:nothing beside/seat:sit', after('under'));
+  const { d, pick, finish } = inspect(g, 'robotics', 'idea', 'p' + KIT, 'kit/token=give');
+  assert.ok(finish().some(x => x.text === 'Kit gave Jo the token.'));
+  pick('and', 'p' + DELL, 'beside/seat=up');
+  const rows = finish();
+  assert.deepEqual(rows.filter(x => x.k === 'changed').map(x => x.text), ['Dell gave up his seat.']);
+  assert.ok(rows.some(x => x.k === 'proof' && x.text.includes('Kit') && x.text.includes('token')));
+  const goIn = quickly(d.answer('in'));
+  assert.ok('k' in goIn && goIn.k === 'in');
+  quickly(g.adopt(goIn.imagined));
+  assert.equal(g.world.story.choices.runner, 'keep');
+  assert.equal(g.world.story.choices.seat, 'give');
+  assert.ok(!g.world.decisions.some(x => x.key === 'kit/token'));
+});
+
+test('a line Dell said stays in the comparison even without a matching camera', () => {
+  const g = go(lived(), 'beside/now:pier beside/ten:say beside/say:nothing', after('under'));
+  const { finish } = inspect(g, 'story', 'idea', 'p' + DELL, 'beside/say=offer');
+  const rows = finish();
+  assert.ok(rows.some(x => x.k === 'changed' && /Dell said .*I’d wait/.test(x.text)));
+  assert.ok(rows.some(x => x.k === 'gain'));
+});
 
 test('looking on is only looking on', () => {
   const g = lived(), before = here(g.world), log = g.log.length; assert.equal(g.world.story.seen.at(-1), 'beside');

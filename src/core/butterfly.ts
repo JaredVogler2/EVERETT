@@ -25,7 +25,7 @@ export interface Wish {
   halt?: () => boolean;
 }
 export interface Change { key: string; ask: string; who: number; t: number; from: string; to: string }
-export interface Finding { changes: Change[]; facts: Record<string, boolean>; lost: string[]; gained: string[]; imagined: Imagined }
+export interface Finding { changes: Change[]; /** Asked for, but no longer possible in this replay. */ unavailable?: Change[]; facts: Record<string, boolean>; lost: string[]; gained: string[]; imagined: Imagined }
 export interface Progress { depth: number; checked: number; /** in this layer */ of: number; best: Finding | null }
 export type Why = 'already' | 'found' | 'none' | 'budget' | 'unsettled' | 'stale';
 export interface Verdict {
@@ -120,7 +120,20 @@ function* necessary(game: Game, goals: readonly Goal[], needs: Goal[], f: Findin
 export function* attempt(game: Game, goals: readonly Goal[], changes: Record<string, string>, o: { id?: string; bend?: Record<string, number> } = {}): Generator<Work, Finding, void> {
   const id = o.id ?? game.here, base = game.lived(id), was = factsOf(goals, base), until = (w: World) => goals.every(g => !g.settled(base) || g.settled(w));
   const imagined = yield* game.imagine(changes, until, { id, ...(o.bend ? { bend: o.bend } : {}) });
-  return weigh(goals, was, Object.entries(changes).map(([key, to]) => { const d = base.decisions.find(x => x.key === key) ?? imagined.world.decisions.find(x => x.key === key); return { key, to, ask: d?.ask ?? key, who: d?.who ?? 0, t: d?.t ?? 0, from: base.decisions.find(x => x.key === key)?.chosen ?? '' }; }), imagined);
+  // A decision can disappear altogether when another one moves first.
+  // Only count choices people actually made in this replay.
+  const made: Change[] = [], unavailable: Change[] = [];
+  for (const [key, to] of Object.entries(changes)) {
+    const before = base.decisions.find(x => x.key === key);
+    const now = imagined.world.decisions.find(x => x.key === key), d = now ?? before;
+    if (before?.chosen === to) continue;
+    const change = { key, to, ask: d?.ask ?? key, who: d?.who ?? 0, t: d?.t ?? 0, from: before?.chosen ?? '' };
+    if (now?.chosen === to) made.push(change);
+    else unavailable.push(change);
+  }
+  const result = weigh(goals, was, made, imagined);
+  if (unavailable.length) result.unavailable = unavailable;
+  return result;
 }
 /** Does it still work when the evening is a little different? One thing moved at a time. */
 export function* shaken(game: Game, goals: readonly Goal[], wants: readonly string[], changes: Record<string, string>, shocks: readonly Record<string, number>[], id = game.here): Generator<Work, { held: number; of: number; broke: number[] }, void> {
