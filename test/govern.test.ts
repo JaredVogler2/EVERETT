@@ -1,5 +1,6 @@
 // The pace keeper: what it gives up, in what order, and whether it ever stops fidgeting.
 import assert from 'node:assert/strict'; import { test } from 'node:test';
+import { App } from '../src/play/app.ts';
 import { firstTier, Governor } from '../src/play/govern.ts';
 import { fineness } from '../src/render/stage.ts';
 
@@ -24,4 +25,67 @@ test('a small screen gets finer dots, and still fewer of them than a large one',
   const dots = (tier: 'high' | 'medium' | 'low', ratio: number, w: number, h: number) => w * h * fineness(tier, ratio, w, h) ** 2;
   assert.equal(fineness('medium', 3, 390, 844), 2); assert.equal(fineness('medium', 3, 844, 390), 2); assert.equal(fineness('medium', 2, 1440, 900), 1.5); assert.equal(fineness('low', 3, 390, 844), 1.5); assert.equal(fineness('high', 1, 1440, 900), 1); assert.equal(fineness('high', 3, 1440, 900), 2);
   for (const t of ['medium', 'low'] as const) assert.ok(dots(t, 3, 390, 844) < dots(t, 3, 1440, 900));
+});
+
+// Hand the governor each animation callback, including ones that arrive too
+// soon after a draw. The renderer sees only the interval between draws.
+function callbacks(g: Governor, hz: number, seconds: number, train = true, jitter = 0) {
+  let last = 0, changes = 0; const intervals: number[] = [];
+  for (let n = 1; n <= hz * seconds; n++) {
+    const now = n * 1000 / hz + jitter * (n % 2 ? 1 : -1), dt = now - last;
+    if (!g.due(dt)) continue;
+    last = now; intervals.push(dt);
+    if (train && g.frame(dt)) changes++;
+  }
+  return { changes, intervals };
+}
+
+test('a low power browser at 30 Hz still presents every callback', () => {
+  const g = new Governor('medium'), { changes, intervals } = callbacks(g, 30, 600, true, 1.1);
+  assert.ok(g.half); assert.equal(intervals.length, 18000); assert.ok(changes < 22);
+  assert.ok(Math.max(...intervals) < 36);
+});
+
+test('the lower cadence tracks elapsed time on fast, capped and uneven displays', () => {
+  for (const hz of [24, 30, 40, 60, 90, 120, 144]) {
+    const g = new Governor('low'); g.half = true;
+    const { intervals } = callbacks(g, hz, 60, false);
+    assert.ok(Math.abs(intervals.length - Math.min(hz, 30) * 60) <= 1, hz + ' Hz gave ' + intervals.length);
+    if (hz % 30 === 0) assert.ok(intervals.every(dt => Math.abs(dt - 1000 / 30) < .01));
+    assert.ok(g.due(900)); assert.equal(g.due(1000 / 60), false);
+  }
+});
+
+test('even a prolonged slowdown can recover the requested cadence and sharpness', () => {
+  const g = new Governor('medium');
+  callbacks(g, 20, 60);
+  assert.equal(g.tier, 'low'); assert.ok(g.half); assert.equal(g.scale, .65);
+  const { intervals } = callbacks(g, 60, 900);
+  assert.equal(g.tier, 'medium'); assert.ok(!g.half); assert.equal(g.scale, 1);
+  assert.ok(intervals.slice(-600).every(dt => dt < 17));
+});
+
+test('the game tick delivers the accumulated time, including after a skipped callback', () => {
+  const raf = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  const seen: number[] = [], app = Object.assign(Object.create(App.prototype), {
+    settings: { mode: 'stage' }, stage: {}, pace: new Governor('medium'), last: 100, rush: 1,
+    step(dt: number) { seen.push(dt); },
+  });
+  app.pace.half = true;
+  try {
+    Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: () => 0 });
+    for (const hz of [30, 60, 120]) {
+      seen.length = 0;
+      const at = app.last;
+      for (let n = 1; n <= 2 * hz; n++) app.tick(at + n * 1000 / hz);
+      assert.equal(seen.length, 60, hz + ' Hz');
+      assert.ok(seen.every(dt => Math.abs(dt - 1 / 30) < .00001));
+      assert.equal(app.last, at + 2000);
+    }
+    app.tick(app.last + 1600);
+    assert.equal(seen.at(-1), .1, 'a long interruption does not jump ahead');
+  } finally {
+    if (raf) Object.defineProperty(globalThis, 'requestAnimationFrame', raf);
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+  }
 });

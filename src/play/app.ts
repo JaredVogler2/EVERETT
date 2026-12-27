@@ -299,14 +299,17 @@ export class App {
   }
   /** Sound you can see. */
   private ripple(at: Vector3, k = 1) { const cam = this.stage!.camera, p = at.clone().project(cam), w = this.canvas.clientWidth, h = this.canvas.clientHeight, r = el('i', 'ring'), front = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; let x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h; if (!front) { x = turnBy(this.eye.yaw, this.eye.toward(at).yaw) > 0 ? 0 : w; y = h * .45; } r.style.left = x + 'px'; r.style.top = y + 'px'; r.style.setProperty('--k', String(Math.abs(k))); if (k < 0) r.classList.add('in'); this.rings.append(r); r.addEventListener('animationend', () => r.remove()); if (this.rings.childElementCount > 14) this.rings.firstElementChild!.remove(); }
-  /** Sharpness first, then the finer light, then every second picture. */
-  private pace: Governor | null = null; private skip = false;
+  /** Sharpness first, then the finer light, then a lower presentation rate. */
+  private pace: Governor | null = null;
   private govern(ms: number) { const s = this.stage!; if (!this.auto || document.hidden || this.shop.owing) return; const g = this.pace ??= new Governor(s.tier); if (!g.frame(ms)) return; if (g.tier !== s.tier) s.setTier(g.tier); s.sharpen(g.scale); }
   /** A tool that takes pictures moves the clock itself, in even steps, however long each one takes to draw. `view` stands the camera somewhere nobody is. */
   byHand = false; view: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   private tick(now: number) {
-    requestAnimationFrame(t => this.tick(t)); if (this.byHand) return; const raw = this.last ? now - this.last : 16; this.last = now; if (this.paused && this.drawn) return; if (this.shut) { if (this.stale && this.drawn) { this.stale = false; this.stage!.render(); } return; }
-    if (this.pace?.half && this.drawn && (this.skip = !this.skip)) { this.last = now - raw; return; } if (this.drawn) this.govern(raw); this.step(Math.min(this.rush > 1 ? .4 : .1, raw / 1000));
+    requestAnimationFrame(t => this.tick(t)); if (this.byHand) return;
+    const raw = this.last ? now - this.last : 16;
+    if (this.drawn && this.last && !this.shut && !this.paused && this.pace && !this.pace.due(raw)) return;
+    this.last = now; if (this.paused && this.drawn) return; if (this.shut) { if (this.stale && this.drawn) { this.stale = false; this.stage!.render(); } return; }
+    if (this.drawn) this.govern(raw); this.step(Math.min(this.rush > 1 ? .4 : .1, raw / 1000));
   }
   /** One step of so many seconds, and a picture of it if wanted. */
   step(dt: number, draw = true) {
