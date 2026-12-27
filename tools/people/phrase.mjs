@@ -3,14 +3,34 @@
 // body includes the attached instrument, hands and world matrices. No GL,
 // stage, crowd, audio, asset loading or timing of the game loop.
 // node tools/people/phrase.mjs .cache/control .cache/retake
+// node tools/people/phrase.mjs --meal .cache/control .cache/retake
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { BufferAttribute, BufferGeometry, Group, Mesh, Object3D, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
 
-async function ensemble(root) {
+async function ensemble(root, meal) {
   const load = file => import(pathToFileURL(resolve(root, 'src', file + '.ts')));
   const { makeFigure } = await load('render/people/figure');
   const { castId, principal } = await load('core/cast');
+  if (meal) {
+    const { kitchen } = await load('render/pieces/yard/kitchen');
+    const { Actors } = await load('play/actors');
+    const { Pulse } = await load('play/pulse');
+    const room = kitchen({ soup: true }), paint = new MeshBasicMaterial();
+    const actors = new Actors({ paint }, makeFigure, new Pulse(), () => new Vector3(...room.anchors['kitchen.table']));
+    const diners = ['kit', 'jo', 'hollis', 'dell'].map((who, i) => {
+      const c = principal(castId(who)), mark = 'kitchen.seat' + i, seat = room.marks[mark];
+      const f = makeFigure({ look: c.look, age: c.age + 1, pron: c.pron,
+        seed: Math.imul(c.id, 2654435761) >>> 0, detail: 'near' });
+      f.place(new Vector3(...seat.at), seat.face, 'sit', seat.h);
+      const toward = room.marks[i % 2 ? 'kitchen.head' : 'kitchen.seat' + (i + 1)];
+      f.gaze(new Vector3(...toward.at).add(new Vector3(0, 1.2, 0)));
+      actors.cast.set(c.id, { pid: c.id, fig: f, stance: 'sit', mark });
+      actors.act(c.id, 'eat', undefined, true);
+      return f;
+    });
+    return { root, diners };
+  }
   const { PROPS } = await load('render/props/index');
   const { ferryHouse } = await load('render/pieces/ferry');
   const { spit } = await load('render/pieces/rise/river');
@@ -59,10 +79,11 @@ async function ensemble(root) {
   return { root, dell, band };
 }
 
-const roots = process.argv.slice(2);
+const roots = process.argv.slice(2), meal = roots[0] === '--meal';
+if (meal) roots.shift();
 if (!roots.length) throw Error('Give one or more source directories');
 const casts = [];
-for (const root of roots) casts.push(await ensemble(root));
+for (const root of roots) casts.push(await ensemble(root, meal));
 const count = 660, warm = 1200, runs = 8;
 function measure(players, frames) {
   const start = process.threadCpuUsage();
@@ -74,12 +95,12 @@ function measure(players, frames) {
   return (user + system) / frames;
 }
 const report = { node: process.version, fps: 30, count, warm, runs, unit: 'main thread CPU microseconds per update' };
-for (const scene of ['rail', 'rest', 'playing']) {
-  const rows = casts.map(({ root, dell, band }) => {
-    const players = scene === 'rail' ? [dell] : band.map(({ f, act }) => {
+for (const scene of meal ? ['meal'] : ['rail', 'rest', 'playing']) {
+  const rows = casts.map(({ root, dell, band, diners }) => {
+    const players = diners ?? (scene === 'rail' ? [dell] : band.map(({ f, act }) => {
       f.act(act + (scene === 'rest' ? 'Rest' : ''), { loop: true });
       return f;
-    });
+    }));
     measure(players, warm);
     return { root, players, values: [] };
   });
@@ -93,5 +114,7 @@ for (const scene of ['rail', 'rest', 'playing']) {
     return { root, median: (all[runs / 2 - 1] + all[runs / 2]) / 2, values };
   });
 }
-for (const { dell, band } of casts) { dell.dispose(); for (const { f } of band) f.dispose(); }
+for (const { dell, band, diners } of casts) {
+  for (const fig of diners ?? [dell, ...band.map(({ f }) => f)]) fig.dispose();
+}
 console.log(JSON.stringify(report, null, 2));
