@@ -424,7 +424,7 @@ function* stays(s: Scene, past: Past, now: Goes, beats: number[], leaves: number
     { id: 'play', say: 'Play', on: 'pier.rail', how: 'drum', play: 'drum', with: { kit: 'crate' } },
     { id: 'not', say: 'Put your hands in your pockets', on: 'me.pocket', how: 'keep' },
   ], { self: 'play' });
-  if (r.a === 'play') { story.arg.seven = strikes(r.p, TAP); s.rest(1.2).see('It goes out over the water. You wait. Nothing comes back.').rest(2.4); }
+  if (r.a === 'play') { story.arg.seven = strikes(r.p, TAP); s.rest(1.2).see('It goes out over the water. You leave a space for somebody.').rest(2.4); }
   else s.see('They go on doing it in there.').rest(1.6);
   s.fade('black', 2); story.next = 'wren';
 }

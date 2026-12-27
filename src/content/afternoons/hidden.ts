@@ -62,7 +62,7 @@ export const hidden: Script = noon('hidden', function* (s) {
   }
   s.thing('flaps', null).say(RUTH, 'This is October.', { to: ARI }).say(ARI, 'I put in what I could find out.', { to: RUTH }).rest(.8);
   s.think('I’ve done that evening every night since. I do it in the bath. I’ve never once got it to come out with nobody standing there.');
-  note(s, 'hidden.first', d.one ? 'him' : 'them'); const same = d.one === (really > 0);
+  note(s, 'hidden.first', d.one ? 'him' : 'them'); const same = k === really;
   s.say(RUTH, same ? 'That’s what I did. I just did it again.' : 'That isn’t what I did.', { to: ARI }).say(ARI, same ? 'I know. I was there.' : 'No. I know. I was there.', { to: RUTH }).rest(1.2);
   // The seats exchanged. He gets the bus, and does the other thing.
   s.say(KIT, 'Shove over. I’ll do the bus.', { to: RUTH }).me({ look: `p:${KIT}` }).go(KIT, 'repair.byRuth', { gait: 'stroll' }).say(RUTH, 'Then I’m you.', { to: KIT }); screen({ ...stood(view[0]), names: 7, stuck });
@@ -72,8 +72,16 @@ export const hidden: Script = noon('hidden', function* (s) {
   ], { self: coin === 'give' ? 'keep' : 'give', knew: ['one token'] });
   const his = did === 'hold' ? 'leave' : 'hold', e = evening({ pilot: boat, runner: tok as Runner, driver: his }, n), wait = his === 'hold' ? n.busHold : 0, mine = doors(boat, tok as Runner, n), went = tok === 'keep' ? 'kit' as const : 'jo' as const, on = { names: 7, stuck, coin: went };
   const out: Glass = { late: wait, three: e.three === 3 ? 'gone' : 'stuck', one: e.ari ? 'on' : 'corner', six: e.six ? 'on' : 'stop', bus: 'there', ...on }; s.me({ act: 'put', at: HERE.two }).hear('latch', undefined, { at: 'repair.type', gain: .3 }); screen({ ...stood(mine[0]), ...on }).rest(.8);
-  if (tok === 'keep') s.see('KIT goes over the river and up a flight of stairs. JO goes back along the pier.').feels(KIT, -20, -40).say(KIT, 'She’s gone back to the office.', { to: RUTH }).say(RUTH, 'That’s what you *did*?').rest(.8).say(KIT, coin === 'keep' ? 'That’s what I did.' : 'No. I gave it to her. I’ve wondered, though.');
-  else s.see('JO goes over the river. KIT goes back along the pier, and into the office, and stays there.').say(RUTH, 'What do you do in there all night?', { to: KIT }).rest(.8).feels(KIT, coin === 'give' ? 30 : -20, coin === 'give' ? 40 : -40).say(KIT, coin === 'give' ? 'I’m not telling you.' : 'I don’t know. I got on.');
+  s.see(tok === 'keep' ? 'KIT goes over the river and up a flight of stairs. JO goes back along the pier.' : 'JO goes over the river. KIT goes back along the pier, and into the office, and stays there.');
+  if (w.story.choices.seat === 'give') {
+    // The six dots are sewn into Ari's game. Kit was on the boat.
+    s.feels(KIT, -20, -40).say(KIT, 'Wait. Where’s Dell?', { to: ARI }).say(ARI, 'On the boat. One of the six.', { to: KIT })
+      .say(KIT, 'He got *off*. That’s how Jo and I both got on.').rest(.8).say(ARI, 'I haven’t got a way to get one off.');
+  } else if (tok === 'keep') {
+    s.feels(KIT, -20, -40).say(KIT, 'She’s gone back to the office.', { to: RUTH }).say(RUTH, 'That’s what you *did*?').rest(.8).say(KIT, coin === 'keep' ? 'That’s what I did.' : 'No. I gave it to her. I’ve wondered, though.');
+  } else {
+    s.say(RUTH, 'What do you do in there all night?', { to: KIT }).rest(.8).feels(KIT, coin === 'give' ? 30 : -20, coin === 'give' ? 40 : -40).say(KIT, coin === 'give' ? 'I’m not telling you.' : 'I don’t know. I got on.');
+  }
   s.me({ look: 'repair.glass' }).does(KIT, 'pull', { at: 'repair.lever', loop: true });
   if (his === 'hold') {
     s.thing('doorLever', 'repair.lever', 'open').hear('airbrake', undefined, { at: 'repair.lever', gain: .3 }).say(KIT, 'Well, there’s a boy *running*. You’d wait. Anybody’d wait.', { to: RUTH }).me({ look: 'repair.glass' }).rest(.5); for (let m = 1; m <= wait; m++) { screen({ ...stood(mine[m]), ...on }).hear('tick', undefined, { at: 'repair.dots', gain: .4 }).rest(1.1); }

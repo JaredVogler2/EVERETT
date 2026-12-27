@@ -160,7 +160,9 @@ test('two people, one place, and a third who can stand up', () => {
 });
 
 test('what was played goes out over the water, and only somebody awake can send it back', () => {
-  const g = go(beside(said({ bell: 'wait' })), 'beside/seat:up beside/seven:play', after('wren')); assert.deepEqual(g.world.story.arg.seven, BELL); go(g, 'wren/knock:knock wren/seven:knock', after('under')); assert.equal(g.world.story.flags['evening.lamp'], true);
+  const g = go(beside(said({ bell: 'wait' })), 'beside/seat:up beside/seven:play', after('wren')); assert.deepEqual(g.world.story.arg.seven, BELL);
+  assert.ok(g.view.beats.some(b => b.b === 'see' && b.text.includes('leave a space for somebody')));
+  go(g, 'wren/knock:knock wren/seven:knock', after('under')); assert.equal(g.world.story.flags['evening.lamp'], true);
   const h = go(beside(said({ bell: 'wait' })), 'beside/seat:up beside/seven:not', after('under')); assert.equal(h.world.story.arg.seven, undefined); assert.ok(!h.log.some(c => c.k === 'wren/seven'));
 });
 

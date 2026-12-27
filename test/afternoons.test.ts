@@ -18,6 +18,32 @@ import { fiddle, rig, words } from './wander.ts';
 
 const WRONG = /undefined|NaN|\[object|null|  |‘‘|’’|\bsomeone\b|\$0\b|\.\.(?!\.)|’s’s|\bno minutes\b|, \.|“”/;
 const read = (v: View): void => { for (const t of words(v)) assert.doesNotMatch(t, WRONG, v.key + ': ' + t); for (const a of v.acts) assert.ok(!/\*/.test(a.say + (a.aside ?? '') + (a.off ?? '')), `${v.key}: there's a star on a label: ${a.say} / ${a.aside}`); };
+test('Kit can tell Ari who his six dots left out, on either side of the token', () => {
+  for (const gave of [true, false]) for (const tok of ['keep', 'give']) {
+    const g = Game.create(rig(), 8, 'hidden', w => {
+      w.story.choices = { pilot: 'wait', runner: 'keep', driver: 'leave', ...(gave && { seat: 'give' as const }) };
+    });
+    for (const id of ['go', 'names', 'one', tok]) g.act(id);
+    const talk = words(g.view).join(' ');
+    if (gave) {
+      assert.match(talk, /Where’s Dell.*Jo and I both got on/);
+      assert.doesNotMatch(talk, /That’s what I did|I don’t know. I got on/);
+    } else {
+      assert.doesNotMatch(talk, /Where’s Dell/);
+      assert.match(talk, tok === 'keep' ? /That’s what I did/ : /I don’t know. I got on/);
+    }
+    assert.equal(g.world.story.choices.seat, gave ? 'give' : undefined);
+  }
+});
+
+test('catching the same bus riders does not imply the same wait', () => {
+  const g = Game.create(rig(), 8, 'hidden', w => { w.story.choices.driver = 'hold'; });
+  g.act('doors', { held: 5 });
+  g.act('names');
+  g.act('one');
+  assert.match(words(g.view).join(' '), /That isn’t what I did/);
+});
+
 const from = (seed: number, scene: string, flags: Record<string, string | number | boolean> = {}): Game => Game.create(rig(), seed, scene, w => { Object.assign(w.story.flags, flags); w.story.keepsakes.heron = { ...w.story.keepsakes.heron, holder: WREN }; });
 /** What there was in the world that isn't theirs to touch. */
 const facts = (w: World) => JSON.stringify({ t: w.t, evening: w.story.evening, choices: w.story.choices, lives: w.story.lives, seven: w.story.arg.seven ?? null, bell: w.story.bell, holders: Object.fromEntries(Object.entries(w.story.keepsakes).map(([k, v]) => [k, v.holder])), flags: Object.fromEntries(Object.entries(w.story.flags).filter(([k]) => !k.startsWith('a.')).sort()) });
