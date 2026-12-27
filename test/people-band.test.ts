@@ -2,7 +2,10 @@
 // hands, all the way round, on any seat they are likely to be given.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BufferAttribute, BufferGeometry, Group, Matrix4, Mesh, Object3D, Quaternion, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, DoubleSide, Group, Matrix4, Mesh, Object3D, PerspectiveCamera, Quaternion, Raycaster, Vector3 } from 'three';
+import { Eye } from '../src/play/eye.ts';
+import { spit } from '../src/render/pieces/rise/river.ts';
+import { Theatre } from './theatre.ts';
 import { principal } from '../src/core/cast.ts';
 import { TIME } from '../src/render/people/band.ts';
 import { ARM, armAt, B, knuckleAt } from '../src/render/people/bones.ts';
@@ -38,6 +41,36 @@ class Player {
   }
 }
 const ROUND = 16 * TIME.beat;
+test('the bell fits the portrait and stays clear of Osric’s eyes while he listens for the reply', () => {
+  const bar = spit({ height: 1, concert: true }), set = new Theatre({}).set;
+  const stool = bar.marks['spit.drummer'], seat = bar.marks['spit.o'], cam = new PerspectiveCamera(58, 390 / 844, .03, 600);
+  new Eye(cam, set).settle({ ...stool, body: set.land, stand: true, at: new Vector3(...stool.at) }, 'sit', new Vector3(...bar.anchors['spit.band']));
+  cam.updateMatrixWorld();
+  const p = new Player(22, 32, 'tubaPlayed', 'tubaRest', seat.h), brass = p.thing.children[0] as Mesh, ray = new Raycaster();
+  const f = p.fig, mesh = brass.geometry.getAttribute('position');
+  for (const material of [brass.material].flat()) material.side = DoubleSide;
+  f.place(new Vector3(...seat.at), seat.face, 'sit', seat.h);
+  f.act('tubaRest', { loop: true });
+  f.gaze(new Vector3(...bar.anchors['spit.drum']));
+  let edge = -Infinity, obscured = 0;
+  const v = new Vector3();
+  for (let i = 0; i < 330; i++) {
+    f.update(1 / 30);
+    if (i < 30 || i % 4) continue;
+    f.root.updateMatrixWorld(true);
+    for (const x of [-.045, 0, .045]) {
+      const d = f.point('eyes'); d.x += x; d.sub(cam.position);
+      ray.far = d.length(); ray.set(cam.position, d.normalize());
+      if (ray.intersectObject(brass).length) obscured++;
+    }
+    for (let j = 0; j < mesh.count; j++) {
+      v.fromBufferAttribute(mesh, j).applyMatrix4(brass.matrixWorld).project(cam);
+      edge = Math.max(edge, v.x);
+    }
+  }
+  assert.equal(obscured, 0, 'the bell is between Dell and Osric’s face');
+  assert.ok(edge < 1 && edge > .5, `outermost point of the brass at ${edge}`);
+});
 /** Two seconds to get hold of it, and then once round, looking at every frame and hard at every fifteenth. */
 function round(p: Player, look: (n: number) => void) { for (let i = 0; i < 60; i++) p.fig.update(1 / 30); const o = p.fig.puppet.play!.o, was = o.slice(); let worst = 0; for (let n = 0; n < ROUND * 30; n++) { p.fig.update(1 / 30); worst = Math.max(worst, Math.hypot(o[0] - was[0], o[1] - was[1], o[2] - was[2])); was.set(o); if (n % 15 === 0) look(n); } assert.ok(worst < 0.03, `it jumps ${(worst * 100).toFixed(1)} cm in a frame`); }
 

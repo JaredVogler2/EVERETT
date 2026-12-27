@@ -34,8 +34,10 @@ test('the audience answers Dell in order and survives a save at the wet decision
   assert.ok(june);
   assert.equal(watching('spit.c'), 'p:' + june);
   assert.equal(watching('spit.mike'), 'p:' + DELL);
-  assert.equal(watching('spit.b'), 'spit.drum');
-  assert.equal(watching('spit.o'), 'spit.west');
+  const cass = Object.keys(g.view.stage.cast).find(p => g.view.stage.cast[Number(p)].mark === 'spit.c');
+  assert.ok(cass);
+  assert.equal(watching('spit.b'), 'p:' + cass);
+  assert.equal(watching('spit.o'), 'spit.drum');
   g.act('call', strikes);
   for (const mark of ['spit.c', 'spit.b', 'spit.o']) assert.equal(watching(mark), 'p:' + DELL);
   const echo = g.view.beats.filter(b => b.b === 'hear' && b.cue === 'clap');

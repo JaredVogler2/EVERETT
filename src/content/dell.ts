@@ -308,9 +308,9 @@ export const dell3: Script = function* (s) {
     else s.me({ mark: 'spit.middle', look: 'spit.east' }).say(DELL, 'If you clap on the pier, they hear it late at the yard.').me({ look: 'spit.west' }).say(DELL, 'If you clap at the yard, they hear it late on the pier.').say(JUNE, 'And here?').say(DELL, 'Here it’s now.');
   }
   s.until(dry + 25).me({ mark: 'spit.drummer', stance: 'sit', look: 'spit.band' }).see('There’s no plug. There’s no amplifier. There’s five of you, some sand, and a river with people down both sides of it.').say(JUNE, 'They’ll never hear us.', { to: DELL }).say(DELL, 'They don’t have to. They only have to hear *me*.');
-  // June needs Dell to answer. Cass waits for a sign from her, Bix
-  // follows the sticks, and Osric is listening out across the water.
-  s.looks(CASS, `p:${JUNE}`).looks(BIX, 'spit.drum').looks(OSRIC, 'spit.west').rest(.86, .55);
+  // Cass looks to June, Bix watches the brushes, and Osric leans over
+  // the mouthpiece to see the sticks come down.
+  s.looks(CASS, `p:${JUNE}`).looks(BIX, `p:${CASS}`).looks(OSRIC, 'spit.drum').rest(.86, .55);
   let held = false;
   const callAct: Act = { id: 'call', say: 'Two quick, and wait for it', on: 'spit.drum', how: 'drum', play: 'drum', with: { kit: kitName, echo: 142 } };
   let one = yield* s.ask('call', [callAct, ...inclined(s, 'quiet', { id: 'wait', say: 'Let the quiet go on a bit longer', on: 'spit.east', how: 'wait', cost: 14 })], { self: 'call' });
