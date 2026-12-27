@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Group, InstancedMesh, PerspectiveCamera, ShaderMaterial, Vector3 } from 'three';
+import { LINUS, PIM } from '../src/core/evening.ts';
+import { Game, quickly } from '../src/core/game.ts';
+import { Ground, deck } from '../src/play/ground.ts';
+import { Concert } from '../src/play/concert.ts';
+import { Eye } from '../src/play/eye.ts';
+import { CLOSE } from '../src/play/layout.ts';
+import { BERTH } from '../src/play/ride.ts';
+import { listeners } from '../src/render/pieces/concert.ts';
+import { PIECES } from '../src/render/pieces/index.ts';
+import { spit } from '../src/render/pieces/rise/river.ts';
+import { Theatre } from './theatre.ts';
+import { carrying, rig } from './wander.ts';
+
+const strikes = { beats: [0, 38, 154] };
+const show = { yard: 206, town: 205, apart: true, start: 1230, back: 1304 };
+
+test('the audience answers Dell in order and survives a save at the wet decision', () => {
+  const g = Game.create(rig(), 8, 'dell3');
+  g.act('off');
+  const stage = g.view.stage, cue = stage.sets.concert;
+  assert.equal(cue.apart, true); assert.equal(stage.cast[LINUS], undefined);
+  assert.equal(cue.yard, 206); assert.equal(cue.town, 205);
+  assert.equal(stage.things.lamp1.at, 'spit.lamp1'); assert.equal(stage.things.lamp2.at, 'spit.lamp2');
+  g.act('pim');
+  assert.equal(g.view.stage.cast[PIM].mark, 'row.oars'); assert.equal(g.view.stage.sets.concert.row, true);
+  g.act('sit'); assert.equal(g.view.t, cue.start);
+  g.act('call', strikes);
+  const echo = g.view.beats.filter(b => b.b === 'hear' && b.cue === 'clap');
+  assert.deepEqual(echo.map(b => b.b === 'hear' && [b.at, b.beats]), [['spit.west', strikes.beats], ['spit.east', strikes.beats]]);
+  g.act('play', strikes);
+  assert.deepEqual(g.view.beats.flatMap(b => b.b === 'set' && b.piece === 'concert' ? [b.opt.swing] : []), ['yard', 'both', 'quiet']);
+  assert.deepEqual(g.view.beats.flatMap(b => b.b === 'me' && b.look?.startsWith('spit.') ? [b.look] : []),
+    ['spit.west', 'spit.yardLights', 'spit.band', 'spit.east', 'spit.townLights', 'spit.band']);
+  assert.equal(g.view.t, cue.back); assert.equal(g.view.stage.sets.concert.held, false);
+  const restored = quickly(Game.open(rig(), g.save()));
+  assert.deepEqual(restored.view.stage, g.view.stage); assert.equal(restored.digest(), g.digest());
+  g.act('more'); restored.act('more');
+  assert.ok(g.view.beats.some(b => b.b === 'set' && b.piece === 'concert' && b.opt.finish && b.opt.swing === 'both'));
+  assert.equal(g.world.story.flags['d.found'], 'pim'); assert.equal(restored.digest(), g.digest());
+});
+
+test('forgiven Linus has a seat instead of a light apart, and waiting costs the encore', () => {
+  const g = Game.create(rig(), 8, 'dell2', carrying(['quiet']));
+  // Waiting in the shed lets Linus tell Dell about the tokens. Thanking him
+  // there is what puts him on the island six summers later.
+  for (let i = 0; g.view.scene === 'dell2' && i < 16; i++) {
+    const { key, acts } = g.view;
+    const a = key.includes('/round') ? 'six' : key.includes('/linus') ? acts.some(a => a.id === 'thank') ? 'thank' : 'wait' : g.suggest();
+    g.act(a, acts.find(x => x.id === a)?.play ? strikes : undefined);
+  }
+  assert.equal(g.world.story.flags['d.linus'], 'thank');
+  assert.equal(g.view.key, 'dell3/off'); g.act('off');
+  assert.equal(g.view.stage.cast[LINUS].mark, 'spit.chair'); assert.equal(g.view.stage.sets.concert.apart, false);
+  g.act('sit'); g.act('wait'); g.act('call', strikes); g.act('play', strikes);
+  assert.ok(g.view.acts.find(a => a.id === 'more')?.off); assert.equal(g.view.stage.sets.concert.held, true);
+});
+
+test('there is room between the families and a single distant light only on the right night', () => {
+  const ground = new Ground();
+  for (const piece of ['yardPier', 'yardGround', 'yardGate', 'townPier', 'landingGround', 'lanternRail', 'fishTables', 'shelter']) {
+    const { floors, solids } = PIECES[piece]();
+    ground.add({ ...deck(piece), floors, solids });
+  }
+  for (const bank of ['yard', 'town'] as const) {
+    const n = show[bank], crowd = listeners(bank, n, true);
+    assert.equal(crowd.length, n); assert.deepEqual(crowd, listeners(bank, n, true));
+    assert.equal(crowd.filter(p => p.light && p.z < -48).length, bank === 'yard' ? 1 : 0);
+    const together = listeners(bank, n, false);
+    assert.ok(together.every(p => p.z > -48));
+    assert.deepEqual(crowd.slice(0, n - 1), together.slice(0, n - 1));
+    assert.ok(crowd.filter(p => p.light).length > 45);
+    for (const [i, p] of crowd.entries()) {
+      assert.ok(crowd.slice(0, i).every(q => Math.hypot(p.x - q.x, p.z - q.z) > .47), 'no shared places');
+      const floor = ground.floor(p.x, p.z, p.y);
+      assert.ok(floor && Math.abs(floor.y - p.y) < .06, `${bank} listener ${i} stands on solid ground`);
+      assert.equal(ground.clear({ ...p }), false, `${bank} listener ${i} has room beside the rail`);
+    }
+  }
+});
+
+test('the lamp stands and the rowboat are independent of the tide', () => {
+  const bar = spit({ height: 1, concert: true });
+  assert.equal(bar.marks['spit.boat'], undefined);
+  const a = bar.anchors['spit.lamp1'], b = bar.anchors['spit.lamp2'], d = bar.anchors['spit.drum'];
+  assert.ok(a[0] > d[0] && d[0] > b[0]);
+  assert.ok([a, b].every(p => bar.solids.some(s => Math.abs(s.x - p[0]) < .01 && Math.abs(s.z - p[2]) < .01 && Math.abs(s.y1 - p[1]) < .01)));
+  assert.ok(bar.anchors['spit.lamp0'][1] > .81);
+});
+
+test('the whole rail, including the one outlier, fits in each shot from the stool', () => {
+  const bar = spit({ height: 1, concert: true }), set = new Theatre({}).set;
+  const stool = bar.marks['spit.drummer'], point = (name: string) => new Vector3(...bar.anchors['spit.' + name]);
+  for (const aspect of [1440 / 900, 390 / 844, 844 / 390]) {
+    const cam = new PerspectiveCamera(58, aspect, .03, 600), eye = new Eye(cam, set);
+    eye.settle({ ...stool, body: set.land, stand: true, at: new Vector3(...stool.at) }, 'sit', point('band'));
+    const turn = (name: string, seconds: number) => {
+      const near = CLOSE['spit.' + name], at = () => point(name);
+      eye.attend(at, { force: true, rate: 2.6, hold: !!near });
+      if (near) eye.peer(at, ...near);
+      for (let i = 0; i < seconds * 30; i++) eye.update(1 / 30, i / 30);
+      cam.updateMatrixWorld();
+    };
+    for (const bank of ['yard', 'town'] as const) {
+      turn(bank === 'yard' ? 'west' : 'east', 1); turn(bank + 'Lights', 1.7);
+      for (const { x, y, z } of listeners(bank, show[bank], true)) {
+        const p = new Vector3(x, y + 2.1, z).project(cam);
+        assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y), Math.abs(p.z)) < 1);
+      }
+      turn('band', 1);
+    }
+  }
+});
+
+test('the recorded tide moves the boat, never reverses and clears between stories', () => {
+  const c = new Concert(), air = new Group(), paint = new ShaderMaterial();
+  const tide = (t: number, dt = 0) => c.update(air, paint, dt, t, 0, false);
+  assert.equal(tide(show.back), 0); assert.equal(air.children.length, 0);
+  c.say(show, true); assert.equal(tide(show.start), 0);
+  assert.deepEqual(c.boat('ferry', BERTH.ferry.east, show.start), BERTH.ferry.east);
+  let prev = 0;
+  for (let t = show.start; t <= show.back; t++) {
+    const height = tide(t); assert.ok(height >= prev && height - prev < .012); prev = height;
+  }
+  assert.equal(tide(show.back), .54);
+  c.say({ row: true }, false); const row = BERTH.rowboat.east;
+  const start = c.boat('rowboat', row, show.back);
+  tide(show.back, 7); const near = c.boat('rowboat', row, show.back);
+  assert.ok(near.z > start.z && near.x < start.x);
+  c.say({ fetch: true }, false); tide(show.back, 10);
+  const fetched = c.boat('rowboat', row, show.back);
+  assert.ok(Math.hypot(fetched.x - 2.5, fetched.z - 46.4) < 4);
+  assert.equal(c.boat('ferry', BERTH.ferry.east, show.back).x, 6.2);
+  c.say({ finish: true }, false);
+  assert.ok(tide(show.back, 2) > .54); assert.ok(Math.abs(tide(show.back, 2) - .70) < .001);
+  c.forget(); assert.equal(air.children.length, 0); assert.equal(tide(show.back), 0);
+  c.say({ ...show, held: true }, true); assert.equal(tide(show.back), .81);
+  c.say({ finish: true }, false); assert.equal(tide(show.back, 8), .81);
+  c.forget(); paint.dispose();
+});
+
+test('claps reach only their own bank and reduced motion steadies both lamps', () => {
+  const c = new Concert(), air = new Group(), paint = new ShaderMaterial();
+  c.say(show, true);
+  const tick = (time: number, still: boolean) => {
+    c.update(air, paint, .05, show.start, time, still);
+    return ['yard.lights', 'town.lights'].map(name => (air.getObjectByName(name) as InstancedMesh).instanceMatrix.array.slice());
+  };
+  const before = tick(0, false); c.clap('spit.west'); const answer = tick(0, false);
+  assert.notDeepEqual(answer[0], before[0]); assert.deepEqual(answer[1], before[1]);
+  c.say({ swing: 'both' }, false);
+  assert.deepEqual(tick(1, true), tick(6, true));
+  c.forget(); paint.dispose();
+});
+
+test('starting the tune together keeps the beat independent of how long Dell waited', () => {
+  const paint = new ShaderMaterial();
+  const tune = (delay: number) => {
+    const c = new Concert(), air = new Group();
+    c.say(show, true); c.update(air, paint, delay, show.start, 0, false);
+    c.join(); c.say({ swing: 'yard' }, false); c.update(air, paint, 1, show.start, 1, false);
+    const hands = (air.getObjectByName('yard.lights') as InstancedMesh).instanceMatrix.array.slice();
+    c.forget(); return hands;
+  };
+  assert.deepEqual(tune(.8), tune(12.5)); paint.dispose();
+});

@@ -271,12 +271,15 @@ export const dell2: Script = function* (s) {
 export const dell3: Script = function* (s) {
   const w = s.world, forgiven = d(w, 'forgiven') === true, kitName = hasDrum(w) ? 'spinner' : 'crate', song = (w.story.arg.song as number[] | undefined) ?? [0, 34, 52, 104, 138], theaPlays = g(w, 'house') === 'keep', dry = LOWTIDE + 20 * 60 + 5;
   yield* s.live(LOWTIDE + 19 * 60 + 50); lived(s, DELL); porch(s).set('hangarInside', { year: 10, bays: worksOpen(w) ? 3 : 0, four: 'band', ...chalked(w, 10) });
-  s.ride('ferry', dry - 14, dry, 'east').set('spit', { height: 1 }).cut('ferry', DELL, 'ferry.wing', { t: dry - 6, look: 'ferry.ahead', on: 'ferry', title: 'Low water', sub: 'Six summers on', weather: 'fair' });
+  s.ride('ferry', dry - 14, dry, 'east').set('spit', { height: 1, concert: true }).cut('ferry', DELL, 'ferry.wing', { t: dry - 6, look: 'ferry.ahead', on: 'ferry', title: 'Low water', sub: 'Six summers on', weather: 'fair' });
   s.put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'ferry.ahead' }).put(JUNE, 'ferry.first', { gaze: 'ferry.ahead' }).put(OSRIC, 'ferry.seat4', { stance: 'sit' }).put(BIX, 'ferry.seat3', { stance: 'sit' }).put(CASS, 'ferry.seat5', { stance: 'sit' }).thing('tuba', `p:${OSRIC}`).thing('drumkit', 'ferry.deck', kitName);
   const isle = island(w); s.say(NELL, `There she is.${isle ? ` ${isle}.` : ''}`, { to: DELL }).see('Out in the middle of the Cut there’s forty yards of sand that wasn’t there at supper. A heron’s standing on it. It looks at the boat, and at the tuba, and leaves.');
   s.say(DELL, 'How long have we got?').say(NELL, 'It’s dry till ten to ten. I’ll be back at ten to ten.').say(DELL, 'What if we’re not finished?').say(NELL, 'Then you’ll be the first band I’ve ever had to *steer around*.');
   yield* s.ask('off', [{ id: 'off', say: 'Get your boots off', on: 'me', how: 'leave' }], { self: 'off' });
-  s.cut('spit', DELL, 'spit.edge', { t: dry + 6, look: 'spit.stage', stance: 'stand', weather: 'fair' }); for (const p of [JUNE, BIX, CASS, OSRIC, ...(theaPlays ? [THEA] : [])]) s.thing('bare' + p, `p:${p}`, 'worn');
+  s.cut('spit', DELL, 'spit.edge', { t: dry + 6, look: 'spit.stage', stance: 'stand', weather: 'fair' });
+  const back = LOWTIDE + 21 * 60 + 44;
+  s.set('concert', { yard: 206, town: 205, apart: !forgiven, start: dry + 25, back });
+  for (const p of [JUNE, BIX, CASS, OSRIC, ...(theaPlays ? [THEA] : [])]) s.thing('bare' + p, `p:${p}`, 'worn');
   waiting(s, ['spit.mike', 'spit.b', 'spit.c', 'spit.o'], theaPlays ? 'spit.piano' : ''); if (theaPlays) s.thing('piano', 'spit.piano'); s.thing('drumkit', 'spit.drum', kitName).moor('ferry', 'east');
   s.hear('gull', undefined, { gain: .3 }).see('Sand with the ripples still in it. On both banks they’ve come down with lamps. You can see them all along the rail, and all along the pier. Nobody’s near enough to have a face. June’s stood a lamp either side of the drum.');
   // Somebody came out on foot before the boat did, and has not asked anybody. It's there to be seen from the first minute.
@@ -297,13 +300,13 @@ export const dell3: Script = function* (s) {
     ] as Act[]).filter(x => !seen.has(x.id)), { self: 'sit' });
     if (a === 'sit') break; seen.add(a);
     if (a === 'yell') s.me({ look: 'spit.west' }).say(DELL, 'HELLO THE YARD.').rest(1.4).say(DELL, 'HELLO THE YARD.', { via: 'far' }).say(BIX, 'Who’s that?').say(DELL, 'That’s me. That’s how long I take.');
-    else if (a === 'pim') s.put(PIM, 'spit.boat', { stance: 'sit', act: 'haul' }).see('It’s a rowing boat with a young woman in it, going very straight. She’s got a notebook in her teeth.').me({ look: `p:${PIM}` }).say(PIM, 'I’m counting how many came from each side.', { to: DELL }).say(DELL, 'Who’s winning?').say(PIM, 'It isn’t a race. It’s two hundred and six to two hundred and five.');
+    else if (a === 'pim') s.set('concert', { row: true }).put(PIM, 'row.oars', { stance: 'sit', act: 'haul' }).see('It’s a rowing boat with a young woman in it, going very straight. She’s got a notebook in her teeth.').me({ look: `p:${PIM}` }).say(PIM, 'I’m counting how many came from each side.', { to: DELL, via: 'far' }).say(DELL, 'Who’s winning?').say(PIM, 'It isn’t a race. It’s two hundred and six to two hundred and five.', { via: 'far' });
     else if (a === 'lamp') {
       put(s, 'warned'); s.me({ mark: 'spit.near', look: `p:${child}` }).looks(child, `p:${DELL}`).say(DELL, 'What are you doing?', { to: child }).say(child, 'I’m digging to the yard.').say(DELL, 'How far have you got?').say(child, 'It keeps filling in.').rest(.8).say(DELL, 'When that boat shouts, you come. All right?').say(child, 'Which boat?').say(DELL, 'The one that’s shouting.').me({ mark: 'spit.side', look: `p:${JUNE}` });
     }
     else s.me({ mark: 'spit.middle', look: 'spit.east' }).say(DELL, 'If you clap on the pier, they hear it late at the yard.').me({ look: 'spit.west' }).say(DELL, 'If you clap at the yard, they hear it late on the pier.').say(JUNE, 'And here?').say(DELL, 'Here it’s now.');
   }
-  s.until(dry + 25).me({ mark: 'spit.drummer', stance: 'sit', look: `p:${JUNE}` }).see('There’s no plug. There’s no amplifier. There’s five of you, some sand, and a river with people down both sides of it.').say(JUNE, 'They’ll never hear us.', { to: DELL }).say(DELL, 'They don’t have to. They only have to hear *me*.');
+  s.until(dry + 25).me({ mark: 'spit.drummer', stance: 'sit', look: 'spit.band' }).see('There’s no plug. There’s no amplifier. There’s five of you, some sand, and a river with people down both sides of it.').say(JUNE, 'They’ll never hear us.', { to: DELL }).say(DELL, 'They don’t have to. They only have to hear *me*.');
   let held = false;
   const callAct: Act = { id: 'call', say: 'Two quick, and wait for it', on: 'spit.drum', how: 'drum', play: 'drum', with: { kit: kitName, echo: 142 } };
   let one = yield* s.ask('call', [callAct, ...inclined(s, 'quiet', { id: 'wait', say: 'Let the quiet go on a bit longer', on: 'spit.east', how: 'wait', cost: 14 })], { self: 'call' });
@@ -321,9 +324,14 @@ export const dell3: Script = function* (s) {
   const two = yield* s.ask('song', [{ id: 'play', say: 'Play', on: 'spit.drum', how: 'drum', play: 'drum', with: { kit: kitName, call: song, echo: 142 } }], { self: 'play' });
   w.story.arg.song = strikes(two.p, song); s.music('band', theaPlays ? 5 : 4).hear('drum', undefined, { at: 'spit.drum', beats: w.story.arg.song as number[] }).rest(1.2); playing(s, theaPlays).rest(8);
   if (d(w, 'middle')) s.say(BIX, 'There was a middle bit, once.', { to: JUNE }).say(JUNE, 'Don’t.');
-  s.me({ look: 'spit.west' }).rest(5).me({ look: 'spit.east' }).rest(5).see('You can see it go. The lamps on the yard side start to swing, and then a bit after that the lamps on the town side, and then for one whole verse they’re together, and you’re in the middle of it with sand in your ears.').me({ look: `p:${JUNE}` }).rest(6);
+  // Turn at the usual angle of view. Pick out the lights only when they
+  // come into the picture. Keep the length of the verse on each bank.
+  s.set('concert', { swing: 'yard' }).me({ look: 'spit.west' }).rest(.3).me({ look: 'spit.yardLights' }).rest(1.1);
+  s.me({ look: 'spit.band' }).rest(.3);
+  s.set('concert', { swing: 'both' }).me({ look: 'spit.east' }).rest(.3).me({ look: 'spit.townLights' }).rest(2.1);
+  s.see('You can see it go. The lamps on the yard side start to swing, and then a bit after that the lamps on the town side, and then for one whole verse they’re together, and you’re in the middle of it with sand in your ears.').me({ look: 'spit.band' }).rest(6);
   if (forgiven) s.does(LINUS, 'clap', { loop: true }).me({ look: `p:${LINUS}` }).see('Linus Vane is clapping on the wrong beat with his whole heart.').rest(3);
-  s.music(null); resting(s).until(LOWTIDE + 21 * 60 + 44).see('June’s hem is wet. So are your feet. Along the edge of the sand the Soonest’s coming up slow with all her lamps on.').say(NELL, 'TEN TO TEN.', { via: 'far' }).say(JUNE, 'One more?', { to: DELL });
+  s.music(null).set('concert', { swing: 'quiet', held }); resting(s).until(back).see('June’s hem is wet. So are your feet. Along the edge of the sand the Soonest’s coming up slow with all her lamps on.').say(NELL, 'TEN TO TEN.', { via: 'far' }).say(JUNE, 'One more?', { to: DELL });
   // It's nearly dark, five people are talking about a tuba, and somebody small is a long way from the boat.
   const warned = d(w, 'warned') === true, ends: Act[] = [
     { id: 'more', say: 'One more', on: 'spit.drum', how: 'drum', weigh: true, aside: 'It’s only up to your ankles.', ...(held ? { off: 'It’s up to your knees. You spent that one waiting.' } : {}) },
@@ -337,15 +345,15 @@ export const dell3: Script = function* (s) {
     if (end === 'feet') {
       s.does(child, 'idle').hear('splash', 'Small quick splashing. It’s going the wrong way.', { at: 'spit.lamp0', beats: [0, 30, 61, 95, 128], gain: .45 });
       yield* s.ask('wade', [{ id: 'fetch', say: 'Go after it', on: `p:${child}`, how: 'walk', walk: true }], { self: 'fetch' });
-      s.me({ mark: 'spit.near', look: `p:${child}` }).say(DELL, 'Where are you going?', { to: child }).say(child, 'I’ve lost a shoe.').say(DELL, 'Which one?').say(child, 'The other one.').rest(.8).say(DELL, 'Get on my back.').thing('lamp0', 'me', 'lit').out(child).set('spit', { height: 0 }).me({ mark: 'spit.edge', look: 'spit.west' }).say(NELL, 'Is that everybody?', { via: 'far' }).say(DELL, 'It is now.'); found = 'me'; end = 'child'; break;
+      s.me({ mark: 'spit.near', look: `p:${child}` }).say(DELL, 'Where are you going?', { to: child }).say(child, 'I’ve lost a shoe.').say(DELL, 'Which one?').say(child, 'The other one.').rest(.8).say(DELL, 'Get on my back.').thing('lamp0', 'me', 'lit').out(child).set('concert', { finish: true }).me({ mark: 'spit.edge', look: 'spit.west' }).say(NELL, 'Is that everybody?', { via: 'far' }).say(DELL, 'It is now.'); found = 'me'; end = 'child'; break;
     }
-    s.think('We brought two lamps. That’s three.').say(DELL, 'WHOSE IS THAT?').rest(1.6).say(child, 'MINE.', { via: 'far' }).say(DELL, 'BRING IT HERE.').say(child, 'I’M NOT FINISHED.', { via: 'far' }).rest(1).go(child, 'spit.kid', { gait: 'walk' }).thing('lamp0', `p:${child}`, 'lit').say(OSRIC, 'There’s a fish in my tuba.', { to: DELL }).say(DELL, 'Is it all right?').say(OSRIC, 'It’s doing better than the tuba.').set('spit', { height: 0 }); found = 'lamp'; end = 'count'; break;
+    s.think('We brought two lamps. That’s three.').say(DELL, 'WHOSE IS THAT?').rest(1.6).say(child, 'MINE.', { via: 'far' }).say(DELL, 'BRING IT HERE.').say(child, 'I’M NOT FINISHED.', { via: 'far' }).rest(1).go(child, 'spit.kid', { gait: 'walk' }).thing('lamp0', `p:${child}`, 'lit').say(OSRIC, 'There’s a fish in my tuba.', { to: DELL }).say(DELL, 'Is it all right?').say(OSRIC, 'It’s doing better than the tuba.').set('concert', { finish: true }); found = 'lamp'; end = 'count'; break;
   }
   put(s, 'end', end);
-  if (end === 'more') { s.music('band', theaPlays ? 5 : 4).rest(.6); playing(s, theaPlays).see('So you play one more, sitting in the river. The drum’s floating a little. It’s gone up nearly to a B flat.').rest(5).set('spit', { height: 0 }); hand(w, 'spinner', DELL, 'It floated.', 'The spinner'); }
-  else if (end === 'boat') { s.me({ mark: 'spit.edge', act: 'carry' }).say(OSRIC, 'Mind the bell.', { to: DELL }).see('You hand it up to Tolly like a baby. When you look around there isn’t any sand. Everyone’s standing in the river up to their shins, laughing, holding their shoes.').set('spit', { height: 0 }); }
+  if (end === 'more') { s.set('concert', { swing: 'both', finish: true }).music('band', theaPlays ? 5 : 4).rest(.6); playing(s, theaPlays).see('So you play one more, sitting in the river. The drum’s floating a little. It’s gone up nearly to a B flat.').rest(5); hand(w, 'spinner', DELL, 'It floated.', 'The spinner'); }
+  else if (end === 'boat') { s.me({ mark: 'spit.edge', act: 'carry' }).say(OSRIC, 'Mind the bell.', { to: DELL }).see('You hand it up to Tolly like a baby. When you look around there isn’t any sand. Everyone’s standing in the river up to their shins, laughing, holding their shoes.').set('concert', { finish: true }); }
   if (child) {
-    if (!found) { found = 'pim'; s.me({ look: 'spit.lamp0' }).say(NELL, 'There’s a lamp still out there.', { via: 'far' }).put(PIM, 'spit.boat', { stance: 'sit', act: 'haul', gaze: `p:${child}` }).say(PIM, 'I’ve got it.', { via: 'far' }).rest(1.4).think('I never saw a lamp.'); }
+    if (!found) { found = 'pim'; s.me({ look: 'spit.lamp0' }).set('concert', { fetch: true }).put(PIM, 'row.oars', { stance: 'sit', act: 'haul', gaze: `p:${child}` }).say(NELL, 'There’s a lamp still out there.', { via: 'far' }).say(PIM, 'I’ve got it.', { via: 'far' }).rest(1.4).think('I never saw a lamp.'); }
     put(s, 'found', found); const by = found === 'pim' ? PIM : DELL;
     w.town.tell({ k: 'remember', who: child, with: by, tone: found === 'pim' ? 60 : 92, note: found === 'pim' ? 'Pim rowed out for me when the tide came in.' : found === 'me' ? 'Dell came back for me when the tide came in.' : found === 'lamp' ? 'Dell counted the lamps.' : 'Dell told me which boat.' });
   }

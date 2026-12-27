@@ -17,6 +17,7 @@ import { deck, Ground, type Deck, type Frame } from './ground.ts';
 import { aged, ALIAS, BAND, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, SWITCHED, TOPS, type Area, type Entry, type Now } from './layout.ts';
 import { kept, onRecord, type Walls } from './walls.ts';
 import { Moving } from './moving.ts';
+import { Concert } from './concert.ts';
 import { Traffic } from './traffic.ts';
 import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank } from './ride.ts';
 import type { Shop } from './shopfront.ts';
@@ -46,7 +47,7 @@ export class TownSet {
   readonly adrift: Record<string, { yaw: number; side: number; on: number; held: boolean }> = {};
   readonly wheel = new Object3D(); readonly cord = new Object3D(); readonly gangW = new Object3D(); readonly gangE = new Object3D(); readonly planks = { west: plank('west'), east: plank('east') };
   /** Birds, and anything else that belongs to nobody. */
-  readonly air = new Group(); readonly moving: Moving; readonly traffic: Traffic; readonly deep = new Undertow();
+  readonly air = new Group(); readonly moving: Moving; readonly traffic: Traffic; readonly concert = new Concert(); readonly deep = new Undertow();
   /** Where the story is. Decides what is worth drawing. */
   now: Now = { place: '', area: null, year: 0, way: '', low: false };
   readonly stage: Stage; private shop: Shop; private asked = new Map<string, Promise<void>>(); private far = new Map<Area, Mesh>(); private wish = new Map<string, Options>(); private standing = new Map<string, string>(); private coming = new Map<string, { key: string; job: Promise<void> }>(); private wanted = new Set<Area>(); private seat = new Map<string, V3>();
@@ -150,11 +151,13 @@ export class TownSet {
   private once(k: string, f: () => Promise<void>): Promise<void> { let p = this.asked.get(k); if (!p) this.asked.set(k, p = f()); return p; }
 
   /** Another story. Whatever the last one said about the scenery was about another day. */
-  forget() { this.wish.clear(); this.lanterns = 7; this.now = { ...this.now, way: '', low: false }; }
+  forget() { this.clearConcert(); this.wish.clear(); this.lanterns = 7; this.now = { ...this.now, way: '', low: false }; }
+  private clearConcert() { if (this.concert.active) { this.concert.forget(); this.stage.water.level = 0; } }
   /** What a script says about the scenery: a padlock, a year, a number of lanterns. Anything already standing is built again. */
   private snap = false;
   change(piece: string, opt: Options): Promise<void> { if (!this.say(piece, opt)) return Promise.resolve(); return this.catchUp(); }
   private say(piece: string, opt: Options): boolean {
+    if (piece === 'concert') { this.concert.say(opt, this.snap); return false; }
     if (piece === 'under') { this.lines = Number(opt.lines ?? this.lines); return false; }
     if (piece === 'floor.clock') { this.fast = Number(opt.fast) || 0; return false; } if (piece === 'bar') { void this.moving.iron.say(opt, this.snap); return false; } if (piece === 'town') { this.now = { ...this.now, year: Number(opt.year ?? this.now.year), way: String(opt.way ?? this.now.way) }; return this.put(aged(this.now.year, this.now.way)); }
     if (piece === 'spit') { this.now = { ...this.now, low: !!opt.height }; } if (piece === 'lanternRail') this.lanterns = Number(opt.lit ?? opt.lanterns ?? this.lanterns); if (piece === 'home') this.seat.set('home', homeAt(String(opt.bank ?? 'riseMid'))); if (piece === 'room') this.room = String(opt.kind ?? ''); if (piece === 'hall') this.side = String(opt.side ?? '');
@@ -164,9 +167,10 @@ export class TownSet {
   private catchUp(): Promise<void> { return Promise.all(LAYOUT.filter(e => this.wanted.has(e.area) && this.standing.has(idOf(e))).map(e => this.raise(e))).then(() => this.refresh()); }
   /** The curtain is down. Set the stage for a place and a year, with everything the script has said so far about how it looks. */
   async scene(place: string, year: number, said: readonly (readonly [string, Options])[], more = false): Promise<void> {
+    if (place !== 'spit') this.clearConcert();
     for (const [p, o] of said) if (p === 'room') this.room = String(o.kind ?? ''); const real = place === 'room' ? ROOMS[this.room] : undefined, home = PLACES[place], area = real?.area ?? home?.area ?? null, needs = real ? Object.values(PLACES).find(p => p.area === real.area)!.needs : home?.needs ?? [['landing', 'ferry'], []];
     if (area === null) this.missing.add('place ' + place); this.now = { ...this.now, place, area, year }; this.put(aged(year, this.now.way)); this.snap = true; if (!more) this.say('bar', RACKED); for (const [p, o] of said) this.say(p, o); this.snap = false; if (place === 'spit') this.now.low = true;
-    if (more) { void this.need(...needs[1]); return; } await Promise.all([this.need(...needs[0]), place === 'under' ? null : this.outline()]);
+    if (more) { void this.need(...needs[1]); return; } await Promise.all([this.need(...needs[0]), this.concert.active ? this.need('row') : null, place === 'under' ? null : this.outline()]);
   }
   soon(place: string): Promise<void> { const real = place === 'room' ? ROOMS[this.room] : undefined, needs = real ? Object.values(PLACES).find(p => p.area === real.area)!.needs : PLACES[place]?.needs; return needs ? this.need(...needs[1]) : Promise.resolve(); }
   ready(area: Area): boolean { return LAYOUT.filter(e => e.area === area && !e.when).every(e => this.standing.has(idOf(e))); }
@@ -197,8 +201,9 @@ export class TownSet {
   // ---- moving things
   private readonly off = new Vector3();
   private place(b: Body, x: number, y: number, z: number, ry: number, pitch: number, roll: number) { const d = b.deck; d.x = x; d.y = y; d.z = z; d.ry = ry; b.group.position.set(x, y, z); b.group.rotation.set(roll, ry, pitch, 'YXZ'); b.group.updateMatrixWorld(true); }
+  private boat(id: typeof BOATS[number], t: number) { return this.concert.boat(id, boatAt(id, this.trips[id], t), t); }
   /** Where something that moves will be at a minute, give or take the sea. */
-  berth(b: Body, t: number): Frame { const id = b.id; if (id === 'bus') { const q = busAt(this.trips.bus, t); return { x: q.x, y: 2.1, z: q.z, ry: q.ry }; } if (id === 'ferry' || id === 'launch' || id === 'rowboat') { const p = boatAt(id, this.trips[id], t); return { x: p.x, y: this.stage.water.level, z: p.z, ry: p.ry }; } return b.deck; }
+  berth(b: Body, t: number): Frame { const id = b.id; if (id === 'bus') { const q = busAt(this.trips.bus, t); return { x: q.x, y: 2.1, z: q.z, ry: q.ry }; } if (id === 'ferry' || id === 'launch' || id === 'rowboat') { const p = this.boat(id, t); return { x: p.x, y: this.stage.water.level, z: p.z, ry: p.ry }; } return b.deck; }
   /** Is she still running? In some of these years she is not. */
   get ferry(): boolean { return !(this.now.year >= 34 && (this.now.way === 'call' || this.now.way === 'none')); }
   /** The share of the hands with something to do, and whether the machine is one of them. */
@@ -206,22 +211,25 @@ export class TownSet {
   private drawn: string | undefined;
   update(dt: number, t: number, time: number, eye: Vector3, ahead: Vector3) {
     this.refresh(); this.t = t; this.tellTime(t); const sway = this.still ? 0 : 1, w = this.stage.water, deep = this.now.place === 'under', inland = this.now.area === 'station'; let slot: 0 | 1 = 0;
+    if (this.concert.active) w.level = this.concert.update(this.air, this.paint, dt, t, time, this.still);
+    let oars = this.now.area === 'row';
     for (const id of BOATS) {
-      const b = this.bodies[id], p = { ...boatAt(id, this.trips[id], t) }, small = id === 'launch' ? 2.4 : id === 'rowboat' ? 2.9 : 1, f = b.phase;
+      const b = this.bodies[id], p = { ...this.boat(id, t) }, small = id === 'launch' ? 2.4 : id === 'rowboat' ? 2.9 : 1, f = b.phase;
       const heave = (Math.sin(time * .83 + f) * .022 + Math.sin(time * 1.37 + f * 2) * .012) * small * sway, roll = (Math.sin(time * .61 + f) * .0052 + Math.sin(time * 1.13 + f) * .0024) * small * sway, pitch = (Math.sin(time * .71 + f + 1) * .0024 + p.speed * .0009) * small * sway;
       const a = this.adrift[id]; if (a) { const c = Math.cos(p.ry), q = Math.sin(p.ry); p.x += c * a.on - q * a.side; p.z += -q * a.on - c * a.side; p.ry += a.yaw; if (!a.held) { const k = Math.exp(-dt * .9); a.yaw *= k; a.side *= k; a.on *= k; if (Math.abs(a.yaw) + Math.abs(a.side) + Math.abs(a.on) < .002) delete this.adrift[id]; } }
-      this.place(b, p.x, w.level + heave, p.z, p.ry, pitch, roll); b.speed = p.speed; b.under = p.under; b.deck.off = !b.parts.size || (id === 'ferry' && !this.ferry);
-      b.group.visible = !deep && !inland && b.parts.size > 0 && (id !== 'ferry' || this.ferry) && (id !== 'rowboat' || this.now.area === 'row' || this.now.place === 'pier' || this.trips.rowboat !== undefined);
-      if (id !== 'rowboat' || this.now.area === 'row') { w.setWake(slot, { x: p.x, z: p.z, heading: -p.ry, speed: b.group.visible ? Math.min(1, p.speed / 1.6) : 0, length: id === 'ferry' ? 20 : id === 'launch' ? 6 : 3.6 }); slot = 1; }
+      this.place(b, p.x, w.level + heave, p.z, p.ry, pitch, roll); b.speed = p.speed; b.under = p.under; b.deck.off = !b.parts.size || (id === 'ferry' && !this.ferry) || (id === 'rowboat' && this.concert.active && !this.concert.rowing);
+      b.group.visible = !deep && !inland && b.parts.size > 0 && (id !== 'ferry' || this.ferry) && (id !== 'rowboat' || (this.concert.active ? this.concert.rowing : this.now.area === 'row' || this.now.place === 'pier' || this.trips.rowboat !== undefined));
+      if (id === 'rowboat' && this.concert.rowing && p.under) oars = true;
+      if (id !== 'rowboat' || oars) { w.setWake(slot, { x: p.x, z: p.z, heading: -p.ry, speed: b.group.visible ? Math.min(1, p.speed / 1.6) : 0, length: id === 'ferry' ? 20 : id === 'launch' ? 6 : 3.6 }); slot = 1; }
     }
     // There are two wakes to be had. The ferry has the first; the other goes to whichever of these is under way, or is nearer if both are.
-    { const own = this.traffic.update(dt, t, time, eye, this.still), l = this.bodies.launch; if (own && this.now.area !== 'row' && (!(l.group.visible && l.speed > .05) || Math.hypot(eye.x - own.x, eye.z - own.z) < Math.hypot(eye.x - l.group.position.x, eye.z - l.group.position.z))) w.setWake(1, own); }
+    { const own = this.traffic.update(dt, t, time, eye, this.still), l = this.bodies.launch; if (own && !oars && (!(l.group.visible && l.speed > .05) || Math.hypot(eye.x - own.x, eye.z - own.z) < Math.hypot(eye.x - l.group.position.x, eye.z - l.group.position.z))) w.setWake(1, own); }
     if (this.drawn !== this.stage.tier) { this.drawn = this.stage.tier; if (this.standing.has('farShore')) void this.raise(LAYOUT.find(e => e.piece === 'farShore')!); }
     const bus = this.bodies.bus, q = busAt(this.trips.bus, t); this.place(bus, q.x, 2.1, q.z, q.ry, 0, bus.under && !this.still ? Math.sin(time * 9) * .0011 : 0); bus.speed = q.speed; bus.under = q.under; bus.group.visible = !q.away && !deep && !inland; bus.deck.off = q.away || !bus.parts.size;
     { const u = this.bodies.under; this.lull += ((this.deep.desk.open ? .1 : 1) - this.lull) * Math.min(1, dt * .8); const q = sway * this.lull; this.place(u, 120 + Math.sin(time * .05) * .3 * q, -Undertow.DEEP - 1.5 + Math.sin(time * .19) * .09 * q, -30 + Math.cos(time * .043) * .3 * q, Math.sin(time * .037) * .06 * q, 0, 0); u.deck.off = !deep; u.group.visible = deep; }
     // Gangways sit on the boat while she is alongside and lift clear when she goes.
-    const f = this.trips.ferry, home = this.bodies.ferry; for (const [g, side] of [[this.gangW, 'west'], [this.gangE, 'east']] as const) {
-      const p = boatAt('ferry', f, t), at = !p.under && this.ferry && (side === 'west') === (p.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep && !inland; this.planks[side].off = !at || deep;
+    const home = this.bodies.ferry; for (const [g, side] of [[this.gangW, 'west'], [this.gangE, 'east']] as const) {
+      const at = !home.under && this.ferry && (side === 'west') === (home.deck.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep && !inland; this.planks[side].off = !at || deep;
     }
     this.wheel.rotation.x = this.helm; this.cord.position.y = CORD[1] - this.pull * .17; this.cord.rotation.x = this.swing * .16; this.cord.rotation.z = this.swing * .05; this.swing *= Math.exp(-dt * .9);
     this.trainSpeed = freightAt(this.trips.freight, t, this.carList);

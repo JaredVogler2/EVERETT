@@ -155,13 +155,13 @@ export const REACH: Record<string, readonly [number, number]> = {
 };
 
 /** Worth looking at closely. So much of what is round it, across and up, fills the picture while you do, meters. */
-export const CLOSE: Record<string, readonly [number, number]> = { 'bus.mirror': [.58, .34], 'bus.wing': [.36, .40], 'bus.strip': [.36, .36] };
+export const CLOSE: Record<string, readonly [number, number]> = { 'bus.mirror': [.58, .34], 'bus.wing': [.36, .40], 'bus.strip': [.36, .36], 'spit.yardLights': [132, 58], 'spit.townLights': [120, 54] };
 
 export const POINTS: Record<string, V3> = {
   /* Along the bottom of the board, where the raffle was. */ 'floor.raffle': [-301.45, 3.0, .36],
   'repair.type': [262.38, 3.02, 17.2], 'repair.type2': [262.38, 3.02, 19.25], 'hall.type': [234.76, 3.16, 28.3], 'sand.sky': [6.4, 6.2, 21],
   'stairs.s0': [-306.6, 6.72, -3.07], 'stairs.s6': [-305.05, 5.74, -3.07], 'stairs.s10': [-303.89, 4.86, -3.07], 'stairs.s12': [-303.32, 4.42, -3.07],
-  'gus.post': [282.36, 8.54, -10.13], 'spit.lamp0': [1.9, .4, 47.1], 'spit.lamp1': [8.1, .4, 31.9], 'spit.lamp2': [4.1, .4, 32.6],
+  'gus.post': [282.36, 8.54, -10.13],
   'landing.water': [120, 2.2, -2], 'crossing.train': [LAND.track, 3.3, 0], 'ferry.shore': [-233.2, .55, -30.5], 'gate': [LAND.gate, 3.2, 0], 'hall.cards': [238.05, 4.22, 27.7], 'hall.lectern': [238.1, 4.2, 27.7], 'hall.crowd': [229.8, 3.5, 29.6], 'hall.robot': [239.9, 3.1, 31.4], 'hall.switch': [223.05, 3.7, 25.32], 'hall.table': [235.1, 3.14, 28.3],
   'hall.roof': [243, 9.5, 36], 'hall.door': [224.5, 3.4, 25.1], 'hall.piano': [235.3, 3.3, 34.1], 'hall.hands': [234.82, 3.17, 35.44], 'prep.top': [-292.15, 3.04, 2.2], 'stores.ledge': [-301.2, 3.13, 4.55], 'prep.bolts': [-295.4, 3.1, 1.95], 'prep.rubber': [-291.75, 3.03, 2.35],
   'office.window': [-271.9, 6.4, .6], 'landing.pots': [213.6, .5, -18.4], 'pier.post': [-188.75, 2.95, .35], 'landing.boat': [192.6, .8, -4.2], 'scrap.rim': [-268, 3.15, 11], 'scrap.bin': [-268, 2.6, 11], 'front.door': [254.2, 3.5, -33.6],

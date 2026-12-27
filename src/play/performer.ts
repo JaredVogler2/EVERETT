@@ -193,7 +193,11 @@ export class Performer {
         c.actors.gaze(x.who, null); const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text }); if (x.meanwhile) return c.captions.read(c.pulse, 0);
         /* Nobody speaks before they have got there, unless it is a long way or you are in a hurry. */ const from = c.pulse.now; await Promise.race([p, c.pulse.wait(9)]); if (c.pulse.now - from > 8.9 && c.actors.cast.get(x.who)?.fig.walking) await Promise.race([p, c.pulse.wait(7)]); return c.captions.read(c.pulse, 0);
       }
-      case 'do': { if (x.who === this.you) { if (x.at) await this.reach(x.act as Gesture, x.at, .9); return; } const s = c.actors.act(x.who, x.act, x.at, x.loop, x.s, x.hand); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return c.pulse.wait(x.loop ? 0 : Math.min(s * .5, .8)).then(() => c.captions.read(c.pulse, 0)); }
+      case 'do': {
+        if (x.who === this.you) { if (x.at) await this.reach(x.act as Gesture, x.at, .9); return; }
+        if (x.act === 'tuba' && c.set.concert.active) c.set.concert.join();
+        const s = c.actors.act(x.who, x.act, x.at, x.loop, x.s, x.hand); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return c.pulse.wait(x.loop ? 0 : Math.min(s * .5, .8)).then(() => c.captions.read(c.pulse, 0));
+      }
       case 'be': {
         if (x.out) return this.goes(x.who); if (x.who === this.you) return; const a = c.actors.cast.get(x.who);
         if (x.mark && (!a || a.mark !== x.mark)) return this.comes(x, gone); if (x.stance && a && a.stance !== x.stance && !a.busy) c.actors.stance(x.who, x.stance);
@@ -237,7 +241,7 @@ export class Performer {
     const c = this.c, at = x.at ? this.xyz(x.at) : undefined, s = x.text ? c.captions.show({ kind: 'hear', text: x.text }) : 0, own = this.rung && x.cue === 'bell'; let span = 0;
     if (x.beats) {
       span = (x.beats[x.beats.length - 1] ?? 0) / 100;
-      if (!own) { c.sound.rhythm(x.cue as Cue, x.beats.map(b => b / 100), { at, gain: x.gain, force: x.force }); x.beats.forEach(b => { void c.pulse.wait(b / 100, false).then(() => { if (x.cue === 'bell') { c.set.swing = 1; } if (x.at) c.ring(this.point(x.at), x.gain ?? 1); if (x.at === 'office.window') this.blink('officeLamp'); if (x.at === 'wren.lamp') this.blink('wrenLamp'); if (x.at === 'hall.switch') this.blink('hall'); }); }); }
+      if (!own) { c.sound.rhythm(x.cue as Cue, x.beats.map(b => b / 100), { at, gain: x.gain, force: x.force }); x.beats.forEach(b => { void c.pulse.wait(b / 100, false).then(() => { if (x.cue === 'bell') { c.set.swing = 1; } if (x.cue === 'clap' && x.at) c.set.concert.clap(x.at); if (x.at) c.ring(this.point(x.at), x.gain ?? 1); if (x.at === 'office.window') this.blink('officeLamp'); if (x.at === 'wren.lamp') this.blink('wrenLamp'); if (x.at === 'hall.switch') this.blink('hall'); }); }); }
     } else c.sound.play(x.cue as Cue, { at, gain: x.gain, force: x.force });
     if (x.cue === 'peck' && x.beats) { const beats = x.beats.map(b => b / 100); if (x.at === 'fair.stand') void c.pulse.tween(span + .7, k => { const s = k * (span + .7); c.set.moving.beak = pecking(s, beats) / PECK; }, false).then(() => { c.set.moving.beak = null; }); else c.things.peck(x.at, beats); }
     if (own) { this.rung = false; return c.pulse.wait(.3); }
@@ -256,7 +260,12 @@ export class Performer {
     if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) { legs.push(this.walk(x.mark, x.gait ? 4.7 : 1.8, x.stance, x.look)); if (x.look) { this.lookedAt = x.look; x = { ...x, look: undefined }; } } else if (x.stance) c.eye.pose(x.stance, w); }
     else if (x.stance) c.eye.pose(x.stance);
     if (x.stance === 'lean' && x.at) c.eye.leanOut(c.set.where(x.at)); else if (x.stance || x.mark) c.eye.leanOut(null);
-    if (x.look) { const l = x.look, near = x.mark ? undefined : CLOSE[l]; this.lookedAt = l; c.eye.attend(() => this.sight(l), { force: true, rate: x.mark ? 1.6 : 2.6, hold: !!near }); if (near) c.eye.peer(() => this.sight(l), ...near); legs.push(c.pulse.wait(near ? 2.6 : .7)); }
+    if (x.look) {
+      const l = x.look, near = x.mark ? undefined : CLOSE[l]; this.lookedAt = l;
+      c.eye.attend(() => this.sight(l), { force: true, rate: x.mark ? 1.6 : 2.6, hold: !!near });
+      if (near && (c.motion() || !l.startsWith('spit.'))) c.eye.peer(() => this.sight(l), ...near);
+      legs.push(c.pulse.wait(near ? 2.6 : .7));
+    }
     if (x.act && x.at && !this.holding) legs.push(this.reach(x.act, x.at, x.s ?? 1.1)); else if (x.act && !x.at) legs.push(this.manner(x.act));
     await Promise.all(legs);
   }

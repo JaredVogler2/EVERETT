@@ -1,0 +1,66 @@
+// From the spit, the back row is about five pixels high. Preserve gaps
+// between families, the slope of shoulders and the lights above their heads.
+import { bits } from '../../core/dice.ts';
+import { LAND } from '../../core/places.ts';
+import { Kit, M } from '../kit.ts';
+
+export type Bank = 'yard' | 'town';
+export interface Listener {
+  x: number; y: number; z: number; face: number; tall: number; wide: number;
+  light: boolean; phase: number; reach: number; delay: number; tint: number;
+}
+
+/** The front and back of each run of quay, leaving the slips, stairs and
+ * gangways clear. One person steps away from the rest on Linus's other night. */
+export function listeners(bank: Bank, count: number, apart: boolean): Listener[] {
+  const yard = bank === 'yard', people: Listener[] = [];
+  function add(x: number, z: number, pier: boolean, front: boolean, alone = false) {
+    const i = people.length, random = (key: number) => bits(2110, bank, i, key) / 4294967296;
+    x += (random(1) - .5) * (pier ? .24 : .31); z += (random(2) - .5) * (pier ? .28 : .22);
+    const tall = alone ? 1.04 : random(3) < .13 ? .64 + .16 * random(4) : .87 + random(4) * .24;
+    const face = Math.atan2(LAND.spit.x - x, LAND.spit.z - z) + (random(5) - .5) * .7;
+    people.push({
+      x, y: pier ? LAND.pierDeck : LAND.bankTop, z, face, tall, wide: tall * (.83 + .4 * random(6)),
+      light: alone || tall > .82 && random(7) < (pier ? .29 : front ? .64 : .3), phase: random(8) * Math.PI * 2,
+      reach: .65 + .35 * random(9), delay: alone ? .48 : random(10) * .18 + Math.abs(z) * .0018, tint: random(11),
+    });
+  }
+  for (let row = 0; row < 2; row++) {
+    const walk = (x: number, a: number, b: number, n: number) => {
+      for (let i = 0; i < n; i++) add(x + row * (yard ? -.79 : 1.85), a + (b - a) * (i + .45 * row) / n, false, row === 0);
+    };
+    if (yard) {
+      walk(-242, -43, -29, 18); walk(-241, -15.5, -14.5, 1); walk(-241, -11.95, -3, 12);
+      walk(-241, 3.6, 20.5, 21); walk(-242, 22, 44.4, 27);
+    } else {
+      walk(214.7, -31, -21.6, 13); walk(214.7, -15.7, -3.3, 15);
+      walk(214.7, 3.7, 25.4, 26); walk(214.7, 29.6, 56.8, 34);
+    }
+  }
+  // Seen nearly end-on from the stage. Split the people either side of the plank.
+  const n = count - people.length, head = yard ? -189 : 189;
+  for (let i = 0; i < n; i++) {
+    if (yard && apart && i === n - 1) { add(-242, -58, false, true, true); continue; }
+    const d = (yard ? 47 : 24) * (i + .5) / n;
+    add(head + (yard ? -d : d), d < 1 ? 2 : d > 8.8 && d < 13.3 ? .94 : 1.57, true, true);
+  }
+  return people;
+}
+
+/** Ink-dark trousers, shirt, collar and a head turned towards June. */
+export function listener() {
+  const k = new Kit(2111);
+  k.paint({ c: 0x302932, m: M.cloth });
+  for (const x of [-.1, .1]) k.tube([[x * 1.25, 0, 0], [x, .86, 0]], t => .07 + .04 * t, 4, false);
+  k.paint({ c: 0xb2aca4, m: M.cloth }).lathe([[.19, .76], [.23, 1.36], [.08, 1.47]], 5, 0, 0, 0, { caps: false });
+  k.paint({ c: 0xac7c61, m: M.skin }).lathe([[.078, 1.44], [.13, 1.6], [.07, 1.73]], 5, 0, 0, .035);
+  return k.build();
+}
+
+/** Origin on the shoulder. The bent arm and its paper lamp turn together. */
+export function lifted() {
+  const k = new Kit(2112);
+  k.paint({ c: 0xac7c61, m: M.skin }).tube([[0, 0, 0], [.08, .24, .23], [0, .58, .34]], .059, 4, false);
+  k.paint({ c: 0xffbd6f, m: M.lamp, glow: .93 }).lathe([[.125, .28], [.15, .44], [.115, .58]], 5, 0, 0, .34);
+  return k.build();
+}

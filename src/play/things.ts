@@ -86,6 +86,7 @@ export class Things {
   }
   /** Whose lap or mouth it's at. Yours never: you've got the drum. */
   private player(t: Thing): number { const p = t.state === 'played' ? /^p:(\d+)$/.exec(t.at ?? '') : null, n = Number(p?.[1] ?? 0); return n === this.actors.you ? 0 : n; }
+  private drumBase = 0; private rocking = 0;
   private seat(t: Thing) {
     if (t.lap && t.lap !== this.player(t)) { const f = this.actors.cast.get(t.lap)?.fig; f?.hold('R', null); if (t.id === 'case') f?.hold('L', null); t.lap = 0; }
     for (const h of ['L', 'R'] as const) if (this.mine[h] === t.id) { this.mine[h] = null; this.hands?.hold(h, null); }
@@ -104,6 +105,7 @@ export class Things {
     // On the pin, with its handle in the air. Turned, it goes round the pin and not round itself.
     if (t.id === 'hammer' && t.state === 'on') { const w = this.set.where('hall.pin'); w.body.group.add(t.obj); t.obj.position.set(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)); t.obj.quaternion.setFromRotationMatrix(PINNED); for (const o of t.obj.children) if (o instanceof Mesh) o.position.set(-.17, .044, 0); return; }
     const w = this.set.top(at); w.body.group.add(t.obj); t.obj.position.set(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)); t.obj.rotation.y = w.face - w.body.deck.ry;
+    if (at === 'spit.drum') this.drumBase = t.obj.position.y;
     // A place on a table has no front. Whoever sits down at it does.
     if (!w.stand && t.page) { const e = this.actors.me(), l = t.obj.position, dx = e.feet.x - l.x, dz = e.feet.z - l.z; if (e.body === w.body && Math.hypot(dx, dz) < 3.2) t.obj.rotation.y = Math.atan2(dx, dz); }
   }
@@ -139,6 +141,12 @@ export class Things {
   }
   update(dt: number) {
     if ((this.since += dt) > .6) { this.since = 0; for (const t of this.all.values()) if (t.key && t.at && t.over !== undefined && this.across(t) !== t.over) void this.put(t.id, t.at, t.state); }
+    const kit = this.all.get('drumkit');
+    if (kit?.at === 'spit.drum' && this.set.concert.active) {
+      const level = this.set.stage.water.level, drift = this.set.still ? 0 : Math.sin(this.rocking += dt * 1.6);
+      kit.obj.position.y = Math.max(this.drumBase, level - .14 + .009 * drift);
+      kit.obj.rotation.x = (kit.obj.position.y - this.drumBase) * .13 * drift;
+    }
     this.plan?.update(dt); const g = this.all.get('glass'); if (g && g.at && g.parts.has('water')) { this.rings ??= new Ripples(this.paint, this.shop); const w = this.water ?? (g.state === 'ripple' ? { a: .55 + .45 * Math.sin(this.rings.time * .9), hz: 2.4 } : null); this.rings.update(dt, g.parts.get('water')!, w); } else this.rings?.root.removeFromParent();
     const p = this.spring, t = p && this.all.get(p.id); if (!p || !t || !t.joints.length) { this.spring = null; return; } p.s += dt; const k = p.own ? p.beats[0] : 1, s = p.s / k, end = p.own ? 4.1 : p.beats[p.beats.length - 1] + .6;
     for (const j of t.joints) { const a = s > end ? 0 : j.name === 'neck' ? p.own ? heronPose(s) : pecking(s, p.beats) : j.name === 'cam' ? heronCamTurn(s) : j.name === 'key' ? heronKeyTurn(s) : 0; j.obj.rotation.set(j.axis[0] * a, j.axis[1] * a, j.axis[2] * a); } if (s > end) this.spring = null;
