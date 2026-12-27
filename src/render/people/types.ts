@@ -9,7 +9,9 @@ export type Doing =
   | 'idle' | 'talk' | 'listen' | 'nod' | 'shake' | 'shrug' | 'laugh' | 'sigh' | 'breathless' | 'wave' | 'point' | 'beckon' | 'palm' | 'clap' | 'tap' | 'watch' | 'fold' | 'hips' | 'hide'
   | 'give' | 'take' | 'pull' | 'push' | 'crank' | 'write' | 'type' | 'hammer' | 'wrench' | 'sand' | 'stir' | 'eat' | 'drink' | 'drum' | 'piano' | 'knock' | 'lift' | 'haul' | 'coil' | 'read' | 'sweep' | 'sleep'
   /** hop: on one leg, looking for the other sock (loop). signal: a flat raised palm, hold on. */
-  | 'hop' | 'signal';
+  | 'hop' | 'signal'
+  /** What a band does, by the beat (band.ts). The ones with `Rest` have it down on a knee, or loosely in both hands, and are for talking. Everybody who is in the middle of one is in the same bar. pianoLeft: with the left hand only. pianoRight: the tune and nothing under it, for somebody who has company; not by the beat. */
+  | 'tuba' | 'tubaRest' | 'clarinet' | 'clarinetRest' | 'brushes' | 'brushesRest' | 'sing' | 'singRest' | 'pianoLeft' | 'pianoRight';
 /** What somebody is going through, for a scene that knows. */
 export type Feel = 'tired' | 'worried' | 'glad' | 'angry' | 'grieving' | 'embarrassed' | 'amused';
 export type Grip = 'open' | 'rest' | 'fist' | 'pinch' | 'palm' | 'point' | 'wrap' | 'hook' | 'press' | 'cradle';
@@ -35,9 +37,12 @@ export interface Figure {
   stop(): void;
   turn(face: number, seconds?: number): void;
   gaze(at: Vector3 | null, opt?: Riding): void;
+  /** Look up from whatever the hands are doing, for this long. The hands go on. */
+  heed?(seconds: number): void;
   /** A gesture. `at` is a world point the working hand should really touch. Returns its length in seconds. */
-  act(name: Doing, opt?: { hand?: Side; at?: Vector3; seconds?: number; loop?: boolean; strength?: number } & Riding): number;
+  act(name: Doing, opt?: { hand?: Side; at?: Vector3; seconds?: number; loop?: boolean; strength?: number; /** seconds to a beat, for whatever goes by the beat. 60/88 if nobody has said (`keepTime`) */ beat?: number } & Riding): number;
   reach(hand: Side, at: Vector3 | null, seconds?: number, opt?: Riding): void;
+  /** Something that is played (its anchors are called `tuba.…`, `clarinet.…` or `case.…`) goes to the body and both hands, whichever hand is named; null in the right hand takes it away again. */
   hold(hand: Side, thing: Object3D | null, grip?: Grip): void;
   /** Mouth, breath and small emphasis for a spoken line. With its text the lips follow the words, and the eyes, the brows and the head go along with what is said. */
   speak(seconds: number, energy?: number, text?: string): void;

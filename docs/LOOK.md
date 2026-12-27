@@ -61,6 +61,8 @@ Nothing visual is finished until this has been done, and the pictures looked at 
 6. Look at them at full size. Then zoom in on hands, faces, corners, the waterline, the far bank, the edges of shadows.
 7. Write down the ten things that hurt most. Fix the worst. Go back to 3.
 
+For people there is `node tools/lives.mjs --shots <folder>` (add `--phone` for a phone). It plays every life in the story and takes a picture in the middle of each line that is said to you, and of each question. `--eyes` tells which lines were said past somebody.
+
 The places are listed in [tools/views.mjs](../tools/views.mjs). Thirty-six are what a player sees when they are asked something. The nine that start with `x-` stand a camera closer than a player can. The clock is moved by hand, so a slow machine takes the same picture as a fast one. The screens copy a window size and a pixel ratio. They do not copy a phone.
 
 Look for, by name: texture repeat, plastic surfaces, wrong scale, wrong shadows, light leaking, things passing through each other, water that is not water, empty rooms, stiff people, jumps between poses, flicker, the camera inside something, things popping in, sudden changes of detail, unnatural color, too much of any effect, labels in the way, buttons too small for a thumb.

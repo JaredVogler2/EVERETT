@@ -61,6 +61,43 @@ Marks for passers-by (`square.c*`, `front.c*`, `yard.c*`, `rise.c*`) should be p
 
 `audio/types.ts`, `save/types.ts`.
 
+## From one life to the next
+
+When the story goes on in somebody else, the camera goes to them. `play/performer.ts` picks how, in `change`:
+
+| what comes next | how you get there |
+|---|---|
+| somebody else, within twelve minutes, and both of you out in the town | a flight |
+| the same person, a few steps off, with everything as it was | they walk there |
+| the same person, somewhere else | a blink |
+| another day, or somewhere shut off from the town | the curtain, with a title if it needs one |
+
+**A flight** (`play/passage.ts`) is worked out before it starts, a few milliseconds a frame, while the picture stays alive. That took .25 to 1.3 seconds here, on a slow machine. You leave somebody backwards, so you see who you were. You go out by whatever is open: a door, a window, a windscreen. You go past the next one's shoulder and wait a moment behind them, so you see who you are about to be. Then you are them. With a wall at their back, you come from the front. The clock runs from one minute to the other on the way, and the boats and the bus with it.
+
+**What is in the way** is for `play/feeler.ts` to say. It knows every triangle of everything that stands in the place, and where each boat, the bus and the train are at each moment of the flight. Nothing solid is ever gone through. Clear glass may be, and leaves if there is no better way. Nobody's eyes are ever nearer than 32 cm, and to squeeze by somebody counts for more than anything else but a wall. While the camera goes along with a boat or the bus, its path is worked out and smoothed in their space. In the world's space a bus in a bend is never quite where it was on the average, and its window frames are close by.
+
+At the table, a step along the thread is the same kind of flight, but nobody is left behind, so it is shorter and straighter.
+
+A tap ends a flight at once. With reduced motion there is none, only a short fade. The same goes for the rare case that no way is found.
+
+**People come and go on their own feet.** A script takes somebody out of a scene with `out` and brings somebody in with `put`. The performer asks whether you could see that. If you could, they walk off, or walk in from the nearest spot you cannot see (`goes`, `comes`, `wings`). If you could not, they are simply there. Whoever is on their way when the scene changes keeps walking. The person you were stays behind with a body of their own, and sets off once the camera is out of their head.
+
+**Boats and the bus carry people.** Somebody belongs to a boat from the first step on her deck to the last (`board` in `play/actors.ts`). A seat may be built after the person who sits in it (`lost`). No boat leaves while somebody is still getting on (`aboard`).
+
+To give a room a way out, its zone needs a real hole in a real wall, at least 25 cm wide and high. `test/passage.test.ts` flies every way the first evening can go, with heads turned three ways, and a sample of the steps along the thread. It also checks the feeler against the ray of three.js itself.
+
+## Where people stand when they talk
+
+A talk belongs within three meters, with light on the face. Somebody may call across a floor if it is meant as a call. The places are in `NOTES` in `play/layout.ts`, or in the piece itself for a boat or the bus. `test/staging.test.ts` and `test/afternoons-staging.test.ts` play people's lives without a picture. They complain about anybody who talks to you through a wall, or from more than six meters off. The three lines that are meant to carry farther are listed in `test/theatre.ts` (`CALLS`).
+
+**Whoever speaks to you is looked at** if they are not already well inside the picture (`faced` in `performer.ts`). Well inside means less on a phone held upright, because its picture is narrow, and less toward the bottom, because that is where the words are. The turn stops as soon as they are inside. It never fights a finger or a mouse that is moving the view.
+
+**At a question** you see what there is to decide (`face` in `app.ts`). If two weighty answers hang on two things, the view turns until both are in the picture (`gather` in `eye.ts`), as far as one picture can hold them. Otherwise nothing moves while at least one answer can be seen. If none can, it turns to somebody close by.
+
+**Somebody is in the picture when their eyes are in it.** Their label hangs lower, and a view that held only the label used to cut off the head.
+
+**A long walk is not walked in full.** On foot you do 1.8 meters a second, and across the works that is half a minute. Past fourteen meters you walk the first few steps, the picture dips to dark, and you walk the last few (`skip`). Everybody else gets as far in that time as they would have. A tap makes you hurry. Kit's dash for the pier is shown in full, because it is the point.
+
 ## The town and the works
 
 `core/town/types.ts` and `core/works/types.ts`. Scenes speak to the town only through `TownApi`.
@@ -175,7 +212,7 @@ two.shares(until?)               // how much of what differs has a way back, and
 
 Each step is `{ side, event, about }`. Where `about.by` is `record`, the event is one of the written causes of the step before it. Everywhere else it is a comparison: the last thing before it that was different, in either town, for the same home, the same post, the same people or the same household. `parted` is where the record of its own town runs out: the last step written down as a cause that is in only one of the two, with the `side` it is on. `both` are the causes of that one, which the two towns share. Nobody in either town knows what comes after it, and whoever shows it has to say that two histories are being compared.
 
-**Ten of them** are kept in `content/came.ts`, picked out of 240 pairs because the difference can be seen from the road and the way back is written down from one end to the other, by way of people the story never cast. `test/came-seen.test.ts` lives all ten through both ways, so any change of the town’s rules that spoils one is heard of there.
+**Ten of them** are kept in `content/came.ts`, picked out of 168 pairs (`node tools/twice.ts --look 1-14`) because the difference can be seen from the road and the way back is written down from one end to the other, by way of people the story never cast. `test/came-seen.test.ts` lives all ten through both ways, so any change of the town’s rules that spoils one is heard of there.
 
 ```ts
 for (const x of TWICE) { // { seed, c, key, other, year, place, what?, name?, told: 'here' | 'there' | 'both' }

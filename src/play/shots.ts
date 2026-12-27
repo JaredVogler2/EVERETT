@@ -54,7 +54,7 @@ export const knotOf = (place: string, spot?: SpotId): V3 => shotOf(place, spot).
 const YARD = ['works', 'kitchen'], SQUARE = ['playSquare', 'square', 'bait', 'home:2', 'home:12'], ROAD = ['hats', 'grocer', 'home:3', 'bread', 'repair', 'club', 'lane', 'home:8'], HILL = ['lamp', 'pump', 'home:25', 'home:27'];
 export const LOOSE: Record<string, readonly string[]> = { yard: YARD, yardPier: YARD, pier: YARD, landing: SQUARE, shelter: SQUARE, fair: SQUARE, front: [...ROAD, ...SQUARE], rise: HILL, gusHouse: HILL };
 /** What there is to see from there. */
-export const AREAS: Record<Shot['bank'], readonly Area[]> = { yard: ['yard', 'works'], town: ['landing', 'rise', 'shops', 'hall', 'wren'] };
+export const AREAS: Record<Shot['bank'], readonly Area[]> = { yard: ['yard', 'works'], town: ['landing', 'rise', 'shops', 'hall', 'wren', 'marsh'] };
 /** What stands about there that is not a building. */
 export const ABOUT: Record<Shot['bank'], readonly Area[]> = { yard: ['ferry'], town: ['bus'] };
 /** What has to be standing for it, and the place a script would call it. */

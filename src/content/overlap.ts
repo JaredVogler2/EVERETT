@@ -10,7 +10,7 @@ import { ARI, DELL, evening, JO, KIT, NELL, RUTH, SIX_PM, TOLLY, type Driver, ty
 import { alike, KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
-import { aboard, bellText, countingIn, fourBehind, hole, joGoes, kitGoes, oneSock, rangAhead, ruthHears, ruthRings, toTheirFaces } from './evening.ts';
+import { aboard, bellText, CLUMP, countingIn, fourBehind, hole, joGoes, kitGoes, oneSock, rangAhead, ruthHears, ruthRings, toTheirFaces } from './evening.ts';
 import { learn, numbers, owe, told, who } from './tell.ts';
 
 const MAGS = who('mags'), OSRIC = who('osric'), LOTTIE = who('lottie'), EMMETT = who('emmett'), PRIYA = who('priya'), TEO = who('teo'), IMOGEN = who('imogen'), CASS = who('cass');
@@ -93,7 +93,7 @@ export const beside: Script = function* (s) {
       ...(dell.two ? [] : [{ id: 'pier', say: 'Look back down the pier', on: 'crossing.kit', how: 'look', cost: 1 } as Act]),
       ...(dell.tune && !stolen ? [never({ id: 'again', say: 'Play that again', on: 'ferry.dellRail', how: 'drum', cost: 1 }, 'She hasn’t rung it yet.')] : []),
     ];
-    if (left.size) acts.push(never({ id: 'say', say: dell.up ? 'Go round to her door' : 'Say something', on: `p:${NELL}`, how: 'talk', cost: 1 }, dell.spoke ? 'That was all I ever said to her.' : i ? 'I still hadn’t said a word.' : 'I never said a word.'));
+    if (left.size) acts.push(never({ id: 'say', say: dell.up ? 'Go around to her door' : 'Say something', on: `p:${NELL}`, how: 'talk', cost: 1 }, dell.spoke ? 'That was all I ever said to her.' : i ? 'I still hadn’t said a word.' : 'I never said a word.'));
     if (!dell.up) acts.push(never({ id: 'fore', say: 'Get up and go to the front', on: 'ferry.wing', how: 'walk', walk: true, cost: 1 }, 'I kept my seat.'));
     const r = yield* s.ask('now', acts, { self: dell.up ? 'watch' : 'tap' }), a = r.a; let lost = false;
     if (a === 'tap') {
@@ -121,7 +121,7 @@ export const beside: Script = function* (s) {
   s.does(NELL, 'hold', { at: 'ferry.cord', loop: true }).looks(NELL, dell.up ? 'ferry.dellRail' : 'ferry.clock').see(dell.up ? 'Her hand goes up to the cord. She isn’t looking at the clock. She’s looking at your seat. There’s nobody in it.' : 'Her hand goes up to the cord, and stays there.');
   // She takes as long as she took. If nobody says anything in that time, that's that.
   const chance: Act[] = [{ id: 'still', say: dell.up ? 'Stay where you are' : 'Sit there', on: dell.up ? `p:${NELL}` : 'ferry.dellRail', how: 'wait', with: { after: Math.max(60, Math.min(200, past.held)) } }];
-  if (left.size) chance.push(never({ id: 'say', say: dell.up ? 'Go round to her door' : 'Say something', on: `p:${NELL}`, how: 'talk' }, 'I looked at my boots.'));
+  if (left.size) chance.push(never({ id: 'say', say: dell.up ? 'Go around to her door' : 'Say something', on: `p:${NELL}`, how: 'talk' }, 'I looked at my boots.'));
   const last = yield* s.ask('ten', chance, { self: 'still' });
   if (last.a === 'say') { wakes(); if (dell.up) s.me({ mark: 'ferry.wing', look: `p:${NELL}` }); s.looks(NELL, 'me').rest(.6); yield* speaks(true); s.does(NELL, 'hold', { at: 'ferry.cord', loop: true }).rest(1.4); }
   else if (!(last.p as { by?: string } | undefined)?.by) s.rest(Math.min(9, Math.max(1, past.held / 10)));           // unless the waiting has already been done
@@ -278,7 +278,7 @@ function stops(s: Scene, look: string) {
   else if (look === 'chart') s.does(NELL, 'idle').looks(NELL, 'me').see('She keeps one finger on her place. Then she looks at you, and it isn’t on her place any more.');
   else if (look === 'sock') s.looks(NELL, 'me').thing('sock', 'ferry.socks').see('She puts the sock down.');
   else if (look === 'dell') s.looks(NELL, 'me').say(NELL, 'You’ll wear a—', { to: DELL }).say(DELL, 'Can I just—').say(NELL, 'Go on. Mine’ll keep.');
-  else s.looks(NELL, 'me').see('She looks round. She doesn’t let go of it.');
+  else s.looks(NELL, 'me').see('She looks around. She doesn’t let go of it.');
 }
 /** He plays her bell before she's rung it. */
 function hersFirst(s: Scene, beats: number[]) {
@@ -370,11 +370,11 @@ type Facts = ReturnType<typeof decided>;
 function* caught(s: Scene, e: Facts, sock: boolean): Part {
   const held = e.busLeft > at(numbers(s.world).busReady), early = e.ferryIn <= at(numbers(s.world).busReady);
   s.cut('bus', DELL, 'bus.seat3', { t: e.ferryIn, look: 'bus.mirror', stance: 'sit', on: 'bus' }).put(RUTH, 'bus.driver', { stance: 'drive' }).put(TEO, 'bus.seat2', { stance: 'sit', act: 'eat', at: 'sandwich' }).put(IMOGEN, 'bus.seat0', { stance: 'sit' }).put(CASS, 'bus.seat5', { stance: 'sit' }).thing('sandwich', `p:${TEO}`, 'halves').thing('case', `p:${CASS}`).thing('timetable', 'me', 'pocket');
-  for (const [p, m] of [[MAGS, 4], [OSRIC, 6], [LOTTIE, 7], [EMMETT, 8], [PRIYA, 9]] as const) s.put(p, 'bus.outside', {}).go(p, 'bus.seat' + m, { stance: 'sit', meanwhile: true });
+  const late = [[MAGS, 4], [OSRIC, 6], [LOTTIE, 7], [EMMETT, 8], [PRIYA, 9]] as const; late.forEach(([p], i) => s.put(p, CLUMP[i], { stance: 'stand' })); for (const [p, m] of late) s.go(p, 'bus.seat' + m, { stance: 'sit', meanwhile: true }).rest(.5);
   s.thing('tuba', `p:${OSRIC}`).say(EMMETT, 'Thank you. Thank you. Thank you.', { to: RUTH }).say(RUTH, 'It’s a bus, Emmett.'); if (!held) s.think('Ten to the station, and five to walk it. That’s ages.');
   if (held && e.ari) {
     if (early) s.until(at(20)).see('6:20 comes, and it goes, and the bus doesn’t. Nobody says anything. The man in front of you starts wrapping up half a sandwich.');
-    s.until(at(22)).put(ARI, 'bus.outside', { act: 'breathless' }).hear('stepRun', 'Boot, sock, boot, sock, across the square.', { at: 'square.c2', beats: [0, 40, 74, 114, 148], gain: .8 }).say(ARI, 'Is this the— am I—').say(RUTH, 'Get on, Ari.').say(ARI, 'Did my mother call you?').rest(.8);
+    s.put(ARI, 'rise.step', {}).until(at(22)).go(ARI, 'bus.step', { gait: 'run', meanwhile: true }).hear('stepRun', 'Boot, sock, boot, sock, across the square.', { at: `p:${ARI}`, beats: [0, 40, 74, 114, 148], gain: .8 }).say(ARI, 'Is this the— am I—').say(RUTH, 'Get on, Ari.').say(ARI, 'Did my mother call you?').rest(.8);
     if (told(s.world, RUTH, 'ari') && !s.world.story.flags['b.passenger']) { s.say(RUTH, 'Does your mother look like a woman who calls people?'); learn(s, 'rangAhead', ARI); }
     else { s.say(RUTH, 'No.'); if (s.world.story.flags['b.passenger']) s.me({ look: 'bus.mirror' }).see('In the mirror, Ruth’s looking at you. Then she’s looking at the road.'); else s.say(RUTH, 'Should she have?'); }
     s.go(ARI, 'bus.seat1', { stance: 'sit' });
@@ -391,7 +391,7 @@ function* caught(s: Scene, e: Facts, sock: boolean): Part {
 }
 /** Three minutes behind one. */
 function* missed(s: Scene, now: Goes): Part {
-  s.cut('landing', DELL, 'landing.kerb', { t: s.t + 1, look: 'shelter.sign' }); for (const [p, m] of [[EMMETT, 'square.c7'], [MAGS, 'shelter.stand'], [OSRIC, 'square.c2'], [LOTTIE, 'square.bench'], [PRIYA, 'shelter.sit0']] as const) s.put(p, m, m === 'square.bench' || m === 'shelter.sit0' ? { stance: 'sit' } : {}); s.thing('tuba', `p:${OSRIC}`);
+  s.cut('landing', DELL, 'landing.kerb', { t: s.t + 1, look: 'shelter.sign' }); for (const [p, m] of [[EMMETT, 'kerb.c2'], [MAGS, 'shelter.stand'], [OSRIC, 'square.c2'], [LOTTIE, 'square.bench'], [PRIYA, 'shelter.sit0']] as const) s.put(p, m, m === 'square.bench' || m === 'shelter.sit0' ? { stance: 'sit' } : {}); s.thing('tuba', `p:${OSRIC}`);
   s.see('There’s a warm patch where the bus was.').say(EMMETT, 'Well. Who’s for a walk?');
   if (now.offered) s.looks(LOTTIE, 'me').say(LOTTIE, 'He’s been on since five this morning.', { to: DELL }).say(DELL, 'Tell him it was me.', { to: LOTTIE }).say(LOTTIE, 'I was going to.');
   else s.say(LOTTIE, 'Three minutes.').rest(.8).say(MAGS, 'Has anybody got a fork?');

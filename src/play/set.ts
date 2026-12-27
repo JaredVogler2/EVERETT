@@ -13,10 +13,11 @@ import type { Room } from '../render/bounce/mill.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
-import { deck, Ground, type Deck } from './ground.ts';
+import { deck, Ground, type Deck, type Frame } from './ground.ts';
 import { aged, ALIAS, BAND, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, SWITCHED, TOPS, type Area, type Entry, type Now } from './layout.ts';
 import { kept, onRecord, type Walls } from './walls.ts';
 import { Moving } from './moving.ts';
+import { Traffic } from './traffic.ts';
 import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank } from './ride.ts';
 import type { Shop } from './shopfront.ts';
 
@@ -45,7 +46,7 @@ export class TownSet {
   readonly adrift: Record<string, { yaw: number; side: number; on: number; held: boolean }> = {};
   readonly wheel = new Object3D(); readonly cord = new Object3D(); readonly gangW = new Object3D(); readonly gangE = new Object3D(); readonly planks = { west: plank('west'), east: plank('east') };
   /** Birds, and anything else that belongs to nobody. */
-  readonly air = new Group(); readonly moving: Moving; readonly deep = new Undertow();
+  readonly air = new Group(); readonly moving: Moving; readonly traffic: Traffic; readonly deep = new Undertow();
   /** Where the story is. Decides what is worth drawing. */
   now: Now = { place: '', area: null, year: 0, way: '', low: false };
   readonly stage: Stage; private shop: Shop; private asked = new Map<string, Promise<void>>(); private far = new Map<Area, Mesh>(); private wish = new Map<string, Options>(); private standing = new Map<string, string>(); private coming = new Map<string, { key: string; job: Promise<void> }>(); private wanted = new Set<Area>(); private seat = new Map<string, V3>();
@@ -60,7 +61,7 @@ export class TownSet {
     this.bodies.ferry.group.add(this.wheel, this.cord); this.wheel.position.set(...HELM); this.cord.position.set(...CORD);
     this.gangW.position.set(...HINGE.west); this.gangE.position.set(...HINGE.east); stage.scene.add(this.gangW, this.gangE, this.air, this.deep.group);
     for (let i = 0; i < CARS; i++) { const m = new Mesh(undefined, this.paint); m.visible = false; m.castShadow = m.receiveShadow = true; m.frustumCulled = true; this.cars.push(m); stage.scene.add(m); }
-    this.moving = new Moving(this, shop);
+    this.moving = new Moving(this, shop); this.traffic = new Traffic(this, shop);
   }
 
   // ---- clocks
@@ -78,7 +79,7 @@ export class TownSet {
   // ---- building
   private body(area: Area): Body { return this.bodies[ABOARD[area] ?? 'land']; }
   /** As it was drawn, then as the town's record has it, then as this scene says. */
-  private options(e: Entry): Options { const id = idOf(e), said = this.wish.get(id); return { ...e.opt, ...this.record.get(id), ...said }; }
+  private options(e: Entry): Options { const id = idOf(e), said = this.wish.get(id); return { ...e.opt, ...(e.piece === 'farShore' && (this.stage.tier ?? 'high') !== 'high' ? { fine: .6 } : {}), ...this.record.get(id), ...said }; }
   private record = new Map<string, Options>();
   /** What the town's record says about its buildings, by the minute something is set in. */
   known: Readonly<Record<number, Walls>> = {};
@@ -91,9 +92,9 @@ export class TownSet {
     const job = (async () => {
       const cut = await this.shop.cut(e.piece, opt, false, this.stage.bounce.on); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const body = this.body(e.area), old = body.parts.get(id); if (old) { body.group.remove(old.mesh); old.mesh.geometry.dispose(); for (const c of old.mesh.children) (c as Mesh).geometry?.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== old.mesh); }
       if (cut.bed) this.stage.water.bed(cut.bed); const mesh = standing(cut, this.paint), [x, y, z] = at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = id; mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; if (!cut.index.length) mesh.visible = false; else { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); } body.group.add(mesh);
-      if (body === this.land) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); } if (e.inside) { this.stage.water.hide.push(mesh); mesh.userData.close = true; }
+      if (body === this.land) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); } if (e.inside) { this.stage.water.hide.push(mesh); mesh.userData.close = true; } else if (e.inland) this.stage.water.hide.push(mesh);
       const ball = cut.index.length ? mesh.geometry.boundingSphere! : null; body.parts.set(id, { entry: e, cut, mesh, lights: cut.lights.map(l => placeLight(l, x, y, z, ry)), mid: ball ? ball.center.clone().applyAxisAngle(new Vector3(0, 1, 0), ry).add(new Vector3(x, y, z)) : new Vector3(x, y, z), size: ball?.radius ?? 0 }); this.standing.set(id, key); body.stale = true; this.lampAge = 99;
-      if (cut.flat) { mesh.updateMatrix(); this.stage.bounce.part(id, body.id, body === this.land ? null : body.group, cut.flat, cut.zones, (mesh.geometry.boundingBox ?? new Box3()).clone().applyMatrix4(mesh.matrix), x, y, z, ry); delete cut.flat; }
+      if (e.sham) delete cut.flat; if (cut.flat) { mesh.updateMatrix(); this.stage.bounce.part(id, body.id, body === this.land ? null : body.group, cut.flat, cut.zones, (mesh.geometry.boundingBox ?? new Box3()).clone().applyMatrix4(mesh.matrix), x, y, z, ry); delete cut.flat; }
     })(); this.coming.set(id, { key, job }); return job;
   }
   /** Pieces somebody has taken out of the picture, to put their own versions of them where they stood. */
@@ -102,11 +103,11 @@ export class TownSet {
   like(e: Entry, w: Walls | null, year: number): Options { const id = idOf(e); return { ...e.opt, ...kept(w).find(([p]) => p === id)?.[1], ...aged(year, this.now.way).find(([p]) => p === id)?.[1] }; }
   /** One more of it, made of something else, in the very same place. Nobody sees it until it is made visible. */
   async spare(e: Entry, opt: Options): Promise<Part | null> {
-    const cut = await this.shop.cut(e.piece, opt); if (!cut) return null; const mesh = standing(cut, this.paint), [x, y, z] = this.seat.get(idOf(e)) ?? e.at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = idOf(e); mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.visible = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); if (cut.index.length && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); this.land.group.add(mesh); if (e.inside) this.stage.water.hide.push(mesh);
+    const cut = await this.shop.cut(e.piece, opt); if (!cut) return null; const mesh = standing(cut, this.paint), [x, y, z] = this.seat.get(idOf(e)) ?? e.at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = idOf(e); mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; mesh.visible = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix(); if (cut.index.length && !mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); this.land.group.add(mesh); if (e.inside || e.inland) this.stage.water.hide.push(mesh);
     const ball = cut.index.length ? mesh.geometry.boundingSphere! : null; return { entry: e, cut, mesh, lights: cut.lights.map(l => placeLight(l, x, y, z, ry)), mid: ball ? ball.center.clone().applyAxisAngle(new Vector3(0, 1, 0), ry).add(new Vector3(x, y, z)) : new Vector3(x, y, z), size: ball?.radius ?? 0 };
   }
   /** Whether anybody could see it from here, if it was there. */
-  sees(p: Part, eye: Vector3): boolean { const e = p.entry, a = e.area; return p.cut.index.length > 0 && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? this.near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < p.size + e.inside : true); }
+  sees(p: Part, eye: Vector3): boolean { const e = p.entry, a = e.area, up = e.unless ? this.land.parts.get(e.unless) : undefined; if (up && this.sees(up, eye)) return false; return p.cut.index.length > 0 && (e.when ? e.when(this.now) : true) && (a === 'yard' || a === 'landing' || a === 'rise' ? this.near[a] || !this.far.has(a) : e.inside ? eye.distanceTo(p.mid) < (p.size + e.inside) * (e.small && this.stage.tier !== 'high' ? .6 : 1) : true); }
   /** A part of town as the record has it at some other time, put up while nobody is there to see. */
   lay(w: Walls | null, year: number, ...areas: Area[]): Promise<void> { const said = new Map(kept(w)), time = new Map(aged(year, this.now.way)); for (const e of LAYOUT) if (areas.includes(e.area)) { const id = idOf(e), y = time.get(id); if (said.has(id)) this.record.set(id, said.get(id)!); if (y) this.put([[id, y]]); } return this.need(...areas); }
   /** Done with it. */
@@ -125,7 +126,7 @@ export class TownSet {
   /** Have these areas ready. Resolves when every piece in them is standing. */
   async need(...areas: Area[]): Promise<void> {
     for (const a of areas) this.wanted.add(a); const list = LAYOUT.filter(e => areas.includes(e.area) && (!e.when || e.when(this.now) || APPEARS.has(e.area)));
-    const jobs: Promise<unknown>[] = [...list.map(e => this.raise(e)), ...areas.map(a => this.moving.need(a))];
+    const jobs: Promise<unknown>[] = [...list.map(e => this.raise(e)), ...areas.map(a => this.moving.need(a)), ...areas.map(a => this.traffic.need(a))];
     if (areas.includes('freight')) for (const kind of ['locomotive', 'boxcar', 'flatcar', 'tankcar'] as const) jobs.push(this.once('car:' + kind, async () => { const c = await this.shop.cut(kind); if (c) this.carParts.set(kind, toGeometry(c)); }));
     if (areas.includes('under')) jobs.push(this.deep.build((p, o) => this.shop.cut(p, o)));
     if (areas.includes('ferry')) jobs.push(this.once('helm', async () => {
@@ -196,10 +197,13 @@ export class TownSet {
   // ---- moving things
   private readonly off = new Vector3();
   private place(b: Body, x: number, y: number, z: number, ry: number, pitch: number, roll: number) { const d = b.deck; d.x = x; d.y = y; d.z = z; d.ry = ry; b.group.position.set(x, y, z); b.group.rotation.set(roll, ry, pitch, 'YXZ'); b.group.updateMatrixWorld(true); }
+  /** Where something that moves will be at a minute, give or take the sea. */
+  berth(b: Body, t: number): Frame { const id = b.id; if (id === 'bus') { const q = busAt(this.trips.bus, t); return { x: q.x, y: 2.1, z: q.z, ry: q.ry }; } if (id === 'ferry' || id === 'launch' || id === 'rowboat') { const p = boatAt(id, this.trips[id], t); return { x: p.x, y: this.stage.water.level, z: p.z, ry: p.ry }; } return b.deck; }
   /** Is she still running? In some of these years she is not. */
   get ferry(): boolean { return !(this.now.year >= 34 && (this.now.way === 'call' || this.now.way === 'none')); }
   /** The share of the hands with something to do, and whether the machine is one of them. */
   busy = .6;
+  private drawn: string | undefined;
   update(dt: number, t: number, time: number, eye: Vector3, ahead: Vector3) {
     this.refresh(); this.t = t; this.tellTime(t); const sway = this.still ? 0 : 1, w = this.stage.water, deep = this.now.place === 'under', inland = this.now.area === 'station'; let slot: 0 | 1 = 0;
     for (const id of BOATS) {
@@ -210,6 +214,9 @@ export class TownSet {
       b.group.visible = !deep && !inland && b.parts.size > 0 && (id !== 'ferry' || this.ferry) && (id !== 'rowboat' || this.now.area === 'row' || this.now.place === 'pier' || this.trips.rowboat !== undefined);
       if (id !== 'rowboat' || this.now.area === 'row') { w.setWake(slot, { x: p.x, z: p.z, heading: -p.ry, speed: b.group.visible ? Math.min(1, p.speed / 1.6) : 0, length: id === 'ferry' ? 20 : id === 'launch' ? 6 : 3.6 }); slot = 1; }
     }
+    // There are two wakes to be had. The ferry has the first; the other goes to whichever of these is under way, or is nearer if both are.
+    { const own = this.traffic.update(dt, t, time, eye, this.still), l = this.bodies.launch; if (own && this.now.area !== 'row' && (!(l.group.visible && l.speed > .05) || Math.hypot(eye.x - own.x, eye.z - own.z) < Math.hypot(eye.x - l.group.position.x, eye.z - l.group.position.z))) w.setWake(1, own); }
+    if (this.drawn !== this.stage.tier) { this.drawn = this.stage.tier; if (this.standing.has('farShore')) void this.raise(LAYOUT.find(e => e.piece === 'farShore')!); }
     const bus = this.bodies.bus, q = busAt(this.trips.bus, t); this.place(bus, q.x, 2.1, q.z, q.ry, 0, bus.under && !this.still ? Math.sin(time * 9) * .0011 : 0); bus.speed = q.speed; bus.under = q.under; bus.group.visible = !q.away && !deep && !inland; bus.deck.off = q.away || !bus.parts.size;
     { const u = this.bodies.under; this.lull += ((this.deep.desk.open ? .1 : 1) - this.lull) * Math.min(1, dt * .8); const q = sway * this.lull; this.place(u, 120 + Math.sin(time * .05) * .3 * q, -Undertow.DEEP - 1.5 + Math.sin(time * .19) * .09 * q, -30 + Math.cos(time * .043) * .3 * q, Math.sin(time * .037) * .06 * q, 0, 0); u.deck.off = !deep; u.group.visible = deep; }
     // Gangways sit on the boat while she is alongside and lift clear when she goes.
@@ -234,10 +241,10 @@ export class TownSet {
     if ((this.lampAge += dt) > .2) {
       this.lampAge = 0; this.lamps.length = 0;
       for (const b of Object.values(this.bodies)) { if (!b.group.visible) continue; for (const p of b.parts.values()) { if (!p.mesh.visible) continue; if (b === this.land) this.lamps.push(...p.lights); else for (const l of p.cut.lights) this.lamps.push(placeLight({ ...l, at: l.at }, b.deck.x, b.deck.y, b.deck.z, b.deck.ry)); } }
-      this.extra(this.lamps);
+      this.extra(this.lamps); const out = (l: PlacedLight) => SWITCHED.some(([lamp, at, by]) => this.resting(lamp) < .5 && Math.abs(l.x - at[0]) < by[0] && Math.abs(l.y - at[1]) < by[1] && Math.abs(l.z - at[2]) < by[2]); this.burning = this.lamps.filter(l => !out(l)); this.stage.post.hush = this.burning.length < this.lamps.length && this.lamps.some(l => Math.hypot(l.x - eye.x, l.z - eye.z) < 9 && Math.abs(l.y - eye.y) < 3 && out(l)) ? 1 : 0;
     }
     chooseLamps(this.lamps, eye, ahead);
-    { const b = this.stage.bounce; b.open(deep || inland ? null : near.yard && full.yard ? YARD : near.landing && full.landing ? TOWN : null); b.update(eye, this.lamps, dt); b.tag(); }
+    { const b = this.stage.bounce; b.open(deep || inland ? null : near.yard && full.yard ? YARD : near.landing && full.landing ? TOWN : null); b.update(eye, this.burning, dt); b.tag(); }
   }
   /** Somebody is standing at Wren's front door, or on the stair outside it. */
   ajar = false; private swung = 0;
@@ -264,6 +271,8 @@ export class TownSet {
   side = '';
   /** How many lamps are out up there, for somebody underneath. */
   lines = 14;
+  /** The lamps a room is bright with: all but those that have been put out. One that somebody only blinks with counts the way it was left. */
+  private burning: PlacedLight[] = [];
   /** Lamps somebody is carrying, or that a script has lit. */
   extra: (out: PlacedLight[]) => void = () => {};
 }

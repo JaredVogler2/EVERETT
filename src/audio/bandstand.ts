@@ -24,6 +24,12 @@ export class Bandstand {
   get active(): number { return this.sets.length; }
   private get on(): Set_ | null { const s = this.sets[this.sets.length - 1]; return s && s.over === Infinity ? s : null; }
 
+  /** How far into the tune they are, in beats, for anybody who is listening and has a foot to tap. Between one bar line and the next it goes evenly, whatever the swing is. */
+  get beat(): number | null {
+    const s = this.on; if (!s || uncounted(s.theme)) return null; const { ctx } = this.bank, late = 'outputLatency' in ctx ? Number(ctx.outputLatency) || 0 : 0, now = ctx.currentTime - Math.min(0.3, late), p = s.sheets.find(x => x.src && x.over === Infinity && x.t0 <= now && now < x.t0 + x.secs); if (!p) return null;
+    const at = now - p.t0; let i = 0; while (i + 1 < p.bars.length && p.bars[i + 1] <= at) i++; const a = p.bars[i], b = p.bars[i + 1] ?? p.secs; return (p.n * p.bars.length + i + clamp((at - a) / Math.max(0.1, b - a), 0, 1)) * 4;
+  }
+
   play(theme: Theme | null, o: ThemeOptions = {}): void {
     const now = this.bank.ctx.currentTime, was = this.on, at: XYZ | null = o.at ? [o.at[0], o.at[1], o.at[2]] : null;
     if (theme && was?.theme === theme) {

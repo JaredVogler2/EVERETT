@@ -2,14 +2,15 @@
 // south end, ran along here and met the ferry. The rails are still under the tar
 // wherever nobody has needed the iron.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { JOINT, LAWN, SANDY, TARMAC, ease, grassC, heap, patchy, shade, slab, spread, thin, threads, trail } from '../../land/spread.ts';
 import { P } from '../palette.ts';
-import { bench, blot, bulb, clamp, dip, HALF, hash, lay, lerp, lit, note, panel, pipe, rod, stripe, tint } from './bits.ts';
+import { bench, blot, bulb, clamp, dip, HALF, hash, lay, lerp, lit, note, pipe, rod, stripe, tint } from './bits.ts';
 import { LANES, RISE, STREET, UP, Y, flat } from './plan.ts';
 import { reeds, weed } from './green.ts';
 import { pools } from './rooms.ts';
 import { bicycle, buffer, dustbin, milk, shoe, wheelie } from './things.ts';
 
-const S = STREET, TAR: Paint = { c: 0x3a3837, m: M.ground, vary: 0.03 }, FLAG: Paint = { c: 0x8b8578, m: M.stone, vary: 0.09 }, POUR: Paint = { c: 0x8f8a80, m: M.stone, vary: 0.05 }, KERB: Paint = { c: 0x7d7a74, m: M.stone, vary: 0.1 }, JOINT: Paint = { c: 0x3c372f, m: M.ground, vary: 0 }, RAIL: Paint = { c: 0x74706a, m: M.metal, vary: 0.05 };
+const S = STREET, TAR: Paint = { c: 0x4c4845, m: M.ground, v: 1, vary: 0.02 }, FLAG: Paint = { c: 0x8b8578, m: M.ground, v: 6, vary: 0.09 }, POUR: Paint = { c: 0x8f8a80, m: M.ground, v: 6, vary: 0.05 }, KERB: Paint = { c: 0x7d7a74, m: M.stone, vary: 0.1 }, RAIL: Paint = { c: 0x74706a, m: M.metal, vary: 0.05 };
 /** Height of the road across its width. */
 export function camber(x: number): number { const t = clamp(Math.abs(x - S.crown) / (S.east - S.crown)); return Y + 0.05 - 0.1 * t * t; }
 
@@ -18,30 +19,42 @@ const TRACK: V2[] = (() => { const c = (S.rails[0] + S.rails[1]) / 2, out: V2[] 
 /** Which lengths of rail still show. */
 const bare = (i: number, s: number) => ![5, 6, 11, 16].includes(i) && !(i === 13 && s > 0) && !(i === 8 && s < 0);
 
+/** How little anybody does for this stretch: nothing at all past the last lamp at either end. */
+const wild = (z: number) => Math.max(ease(-56, -74, z), ease(60, 78, z));
+/** Sand in the gutters, out of the lane where the carts come, and right over the road where nobody is paid to keep it off. */
+function grit(x: number, z: number): number {
+  const n = patchy(x, z, 1.7), w = wild(z), mouth = LANES.some(([a, b]) => z > a + 0.3 && z < b - 0.3) && x < S.crown ? 0.25 : 1, e = Math.min(x - S.west, S.east - x), lane = 1 - ease(0.2, 3.4, Math.hypot(Math.max(0, Math.abs(z - 46.5) - 2.2), S.line - x));
+  return clamp(Math.max((1 - ease(0, 0.8 + 1.3 * w, e)) * (0.2 + 0.85 * n + 0.6 * w) * mouth, lane * (0.55 + 0.7 * n), 0.62 * w * ease(0.42, 0.75, patchy(x, z, 2.6))));
+}
+/** And on the pavements: along the foot of a wall, and wherever a broom turns round. */
+const swept = (x: number, z: number): number => { const n = patchy(x, z, 1.5), wall = Math.min(Math.abs(x - S.x0), Math.abs(x - S.line)); return clamp((1 - ease(0, 0.55, wall)) * (0.05 + 0.75 * n) + (0.3 + 0.7 * wild(z)) * ease(0.55, 0.85, n) + 0.8 * (1 - ease(0, 1.6, Math.min(Math.abs(z - 43.6), Math.abs(z - 49.4), Math.abs(z + 60), Math.abs(z - 62)))) * n); };
+/** Out to the landing and up to the Rise, flush with both. */
+const fall = (x: number) => x < S.crown ? lerp(Y, camber(S.west), (x - S.x0) / (S.west - S.x0)) : lerp(camber(S.east), 2.16, (x - S.east) / (S.line - S.east));
 function road(k: Kit) {
   // Whatever was here before the road. It shows where the road has worn through.
-  k.paint({ c: 0x4a443c, m: M.ground, vary: 0.02 }); lay(k, S.x0, S.z0, 264.05, S.z1, 1.94);
-  const xs = [S.west, 247.5, S.crown, 250.35, S.east], zs: number[] = []; for (let z = S.z0; z < S.z1; z += 6.27) zs.push(z); zs.push(S.z1); for (const p of POLES) if (p.lamp) { const l = p.z + p.lean[1] * 5.6 / p.h; for (const d of [-4.4, -2.4, 0, 2.4, 4.4]) zs.push(l + d); } zs.sort((a, b) => a - b); for (let i = zs.length - 2; i > 0; i--) if (zs[i + 1] - zs[i] < 0.7 || zs[i] - zs[i - 1] < 0.7) { if (!POLES.some(p => p.lamp && Math.abs(p.z + p.lean[1] * 5.6 / p.h - zs[i]) < 0.01)) zs.splice(i, 1); }
-  for (let j = 0; j + 1 < zs.length; j++) for (let i = 0; i + 1 < xs.length; i++) { const [a, b, u, v] = [xs[i], xs[i + 1], zs[j], zs[j + 1]]; k.paint(tint(P.road, 0x57534e, { vary: 0.035 })).quad([a, camber(a), v], [b, camber(b), v], [b, camber(b), u], [a, camber(a), u]); }
+  k.paint(SANDY); lay(k, S.x0, S.z0, 264.05, S.z1, 1.94);
+  const xs = [S.west, S.west + 0.4, 247.7, S.crown, 250.2, S.east - 0.4, S.east], zs: number[] = []; for (let z = S.z0; z < S.z1; z += 6.27) zs.push(z); zs.push(S.z1); for (const p of POLES) if (p.lamp) { const l = p.z + p.lean[1] * 5.6 / p.h; for (const d of [-4.4, -2.4, 0, 2.4, 4.4]) zs.push(l + d); } zs.sort((a, b) => a - b); for (let i = zs.length - 2; i > 0; i--) if (zs[i + 1] - zs[i] < 0.7 || zs[i] - zs[i - 1] < 0.7) { if (!POLES.some(p => p.lamp && Math.abs(p.z + p.lean[1] * 5.6 / p.h - zs[i]) < 0.01)) zs.splice(i, 1); }
+  spread(k, TARMAC, xs, zs, (x, z) => ({ y: camber(x), bare: grit(x, z), c: shade(TARMAC.c, 0x67625b, 0.75 * patchy(x, z, 7)) }));
   // Out to the landing and up to the Rise, flush.
-  const ROAD = tint(P.road, 0x57534e, { vary: 0.02 }); for (const [a, b] of LANES) { k.paint(ROAD).quad([S.x0, Y, b], [S.west, camber(S.west), b], [S.west, camber(S.west), a], [S.x0, Y, a]); }
-  k.paint(ROAD).quad([S.east, camber(S.east), RISE.z1], [S.line, 2.16, RISE.z1], [S.line, 2.16, RISE.z0], [S.east, camber(S.east), RISE.z0]);
+  for (const [a, b] of LANES) spread(k, TARMAC, [S.x0, S.west], threads(a, b, 1.9, [a, b], [0, 0.55]), (x, z) => { const inn = x < S.x0 + 0.1; return { y: fall(x), bare: inn ? (1 - ease(0, 0.75, Math.min(z - a, b - z))) * (0.25 + 0.95 * patchy(x, z, 1.6)) : grit(x, z), c: inn ? shade(TARMAC.c, 0x6d675f, 0.6 * patchy(x, z, 5)) : shade(TARMAC.c, 0x67625b, 0.75 * patchy(x, z, 7)) }; });
+  spread(k, TARMAC, [S.east, S.line], threads(RISE.z0, RISE.z1, 1.6), (x, z) => ({ y: fall(x), bare: x > S.east ? 0.75 * patchy(x, z, 1.1) : grit(x, z) }));
   // Patches, each with its own reason and its own shade.
-  for (const [x, z, w, d, a, c] of [[249.9, -31, 1.5, 3.2, 0.06, 0x43403d], [247.6, -14.6, 1.2, 1.9, -0.05, 0x4e4a47], [250.2, 11.4, 1.7, 1.3, 0.1, 0x3b3938], [247.7, 21.5, 1.1, 4.2, 0.02, 0x46433f], [249.8, 47, 2.2, 1.5, -0.12, 0x3e3c3a], [248.4, -49, 1.0, 5.2, 0.05, 0x484541], [249.4, 64, 1.5, 2.6, 0.2, 0x454240]] as const) k.at(x, camber(x) + 0.006, z, a, k => { const s = Math.sign(x - S.crown) * -0.012 * w; k.paint({ c, m: M.ground, vary: 0.03 }).quad([-w / 2, -s, d / 2], [w / 2, s, d / 2 - 0.12], [w / 2 - 0.1, s, -d / 2], [-w / 2 + 0.05, -s, -d / 2 + 0.08]); });
+  for (const [x, z, w, d, c] of [[249.9, -31, 1.5, 3.2, 0x43403d], [247.6, -14.6, 1.2, 1.9, 0x4e4a47], [250.2, 11.4, 1.7, 1.3, 0x3b3938], [247.7, 21.5, 1.1, 4.2, 0x46433f], [249.8, 47, 2.2, 1.5, 0x3e3c3a], [248.4, -49, 1.0, 5.2, 0x484541], [249.4, 64, 1.5, 2.6, 0x454240]] as const) heap(k, TARMAC, x, z, w * 0.62, d * 0.6, { y: camber, lift: 0.009, mid: 0.02, edge: 0.84, rim: grit, c: (_x, _z, t) => shade(shade(c, TARMAC.c, 0.35), TARMAC.c, t), seed: Math.abs(Math.round(z)) });
   // Water board lid, worn to a shine by the bus.
   k.at(248.0, camber(248) + 0.012, 11.0, 0.4, k => { k.paint(P.iron).lathe([[0.34, -0.03], [0.34, 0], [0.31, 0.002]], 16).paint(P.steel).lathe([[0.27, 0], [0.24, 0.004], [0.1, 0.004]], 14, 0, 0.001, 0); k.push().pitch(-HALF).paint(P.iron).letters('BELLWETHER', 0.05, 0, 0.12, 0.007, { weight: 0.008 }).letters('WATER', 0.05, 0, -0.16, 0.007, { weight: 0.008 }).pop(); });
 }
 function rails(k: Kit) {
-  const side = (i: number, s: number): V3 => { const a = TRACK[Math.max(0, i - 1)], b = TRACK[Math.min(TRACK.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), x = TRACK[i][0] - dz / l * s * 0.56, z = TRACK[i][1] + dx / l * s * 0.56; return [x, x > S.east || x < S.west ? (x > S.east ? 2.215 : Y + 0.004) : camber(x) + 0.008, z]; };
+  const side = (i: number, s: number): V3 => { const a = TRACK[Math.max(0, i - 1)], b = TRACK[Math.min(TRACK.length - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), x = TRACK[i][0] - dz / l * s * 0.56, z = TRACK[i][1] + dx / l * s * 0.56; return [x, x > S.east ? 2.215 : (x < S.west ? fall(x) : camber(x)) + 0.008, z]; };
+  // Poured over them by hand, and wherever it has come away the iron shows.
+  for (const s of [-1, 1]) trail(k, TAR, TRACK.map((_, i): V2 => { const p = side(i, s); return [p[0], p[2]]; }), 0.27, { y: x => x > S.east ? 2.215 : (x < S.west ? fall(x) : camber(x)) + 0.006, lift: 0, mid: 0.02, rim: grit, step: 4, c: (_x, _z, t) => shade(TAR.c, TARMAC.c, t), seed: s + 3 });
   for (let i = 0; i + 1 < TRACK.length; i++) for (const s of [-1, 1]) {
-    const a = side(i, s), b = side(i + 1, s); if (!bare(i, s)) { const w = 0.34 + 0.12 * hash(i, s); stripe(k.paint(TAR), [a[0], a[2]], [b[0], b[2]], w, a[1] - 0.002, b[1] - 0.002); continue; }
-    stripe(k.paint(TAR), [a[0], a[2]], [b[0], b[2]], 0.2, a[1] - 0.004, b[1] - 0.004); k.paint(RAIL); stripe(k, [a[0], a[2]], [b[0], b[2]], 0.06, a[1] + 0.004, b[1] + 0.004); k.paint(P.black); const n = s * 0.045, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); stripe(k, [a[0] + dz / l * n, a[2] - dx / l * n], [b[0] + dz / l * n, b[2] - dx / l * n], 0.03, a[1] + 0.002, b[1] + 0.002);
+    const a = side(i, s), b = side(i + 1, s); if (!bare(i, s)) continue; k.paint(RAIL); stripe(k, [a[0], a[2]], [b[0], b[2]], 0.06, a[1] + 0.004, b[1] + 0.004); k.paint(P.black); const n = s * 0.045, dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz); stripe(k, [a[0] + dz / l * n, a[2] - dx / l * n], [b[0] + dz / l * n, b[2] - dx / l * n], 0.03, a[1] + 0.002, b[1] + 0.002);
   }
 }
 function kerbs(k: Kit) {
   const run = (side: -1 | 1, from: number, to: number) => {
     const x = side < 0 ? S.west : S.east, back = x + side * 0.2, X = [Math.min(x, back), Math.max(x, back)] as const;
-    k.paint(JOINT); lay(k, X[0], from, X[1], to, UP - 0.016);
+    k.paint(JOINT); lay(k, X[0], from, X[1], to, UP - 0.013);
     for (let z = from; z < to - 0.05;) {
       const l = Math.min(to - z, to - z < 1.7 ? to - z : 0.85 + k.rand() * 0.6), e = z + l - 0.012, top = UP + (k.rand() - 0.5) * 0.012, chip = k.rand() > 0.9 ? 0.03 : 0, foot = camber(x) - 0.02; k.paint(KERB); dip(k); lay2(k, X[0], z, X[1], e, top);
       if (side < 0) k.quad([x, foot, e], [x, foot, z], [x - chip, top, z], [x - chip, top, e], true); else k.quad([x, foot, z], [x, foot, e], [x + chip, top, e], [x + chip, top, z], true); z += l;
@@ -54,16 +67,17 @@ function kerbs(k: Kit) {
 }
 const lay2 = (k: Kit, x0: number, z0: number, x1: number, z1: number, y: number) => k.quad([x0, y, z1], [x1, y, z1], [x1, y, z0], [x0, y, z0], true);
 function paving(k: Kit) {
-  const slabs = (x0: number, x1: number, z0: number, z1: number, paint: Paint, len: number, split = 0.35) => { lay(k.paint(JOINT), x0, z0, x1, z1, UP - 0.014); for (let z = z0; z < z1 - 0.05;) { const l = z1 - z < len * 1.4 ? z1 - z : len * (0.75 + k.rand() * 0.5), e = z + l, cut = k.rand() < split ? lerp(x0, x1, 0.35 + k.rand() * 0.3) : 0; for (const [a, b] of cut ? [[x0, cut], [cut, x1]] : [[x0, x1]]) { const q = () => UP + (k.rand() - 0.5) * 0.014; k.paint(paint).quad([a + 0.006, q(), e - 0.006], [b - 0.006, q(), e - 0.006], [b - 0.006, q(), z + 0.006], [a + 0.006, q(), z + 0.006]); } z = e; } };
-  const bricks = (x0: number, x1: number, z0: number, z1: number) => { k.paint(tint(P.brick, 0x7f4f3f, { vary: 0.03 })); panel(k, [x0, UP, z1], [x1, UP, z1], [x1, UP, z0], [x0, UP, z0]); };
+  const slabs = (x0: number, x1: number, z0: number, z1: number, paint: Paint, len: number, split = 0.35) => { lay(k.paint(JOINT), x0, z0, x1, z1, UP - 0.012); for (let z = z0; z < z1 - 0.05;) { const l = z1 - z < len * 1.4 ? z1 - z : len * (0.75 + k.rand() * 0.5), e = z + l, cut = k.rand() < split ? lerp(x0, x1, 0.35 + k.rand() * 0.3) : 0; for (const [a, b] of cut ? [[x0, cut], [cut, x1]] : [[x0, x1]]) { const q = () => UP + (k.rand() - 0.5) * 0.014; slab(k.paint(paint), a + 0.006, z + 0.006, b - 0.006, e - 0.006, q, swept); } z = e; } };
+  const bricks = (x0: number, x1: number, z0: number, z1: number) => spread(k, { c: 0x7f4f3f, m: M.ground, v: 13 }, [x0, (x0 + x1) / 2, x1], threads(z0, z1, 1.9), (x, z) => ({ y: UP, bare: swept(x, z) }));
   const E = [S.east + 0.2, S.line] as const, W = [S.x0, S.west - 0.2] as const;
   slabs(...E, -60, -34.2, POUR, 2.1, 0); slabs(...E, -34.2, -17, FLAG, 0.95); bricks(...E, -17, RISE.z0); slabs(...E, RISE.z1, 15, POUR, 1.8, 0.1); slabs(...E, 15, 25.2, FLAG, 0.85, 0.5); slabs(...E, 25.2, 33, POUR, 1.6, 0.2); slabs(...E, 33, 43.6, FLAG, 1.1, 0.3); slabs(...E, 49.4, 62, POUR, 1.5, 0.2);
   slabs(...W, -60, -30, POUR, 1.9, 0); slabs(...W, -30, -7.4, FLAG, 0.9); slabs(...W, -0.5, 7.9, FLAG, 1.0); slabs(...W, 13.4, 40, FLAG, 0.95); slabs(...W, 40, 62, POUR, 1.8, 0.1);
   // Past the last lamp it is only trodden.
-  for (const [x0, x1] of [[S.x0, S.west], [S.east, S.line]]) for (const [z0, z1] of [[S.z0, -60], [62, S.z1]]) { k.paint(P.dirt).quad([x0, 2.1, z1], [x1, 2.1, z1], [x1, 2.1, z0], [x0, 2.1, z0]); }
-  k.paint(P.dirt).quad([S.east, camber(S.east), 49.4], [S.line, 2.12, 49.4], [S.line, 2.12, 43.6], [S.east, camber(S.east), 43.6]);
+  for (const s of [-1, 1]) for (const [z0, z1] of [[S.z0, -60], [62, S.z1]]) { const e = s < 0 ? S.west : S.east, w = s < 0 ? S.west - S.x0 : S.line - S.east, xs = [0, 0.16, 0.5, 1, w].map(d => e + s * d); spread(k, LAWN, s < 0 ? xs.reverse() : xs, threads(z0, z1, 1.9), (x, z) => { const d = (x - e) * s, bare = Math.max(thin(x, z), 1 - ease(0.1, 0.35 + 1.1 * patchy(x, z, 1), d), 1 - ease(0, 1.2, Math.min(Math.abs(z + 60), Math.abs(z - 62)))); return { y: lerp(camber(e) - 0.012, 2.1, ease(0, 0.5, d)) + 0.03 * (1 - bare), bare, c: grassC(x, z, bare) }; }); }
+  // Carts come out here with half the lane on their wheels.
+  spread(k, SANDY, [S.east, 252.1, S.line], threads(43.6, 49.4, 1.4), (x, z) => ({ y: lerp(camber(S.east), 2.12, (x - S.east) / (S.line - S.east)) - 0.012 * Math.max(0, 1 - Math.abs(Math.abs(z - 46.5) - 0.8) / 0.5) }));
   // Weeds in the joints, and one place the brick has sunk.
-  for (const [x, z] of [[252.9, -28.4], [252.95, -12.2], [251.55, 9.1], [252.94, 14.9], [245.06, -21], [245.05, 28], [252.9, 32.8], [246.3, 6.4], [251.5, -37.5], [252.92, 26.4], [251.55, 51], [245.1, -47]]) weed(k, x, UP - 0.01, z, 0.16 + k.rand() * 0.12, 3);
+  for (const [x, z] of [[252.9, -28.4], [252.95, -12.2], [251.55, 9.1], [252.94, 14.9], [245.06, -21], [245.05, 28], [252.9, 32.8], [246.3, 6.4], [251.5, -37.5], [252.92, 26.4], [251.55, 51], [245.1, -47], [252.96, -20.2], [252.94, 3.6], [252.97, 21.1], [245.04, 17.5], [245.04, 35.6], [252.95, 38.9], [252.9, 57.2], [252.93, 43.1], [252.94, 50.2], [246.72, 55.4], [251.14, 30.3], [246.36, -26.6], [251.12, -23.9], [245.04, 45.7]]) weed(k, x, UP - 0.01, z, 0.16 + k.rand() * 0.12, 3);
   blot(k, 252.1, UP + 0.004, -13.2, 0.5, 0.7, { c: 0x6a4236, m: M.brick, vary: 0 }, 9);
   for (const [x, z] of [[246.9, -20.4], [250.98, 6.2], [246.88, 27.3], [250.96, -41], [250.97, 41]]) { k.at(x, camber(x) + 0.004, z, 0, k => { k.paint(P.black); lay(k, -0.19, -0.24, 0.19, 0.24, 0); k.paint(P.iron); for (let i = 0; i < 6; i++) k.box(0.36, 0.014, 0.034, 0, 0, -0.2 + i * 0.08, { bottom: true }); k.box(0.03, 0.016, 0.48, -0.19, 0, 0, { bottom: true }).box(0.03, 0.016, 0.48, 0.19, 0, 0, { bottom: true }); }); }
 }

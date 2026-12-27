@@ -75,7 +75,7 @@ export const cabinet: Script = noon('cabinet', function* (s) {
     { id: 'name', say: 'Write a name on it', on: `p:${LINUS}`, how: 'write' }, { id: 'pay', say: '“What do we owe it?”', on: `p:${LINUS}`, how: 'talk' },
   ], { self: 'name' });
   note(s, 'cabinet.card', card === 'name' ? 'PELICAN' : 'nobody'); if (card === 'name') s.thing('timecard', 'me').me({ act: 'write', at: 'me' }).hear('pencil').rest(.5).thing('timecard', `p:${LINUS}`).say(LINUS, '“Pelican.”', { how: 'reading it' }).rest(1).say(LINUS, 'Is that the first name or the last?', { to: JO }); else s.say(JO, 'What do we owe it?', { to: LINUS }).rest(1).say(LINUS, 'It’s under eighteen, I take it.').say(JO, 'It’s *two*.').say(LINUS, 'Then I haven’t seen this.').see('He puts the card back in the rack, in the right place, alphabetically, under nothing.');
-  s.put(KIT, 'floor.prep', { gaze: `p:${JO}` }).put(ODIE, 'floor.prep1', { act: 'hammer', at: 'prep.top' }).put(PIM, 'floor.aisle', { act: 'write' });
+  s.put(KIT, 'floor.prep', { gaze: `p:${JO}` }).put(ODIE, 'floor.prep1', { act: 'hammer', at: 'prep.top' }).put(PIM, 'floor.late', { act: 'write' });
   if (stays) s.rest(1).say(KIT, 'There’s a hand in my drawer.', { to: JO, via: 'far' }).say(JO, 'Left or right?').say(KIT, 'It’s *labeled*. It says KIT.');
   else s.rest(1).say(PIM, 'It stops by the bench every time, on the way.', { to: JO }).say(JO, 'What does?').say(PIM, 'The cart. There’s no tape there. It just stops.').rest(1).looks(KIT, 'floor.aisle').rest(1.4);
 });

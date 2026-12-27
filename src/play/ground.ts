@@ -11,9 +11,11 @@ export interface Deck {
   /** Out of play: sailed away, or not built yet. */
   off?: boolean;
 }
+/** Where something is, and which way round. */
+export type Frame = Pick<Deck, 'x' | 'y' | 'z' | 'ry'>;
 export const deck = (id: string): Deck => ({ id, x: 0, y: 0, z: 0, ry: 0, floors: [], solids: [], zones: [], marks: {}, anchors: {} });
-export const outward = (d: Deck, x: number, y: number, z: number): V3 => { const c = Math.cos(d.ry), s = Math.sin(d.ry); return [d.x + x * c + z * s, d.y + y, d.z - x * s + z * c]; };
-export const inward = (d: Deck, x: number, y: number, z: number): V3 => { const c = Math.cos(d.ry), s = Math.sin(d.ry), a = x - d.x, b = z - d.z; return [a * c - b * s, y - d.y, a * s + b * c]; };
+export const outward = (d: Frame, x: number, y: number, z: number): V3 => { const c = Math.cos(d.ry), s = Math.sin(d.ry); return [d.x + x * c + z * s, d.y + y, d.z - x * s + z * c]; };
+export const inward = (d: Frame, x: number, y: number, z: number): V3 => { const c = Math.cos(d.ry), s = Math.sin(d.ry), a = x - d.x, b = z - d.z; return [a * c - b * s, y - d.y, a * s + b * c]; };
 
 const CELL = 4, key = (x: number, z: number) => (Math.floor(x / CELL) + 4096) * 8192 + Math.floor(z / CELL) + 4096;
 class Bins<T extends { x: number; z: number; w: number; d: number; ry: number }> {

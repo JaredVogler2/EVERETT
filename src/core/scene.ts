@@ -68,7 +68,7 @@ export type Beat =
   | { b: 'go'; who: Pid; to: Handle; gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean }
   | { b: 'do'; who: Pid; act: string; at?: Handle; text?: string; loop?: boolean; hand?: 'L' | 'R'; s?: number }
   | { b: 'be'; who: Pid; mark?: Handle; stance?: Stance; gaze?: Handle | null; mood?: [number, number]; out?: boolean }
-  | { b: 'me'; mark?: Handle; look?: Handle; stance?: Stance; act?: Gesture; at?: Handle; s?: number }
+  | { b: 'me'; mark?: Handle; look?: Handle; stance?: Stance; act?: Gesture; at?: Handle; s?: number; gait?: 'run' }
   | { b: 'thing'; id: string; at: Handle | null; state?: string | number; text?: string }
   | { b: 'ride'; id: string; leaves: number; arrives: number; from: 'west' | 'east' | 'road' | 'north' | 'south' }
   | { b: 'set'; piece: string; opt: Record<string, string | number | boolean> }
@@ -195,7 +195,7 @@ export class Scene {
   }
   looks(who: Pid, at: Handle | null): this { const p = this.stage.cast[who]; if (p) p.gaze = at; return this.push({ b: 'be', who, gaze: at }); }
   feels(who: Pid, ease: number, joy: number): this { const p = this.stage.cast[who]; if (p) p.mood = [ease, joy]; return this.push({ b: 'be', who, mood: [ease, joy] }); }
-  me(o: { mark?: Handle; look?: Handle; stance?: Stance; act?: Gesture; at?: Handle; s?: number }): this {
+  me(o: { mark?: Handle; look?: Handle; stance?: Stance; act?: Gesture; at?: Handle; s?: number; /** All of the way is shown, however long it is. */ gait?: 'run' }): this {
     // Nobody walks across a room sitting down.
     if (o.mark && o.mark !== this.stage.you.mark) { this.stage.you.mark = o.mark; this.stage.you.stance = 'stand'; } if (o.look) this.stage.you.look = o.look; if (o.stance) this.stage.you.stance = o.stance;
     return this.push({ b: 'me', ...o });

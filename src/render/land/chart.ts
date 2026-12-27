@@ -82,6 +82,11 @@ export const dry = (x: number, z: number): number => FIRM + .16 * Math.sin(x * .
 /** The road to Marsh Row and on round to the bridge. It goes over the marsh on a bank that somebody has to keep putting back. */
 export const ROAD: readonly P2[] = [[249, 95.6], [249.6, 130], [252, 170], [253, 214], [258, 252], [286, 300], [350, 372], [470, 490], [650, 640]];
 export const offRoad = (x: number, z: number): number => { if (x < 235 || z < 90) return 99; let d = 99; for (let i = 0; i + 1 < ROAD.length; i++) { const [a, b] = ROAD[i], [c, e] = ROAD[i + 1], u = c - a, v = e - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v)); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } return d; };
+/** Somebody comes along the roads every spring with a saw on a pole. From here, which way the nearest one is, and how far to where nothing may hang low any more. */
+export function pruned(x: number, z: number): [number, number, number] | null {
+  let best: [number, number, number] | null = null, least = 24; const to = (a: number, b: number, half: number) => { const d = Math.hypot(a - x, b - z); if (d - half < least && d > .01) { least = d - half; best = [(a - x) / d, (b - z) / d, d - half]; } };
+  to(249, Math.max(-92, Math.min(96, z)), 6.4); for (let i = 0; i + 1 < ROAD.length; i++) { const [a, b] = ROAD[i], [c, e] = ROAD[i + 1], u = c - a, v = e - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v)); to(a + u * t, b + v * t, 3.1); } return best;
+}
 /** Islands of dry ground out in the marsh. Hammocks, people call them: cabbage palms and an oak that can swim. */
 export const HAMMOCKS: readonly (readonly [number, number, number])[] = [[236, -196, 15], [292, -268, 21], [238, -316, 13], [258, 330, 18], [306, 402, 24], [-252, -214, 14], [-300, -316, 22], [-250, 190, 15], [-300, 330, 22], [-318, 452, 20]];
 /** Where the railway runs: x at this z. It leaves town along the river and turns away from it. */
@@ -90,7 +95,21 @@ export const railAt = (z: number): number => { const c = Math.max(0, Math.abs(z)
 export const MADE: readonly (readonly [number, number, number])[] = [[-366, -394, 27]];
 /** Where the railway goes over water on legs. */
 export const trestle = (z: number): boolean => { const x = railAt(z); return creek(x, z) > .42; };
-export function height(x: number, z: number): number {
+/** Sand the river put down for now: where, half as long and wide as it is, which way it lies, how far it stands out. */
+export const BARS: readonly (readonly [number, number, number, number, number, number])[] = [[40, 640, 66, 12, 1.42, .36], [-96, 500, 44, 8.5, 1.78, .27], [170, 1190, 130, 24, .35, .42], [-420, 1120, 120, 22, -.5, .38]];
+/** The top of one, or a long way down. A little bent, the way the tide leaves things. */
+export function bar(x: number, z: number): number { let h = -9; for (const [bx, bz, l, w, ry, up] of BARS) { const dx = x - bx, dz = z - bz; if (Math.abs(dx) > l + w * 3 || Math.abs(dz) > l + w * 3) continue; const c = Math.cos(ry), s = Math.sin(ry), u = (dx * c + dz * s) / l, v = (dz * c - dx * s) / w + 1.1 * u * u - .3, q = Math.hypot(u, v) * (.86 + .28 * noise(x * .045 + bx, z * .045)); h = Math.max(h, q < 1 ? up * (1 - q * q) : (1 - q) * 1.9); } return h; }
+export function height(x: number, z: number): number { const b = bar(x, z); return b > -5.5 ? Math.max(b, floor(x, z)) : floor(x, z); }
+/** The bank of the marsh road, `o` from its middle where the road is `y` high: a shoulder to walk on, then down at a slope that holds, and at its foot into the ground. */
+export const shoulder = (x: number, z: number, o: number, y = 2.2): number => { const land = height(x, z); return o > 7.5 ? z > 280 ? -.3 : land - .08 : Math.max(land + .012, y - .055 - .04 * (o - 2.75) - .5 * Math.max(0, o - 4.6)); };
+/** Where that bank is laid down, from the edge of the road outward. */
+export const BANK = [2.75, 3.7, 4.6, 6, 7.6] as const;
+/** What is underfoot beside the road along Marsh Row: the bank between two of its threads, or the ground if that is higher. */
+export const beside = (x: number, z: number): number => {
+  let d = 99, u = 0, v = 0; for (let i = 0; i < 6; i++) { const [a, b] = ROAD[i], [c, e] = ROAD[i + 1], p = c - a, q = e - b, t = clamp(((x - a) * p + (z - b) * q) / (p * p + q * q)), f = x - a - p * t, g = z - b - q * t, l = Math.hypot(f, g); if (l < d) { d = l; u = f / (l || 1); v = g / (l || 1); } }
+  const land = height(x, z), i = BANK.findIndex(o => o >= d); if (i < 0) return land; const a = BANK[Math.max(0, i - 1)], b = BANK[Math.max(1, i)], y = (o: number) => shoulder(x + u * (o - d), z + v * (o - d), o); return Math.max(land, y(a) + (y(b) - y(a)) * Math.max(0, (d - a) / (b - a))) + .02;
+};
+function floor(x: number, z: number): number {
   const r = reachAt(x, z); if (!r) { const e = x > 0 ? x - 214 : -240 - x; return e > 5 ? dry(x, z) : Math.max(-5.5, e < 0 ? e * .22 : e * .4); }
   const s = Math.abs(z), [a, b] = shore(r, s), room = Math.abs(b - a), m = (x - a) * r.bank, wob = (noise(x * .09, z * .09) - .5) * 3 + (noise(x * .028 + 40, z * .028) - .5) * 9 * ease(80, 170, s), e = m + wob * Math.min(1, room / 40), near = Math.min(1, room / 26);
   // Out in the river, up the mud, over the lip where the tallest grass is, and flat after that.

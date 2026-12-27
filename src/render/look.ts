@@ -11,7 +11,7 @@ const KEYS: readonly { at: number; lamps: number; haze: number; exposure: number
   { at: 0, lamps: 1, haze: 1500, exposure: 1.9 }, { at: 330, lamps: .95, haze: 900, exposure: 1.7 }, { at: 385, lamps: .55, haze: 700, exposure: 1.2 }, { at: 470, lamps: .06, haze: 1500, exposure: .92 }, { at: 720, lamps: 0, haze: 3200, exposure: .82 },
   { at: 930, lamps: .02, haze: 2900, exposure: .86 }, { at: 1040, lamps: .22, haze: 2100, exposure: .96 }, { at: 1090, lamps: .62, haze: 1700, exposure: 1.04 }, { at: 1106, lamps: .86, haze: 1500, exposure: 1.12 }, { at: 1122, lamps: 1, haze: 1400, exposure: 1.25 }, { at: 1160, lamps: 1, haze: 1400, exposure: 1.7 }, { at: 1230, lamps: 1, haze: 1500, exposure: 1.9 }, { at: 1440, lamps: 1, haze: 1500, exposure: 1.9 },
 ];
-const LAMPS = 8, OUTS = 4;
+const LAMPS = 8, OUTS = 6;
 
 const halves = new Uint16Array(SKY_W * SKY_H * 4), skyTexture = new DataTexture(halves, SKY_W, SKY_H, RGBAFormat, HalfFloatType);
 skyTexture.minFilter = skyTexture.magFilter = LinearFilter; skyTexture.wrapS = skyTexture.wrapT = ClampToEdgeWrapping; skyTexture.generateMipmaps = false;
@@ -67,6 +67,8 @@ look.uClouds.value = none;
 
 const { sin, cos, tan, acos, asin, max, min, abs, PI } = Math;
 const smooth = (a: number, b: number, v: number) => { const t = max(0, min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How much of a day there is in a window, by how high the sun is. It starts a little before the sun does. */
+export const daylit = (up: number): number => smooth(-.02, .16, up);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lum = (c: ArrayLike<number>) => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 

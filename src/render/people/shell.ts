@@ -6,6 +6,7 @@ import type { Look } from '../../core/cast.ts';
 import { B, SKINNED } from './bones.ts';
 import { body } from './data.ts';
 import type { Sculpted } from './model.ts';
+import { eyes, sitters } from './card.ts';
 import type { Lump } from './pile.ts';
 import { ACTS, coat, shadowCoat } from './shade.ts';
 import { begin, movements, pictures, sheets, unitLines, unitSteps } from './sheets.ts';
@@ -46,9 +47,9 @@ class Watch extends Object3D {
 export class Shell {
   readonly node = new Watch(); readonly mesh: SkinnedMesh; readonly mine: Mine; readonly joints = new Joints(); /** 0 near, 1 middling, 2 far, or let the distance say */ level = -1; now = 1; /** how far the change from the near shape to the middling one has come, where it is going, and how much of them is gone altogether */ private g = 1; private to = 1; private was = -1; private gone = 0; private both: Group_[]; private readonly rest = { value: 0 }; readonly ready: Promise<void>;
   private ways: Group_[][]; private coats: ShaderMaterial[]; private full: number; private warm: number; private over = false;
-  readonly made: Sculpted;
+  readonly made: Sculpted; /** the last picture they were in the room for */ seen = -9;
   constructor(made: Sculpted, look: Look) {
-    this.made = made; begin(); if (typeof document !== 'undefined') movements(); const g = geometryOf(made.lump), R = made.lump.runs, way = (list: [number, number][]) => list.filter(([r]) => R[r][1] > 0).map(([r, m]) => ({ start: R[r][0], count: R[r][1], materialIndex: m })); this.mine = tinted(made, look); this.warm = this.mine.uMe.value[3].x; this.full = made.big;
+    this.made = made; sitters.add(this); begin(); if (typeof document !== 'undefined') movements(); const g = geometryOf(made.lump), R = made.lump.runs, way = (list: [number, number][]) => list.filter(([r]) => R[r][1] > 0).map(([r, m]) => ({ start: R[r][0], count: R[r][1], materialIndex: m })); this.mine = tinted(made, look); this.warm = this.mine.uMe.value[3].x; this.full = made.big;
     const near = way([[0, 0], [1, 1], [2, 2]]), middle = way([[3, 3]]), far = way([[4, 3]]); this.ways = [near.length ? near : middle, middle, far.length ? far : middle]; const lines = Math.max(1, unitLines), all = coat('all', lines, { ...this.mine, uGone: this.rest }); /* whoever is only made for a distance has the one coat in every place: the renderer looks at each when it warms up */ this.coats = near.length ? [coat('skin', lines, this.mine), coat('cloth', lines, this.mine), coat('hair', lines, this.mine), all] : [all, all, all, all]; g.groups = this.ways[1]; this.both = near.length ? [...this.ways[0], ...this.ways[1]] : this.ways[1];
     const m = this.mesh = new SkinnedMesh(g, this.coats); m.bindMode = DetachedBindMode; m.skeleton = this.joints; m.castShadow = m.receiveShadow = true; m.customDepthMaterial = shadow(); g.boundingSphere = m.boundingSphere = new Sphere(new Vector3(0, made.height * .55, 0), made.height * .95); this.node.shell = this; this.node.add(m);
     // One draw is enough for a shadow. Near by it is the middling shape's; from there on, and in the sun's wider pictures, the far one's.
@@ -67,7 +68,7 @@ export class Shell {
   private async paint(): Promise<void> { for (let n = 0; !this.over; n++) { try { await pictures(this.made.worn.map(w => w.name), skinsFor(this.made.years, this.made.who.fem)); settle(this.mine, this.made); return; } catch { await new Promise(f => setTimeout(f, Math.min(8000, 400 * 2 ** n))); } } }
   /** Which way to draw them for this camera, and which way they are facing. */
   look(camera: Camera): void {
-    const m = this.mesh, W = m.matrixWorld.elements, first = (camera.layers.mask & 4) !== 0; let l = this.level, off = 0; if (l < 0) { V.setFromMatrixPosition(camera.matrixWorld); const c = camera as PerspectiveCamera, wide = c.isPerspectiveCamera ? Math.tan(c.fov * Math.PI / 360) / WIDE : 1, d = Math.hypot(V.x - W[12], V.y - W[13] - this.made.height * .7, V.z - W[14]) * wide; off = d; const k = this.now === 0 ? 1.12 : 1, q = this.now === 2 ? .92 : 1; let c2 = counts.get(camera); if (!c2) counts.set(camera, c2 = new Count()); if (c2.who.has(this)) c2.close(); c2.who.add(this); V.set(W[12], W[13] + this.made.height * .6, W[14]).applyMatrix4(camera.matrixWorldInverse); const t = c.isPerspectiveCamera ? Math.tan(c.fov * Math.PI / 360) : 1; if (V.z < .3 && Math.abs(V.x) < -V.z * t * (c.aspect || 1) + 1 && Math.abs(V.y) < -V.z * t + 1.3) c2.far.push(d);
+    if (camera === eyes.camera) this.seen = eyes.now; const m = this.mesh, W = m.matrixWorld.elements, first = (camera.layers.mask & 4) !== 0; let l = this.level, off = 0; if (l < 0) { V.setFromMatrixPosition(camera.matrixWorld); const c = camera as PerspectiveCamera, wide = c.isPerspectiveCamera ? Math.tan(c.fov * Math.PI / 360) / WIDE : 1, d = Math.hypot(V.x - W[12], V.y - W[13] - this.made.height * .7, V.z - W[14]) * wide; off = d; const k = this.now === 0 ? 1.12 : 1, q = this.now === 2 ? .92 : 1; let c2 = counts.get(camera); if (!c2) counts.set(camera, c2 = new Count()); if (c2.who.has(this)) c2.close(); c2.who.add(this); V.set(W[12], W[13] + this.made.height * .6, W[14]).applyMatrix4(camera.matrixWorldInverse); const t = c.isPerspectiveCamera ? Math.tan(c.fov * Math.PI / 360) : 1; if (V.z < .3 && Math.abs(V.x) < -V.z * t * (c.aspect || 1) + 1 && Math.abs(V.y) < -V.z * t + 1.3) c2.far.push(d);
       l = d < c2.near * k ? 0 : d < c2.middle * q ? 1 : 2; } if (first || this.was < 0) { this.now = l; this.to = l ? 1 : 0; /* a cut to somewhere else is not a walk past */ if (this.was < 0 || this.level >= 0 || Math.abs(off - this.was) > .6) this.g = this.to; this.was = off; this.dress(); } else { m.geometry.groups = this.ways[l]; this.mine.uGone.value = this.rest.value = this.gone; }
     this.turn(B.head, this.mine.uSkull.value, W); this.turn(B.eyeL, this.mine.uEyes.value[0], W); this.turn(B.eyeR, this.mine.uEyes.value[1], W);
   }
@@ -82,7 +83,7 @@ export class Shell {
   /** Over a few frames one shape goes and the other comes, in the same grain, so that nobody sees a face change. */
   tick(dt: number) { if (this.g === this.to) return; this.g = this.to ? Math.min(1, this.g + dt / .26) : Math.max(0, this.g - dt / .26); this.dress(); }
   private dress() { const half = this.g > 0 && this.g < 1 && !this.gone && this.both !== this.ways[1]; /* whoever was only made for a distance has nothing to change into */ this.mesh.geometry.groups = half ? this.both : this.ways[this.now]; this.mine.uGone.value = half ? this.g : this.gone; this.rest.value = half ? -this.g : this.gone; }
-  dispose() { this.over = true; this.mesh.geometry.dispose(); this.joints.dispose(); for (const c of new Set(this.coats)) c.dispose(); this.node.removeFromParent(); }
+  dispose() { this.over = true; sitters.delete(this); this.mesh.geometry.dispose(); this.joints.dispose(); for (const c of new Set(this.coats)) c.dispose(); this.node.removeFromParent(); }
 }
 let depth: ShaderMaterial | null = null; const shadow = () => depth ??= shadowCoat({ uHair: sheets.uHair });
 void SKINNED; void body;

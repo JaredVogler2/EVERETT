@@ -7,24 +7,27 @@ import { DataTexture, InstancedBufferAttribute, InstancedBufferGeometry, BufferA
 import { around } from './around.ts';
 import { bounced } from './bounce/bounce.ts';
 import { CLOUDS, COMMON, LIGHT, MATTER } from './glsl.ts';
+import { ACROSS, grove } from './grove.ts';
 import { KIND, KINDS, SHEET, STRIDE } from './land/kinds.ts';
 import { look } from './look.ts';
 import { fileAt, leafy, matter } from './matter.ts';
 
 const none = (): Texture => { const t = new DataTexture(new Uint8Array([90, 100, 60, 0]), 1, 1); t.needsUpdate = true; return t; };
-const own = { uWoodA: { value: none() }, uWoodB: { value: none() }, uKind: { value: KINDS.map((k, i) => new Vector4(k.half * 2 / k.high, 7 + 16 * k.leaf, i === KIND.gum ? 1 : 0, 0)) } };
+const own = { uWoodA: { value: none() }, uWoodB: { value: none() }, uKind: { value: KINDS.map((k, i) => new Vector4(k.half * 2 / k.high, 7 + 16 * k.leaf, i === KIND.gum ? 1 : 0, 0)) }, /** How far each of them has gone over from its picture into a tree that stands there (grove.ts), and whether that counts here. */ uLevel: { value: none() }, uSolid: { value: 0 } };
 
 const VERT = /* glsl */`
 #include <common>
 #include <shadowmap_pars_vertex>
-attribute vec4 aStand, aHow; uniform vec4 uKind[${KINDS.length}]; uniform float uTime; uniform vec3 uWind;
-varying vec3 vAt, vRight, vToward; varying vec2 vCell; varying vec4 vHow; varying vec2 vWhat;
+attribute vec4 aStand, aHow; uniform vec4 uKind[${KINDS.length}]; uniform sampler2D uLevel; uniform float uTime, uSolid; uniform vec3 uWind;
+varying float vBuilt; varying vec3 vAt, vRight, vToward; varying vec2 vCell; varying vec4 vHow; varying vec2 vWhat;
 void main(){
   int k=int(aHow.x+.5); vWhat=uKind[k].yz; vec3 foot=(modelMatrix*vec4(aStand.xyz,1.)).xyz, to=vec3(cameraPosition.x-foot.x,0.,cameraPosition.z-foot.z); to/=max(length(to),1e-3); vRight=vec3(to.z,0.,-to.x); vToward=to;
+  // Near enough, it is no picture: it stands there (grove.ts).
+  vBuilt=uSolid>.5?texelFetch(uLevel,ivec2(gl_InstanceID%${ACROSS},gl_InstanceID/${ACROSS}),0).r:0.;
   float h=aStand.w,w=h*uKind[k].x*abs(aHow.y); vec2 c=position.xy;
   vec3 at=foot+vRight*c.x*w+vec3(0.,c.y*h-.02*h,0.); at.xz+=uWind.xz*c.y*c.y*h*.006*sin(uTime*(.7+aHow.z*.5)+foot.x*.11+foot.z*.07); vAt=at;
   vec2 u=vec2(aHow.y<0.?.5-c.x:.5+c.x,c.y); vCell=(vec2(float(k%${SHEET.cols}),float(${SHEET.rows - 1}-k/${SHEET.cols}))+u)/vec2(${SHEET.cols}.,${SHEET.rows}.); vHow=vec4(aHow.y<0.?-1.:1.,aHow.z,aHow.w,c.y);
-  vec4 worldPosition=vec4(at,1.); gl_Position=projectionMatrix*viewMatrix*worldPosition;
+  vec4 worldPosition=vec4(at,1.); gl_Position=projectionMatrix*viewMatrix*worldPosition; if(vBuilt>.995) gl_Position=vec4(0.,0.,2.,1.);
   #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
   for(int i=0;i<NUM_DIR_LIGHT_SHADOWS;i++) vDirectionalShadowCoord[i]=vec4(0.);
   #endif
@@ -39,7 +42,7 @@ ${CLOUDS}
 ${MATTER}
 ${LIGHT}
 uniform sampler2D uWoodA, uWoodB; uniform float uFine, uWet;
-varying vec3 vAt, vRight, vToward; varying vec2 vCell, vWhat; varying vec4 vHow;
+varying float vBuilt; varying vec3 vAt, vRight, vToward; varying vec2 vCell, vWhat; varying vec4 vHow;
 void main(){
   vec4 A=texture2D(uWoodA,vCell); vec2 px=vCell*vec2(${SHEET.cols * SHEET.cell}.,${SHEET.rows * SHEET.cell}.),gx=dFdx(px),gy=dFdy(px); float mip=max(.5*log2(max(dot(gx,gx),dot(gy,gy))+1e-9),0.),side=fract(vCell.x*${SHEET.cols}.),rim=exp2(mip)/${SHEET.cell}.;
   // Small pictures of one tree run into the next one on the sheet, so they stop a little short of it.
@@ -47,14 +50,14 @@ void main(){
   // The picture ends at a hand's breadth. Below that its edge is broken up the way leaves would do it.
   vec2 on=vec2(dot(vAt,vRight),vAt.y); float wide=max(length(vec2(dFdx(on.x),dFdy(on.x))),1e-4),near=1.-smoothstep(.035,.20,wide),leaves=1.;
   if(near>.01&&a>.02){ vec4 k=kind(int(vWhat.x+.5),0); vec4 q=texture2D(uMatA,vec3(on*.62+vHow.y*7.,k.x)),w=texture2D(uMatA,vec3(on.yx*.29+vHow.y*3.,k.x)); a+=((q.a-.40)*.62+(w.a-.40)*.50)*near*(1.-.85*smoothstep(.9,1.,A.a)); leaves=mix(1.,.62+.62*q.a+.36*w.a,near*smoothstep(.02,.18,vHow.w)); }
-  float cover=uFine>.5&&uDirect<.5?clamp((a-.5)/max(fwidth(a),.45)+.5,0.,1.):a<mix(.45,.12+.70*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))),smoothstep(.3,2.,mip))?0.:1.; if(cover<.03) discard;
+  float cover=uFine>.5&&uDirect<.5?clamp((a-.46)/max(fwidth(a),mix(.62,.86,smoothstep(.5,2.5,mip)))+.5,0.,1.):a<mix(.45,.12+.70*fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))),smoothstep(.3,2.,mip))?0.:1.; if(cover<.03||vBuilt>.001&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<vBuilt) discard;
   // Which part of the sky sees this leaf. What the sun reaches is that, asked in one direction.
   vec4 F=texture2D(uWoodB,vCell); vec3 o=(F.xyz-.5)/1.5,V=normalize(cameraPosition-vAt); o.x*=vHow.x; o=vRight*o.x+vec3(0.,o.y,0.)+vToward*o.z; float open_=F.w/1.6,under=mix(1.,smoothstep(-.10,.80,vHow.w),vHow.z);
-  float sees=smoothstep(.10,.92,(open_+3.*dot(o,uSun))/(.5+.75*max(uSun.y,0.)))*under, back=dot(V,uSun);
+  float sees=smoothstep(.22,1.05,(open_+3.*dot(o,uSun))/(.5+.75*max(uSun.y,0.)))*under, back=dot(V,uSun);
   vec3 body=A.rgb*A.rgb*mix(vec3(.78,.86,.92),vec3(1.20,1.08,.94),vHow.y)*leaves*mix(vec3(1.),vec3(2.7,.86,.55),vWhat.y*uSeason.y), warm=body*vec3(1.14,1.14,.58); if(uWet>.004) body*=1.-.28*uWet;
   airAt(vAt,vec3(0.,1.,0.),1.); vec3 sun=uSunColor*sees*smoothstep(-.05,.02,uSun.y);
   // A crown is ten thousand leaves turned every way there is. With the sun behind you they send it back, and with the sun behind them they let it through.
-  vec3 c=sun*(body*(.62+.24*back)+warm*(.18-.12*back+1.1*pow(clamp(-back,0.,1.),7.))); c+=(body*page(normalize(o+vec3(0.,.08,0.)))+warm*page(-V)*.16)*min(open_*2.1,1.)*mix(.45,1.,under);
+  vec3 c=sun*mix(.50,.71,smoothstep(.05,.6,uSun.y))*(body*(.62+.24*back)+warm*(.18-.12*back+1.1*pow(clamp(-back,0.,1.),7.))); c+=1.10*(body*page(normalize(o+vec3(0.,.08,0.)))+warm*page(-V)*.16)*min(open_*2.1,1.)*mix(.45,1.,under);
   vec4 h=hazeAt(vAt,cameraPosition); c=mix(c,h.rgb,h.a); gl_FragColor=vec4(grade(c,gl_FragCoord.xy),uDirect>.5?1.:cover);
 }`;
 
@@ -62,13 +65,14 @@ let shown: ShaderMaterial | null = null;
 const material = (): ShaderMaterial => shown ??= new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG.replaceAll('LAMPS', '8'), lights: true, alphaToCoverage: true, uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...look, ...matter, ...bounced, ...around, ...leafy, ...own } });
 
 const card = new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]);
-/** Trees as they come from the shop (`Mesh.trees`), standing. */
-export function stand(trees: Float32Array): Mesh {
+/** Trees as they come from the shop (`Mesh.trees`), standing: their pictures, and the ones among them that are near. */
+export function stand(trees: Float32Array, shader: { shown: string; cast: string }): Mesh[] {
   const g = new InstancedBufferGeometry(), n = trees.length / STRIDE, at = new Float32Array(n * 4), how = new Float32Array(n * 4), mid = new Vector3(), p = new Vector3(); let r = 0;
   for (let i = 0; i < n; i++) { at.set(trees.subarray(i * STRIDE, i * STRIDE + 4), i * 4); how.set(trees.subarray(i * STRIDE + 4, i * STRIDE + 8), i * 4); mid.x += at[i * 4] / n; mid.y += at[i * 4 + 1] / n; mid.z += at[i * 4 + 2] / n; }
   for (let i = 0; i < n; i++) r = Math.max(r, p.set(at[i * 4], at[i * 4 + 1], at[i * 4 + 2]).distanceTo(mid) + at[i * 4 + 3] * 1.2);
   g.setAttribute('position', new BufferAttribute(card, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aStand', new InstancedBufferAttribute(at, 4)); g.setAttribute('aHow', new InstancedBufferAttribute(how, 4)); g.instanceCount = n; g.boundingSphere = new Sphere(mid, r);
-  const m = new Mesh(g, material()); m.castShadow = false; m.receiveShadow = false; return m;
+  const m = new Mesh(g, material()), near = grove(trees, shader); m.name = 'woods'; m.castShadow = false; m.receiveShadow = false;
+  m.onBeforeRender = (_r, _s, camera) => { own.uSolid.value = near.aim(camera) ? 1 : 0; own.uLevel.value = near.level; material().uniformsNeedUpdate = true; }; return [m, near.mesh];
 }
 
 /** The sheet of pictures, taken apart for the graphics card. */

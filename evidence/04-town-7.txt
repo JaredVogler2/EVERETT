@@ -1,0 +1,36 @@
+Seed 7
+
+ year  people  homes  empty  works  looks  child  retired  alone  behind  boats  the works  diary  events     MB
+    0    2131    907     49   1046    146    601      246     28       0      7       open   2167       0    2.6
+    3    2110    918     44   1074    137    612      249     48      80      6       open   2633    4463    3.1
+    6    2168    944     29   1147    126    621      236     58      71      7       open   2717    9248    3.7
+    9    2179    964     48   1098    208    602      230     58     117      6       open   2771   14109    4.2
+   12    2210    991     49   1148    202    592      225     62     101      6       open   2748   19171    5.4
+   15    2197   1010     41   1212    170    544      225     73     109      6       open   2856   24328    6.0
+   18    2203   1036     53   1156    235    532      221     71     167      6       open   2938   29799    6.6
+   21    2111   1032     64   1149    196    490      231     67     143      6       open   2706   35187    7.8
+   24    2088   1029     63   1166    158    495      237     84     102      6       open   2645   40472    8.5
+   27    2087   1022     64   1121    190    488      246     75     111      6       open   2632   45484    9.1
+   30    2075   1023     49   1144    160    489      239     93     132      6       open   2605   50592    9.6
+
+What happened
+  ill 8407, well 7944, rentshort 5056, gave 4581, hired 4495, mended 2125, quit 2120, missed 1970, moved 1919, applied 1465, left 1239, nobody 1205, arrived 1060, refused 908, born 789, partnered 633, died 580, accepted 567, qualified 498, late 444, retired 440, letgo 383, parted 279, built 250, works 200, fellout 185, storm 160, promised 148, policy 79, started 77, broken 72, played 70, kept 59, madeup 55, evicted 45, shut 40, review 30, told 8, timetable 7
+
+How they hold together
+  10.3 ties each, 305 people who join two circles, 4715 who have ever lived here, 2696 things known, 148 promises, 1465 applications to learn a trade
+
+Money
+  households $5,552,122, firms $7,608,115, outside $75,104,331, works $-80,316,718, all $7,947,850. It has all been accounted for.
+
+The diary
+  2605 waiting, 473 at the deepest, 191460 done. review 2125, ill 265, home 62, well 23, apply 23, leave 23, qualify 21, couple 15, die 12, rent 8, start 7, hire 6, walls 2, birth 2, words 2, vow 2, arrive 1, week 1, payday 1, month 1, november 1, sample 1, courses 1
+
+Memory
+  9.6 MB: tables 3.8, sheets 5.6 (50592 events, 44546 routines, 33019 days off), diary 0.14
+
+Time
+  made in 94 ms cold and 26.5 ms warm, 30 years in 3669 ms (slowest year 425 ms)
+  copied in 1.2 ms, packed in 2.3 ms, unpacked in 2.3 ms, summed up in 26.2 ms
+  where somebody is: 9.0 ms on a day nobody has asked about, 3.4 ms at another minute of one that has been, 0.2 ms for somebody else at the same minute
+
+Digest a0419aa4a0f3f3c3

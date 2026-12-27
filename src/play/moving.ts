@@ -5,6 +5,7 @@ import { bits } from '../core/dice.ts';
 import { Glass } from '../render/mirror.ts';
 import { toGeometry } from '../render/paint.ts';
 import { MIRROR, WINGED, WINGS } from '../render/pieces/landing/round.ts';
+import type { Mesh as Cut } from '../render/kit.ts';
 import type { Options } from '../render/pieces/index.ts';
 import { Iron } from './bar.ts';
 import type { Area } from './layout.ts';
@@ -23,6 +24,9 @@ class Flip { readonly root = new Group(); private pages: Mesh[] = []; at = 0; to
 
 export class Moving {
   private set: TownSet; private shop: Shop; private made = new Map<string, Promise<void>>(); private hung: { o: Object3D; on: string }[] = [];
+  /** Her door when it is shut, for whoever would like to know if they can get by. */
+  shut: Cut | null = null;
+  /** How far round the wheel of the bus is. */ get turned_(): number { return this.steer.rotation.x; }
   readonly doors = new Flip(); readonly bill = new Flip(); private steer = new Object3D(); private tyres: Object3D[] = []; private fan = new Object3D(); private head = new Object3D(); private bit = new Object3D(); private crank = new Object3D(); private third = new Object3D(); readonly handle = new Object3D(); /** Where a hand goes on it. The bobbin turns in your hand, so this doesn't. */ readonly knob = new Object3D();
   private flock: { body: InstancedMesh; left: InstancedMesh; right: InstancedMesh; still: InstancedMesh } | null = null; private waders: { root: Group; neck: Object3D; seed: number }[] = [];
   private went = 0; private lastBus = new Vector3(); private turned = 0; private count = 0;
@@ -44,7 +48,7 @@ export class Moving {
 
   async need(area: Area): Promise<void> {
     if (area === 'bus') await this.once('bus', async () => {
-      const [tyre, wheel, ...leaves] = await Promise.all([this.cut('busTyre'), this.cut('busWheel'), ...[0, .25, .5, .75, 1].map(open => this.shop.cut('busDoor', { open }))]); for (const c of leaves) if (c?.index.length) this.doors.add(this.set.piece(c)); this.set.bodies.bus.group.add(this.doors.root);
+      const [tyre, wheel, ...leaves] = await Promise.all([this.cut('busTyre'), this.cut('busWheel'), ...[0, .25, .5, .75, 1].map(open => this.shop.cut('busDoor', { open }))]); this.shut = leaves[0]; for (const c of leaves) if (c?.index.length) this.doors.add(this.set.piece(c)); this.set.bodies.bus.group.add(this.doors.root);
       const glass = (g: Glass, on: string, turn: number, tip: number) => { const o = new Object3D(); o.rotation.set(tip, turn, 0, 'YXZ'); o.add(g.mesh); this.hang(o, on); this.set.stage.glasses.push(g); };
       glass(new Glass(MIRROR.edge, { bulge: MIRROR.bulge }), 'bus.mirror', MIRROR.turn, MIRROR.tip); WINGS.forEach((w, i) => glass(new Glass(WINGED, { round: true, bulge: .24, deep: 80, lift: .0025 }), i ? 'bus.wing' : 'bus.wingL', w.turn, w.tip));
       if (wheel) { const tip = new Object3D(); tip.rotation.z = TILT; this.steer.add(this.mesh(wheel)); tip.add(this.steer); const o = new Object3D(); o.add(tip); this.hang(o, 'bus.wheel'); }
@@ -64,15 +68,17 @@ export class Moving {
     if (area === 'ferry') await this.once('sweep', async () => { const [g, c] = await Promise.all([this.cut('sweep'), this.cut('crutch')]); if (g) { this.big.rotation.order = 'YXZ'; this.big.add(this.mesh(g)); } const o = new Object3D(); if (c) o.add(this.mesh(c)); o.add(this.big); o.position.set(...STERN); o.visible = false; this.big.userData.all = o; this.set.bodies.ferry.group.add(o); });
     if (area === 'landing' || area === 'yard' || area === 'ferry') await this.once('birds', async () => {
       const [body, sat, left, right, wader, neck] = await Promise.all([this.cut('gull'), this.cut('gull', { legs: 'down' }), this.cut('gullWing'), this.cut('gullWing', { side: 'R' }), this.cut('wader', { stance: 'one' }), this.cut('waderNeck')]);
-      if (body && sat && left && right) { const many = (g: BufferGeometry, n: number) => { const m = new InstancedMesh(g, this.set.paint, n); g.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4)); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.set.air.add(m); return m; }; this.flock = { body: many(body, FLY), left: many(left, FLY), right: many(right, FLY), still: many(sat, PERCH.length) }; }
+      if (body && sat && left && right) { const many = (g: BufferGeometry, n: number) => { const m = new InstancedMesh(g, this.set.paint, n); g.setAttribute('aTint', new InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4)); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true; this.set.air.add(m); return m; }; this.flock = { body: many(body, FLY + AFTER), left: many(left, FLY + AFTER), right: many(right, FLY + AFTER), still: many(sat, PERCH.length) }; }
       if (wader && neck) for (const [i, [x, y, z, ry]] of WADE.entries()) { const root = new Group(), n = new Object3D(); root.add(this.mesh(wader)); n.position.set(.178, .765, 0); n.add(this.mesh(neck)); root.add(n); root.position.set(x, y, z); root.rotation.y = ry; root.scale.setScalar(1.16); this.set.air.add(root); this.waders.push({ root, neck: n, seed: i * 7.3 }); }
     });
   }
 
+  /** Does she have her door open? Until she is about to go, and as soon as she is there. */
+  ajar(t: number): boolean { const b = this.set.trips.bus; return !b || t < b.leaves - .12 || t > b.arrives; }
   private m = new Matrix4(); private q = new Quaternion(); private q2 = new Quaternion(); private p = new Vector3(); private one = new Vector3(1, 1, 1); private hinge = new Vector3(); private wing = new Quaternion();
   update(dt: number, t: number, time: number, eye: Vector3, still: boolean) {
     const s = this.set, bus = s.bodies.bus, minute = ((t % 1440) + 1440) % 1440;
-    if (this.doors.full) { const open = !bus.under && (s.trips.bus ? t < s.trips.bus.leaves - .12 || t > s.trips.bus.arrives : true); this.doors.to = open ? 1 : 0; this.doors.at += clamp(this.doors.to - this.doors.at, -dt * 1.15, dt * 1.15); this.doors.show(smooth(this.doors.at)); }
+    if (this.doors.full) { const open = !bus.under && this.ajar(t); this.doors.to = open ? 1 : 0; this.doors.at += clamp(this.doors.to - this.doors.at, -dt * 1.15, dt * 1.15); this.doors.show(smooth(this.doors.at)); }
     { const g = bus.group.position, d = g.distanceTo(this.lastBus); if (d < 4) { this.went += d; const v = bus.deck.ry - this.turned; this.steer.rotation.x += ((d > 1e-4 ? clamp(-v / d * 9, -2.6, 2.6) : 0) - this.steer.rotation.x) * ease(5, dt); } this.lastBus.copy(g); this.turned = bus.deck.ry; for (const o of this.tyres) o.rotation.z = -this.went / .44 * o.userData.side; }
     const shift = minute > 435 && minute < 1005 && !(minute > 718 && minute < 765); if (!still && minute > 330 && minute < 1300) this.fan.rotation.y += dt * 4.4;
     // The machine only ever has one job on it, and somebody is always waiting for the next.
@@ -94,11 +100,15 @@ export class Moving {
       this.q.setFromAxisAngle(UP, yaw).multiply(this.q2.setFromAxisAngle(SIDE, climb * .7)).multiply(this.q2.setFromAxisAngle(ALONG, bank)); this.m.compose(c, this.q, this.one); f.body.setMatrixAt(i, this.m);
       const flap = .10 + Math.sin(t * 8.4 + i * 3) * .62 * beat; for (const [m, s] of [[f.left, -1], [f.right, 1]] as const) { this.hinge.set(.03, .03, s * .045).applyQuaternion(this.q).add(c); this.wing.copy(this.q).multiply(this.q2.setFromAxisAngle(ALONG, -s * flap)); this.m.compose(this.hinge, this.wing, this.one); m.setMatrixAt(i, this.m); }
     }
+    // Whoever is not doing that is behind the shrimp boat, telling it so.
+    const her = this.set.traffic.her, off = !her.out || her.nets || this.set.now.year >= 34 || Math.hypot(her.x - eye.x, her.z - eye.z) > 460; for (let i = 0; i < AFTER; i++) { const j = FLY + i; if (off) { this.m.makeScale(0, 0, 0); f.body.setMatrixAt(j, this.m); f.left.setMatrixAt(j, this.m); f.right.setMatrixAt(j, this.m); continue; }
+      const u = t * (.5 + .3 * rnd(i, 21)) + i * 1.9, on = -9 - 4.5 * i * .8 + Math.sin(u) * 3.4, side = Math.sin(u * .73 + i * 2.4) * 4.2, up = 4.4 + 2.2 * rnd(i, 22) + Math.sin(u * 1.31) * 1.7, cy = Math.cos(her.ry), sy = Math.sin(her.ry); this.p.set(her.x + cy * on + sy * side, up, her.z - sy * on + cy * side); this.q.setFromAxisAngle(UP, her.ry + Math.cos(u * .73 + i * 2.4) * .5).multiply(this.q2.setFromAxisAngle(ALONG, Math.sin(u * .73 + i * 2.4) * .4)); this.m.compose(this.p, this.q, this.one); f.body.setMatrixAt(j, this.m);
+      const flap = .12 + Math.sin(t * 8.9 + i * 2.3) * .55 * smooth(clamp(Math.cos(u * 1.31) * 1.5 + .3, 0, 1)), c = this.p.clone(); for (const [m, s] of [[f.left, -1], [f.right, 1]] as const) { this.hinge.set(.03, .03, s * .045).applyQuaternion(this.q).add(c); this.wing.copy(this.q).multiply(this.q2.setFromAxisAngle(ALONG, -s * flap)); this.m.compose(this.hinge, this.wing, this.one); m.setMatrixAt(j, this.m); } }
     PERCH.forEach(([x, y, z], i) => { const d = still ? 0 : Math.sin(time * .13 + i * 4) * .5; this.q.setFromAxisAngle(UP, i * 1.9 + d); this.m.compose(this.p.set(x, y + .181, z), this.q, this.one); f.still.setMatrixAt(i, this.m); });
     f.body.instanceMatrix.needsUpdate = f.left.instanceMatrix.needsUpdate = f.right.instanceMatrix.needsUpdate = f.still.instanceMatrix.needsUpdate = true;
   }
 }
-const SIDE = new Vector3(0, 0, 1), FLY = 9;
+const SIDE = new Vector3(0, 0, 1), FLY = 9, AFTER = 6;
 /** Posts with somebody on them. */
 const PERCH: [number, number, number][] = [[188.36, 2.86, 2.3], [215.6, 3.1, -16.4], [-188.4, 2.92, -2.35], [231.6, 5.02, 3.1]];
 /** Shallow water, and nobody about. */

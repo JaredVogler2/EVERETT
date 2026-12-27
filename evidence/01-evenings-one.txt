@@ -1,0 +1,13 @@
+                                                    Nell Kit Ruth      ferry         the one place         a story   the hall  bus           the six   Ari         train   
+as it is                                            sail keep leave    6:10–6:19     Kit, launch, 6:32     broken    broken    6:20–6:30     6 of 6    missed it   3 of 3  
+the crossing takes ten minutes                      sail keep leave    6:10–6:20     Kit, launch, 6:32     broken    broken    6:20–6:30     6 of 6    missed it   3 of 3  
+the crossing takes eleven                           sail keep leave    6:10–6:21     Kit, launch, 6:32     broken    broken    6:20–6:30     0 of 6    missed it   3 of 3  
+two minutes of weather                              sail keep leave    6:10–6:21     Kit, launch, 6:34     broken    broken    6:20–6:30     0 of 6    missed it   3 of 3  
+as it is                                            wait keep hold     6:14–6:23     Kit, ferry, 6:23      kept      broken    6:23–6:33     6 of 6    on it       0 of 3  
+they reach the pier at 6:15, a minute late          wait keep hold     6:14–6:23     Kit, launch, 6:32     broken    broken    6:23–6:33     6 of 6    on it       0 of 3  
+they reach it at 6:17, a minute after the launch    wait keep hold     6:14–6:23     nobody                broken    broken    6:23–6:33     6 of 6    on it       0 of 3  
+Ari comes at 6:23, the minute the bus leaves        wait keep hold     6:14–6:23     Kit, ferry, 6:23      kept      broken    6:23–6:33     6 of 6    on it       0 of 3  
+Ari comes at 6:24                                   wait keep hold     6:14–6:23     Kit, ferry, 6:23      kept      broken    6:23–6:33     6 of 6    missed it   0 of 3  
+the bus has seven seats                             wait keep hold     6:14–6:23     Kit, ferry, 6:23      kept      broken    6:23–6:33     3 of 6    on it       0 of 3  
+
+Both of them with a fare, at the last seat in the same minute, on 2000 evenings: Kit gets it on 1013 of them and Jo on 987.

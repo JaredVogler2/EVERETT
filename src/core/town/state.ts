@@ -314,6 +314,8 @@ export class State {
   age(p: number): number { return Math.floor((this.now - this.people.born[p]) / YEAR); }
   /** A scene has said they are staying for now. */
   stays(p: number): boolean { return this.people.stay[p] > this.now; }
+  /** A scene is waiting to find them at their work. */
+  kept(p: number): boolean { return this.stays(p) && this.posts.given[this.people.post[p]] > this.now; }
   here(p: number): boolean { return p > 0 && p <= this.people.n && this.people.fate[p] === HERE; }
   /** A household's members, lowest number first. */
   members(h: number): number[] { const out: number[] = []; for (let p = this.houses.head[h]; p; p = this.people.next[p]) out.push(p); return out; }

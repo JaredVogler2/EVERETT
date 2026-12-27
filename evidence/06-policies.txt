@@ -1,0 +1,211 @@
+
+THE WORKS: 40 SEEDS, THIRTY YEARS, TEN WAYS OF RUNNING IT
+
+  Each is decided once, on the first evening, and after half a year the owners may think again. Two
+  are different. Counting jobs is insisted on every half year. A sale waits for the first day there
+  is somebody to buy.
+  
+  How long it lasts. Percent shut by the end of year 2, 6, 14 and 30, and against "as they are" on
+  the very same seed.
+                            yr 2  yr 6  yr 14  yr 30  years, mean  middle half  longer  same  shorter  open on two bays
+  ------------------------  ----  ----  -----  -----  -----------  -----------  ------  ----  -------  ----------------
+  as they are                  8    25     38     63         18.9      7 to 30       0    40        0                 5
+  mail plane asked for         5    23     35     58         19.8      8 to 30       6    29        5                 7
+  promised first              13    20     40     73         17.5      7 to 30       9    17       14                 4
+  easiest first                5    20     40     65         18.9      8 to 30      14    14       12                 2
+  count jobs, nothing else     5    25     40     65         18.2      7 to 30      13    16       11                 4
+  shut a bay tonight          13    28     48     78         15.4      6 to 30       7    15       18                 3
+  Linus on his own            20    43     48     63         16.1      3 to 30      12    10       18                 0
+  the crew buy it              3    10     23     53         22.5     15 to 30      16    11       13                 1
+  Astley buys it               0    10     10     25         26.6     30 to 30      20    15        5                 0
+  head office buys it          0    10     35     60         20.5     11 to 30      21     4       15                 1
+  
+  Who it is good for. Wages and what the owners took are for the whole thirty years, the rest while
+  it is open. The mail contract is the first time it came up.
+                            jobs a year  on time  big ones sent home  mail contract kept     wages  owners, net  pay held back  learned a trade  never paid  ride money  jig down
+  ------------------------  -----------  -------  ------------------  ------------------  --------  -----------  -------------  ---------------  ----------  ----------  --------
+  as they are                       151      82%                 0.4             1 of 38  $39,253k      $4,773k            $0k             10.2        $34k         $4k      2.2%
+  mail plane asked for              153      82%                 0.3             3 of 38  $41,882k      $5,087k            $0k             10.9        $40k         $4k      2.2%
+  promised first                    161      85%                 0.8            29 of 38  $35,583k      $4,224k            $0k              9.3        $44k         $5k      2.4%
+  easiest first                     168      88%                 2.0            30 of 39  $36,114k      $3,370k            $0k              9.8        $55k         $4k      2.4%
+  count jobs, nothing else          168      88%                 2.1            30 of 39  $34,980k      $3,440k            $0k              1.6        $42k         $0k      5.7%
+  shut a bay tonight                138      77%                 0.7             0 of 38  $27,919k      $2,972k            $0k              7.8        $36k         $5k      2.8%
+  Linus on his own                  140      79%                 0.5             4 of 36  $35,500k      $5,668k            $0k              6.8         $8k         $2k      1.6%
+  the crew buy it                   122      83%                 0.2             2 of 39  $47,374k      $6,140k          $519k              9.3        $26k         $4k      2.4%
+  Astley buys it                    176      89%                 0.0             7 of 40  $60,685k      $9,955k            $0k              5.7         $0k         $0k      1.1%
+  head office buys it                50      87%                 0.2            12 of 40  $44,220k      $8,284k            $0k              3.7         $1k         $0k      2.3%
+  
+  Regret. On each seed, how far this fell short of the best of the ten on that same seed, for each
+  side. The bracket is how often it was the best.
+                              hands, wages    owners, net  customers, on time   learners  owed and unpaid
+  ------------------------  --------------  -------------  ------------------  ---------  ---------------
+  as they are               $29,434k (10%)   $7,906k (3%)         10 pts (3%)  4.4 (23%)       $34k (55%)
+  mail plane asked for      $26,805k (10%)   $7,592k (3%)         10 pts (3%)  3.6 (28%)       $40k (63%)
+  promised first             $33,104k (8%)   $8,455k (0%)         7 pts (18%)  5.3 (23%)       $44k (45%)
+  easiest first              $32,573k (3%)   $9,309k (0%)          4 pts (8%)  4.8 (20%)       $55k (45%)
+  count jobs, nothing else   $33,707k (0%)   $9,239k (0%)          4 pts (3%)  12.9 (0%)       $42k (53%)
+  shut a bay tonight         $40,769k (0%)   $9,707k (0%)         15 pts (0%)  6.8 (15%)       $36k (43%)
+  Linus on his own          $33,187k (13%)  $7,011k (23%)         13 pts (5%)  7.7 (10%)        $8k (85%)
+  the crew buy it           $21,313k (10%)   $6,539k (8%)          9 pts (3%)  5.3 (28%)       $26k (75%)
+  Astley buys it             $8,002k (43%)  $2,724k (30%)         3 pts (18%)  8.9 (10%)       $0k (100%)
+  head office buys it        $24,467k (8%)  $4,395k (35%)         5 pts (45%)  10.8 (5%)        $1k (98%)
+  
+  What a count of jobs leaves out. Easiest first: 17 more jobs a year out of the gate, and 1.6 more
+  big ones a year sent home unfinished. Counting jobs and nothing else: 18 more jobs, 1.7 more big
+  ones sent home, 8.6 fewer people who learned a trade, and the jig down 5.7% of the time instead
+  of 2.2%.
+  
+  Where the simple model fails, one. "Weeks of money left" is what an owner would go by. Asked
+  every fall, against whether it shut before the next.
+  weeks of money left  falls  shut within the year  false alarms
+  -------------------  -----  --------------------  ------------
+  0 to 4                  13                     7           46%
+  5 to 7                  29                    10           66%
+  8 to 11                 54                     2           96%
+  12 to 19               229                     5           98%
+  20 or more             414                     0          100%
+  Of the 24 that shut within the year, 7 had eight weeks or more in hand that fall.
+  
+  Two. "Shut a bay to save money." On paper, with the 14 people who go with it gone by Monday, the
+  money lasts 18.1 weeks instead of 10.3. On the same seeds the works then lasted longer 7 times
+  and not as long 18 times, and 15.4 years on average instead of 18.9.
+  What the paper leaves out is what went through it. On the 35 seeds where both were still open
+  after two years, the bay that went would have billed $540,446 a year and only cost $397,820.
+
+TWO MATCHED PAIRS: ONE PLANE ASKED FOR BY NUMBER ON THE FIRST EVENING
+
+  Seed 102. Trade in the first four years, against an ordinary one: 125%, 103%, 93%, 92%.
+  Nobody asks: mail plane out Wednesday, October 26, late; mail contract lost in year 1.4; shut
+  after 16.7 years.
+  Somebody does: mail plane out Friday, October 21, on time; mail contract kept in year 1.4; still
+  open in year 30 on 4 bays.
+  Is it the contract? Asked for, and the contract taken away by hand the first time it comes up:
+  shut after 7.3 years. Nobody asks, and it is kept by hand: still open in year 30 on 4 bays.
+    node tools/works.ts 102 30        node tools/works.ts 102 30 --first 1
+
+  Seed 471. Trade in the first four years, against an ordinary one: 77%, 84%, 81%, 91%.
+  Nobody asks: mail plane out Wednesday, October 26, late; mail contract lost in year 0.5; shut
+  after 2.3 years.
+  Somebody does: mail plane out Friday, October 21, on time; mail contract kept in year 0.5; shut
+  after 2.4 years.
+  The end comes 4 weeks later, and it still comes.
+    node tools/works.ts 471 30        node tools/works.ts 471 30 --first 1
+
+  How often is it like that? On the first 40 seeds the plane goes out on time 30 times if somebody
+  asks and 0 if nobody does. The first time the contract comes up it is kept 3 of 38 times instead
+  of 1 of 38. The works lasts longer 6 times, and not as long 5 times.
+  The postmaster looks at every mail plane since, not at one Friday. Promised work first, every
+  week: the contract is kept 29 of 38 times. The works lasts longer 9 times, and not as long 14
+  times, and 0.4 more big ones a year go home unfinished.
+
+THE RIDE HOME: 40 SEEDS, A YEAR OF TUESDAYS AND FRIDAYS, SIXTY-FIVE DOLLARS A WEEK
+
+  Done: jobs finished out of a hundred. Then dollars an evening: what late jobs cost the works,
+  what came out of the till and out of the boss’s pocket, what others went without because the till
+  was empty, and all of that together. The hand: what the evening cost the one who was asked, where
+  minus means they came out ahead. Worst tenth: the same, in the worst tenth of years. Broken:
+  promises, out of a hundred evenings. Bedtimes: evenings that cost something no money covers, out
+  of a hundred, and left out of the dollars. Regret: what the hand would have saved by giving the
+  best of the four answers, knowing how it came out. Trust: out of a thousand, at the end of the
+  year.
+  
+  Six ways of asking, and people being themselves.
+                          done  late jobs    till  pocket  others  together  the hand  worst tenth  broken  bedtimes  regret  trust
+  ----------------------  ----  ---------  ------  ------  ------  --------  --------  -----------  ------  --------  ------  -----
+  Hollis, weighing it up    65     $40.35  $15.04   $0.00  $22.41    $77.80    -$7.07       -$5.18     0.2       0.0   $0.64    797
+  Gus, weighing it up       66     $39.36  $14.48   $0.79  $20.69    $75.32    -$7.42       -$5.70     0.0       0.0   $1.12    807
+  always pays first         75     $30.75  $17.99   $0.00  $35.77    $84.51   -$10.42       -$7.71     0.0       0.0   $0.00    809
+  promises, and means it    75     $30.95  $17.95   $0.00  $35.72    $84.63    -$9.63       -$7.03     0.0       0.0   $0.79    854
+  promises, and does not    15    $102.04   $0.00   $0.00   $6.59   $108.62     $8.70        $9.75     5.5       0.0   $3.11    419
+  promises nothing          18     $99.09   $0.00   $0.00   $6.59   $105.68     $7.94        $9.28     0.0       0.0   $2.75    595
+  
+  Four ways of answering, to somebody who weighs it up, somebody who means it, and somebody who
+  does not.
+  Hollis, weighing it up     done  late jobs    till  pocket  others  together  the hand  worst tenth  broken  bedtimes  regret  trust
+  -------------------------  ----  ---------  ------  ------  ------  --------  --------  -----------  ------  --------  ------  -----
+  being themselves             65     $40.35  $15.04   $0.00  $22.41    $77.80    -$7.07       -$5.18     0.2       0.0   $0.64    797
+  taking everybody’s word     100      $0.00  $14.71   $0.00  $14.27    $28.98     $5.54       $10.04     0.2      16.7  $14.38    820
+  money first or nothing       85     $15.65  $20.29   $0.00  $27.07    $63.00    -$3.41       -$0.69     0.0      14.1   $5.65    839
+  always catching the ferry     0    $120.23   $0.00   $0.00   $6.59   $126.81     $7.59        $8.28     0.0       0.0  $15.24    595
+
+  promises, and means it     done  late jobs    till  pocket  others  together  the hand  worst tenth  broken  bedtimes  regret  trust
+  -------------------------  ----  ---------  ------  ------  ------  --------  --------  -----------  ------  --------  ------  -----
+  being themselves             75     $30.95  $17.95   $0.00  $35.72    $84.63    -$9.63       -$7.03     0.0       0.0   $0.79    854
+  taking everybody’s word     100      $0.00  $24.00   $0.00  $41.10    $65.10    -$6.34       -$3.10     0.0      16.7   $5.60    926
+  money first or nothing      100      $0.00  $24.00   $0.00  $41.10    $65.10    -$4.23       -$1.07     0.0      16.7   $7.70    855
+  always catching the ferry     0    $120.23   $0.00   $0.00   $6.59   $126.81     $7.59        $8.28     0.0       0.0  $18.01    595
+
+  promises, and does not     done  late jobs   till  pocket  others  together  the hand  worst tenth  broken  bedtimes  regret  trust
+  -------------------------  ----  ---------  -----  ------  ------  --------  --------  -----------  ------  --------  ------  -----
+  being themselves             15    $102.04  $0.00   $0.00   $6.59   $108.62     $8.70        $9.75     5.5       0.0   $3.11    419
+  taking everybody’s word     100      $0.00  $0.00   $0.00   $6.59     $6.59    $34.36       $38.18   100.0      16.7  $30.28     40
+  money first or nothing        0    $120.23  $0.00   $0.00   $6.59   $126.81    $10.16       $10.77     0.0       0.0   $4.57    595
+  always catching the ferry     0    $120.23  $0.00   $0.00   $6.59   $126.81     $7.59        $8.28     0.0       0.0   $2.00    595
+
+  Where the simple model fails, one. A hand keeps one number for each person: how often they do
+  what they say. Here is that number, on every evening somebody went by it, against what happened.
+  they thought  evenings  on average   and it came
+  ------------  --------  ----------  ------------
+  0 to 40%          3853         10%    0% of 3853
+  40 to 60%          324         52%    55% of 324
+  60 to 80%         1990         72%   89% of 1990
+  80 to 100%        6021         88%  100% of 6021
+  
+  Two. A record is made of old reasons. Hollis again, weighing up only whether to pay what he has
+  already promised, to people who take his word. For the last eight weeks there is a notice on the
+  gate, and nobody will be asking anybody next year.
+                                                   they thought   and it came
+  -----------------------------------------------  ------------  ------------
+  before, money to spare                                    75%  100% of 1531
+  before, somebody else needs the money                     74%   76% of 1829
+  after the notice, money to spare                          49%   100% of 291
+  after the notice, somebody else needs the money           48%     9% of 349
+
+THE PUMP: 40 SEEDS, TEN YEARS, TWO HOUSES
+
+  Left to themselves. Dollars a week.
+                        Emeline    Walt  together  Emeline does hers  Walt does his  dry weeks a year  worst tenth, together
+  --------------------  -------  ------  --------  -----------------  -------------  ----------------  ---------------------
+  nothing between them   $19.94   $7.83    $27.77                79%            40%              0.49                 $29.43
+  a dial                 $22.60   $6.98    $29.58               100%            40%              0.14                 $30.67
+  $60 each in the tin    $20.10   $9.11    $29.21                92%            44%              0.22                 $30.16
+  both                   $21.95  $15.57    $37.53               100%           100%              0.00                 $37.85
+  
+  If both keep the same habit. An asterisk marks an equilibrium, which here means this. Every
+  week’s rain comes from the same odds whatever last week was. Each house minds only its own costs.
+  Each week there is one chance in 200 that one of them moves away. They start with a clean
+  strainer. Then nothing else at all that either could do, however it used what it had seen, would
+  save that house more than a cent. Two asterisks: nor from anywhere else they might ever find
+  themselves, so nobody is making a threat they would think better of. Without one, the bracket is
+  the most either could save, over the whole time, by doing something else.
+  together, a week  nothing between them           a dial  $60 each in the tin             both
+  ----------------  --------------------  ---------------  -------------------  ---------------
+  steady                 $37.58 ($2,865)  $37.58 ($2,865)      $37.58 ($2,171)        $37.58 **
+  idle                   $64.58 ($2,559)  $64.58 ($2,559)      $64.58 ($3,694)  $64.58 ($8,546)
+  weather                  $25.95 ($169)    $25.95 ($169)            $25.95 **  $25.95 ($2,453)
+  needs                    $25.95 ($169)        $28.76 **            $25.95 **  $28.76 ($4,339)
+  counts                        $28.76 *         $28.76 *        $28.76 ($119)  $28.76 ($3,084)
+  even                   $37.24 ($1,966)     $37.58 ($97)      $37.24 ($1,902)     $37.58 ($84)
+  fair                   $37.58 ($2,151)     $37.58 ($97)      $37.58 ($2,040)     $37.58 ($84)
+  bargain                    $25.95 ($8)         $25.95 *             $25.95 *  $25.95 ($2,453)
+  grudge                 $61.67 ($2,472)         $37.58 *      $61.67 ($3,490)  $37.58 ($5,178)
+  
+  Two asterisks: steady with both, $37.58; weather with $60 each in the tin, $25.95; needs with a
+  dial, $28.76; needs with $60 each in the tin, $25.95.
+  A tin on its own holds them to the weeks that matter. Put a dial beside it and every harmless
+  miss costs a deposit, so they clean a clean strainer all year, and it costs them $11.63 a week
+  more.
+  Tried every five dollars from $10 to $150, with no dial: weather against weather is an
+  equilibrium for 9 of the 29, the smallest $50 and the largest $90.
+  
+  Where the simple model fails. With only the tap to go by, Emeline keeps one number for how often
+  the house next door does its week. It cannot say which weeks.
+  next door                     she thinks  they do  when it looks bad  when it looks fair
+  ----------------------------  ----------  -------  -----------------  ------------------
+  Walt himself                         25%      39%                99%                  0%
+  somebody who goes by weather         25%      39%               100%                  0%
+  somebody who goes by bargain         25%      39%               100%                  0%
+  somebody who goes by grudge          13%       6%                 7%                  6%
+  somebody who goes by idle             5%       0%                 0%                  0%
+
+43.4 seconds.

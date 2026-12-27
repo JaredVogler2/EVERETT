@@ -39,7 +39,7 @@ function heldUp(s: State, why: string, o: WorksOrder, all: readonly WorksOrder[]
   if (what === 'place') return [...all.filter(x => x.id !== o.id && x.place === (o.kind === 'boat' ? 'bench' : o.kind === 'ferry' ? 'slip' : 'bay')).map(x => wasLate(s, x.id)).filter(e => e).slice(0, 2), L[BAYS]];
   return [what === 'stop' ? L[SUPPLIERS] : what === 'part' ? gale(s, o.taken) : 0];
 }
-const HELD: Record<string, string> = { part: 'a part not come', place: 'no bay free', broken: 'the big machine down', jig: 'a queue for the big machine', stop: 'the suppliers not paid', rework: 'sent back to be done again' };
+const HELD: Record<string, string> = { part: 'a part not come', place: 'no bay free', broken: 'the big machine down', jig: 'a line for the big machine', stop: 'the suppliers not paid', rework: 'sent back to be done again' };
 function said(why: string, o: WorksOrder): string {
   const [what, trade] = why.split(' '); if (trade) return what === 'hands' ? `no ${TRADE_ROLE[trade as Trade]}` : `not enough ${TRADE_ROLE[trade as Trade]}s`;
   return what === 'place' && o.kind === 'boat' ? 'no bench free' : what === 'place' && o.kind === 'ferry' ? 'the slip not free' : HELD[what] ?? 'started late';

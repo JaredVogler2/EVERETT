@@ -3,11 +3,15 @@
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { LAND } from '../../../core/places.ts';
 import type { Options } from '../index.ts';
+import { JOINT, LAWN, SANDY, clamp, ease, grassC, patchy, shade, slab, spread, thin, threads, trail, wornTo } from '../../land/spread.ts';
 import { P } from '../palette.ts';
 import { verge } from '../grow.ts';
 import { Q, blot, dip, hash, plate, rod, stripe, tin, tint, tyre, weed } from './bits.ts';
 import { settle, type Fill } from './light.ts';
 import { DOOR, H, SIDE, Y, num } from './plan.ts';
+
+/** What the works mixes for itself, grayer for lying out of doors. */
+export const OUT = { slab: { c: 0x87837a, m: M.ground, v: 6, vary: 0.07 }, pale: { c: 0x98938a, m: M.ground, v: 6, vary: 0.05 }, tar: { c: 0x5a564f, m: M.ground, v: 1, vary: 0.06 }, oil: { c: 0x4a4640, m: M.ground, v: 6, vary: 0.05 }, ballast: { c: 0x857c70, m: M.ground, v: 8, vary: 0.08 } } satisfies Record<string, Paint>;
 
 const TRACK = LAND.track, SHORE = LAND.westShore, K = LAND.kitchen, SLIP = { z0: LAND.slipway.z - LAND.slipway.w / 2, z1: LAND.slipway.z + LAND.slipway.w / 2, crest: -242.6, end: -229.4, fall: 0.2 };
 /** Height of the slipway at x. It passes 1.2 m at the spot where people stand to look for boats. */
@@ -48,22 +52,11 @@ function poles(k: Kit, lit: number) {
 /** Part of a ring lying in XY, as rings of points for a skin. */
 const arc = (R: number, r: number, a0: number, a1: number, n: number): V3[][] => Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (a1 - a0) * i / n; return Array.from({ length: 6 }, (_, j): V3 => { const b = j / 6 * Math.PI * 2; return [Math.cos(a) * (R + r * Math.cos(b)), Math.sin(a) * (R + r * Math.cos(b)), r * 0.8 * Math.sin(b)]; }); });
 
-/** Grass that gets sprayed every winter. */
-const SALT = 0x6a683f;
-/** Where the grass has got to, -1..1, in long slow patches. */
-const drift = (x: number, z: number) => Math.sin(x * 0.11 + 1.3) * 0.5 + Math.sin(z * 0.13 - x * 0.05) * 0.45 - 0.25;
 /** Everything the concrete does not cover. */
 function soil(k: Kit) {
   const plots: [number, number, number, number][] = [[-330, -312.2, -60, 45], [-312.2, -272, -60, -34.2], [-312.2, -272, 14, 45], [-272, -251.4, -60, -34], [-272, -251.4, 40, 45], [-247.6, SHORE - 0.02, -60, -27.8], [-247.6, SHORE - 0.02, 2.71, 45], [-247.6, SHORE - 0.02, -16.2, -2.71]];
   for (const [x0, x1, z0, z1] of plots) {
-    const nx = Math.max(1, Math.round((x1 - x0) / 6)), nz = Math.max(1, Math.round((z1 - z0) / 6));
-    const y = (i: number, j: number, x: number, z: number) => Y - 0.015 + (i === 0 || i === nx || j === 0 || j === nz ? 0 : (hash(x, z) - 0.5) * 0.09);
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
-      const X = (a: number) => x0 + (x1 - x0) * a / nx, Z = (a: number) => z0 + (z1 - z0) * a / nz, r = drift((X(i) + X(i + 1)) / 2, (Z(j) + Z(j + 1)) / 2);
-      k.paint({ ...tint(P.dirt, r < 0 ? SALT : Q.ballast.c, Math.min(0.9, Math.abs(r) * 1.1)), vary: 0.02 });
-      k.quad([X(i), y(i, j + 1, X(i), Z(j + 1)), Z(j + 1)], [X(i + 1), y(i + 1, j + 1, X(i + 1), Z(j + 1)), Z(j + 1)], [X(i + 1), y(i + 1, j, X(i + 1), Z(j)), Z(j)], [X(i), y(i, j, X(i), Z(j)), Z(j)]);
-    }
-    // Grass comes in from the edges in patches.
+    spread(k, LAWN, threads(x0, x1, 4.4, [x0, x1], [0, 1.2]), threads(z0, z1, 4.4, [z0, z1], [0, 1.2]), (x, z) => { const q = patchy(x, z, 1.4), hem = Math.min(x - x0, x1 - x, z - z0, z1 - z), bare = Math.max(thin(x, z), 1 - ease(0, 0.3 + 1.6 * q, hem), 0.85 * ease(0.42, 0.72, patchy(x, z, 5.5))); return { y: Y - 0.018 + 0.035 * (1 - bare) + 0.03 * ease(0, 1, hem) * (patchy(x, z, 3) - 0.5), bare, c: grassC(x, z, bare) }; });
     const area = (x1 - x0) * (z1 - z0); for (let n = 0; n < area / 95; n++) { const x = x0 + 1.6 + k.rand() * (x1 - x0 - 3.2), z = z0 + 1.6 + k.rand() * (z1 - z0 - 3.2); if (x > K.x0 - 1.5 && x < K.x1 + 1.5 && z > K.z0 - 1.5 && z < K.z1 + 1.5) continue; if (n % 3 === 0) for (let t = 0; t < 4; t++) weed(k, x + (k.rand() - 0.5) * 0.7, Y, z + (k.rand() - 0.5) * 0.6, 0.14 + k.rand() * 0.2, 3, Q.weed); }
     // And stays longest where nothing with a blade gets at it.
     if (x0 > -273) verge(k, [[x0 + 0.1, z0 + 0.1], [x1 - 0.1, z0 + 0.1], [x1 - 0.1, z1 - 0.1], [x0 + 0.1, z1 - 0.1], [x0 + 0.1, z0 + 0.1]], Y, { seed: Math.round(x0 * 3 + z0), per: 3.2 });
@@ -71,29 +64,31 @@ function soil(k: Kit) {
 }
 
 /** The court, the apron and the lane to the kitchen. Each slab settled in its own time. */
+/** Sand off the track and off the grass, and in every corner that is out of the wind. */
+const grit = (x: number, z: number): number => { const n = patchy(x, z, 2.2), near = (d: number, w: number) => 1 - ease(0, w, d); return clamp(Math.max(near(Math.abs(x + 251.4), 2.6), near(Math.abs(x - H.x1), 1.1) * (z < -34 || z > 0 ? 1 : 0.5), near(Math.abs(z + 34), 2.4), near(Math.abs(z - 40), 2.8), x < H.x1 ? near(Math.abs(z - H.z1), 0.9) : 0) * (0.3 + 0.9 * n) + 0.34 * ease(0.56, 0.84, n)); };
 function slabs(k: Kit, wild: number) {
   const lay = (x0: number, x1: number, z0: number, z1: number, seed: number) => {
-    k.paint({ c: 0x504a40, m: Q.slab.m }).quad([x0, Y - 0.035, z1], [x1, Y - 0.035, z1], [x1, Y - 0.035, z0], [x0, Y - 0.035, z0]);
+    k.paint(JOINT).quad([x0, Y - 0.019, z1], [x1, Y - 0.019, z1], [x1, Y - 0.019, z0], [x0, Y - 0.019, z0]);
     const nx = Math.max(1, Math.round((x1 - x0) / 2.95)), nz = Math.max(1, Math.round((z1 - z0) / 3.05)), w = (x1 - x0) / nx, d = (z1 - z0) / nz;
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const cx = x0 + w * (i + 0.5), cz = z0 + d * (j + 0.5), r = hash(i, j, seed), g = 0.014, q = (n: number) => Y + (hash(i, j, seed + n) - 0.5) * 0.02, a = cx - w / 2 + g, b = cx + w / 2 - g, c = cz - d / 2 + g, e = cz + d / 2 - g;
-      const tone = tint(r < 0.1 ? Q.slabPale : Q.slab, hash(i, j, seed + 9) < 0.5 ? 0x746f64 : 0x9a9180, hash(j, i, seed) * 0.6);
+      const tone = tint(r < 0.1 ? OUT.pale : OUT.slab, hash(i, j, seed + 9) < 0.5 ? 0x746f64 : 0x9a9180, hash(j, i, seed) * 0.6);
       if (r > 0.93) { // dug up for a pipe and put back in a hurry
-        k.paint({ ...Q.ballast, vary: 0.06 }).quad([a, Y - 0.03, e], [b, Y - 0.03, e], [b, Y - 0.03, c], [a, Y - 0.03, c]); k.paint({ ...Q.tar, vary: 0.05 }).quad([a + 0.1, Y - 0.005, e - 0.2], [b - 0.3, Y, e - 0.12], [b - 0.15, Y - 0.008, c + 0.25], [a + 0.25, Y, c + 0.1]); if (wild > 0.1) for (let t = 0; t < 4; t++) weed(k, a + 0.1 + k.rand() * 0.3, Y - 0.03, c + k.rand() * d * 0.9, 0.2, 5); continue;
+        k.paint({ ...OUT.ballast, vary: 0.06 }).quad([a, Y - 0.014, e], [b, Y - 0.014, e], [b, Y - 0.014, c], [a, Y - 0.014, c]); k.paint({ ...OUT.tar, vary: 0.05 }).quad([a + 0.1, Y - 0.005, e - 0.2], [b - 0.3, Y, e - 0.12], [b - 0.15, Y - 0.008, c + 0.25], [a + 0.25, Y, c + 0.1]); if (wild > 0.1) for (let t = 0; t < 4; t++) weed(k, a + 0.1 + k.rand() * 0.3, Y - 0.03, c + k.rand() * d * 0.9, 0.2, 5); continue;
       }
       if (r > 0.82) { // cracked across a corner
         const t = 0.3 + hash(i, j, seed + 3) * 0.4, u = 0.25 + hash(i, j, seed + 4) * 0.5, m: V3 = [a + (b - a) * t, q(1) - 0.012, e], n: V3 = [b, q(2) - 0.004, c + (e - c) * u], g2 = 0.012;
         dip(k.paint({ ...tone, vary: 0.04 })).fan([[a, q(1), e], [m[0] - g2, q(1), e], [n[0], q(2), n[2] - g2], [b, q(3), c], [a, q(4), c]]); k.paint({ ...tone, vary: 0.12 }).tri([m[0] + g2, m[1], e], [b, n[1] - 0.012, e], [n[0], n[1], n[2] + g2]); if (hash(i, j, 8) < wild) weed(k, (m[0] + n[0]) / 2, Y - 0.02, (e + n[2]) / 2, 0.17, 4);
         continue;
       }
-      k.paint({ ...tone, vary: 0.03 }).quad([a, q(1), e], [b, q(2), e], [b, q(3), c], [a, q(4), c]);
+      let turn = 0; slab(k.paint({ ...tone, vary: 0.03 }), a, c, b, e, () => q(1 + turn++), grit);
       if (hash(i, j, seed + 6) < 0.16 + wild * 0.4) { const n = 1 + Math.floor(hash(i, j, 2) * 3 + wild * 2); for (let t = 0; t < n; t++) weed(k, hash(t, i, j) < 0.5 ? a - g : a + k.rand() * w, Y - 0.03, hash(t, i, j) < 0.5 ? c + k.rand() * d : c - g, 0.1 + k.rand() * (0.1 + wild * 0.22), 4, k.rand() < 0.3 ? Q.weedDry : Q.weed); }
     }
   };
   lay(H.x1, -251.4, -34, 40, 1); lay(H.x0 - 0.2, H.x1, H.z1, K.z0, 2);
-  for (const [x, z, r, l] of [[-264.4, -20.4, 1.2, 1.7], [-258.8, -6.6, 0.8, 1.2], [-268.2, 3.6, 0.7, 1.4], [-267.4, 14.8, 1.0, 1.1], [-261.6, 21, 0.9, 1.3], [-256.6, -24.4, 0.7, 2.2], [-288.4, 10.6, 0.55, 1.3]] as const) blot(k, x, Y + 0.014, z, r, Q.oil, Q.slab, l);
+  for (const [x, z, r, l] of [[-264.4, -20.4, 1.2, 1.7], [-258.8, -6.6, 0.8, 1.2], [-268.2, 3.6, 0.7, 1.4], [-267.4, 14.8, 1.0, 1.1], [-261.6, 21, 0.9, 1.3], [-256.6, -24.4, 0.7, 2.2], [-288.4, 10.6, 0.55, 1.3]] as const) blot(k, x, Y + 0.014, z, r, OUT.oil, OUT.slab, l);
   // A trench for the telephone, from the hut to the works, patched by three men with three opinions.
-  let p: V2 = [-259.2, 7.2]; for (const [i, q] of ([[-262.8, 5.1], [-266.6, 3.9], [-271.6, 1.4]] as V2[]).entries()) { k.paint(tint(Q.tar, 0x6f6a60, i * 0.3)); stripe(k, p, q, 0.44, Y + 0.013); p = q; }
+  trail(k, OUT.tar, [[-259.2, 7.2], [-262.8, 5.1], [-266.6, 3.9], [-271.6, 1.4]], 0.34, { y: () => Y, lift: 0.014, mid: 0.04, c: x => tint(OUT.tar, 0x6f6a60, clamp((-259 - x) / 14)).c });
   // Lines for wing tips on the apron and rings to tie them to when it blows.
   k.paint({ ...Q.line, vary: 0.1 }); for (const z of [-28.2, -15.8]) for (let i = 0; i < 9; i++) if (hash(i, z) > 0.22) stripe(k, [-270.4 + i * 1.9, z], [-269.4 + i * 1.9, z], 0.1, Y + 0.014);
   for (const [x, z] of [[-266, -9.6], [-259.4, -9.6], [-266, -3.2], [-259.4, -3.2], [-262.7, -31.4], [-256, -31.4]] as const) { k.paint({ ...Q.line, vary: 0.05 }).push().move(x, Y + 0.014, z).lathe([[0.3, 0], [0.24, 0]], 12, 0, 0, 0, { caps: false }).pop(); k.paint(P.iron).cyl(0.11, 0.012, x, Y + 0.012, z, 10); k.push().move(x + 0.05, Y + 0.03, z).pitch(Math.PI / 2 - 0.18).torus(0.085, 0.011, 0, 0, 0, 12, 4).pop(); }
@@ -104,13 +99,13 @@ function slabs(k: Kit, wild: number) {
 function track(k: Kit) {
   const z0 = -60, z1 = 45, ground = Y - 0.13, X = (d: number) => TRACK + d;
   const cross = (z: number) => (z > -4.4 && z < 4.4) || (z > SLIP.z0 - 0.6 && z < SLIP.z1 + 0.6);
-  for (let z = z0; z < z1; z += 5) { k.paint({ ...tint(Q.ballast, 0x5a4a3a, hash(z, 1) * 0.5), vary: 0.05 }).quad([X(-1.92), Y - 0.02, z + 5], [X(-1.3), ground, z + 5], [X(-1.3), ground, z], [X(-1.92), Y - 0.02, z]).quad([X(-1.3), ground, z + 5], [X(1.3), ground, z + 5], [X(1.3), ground, z], [X(-1.3), ground, z]).quad([X(1.3), ground, z + 5], [X(1.92), Y - 0.02, z + 5], [X(1.92), Y - 0.02, z], [X(1.3), ground, z]); }
+  const rows = threads(z0, z1, 3.6), bed = k.paint({ c: 0x857c70, m: M.ground, v: 8, vary: 0 }).wears.id, off = [-2.35, -1.75, -1.25, 1.25, 1.75, 2.35]; k.net(5, rows.length - 1, (r, c) => { const o = off[r], z = rows[c], n = patchy(X(o), z, 1.2), a = Math.abs(o); return { p: [X(o), a > 2 ? Y - 0.012 : a > 1.5 ? Y - 0.05 : ground, z], n: [a > 1.5 && a < 2 ? Math.sign(o) * -0.2 : 0, 1, 0], u: X(o), v: -z, worn: wornTo(bed, a > 2 ? 1 : a > 1.5 ? 0.35 + 0.6 * n : 0.04 + 0.5 * ease(0.5, 0.8, n)), c: shade(0x7a6f61, 0x8b8276, n) }; });
   for (let z = z0 + 0.3; z < z1; z += 0.72) if (!cross(z)) { const s = (hash(z, 7) - 0.5) * 0.1; k.paint({ ...P.pile, vary: 0.2 }).push().move(X(s), ground - 0.02, z).turn((hash(z, 3) - 0.5) * 0.06).box(2.45, 0.09, 0.23, 0, 0, 0, { bottom: true }).pop(); }
   // Rails: a foot, a web you cannot see, and a bright line where the wheels go.
   for (const s of [-0.72, 0.72]) for (let z = z0; z < z1; z += 10.5) { const e = Math.min(z1, z + 10.47); k.paint(tint(Q.rust, P.iron.c, 0.35)).box(0.13, 0.03, e - z, X(s), ground + 0.06, (z + e) / 2, { bottom: true }).box(0.062, 0.13, e - z, X(s), ground + 0.02, (z + e) / 2, { bottom: true, top: true }); k.paint(Q.bright).quad([X(s - 0.031), ground + 0.15, e], [X(s + 0.031), ground + 0.15, e], [X(s + 0.031), ground + 0.15, z], [X(s - 0.031), ground + 0.15, z]); }
   // Boards at the crossing. The middle ones are newer, because of the lorry.
   const top = Y + 0.004; for (const [a, b] of [[-1.92, -0.8], [-0.62, 0.62], [0.8, 1.92]] as const) k.paint(a > -1 && b < 1 ? P.pale : P.pier).boards(b - a, 8.8, X((a + b) / 2), top, 0, { board: 0.28, along: 'z', gap: 0.014, thick: 0.1 });
-  for (const [a, b] of [[-1.92, -0.8], [-0.62, 0.62], [0.8, 1.92]] as const) for (let z = SLIP.z0 - 0.6; z < SLIP.z1; z += 3.05) k.paint({ ...tint(Q.slab, 0x6e695f, hash(a, z) * 0.7), vary: 0.05 }).quad([X(a), top, Math.min(z + 3.03, SLIP.z1 + 0.6)], [X(b), top, Math.min(z + 3.03, SLIP.z1 + 0.6)], [X(b), top, z], [X(a), top, z]);
+  for (const [a, b] of [[-1.92, -0.8], [-0.62, 0.62], [0.8, 1.92]] as const) for (let z = SLIP.z0 - 0.6; z < SLIP.z1; z += 3.05) k.paint({ ...tint(OUT.slab, 0x6e695f, hash(a, z) * 0.7), vary: 0.05 }).quad([X(a), top, Math.min(z + 3.03, SLIP.z1 + 0.6)], [X(b), top, Math.min(z + 3.03, SLIP.z1 + 0.6)], [X(b), top, z], [X(a), top, z]);
   for (let i = 0; i < 46; i++) { const z = z0 + k.rand() * (z1 - z0); if (cross(z)) continue; weed(k, X((k.rand() < 0.5 ? -1 : 1) * (1.15 + k.rand() * 0.8)), ground, z, 0.26 + k.rand() * 0.26, 5, k.rand() < 0.45 ? Q.weedDry : Q.weed); }
   // Two crossed boards on a post each side. Everyone here can hear a train.
   for (const [x, z, f] of [[X(2.45), 5.2, Math.PI / 2], [X(-2.5), -5.2, -Math.PI / 2]] as const) k.at(x, Y, z, f, k => { k.paint(P.white).box(0.1, 2.75, 0.1, 0, 0, 0); for (const r of [0.72, -0.72]) k.push().move(0, 2.4, r > 0 ? 0.06 : 0.085).roll(r).box(1.25, 0.17, 0.022, 0, -0.085, 0).pop(); k.paint(P.black); for (const r of [0.72, -0.72]) for (const e of [-0.42, 0.42]) k.push().move(0, 2.4, r > 0 ? 0.072 : 0.097).roll(r).box(0.2, 0.17, 0.003, e, -0.085, 0).pop(); k.solid(0.16, 0.16, 0, 0, 0, 2.7); });
@@ -129,7 +124,8 @@ function shore(k: Kit) {
   // A soft bank, north and south.
   for (const [z0, z1] of [[-60, SLIP.z0 - 0.3], [21, 45]] as const) {
     const n = Math.round((z1 - z0) / 3), edge = (z: number, t: number): V3 => { const w = Math.sin(z * 0.7) * 0.5 + (hash(z, 6) - 0.5) * 0.9; return [SHORE - 1.4 + t * 4.4 + w * (t > 0.2 ? 1 : 0), t < 0.05 ? Y - 0.02 : Y - 0.12 - 2.5 * t * t - 0.35 * t, z]; };
-    for (let i = 0; i < n; i++) for (const [a, b, c] of [[0, 0.35, { ...P.grassy, c: SALT }], [0.35, 0.72, P.mud], [0.72, 1.05, P.slime]] as const) { const p = z0 + (z1 - z0) * i / n, q = z0 + (z1 - z0) * (i + 1) / n; k.paint({ ...c, vary: 0.13 }).quad(edge(q, a), edge(q, b), edge(p, b), edge(p, a)); }
+    const rows = threads(z0, z1, 2.1), lawn = M.ground + 16 * 5, bank = M.ground + 16 * 12, strip = (paint: Paint, ts: readonly number[], put: (x: number, z: number, t: number) => { worn: number; c?: number; damp?: number }) => { k.paint(paint); k.net(ts.length - 1, rows.length - 1, (r, c) => { const p = edge(rows[c], ts[r]); return { p, n: [ts[r] * 1.1, 1, 0], u: p[0], v: -p[2], ...put(p[0], p[2], ts[r]) }; }); };
+    strip(LAWN, [0, 0.12, 0.24, 0.36], (x, z, t) => { const bare = Math.max(thin(x, z), ease(0.06, 0.34, t + 0.2 * (patchy(x, z, 1.3) - 0.5)), t > 0.3 ? 1 : 0); return { worn: wornTo(lawn, bare), c: grassC(x, z, bare) }; }); strip({ ...SANDY, v: 12 }, [0.3, 0.46, 0.66, 0.86, 1.05], (x, z, t) => ({ worn: wornTo(bank, ease(0.34, 0.72, t + 0.22 * (patchy(x, z, 1.6) - 0.5)) * (t > 0.31 ? 1 : 0)), damp: 0.6 * ease(0.5, 0.9, t) }));
     for (let i = 0; i < n * 1.5; i++) { const z = z0 + k.rand() * (z1 - z0), t = 0.45 + k.rand() * 0.5, p = edge(z, t), s = 0.16 + k.rand() * 0.3; k.paint({ ...P.rock, vary: 0.2 }).push().move(p[0], p[1], z).turn(k.rand() * 3).roll(k.rand() * 0.5).ball(s * 1.3, s * 0.75, s, 0, 0, 0, 6, 4).pop(); }
     for (let i = 0; i < n * 2.6; i++) { const z = z0 + k.rand() * (z1 - z0), p = edge(z, 0.55 + k.rand() * 0.45); weed(k, p[0], p[1] - 0.1, z, 1.0 + k.rand() * 0.55, 6, P.reed); }
   }
@@ -137,8 +133,8 @@ function shore(k: Kit) {
 
 function slip(k: Kit) {
   const { z0, z1, crest, end } = SLIP, w = z1 - z0, mid = (z0 + z1) / 2;
-  for (let x = -247.58; x < crest; x += 2.49) for (let j = 0; j < 4; j++) k.paint({ ...tint(Q.slab, 0x746e62, hash(x, j) * 0.7), vary: 0.04 }).quad([x + 0.01, Y, z0 + w * (j + 1) / 4 - 0.01], [x + 2.48, Y, z0 + w * (j + 1) / 4 - 0.01], [x + 2.48, Y, z0 + w * j / 4 + 0.01], [x + 0.01, Y, z0 + w * j / 4 + 0.01]);
-  k.paint({ c: 0x34342c, m: Q.slab.m }).quad([crest, Y - 0.06, z1], [end, slipAt(end) - 0.06, z1], [end, slipAt(end) - 0.06, z0], [crest, Y - 0.06, z0]);
+  for (let x = -247.58; x < crest; x += 2.49) for (let j = 0; j < 4; j++) k.paint({ ...tint(OUT.slab, 0x746e62, hash(x, j) * 0.7), vary: 0.04 }).quad([x + 0.01, Y, z0 + w * (j + 1) / 4 - 0.01], [x + 2.48, Y, z0 + w * (j + 1) / 4 - 0.01], [x + 2.48, Y, z0 + w * j / 4 + 0.01], [x + 0.01, Y, z0 + w * j / 4 + 0.01]);
+  k.paint({ c: 0x34342c, m: OUT.slab.m }).quad([crest, Y - 0.06, z1], [end, slipAt(end) - 0.06, z1], [end, slipAt(end) - 0.06, z0], [crest, Y - 0.06, z0]);
   // Sleepers laid across the fall. The tide has its own ideas about paint.
   const n = 34, d = (end - crest) / n; for (let i = 0; i < n; i++) { const x = crest + d * i, y = slipAt(x), c = y < 0.28 ? P.slime : y < 0.75 ? tint(P.slime, P.pier.c, 0.45) : P.pier; for (const [a, b] of i % 2 ? [[z0, mid - 1.4], [mid - 1.38, z1]] : [[z0, mid + 1.7], [mid + 1.72, z1]]) k.paint({ ...c, vary: 0.15 }).quad([x + 0.012, y - 0.0, b], [x + d - 0.012, slipAt(x + d) + 0.014, b], [x + d - 0.012, slipAt(x + d) + 0.014, a], [x + 0.012, y, a]); }
   for (const z of [z0 - 0.14, z1 + 0.14]) { k.paint(P.concrete); k.beam([-247.5, Y + 0.02, z], [crest, Y + 0.02, z], 0.3, 0.24).beam([crest, Y + 0.02, z], [end, slipAt(end) + 0.05, z], 0.3, 0.24); k.paint(P.slime).quad(...(z < mid ? [[crest, -0.8, z + 0.0], [end, -0.8, z], [end, slipAt(end), z], [crest, Y, z]] : [[end, -0.8, z], [crest, -0.8, z], [crest, Y, z], [end, slipAt(end), z]]) as [V3, V3, V3, V3]); for (const x of [-237.6, -231.4]) k.paint(P.pile).tube([[x, -1.4, z + (z < mid ? -0.3 : 0.3)], [x, slipAt(x) + 1.35, z + (z < mid ? -0.3 : 0.3)]], 0.15, 8); }
@@ -156,7 +152,7 @@ function pierRoot(k: Kit) {
   const x0 = LAND.yardPier.x0, y = LAND.pierDeck, z = LAND.yardPier.z + 0.1;
   k.paint(P.mud).quad([x0 - 0.2, 1.42, z], [SHORE, 0.9, z], [SHORE, 0.9, -z], [x0 - 0.2, 1.42, -z]); k.paint(P.concrete);
   for (const s of [-1, 1]) k.quad(...(s < 0 ? [[x0 - 0.2, 0.6, -z], [SHORE, 0.6, -z], [SHORE, Y, -z], [x0 - 0.2, Y, -z]] : [[SHORE, 0.6, z], [x0 - 0.2, 0.6, z], [x0 - 0.2, Y, z], [SHORE, Y, z]]) as [V3, V3, V3, V3]);
-  k.quad([x0 - 0.2, 0.9, z], [x0 - 0.2, 0.9, -z], [x0 - 0.2, Y, -z], [x0 - 0.2, Y, z]); k.paint({ ...tint(Q.slab, 0x746e62, 0.4), vary: 0.04 }); for (let i = 0; i < 2; i++) k.quad([TRACK + 1.92, Y, z * (i ? 1 : 0)], [x0 - 0.2, Y, z * (i ? 1 : 0)], [x0 - 0.2, Y, z * (i ? 0 : -1)], [TRACK + 1.92, Y, z * (i ? 0 : -1)]);
+  k.quad([x0 - 0.2, 0.9, z], [x0 - 0.2, 0.9, -z], [x0 - 0.2, Y, -z], [x0 - 0.2, Y, z]); k.paint({ ...tint(OUT.slab, 0x746e62, 0.4), vary: 0.04 }); for (let i = 0; i < 2; i++) k.quad([TRACK + 1.92, Y, z * (i ? 1 : 0)], [x0 - 0.2, Y, z * (i ? 1 : 0)], [x0 - 0.2, Y, z * (i ? 0 : -1)], [TRACK + 1.92, Y, z * (i ? 0 : -1)]);
   k.paint(Q.galv).quad([x0 - 0.42, Y + 0.012, 1.75], [x0 + 0.3, y + 0.016, 1.75], [x0 + 0.3, y + 0.016, -1.6], [x0 - 0.42, Y + 0.012, -1.6]); k.paint(P.black); for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5; k.quad([x0 - 0.42 + 0.72 * t, Y + 0.017 - 0.196 * t, 1.7], [x0 - 0.4 + 0.72 * t, Y + 0.012 - 0.196 * t, 1.7], [x0 - 0.4 + 0.72 * t, Y + 0.012 - 0.196 * t, -1.55], [x0 - 0.42 + 0.72 * t, Y + 0.017 - 0.196 * t, -1.55]); }
   k.floor(0.8, 5, x0 - 0.05, Y, 0, y);
 }

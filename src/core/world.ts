@@ -8,7 +8,7 @@ import type { Decision } from './scene.ts';
 import type { Because, Census, Chosen, Fabric, Frame, History, Led, PersonView, PlaceView, Sailing, Belief, Stood, TownApi, TownCommand, TownEvent, TownEventKind, TownReply, Whereabouts } from './town/types.ts';
 import type { EveningChoices, EveningFacts } from './evening.ts';
 
-export const RULES = '5';
+export const RULES = '6';
 
 /** A thing that keeps its identity while it goes from hand to hand. */
 export interface Keepsake { id: string; name: string; holder: Pid | SpotId; trail: { t: number; to: Pid | SpotId; from: Pid | SpotId; how: string }[]; note?: string }
@@ -45,7 +45,7 @@ export interface World {
   /** Answers fixed in advance, by question. Empty in an ordinary life. */
   changes: Record<string, string>;
   clone(): World;
-  digest(): string;
+  digest(rules?: string): string;
 }
 
 /** Copy on write. Ten branches can point at one unchanged town. */
@@ -109,10 +109,10 @@ class TheWorld implements World {
   get town(): TownApi { return this.box; }
   get townBuilt() { return this.box.lived; }
   clone(): World { return new TheWorld(this.seed, this.box.share(), this.t, structuredClone(this.story), this.decisions.slice(), { ...this.changes }); }
-  /** Rules and history only. Real elapsed time and hesitation do not count as the world. */
-  digest(): string {
+  /** Rules and history only. Real elapsed time and hesitation do not count as the world. `rules` is for one that was put away under older ones. */
+  digest(rules: string = RULES): string {
     const { trace, ...story } = this.story;
-    const d = new Digest().text(RULES).int(this.seed).int(this.t).data(story).data(trace.map(x => [x.key, x.a, x.t])).data(this.decisions.map(x => [x.key, x.chosen, x.t, x.who]));
+    const d = new Digest().text(rules).int(this.seed).int(this.t).data(story).data(trace.map(x => [x.key, x.a, x.t])).data(this.decisions.map(x => [x.key, x.chosen, x.t, x.who]));
     if (this.box.lived) d.text(this.box.digest());
     return d.done();
   }

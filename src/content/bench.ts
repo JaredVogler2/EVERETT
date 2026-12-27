@@ -41,7 +41,7 @@ const SEEN: Record<string, string> = { train: 'station', bus: 'landing', kitHome
 interface Deed { did: string; had: string; took?: string; at?: string }
 const deeds = (at: string, all: Record<string, [string, string, string?]>): Record<string, Deed> => Object.fromEntries(Object.entries(all).map(([k, [did, had, took]]) => [k, { did, had, at, ...(took ? { took } : {}) }]));
 const HOURS = 'Twenty minutes of Wren’s.', DEEDS: Record<string, Record<string, Deed>> = {
-  'nell/bell': deeds('bell', { sail: ['Nell rang off on time', 'Nell had rung off on time', 'Nell, not looking round.'], wait: ['Nell held the boat', 'Nell had held the boat', 'Four minutes, and telling them so to their faces.'] }),
+  'nell/bell': deeds('bell', { sail: ['Nell rang off on time', 'Nell had rung off on time', 'Nell, not looking around.'], wait: ['Nell held the boat', 'Nell had held the boat', 'Four minutes, and telling them so to their faces.'] }),
   'kit/token': deeds('token', { keep: ['Kit used the token', 'Kit had used the token', 'Jo’s night, under other people’s coats.'], give: ['Kit gave Jo the token', 'Kit had given Jo the token', 'Kit’s night, under other people’s coats.'] }),
   'ruth/gate': deeds('gate', { leave: ['Ruth went when it says on the shelter', 'Ruth had gone when it says on the shelter', 'Ruth, not looking in the mirror.'], hold: ['Ruth held the bus', 'Ruth had held the bus', 'Three minutes of Ruth’s.'] }),
   'beside/seat': deeds('token', { sit: ['Dell sat down again', 'Dell had sat down again', 'Dell, not looking at anybody.'], up: ['Dell gave up his seat', 'Dell had given up his seat', 'A seat Dell had paid for.'] }),

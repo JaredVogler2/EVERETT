@@ -34,6 +34,8 @@ uniform float uTime, uStill;
 uniform vec3 uWind;
 uniform highp sampler2D uKinds;
 varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
+// The same place as vAt, but never past the edge of what is drawn. A ledge thinner than a pixel would otherwise ask for the light on the far side of the wall behind it.
+centroid varying vec3 vHere;
 #ifdef LEAVES
 ${TURN}
 #endif
@@ -60,12 +62,16 @@ void main(){
     worldPosition.xyz+=uWind*(a*.055+.05)*loose*loose*gust*3.2;
     worldPosition.y-=abs(a)*.02*loose;
   }
+  #ifdef CLEAR
+    // The light round a flame is never smaller to the eye than the moon is, however far off it hangs.
+    if(aAux.z>.02&&aAux.y<.45) worldPosition.xyz+=normalize(mat3(modelMatrix)*objectNormal)*max(0.,distance(worldPosition.xyz,cameraPosition)*.0042-.07);
+  #endif
   gl_Position=projectionMatrix*(viewMatrix*worldPosition);
   vPaint=aColor;
   #ifdef USE_INSTANCING
     vPaint.rgb*=aTint.rgb;
   #endif
-  vAt=worldPosition.xyz; vOwn=position; vN=normalize(mat3(modelMatrix)*objectNormal); vSurf=aAux; vEdge=aEdge*32.767; vMore=aMore;
+  vAt=worldPosition.xyz; vHere=vAt; vOwn=position; vN=normalize(mat3(modelMatrix)*objectNormal); vSurf=aAux; vEdge=aEdge*32.767; vMore=aMore;
   int id=int(aAux.x*255.+.5); vSurf.x=float(id);
   #ifdef CAST
     if(id==19) gl_Position=vec4(0.,0.,2.,1.); // the sun goes through a window
@@ -89,6 +95,8 @@ ${LIGHT}
 uniform float uCave;
 uniform float uIndoor, uGlow, uWet, uLift; uniform vec4 uAccent, uOutAt[${OUT_COUNT}]; uniform vec3 uOutBy[${OUT_COUNT}];
 varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
+// The same place as vAt, but never past the edge of what is drawn. A ledge thinner than a pixel would otherwise ask for the light on the far side of the wall behind it.
+centroid varying vec3 vHere;
 /** A room nobody will ever stand in, seen through its window. e is where on the window, h half its size, d the way in: across, up and away from the street. Its walls, its lamp and whatever stands about in it go by the dice. */
 vec3 parlor(vec2 e,vec2 h,vec3 d,vec3 s,float dice,float on,vec3 lampC,vec3 day,vec3 sun){
   vec4 z=fract(dice*vec4(7.13,13.71,29.37,53.91)+vec4(.11,.37,.71,.93)); float left=-h.x-.45-1.7*z.x, right=h.x+.45+1.7*z.y, low=-max(h.y+.55,1.42), top=max(h.y+.30,.92), deep=2.7+1.5*z.z;
@@ -116,7 +124,7 @@ void main(){
   #ifdef DOUBLE_SIDED
     if(!gl_FrontFacing) s.ng=-s.ng;
   #endif
-  s.n=s.ng; s.thin=0.; s.soft=0.; airAt(vAt,s.ng,abs(vMore.w-.502)<.01?2.:step(.75,vSurf.w)); s.sky=vSurf.w*mix(uIndoor,1.,airKnown); s.occ=vPaint.a;
+  s.n=s.ng; s.thin=0.; s.soft=0.; airAt(vHere,s.ng,abs(vMore.w-.502)<.01?2.:step(.75,vSurf.w)); s.sky=vSurf.w*mix(uIndoor,1.,airKnown); s.occ=vPaint.a;
   vec3 tint=pow(vPaint.rgb,vec3(2.2));
   known=smoothstep(.994,.998,dot(normalize(vPaint.rgb+1e-4),vec3(.9536,.2702,.1313)));
   { // Nothing dyed, painted or grown is as pure as a number. The bell cord comes close.
@@ -127,20 +135,25 @@ void main(){
   vec3 px=dFdx(vAt),py=dFdy(vAt); vec2 g=vGrain,gx=dFdx(g),gy=dFdy(g); float foot=max(length(gx),length(gy));
   vec3 ox=dFdx(vOwn),oy=dFdy(vOwn),face=normalize(cross(ox,oy)+1e-12);
   vec2 wall=abs(face.y)>.7?vOwn.xz:vec2(abs(face.x)>abs(face.z)?vOwn.z:vOwn.x,vOwn.y);
-  float age=vMore.x*3.3, dice=vMore.y;
+  bool land=m==11&&k0.w>1.5; float age=land?.6:vMore.x*3.3, dice=vMore.y, coat=1.;
 
   // The top of it.
-  vec4 A,B; vec2 r0=k0.yz;
+  vec4 A,B; vec2 r0=k0.yz,ta=vec2(0.),tb=ta; vec3 grunge; float shift=0.;
   if(k0.w>1.5){ // the ground never shows the same yard twice
-    float w=vnoise(vAt.xz*.21)*5.+vnoise(vAt.xz*.9)*1.4,i=floor(w),f=smoothstep(.25,.75,fract(w)); vec2 a=sin(vec2(3.,7.)*i)*3.7,b=sin(vec2(3.,7.)*(i+1.))*3.7;
-    A=mix(textureGrad(uMatA,vec3(g*r0+a,k0.x),gx*r0,gy*r0),textureGrad(uMatA,vec3(g*r0+b,k0.x),gx*r0,gy*r0),f); B=mix(textureGrad(uMatB,vec3(g*r0+a,k0.x),gx*r0,gy*r0),textureGrad(uMatB,vec3(g*r0+b,k0.x),gx*r0,gy*r0),f);
-  } else { A=textureGrad(uMatA,vec3(g*r0,k0.x),gx*r0,gy*r0); B=textureGrad(uMatB,vec3(g*r0,k0.x),gx*r0,gy*r0); }
-  vec3 grunge=textureGrad(uMatA,vec3(wall*.29+dice,36.),vec2(length(ox)*.29,0.),vec2(0.,length(oy)*.29)).rgb;
-  vec3 how=A.rgb*A.rgb*4.; vec2 slope=(B.xy*2.-1.)*k2.z; float rough=s.rough+(B.z-.5)*k2.y, high=B.w, rise=k5.z*k2.z*k2.z, coat=1.;
+    float w=vnoise(vAt.xz*.21)*5.+vnoise(vAt.xz*.9)*1.4,i=floor(w); shift=smoothstep(.25,.75,fract(w)); ta=sin(vec2(3.,7.)*i)*3.7; tb=sin(vec2(3.,7.)*(i+1.))*3.7;
+  }
+  if(land){ // Whatever lies on top gets thin before it stops: clump by clump, tuft by tuft, crumb by crumb. Neither the part it belongs to nor its dice have a say in that, so there is no seam where two of them meet.
+    vec2 q=g*.29; vec4 k=mix(textureGrad(uMatA,vec3(q+ta*.37,36.),gx*.29,gy*.29),textureGrad(uMatA,vec3(q+tb*.37,36.),gx*.29,gy*.29),shift); grunge=k.rgb;
+    if(k1.x>=0.){ float w=clamp((vMore.x-k4.x)*k3.w,0.,1.), far=clamp(log2(sqrt(length(gx)*length(gy))*150.)*.24,0.,1.), soft=mix(.07,.30,far); w=clamp(w+(vnoise(g*.71+3.)-.5)*1.5*w*(1.-w),0.,1.); float e=mix(-soft,1.+soft,w); coat=mix(smoothstep(e-soft,e+soft,k.a),1.-w,smoothstep(.45,1.,far)); }
+  } else grunge=textureGrad(uMatA,vec3(wall*.29+dice,36.),vec2(length(ox)*.29,0.),vec2(0.,length(oy)*.29)).rgb;
+  #define STRIP(T,l,r) mix(textureGrad(T,vec3(g*r+ta,l),gx*r,gy*r),textureGrad(T,vec3(g*r+tb,l),gx*r,gy*r),shift)
+  if(k0.w<1.5){ A=textureGrad(uMatA,vec3(g*r0,k0.x),gx*r0,gy*r0); B=textureGrad(uMatB,vec3(g*r0,k0.x),gx*r0,gy*r0); } else if(coat>.004){ A=STRIP(uMatA,k0.x,r0); B=STRIP(uMatB,k0.x,r0); } else { A=vec4(.5); B=vec4(.5); }
+  if(land) coat=clamp(coat+(B.w-.5)*2.4*coat*(1.-coat),0.,1.);
+  vec3 how=A.rgb*A.rgb*4.; vec2 slope=(B.xy*2.-1.)*k2.z; float rough=s.rough+(B.z-.5)*k2.y, high=B.w, rise=k5.z*k2.z*k2.z;
   float blurry=clamp(log2(foot*r0.x*512.)*.22,0.,1.);
   // Up close there is always something finer. It comes in where the sheet itself has nothing more to say.
   float close=smoothstep(1.15,.30,foot*r0.x*float(textureSize(uMatA,0).x));
-  if(close>.01&&m!=3&&m!=4){ vec2 q=g*r0*5.7+.31; vec4 f=textureGrad(uMatB,vec3(q,k0.x),gx*r0*5.7,gy*r0*5.7); slope+=(f.xy*2.-1.)*k2.z*.55*close; how*=1.+(f.w-.5)*.22*close; }
+  if(close>.01&&coat>.004&&m!=3&&m!=4){ vec2 q=g*r0*5.7+.31; vec4 f=textureGrad(uMatB,vec3(q,k0.x),gx*r0*5.7,gy*r0*5.7); slope+=(f.xy*2.-1.)*k2.z*.55*close; how*=1.+(f.w-.5)*.22*close; }
   s.albedo*=how;
 
   // Every edge has been knocked, leaned on and painted over.
@@ -150,8 +163,16 @@ void main(){
     vec2 round=min(vec2(.0045+.004*grunge.r),vEdge.zw*.3), wide=max(round,each*1.1); vec2 t=1.-clamp(d/wide,0.,1.); bend=t*t*sign(e)*min(vec2(1.),round/each)*.95;
     grainOf(s.ng,px,py,ex,ey,ET,EB); vec2 far=exp(-d/(.010+.030*grunge.g)); rim=max(far.x,far.y)*smoothstep(.12,.7,vnoise(e*vec2(9.,9.)+dice*37.)+.25);
   }
+  if(id==91){ // grass: bleached where it lies high, green where the water stays, and straw as soon as there has been a frost
+    float dry=vnoise(vAt.xz*.17)*.6+vnoise(vAt.xz*.71)*.4; s.albedo*=mix(vec3(.82,.90,.70),vec3(1.24,1.13,.88),dry)*mix(vec3(1.),vec3(1.95,1.38,1.45),uSeason.z*(.55+.45*dry)); s.soft=.3*coat;
+  }
+  // What the ground on top leaves bare.
+  if(land){ if(coat<.996){
+    vec2 r1=k1.yz; vec4 A1=STRIP(uMatA,k1.x,r1),B1=STRIP(uMatB,k1.x,r1); float lip=coat*(1.-coat)*4.*(1.-blurry);
+    s.albedo=mix((k3.r<0.?tint:k3.rgb)*A1.rgb*A1.rgb*4.,s.albedo,coat)*(1.-lip*.30); slope=mix((B1.xy*2.-1.)*k4.w,slope,coat); rough=mix(k4.y+(B1.z-.5)*.8,rough,coat); rise=mix(k5.w,rise,coat); high=mix(B1.w,.15+high*.85,coat);
+  } }
   // Paint that has gone, and what was under it.
-  if(k1.x>=0.){
+  else if(k1.x>=0.){
     float gone=textureGrad(uMatA,vec3(g*k5.xy+dice,k1.w),gx*k5.xy,gy*k5.xy).a;
     float bad=age*age*(.55+.45*age), out1=smoothstep(.25,.80,vSurf.w), w=k3.w*bad*(.35+1.3*grunge.r)*mix(.08,1.,out1)*mix(.82,1.5,smoothstep(.35,.9,s.ng.y))+k4.x*rim*mix(age,bad,.5)*mix(.35,1.,out1)+(1.-vPaint.a)*.06*bad; w=clamp(w,0.,.94);
     float soft=mix(.035,.5,smoothstep(.15,.9,blurry)); coat=w<.004?1.:smoothstep(w-soft,w+soft,gone);
@@ -168,9 +189,6 @@ void main(){
     float w=g.x*TAU/.115, ribs=1.-smoothstep(.16,.44,foot/.115), c=cos(w)*ribs; slope.x+=c*.60; s.occ*=mix(1.,.72+.28*(sin(w)*.5+.5),ribs*.8); rise+=.17*(1.-ribs);
   } else if(m==7){ s.soft=.35; s.thin=id==7?.55:0.; s.albedo*=mix(vec3(.72,.80,.74),vec3(1.22,1.12,.92),dice)*(.80+.40*vnoise3(vAt*1.9)); }
   else if(m==5){ s.soft=.40; } else if(m==6){ s.soft=.55; s.thin=.12; } else if(m==13){ s.soft=.3; s.thin=.30; }
-  else if(id==91){ // grass: sun-bleached here, green where the water lies, and straw as soon as there has been a frost
-    float dry=vnoise(vAt.xz*.17)*.6+vnoise(vAt.xz*.71)*.4; s.albedo*=mix(vec3(.78,.94,.62),vec3(1.42,1.22,.80),dry)*mix(vec3(1.),vec3(1.95,1.38,1.45),uSeason.z*(.55+.45*dry)); s.soft=.3;
-  }
   else if(id==187&&vMore.w>.01) s.albedo*=mix(vec3(1.),marsh(.85)*vec3(1.06,.82,.49),vMore.w);
   // Weather and hands. Water runs down a wall and takes the dirt with it, and lies along the bottom.
   if(m!=3&&m!=4&&m!=6&&m!=7&&m!=13){
@@ -182,14 +200,15 @@ void main(){
   }
   // Where it never quite dries something lives on it, and the river has left a line on everything that stands in it.
   if(vMore.z>.02&&m!=3&&m!=4){
-    float lives=vnoise3(vAt*1.3)*.55+vnoise3(vAt*4.7)*.30+grunge.r*.35, lies=smoothstep(.25,.9,s.ng.y), moss=vMore.z*smoothstep(.52,.86,lives+lies*.16+(1.-vPaint.a)*.22-.10*vMore.x)*.55, tide=smoothstep(.10,.30,vMore.z)*(1.-smoothstep(.25,1.05,vAt.y+(lives-.5)*.9))*step(m==11?9.:0.,1.);
+    float lives=vnoise3(vAt*1.3)*.55+vnoise3(vAt*4.7)*.30+grunge.r*.35, lies=smoothstep(.25,.9,s.ng.y), moss=vMore.z*smoothstep(.52,.86,lives+lies*.16+(1.-vPaint.a)*.22-.03*age)*.55, tide=smoothstep(.10,.30,vMore.z)*(1.-smoothstep(.25,1.05,vAt.y+(lives-.5)*.9))*step(m==11?9.:0.,1.);
     s.albedo=mix(s.albedo,s.albedo*vec3(.42,.50,.30)+vec3(.008,.012,.003),moss); s.albedo=mix(s.albedo,vec3(.036,.038,.022)*(.55+.9*lives),tide*.86); rough=mix(rough,mix(.40,.72,lives),tide*.8); s.metal*=1.-max(tide,moss);
   }
   s.albedo=mix(s.albedo,uAccent.rgb,uAccent.a);
 
   // Rain, on whatever has nothing over it. It all goes darker, and what lies flat has the sky in it.
-  if(uWet>.004&&m!=3&&m!=6){
-    float wet=uWet*smoothstep(.42,.86,s.sky*mix(1.,min(1.,openTo(vec3(0.,1.,0.))*1.6),airKnown)), flatly=smoothstep(.55,.96,s.ng.y), lies=m==11||m==8||m==15?1.:.45, low=vnoise(vAt.xz*.42+3.)*.58+vnoise(vAt.xz*1.55)*.30+vnoise(vAt.xz*6.1)*.06+(.5-high)*.30, pool=smoothstep(.985,.998,s.ng.y)*lies*smoothstep(.50,.575,low), soak=(1.-s.metal)*smoothstep(.2,.8,rough);
+  float own=land?smoothstep(.70,1.,vMore.z):0.; // a place that never dries has its water whatever the weather
+  if((uWet>.004||own>.004)&&m!=3&&m!=6){
+    float wet=max(own,uWet)*smoothstep(.42,.86,s.sky*mix(1.,min(1.,openTo(vec3(0.,1.,0.))*1.6),airKnown)), flatly=smoothstep(.55,.96,s.ng.y), lies=m==11||m==8||m==15?1.:.45, low=vnoise(vAt.xz*.42+3.)*.58+vnoise(vAt.xz*1.55)*.30+vnoise(vAt.xz*6.1)*.06+(.5-high)*.30+own*.34, pool=smoothstep(.985,.998,s.ng.y)*lies*smoothstep(.50,.575,low), soak=(1.-s.metal)*smoothstep(.2,.8,rough);
     // Damp first, then a skin of water, then a place deep enough to stand in.
     s.albedo*=1.-(.42+.16*pool)*wet*soak*mix(.55,1.,smoothstep(-.2,.5,s.ng.y)); rough=mix(rough,mix(mix(.36,.17,lies*smoothstep(.30,.50,low)),.035,pool),wet*mix(.55,1.,max(flatly,pool))); slope*=1.-wet*pool*.985; s.metal*=1.-wet*pool;
     #ifdef WET
@@ -205,17 +224,18 @@ void main(){
 
   float glow=vSurf.y, on=mix(clamp(uLamps*1.25-.04,0.,1.),1.,uGlow);
   if(glow>.003) for(int i=0;i<${OUT_COUNT};i++){ vec3 q=abs(vAt-uOutAt[i].xyz)-uOutBy[i]; if(max(q.x,max(q.y,q.z))<0.) on*=1.-uOutAt[i].w; }
+  if(airRoom>-.5&&m!=3&&m!=4) glow=abs(vMore.w-.251)<.03?0.:glow*smoothstep(.05,.11,glow); // in a room the lamps have been worked out, and what was painted on for them would count twice
   vec3 soft=vec3(0.), c;
   if(id==3&&vEdge.z>.12&&vEdge.w>.12){ // a window, and whoever lives behind it
-    vec3 X,Y,ex=dFdx(vec3(vEdge.xy,0.)),ey=dFdy(vec3(vEdge.xy,0.)); grainOf(s.ng,px,py,ex.xy,ey.xy,X,Y); vec3 d=vec3(dot(-V,X),dot(-V,Y),dot(V,s.ng)), sd=vec3(dot(uSun,X),dot(uSun,Y),-dot(uSun,s.ng)); float open=mix(mix(.10,1.,s.sky),mix(.62,1.,s.sky),airKnown);
+    vec3 X,Y,ex=dFdx(vec3(vEdge.xy,0.)),ey=dFdy(vec3(vEdge.xy,0.)); grainOf(s.ng,px,py,ex.xy,ey.xy,X,Y); vec3 d=vec3(dot(-V,X),dot(-V,Y),dot(V,s.ng)), sd=vec3(dot(uSun,X),dot(uSun,Y),-dot(uSun,s.ng)); float open=openly(s.sky);
     vec3 in_=parlor(vEdge.xy,vEdge.zw,d,sd,vMore.y,glow>.003?on*smoothstep(0.,.5,glow+.12):0.,vec3(1.,.60,.27)*1.25,page(s.ng)*open,sd.z<-.02?uSunColor*castShade(vAt,s.ng)*.82:vec3(0.));
     // Old glass is never quite flat, and no two panes hang alike.
     vec2 q=vOwn.xy+vOwn.zz; vec3 wave=(vec3(vnoise(q*2.3+dice*9.),vnoise(q*2.3+dice*9.+5.),vnoise(q*2.3+17.))-.5)*.026+(vec3(hash13(floor(vOwn*2.7)),hash13(floor(vOwn*2.7)+3.),hash13(floor(vOwn*2.7)+7.))-.5)*.017;
-    s.albedo=vec3(0.); s.rough=.06; s.metal=0.; s.n=normalize(s.ng+wave); if(dot(s.n,V)<.02) s.n=s.ng; vec3 f=fresnel(vec3(.04),max(dot(s.n,V),0.)); c=lightIt(s,vAt,V,soft)*1.6; float dust=.06+.16*grunge.r*min(age,1.5); c+=in_*(1.-f)*.86*(1.-dust)+page(s.ng)*open*vec3(.42,.38,.31)*dust*.45; soft*=1.6; glow=0.;
+    s.albedo=vec3(0.); s.rough=.06; s.metal=0.; s.n=normalize(s.ng+wave); if(dot(s.n,V)<.02) s.n=s.ng; vec3 f=fresnel(vec3(.04),max(dot(s.n,V),0.)); c=lightIt(s,vHere,V,soft)*1.6; float dust=.06+.16*grunge.r*min(age,1.5); c+=in_*(1.-f)*.86*(1.-dust)+page(s.ng)*open*vec3(.42,.38,.31)*dust*.45; soft*=1.6; glow=0.;
   } else if(m==3){ // glass with nothing much behind it: what is out here, and by night the lamp
     vec3 r=reflect(-V,s.ng); r=normalize(vec3(r.x,abs(r.y)+.004,r.z)+(vnoise3(vOwn*2.1)-.5)*vec3(.02)); float f=.045+.955*pow(1.-max(dot(s.ng,V),0.),5.); vec3 a=airColor(r); vec4 cl=cloudSoft(r); a=mix(a,cl.rgb,cl.a);
-    c=lightIt(s,vAt,V,soft)*.35; soft*=.35; c+=a*f*mix(.18,1.,s.sky);
-  } else c=lightIt(s,vAt,V,soft);
+    c=lightIt(s,vHere,V,soft)*.35; soft*=.35; c+=a*f*mix(.18,1.,s.sky);
+  } else c=lightIt(s,vHere,V,soft);
   if(glow>.003){
     float flick=.96+.04*sin(uTime*2.3+vAt.x*3.1+vAt.z*5.7)*(1.-uStill);
     c+=s.albedo*glow*on*(m==3?1.1:m==4?9.:4.2)*flick*(uDirect>2.5?.12:1.); // a lamp's own light is seen to elsewhere

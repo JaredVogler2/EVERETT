@@ -35,7 +35,7 @@ export const likes = (app: App, showing: Showing): Section => ({
       oneOf('Each line stays', [[0, 'Until I say'], [.6, 'Longer'], [1, 'As usual'], [1.6, 'Shorter']], [0, .6, 1, 1.6].reduce((a, b) => Math.abs(b - s.pace) < Math.abs(a - s.pace) ? b : a), v => { const was = s.pace; set('pace')(v); if (!was && v) app.pulse.hurry(); }),
       onOff('Captions for what people say', s.speech, set('speech')), onOff('Captions for sounds', s.sounds, set('sounds')), onOff('Describe what there is to see', s.describe, set('describe')), onOff('Stronger contrast', s.contrast, set('contrast')));
     part('Sound', dial('Everything', [0, 1, .05], s.sound, percent, set('sound'), listen), dial('Music', [0, 1, .05], s.music, percent, set('music'), listen));
-    part('Looking around', onOff('Look at whoever is talking', s.turn, set('turn')), dial('How fast you turn', [.2, 3, .1], s.look, v => Math.abs(v - 1) < .01 ? 'As usual' : percent(v), set('look')), onOff('Up and down the other way round', s.invert, set('invert')));
+    part('Looking around', onOff('Look at whoever is talking', s.turn, set('turn')), dial('How fast you turn', [.2, 3, .1], s.look, v => Math.abs(v - 1) < .01 ? 'As usual' : percent(v), set('look')), onOff('Up and down the other way around', s.invert, set('invert')));
     part('The picture', oneOf('Movement', [['auto', 'Same as this device'], ['full', 'All of it'], ['still', 'Keep still']], s.motion, set('motion')),
       oneOf('Detail', [['auto', 'Whatever runs well'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], s.tier, v => { set('tier')(v); app.draw(v); }));
     return () => { clearTimeout(hush); if (app.down) app.sound.rest(); };

@@ -10,7 +10,7 @@ Sounds are synthesized by `src/audio`. Buildings, boats, aircraft, props, letter
 
 ## Surfaces
 
-Thirty-seven scanned surfaces in `public/matter/`, 5.9 MB. All are scans from Poly Haven and ambientCG under CC0 1.0 (<https://polyhaven.com/license>, <https://docs.ambientcg.com/license/>). `tools/matter/fetch.mjs` downloads them and checks them against the hashes in `tools/matter/sources.json`. `tools/matter/build.py` shrinks them to 512 pixels, takes out slow changes of tone so that they repeat less, and packs color and paint mask in one half of the picture, slope, roughness and height in the other.
+Thirty-eight scanned surfaces in `public/matter/`, 6.0 MB. All are scans from Poly Haven and ambientCG under CC0 1.0 (<https://polyhaven.com/license>, <https://docs.ambientcg.com/license/>). `tools/matter/fetch.mjs` downloads them and checks them against the hashes in `tools/matter/sources.json`. `tools/matter/build.py` shrinks them to 512 pixels, takes out slow changes of tone so that they repeat less, and packs color and paint mask in one half of the picture, slope, roughness and height in the other. The mask half of `grunge` is drawn by `build.py` itself: clumps, tufts, blades and crumbs, which decide where a lawn, a road or a pavement goes thin over the sand it lies on.
 
 | Surface | One tile, m | Scan | Author |
 | --- | --- | --- | --- |
@@ -30,12 +30,12 @@ Thirty-seven scanned surfaces in `public/matter/`, 5.9 MB. All are scans from Po
 | asphalt | 3.0 | [asphalt_02](https://polyhaven.com/a/asphalt_02) | Rob Tuytel |
 | floor | 1.9 | [garage_floor](https://polyhaven.com/a/garage_floor) | Jenelle van Heerden |
 | cast | 2.5 | [brushed_concrete](https://polyhaven.com/a/brushed_concrete) | Dario Barresi, Dimitrios Savva |
-| shell | 1.0 | [Gravel023](https://ambientcg.com/a/Gravel023) | Lennart Demes (ambientCG) |
+| shell | 3.0 | [shell_floor_01](https://polyhaven.com/a/shell_floor_01) | Rob Tuytel |
 | gravel | 1.6 | [Gravel040](https://ambientcg.com/a/Gravel040) | Lennart Demes (ambientCG) |
-| soil | 2.2 | [Ground103](https://ambientcg.com/a/Ground103) | Lennart Demes (ambientCG) |
+| soil | 2.0 | [forrest_sand_01](https://polyhaven.com/a/forrest_sand_01) | Rob Tuytel |
 | mud | 1.3 | [brown_mud_03](https://polyhaven.com/a/brown_mud_03) | Rob Tuytel |
-| lawn | 1.4 | [Grass004](https://ambientcg.com/a/Grass004) | Lennart Demes (ambientCG) |
-| litter | 2.3 | [forest_leaves_03](https://polyhaven.com/a/forest_leaves_03) | Rob Tuytel, Dimitrios Savva |
+| lawn | 2.0 | [sparse_grass](https://polyhaven.com/a/sparse_grass) | Amal Kumar |
+| litter | 1.5 | [forest_leaves_04](https://polyhaven.com/a/forest_leaves_04) | Rob Tuytel |
 | sand | 4.0 | [coast_sand_01](https://polyhaven.com/a/coast_sand_01) | Rob Tuytel |
 | stucco | 3.2 × 1.6 | [PaintedPlaster017](https://ambientcg.com/a/PaintedPlaster017), [white_rough_plaster](https://polyhaven.com/a/white_rough_plaster) | Lennart Demes (ambientCG), Rob Tuytel |
 | plaster | 2.0 | [Plaster001](https://ambientcg.com/a/Plaster001) | Lennart Demes (ambientCG) |
@@ -51,6 +51,7 @@ Thirty-seven scanned surfaces in `public/matter/`, 5.9 MB. All are scans from Po
 | palm | 1.0 × 2.0 | [palm_tree_bark](https://polyhaven.com/a/palm_tree_bark) | Dimitrios Savva, Rico Cilliers |
 | pine | 1.6 | [pine_bark](https://polyhaven.com/a/pine_bark) | Dimitrios Savva |
 | grunge | 3.4 | [Scratches005](https://ambientcg.com/a/Scratches005), [SurfaceImperfections003](https://ambientcg.com/a/SurfaceImperfections003), [SurfaceImperfections015](https://ambientcg.com/a/SurfaceImperfections015) | Lennart Demes (ambientCG) |
+| walk | 2.4 | [granular_concrete](https://polyhaven.com/a/granular_concrete) | Dario Barresi, Michael Jenkins |
 
 ## Leaves and far trees
 
@@ -59,7 +60,7 @@ Original work, made by code in this repository. Nobody's photographs were used.
 | What | Files | Made by |
 | --- | --- | --- |
 | Twelve sprays: live oak, pine needles, palm fan, Spanish moss, cordgrass, weeds, shrub, fern, banana leaf, blossom, bough, plume | `oak needle fan moss cord weed shrub fern paddle bloom bough plume` `.webp`, 1.0 MB | `python3 -I tools/matter/sprays.py public/matter` draws them from numbers |
-| Twenty far trees | `woods.webp`, 0.3 MB | `node tools/matter/woods.mjs <folder>` photographs the trees grown by `src/render/pieces/grow.ts`; `python3 -I tools/matter/woods.py <folder> public/matter/woods.webp` packs them |
+| Twenty-five far trees | `woods.webp`, 0.4 MB | `node tools/matter/woods.mjs <folder>` photographs the trees grown by `src/render/pieces/grow.ts`; `python3 -I tools/matter/woods.py <folder> public/matter/woods.webp` packs them |
 
 ## People
 

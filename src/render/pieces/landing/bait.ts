@@ -2,6 +2,7 @@
 // blue because there was some left from a boat. An outside stair, a bay window a
 // father built so somebody could see round the corner to the berth.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { steps } from '../handwork.ts';
 import { keptAt, left, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bars, blade, blind, bucket, bulb, clad, crate, finish, frame, gooseneck, HALF, type Hole, mug, porthole, reveal, rim, slope, stroke, TAU, tint, trim, upright } from './bits.ts';
@@ -33,7 +34,7 @@ function built(k: Kit, opt: { shut?: boolean; wren?: boolean }) {
   // Street front.
   frame(k, B.x0, B.z1, B.x1, B.z1, 0, (k, L) => {
     k.ground(Y, 0.9, 0.55); upright(k, LIME, L, Y, B.belt, [DOOR, HATCH, LIGHT], { board: 0.24, odd: tint(LIME, 0xbdb6a0), odds: 0.2 }); k.noGround(); clad(k, BLUE, L, B.belt + 0.1, B.eave, [...SOUTH, EYE], { gable: g, odd: BLUER, odds: 0.2 }); k.paint(TRIM).box(L + 0.06, 0.14, 0.05, L / 2, B.belt - 0.02, 0.02);
-    for (const o of SOUTH) { reveal(k, TRIM, o, W); trim(k, TRIM, o); bars(k, TRIM, o, 2, 2, -0.06); blind(k, o, o === SOUTH[0] ? 0.3 : 0.52, -W - 0.015, o === SOUTH[0] ? 0xdc9f52 : 0xc98242, 0.24, o === SOUTH[0] ? 0.05 : 0); } reveal(k, TRIM, EYE, W); porthole(k, EYE.x + 0.24, EYE.y + 0.24, 0.024, 0.24); reveal(k, TRIM, LIGHT, W); trim(k, TRIM, LIGHT); bars(k, TRIM, LIGHT, 2, 1, -0.06); blind(k, LIGHT, opt.shut ? 0.86 : 0.24, -W - 0.015, 0xb9b28c, opt.shut ? 0 : 0.2); reveal(k, tint(P.teal, 0x4d6a63), DOOR, W, false); trim(k, tint(P.teal, 0x4d6a63), DOOR, { w: 0.1, sill: 0 }); reveal(k, TRIM, HATCH, W, false); trim(k, TRIM, HATCH, { sill: 0 }); front(k, !!opt.shut);
+    for (const o of SOUTH) { reveal(k, TRIM, o, W); trim(k, TRIM, o); bars(k, TRIM, o, 2, 2, -0.06); glaze(k, o, -0.063); blind(k, o, o === SOUTH[0] ? 0.3 : 0.52, -W - 0.015, o === SOUTH[0] ? 0xdc9f52 : 0xc98242, 0.24, o === SOUTH[0] ? 0.05 : 0); } reveal(k, TRIM, EYE, W); porthole(k, EYE.x + 0.24, EYE.y + 0.24, 0.024, 0.24); reveal(k, TRIM, LIGHT, W); trim(k, TRIM, LIGHT); bars(k, TRIM, LIGHT, 2, 1, -0.06); glaze(k, LIGHT, -0.063); blind(k, LIGHT, opt.shut ? 0.86 : 0.24, -W - 0.015, 0xb9b28c, opt.shut ? 0 : 0.2); reveal(k, tint(P.teal, 0x4d6a63), DOOR, W, false); trim(k, tint(P.teal, 0x4d6a63), DOOR, { w: 0.1, sill: 0 }); reveal(k, TRIM, HATCH, W, false); trim(k, TRIM, HATCH, { sill: 0 }); front(k, !!opt.shut);
   });
   // Corners, then a roof that has been to sea.
   k.paint(TRIM); for (const [x, z] of [[B.x0, B.z0], [B.x0, B.z1], [B.x1, B.z1], [B.x1, B.z0]]) k.box(0.13, B.eave - Y, 0.13, x, Y, z, { bottom: true, top: true });
@@ -59,6 +60,7 @@ function built(k: Kit, opt: { shut?: boolean; wren?: boolean }) {
   k.openSky(0.9).paint(TRIM).box(B.x1 - B.x0 + 0.06, 0.14, 0.05, (B.x0 + B.x1) / 2, B.belt - 0.07, B.z0 - 0.025);
   // The shop is seen from the floor of it, and in at the door and the counter. Nobody is ever behind the tanks.
 }
+const glaze = (k: Kit, o: Hole, z: number) => k.clear(o.x + 0.03, o.y + 0.04, o.x + o.w - 0.03, o.y + o.h - 0.03, z);
 const EYES = (() => { const F = B.shop, a = B.x0 + W, b = B.x1 - W, c = B.z1 - W; return [{ room: [[a - 0.02, Y, -21.22], [b + 0.02, 5.14, c + 0.02]], sun: F + 0.3, eyes: [[[a + 0.12, F + 0.45, -21.08], [229.9, F + 1.75, c - 0.12]], [[224.5, Y + 0.3, c - 0.03], [230.25, 4.38, B.z1 + 0.1]]] }] as Parameters<typeof finish>[2]; })();
 
 function front(k: Kit, shut: boolean) {
@@ -80,12 +82,19 @@ function front(k: Kit, shut: boolean) {
   gooseneck(k, DOOR.x + DOOR.w + 0.34, 4.26, 0.03, 0.55, tint(P.teal, 0x3a5a56), 0.17); k.light(DOOR.x + DOOR.w + 0.34, 4.05, 0.62, { r: 8, p: 0.95, name: 'bait.lamp' });
 }
 
-/** Three-sided, tucked under the eave. Its south light looks straight down the pier. */
+/** Three-sided, tucked under the eave. Its south light looks straight down the pier. The middle one opens, and nobody shuts it before November. Her father has put two bars across, at the height of somebody of six. */
 function bay(k: Kit, lit: boolean) {
   const b = B.bay, pts: V2[] = [[B.x0, b.z0], [b.out, b.a], [b.out, b.b], [B.x0, b.z1]], at = (p: V2, y: number): V3 => [p[0], y, p[1]];
   for (let i = 0; i < 3; i++) {
     const [p, q] = [pts[i], pts[i + 1]]; frame(k, p[0], p[1], q[0], q[1], 0, (k, L) => {
-      const o: Hole = { x: 0.03, y: b.sill + 0.05, w: L - 0.06, h: b.head - b.sill - 0.1 }; bars(k, TRIM, o, i === 1 ? 2 : 1, 2, -0.03, 0.035, 0.022); blind(k, o, i === 1 ? 0.27 : 0.2, -0.075, i === 1 ? 0xe5a552 : 0xd39248, lit ? 0.3 : 0, i ? 0 : 0.03);
+      const o: Hole = { x: 0.03, y: b.sill + 0.05, w: L - 0.06, h: b.head - b.sill - 0.1 }; if (i !== 1) { bars(k, TRIM, o, 1, 2, -0.03, 0.035, 0.022); k.clear(o.x + 0.03, o.y + 0.04, o.x + o.w - 0.03, o.y + o.h - 0.03, -0.034); } else {
+        const j = 0.03, w = (o.w - j * 2) / 2 - 0.002, t = o.y + j * 1.4, h = o.h - j * 2.4; k.paint(TRIM); for (const x of [o.x + j / 2, o.x + o.w - j / 2]) k.box(j, o.h, 0.05, x, o.y, -0.03, { top: true, bottom: true }); k.box(o.w - j * 2, j, 0.05, L / 2, o.y + o.h - j, -0.03).box(o.w - j * 2, j * 1.4, 0.05, L / 2, o.y, -0.03);
+        for (const s of [-1, 1]) { k.push().move(L / 2 + s * (o.w / 2 - j), 0, 0.012).turn(s < 0 ? -2.16 : -0.94); const leaf: Hole = { x: 0.004, y: t, w, h }; bars(k, TRIM, leaf, 1, 2, 0, 0.036, 0.02); k.clear(leaf.x + 0.03, t + 0.044, leaf.x + w - 0.03, t + h - 0.03, 0); k.paint(tint(P.brass, 0x8f7a48)); for (const y of [t + 0.13, t + h - 0.19]) k.cyl(0.0065, 0.062, -0.001, y, 0, 7).box(0.026, 0.05, 0.004, 0.017, y + 0.006, s * 0.0205); k.box(0.012, 0.09, 0.016, w - 0.016, t + h * 0.45, s * -0.03, { bottom: true, top: true }); k.pop(); }
+        // A stay to each: an eye under the sash, a pin on the sill, and a bar with holes in it that joins the two.
+        for (const s of [-1, 1]) { const r = s < 0 ? -2.16 : -0.94, d = w * 0.66, y = b.sill + 0.072, q = L / 2 + s * (o.w / 2 - j), A: V3 = [q + Math.cos(r) * d + Math.sin(r) * s * 0.012, y, 0.012 - Math.sin(r) * d + Math.cos(r) * s * 0.012], E: V3 = [q - s * 0.15, y, 0.034], l = Math.hypot(E[0] - A[0], E[2] - A[2]), on = (f: number): V3 => [A[0] + (E[0] - A[0]) / l * f, y, A[2] + (E[2] - A[2]) / l * f]; k.paint(P.iron).beam(on(-0.012), on(l + 0.05), 0.017, 0.005).box(0.009, 0.05, 0.009, A[0], y - 0.008, A[2]).box(0.009, 0.036, 0.009, E[0], b.sill + 0.05, E[2]).box(0.05, 0.004, 0.024, E[0], b.sill + 0.05, E[2]); k.near(k => { k.paint(P.iron).tube(steps(14).map((f): V3 => { const p = on(l + 0.05 + 0.017 * Math.sin(f * 4.4)), o = s * 0.015 * (1 - Math.cos(f * 4.4)); return [p[0] + o * (E[2] - A[2]) / l, y, p[2] - o * (E[0] - A[0]) / l]; }), 0.0032, 6); k.paint(P.black); for (let i = 1; i < 5; i++) { const p = on(l - i * 0.045); k.cyl(0.0032, 0.0056, p[0], y - 0.0028, p[2], 7); } }); }
+        for (const y of [b.sill + 0.33, b.sill + 0.47]) { k.paint(P.brass).tube([[o.x + 0.006, y, -0.062], [o.x + o.w - 0.006, y, -0.062]], 0.0075, 8, true); for (const x of [o.x + 0.012, o.x + o.w - 0.012]) k.box(0.02, 0.036, 0.014, x, y - 0.018, -0.06, { bottom: true, top: true }); }
+      }
+      blind(k, o, i === 1 ? 0.13 : 0.2, -0.085, i === 1 ? 0xe5a552 : 0xd39248, lit ? 0.3 : 0, i ? 0 : 0.03);
       k.paint(BLUER).quad([0, b.sill - 0.3, -0.06], [L, b.sill - 0.3, -0.06], [L, b.sill, 0.012], [0, b.sill, 0.012]); k.paint(TRIM).box(L + 0.05, 0.05, 0.1, L / 2, b.sill, 0.0).box(L + 0.03, 0.12, 0.06, L / 2, b.head - 0.05, -0.01);
     });
   }

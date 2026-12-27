@@ -86,7 +86,8 @@ export function sheeted(k: Kit, w: number, rows: number[], top: (s: number) => n
         k.paint({ ...q, vary: 0 }); if (opt.raw) k.quad([s0, lo, z(lo)], [s1, lo, z(lo)], [s1, Math.max(lo, l1), z(l1)], [s0, Math.max(lo, l0), z(l0)]); else panel(k, [s0, lo, z(lo)], [s1, lo, z(lo)], [s1, Math.max(lo, l1), z(l1)], [s0, Math.max(lo, l0), z(l0)]);
       };
       let from = y0; for (const c of cuts) { piece(from, Math.min(t0, c.y0), Math.min(t1, c.y0)); from = Math.max(from, c.y1); }
-      piece(from, t0, t1);
+      // The one above stands a little in front of this one. Seen from below, there is sky between them unless this one goes on up behind it.
+      const under = lap && j + 2 < rows.length && from < y1 && t0 === y1 && t1 === y1 && !holes.some(h => h.a <= mid && h.b >= mid && h.y0 < y1 + 0.05 && h.y1 > y1) ? 0.04 : 0; piece(from, t0 + under, t1 + under);
     }
   }
 }

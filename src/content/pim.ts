@@ -40,7 +40,7 @@ export const pim1: Script = function* (s) {
   yield* s.live(at(17, 90)); w.town.tell({ k: 'retire', who: NELL }); w.town.tell({ k: 'hire', who: PIM, firm: 'crossing', role: 'pilot', spot: 'wheelhouse', start: 375, end: 1190, wage: 310_000 });
   yield* s.live(LETTER20 + 17 * 60 + 58); lived(s, PIM); across(s, 20);
   s.moor('ferry', 'west').cut('ferry', PIM, 'ferry.nell', { t: LETTER20 + 18 * 60, look: 'ferry.cord', on: 'ferry', stance: 'helm', title: 'Friday', sub: 'Five winters on', weather: 'rain' });
-  s.put(NELL, 'ferry.beside', { stance: 'perch', act: 'fold', gaze: 'ferry.ahead' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' }).thing('flask', 'ferry.chart');
+  s.put(NELL, 'ferry.stool', { stance: 'perch', act: 'fold', gaze: 'ferry.ahead' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' }).thing('flask', 'ferry.chart');
   s.see('The wheelhouse of the Soonest, in the rain. Your hand’s on the bell cord. There’s somebody else’s flask on your chart.' + (noted(w, 'count.clock') ? ' The county’s clock says NOT DEPARTED. It’s said that since somebody put a cracker in it.' : noted(w, 'count.told') ? ' There’s somebody else’s hat on your plaque, and somebody’s scratched DELL into it with a key.' : noted(w, 'count.nights') === 5 ? ' There’s somebody else’s hat on your plaque.' : noted(w, 'count.nights') === 2 ? ' There’s a card in the window that says the seven-forty runs TUESDAYS AND FRIDAYS.' + (noted(w, 'count.tolly') ? ' Tolly has his own seat on it.' : '') : ''));
   s.say(NELL, 'I’m not saying anything.', { to: PIM }).say(PIM, 'You’re breathing.').say(NELL, 'I’m allowed to *breathe*.').rest(.6).say(NELL, 'You’re a foot to the left.').say(PIM, 'We’re tied up, Nell.');
   if (ear) {
@@ -49,10 +49,10 @@ export const pim1: Script = function* (s) {
     if (a === 'hand') { s.me({ act: 'listen', at: 'ferry.deck' }).see('Under your palm there are two notes where there ought to be one. They go in and out of each other, slowly.').say(PIM, 'That’s a bearing.').say(NELL, 'It’s always done that.').say(PIM, 'It’s never done that.').rest(1).say(NELL, 'How long?').say(PIM, 'Four years. If I’m nice to it.'); learn(s, 'bearing'); }
     else s.say(NELL, 'What?', { to: PIM }).say(PIM, 'Nothing.');
   } else s.say(NELL, 'She’s got a cough.', { to: PIM }).say(PIM, 'Has she?').say(NELL, 'She’s always had a cough.');
-  s.until(LETTER20 + 18 * 60 + 4).put(PRIYA, 'ferry.steps', { gaze: `p:${PIM}` }).hear('step', undefined, { at: 'ferry.steps', beats: [0, 40, 80] }).say(PRIYA, noted(w, 'count.priya') ? 'I used to sit just down there. Between Gus and Linus.' : 'I used to sit just down there.', { to: NELL }).say(NELL, 'You used to write things down.').say(PRIYA, 'I’m afraid I still do.');
+  s.until(LETTER20 + 18 * 60 + 4).put(PRIYA, 'ferry.steps', { gaze: `p:${NELL}` }).hear('step', undefined, { at: 'ferry.steps', beats: [0, 40, 80] }).go(PRIYA, 'ferry.doorway', { gaze: `p:${NELL}` }).say(PRIYA, noted(w, 'count.priya') ? 'I used to sit just down there. Between Gus and Linus.' : 'I used to sit just down there.', { to: NELL }).say(NELL, 'You used to write things down.').say(PRIYA, 'I’m afraid I still do.');
   s.thing('letter', `p:${PRIYA}`).say(PRIYA, 'It’s the crossing review. They’ve got money for one thing.', { to: PIM }).say(PIM, 'Which thing?').say(PRIYA, 'That’s what the letter asks.');
   s.thing('letter', 'ferry.chart', 'box').see('A letter from the county. CROSSING REVIEW. At the bottom there’s a box, and there’s nothing in the box.');
-  s.say(PRIYA, 'One way over the Cut, made to last. Or it goes on the clinic roof, and there’s a bus round by the rail bridge.').say(PIM, 'By when?').say(PRIYA, 'They’d like it settled in four years.').say(NELL, 'That’s quick, for the county.');
+  s.say(PRIYA, 'One way over the Cut, made to last. Or it goes on the clinic roof, and there’s a bus around by the rail bridge.').say(PIM, 'By when?').say(PRIYA, 'They’d like it settled in four years.').say(NELL, 'That’s quick, for the county.');
   s.say(PRIYA, 'I’ve counted everybody you’ve carried.', { to: PIM }).say(PIM, 'What did it come to?').say(PRIYA, 'Not enough.').rest(1).say(PRIYA, noted(w, 'count.forged') ? 'I can’t count the ones you didn’t. I did try that once.' : noted(w, 'count.shown') ? 'I can’t count the ones you didn’t. Somebody used to do those for me.' : 'I can’t count the ones you didn’t. Nobody writes those down.').looks(NELL, 'ferry.chart').see('Nell looks at the chart, and then very quickly at nothing.');
   const seen = new Set<string>();
   while (s.t < LETTER20 + 18 * 60 + 10) {
@@ -91,7 +91,7 @@ export const pim1: Script = function* (s) {
   yield* s.ask('row', [{ id: 'row', say: 'Row', on: 'me.hands', how: 'pull', play: 'steer', with: { oars: 1 }, cost: 14 }], { self: 'row' });
   s.moor('rowboat', 'west').cut('pier', PIM, 'pier.boat', { look: 'pier.post', weather: 'fair' }).put(KIT, 'pier.end', { act: 'hold', at: 'pier.post', gaze: `p:${PIM}` });
   s.see('Kit Hallow’s on the end of the pier with his collar up. He’s still holding the knocker, as if he’s been caught with it.');
-  if (got === 'lights') s.say(KIT, 'I’d got my coat on. I was going to walk round by the rail bridge.', { to: PIM }).say(PIM, 'That’s *fourteen miles*.').say(KIT, 'And then the whole hall went on and off.').rest(.8).say(KIT, 'I thought, well, that’s for *me*.');
+  if (got === 'lights') s.say(KIT, 'I’d got my coat on. I was going to walk around by the rail bridge.', { to: PIM }).say(PIM, 'That’s *fourteen miles*.').say(KIT, 'And then the whole hall went on and off.').rest(.8).say(KIT, 'I thought, well, that’s for *me*.');
   else s.say(KIT, 'I didn’t think anybody’d *come*.', { to: PIM }).say(PIM, 'Then what did you knock for?').say(KIT, 'It had a knocker on it.');
   s.say(KIT, open(w) ? 'We had a float to skin. I looked up and it was twenty-five to.' : g(w, 'bay') === 'sell' ? 'I was rehanging Corvin’s doors. I looked up and it was twenty-five to.' : 'I went to lock up. I got to looking at things.');
   const back = s.t + 1; s.ride('rowboat', back, back + 16, 'west').cut('row', PIM, 'row.oars', { t: back, look: 'row.stern', stance: 'sit', on: 'rowboat', weather: 'fair' }).thing('lantern', 'row.lamp', 'lit').put(KIT, 'row.stern', { stance: 'sit', gaze: `p:${PIM}` });
@@ -141,13 +141,13 @@ export const pim2: Script = function* (s) {
   s.put(TAM, 'rail.6', { gaze: `p:${PIM}` }).say(TAM, 'It’s tonight, isn’t it.', { to: PIM }).say(PIM, 'Twenty-five past six.').say(TAM, 'Are you going to be sick?').say(PIM, 'Probably.');
   const lean = told(w, PIM, 'bearing') ? [] : inclined(s, 'listen', { id: 'feet', say: 'Listen for somebody running', on: 'ferry.port', how: 'listen', cost: 4 });
   if (lean.length) {
-    s.out(TAM).cut('ferry', PIM, 'ferry.nell', { t: start + 16, look: 'ferry.ahead', on: 'ferry', stance: 'helm' }).put(PRIYA, 'ferry.seat6', { stance: 'sit', act: 'write' });
+    s.out(TAM).cut('ferry', PIM, 'ferry.nell', { t: start + 16, look: 'ferry.ahead', on: 'ferry', stance: 'helm' }).put(PRIYA, 'ferry.stool', { stance: 'perch', act: 'write' });
     if ((yield* s.ask('off', [...lean, { id: 'go', say: 'Ring off', on: 'ferry.cord', how: 'pull', play: 'bell' }], { self: 'go' })).a === 'feet') {
       used(s, 'listen', true, 4); learn(s, 'bearing'); s.hear('soft', 'Nobody’s running. There’s something under the engine, though. It goes in and out.', { at: 'ferry.deck' }).think('That’s two notes. Yesterday it was one.').ride('ferry', start + 24, start + 52, 'east').until(start + 40).say(PRIYA, 'Is it usually this slow?', { to: PIM }).say(PIM, 'It is if I want it tomorrow.').say(PRIYA, 'I’ll have to put that in.').say(PIM, 'I know.').until(start + 52); w.town.tell({ k: 'evidence', crossing: 'late', n: 14, by: PRIYA });
     }
   }
   if (!told(w, PIM, 'bearing')) {
-    s.out(TAM).ride('ferry', start + 20, start + 90, 'east').cut('ferry', PIM, 'ferry.nell', { t: start + 26, look: 'ferry.ahead', on: 'ferry', stance: 'helm' }).put(PRIYA, 'ferry.seat6', { stance: 'sit', act: 'write' });
+    s.out(TAM).ride('ferry', start + 20, start + 90, 'east').cut('ferry', PIM, 'ferry.nell', { t: start + 26, look: 'ferry.ahead', on: 'ferry', stance: 'helm' }).put(PRIYA, 'ferry.stool', { stance: 'perch', act: 'write' });
     s.hear('soft', 'The engine stops. It doesn’t cough or anything. It just stops.', { at: 'ferry.deck' }).see('You go by the spit sideways, quite slowly, with fourteen people looking at you.').say(PRIYA, 'Does it often do that?', { to: PIM }).say(PIM, 'It’s never done that.');
     if ((yield* s.ask('drift', [{ id: 'oar', say: 'Get the big oar', on: 'ferry.steps', how: 'walk' }, { id: 'wait', say: 'Wait for the tide to do it', on: 'ferry.ahead', how: 'wait' }], { self: 'oar' })).a === 'oar') { s.me({ mark: 'ferry.stern', look: 'ferry.shore' }); yield* s.ask('scull', [{ id: 'scull', say: 'Pull', on: 'me.hands', how: 'pull', play: 'steer', with: { oars: 1 } }], { self: 'scull' }); s.me({ mark: 'ferry.nell', stance: 'helm', look: `p:${PRIYA}` }); }
     s.until(MEETING + 9 * 60 + 30).say(PRIYA, 'I’ll have to put that in.', { to: PIM }).say(PIM, 'I know.'); put(s, 'broke'); w.town.tell({ k: 'evidence', crossing: 'late', n: 14, by: PRIYA });
@@ -219,7 +219,7 @@ function absent(s: Scene): void {
 const agree = (s: Scene, yes: Set<Yes>, id: Pid, line?: string) => { yes.add(id); if (line) s.say(id, line, { to: PIM }); s.see(`${s.name(id)}’s lamp. You carry it back down to the rail.`); s.world.town.tell({ k: 'promise', from: id, to: PIM, what: 'a lamp on the rail', due: s.t + 60 * 1440 }); };
 
 function* father(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
-  s.me({ mark: 'landing.tables', look: `p:${HARLAN}` }).put(HARLAN, 'landing.crabber', { act: 'pull', at: 'landing.pots' }).say(HARLAN, 'You’re going to ask me something.', { to: PIM }).say(PIM, 'I’m going to ask you something.').say(HARLAN, 'Hold this.').see('It’s a rope. The other end of it’s in the river, and it’s heavy, and some of it’s alive.');
+  s.me({ mark: 'landing.beside', look: `p:${HARLAN}` }).put(HARLAN, 'landing.crabber', { act: 'pull', at: 'landing.pots' }).say(HARLAN, 'You’re going to ask me something.', { to: PIM }).say(PIM, 'I’m going to ask you something.').say(HARLAN, 'Hold this.').put(HARLAN, 'landing.hauled', { gaze: `p:${PIM}` }).see('It’s a rope. The other end of it’s in the river, and it’s heavy, and some of it’s alive.');
   if (plan === 'bridge') {
     s.say(PIM, 'If there was a bridge.').say(HARLAN, 'A truck at my tables. Every morning. I wouldn’t have to be nice to a bus.').rest(.6).say(HARLAN, 'It’d want to be high. I’m not ducking.');
     const { a } = yield* s.ask('dad', [{ id: 'high', say: '“It’ll be high.”', on: `p:${HARLAN}`, how: 'give', weigh: true, aside: 'High costs more.' }, { id: 'duck', say: '“You’ll have to duck.”', on: `p:${HARLAN}`, how: 'talk', weigh: true }], { self: 'high', touches: ['coalition'] });
@@ -255,13 +255,13 @@ function* lottie(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
     const { a } = yield* s.ask('lottie', [{ id: 'lamps', say: '“There’ll be lamps the whole way.”', on: 'rail.4', how: 'signal', weigh: true, aside: 'Somebody’ll have to light them.' }, { id: 'no', say: '“You’ll be all right.”', on: `p:${LOTTIE}`, how: 'talk', weigh: true }], { self: 'lamps', touches: ['coalition'] });
     if (a === 'lamps') { terms.add('lamps'); agree(s, yes, LOTTIE, 'Then yes. Then yes, please.'); } else s.say(LOTTIE, 'People say that to me a lot.').see('She puts her shoes back on.');
   } else {
-    s.say(PIM, 'There’d be one at nine at night.', { to: LOTTIE }).say(LOTTIE, 'I start at seven and I finish at three.').rest(1).say(LOTTIE, 'It’s a nice boat, love. It’s never been for me.');
+    s.say(PIM, 'There’d be one at nine at night.', { to: LOTTIE }).say(LOTTIE, 'I start at seven and I finish at three.').rest(1).say(LOTTIE, 'It’s a nice boat, honey. It’s never been for me.');
     learn(s, 'notForLottie');
   }
 }
 function* yard(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
   const w = s.world, running = open(w), skins = trade(w) === 'airframe' && here(w, DELL);
-  s.moor('ferry', 'west').set('hangarInside', { year: 24, bays: running ? 3 : 0, four: String(g(w, 'four') ?? 'busy'), lamps: 'day', ...chalked(w, 24) }).cut('works', PIM, 'bay4.gate', { look: 'bay4.craft', weather: 'fair' });
+  s.moor('ferry', 'west').set('hangarInside', { year: 24, bays: running ? 3 : 0, four: String(g(w, 'four') ?? 'busy'), lamps: 'day', ...chalked(w, 24) }).cut('works', PIM, 'bay4.inside', { look: 'bay4.craft', weather: 'fair' });
   if (plan === 'knock') {
     s.put(DELL, 'bay4.work0', { act: skins ? 'hammer' : 'fold', at: 'bay4.craft', gaze: skins ? null : `p:${PIM}` });
     if (skins) { s.see('Dell Quarles has got his ear against the side of a float. He knocks on it, twice, and waits.').say(PIM, 'Can you skin a boat?', { to: DELL }).say(DELL, 'What’s it for?').say(PIM, 'Getting people.').say(DELL, 'I’ve got scrap for two. I’ve got scrap for *three*, if you don’t mind the color.'); terms.add('built');
@@ -271,7 +271,7 @@ function* yard(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part 
     else if (here(w, DELL)) {
       s.say(PIM, 'Can you skin a boat?', { to: DELL }).say(DELL, 'I can find you the rivets.').say(PIM, 'Who can put them in?').rest(1.2).say(DELL, g(w, 'words') === 'no' ? 'Nobody. I asked her once if I could learn. She said she wouldn’t wait on it.' : 'There was going to be me.');
       if (here(w, HOLLIS)) {
-        s.put(HOLLIS, 'bay4.visitor', { act: 'fold', gaze: `p:${DELL}` }).say(HOLLIS, 'I could show him.').say(DELL, 'I’m forty-eight.').say(HOLLIS, 'I’m seventy-three. We’d better get on.');
+        s.put(HOLLIS, 'bay4.second', { act: 'fold', gaze: `p:${DELL}` }).say(HOLLIS, 'I could show him.').say(DELL, 'I’m forty-eight.').say(HOLLIS, 'I’m seventy-three. We’d better get on.');
         const { a } = yield* s.ask('teach', [{ id: 'year', say: '“How long would it take?”', on: `p:${HOLLIS}`, how: 'talk', weigh: true, aside: 'You’d start with one boat.' }, { id: 'buy', say: '“I’ll buy one in.”', on: `p:${DELL}`, how: 'signal', weigh: true, aside: 'That’s most of the county’s money.' }], { self: 'year', touches: ['coalition', 'training'] });
         if (a === 'year') { terms.add('slow'); s.say(HOLLIS, 'A year. If he listens.').say(DELL, 'I’ve been listening for twenty-eight years. Nobody was saying anything.'); w.town.tell({ k: 'feel', who: DELL, about: HOLLIS, trust: 20, warmth: 14 }); agree(s, yes, DELL, 'I’ll do you a Saturday. I’m up anyway.'); }
         else { terms.add('bought'); s.say(DELL, 'Right. No, that’s quicker.').see('He goes on standing there with his hand on the cold side of the float.'); }
@@ -290,7 +290,7 @@ function* yard(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part 
     if (!running) { s.say(boss, 'There’s nobody over here to carry, Pim. There’s forty windows and a man with a hose.', { to: PIM }); return; }
     s.say(boss, 'We finish at six. The boat goes at ten past. It’s a seven-minute walk if you’re not carrying anything.', { to: PIM }).say(PIM, 'Everybody runs.').say(boss, 'Everybody’s *always* run.');
     const { a } = yield* s.ask('works', [{ id: 'quarter', say: '“Quarter past, then.”', on: `p:${boss}`, how: 'give', weigh: true, aside: 'The bus goes at twenty past, whatever the boat does.' }, { id: 'clock', say: '“You could finish at five to.”', on: `p:${boss}`, how: 'talk', weigh: true }], { self: 'quarter', touches: ['coalition'] });
-    if (a === 'quarter') terms.add('quarter'); agree(s, yes, boss, a === 'quarter' ? 'Five minutes. You’ve no idea.' : 'Do you know, nobody’s ever asked.');
+    if (a === 'quarter') terms.add('quarter'); agree(s, yes, boss, a === 'quarter' ? 'Five minutes. You have no idea.' : 'Do you know, nobody’s ever asked.');
   }
 }
 function* crabs(s: Scene, yes: Set<Yes>, terms: Set<string>): Part {
@@ -320,15 +320,15 @@ function* astley(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
 }
 function* chairs(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
   const w = s.world, finch = here(w, FINCH), wren = here(w, WREN); s.cut('hall', PIM, 'hall.door', { look: finch ? `p:${FINCH}` : `p:${WREN}` }).set('hall', { use: 'meeting' });
-  if (finch) s.put(FINCH, 'hall.finch', { stance: 'sit', gaze: `p:${PIM}` }); if (wren) s.put(WREN, 'hall.pim', { act: 'carry', gaze: `p:${PIM}` });
-  s.me({ mark: 'hall.aisle', look: finch ? `p:${FINCH}` : `p:${WREN}` });
+  if (finch) s.put(FINCH, 'hall.finch', { stance: 'sit', gaze: `p:${PIM}` }); if (wren) s.put(WREN, 'hall.carrying', { act: 'carry', gaze: `p:${PIM}` });
+  s.me({ mark: 'hall.toFinch', look: finch ? `p:${FINCH}` : `p:${WREN}` });
   if (finch) {
     s.say(FINCH, 'I can’t row.', { to: PIM }).say(PIM, 'I know.').say(FINCH, 'I couldn’t see the boat.').say(PIM, 'I *know*, Finch.').say(FINCH, 'I can hear, though. I’m awake at three o’clock every night of my life. It seems a waste.');
-    if (plan === 'knock') { s.put(TAM, 'hall.steps', { stance: 'sit' }).say(TAM, 'He could do the hearing and I could do the rowing.').say(FINCH, 'I’d have to wake her up.').say(TAM, 'You’d have to *throw* something.'); if (here(w, TAM)) agree(s, yes, TAM); agree(s, yes, FINCH, 'What day am I?'); }
-    else agree(s, yes, FINCH, plan === 'bridge' ? 'I shan’t go over it. I’d just like to hear people doing it.' : 'I’ve set my watch by that bell for forty years. It’s never been right.');
+    if (plan === 'knock') { s.put(TAM, 'hall.leaning', { stance: 'lean', gaze: `p:${FINCH}` }).say(TAM, 'He could do the hearing and I could do the rowing.').say(FINCH, 'I’d have to wake her up.').say(TAM, 'You’d have to *throw* something.'); if (here(w, TAM)) agree(s, yes, TAM); agree(s, yes, FINCH, 'What day am I?'); }
+    else agree(s, yes, FINCH, plan === 'bridge' ? 'I won’t go over it. I’d just like to hear people doing it.' : 'I’ve set my watch by that bell for forty years. It’s never been right.');
   }
   if (wren) {
-    s.say(WREN, 'I’ve got a program that can work out who does which night.', { to: PIM }).say(PIM, 'Is it any good?').say(WREN, 'It’s perfect. Nobody can stand it. So I walked round and asked them instead.').thing('sheet', `p:${WREN}`);
+    s.say(WREN, 'I’ve got a program that can work out who does which night.', { to: PIM }).say(PIM, 'Is it any good?').say(WREN, 'It’s perfect. Nobody can stand it. So I walked around and asked them instead.').thing('sheet', `p:${WREN}`);
     if (plan === 'knock') { s.see('It’s a sheet of paper with seven columns. She’s put herself in one, in pencil.'); agree(s, yes, WREN); } else s.see('It’s a sheet of paper with everybody in the hall on it, and which side she thinks they’ll sit.');
     if (terms.has('steps') && terms.has('south')) s.say(WREN, 'You’ve got north and south on here.').say(PIM, 'I know.').say(WREN, 'On the same *boat*.');
   }
@@ -337,6 +337,8 @@ function* chairs(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
 function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
   const w = s.world, story = w.story, wit = Number(p(w, 'witness') ?? 0) as Pid, stands = terms.has('witness') && here(w, wit), n = yes.size, call = plan === 'knock', mother = here(w, NESSA) ? NESSA : here(w, EMELINE) ? EMELINE : LOTTIE, mom = mother === NESSA;
   s.cut('hall', PIM, 'hall.lectern', { t: MEETING + 18 * 60 + 25, look: 'hall.crowd', weather: 'fair' }).set('hall', { use: 'meeting' }).put(PRIYA, 'hall.table', { stance: 'sit', act: 'write' }).put(mother, 'hall.row1', { stance: 'sit', gaze: `p:${PIM}` }); const kept = new Map<Pid, number>([[NELL, 4], [CORVIN, 6], ...(stands ? [[wit, 5] as const] : [])]), chairs = [2, 3, 8, 9, 10, ...(stands ? [] : [5])]; for (const x of [...yes].filter(x => x !== mother).slice(0, 6)) s.put(x, `hall.row${kept.get(x) ?? chairs.shift()}`, { stance: 'sit', gaze: `p:${PIM}` });
+  // Whoever may get up later has been here all along.
+  for (const x of [NELL, ...(stands ? [wit] : []), ...(p(w, 'woke') ? [CORVIN] : [])]) if (here(w, x) && !s.stage.cast[x]) s.put(x, `hall.row${kept.get(x)}`, { stance: 'sit', gaze: `p:${PIM}` });
   s.thing('robot', 'hall.robot', 'collar').see('Every chair’s got somebody in it. Somebody’s stood the little cart on the stage behind you, with its paper collar on. You were eight, and it was this floorboard.').hear('cough', undefined, { at: 'hall.crowd' });
   const tried = new Set<string>(); let knocked = false;
   while (!knocked) {
@@ -418,8 +420,10 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
   w.town.tell({ k: 'remember', who: PIM, with: mother, tone: won ? 70 : 20, note: won ? 'I said it out loud and they knocked back.' : 'I said it out loud and they said no.' });
 
   // Whoever has not gone home yet. The river is just outside, and you can come back in.
-  const stay = () => { if (stands) s.put(wit, 'hall.row5', { stance: 'sit', gaze: 'hall.lectern' }); if (here(w, NELL)) s.put(NELL, 'hall.row4', { stance: 'sit', gaze: 'hall.lectern' }); }, back = () => { s.rest(1.6).cut('hall', PIM, 'hall.aisle', { look: 'hall.lectern', weather: 'fair' }).set('hall', { use: 'meeting' }); stay(); };
-  s.me({ mark: 'hall.aisle', look: 'hall.lectern' }); stay();
+  const seats: [Pid, string][] = [...(stands ? [[wit, 'hall.row5'] as [Pid, string]] : []), ...(here(w, NELL) ? [[NELL, 'hall.row4'] as [Pid, string]] : [])], stay = () => { for (const [who, row] of seats) s.put(who, row, { stance: 'sit', gaze: 'hall.lectern' }); }, back = () => { s.rest(1.6).cut('hall', PIM, 'hall.aisle', { look: 'hall.lectern', weather: 'fair' }).set('hall', { use: 'meeting' }); stay(); };
+  // Whoever spoke up is back in their own chair before you come down the aisle.
+  { const up = seats.filter(([who, row]) => s.stage.cast[who]?.mark !== row); for (const [who, row] of up) s.go(who, row, { stance: 'sit', gaze: 'hall.lectern', meanwhile: true }); if (up.length) s.rest(1.6); }
+  s.me({ mark: 'hall.aisle', look: 'hall.lectern' });
   const theirs = way === 'call' && here(w, KIT) && yes.has(KIT); if (theirs) s.hear('knock', 'From over the water, very small, somebody trying the post.', { at: 'pier.post', beats: ours(w), gain: .26 });
   yield* linger(s, 'Ten years go by', [
     { id: 'chairs', say: 'Stack the chairs', on: 'hall.row3', how: 'carry', cost: 10 }, ...(here(w, NELL) ? [{ id: 'nell', say: 'Ask Nell how it went', on: `p:${NELL}`, how: 'talk', cost: 5 } as Act] : []), { id: 'rail', say: 'Go and look at the lamps', on: 'hall.door', how: 'walk', cost: 6 },
@@ -503,13 +507,13 @@ export const pim3: Script = function* (s) {
     ...(sure.has('count') || !cord ? [] : inclined(s, 'tally', { id: 'count', say: 'Count who’s in it already', on: way === 'boats' ? 'ferry.first' : 'bridge.east', how: 'count', cost: 1 })),
   ];
   const lasts = (): Act[] => cord ? [
-    { id: 'ring', say: 'Ring', on: way === 'boats' ? 'ferry.cord' : 'bridge.cord', how: 'pull', play: 'bell', weigh: true, aside: sure.has('count') ? (way === 'boats' ? 'There’s fourteen of them. Six for the bus.' : 'There’s a plane up there with one person in it, and a light on.') : sure.size ? 'It’s gone ten past.' : 'It’s ten past.' },
+    { id: 'ring', say: 'Ring', on: way === 'boats' ? 'ferry.cord' : 'bridge.cord', how: 'pull', play: 'bell', weigh: true, aside: sure.has('count') ? (way === 'boats' ? 'There’s fourteen of them. Six for the bus.' : 'There’s a plane up there with one person in it, and a light on.') : sure.size ? 'It’s after ten past.' : 'It’s ten past.' },
     { id: 'wait', say: 'Take your hand off the cord', on: way === 'boats' ? 'ferry.cord' : 'bridge.cord', how: 'leave', weigh: true, aside: sure.has('feet') ? `One person. Something heavy. About two minutes.${home()}` : home() ? home().trim() : 'It’s ten past. It’s been ten past before.' },
   ] : [{ id: 'answer', say: 'Knock back', on: 'rail.post', how: 'knock', play: 'knock', weigh: true, aside: 'So that they know.' }, { id: 'row', say: 'Just go', on: 'landing.boat', how: 'leave', weigh: true, aside: 'It’s nine minutes.' }];
   let last = yield* s.ask('last', [...also(), ...lasts()], { self: cord ? 'wait' : 'answer', touches: ['ferry', 'home'] });
   while (last.a === 'feet' || last.a === 'count') {
     sure.add(last.a); used(s, last.a === 'feet' ? 'listen' : 'tally', cord, 1);
-    if (last.a === 'count') s.see(way === 'boats' ? 'Fourteen. Six of them have got their coats done up already. One of them’s asleep.' : 'The plane goes round again, quite low. It waggles its wings.');
+    if (last.a === 'count') s.see(way === 'boats' ? 'Fourteen. Six of them have got their coats done up already. One of them’s asleep.' : 'The plane goes around again, quite low. It waggles its wings.');
     else if (cord) s.hear('stepRun', 'One person. They’ve stopped. They’re picking something up. Now they’re running again.', { at: way === 'bridge' ? 'bridge.west' : 'pier.root', beats: [0, 34, 70, 200, 236, 270, 304], gain: .6 });
     else s.rest(2.6).think('Nothing. They’ve stopped. They’re listening as well.');
     last = yield* s.ask('last', [...also(), ...lasts()], { self: cord ? 'wait' : 'answer', touches: ['ferry', 'home'] });
@@ -556,6 +560,6 @@ function hill(s: Scene) {
 function hallNow(s: Scene) {
   const w = s.world, ear = g(w, 'tuner') === 'pim'; s.cut('hall', PIM, 'hall.aisle', { look: 'hall.piano', weather: 'haze' }).set('hall', { use: 'club' });
   const kid = w.town.living().find(x => { const v = w.town.person(x)!; return v.age >= 7 && v.age <= 11 && x > 64 && v.home?.spot.startsWith('front'); });
-  if (kid) { const v = w.town.person(kid)!; s.put(kid, 'hall.tuner', { act: 'wrench', at: 'hall.pins' }).hear('pianoNote', ear ? 'One note. It stands up straight.' : 'One note. It leans.', { at: 'hall.piano' }).see(ear ? `Nobody’s asked ${v.first} ${v.last} to do this. ${{ she: 'She’s', he: 'He’s', they: 'They’re' }[v.pron]} got both arms in the piano and a glass of water on the lid.` : `${v.first} ${v.last}’s got both arms in the piano, and a wrench off a bicycle.`); s.say(kid, ear ? 'You’ll think you’ve gone deaf.' : 'What’s wrong with it?', { to: PIM }).say(PIM, ear ? 'Who told you that?' : 'I don’t know. It’s always been like that.').say(kid, ear ? 'Everybody *says* that.' : 'That’s not a *reason*.'); }
+  if (kid) { const v = w.town.person(kid)!; s.put(kid, 'hall.tuner', { act: 'wrench', at: 'hall.pins' }).me({ mark: 'hall.toFinch', look: `p:${kid}` }).hear('pianoNote', ear ? 'One note. It stands up straight.' : 'One note. It leans.', { at: 'hall.piano' }).see(ear ? `Nobody’s asked ${v.first} ${v.last} to do this. ${{ she: 'She’s', he: 'He’s', they: 'They’re' }[v.pron]} got both arms in the piano and a glass of water on the lid.` : `${v.first} ${v.last}’s got both arms in the piano, and a wrench off a bicycle.`); s.say(kid, ear ? 'You’ll think you’ve gone deaf.' : 'What’s wrong with it?', { to: PIM }).say(PIM, ear ? 'Who told you that?' : 'I don’t know. It’s always been like that.').say(kid, ear ? 'Everybody *says* that.' : 'That’s not a *reason*.'); }
   else s.hear('pianoNote', 'One note. Nobody’s there. It’s the cart.', { at: 'hall.piano' });
 }

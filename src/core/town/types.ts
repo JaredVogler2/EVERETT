@@ -55,6 +55,8 @@ export type Order =
   | { k: 'crossing'; way: CrossingWay; nights?: number; by: Pid }
   /** Until that minute nothing but a scene kills them or takes them out of Bellwether, and nobody they would have to go with goes either. */
   | { k: 'stay'; who: Pid; until: number }
+  /** The place they have now is theirs until that minute, however quiet the month is, and they do not walk out of it either. A scene is waiting to find them there. */
+  | { k: 'keeps'; who: Pid; until: number }
   /** Until that minute the bank lets the works ride, for as long as it belongs to people who live here. They do not stop while it does, and nobody from outside comes asking. What they are short of goes on the bill, and the bill is still there afterward. */
   | { k: 'lets'; until: number }
   | { k: 'remember'; who: Pid; with: Pid; tone: number; note: string }

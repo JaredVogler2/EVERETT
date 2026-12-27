@@ -87,7 +87,7 @@ export function begin(s: State, p: number, j: number): void {
   if (!s.here(p) || J.shut[j]) { if (!J.shut[j]) openUp(s, j, J.why[j]); if (s.here(p) && !P.post[p]) s.look(p, true); return; }
   const why = J.why[j]; if (P.post[p]) leaveJob(s, p, 'quit', [why], 'for a better place', true, false);
   P.post[p] = j; P.got[p] = why; P.rWork[p]++; J.since[j] = s.now; J.open[j] = 0; P.retired[p] = 0; P.own[p] = 0; s.look(p, false); P.early[p] = 0; if (J.learner[j]) P.course[p] = 0; if (P.want[p] === WANT.work || P.want[p] === WANT.better || P.want[p] === WANT.train) P.want[p] = J.learner[j] ? WANT.train : WANT.rest;
-  if (!s.chief[J.firm[j]] || !s.here(s.chief[J.firm[j]]) || J.role[j] && J.wage[j] > 0 && ['depot manager', 'head teacher', 'county manager', 'dock manager', 'bus foreman'].includes(s.words.list[J.name[j]])) setChief(s, J.firm[j], p, why);
+  if (!s.chief[J.firm[j]] || !s.here(s.chief[J.firm[j]]) || J.role[j] && J.wage[j] > 0 && ['depot manager', 'principal', 'county manager', 'dock manager', 'bus foreman'].includes(s.words.list[J.name[j]])) setChief(s, J.firm[j], p, why);
   if (s.chief[J.firm[j]] !== p) both(s, p, s.chief[J.firm[j]], TIE.colleague, 45, 34); replan(s, P.house[p], s.now);
 }
 /** Rings up and says they have changed their mind. */
@@ -207,7 +207,7 @@ export function worksNews(s: State, list: readonly WorksNews[]): void {
 const P_strain = (s: State, p: number): void => { const [gus, linus] = owners(), o = s.works.policy.owner, to = o === 'partners' ? gus : o === 'linus' ? linus : s.chief[FIRM.works]; if (to && to !== p && s.here(to)) feel(s, p, to, -5, -4, 6); };
 /** The doors shut, and everybody who was inside is told. */
 function shutWorks(s: State, why: string): void {
-  if (!s.worksOpen) return; s.worksOpen = 0; s.talked = 0; if (why === 'worth more empty') s.shutBy |= 1; if (why === 'head office') s.shutBy |= 2; const J = s.posts, say = { wages: 'the works cannot meet the wages', bills: 'the works is shut for its debts', careful: 'the works is shut, with everyone paid', 'worth more empty': 'the works is shut, and the building to let', 'head office': 'head office has shut the works', decided: 'the owners shut the works' }[why] ?? 'the works is shut';
+  if (!s.worksOpen) return; s.worksOpen = 0; s.talked = 0; if (why === 'worth more empty') s.shutBy |= 1; if (why === 'head office') s.shutBy |= 2; const J = s.posts, say = { wages: 'the works cannot meet the wages', bills: 'the works is shut for its debts', careful: 'the works is shut, with everyone paid', 'worth more empty': 'the works is shut, and the building for rent', 'head office': 'head office has shut the works', decided: 'the owners shut the works' }[why] ?? 'the works is shut';
   const hands = roster(s).map(h => h.pid), e = s.tell(KIND.closed, hands.slice(0, 8), { spot: AT.gate, say, why: [s.worksWhy, ...troubles(s, 700)] }); s.worksWhy = e; tellTown(s, e, hands[0] ?? 0, 'the works is shut', 10, hands.slice(0, 5));
   for (let j = 1; j <= J.n; j++) if (J.trade[j] && !J.shut[j]) { J.shut[j] = 1; if (J.who[j]) { const p = J.who[j]; if (s.people.coming[p] === j) { s.people.coming[p] = 0; J.who[j] = 0; s.look(p, true); } else leaveJob(s, p, 'letgo', [e], '', false); } J.rev[j]++; }
   for (const p of owners()) if (s.here(p) && s.people.post[p]) leaveJob(s, p, 'retired', [e], '', false);

@@ -26,7 +26,7 @@ export function* shore(s: Scene, w: World): Part<void> {
     yield* s.ask('gone', [{ id: 'down', say: 'Go', on: 'me', how: 'leave' }], { self: 'down', who: TEO }); return;
   }
   s.cut('station', TEO, 'station.teo', { t, look: 'station.train', ...me }).music(null).set('memory', { on: false }).set('thread', { on: false }).set('station', { train: 'gone' }).put(IMOGEN, 'station.a', { gaze: 'station.train' }).put(CASS, 'station.c', { gaze: 'station.train' }).thing('case', `p:${CASS}`).thing('sandwich', 'me', 'wrapped');
-  s.see('Two red lamps, a long way down the line.').hear('whistle', undefined, { at: 'station.train', gain: .3 }).rest(1).think(`My brother’s on that. ${PICKING}`).say(CASS, 'There’s a 6:58.').say(IMOGEN, 'That’s the morning, love. And it goes the other way.', { to: CASS }).rest(1).looks(IMOGEN, `p:${TEO}`).say(IMOGEN, 'Mine’ll think I changed my mind.', { to: TEO }).say(CASS, 'Did you?', { to: IMOGEN }).say(IMOGEN, 'Twice. On the bus.');
+  s.see('Two red lamps, a long way down the line.').hear('whistle', undefined, { at: 'station.train', gain: .3 }).rest(1).think(`My brother’s on that. ${PICKING}`).say(CASS, 'There’s a 6:58.').say(IMOGEN, 'That’s the morning, honey. And it goes the other way.', { to: CASS }).rest(1).looks(IMOGEN, `p:${TEO}`).say(IMOGEN, 'Mine’ll think I changed my mind.', { to: TEO }).say(CASS, 'Did you?', { to: IMOGEN }).say(IMOGEN, 'Twice. On the bus.');
   let gave = false;
   if (e.ari) {
     // He starts at seven, in the parcels office, behind the shed.

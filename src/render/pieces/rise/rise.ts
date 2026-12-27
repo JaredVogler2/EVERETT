@@ -1,6 +1,7 @@
 // Cooper's Rise. Brick because brick was cheap, steep because the river was
 // there first. Two flights where the footway admits defeat, one on each side.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { JOINT, ease, heap, patchy, slab as flag } from '../../land/spread.ts';
 import { P } from '../palette.ts';
 import { BRICK, bar, bench, card, dip, HALF, hash, lay, lerp, note, panel, pipe, rod, tint } from './bits.ts';
 import { cardSign } from './facade.ts';
@@ -10,11 +11,13 @@ import { LOTS, RISE, block, climbCuts, riseAt, slopeFloor, type Lot } from './pl
 import { streetLamp } from './street.ts';
 import { TIN, bucket, dustbin, milk, wheelie } from './things.ts';
 
-const [N0, N1] = [RISE.z0, RISE.road[0]], [S0, S1] = [RISE.road[1], RISE.z1], LIFT = 0.12, BR = tint(P.brick, 0x7b5546, { vary: 0.03 }), KERB: Paint = { c: 0x7d7a74, m: M.stone, vary: 0.09 }, SLAB: Paint = { c: 0x8c877c, m: M.stone, vary: 0.08 }, TREAD: Paint = { c: 0x918b7f, m: M.stone, vary: 0.07 }, RISER: Paint = { c: 0x6e6a62, m: M.stone, vary: 0.06 };
+const [N0, N1] = [RISE.z0, RISE.road[0]], [S0, S1] = [RISE.road[1], RISE.z1], LIFT = 0.12, BR = tint(P.brick, 0x7b5546, { vary: 0.03 }), KERB: Paint = { c: 0x7d7a74, m: M.stone, vary: 0.09 }, SLAB: Paint = { c: 0x8c877c, m: M.ground, v: 6, vary: 0.08 }, TREAD: Paint = { c: 0x918b7f, m: M.stone, vary: 0.07 }, RISER: Paint = { c: 0x6e6a62, m: M.stone, vary: 0.06 };
 /** Ground quad that follows the hill between two places on it, courses across the way you walk. */
 const strip = (k: Kit, x0: number, x1: number, z0: number, z1: number, lift = 0) => { const a = riseAt(x0) + lift, b = riseAt(x1) + lift; panel(k, [x0, a, z0], [x0, a, z1], [x1, b, z1], [x1, b, z0]); };
 const across = (k: Kit, x0: number, x1: number, z0: number, z1: number, lift = 0) => { const a = riseAt(x0) + lift, b = riseAt(x1) + lift; k.quad([x0, a, z1], [x1, b, z1], [x1, b, z0], [x0, a, z0]); };
 
+/** What the rain carries down the hill and leaves along the walls. */
+const swept = (x: number, z: number): number => (1 - ease(0, 0.6, Math.min(Math.abs(z - RISE.z0), Math.abs(z - RISE.z1)))) * (0.05 + 0.65 * patchy(x, z, 1.3)) + 0.08 * ease(0.6, 0.85, patchy(x, z, 1.8));
 /** The bricks, in smaller sheets near a lamp, so that its light has somewhere to fade. */
 function brick(k: Kit, a: number, b: number) {
   const xs = [a, b, ...HILLPOLES.flatMap(p => [-4.2, -2.1, 0, 2.1, 4.2].map(d => p.x + d)).filter(x => x > a + 0.6 && x < b - 0.6)].sort((p, q) => p - q), z0 = N1 + 0.24, z1 = S0 - 0.24;
@@ -23,12 +26,12 @@ function brick(k: Kit, a: number, b: number) {
 function carriageway(k: Kit) {
   const cuts = climbCuts(253, RISE.top); for (let i = 0; i + 1 < cuts.length; i++) { const [a, b] = [cuts[i], cuts[i + 1]]; k.paint(BR); brick(k, a, b); k.paint(tint(P.stone, 0x6b675f)); for (const [u, v] of [[N1, N1 + 0.24], [S0 - 0.24, S0]]) across(k, a, b, u, v, -0.012); }
   // The hill under it all, so that no joint anywhere opens on to nothing; and the bank it shows where the walls stop.
-  k.paint({ c: 0x3c372f, m: M.ground, vary: 0 }); for (const [a, b] of pairs(cuts)) across(k, a, b, N0 - 0.02, S1 + 0.02, -0.2); across(k, 301.2, 304.9, S1, S1 + 0.4, -0.05);
+  k.paint(JOINT); for (const [a, b] of pairs(cuts)) across(k, a, b, N0 - 0.02, S1 + 0.02, -0.2); across(k, 301.2, 304.9, S1, S1 + 0.4, -0.05);
   k.paint({ c: 0x6f6a5e, m: M.stone, vary: 0.03 }); for (const [a, b] of pairs(climbCuts(319, RISE.top))) k.quad([b, riseAt(b) - 0.7, N0], [a, riseAt(a) - 0.7, N0], [a, riseAt(a) + LIFT, N0], [b, riseAt(b) + LIFT, N0]); for (const [a, b] of pairs(climbCuts(322.5, RISE.top))) k.quad([a, riseAt(a) - 0.7, S1], [b, riseAt(b) - 0.7, S1], [b, riseAt(b) + LIFT, S1], [a, riseAt(a) + LIFT, S1]); k.quad([RISE.top, riseAt(RISE.top) - 0.7, S1], [RISE.top, riseAt(RISE.top) - 0.7, N0], [RISE.top, riseAt(RISE.top) + LIFT, N0], [RISE.top, riseAt(RISE.top) + LIFT, S1]);
   // Ribs for hooves, kept for bald tyres.
   for (const f of RISE.flights) for (let x = f.x0 + 0.3; x < f.x1; x += 0.62) { const y = riseAt(x); k.at(x, y - 0.02, (N1 + S0) / 2, 0, k => { k.roll(Math.atan2(riseAt(x + 0.1) - riseAt(x - 0.1), 0.2)).paint(k.rand() > 0.85 ? tint(BR, 0x5d4238) : tint(BR, 0x8a6251)).box(0.1, 0.055, S0 - N1 - 0.5, 0, 0, 0, { bottom: true }); }); }
   // Mends, damp, and where the cart races are decided.
-  for (const [x, z, w, d, c] of [[260.4, -3.1, 1.3, 0.9, 0x4d4a47], [287.3, -5.1, 2.1, 0.8, 0x56524d], [303.6, -3.4, 1.6, 1.4, 0x4a4744], [321.2, -4.6, 1.2, 1.7, 0x514d49]] as const) { k.paint({ c, m: M.ground, vary: 0.03 }); across(k, x - w / 2, x + w / 2, z - d / 2, z + d / 2, 0.008); }
+  for (const [x, z, w, d, c] of [[260.4, -3.1, 1.3, 0.9, 0x4d4a47], [287.3, -5.1, 2.1, 0.8, 0x56524d], [303.6, -3.4, 1.6, 1.4, 0x4a4744], [321.2, -4.6, 1.2, 1.7, 0x514d49]] as const) heap(k, { c, m: M.ground, v: 1 }, x, z, w * 0.66, d * 0.66, { y: riseAt, lift: 0.009, mid: 0.05, edge: 0.88, rim: () => 0.5, seed: Math.round(x) });
   const chalk = (x: number, z: number, t: string, h: number, hand = 0.05) => k.at(x, riseAt(x) + 0.014, z, 0, k => { k.roll(Math.atan2(riseAt(x + 0.5) - riseAt(x - 0.5), 1)).turn(HALF).pitch(-HALF).paint({ c: 0xddd6c6, m: M.paper, vary: 0.05 }).letters(t, h, 0, -h / 2, 0, { weight: h * 0.13, hand }); });
   chalk(306.6, -4.05, 'START', 0.42); k.paint({ c: 0xddd6c6, m: M.paper, vary: 0.05 }); across(k, 306.12, 306.2, N1 + 0.3, S0 - 0.3, 0.012); chalk(263.4, -4.0, 'BRAKE', 0.4); chalk(259.4, -4.1, 'BRAKE', 0.62, 0.08); for (const [z, x0, x1] of [[-4.5, 256.2, 258.9], [-3.55, 255.7, 258.6]] as const) { k.paint({ c: 0x2a2624, m: M.ground, vary: 0 }); k.quad([x0, riseAt(x0) + 0.011, z + 0.22], [x1, riseAt(x1) + 0.011, z + 0.05], [x1, riseAt(x1) + 0.011, z], [x0, riseAt(x0) + 0.011, z + 0.12]); }
   for (const x of [266.5, 284.5, 306.9, 325]) for (const z of [N1 + 0.13]) k.at(x, riseAt(x) + 0.004, z, 0, k => { k.roll(Math.atan2(riseAt(x + 0.3) - riseAt(x - 0.3), 0.6)); k.paint(P.black); lay(k, -0.24, -0.13, 0.24, 0.13, 0); k.paint(P.iron); for (let i = 0; i < 6; i++) k.box(0.03, 0.012, 0.25, -0.2 + i * 0.08, 0, 0, { bottom: true }); });
@@ -39,7 +42,7 @@ function footways(k: Kit) {
     const [z0, z1] = s < 0 ? [N0, N1] : [S0, S1], turns = climbCuts(253, RISE.top), edge = s < 0 ? N1 : S0, f = RISE.flights.find(f => f.side === s)!, inner = edge + s * 0.17;
     // Kerb stones, and a lower lip in the first yard where the street comes in.
     for (let x = 253.8; x < RISE.top - 0.1;) { const l = 0.9 + k.rand() * 0.5, e = Math.min(RISE.top, x + l, ...[f.x0, f.x1, ...turns].filter(v => v > x + 0.05)), a = riseAt(x), b = riseAt(e), h = LIFT; if (!(e > f.x0 + 0.01 && x < f.x1 - 0.01)) { k.paint(KERB); dip(k); const [p, q] = s < 0 ? [inner, edge] : [edge, inner]; k.quad([x + 0.006, a + h, q], [e - 0.006, b + LIFT, q], [e - 0.006, b + LIFT, p], [x + 0.006, a + h, p], true); s < 0 ? k.quad([x, a - 0.03, edge], [e, b - 0.03, edge], [e, b + LIFT, edge], [x, a + h, edge], true) : k.quad([e, b - 0.03, edge], [x, a - 0.03, edge], [x, a + h, edge], [e, b + LIFT, edge], true); } x = e; }
-    const slab = (from: number, to: number) => { const [p, q] = s < 0 ? [z0, inner] : [inner, z1], bends = climbCuts(from, to); k.paint({ c: 0x3c372f, m: M.ground, vary: 0 }); for (const [a, b] of pairs(bends)) across(k, a, b, z0, z1, LIFT - 0.014); for (let x = from; x < to - 0.05;) { const e = Math.min(x + 0.85 + k.rand() * 0.5, ...bends.filter(b => b > x + 0.05)), cut = k.rand() < 0.4 ? lerp(p, q, 0.35 + k.rand() * 0.3) : 0; for (const [u, v] of cut ? [[p, cut], [cut, q]] : [[p, q]]) { k.paint(SLAB); const o = (k.rand() - 0.5) * 0.012; k.quad([x + 0.007, riseAt(x) + LIFT + o, v - 0.006], [e - 0.007, riseAt(e) + LIFT + o, v - 0.006], [e - 0.007, riseAt(e) + LIFT + o, u + 0.006], [x + 0.007, riseAt(x) + LIFT + o, u + 0.006]); } x = e; } };
+    const slab = (from: number, to: number) => { const [p, q] = s < 0 ? [z0, inner] : [inner, z1], bends = climbCuts(from, to); k.paint(JOINT); for (const [a, b] of pairs(bends)) across(k, a, b, z0, z1, LIFT - 0.012); for (let x = from; x < to - 0.05;) { const e = Math.min(x + 0.85 + k.rand() * 0.5, ...bends.filter(b => b > x + 0.05)), cut = k.rand() < 0.4 ? lerp(p, q, 0.35 + k.rand() * 0.3) : 0; for (const [u, v] of cut ? [[p, cut], [cut, q]] : [[p, q]]) { k.paint(SLAB); const o = (k.rand() - 0.5) * 0.012; flag(k, x + 0.007, u + 0.006, e - 0.007, v - 0.006, x => riseAt(x) + LIFT + o, swept); } x = e; } };
     // The footway comes down to the street on a slope, for prams and pianos.
     { const a = riseAt(253) + 0.015, b = riseAt(253.8) + LIFT; k.paint(KERB); panel(k, [253, a, z0], [253, a, z1], [253.8, b, z1], [253.8, b, z0]); panel(k, [253, a - 0.2, z0], [253, a - 0.2, z1], [253, a, z1], [253, a, z0]); s < 0 ? k.quad([253, a - 0.2, edge], [253.8, a - 0.2, edge], [253.8, b, edge], [253, a, edge]) : k.quad([253.8, a - 0.2, edge], [253, a - 0.2, edge], [253, a, edge], [253.8, b, edge]); }
     slab(253.8, f.x0); slab(f.x1, RISE.top); steps(k, f.x0, f.x1, f.n, z0, z1, s);

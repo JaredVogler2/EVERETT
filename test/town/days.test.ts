@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DAY, START, YEAR } from '../../src/core/clock.ts';
+import { SPOTS, type SpotId } from '../../src/core/places.ts';
 import type { Town } from '../../src/core/town/index.ts';
 import { clock, must, town, wednesday, weekday } from './kit.ts';
 
@@ -35,7 +36,7 @@ test('nobody gets anywhere without going there, and over the water only by what 
   const over = new Set(['ferry', 'launch', 'bus', 'wheelhouse']), banks = new Set(['yardPierHead', 'yardPierRoot', 'crossing', 'gate', 'court', 'hangarDoor', 'floor', 'bayFour', 'office', 'catwalk', 'kitchen', 'scrap', 'slip']); let crossed = 0;
   for (const way of ['boats', 'call', 'none'] as const) {
     const t = town(7, 3); if (way !== 'boats') must(t, { k: 'crossing', way, nights: 5, by: t.living()[9] }); t.advance(t.now + 40 * DAY); const day = wednesday(t.now - 9 * DAY);
-    for (const p of t.living()) { if (p % 4) continue; const l = t.day(p, day); for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (a.spot === b.spot || over.has(a.spot) || over.has(b.spot) || banks.has(a.spot) === banks.has(b.spot)) continue; assert.ok(/long way round/.test(a.note ?? '') || a.until - a.from >= 40, `${way}: ${p} is at ${a.spot} and then at ${b.spot} at ${clock(b.from)}`); } if (l.some(x => over.has(x.spot) && x.doing === 'commuting' && x.spot !== 'bus')) crossed++; }
+    for (const p of t.living()) { if (p % 4) continue; const l = t.day(p, day); for (let i = 1; i < l.length; i++) { const a = l[i - 1], b = l[i]; if (a.spot === b.spot || over.has(a.spot) || over.has(b.spot) || banks.has(a.spot) === banks.has(b.spot)) continue; assert.ok(/long way around/.test(a.note ?? '') || a.until - a.from >= 40, `${way}: ${p} is at ${a.spot} and then at ${b.spot} at ${clock(b.from)}`); } if (l.some(x => over.has(x.spot) && x.doing === 'commuting' && x.spot !== 'bus')) crossed++; }
   }
   assert.ok(crossed > 20, `${crossed} people crossed`);
 });
@@ -52,4 +53,16 @@ test('the small ones are taken to school and fetched, and the journal, the paren
     }
   }
   assert.ok(left > 8, `${left} children were left waiting, ${others} fetched by somebody else`);
+});
+
+test('before supper people are out of doors, more of them on a Saturday, and home again before anybody comes to see them', () => {
+  // Once, at half past five on a Saturday, nine people in two thousand were anywhere but at home.
+  for (const seed of [1, 7]) {
+    const t = town(seed, 1), wed = wednesday(t.now - 20 * DAY), out = (day: number, m: number): { pid: number; spot: string; note?: string }[] => (Object.keys(SPOTS) as SpotId[]).flatMap(s => t.present(s, day + m, Infinity)).filter(w => w.doing === 'out'), all = t.living().length;
+    const share = (day: number, m: number): number => out(day, m).length / all, sat = wed + 3 * DAY; for (const [day, m, lo, hi] of [[wed, 1050, .04, .2], [sat, 930, .05, .3], [sat, 1050, .05, .3], [sat + DAY, 1060, .03, .3], [wed, 60, 0, .01]] as const) assert.ok(share(day, m) >= lo && share(day, m) <= hi, `town ${seed}, ${clock(day + m)} on day ${weekday(day)} of the week: ${(share(day, m) * 100).toFixed(1)}% are out`);
+    const about = out(sat, 1050); assert.ok(new Set(about.map(w => w.spot)).size > 8, 'not all in one place'); assert.ok(about.every(w => w.note), 'and they can say what they are doing there');
+    // Nobody small is left by themselves for it, and a guest finds somebody in.
+    let guests = 0; for (const s of Object.keys(SPOTS) as SpotId[]) for (const w of t.present(s, sat + 1140, Infinity)) if (w.doing === 'visiting') for (const l of [t.day(w.pid, sat)]) { const x = l.find(x => x.doing === 'visiting' && x.until > sat + 1140)!; if (!x.expectedBy) continue; guests++; assert.equal(t.whereabouts(x.expectedBy, x.from + 1).spot, w.spot, `${w.pid} knocks, and ${x.expectedBy} is out`); }
+    assert.ok(guests > 5, `${guests} guests`);
+  }
 });

@@ -43,6 +43,8 @@ export interface Sound {
   /** `seconds`: the longest anybody will wait for a bar line on the way out (4.8 if nobody says, 0 for at once).
    *  `at`: where the band is, with whatever walls are in between. `beats`: somebody's own Knock, as for `rhythm`; the tune takes it up. */
   theme(name: Theme | null, opt?: { voices?: number; seconds?: number; detune?: number; at?: XYZ; beats?: readonly number[] }): void;
+  /** How far into the tune the band is, in beats, as it reaches your ears. Null when nobody's playing, or nobody's counting. */
+  readonly beat?: number | null;
   listen(at: XYZ, facing: XYZ, room: Room): void;
   volume(all: number, music?: number): void;
   /** Somebody is talking: 0 nobody, 1 everything that stays steps well back. */

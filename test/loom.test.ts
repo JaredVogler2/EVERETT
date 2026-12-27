@@ -50,7 +50,7 @@ test('ten threads: every line is in the record, each because of the next, and al
   assert.ok(none / n < .12, `${none} of ${n} have nothing in common`); console.log(`# ten threads, the longest ${longest} rows; ${n - none} of ${n} neighbours share a word`); console.log(`# they end in: ${[...ends].join(' / ')}`);
 });
 
-test('the works in the first town a player is ever given: pull it, do the other thing, and leave it as it was', () => {
+test('the works in one town, twenty years on: pull it, do the other thing, and leave it as it was', () => {
   const { l, g } = pulled(0), before = g.digest(g.here); assert.equal(room(l.view), 'bench/loom'); assert.equal(l.view.stage.place, 'yard'); assert.ok(l.skein!.pages.length > 12);
   const knot = done(l.answer('end')) as View; assert.equal(room(knot), 'bench/knot'); assert.equal(knot.t, l.at(GATE)!.t, 'at the very minute'); assert.deepEqual(knot.acts.filter(a => a.weigh).map(a => a.id), ['if.hold']);
   const weft = done(l.answer('if.hold')) as View; assert.equal(room(weft), 'bench/weft'); const rows = weft.beats.flatMap(b => b.b === 'note' ? b.rows : []); assert.deepEqual(rows.slice(0, 2).map(r => r.head), ['Ruth held the bus', 'Ruth went at 6:20']); assert.equal(rows[1].text.startsWith('It’s boarded up.'), true);

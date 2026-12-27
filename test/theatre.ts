@@ -13,11 +13,13 @@ interface At { mark: string; stance: string; pid: number }
 /** How far away a thing can sensibly be done to something. */
 const REACH: Record<string, number> = { give: 5.5, take: 4.5, hold: 5, put: 5, pull: 4.2, turn: 4.2, write: 4.5, wind: 4, light: 4.2, peg: 4.5, tune: 4, crank: 4.5, steer: 4, knock: 6.2, drum: 4, read: 6.5, talk: 13, keep: 9, lean: 6, carry: 6, sit: 11 };
 
+/** How far off somebody may be and still be talking to you, in meters. Any farther and it's a call, and these are the ones that are meant to be: from the foot of the ferry's steps, across the shop floor, and from the rows at a meeting. */
+const TALK = 6, CALLS = /^(dell1 ferry\.tolly|wren18 floor\.machine|pim2 hall\.row\d+)$/;
 export class Theatre {
-  readonly set: TownSet; readonly slips: Slip[] = []; private cuts = new Map<string, Cut | null>(); private ray = new Raycaster(); private you: At = { mark: '', stance: 'stand', pid: 0 }; private cast = new Map<number, At>(); private place = ''; private standing = ''; private said = new Set<string>(); asks = 0; lines = 0;
+  readonly set: TownSet; readonly slips: Slip[] = []; private cuts = new Map<string, Cut | null>(); private ray = new Raycaster(); private you: At = { mark: '', stance: 'stand', pid: 0 }; readonly cast = new Map<number, At>(); private place = ''; private standing = ''; private said = new Set<string>(); asks = 0; lines = 0;
   constructor(PIECES: Record<string, Piece>) {
     const shop = { cut: async (piece: string, opt?: Options) => { const k = piece + JSON.stringify(opt ?? {}); if (!this.cuts.has(k)) this.cuts.set(k, PIECES[piece]?.(opt) ?? null); return this.cuts.get(k) ?? null; }, person: async () => null };
-    const stage = { scene: new Scene(), water: { hide: [], level: 0, setWake() {}, bed() {} }, glasses: [], deep: false, reach: 0, bounce: { on: false, part() {}, stand() {}, open() {}, update() {}, tag() {} } }; this.set = new TownSet(stage as never, shop as never); this.set.still = true;
+    const stage = { scene: new Scene(), water: { hide: [], level: 0, setWake() {}, bed() {} }, glasses: [], post: { hush: 0 }, deep: false, reach: 0, bounce: { on: false, part() {}, stand() {}, open() {}, update() {}, tag() {} } }; this.set = new TownSet(stage as never, shop as never); this.set.still = true;
   }
   private slip(key: string, what: Slip['what'], detail: string) { const k = `${key.replace(/[~#]\d+/g, '')}|${what}|${detail.replace(/[\d.]+ m/g, '')}`; if (this.said.has(k)) return; this.said.add(k); this.slips.push({ key, what, detail }); }
   private eyes(a: At): Vector3 { const w = this.set.where(a.mark), p = w.at.clone(); p.y += a.stance === 'sit' || a.stance === 'drive' || w.pose === 'sit' ? w.h + .72 : a.stance === 'crouch' ? .95 : a.stance === 'lie' ? .5 : 1.5; return p; }
@@ -46,7 +48,7 @@ export class Theatre {
   }
   private async go(place: string, v: View) { this.place = place; this.set.asOf(v.t); await this.set.scene(place, yearOf(v.t), Object.entries(v.stage.sets)); await this.set.soon(place); }
   private async dress(v: View) { for (const [p, o] of Object.entries(v.stage.sets)) await this.set.change(p, o); }
-  private async beat(b: Beat, v: View, i: number): Promise<void> {
+  async beat(b: Beat, v: View, i: number): Promise<void> {
     switch (b.b) {
       case 'cut': { this.cast.clear(); const said: [string, Options][] = []; for (let j = i + 1; j < v.beats.length && v.beats[j].b !== 'cut'; j++) { const x = v.beats[j]; if (x.b === 'set') said.push([x.piece, x.opt]); if (x.b === 'ride' && j < i + 14) this.set.trips[x.id] = { leaves: x.leaves, arrives: x.arrives, from: x.from }; } this.place = b.place; this.set.asOf(b.t); await this.set.scene(b.place, yearOf(b.t), said); await this.set.soon(b.place); this.you = { mark: b.mark, stance: b.stance ?? 'stand', pid: b.who }; this.now(b.t); return; }
       case 'be': if (b.out) this.cast.delete(b.who); else if (b.mark) this.cast.set(b.who, { mark: b.mark, stance: b.stance ?? 'stand', pid: b.who }); return;
@@ -57,7 +59,7 @@ export class Theatre {
       case 'set': await this.set.change(b.piece, b.opt); return;
       case 'say': {
         this.lines++; if (b.who === this.you.pid || (b.via && b.via !== 'low')) return; const a = this.cast.get(b.who); if (!a) { this.slip(v.key, 'lost', `${b.as ?? b.who} speaks from nowhere: ${b.text.slice(0, 34)}`); return; } if (this.you.stance === 'lie' || this.place === 'under') return;
-        const p = this.eyes(a), e = this.eyes(this.you), d = p.distanceTo(e); if (d > 15) this.slip(v.key, 'shout', `${a.pid} at ${a.mark}, ${d.toFixed(1)} m from ${this.you.mark}: ${b.text.slice(0, 30)}`); else { const x = this.hidden(e, p); if (x) this.slip(v.key, 'behind', `${a.pid} at ${a.mark} talks to ${this.you.mark}, ${d.toFixed(1)} m, behind ${x}`); } return;
+        const p = this.eyes(a), e = this.eyes(this.you), d = p.distanceTo(e); if (d > 15 || d > TALK && (b.to === undefined || b.to === this.you.pid) && !CALLS.test(`${v.scene} ${a.mark}`)) this.slip(v.key, 'shout', `${a.pid} at ${a.mark}, ${d.toFixed(1)} m from ${this.you.mark}: ${b.text.slice(0, 30)}`); else { const x = this.hidden(e, p); if (x) this.slip(v.key, 'behind', `${a.pid} at ${a.mark} talks to ${this.you.mark}, ${d.toFixed(1)} m, behind ${x}`); } return;
       }
       default: return;
     }

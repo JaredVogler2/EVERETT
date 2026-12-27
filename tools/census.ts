@@ -6,13 +6,17 @@
 //   node tools/census.ts --seed 7 --years 10 --tie 140,212   one pair, from both sides
 //   node tools/census.ts --seed 7 --years 10 --queue 30      the next thirty things in the diary, or one kind of thing: --queue evict
 //   node tools/census.ts --seed 7 --years 10 --sample 30     thirty people yesterday and a year ago, then again after their lives have changed
+//   node tools/census.ts --seed 7 --years 10 --hours         what everybody is doing, hour by hour, on a weekday, a Saturday and a Sunday
+//   node tools/census.ts --seed 7 --years 3 --late 5         the last five times a boat missed on one bank was somebody else's trouble on the other
+//   --on thu looks at the last Thursday and not at yesterday (with --who, --tie and --sample). --whole prints the whole day of everybody in a sample.
 //   --residents 240 makes a small town. --way bridge|call|none and --nights 3 change how people get over the water on the first morning.
 import { DAY, dateText, START, YEAR } from '../src/core/clock.ts';
 import { RESIDENTS, Town } from '../src/core/town/index.ts';
+import { SPOTS, type SpotId } from '../src/core/places.ts';
 import type { TownEventKind } from '../src/core/town/types.ts';
 
 const args = process.argv.slice(2), flag = (k: string): string | undefined => { const i = args.indexOf(`--${k}`); return i < 0 ? undefined : args[i + 1] ?? ''; }, num = (k: string, d: number): number => { const v = Number(flag(k) ?? d); if (!Number.isFinite(v)) { console.error(`--${k} wants a number.`); process.exit(1); } return v; };
-const known = ['seed', 'seeds', 'years', 'who', 'tie', 'queue', 'sample', 'residents', 'way', 'nights', 'help']; for (const a of args) if (a.startsWith('--') && !known.includes(a.slice(2))) { console.error(`There is no ${a}. There is ${known.map(k => `--${k}`).join(' ')}.`); process.exit(1); }
+const known = ['seed', 'seeds', 'years', 'who', 'tie', 'queue', 'sample', 'hours', 'late', 'on', 'whole', 'residents', 'way', 'nights', 'help']; for (const a of args) if (a.startsWith('--') && !known.includes(a.slice(2))) { console.error(`There is no ${a}. There is ${known.map(k => `--${k}`).join(' ')}.`); process.exit(1); }
 if (flag('help') !== undefined) { console.log('See the first lines of tools/census.ts.'); process.exit(0); }
 const seed = num('seed', 7), years = num('years', 30), residents = num('residents', RESIDENTS);
 
@@ -22,6 +26,11 @@ const when = (t: number): string => `year ${Math.floor((t - START) / YEAR)}, ${d
 const time = (f: () => void): number => { const a = performance.now(); f(); return performance.now() - a; }, best = (n: number, f: () => void): string => `${Math.min(...Array.from({ length: n }, () => time(f))).toFixed(1)} ms`;
 const name = (t: Town, p: number): string => { const v = t.person(p); return v ? `${v.first} ${v.last} (${p}, ${v.age}${v.died !== undefined ? ', dead' : v.left !== undefined ? ', gone' : ''})` : `nobody (${p})`; };
 const tally = (t: Town): Map<TownEventKind, number> => { const m = new Map<TownEventKind, number>(); for (const e of t.events({ limit: Infinity })) m.set(e.kind, (m.get(e.kind) ?? 0) + 1); return m; };
+const WEEK = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'], weekday = (d: number): number => (Math.floor(d / DAY) + 5) % 7;
+/** Yesterday, or the last day of that name that is over. */
+function past(t: Town, want = flag('on')): number {
+  let d = Math.floor(t.now / DAY) * DAY - DAY; if (want === undefined) return d; const i = WEEK.indexOf(want.toLowerCase().slice(0, 3)); if (i < 0) { console.error(`--on wants a day of the week, like thu.`); process.exit(1); } while (weekday(d) !== i) d -= DAY; return d;
+}
 function make(n: number): Town {
   const t = Town.create(n, { residents }), way = flag('way'); if (!way) return t;
   const r = t.tell({ k: 'crossing', way: way as 'boats', nights: flag('nights') === undefined ? undefined : num('nights', 0), by: t.living().find(p => t.person(p)!.age > 30)! }); if (!r.ok) { console.error(r.why); process.exit(1); } return t;
@@ -65,14 +74,14 @@ function who(t: Town, p: number): void {
   console.log(`\nWhat they know\n${t.beliefs(p).map(b => { const f = t.fact(b.fact)!; return `  ${pad(b.sure, 3)}% sure that ${name(t, f.subject)} ${f.what}, ${b.from ? `from ${name(t, b.from)}` : 'saw it'}, ${when(b.t)}`; }).join('\n') || '  no news'}`);
   if (o) console.log(`\nOn their mind\n  ${[...o.promises.map(x => `${x.from === p ? 'they promised' : 'they were promised'} ${x.what} by ${when(x.due)}`), ...o.starting ? [`starting as ${o.starting.role}, ${when(o.starting.from)}`] : [], ...o.applied.map(a => `waiting to hear about ${a.trade}`), ...o.short ? [`${dollars(o.short)} behind on the rent`] : [], ...o.ill.map(q => `${name(t, q)} is ill`), ...o.leaving ? [`leaving ${when(o.leaving.t)}, ${o.leaving.why}`] : []].join('\n  ') || 'nothing in particular'}`);
   console.log(`\nWhat has happened\n${t.events({ who: p, limit: 60 }).slice().sort((a, b) => a.id - b.id).map(e => `  ${when(e.t).padEnd(34)} ${e.kind.padEnd(10)}${e.note ?? ''}${e.who.length > 1 ? `, with ${e.who.filter(q => q !== p).map(q => name(t, q)).join(', ')}` : ''}${e.why.length ? `  because of ${e.why.map(w => { const x = t.event(w)!; return `${x.kind}${x.note ? ` (${x.note})` : ''}`; }).join(' and ')}` : ''}`).join('\n')}`);
-  const day = Math.floor(t.now / DAY) * DAY - DAY; console.log(`\n${dateText(day)}\n${t.day(p, day).map(x => `  ${clock(x.from).padStart(8)}  ${x.doing.padEnd(10)}${x.spot}${x.note ? `, ${x.note}` : ''}${x.expectedBy ? `, ${t.person(x.expectedBy)!.first} expects them` : ''}`).join('\n')}`);
+  const day = past(t); console.log(`\n${dateText(day)}\n${t.day(p, day).map(x => `  ${clock(x.from).padStart(8)}  ${x.doing.padEnd(10)}${x.spot}${x.note ? `, ${x.note}` : ''}${x.expectedBy ? `, ${t.person(x.expectedBy)!.first} expects them` : ''}`).join('\n')}`);
 }
 
 /** One pair. */
 function pair(t: Town, a: number, b: number): void {
   for (const [p, q] of [[a, b], [b, a]]) { const x = t.person(p)?.ties.find(k => k.to === q); console.log(x ? `${name(t, p)} holds ${name(t, q)} as ${x.kind}: trust ${x.trust}, warmth ${x.warmth}, strain ${x.strain}, last met ${when(x.met)}` : `${name(t, p)} has no tie to ${name(t, q)}`); }
   const both = t.events({ who: a, limit: Infinity }).filter(e => e.who.includes(b)).sort((x, y) => x.id - y.id); console.log(both.map(e => `  ${when(e.t)}  ${e.kind} ${e.note ?? ''}`).join('\n') || '  Nothing has happened between them that anybody wrote down.');
-  const day = Math.floor(t.now / DAY) * DAY - DAY, mine = t.day(a, day), theirs = t.day(b, day), met = mine.flatMap(x => theirs.filter(y => y.spot === x.spot && y.from < x.until && x.from < y.until).map(y => ({ spot: x.spot, from: Math.max(x.from, y.from), until: Math.min(x.until, y.until) }))).filter(x => t.whereabouts(a, x.from).with.includes(b)); console.log(`\n${dateText(day)}\n${met.map(x => `  ${clock(x.from)} to ${clock(x.until)}, ${x.spot}`).join('\n') || '  They did not meet.'}`);
+  const day = past(t), mine = t.day(a, day), theirs = t.day(b, day), met = mine.flatMap(x => theirs.filter(y => y.spot === x.spot && y.from < x.until && x.from < y.until).map(y => ({ spot: x.spot, from: Math.max(x.from, y.from), until: Math.min(x.until, y.until) }))).filter(x => t.whereabouts(a, x.from).with.includes(b)); console.log(`\n${dateText(day)}\n${met.map(x => `  ${clock(x.from)} to ${clock(x.until)}, ${x.spot}`).join('\n') || '  They did not meet.'}`);
 }
 
 /** The next things to happen. */
@@ -83,13 +92,35 @@ function queue(t: Town, want: string): void {
 
 /** Whether last year is still what it was, once everybody asked has a different life. */
 function sample(t: Town, n: number): void {
-  const live = t.living(), list = Array.from({ length: n }, (_, k) => live[Math.floor((k + .5) * live.length / n)]), yesterday = Math.floor(t.now / DAY) * DAY - DAY, days = [yesterday, yesterday - YEAR].filter(d => d >= START), at = [430, 725, 1095, 1290], ask = (): string[][] => days.map(d => list.map(p => at.map(m => { const w = t.whereabouts(p, d + m); return `${w.doing}@${w.spot}`; }).join('  '))), was = ask();
+  const live = t.living(), list = Array.from({ length: n }, (_, k) => live[Math.floor((k + .5) * live.length / n)]), yesterday = past(t), days = [yesterday, yesterday - YEAR + (flag('on') === undefined ? 0 : DAY)].filter(d => d >= START), at = [430, 725, 1095, 1290], ask = (): string[][] => days.map(d => list.map(p => at.map(m => { const w = t.whereabouts(p, d + m); return `${w.doing}@${w.spot}`; }).join('  '))), was = ask();
   days.forEach((d, i) => { console.log(`\n${dateText(d)}, year ${Math.floor((d - START) / YEAR)}, at ${at.map(clock).join(', ')}`); list.forEach((p, k) => console.log(`  ${name(t, p).padEnd(36)} ${was[i][k]}`)); });
+  const whole = (): string[] => list.map(p => t.day(p, yesterday).map(x => `    ${clock(x.from).padStart(8)}  ${x.doing.padEnd(10)}${x.spot}${x.note ? `, ${x.note}` : ''}`).join('\n')), full = whole(); if (flag('whole') !== undefined) { console.log(`\nThe whole of ${dateText(yesterday)}`); list.forEach((p, k) => console.log(`  ${name(t, p)}\n${full[k]}`)); }
   let moved = 0; for (const p of list) { const v = t.person(p)!; if (v.age < 16) continue; if (v.job) t.tell({ k: 'quit', who: p }); if (t.tell({ k: 'hire', who: p, firm: 'grocer', role: 'shop assistant', spot: 'grocer', start: 600, end: 1080, wage: 160_000 }).ok) moved++; } t.advance(t.now + 200 * DAY);
-  const now = ask(), wrong = now.flat().filter((x, k) => x !== was.flat()[k]).length; console.log(`\n${moved} of them have since been given another job, and two hundred days have gone by. ${wrong ? `${wrong} answers have CHANGED.` : 'Every answer is the same as it was.'}`); if (wrong) process.exitCode = 1;
+  const now = ask(), wrong = now.flat().filter((x, k) => x !== was.flat()[k]).length + whole().filter((x, k) => x !== full[k]).length; console.log(`\n${moved} of them have since been given another job, and two hundred days have gone by. ${wrong ? `${wrong} answers have CHANGED.` : 'Every answer is the same as it was.'}`); if (wrong) process.exitCode = 1;
+}
+
+/** What everybody is doing, hour by hour. Everybody is counted once in every row, or it says so. */
+function hours(t: Town): void {
+  const kinds = ['sleeping', 'home', 'working', 'school', 'caring', 'out', 'visiting', 'shopping', 'waiting', 'commuting', 'away'];
+  for (const d of ['thu', 'sat', 'sun'].map(w => past(t, w))) {
+    console.log(`\n${dateText(d)}\n  hour  people${kinds.map(k => pad(k, 10)).join('')}   out of the house   in how many places`);
+    for (let h = 0; h < 24; h++) {
+      const n = new Map<string, number>(), who = new Set<number>(), at = new Set<string>(); let all = 0; for (const s of Object.keys(SPOTS) as SpotId[]) for (const w of t.present(s, d + h * 60 + 30, Infinity)) { all++; who.add(w.pid); n.set(w.doing, (n.get(w.doing) ?? 0) + 1); if (w.doing !== 'home' && w.doing !== 'sleeping') at.add(s); }
+      const other = [...n].filter(([k]) => !kinds.includes(k)), about = all - (n.get('home') ?? 0) - (n.get('sleeping') ?? 0); console.log(`  ${pad(h, 2)}:30${pad(all, 7)}${kinds.map(k => pad(n.get(k) ?? 0, 10)).join('')}${pad(`${(100 * about / all).toFixed(0)}%`, 19)}${pad(at.size, 21)}${other.length ? `  ${other.map(([k, v]) => `${k} ${v}`).join(' ')}` : ''}${who.size === all ? '' : `  SOMEBODY IS IN TWO PLACES (${all - who.size})`}`); if (who.size !== all) process.exitCode = 1;
+    }
+  }
+}
+
+/** A boat missed in one place, and who found out about it in another. */
+function late(t: Town, n: number): void {
+  const all = t.events({ kinds: ['late'], limit: Infinity }).sort((a, b) => b.id - a.id), missed = t.events({ kinds: ['missed'], limit: Infinity }); console.log(`${missed.length} times in ${years} years somebody missed a boat or a bus they needed. ${all.length} times that made somebody else late or left somebody waiting.`);
+  for (const e of all.filter(e => e.why.length && t.event(e.why[0])!.spot !== e.spot).slice(0, n)) {
+    const m = t.event(e.why[0])!, kid = e.who.at(-1)!, w = t.whereabouts(kid, e.t - 1); console.log(`\n  ${when(m.t)}, ${m.spot}: ${m.kind}, ${m.who.map(p => name(t, p)).join(', ')}${m.note ? `, ${m.note}` : ''}\n  ${when(e.t)}, ${e.spot}: ${e.kind}, ${e.who.map(p => name(t, p)).join(', ')}${e.note ? `, ${e.note}` : ''}\n    a minute before that ${t.person(kid)!.first} was at ${w.spot}, ${w.doing}${w.note ? `, ${w.note}` : ''}, since ${clock(w.since)}`);
+    const more = t.led?.(e.id); if (more && more.events > 1) console.log(`    and after that ${more.events - 1} more thing${more.events === 2 ? '' : 's'}, for ${more.everybody} people, up to ${when(Math.max(e.t, ...more.places.map(x => x.t)))}`);
+  }
 }
 
 const range = flag('seeds'); if (range) { const [a, b = a] = range.split('-').map(Number); if (!(a >= 0 && b >= a)) { console.error('--seeds wants a range, like 1-12.'); process.exit(1); } many(Array.from({ length: b - a + 1 }, (_, k) => a + k)); }
-else if (['who', 'tie', 'queue', 'sample'].some(k => flag(k) !== undefined)) {
-  const t = make(seed); t.advance(START + Math.round(years * YEAR) + 600); console.log(`Seed ${seed}, ${when(t.now)}\n`); if (flag('who') !== undefined) who(t, num('who', 0)); if (flag('tie') !== undefined) { const [a, b] = flag('tie')!.split(',').map(Number); pair(t, a, b); } if (flag('queue') !== undefined) queue(t, flag('queue')!); if (flag('sample') !== undefined) sample(t, num('sample', 30) || 30);
+else if (['who', 'tie', 'queue', 'sample', 'hours', 'late'].some(k => flag(k) !== undefined)) {
+  const t = make(seed); t.advance(START + Math.round(years * YEAR) + 600); console.log(`Seed ${seed}, ${when(t.now)}\n`); if (flag('who') !== undefined) who(t, num('who', 0)); if (flag('tie') !== undefined) { const [a, b] = flag('tie')!.split(',').map(Number); pair(t, a, b); } if (flag('queue') !== undefined) queue(t, flag('queue')!); if (flag('sample') !== undefined) sample(t, num('sample', 30) || 30); if (flag('hours') !== undefined) hours(t); if (flag('late') !== undefined) late(t, num('late', 5) || 5);
 } else one();

@@ -8,13 +8,32 @@ Eighteen years later, a planner has to get two planes through the same hangar an
 
 ![A working ferry crossing Bellwether Cut in the evening light, rendered by the study](study/stills/pilotbig.webp)
 
-## Start here
+## Play it
 
-- **Build the full game with Codex** · [One launch prompt](START_HERE.md) covers [all 22 implementation briefs](prompts/) and resumes from [the ledger](PROGRESS.md). The project is at the study stage. The full game is in development.
-- **Play the short study** · With Node 20+ run `node tools/portable.mjs`. Open `dist/EVERETT_First_Crossing.html` in a browser. Alternatively, serve the repository with `python3 -m http.server 4173 --bind 127.0.0.1` and open [the study](http://127.0.0.1:4173/study/). Sound is optional. The circular arrow replays the short experiment. No account, API keys or downloads during play.
-- **Test the rules** · Run `node --test` and `node tools/program.mjs --check`. The stricter `--release` check is expected to fail while full-game gates are open. The reader reports local progress. It does not launch a cloud job.
+With Node 22.18 or later:
 
-## Try the Butterfly Effect
+```
+npm ci
+npm run build
+npm run preview
+```
+
+Open `http://127.0.0.1:4181`. A mouse, a keyboard or a finger is enough. There is no account and no API key, and nothing is loaded from anywhere else.
+
+**On a phone**, on the same Wi-Fi: run `npx vite preview --host --port 4181` instead of the last line, and open the address it prints after "Network". Turn the phone either way. The game saves by itself. Over an address like that it can't be kept for playing offline, which browsers only allow on `https`.
+
+If a picture is too much for the machine, the door offers the same game in words. In the pause there are settings for sound, motion, text size and picture quality.
+
+The game is still being built. What has been proved so far, and what has not, stands in [the ledger](PROGRESS.md). So far it has only been tried in Chromium, with phones emulated, and not yet on a real one.
+
+## For whoever works on it
+
+- **The assignment** · [One launch prompt](START_HERE.md) covers [all 22 implementation briefs](prompts/) and resumes from [the ledger](PROGRESS.md).
+- **How it is made** · [Architecture](docs/ARCHITECTURE.md), [the picture](docs/RENDERER.md), [the look](docs/LOOK.md), [people](docs/PEOPLE.md), [where everything comes from](docs/ASSETS.md).
+- **Play the short study it began as** · With Node 20+ run `node tools/portable.mjs`. Open `dist/EVERETT_First_Crossing.html` in a browser. Alternatively, serve the repository with `python3 -m http.server 4173 --bind 127.0.0.1` and open [the study](http://127.0.0.1:4173/study/). Sound is optional. The circular arrow replays the short experiment. No account, API keys or downloads during play.
+- **Test the rules** · Run `npm test` (about twenty minutes) and `node tools/program.mjs --check`. `node tools/smoke.mjs` plays the built game in a browser, by key and by touch, and `node tools/lives.mjs` plays every life in it. The stricter `--release` check is expected to fail while full-game gates are open. The reader reports local progress. It does not launch a cloud job.
+
+## Try the Butterfly Effect in the study
 
 After the first evening, choose **Eighteen years later**. Finish Wren’s shift. Select **Butterfly Effect**, pick one goal to rescue and another to protect. Try keeping the ferry evening fixed, then let it change. Compare what someone else gave up. The study checks all 18 shift plans for a fixed past, or 144 combinations across both chapters. Those are decision sequences. The four main goals produce 15 distinct combinations of results.
 
@@ -32,4 +51,4 @@ For a repeatable experiment choose **Wait four minutes**, **Give it to Jo**, **L
 | [Keeping Bellwether alive](directors-book/simulation.md) | Scheduling, private beliefs, a changing population and replay |
 | [The standard for a public Side Quest](directors-book/review.md) | Quality thresholds, evidence, performance and release blockers |
 
-This is a fictional town. The quick study uses a compact timetable and authored links between two days. The production assignment is to earn those connections through playable lives, individual histories, strategic decisions and a persistent place. All comparisons describe simulated conditions. No external services are needed to play.
+This is a fictional town. The quick study uses a compact timetable and authored links between two days. In the game those connections are earned: playable lives, a town of two thousand people that goes on without you, decisions that come back, and a place that remembers. All comparisons describe simulated conditions. No external services are needed to play.

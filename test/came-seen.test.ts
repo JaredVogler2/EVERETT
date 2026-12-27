@@ -1,5 +1,5 @@
 // Ten places that one answer of the first evening left otherwise. Each of them is lived through here both ways, so the
-// list that pictures are drawn from cannot go stale without somebody hearing of it.
+// list that pictures are drawn from cannot go stale without somebody hearing of it. tools/twice.ts finds others.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { alone, came, flip, madeSo, TWICE } from '../src/content/came.ts';
@@ -13,13 +13,13 @@ import { rig } from './wander.ts';
 /** What anybody walking past would see: how it is used, the sign, and what has been put up, with the name on it if it has one. */
 const seen = (p: PlaceView): string => [p.use, p.sign?.text ?? '-', ...p.added.filter(a => a.what === 'ramp' || a.what === 'swings' || a.what === 'bench' && a.name).map(a => a.name ?? a.what)].join(', ');
 const SEEN: readonly (readonly [string, string])[] = [
-  ['boarded, ASTLEY ESTATES', 'used, NORTHWATER AIR'],
-  ['boarded, ASTLEY ESTATES', 'used, BELLWETHER AIR WORKS COOPERATIVE'],
-  ['used, BELLWETHER AIR WORKS COOPERATIVE', 'boarded, BELLWETHER AIR WORKS COOPERATIVE'],
+  ['boarded, ASTLEY ESTATES', 'used, ASTLEY ESTATES'],
+  ['used, BELLWETHER AIR WORKS COOPERATIVE', 'used, NORTHWATER AIR'],
+  ['used, PETROSYAN HAIR', 'used, BOHANNON SHOES'],
   ['used, NOBODY OVER TWELVE. THIS MEANS YOU, swings', 'never, -'],
-  ['used, FOR VIVEK, swings', 'never, -'],
+  ['used, NOBODY OVER TWELVE. THIS MEANS YOU, swings', 'never, -'],
   ['used, -, Gus Marrow', 'used, -'],
-  ['offered, URBINA RECORDS', 'used, SALONGA SHOES'],
+  ['used, MATSUDA PAINT & PAPER', 'used, DURAND HAIR'],
   ['used, -, ramp', 'boarded, -'],
   ['used, -', 'boarded, -'],
   ['used, -', 'boarded, -'],

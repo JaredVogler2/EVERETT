@@ -5,7 +5,7 @@ import type { Look } from '../core/cast.ts';
 import type { Handle } from '../core/scene.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { OwnHands } from '../render/people/types.ts';
-import { toGeometry } from '../render/paint.ts';
+import { standing } from '../render/leaves.ts';
 import { heronCamTurn, heronKeyTurn, heronPose, PECK, RIGS } from '../render/props/rigs.ts';
 import { staged } from '../render/props/staged.ts';
 import type { PlacedLight } from '../render/lamps.ts';
@@ -32,13 +32,15 @@ const KINDS: Record<string, Kind> = {
   pie: LEFT, sandwich: LEFT, book: LEFT, parcel: LEFT, shopping: LEFT, lantern: LEFT, tin: LEFT, flour: LEFT, coat: LEFT,
   sock: LOOK, heron: LOOK, sketchbook: LOOK, key: LOOK, letter: LOOK, postcard: LOOK, note: LOOK, paper: LOOK, envelope: LOOK, sheet: LOOK, drawing: LOOK, chart: LOOK, nameTape: LOOK, hammer: LOOK, token: { near: true, tilt: [.5, 0, 0] },
   work: BOTH, workOrder: BOTH, hands: BOTH, handsBook: BOTH, notebook: BOTH, ledger: BOTH,
-  tuba: { beside: 'ferry.tuba' }, case: { beside: [.42, 0, .1] }, drum: { beside: [0, 0, .55] }, chair: { beside: [.5, 0, .2] }, box: { beside: [0, .9, .42] },
+  tuba: { beside: 'ferry.tuba' }, clarinet: LEFT, case: { beside: [.42, 0, .1] }, drum: { beside: [0, 0, .55] }, chair: { beside: [.5, 0, .2] }, box: { beside: [0, .9, .42] },
 };
-/** Things a person puts on instead of carrying, and what they look like in them. */
-const WORN: Readonly<Record<string, (l: Look) => Look>> = { coat: l => ({ ...l, top: 'jacket', topC: 0x5e4b3b, underC: l.topC }), hat: l => ({ ...l, hat: 'beanie', hatC: 0xb9862e }) };
+/** On wet sand. Whatever hung on their shoulder has been opened by then. */
+const BARE = (l: Look): Look => ({ ...l, feet: 'barefoot', feetC: l.skin, bag: undefined });
+/** Things a person puts on instead of carrying, and what they look like in them. With `bare` and their number they have taken their shoes off. */
+const WORN: Readonly<Record<string, (l: Look) => Look>> = { ...Object.fromEntries([12, 20, 22, 26, 30, 38].map(i => ['bare' + i, BARE])), unslung: l => ({ ...l, bag: undefined }), coat: l => ({ ...l, top: 'jacket', topC: 0x5e4b3b, underC: l.topC }), hat: l => ({ ...l, hat: 'beanie', hatC: 0xb9862e }) };
 const LAMPS = /^(lantern|lamp)\d*$/, FLAME = new Color(0xffcf9a);
 interface Joint { name: string; axis: [number, number, number]; obj: Object3D }
-interface Thing { id: string; kind: Kind; at: Handle | null; state: State; obj: Group; parts: Map<string, Object3D>; joints: Joint[]; key: string; page: boolean; /** In somebody's hand, too far off to be worth the detail. */ over?: boolean }
+interface Thing { id: string; kind: Kind; at: Handle | null; state: State; obj: Group; parts: Map<string, Object3D>; joints: Joint[]; key: string; page: boolean; /** In somebody's hand, too far off to be worth the detail: 1 for some of it, 2 for most. */ over?: 0 | 1 | 2; /** Who is playing it. */ lap?: number }
 /** Any rhythm he hasn't got a cam for: down on the beat, up again as far as there's time for. */
 export function pecking(s: number, beats: readonly number[]): number {
   let last = -9, next = 99; for (const b of beats) if (b <= s) last = b; else { next = b; break; }
@@ -47,6 +49,8 @@ export function pecking(s: number, beats: readonly number[]): number {
 
 /** Socket to the pin, butt to the ceiling. */
 const PINNED = new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(0, 0, -1), new Vector3(1, 0, 0));
+/** What goes out with what. Lights out is the lamp by the bed, the one over the table and the one she sews by. The one over the sink stays on. */
+const SWITCHES: Readonly<Record<string, readonly string[]>> = { lamp: ['wrenLamp', 'wrenTable'], yardLamp: ['officeLamp'] };
 export class Things {
   private all = new Map<string, Thing>(); private set: TownSet; private shop: Shop; private actors: Actors; private paint: ShaderMaterial; hands: OwnHands | null = null;
   /** What is in the player's own hands: thing id by hand. */
@@ -60,16 +64,16 @@ export class Things {
 
   async put(id: string, at: Handle | null, state?: State): Promise<void> {
     if (id === 'board') { if (at && typeof state === 'string') { this.plan ??= new Plan(this.shop, this.set); await this.plan.show(state); } return; }
-    if (id === 'lamp' || id === 'yardLamp') { const k = id === 'lamp' ? 'wrenLamp' : 'officeLamp'; if (state !== 'blink') this.set.rest[k] = state === 'off' ? 0 : 1; delete this.lit[k]; this.switched.add(id); if (id === 'yardLamp') await this.set.watched(); return; }
+    if (id === 'lamp' || id === 'yardLamp') { for (const k of SWITCHES[id]) { if (state !== 'blink') this.set.rest[k] = state === 'off' ? 0 : 1; delete this.lit[k]; } this.switched.add(id); if (id === 'yardLamp') await this.set.watched(); return; }
     let t = this.all.get(id); if (!t) { t = { id, kind: KINDS[id] ?? {}, at: null, state: undefined, obj: new Group(), parts: new Map(), joints: [], key: '', page: false }; this.all.set(id, t); }
     t.at = at; t.state = state; if (id in WORN) this.dress(t); const want = staged(id, at, id === 'hammer' && state === 'on' ? undefined : state); if (!want) { this.seat(t); return; }
-    const over = t.over = this.across(t), rig = !over && RIGS[want.piece] && !/^phone/.test(want.piece) ? RIGS[id === 'heron' && state === 'old' ? 'heronOld' : want.piece] : undefined, opt: Options = over ? { ...want.opt, far: 1 } : rig ? { ...want.opt, whole: 0 } : want.opt, key = want.piece + JSON.stringify(opt);
+    const over = t.over = this.across(t), lap = this.player(t), less: Options = over === 2 ? { far: 1 } : over ? { mid: 1 } : {}, rig = (lap || !over) && RIGS[want.piece] && !/^phone/.test(want.piece) ? RIGS[id === 'heron' && state === 'old' ? 'heronOld' : want.piece] : undefined, opt: Options = over ? { ...want.opt, ...less } : rig ? { ...want.opt, whole: 0 } : want.opt, key = want.piece + JSON.stringify(opt);
     if (t.key !== key) {
-      const [cut, ...limbs] = await Promise.all([this.shop.cut(want.piece, opt, true), ...(rig?.parts ?? []).map(p => this.shop.cut(p.piece, state === undefined ? {} : { state }, true))]); if (t.at !== at || t.state !== state) return; t.key = key; t.obj.clear(); t.parts.clear(); t.joints = []; t.page = !!want.opt.down && !want.opt.turn;
+      const [cut, ...limbs] = await Promise.all([this.shop.cut(want.piece, opt, true), ...(rig?.parts ?? []).map(p => this.shop.cut(p.piece, lap ? less : state === undefined ? {} : { state }, true))]); if (t.at !== at || t.state !== state) return; t.key = key; t.obj.clear(); t.parts.clear(); t.joints = []; t.page = !!want.opt.down && !want.opt.turn;
       if (cut) {
-        const by = t.kind.by, mesh = (g: typeof cut, held?: Box3) => { const m = new Mesh(toGeometry(g), this.paint); if (held) m.geometry.boundingBox = held; m.castShadow = m.receiveShadow = true; return m; }; t.obj.add(mesh(cut, by && new Box3(new Vector3(...by[0]), new Vector3(...by[1])))); for (const [k, v] of Object.entries(cut.anchors)) { const o = new Object3D(); o.position.set(...v); t.obj.add(o); t.parts.set(k, o); }
+        const by = t.kind.by, mesh = (g: typeof cut, held?: Box3) => { const m = standing(g, this.paint); if (held) m.traverse(o => { if (o instanceof Mesh) o.geometry.boundingBox = held; }); m.castShadow = m.receiveShadow = true; return m; }; t.obj.add(mesh(cut, by && new Box3(new Vector3(...by[0]), new Vector3(...by[1])))); const pins = (g: typeof cut, to: Object3D) => { for (const [k, v] of Object.entries(g.anchors)) { const o = new Object3D(); if (lap) o.name = k; o.position.set(...v); to.add(o); if (to === t.obj) t.parts.set(k, o); } }; pins(cut, t.obj);
         // Laid down, everything has moved by as much as the place you'd hold it.
-        const g = want.opt.down ? cut.anchors.grip ?? [0, 0, 0] : [0, 0, 0]; limbs.forEach((l, i) => { const p = rig!.parts[i]; if (!l) return; const o = new Object3D(); o.position.set(p.at[0] + g[0], p.at[1] + g[1], p.at[2] + g[2]); o.add(mesh(l, by && new Box3())); t.obj.add(o); t.joints.push({ name: p.name, axis: p.axis as [number, number, number], obj: o }); });
+        const g = want.opt.down ? cut.anchors.grip ?? [0, 0, 0] : [0, 0, 0]; limbs.forEach((l, i) => { const p = rig!.parts[i]; if (!l) return; const o = new Object3D(); o.position.set(p.at[0] + g[0], p.at[1] + g[1], p.at[2] + g[2]); o.add(mesh(l, by && new Box3())); /* what you play it with is in your hands, and not on it */ if (lap) pins(l, o); else t.obj.add(o); t.joints.push({ name: p.name, axis: p.axis as [number, number, number], obj: o }); });
       }
     }
     this.seat(t);
@@ -80,7 +84,10 @@ export class Things {
     const a = this.actors, who = off || !t.at || t.state !== 'worn' ? 0 : t.at === 'me' ? a.you : Number(/^p:(\d+)$/.exec(t.at)?.[1] ?? 0), was = this.on.get(t.id) ?? 0; if (who === was) return; if (who) this.on.set(t.id, who); else this.on.delete(t.id);
     for (const pid of [was, who]) if (pid) { void a.wear(pid, t.id, pid === who ? WORN[t.id] : null).then(anew => { if (anew) this.reseat(); }); const p = a.people[pid]; if (p && pid === a.you) this.hands?.dress(p.look, p.age, p.seed); }
   }
+  /** Whose lap or mouth it's at. Yours never: you've got the drum. */
+  private player(t: Thing): number { const p = t.state === 'played' ? /^p:(\d+)$/.exec(t.at ?? '') : null, n = Number(p?.[1] ?? 0); return n === this.actors.you ? 0 : n; }
   private seat(t: Thing) {
+    if (t.lap && t.lap !== this.player(t)) { const f = this.actors.cast.get(t.lap)?.fig; f?.hold('R', null); if (t.id === 'case') f?.hold('L', null); t.lap = 0; }
     for (const h of ['L', 'R'] as const) if (this.mine[h] === t.id) { this.mine[h] = null; this.hands?.hold(h, null); }
     t.obj.removeFromParent(); t.obj.position.set(0, 0, 0); t.obj.rotation.set(0, 0, 0); t.obj.visible = true; const at = t.at; if (!at) return;
     if (at === 'me' || at === `p:${this.actors.you}`) {
@@ -89,6 +96,7 @@ export class Things {
     }
     const pid = /^p:(\d+)$/.exec(at); if (pid) {
       const a = this.actors.cast.get(Number(pid[1])); if (!a || t.state === 'pocket' || t.id in WORN) return; const b = t.kind.beside;
+      if (this.player(t)) { if (!t.obj.children.length) return; t.lap = Number(pid[1]); a.fig.hold('R', t.obj); for (const j of t.joints) a.fig.hold(j.name === 'brushL' ? 'L' : 'R', j.obj); return; }
       if (typeof b === 'string') { const w = this.set.where(b), l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); w.body.group.add(t.obj); t.obj.position.set(...l); return; }
       if (b) { a.fig.root.add(t.obj); t.obj.position.set(-b[0], b[1], b[2]); return; }
       a.fig.hold(t.kind.hand ?? 'R', t.obj, t.id === 'token' ? 'palm' : undefined); return;
@@ -107,9 +115,9 @@ export class Things {
   /** Someone has just appeared: give them back what they were carrying. */
   reseat() { for (const t of this.all.values()) { const who = this.on.get(t.id); if (who && who !== this.actors.you && !this.actors.cast.has(who)) this.dress(t, true); if (t.at) this.seat(t); } }
   private switched = new Set<string>();
-  clear(keep: Set<string> = new Set()) { for (const id of this.switched) if (!keep.has(id)) { const k = id === 'lamp' ? 'wrenLamp' : 'officeLamp'; delete this.set.rest[k]; delete this.lit[k]; this.switched.delete(id); } for (const [id, t] of [...this.all]) if (!keep.has(id)) { t.at = null; if (id in WORN) this.dress(t); this.seat(t); this.all.delete(id); } }
-  /** Nobody can count the spoons from over there. */
-  private across(t: Thing): boolean { const p = /^p:(\d+)$/.exec(t.at ?? ''), a = p && Number(p[1]) !== this.actors.you ? this.actors.cast.get(Number(p[1])) : undefined; if (!a) return false; const e = this.actors.me(), f = a.fig.root.getWorldPosition(this.away), m = this.there.copy(e.feet).applyMatrix4(e.body.group.matrixWorld); return f.distanceTo(m) > (t.over ? 13 : 14); }
+  clear(keep: Set<string> = new Set()) { for (const id of this.switched) if (!keep.has(id)) { for (const k of SWITCHES[id]) { delete this.set.rest[k]; delete this.lit[k]; } this.switched.delete(id); } for (const [id, t] of [...this.all]) if (!keep.has(id)) { t.at = null; if (id in WORN) this.dress(t); this.seat(t); this.all.delete(id); } }
+  /** Nobody can count the spoons from over there. What is being played is looked at longer, and has a size between. */
+  private across(t: Thing): 0 | 1 | 2 { const p = /^p:(\d+)$/.exec(t.at ?? ''), a = p && Number(p[1]) !== this.actors.you ? this.actors.cast.get(Number(p[1])) : undefined; if (!a) return 0; const e = this.actors.me(), f = a.fig.root.getWorldPosition(this.away), m = this.there.copy(e.feet).applyMatrix4(e.body.group.matrixWorld); const d = f.distanceTo(m), was = t.over ?? 0; return d > (was > 1 ? 13 : 14) ? 2 : d > (was ? 4.6 : 5.2) && this.player(t) ? 1 : 0; }
   private away = new Vector3(); private there = new Vector3(); private since = 0;
   point(id: string, out = new Vector3()): Vector3 | null { const t = this.all.get(id); if (!t || !t.obj.parent) return null; t.obj.updateWorldMatrix(true, false); return t.obj.getWorldPosition(out); }
 

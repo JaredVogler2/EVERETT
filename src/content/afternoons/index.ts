@@ -28,7 +28,7 @@ const ALL: Afternoon[] = [
   { id: 'thousand', scene: 'thousand', who: KIT, t: () => THOUSAND, say: 'A very small cake, in a box', aside: 'Kit, two springs on', on: 'under.lost.thousand', open: w => over(w, 'knees') || over(w, 'hidden') || flag(w, 'g.done') },
   { id: 'exclusive', scene: 'exclusive', who: ARI, t: () => EXCLUSIVE, say: 'A timetable somebody’s written in', aside: 'Ari, two springs on', on: 'under.lost.exclusive', open: w => over(w, 'hidden') || flag(w, 'd.done') },
   { id: 'mudflat', scene: 'mudflat', who: WREN, t: () => MUDFLAT, say: 'A sign that says SOFT', aside: 'Wren, when she’s nineteen', on: 'under.lost.mudflat', open: w => shifted(w) },
-  { id: 'circle', scene: 'circle', who: WREN, t: () => CIRCLE, say: 'A pencil with nothing left of it', aside: 'Wren, on the Monday', on: 'under.lost.circle', open: w => shifted(w) },
+  { id: 'circle', scene: 'circle', who: WREN, t: () => CIRCLE, say: 'A pencil with nothing left of it', aside: 'Wren, on Monday', on: 'under.lost.circle', open: w => shifted(w) },
   { id: 'cabinet', scene: 'cabinet', who: JO, t: () => CABINET, say: 'A blue drawer full of left hands', aside: 'Jo, four summers on', on: 'under.lost.cabinet', open: w => over(w, 'door') || flag(w, 'g.done') },
   { id: 'flat', scene: 'flat', who: RUTH, t: () => FLAT, say: 'A board with one word painted out', aside: 'Ruth, two summers on', on: 'under.lost.flat', open: w => over(w, 'thousand') || flag(w, 'g.done') },
   { id: 'lowwater', scene: 'lowwater', who: NELL, t: () => LOWWATER, say: 'One small shoe, full of sand', aside: 'Nell, three summers on', on: 'under.lost.lowwater', open: w => over(w, 'count') || flag(w, 'd.done') },

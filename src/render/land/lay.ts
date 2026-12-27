@@ -2,9 +2,10 @@
 // is flat and small ones where the water comes to an edge, laid so that no two
 // neighbors ever leave a crack between them.
 import { M, type Mesh } from '../kit.ts';
-import { cover, creekIn, height, noise, reachAt } from './chart.ts';
+import { HAMMOCKS, bar, cover, creekIn, height, noise, offRoad, reachAt, shore } from './chart.ts';
+import { SOIL } from '../surfaces.ts';
+import { clamp, ease, grassC, patchy, shade, thin, wornTo } from './spread.ts';
 
-const clamp = (v: number, a = 0, b = 1) => v < a ? a : v > b ? b : v, ease = (a: number, b: number, v: number) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 /** How far a place is from anywhere a person ever stands: the two waterfronts, the hill, and the water between. */
 export const away = (x: number, z: number): number => Math.hypot(Math.max(0, Math.abs(x) - 300), Math.max(0, Math.abs(z) - 52));
 
@@ -12,7 +13,7 @@ export const away = (x: number, z: number): number => Math.hypot(Math.max(0, Mat
 const BUILT = [[150, 432, -56.5, 56.5], [246, 430, -150, 150], [-324, -150, -56.5, 41.5]] as const;
 const built = (x: number, z: number, in_ = 0) => BUILT.some(([a, b, c, d]) => x > a + in_ && x < b - in_ && z > c + in_ && z < d - in_);
 /** How tall the grass stands. Tallest along the creeks, where the tide feeds it, and hardly to your knee in the middle. */
-export const tall = (x: number, z: number, h: number): number => { const edge = creekIn(x - 5, z - 5, 10) > .12 ? 1 : 0, r = reachAt(x, z); if (!r) return 0; const near = ease(.75, .3, h); return (.62 + .34 * noise(x * .05, z * .05) + .62 * edge) * ease(.02, .22, h) * near; };
+export const tall = (x: number, z: number, h: number): number => { const edge = creekIn(x - 5, z - 5, 10) > .12 ? 1 : 0, r = reachAt(x, z); if (!r || bar(x, z) > -3) return 0; const near = ease(.75, .3, h); return (.62 + .34 * noise(x * .05, z * .05) + .62 * edge) * ease(.02, .22, h) * near; };
 /** Far enough off, a marsh is a mat with the tops of the grass for a surface. This is how much of one. */
 const mat = (d: number) => ease(150, 260, d);
 /** The ground, or from a distance whatever stands on it. */
@@ -35,8 +36,12 @@ function squares(fine: number): Map<number, number> {
   const todo = [...all.keys()]; while (todo.length) { const k = todo.pop()!, n = all.get(k); if (!n) continue; const i = Math.floor(k / 4096), j = k % 4096; for (const [a, b] of [[i - 1, j], [i + n, j], [i, j - 1], [i, j + n]]) { const o = at(a, b); if (o && o[2] > n * 2) { const [p, q, m] = o, h = m / 2; all.delete(key(p, q)); for (const [u, v] of [[p, q], [p + h, q], [p, q + h], [p + h, q + h]]) { all.set(key(u, v), h); todo.push(key(u, v)); } todo.push(k); } } }
   return all;
 }
+/** How far a place is from where the landing or the works begins to lay a lawn of its own. Both sides wear thin there, and nobody sees which is whose. */
+const seam = (x: number, z: number): number => Math.min(x > 200 && x < 247 ? Math.abs(Math.abs(z) - 60) : 99, x > -334 && x < -243 ? Math.min(Math.abs(z + 60), Math.abs(z - 45)) : 99, z > -64 && z < 49 ? Math.abs(x + 330) : 99);
+/** How far into the trees a place is (forest.ts plants from the firm line inland, and on the hammocks): 0 out in the open, 1 where nothing falls but leaves. */
+const wood = (x: number, z: number): number => { if (x > 436 && x < 505 && Math.abs(z) < 170 || x < -331 && x > -392 && z > -76 && z < 64) return 1; const h = HAMMOCKS.reduce((m, [a, b, r]) => Math.max(m, 1 - ease(r * .55, r * .85, Math.hypot(x - a, z - b))), 0), r = reachAt(x, z); const deep = r ? r.bank * (x - shore(r, Math.abs(z))[1]) : 0; return Math.max(h, ease(-1, 3.5, deep) * (1 - ease(70, 96, deep)) * ease(4.6, 8.5, offRoad(x, z))); };
 const rgb = (c: number): [number, number, number] => [c >> 16 & 255, c >> 8 & 255, c & 255], blend = (a: readonly number[], b: readonly number[], t: number) => a.map((v, i) => v + (b[i] - v) * t);
-const MUD = rgb(0x5d5140), WET = rgb(0x453c30), FLOOR = rgb(0x6d6540), RUSH = rgb(0x6f684c), TOPS = rgb(0x9d935c), DRY = rgb(0x6f6b46), SHADE = rgb(0x4c4a33);
+const MUD = rgb(0x4b4135), WET = rgb(0x383129), FLOOR = rgb(0x64663e), RUSH = rgb(0x6a6848), TOPS = rgb(0x9d935c), SAND = rgb(0xb9a883), DAMP = rgb(0x85765b);
 
 /** All of it, as one shape. `fine` under 1 is for phones. */
 export function lay(fine = 1): Mesh {
@@ -49,15 +54,24 @@ export function lay(fine = 1): Mesh {
     if (!fineN && !fineE && !fineS && !fineW) { const m = top((X[a] + X[c]) / 2, (Z[a] + Z[c]) / 2), p = Math.abs(top(X[a], Z[a]) + top(X[c], Z[c]) - 2 * m), q = Math.abs(top(X[b], Z[b]) + top(X[d], Z[d]) - 2 * m); if (p <= q) index.push(a, c, b, a, d, c); else index.push(a, d, b, b, d, c); continue; }
     const ring = [a]; if (fineW) ring.push(v(i, j + h, h)); ring.push(d); if (fineS) ring.push(v(i + h, j + n, h)); ring.push(c); if (fineE) ring.push(v(i + n, j + h, h)); ring.push(b); if (fineN) ring.push(v(i + h, j, h)); const o = v(i + h, j + h, h); for (let q = 0; q < ring.length; q++) index.push(o, ring[q], ring[(q + 1) % ring.length]);
   }
-  const count = X.length, position = new Float32Array(count * 3), normal = new Int8Array(count * 4), color = new Uint8Array(count * 4), aux = new Uint8Array(count * 4), uv = new Float32Array(count * 2), edge = new Int16Array(count * 4), more = new Uint8Array(count * 4);
+  // What each corner stands on: sand, marsh, meadow or the floor of the wood. A triangle is all of one, and where two of them meet both have worn thin over the same ground.
+  const SANDBAR = 3, MEADOW = 5, WOOD = 9, MARSH = 11, sort = X.map((x, q) => { const z = Z[q], h = height(x, z); return bar(x, z) > -3 ? SANDBAR : ease(.85, 1.7, h) < .5 ? MARSH : wood(x, z) > .5 ? WOOD : MEADOW; });
+  const from: number[] = [], made: number[] = [], twin = new Map<number, number>(), meets = new Uint8Array(X.length), first = new Uint8Array(X.length), tris = index.length / 3, use = (q: number, s: number): number => { const key = q * 16 + s; let i = twin.get(key); if (i === undefined) { twin.set(key, i = from.length); from.push(q); made.push(s); } return i; };
+  for (let t = 0; t < tris; t++) { const c = [0, 1, 2].map(i => index[t * 3 + i]), s = c.map(q => sort[q]), of = s.includes(MARSH) ? MARSH : s.includes(MEADOW) ? MEADOW : s[0]; c.forEach((q, i) => { if (first[q] && first[q] !== of) meets[q] = 1; first[q] ||= of; index[t * 3 + i] = use(q, of); }); }
+  const count = from.length, position = new Float32Array(count * 3), normal = new Int8Array(count * 4), color = new Uint8Array(count * 4), aux = new Uint8Array(count * 4), uv = new Float32Array(count * 2), edge = new Int16Array(count * 4), more = new Uint8Array(count * 4);
   for (let q = 0; q < count; q++) {
-    let x = X[q], z = Z[q], h = top(x, z); const s = S[q] * UNIT, e = Math.max(.6, s * .4);
+    const own = from[q], kind = made[q]; let x = X[own], z = Z[own], h = top(x, z); const s = S[own] * UNIT, e = Math.max(.6, s * .4);
     // A corner that is nearly at the waterline is moved onto it, so that the line runs smooth whatever the squares are doing.
     let gx = (top(x + e, z) - top(x - e, z)) / (2 * e), gz = (top(x, z + e) - top(x, z - e)) / (2 * e); const g2 = gx * gx + gz * gz, want = .04; if (g2 > 1e-4) { const l = -(h - want) / g2, far = Math.abs(l) * Math.sqrt(g2); if (far < s * .46) { x += gx * l; z += gz * l; h = top(x, z); gx = (top(x + e, z) - top(x - e, z)) / (2 * e); gz = (top(x, z + e) - top(x, z - e)) / (2 * e); } }
     const y = Math.max(h, -3), n = Math.hypot(gx, 1, gz); position.set([x, y, z], q * 3); normal.set([-gx / n * 127, 127 / n, -gz / n * 127, 0], q * 4); uv.set([x, -z], q * 2);
-    const d = away(x, z), bare = height(x, z), grown = cover(bare), dry = ease(.85, 1.7, bare), m = mat(d) * (1 - dry), dim = clamp(ease(-.75, .5, bare) * .5 + .5), slow = noise(x * .023 + 9, z * .023), quick = noise(x * .13, z * .13 + 5);
-    let c = blend(WET, MUD, ease(-.5, .1, bare)); c = blend(c, blend(FLOOR, RUSH, ease(.5, .8, bare)), grown); c = blend(c, blend(TOPS, rgb(0x83874f), slow), grown * m); c = blend(c, blend(DRY, SHADE, .7 * ease(3, 14, d) * slow), dry); const f = .88 + .24 * quick; color.set([c[0] * f, c[1] * f, c[2] * f, 255 * dim].map(u => clamp(Math.round(u), 0, 255)), q * 4);
-    aux.set([M.ground + 16 * 11, 0, 0, 255], q * 4); more.set([255 * clamp(1 - Math.max(grown, dry)), 128, Math.round(60 * (1 - dry)), Math.round(255 * grown * m)], q * 4);
+    const d = away(x, z), at = height(x, z), grown = cover(at), dry = ease(.85, 1.7, at), m = mat(d) * (1 - dry), dim = clamp(ease(-.75, .5, at) * .5 + .5), slow = noise(x * .023 + 9, z * .023), quick = noise(x * .13, z * .13 + 5), f = .88 + .24 * quick, both = meets[own], soft = patchy(x, z, 2.2), hem = 1 - ease(.6, 3 + 3 * soft, seam(x, z));
+    let c: readonly number[], bare: number;
+    if (kind === SANDBAR) { c = blend(DAMP, SAND, ease(0, .2, at)).map(v => v * f); bare = both; }
+    else if (kind === WOOD) { c = rgb(shade(0x5e5545, 0x73684f, slow)).map(v => v * f); bare = Math.max(hem, both ? .62 + .5 * soft : .55 * ease(.45, .8, soft)); }
+    else if (kind === MEADOW) { const road = 1 - ease(3, 7 + 4 * soft, offRoad(x, z)); bare = Math.max(hem, thin(x, z), .55 * road * soft, both ? .5 + .6 * soft : 0); c = rgb(shade(grassC(x, z, bare), 0x7a7a52, .5 * ease(8, 40, d))); }
+    else { c = blend(WET, MUD, ease(-.5, .1, at)); c = blend(c, blend(FLOOR, RUSH, ease(.5, .8, at)), grown); c = blend(c, blend(TOPS, rgb(0x83874f), slow), grown * m).map(v => v * f); const foot = 1 - ease(6.8, 9.5 + 3.5 * soft, offRoad(x, z)); c = blend(c, rgb(SOIL), .8 * Math.max(foot, both)); bare = Math.max(foot, both ? .7 + .4 * soft : 1 - grown * (1 - .55 * dry * soft)); }
+    color.set([c[0], c[1], c[2], 255 * dim].map(u => clamp(Math.round(u), 0, 255)), q * 4);
+    aux.set([M.ground + 16 * kind, 0, 0, 255], q * 4); more.set([255 * clamp(wornTo(M.ground + 16 * kind, clamp(bare))), 128, kind === MARSH ? Math.round(60 * (1 - dry)) : 0, Math.round(kind === MARSH ? 255 * grown * m : 0)], q * 4);
   }
   return { position, normal, color, aux, uv, edge, more, index: Uint32Array.from(index), anchors: {}, lights: [], floors: [], solids: [], zones: [], marks: {} };
 }

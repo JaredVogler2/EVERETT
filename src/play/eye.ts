@@ -1,9 +1,10 @@
 // You are always inside somebody. This is where their eyes are, which way
 // they are looking, and how their body carries that about.
-import { CatmullRomCurve3, Quaternion, Vector3, type PerspectiveCamera } from 'three';
+import { CatmullRomCurve3, Euler, Quaternion, Vector3, type PerspectiveCamera } from 'three';
 import type { Stance } from '../core/scene.ts';
 import type { V3 } from '../render/kit.ts';
 import { inward, outward } from './ground.ts';
+import { along, type End, type Passage, type Pose } from './passage.ts';
 import { clamp, ease, smooth, turnBy } from './pulse.ts';
 import type { Body, TownSet, Where } from './set.ts';
 
@@ -11,6 +12,14 @@ import type { Body, TownSet, Where } from './set.ts';
 export interface Build { stand: number; torso: number }
 const UP = new Vector3(0, 1, 0), HALF = Math.PI / 2;
 interface Turn { at: () => Vector3; k: number; rate: number; hold: boolean; edge: number }
+const seated = (s: Stance, w?: Where): number => s === 'sit' || s === 'drive' || s === 'perch' || s === 'lie' ? w?.h || (s === 'lie' ? .5 : .46) : 0;
+/** In a bed there is a pillow under the head, and you see over the covers. A bench is only as high as it is. */
+const PILLOW = .48;
+const tall = (s: Stance, seat: number, b: Build): number => s === 'lie' ? seat + (seat > PILLOW ? .3 : .14) : seat ? seat + b.torso : s === 'kneel' ? b.stand * .62 : s === 'crouch' ? b.stand * .5 : b.stand;
+const fenced = (s: Stance, w: Where): [number, number, number, number] | null => { const f = w.face - w.body.deck.ry; return s === 'lie' ? [f, 1.75, -.7, 1.3] : s === 'sit' || s === 'drive' || s === 'perch' ? [f, 2.35, -1.1, 1.1] : null; };
+
+/** A picture: from where, which way, how crooked and how wide. */
+export interface Snap { at: Vector3; yaw: number; pitch: number; roll: number; fov: number }
 
 export class Eye {
   readonly camera: PerspectiveCamera; private set: TownSet;
@@ -26,6 +35,8 @@ export class Eye {
   private stride = 0; private pace = 0; moving = false;
   private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; home: boolean; pass?: (k: number) => void; done: () => void } | null = null;
   private route: { way: V3[]; i: number; v: number; body: Body; done: () => void } | null = null;
+  /** On the way from somebody to somebody else: which way, how far along it, and how far the picture was from where it ought to begin. */
+  private way: { p: Passage; k: number; off: Vector3; yaw: number; pitch: number; roll: number; lens: number } | null = null; private now: Pose = { at: new Vector3(), yaw: 0, pitch: 0, lens: 1, t: 0 };
   readonly at = new Vector3(); readonly ahead = new Vector3(0, 0, 1); private dt = 0;
   /** Nobody's eyes: exactly here, looking there, for as long as somebody else says so. */ hold: { at: Vector3; to: Vector3; fov: number } | null = null;
   /** One of your own feet has come down, at so many metres a second. */
@@ -35,18 +46,26 @@ export class Eye {
 
   // ---- arriving in a body
   settle(w: Where, stance: Stance, look?: Vector3) {
-    this.flight = null; this.body = w.body; const l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); this.feet.set(...l); this.route = null; this.turnTo = null; this.near = null; this.closer = 0; this.leanTo = null; this.lean.set(0, 0, 0);
+    this.flight = this.way = null; this.body = w.body; const l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); this.feet.set(...l); this.route = null; this.turnTo = null; this.near = null; this.closer = 0; this.leanTo = null; this.lean.set(0, 0, 0);
     this.pose(stance, w); this.high = this.height(); this.yaw = w.face - w.body.deck.ry; this.pitch = stance === 'lie' ? .55 : 0;
     this.place(0); if (look) { const d = this.toward(look); this.yaw = d.yaw; this.pitch = d.pitch; } this.fence(w); this.place(0);
   }
-  pose(stance: Stance, w?: Where) { this.stance = stance; this.seat = stance === 'sit' || stance === 'drive' || stance === 'perch' || stance === 'lie' ? w?.h || (stance === 'lie' ? .5 : .46) : 0; }
+  pose(stance: Stance, w?: Where) { this.stance = stance; this.seat = seated(stance, w); }
   /** In a seat or a bed you cannot see behind your own back. */
-  private fence(w: Where) { const f = w.face - w.body.deck.ry; this.limit = this.stance === 'lie' ? [f, 1.75, -.7, 1.3] : this.stance === 'sit' || this.stance === 'drive' || this.stance === 'perch' ? [f, 2.35, -1.1, 1.1] : null; }
-  private height(): number { const b = this.build; return this.stance === 'lie' ? this.seat + .14 : this.seat ? this.seat + b.torso : this.stance === 'kneel' ? b.stand * .62 : this.stance === 'crouch' ? b.stand * .5 : b.stand; }
+  private fence(w: Where) { this.limit = fenced(this.stance, w); }
+  private height(): number { return tall(this.stance, this.seat, this.build); }
+  /** Where the eyes of somebody else would be, there and like that, and which way they would look. Nobody goes anywhere. */
+  static would(w: Where, stance: Stance, build: Build, look?: Vector3): End {
+    const d = w.body.deck, l = inward(d, w.at.x, w.at.y, w.at.z), seat = seated(stance, w), at: V3 = [l[0], l[1] + tall(stance, seat, build), l[2]], lying = stance === 'lie'; let yaw = w.face - d.ry, pitch = lying ? .55 : 0;
+    if (look) { const q = inward(d, look.x, look.y, look.z), x = q[0] - at[0], z = q[2] - at[2]; yaw = Math.atan2(x, z); pitch = clamp(Math.atan2(q[1] - at[1], Math.hypot(x, z)), -1.35, 1.35); }
+    const f = fenced(stance, w); if (f) { const o = turnBy(f[0], yaw); if (Math.abs(o) > f[1]) yaw = f[0] + f[1] * Math.sign(o); pitch = clamp(pitch, f[2], f[3]); } return { body: w.body, at, yaw, pitch, lying };
+  }
+  /** Where they are now. */
+  get end(): End { const d = this.body.deck; return { body: this.body, at: inward(d, this.at.x, this.at.y, this.at.z), yaw: this.yaw, pitch: this.pitch, lying: this.stance === 'lie' }; }
   get seated() { return this.seat > 0; }
   /** Can this body walk about just now? */
-  get free() { return !this.seat && !this.route && !this.flight && this.stance !== 'helm' && this.stance !== 'drive' && this.stance !== 'kneel'; }
-  get flying() { return this.flight !== null; }
+  get free() { return !this.seat && !this.route && !this.flying && this.stance !== 'helm' && this.stance !== 'drive' && this.stance !== 'kneel'; }
+  get flying() { return this.flight !== null || this.way !== null; }
   get travelling() { return this.route !== null; }
 
   // ---- looking
@@ -55,6 +74,16 @@ export class Eye {
   /** Turn the head toward something, unless the player is already looking around. */
   attend(at: () => Vector3, o: { rate?: number; hold?: boolean; force?: boolean; /** Turn only until it is in the picture: as much of the way from the middle to the edge as this. */ edge?: number } = {}) { if (!o.force && this.idle < 1.2) return; this.turnTo = { at, k: 0, rate: o.rate ?? 2.4, hold: o.hold ?? false, edge: o.edge ?? 0 }; this.near = null; }
   leave() { this.turnTo = null; }
+  /** Where to look to have all of these in the picture at once, turning no farther than that takes. Null if no one picture can hold them. */
+  gather(at: readonly (() => Vector3)[], edge = .74): (() => Vector3) | null {
+    const shift = (): [number, number] | null => {
+      const v = this.camera.fov * Math.PI / 360, wide = Math.atan(Math.tan(v) * this.camera.aspect) * edge, tall = v * edge, d = at.map(f => this.toward(f())), first = turnBy(this.yaw, d[0].yaw), x = d.map(q => first + turnBy(d[0].yaw, q.yaw)), y = d.map(q => q.pitch - this.pitch);
+      const a = Math.max(...x) - wide, b = Math.min(...x) + wide, c = Math.max(...y) - tall, e = Math.min(...y) + tall; return a > b || c > e ? null : [clamp(0, a, b), clamp(0, c, e)];
+    };
+    if (!at.length || !shift()) return null;
+    return () => { const [x, y] = shift() ?? [0, 0], yaw = this.yaw + x + this.body.deck.ry, p = clamp(this.pitch + y, -1.3, 1.3), c = Math.cos(p) * 4; return this.at.clone().add(this.aim.set(Math.sin(yaw) * c, Math.sin(p) * 4, Math.cos(yaw) * c)); };
+  }
+  private aim = new Vector3();
   drag(dx: number, dy: number) { this.idle = 0; this.turnTo = null; this.near = null; this.yaw += dx; this.pitch = clamp(this.pitch + dy, -1.35, 1.35); }
   /** How far off centre a point is, in radians, and whether it is in the picture. */
   off(p: Vector3): number { const d = this.toward(p); return Math.hypot(turnBy(this.yaw, d.yaw), d.pitch - this.pitch); }
@@ -73,7 +102,18 @@ export class Eye {
   }
   /** Leave this body, go through the air, and come in behind somebody else's eyes. */
   fly(points: Vector3[], look: Vector3[], seconds: number, pass?: (k: number) => void, home = true): Promise<void> { return new Promise(done => { this.flight = { curve: new CatmullRomCurve3(points, false, 'centripetal'), look, k: 0, s: seconds, home, pass, done }; }); }
-  land() { const f = this.flight; this.flight = null; if (f) { f.pass?.(1); f.done(); } const r = this.route; this.route = null; r?.done(); }
+  /** Be carried along a way that has been worked out, by whoever says how far it is by now. The eyes themselves are already where it ends. */
+  board(p: Passage, was: Snap) {
+    const o = along(p, this.set, 0, this.now); this.way = { p, k: 0, off: was.at.clone().sub(o.at), yaw: turnBy(o.yaw, was.yaw), pitch: was.pitch - o.pitch, roll: was.roll, lens: Math.tan(was.fov * Math.PI / 360) / Math.tan(this.plain() * Math.PI / 360) }; this.idle = 99; /* Settling at the other end has moved the camera there already. */ this.camera.position.copy(was.at); this.at.copy(was.at); this.ahead.set(Math.sin(was.yaw) * Math.cos(was.pitch), Math.sin(was.pitch), Math.cos(was.yaw) * Math.cos(was.pitch));
+  }
+  /** So much of it. All of it is the end of it. */
+  carry(k: number) { if (this.way) { this.way.k = k; if (k >= 1) this.way = null; } }
+  /** The picture as it is. */
+  snap(): Snap { const c = this.camera; this.turned.setFromQuaternion(c.quaternion, 'YXZ'); return { at: c.position.clone(), yaw: this.turned.y - Math.PI, pitch: this.turned.x, roll: this.turned.z, fov: c.fov }; }
+  private turned = new Euler();
+  land() { this.way = null; const f = this.flight; this.flight = null; if (f) { f.pass?.(1); f.done(); } const r = this.route; this.route = null; r?.done(); }
+  /** Whoever is in a hurry walks faster. */
+  hasten() { if (this.route) this.route.v = Math.max(this.route.v, 5); }
   /** The player's own legs. f forward, s to the side, metres. */
   step(f: number, s: number): boolean {
     if (!this.free) return false; const a = this.yaw + this.body.deck.ry, dx = Math.sin(a) * f - Math.cos(a) * s, dz = Math.cos(a) * f + Math.sin(a) * s;
@@ -98,9 +138,16 @@ export class Eye {
     }
     if (this.limit) { const [f, r, a, b] = this.limit, d = turnBy(f, this.yaw); if (Math.abs(d) > r) this.yaw = f + r * Math.sign(d); this.pitch = clamp(this.pitch, a, b); }
     this.zoom += (this.zoomTo - this.zoom) * ease(3.2, dt); this.place(time);
-    if (this.flight) this.glide(dt); if (this.hold) this.stay(this.hold);
+    if (this.way) this.borne(this.way); else if (this.flight) this.glide(dt); if (this.hold) this.stay(this.hold);
   }
   private stay(h: { at: Vector3; to: Vector3; fov: number }) { const cam = this.camera; cam.position.copy(h.at); cam.up.copy(UP); cam.lookAt(h.to); cam.updateMatrixWorld(true); this.at.copy(h.at); this.ahead.copy(h.to).sub(h.at).normalize(); if (Math.abs(cam.fov - h.fov) > .02) { cam.fov = h.fov; cam.updateProjectionMatrix(); } }
+  /** Not in anybody. The first half second makes up for wherever the head was turned, and the last of it for however whoever this is sways and breathes. */
+  private borne(w: NonNullable<Eye['way']>) {
+    const cam = this.camera, o = along(w.p, this.set, w.k, this.now), s = w.k * w.p.seconds, first = 1 - smooth(clamp(s / .7, 0, 1)), last = w.p.lying ? 0 : smooth(clamp((s - w.p.seconds + .8) / .8, 0, 1)), home = this.quat2.copy(cam.quaternion), goal = this.eyeTo.copy(cam.position), fov = cam.fov;
+    cam.position.copy(o.at).addScaledVector(w.off, first).lerp(goal, last); cam.rotation.set(clamp(o.pitch + w.pitch * first, -1.5, 1.5), o.yaw + w.yaw * first + Math.PI, w.roll * first, 'YXZ'); this.quat.copy(cam.quaternion).slerp(home, last); cam.quaternion.copy(this.quat);
+    const wide = Math.atan(Math.tan(this.plain() * Math.PI / 360) / o.lens * (1 + (w.lens - 1) * first)) * 360 / Math.PI, f = wide + (fov - wide) * last; if (Math.abs(cam.fov - f) > .01) { cam.fov = f; cam.updateProjectionMatrix(); }
+    this.ahead.set(0, 0, -1).applyQuaternion(cam.quaternion); this.at.copy(cam.position);
+  }
   private follow(dt: number) {
     const r = this.route!; let left = r.v * dt; const here = this.feet;
     while (left > 0 && r.i < r.way.length - 1) {
@@ -121,7 +168,8 @@ export class Eye {
     this.lens();
   }
   /** Tall screens see more up and down so that they still see enough to the side. */
-  private lens() { const cam = this.camera, a = cam.aspect, wide = 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / a) * 180 / Math.PI, g = clamp(Math.max(this.fov, wide), 40, 80) * (1 - this.zoom * .3), n = this.near; if (n) this.nearer = Math.max(n.up, n.across / a) / 2 / Math.max(.2, n.at().distanceTo(this.at)); this.closer += ((n && !this.flight ? 1 : 0) - this.closer) * (this.still ? 1 : ease(2.4, this.dt));
+  private plain(): number { return clamp(Math.max(this.fov, 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / this.camera.aspect) * 180 / Math.PI), 40, 80); }
+  private lens() { const cam = this.camera, a = cam.aspect, g = this.plain() * (1 - this.zoom * .3), n = this.near; if (n) this.nearer = Math.max(n.up, n.across / a) / 2 / Math.max(.2, n.at().distanceTo(this.at)); this.closer += ((n && !this.flying ? 1 : 0) - this.closer) * (this.still ? 1 : ease(2.4, this.dt));
     // Nobody's eyes are better than five times as good as they were.
     const t = Math.tan(g * Math.PI / 360), f = this.closer < .002 ? g : Math.atan(t * Math.pow(clamp(this.nearer / t, .2, 1), smooth(this.closer))) * 360 / Math.PI; if (Math.abs(cam.fov - f) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } this.make(); }
   /** Whatever is being looked at goes to the middle of what is left of the picture. */

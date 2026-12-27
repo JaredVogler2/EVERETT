@@ -1,6 +1,9 @@
 // Everything that grows. A tree here is grown and not modeled: the crown is
-// given its shape, the branches look for the light in it, and each is as thick
-// as what hangs from it. Leaves are cards (Kit.spray) with drawings on them.
+// given its shape in bunches of leaves, the wood finds the shortest way to every
+// bunch, and each branch is as thick as what hangs from it. Leaves are cards
+// (Kit.spray) with drawings on them, and every card is told how much of the sky
+// the others leave it.
+import { KINDS } from '../land/kinds.ts';
 import { Kit, M, type Mesh, type Paint, type V3 } from '../kit.ts';
 import { P } from './palette.ts';
 
@@ -16,15 +19,19 @@ const ease = (a: number, b: number, x: number) => { const t = max(0, min(1, (x -
 export const LEAF = { oak: 4, needle: 5, fan: 6, moss: 7, cord: 8, weed: 9, shrub: 10, fern: 11, paddle: 12, bloom: 13, bough: 14, plume: 15 } as const;
 const leaf = (v: number, c: number, wind: number, vary = .16): Paint => ({ c, m: M.leaf, v, wind, vary });
 export const GREEN = {
-  oak: leaf(LEAF.oak, 0x415030, .30, .06), pine: leaf(LEAF.needle, 0x435538, .34, .10), fan: leaf(LEAF.fan, 0x576841, .42), dead: leaf(LEAF.fan, 0x8c7753, .5), moss: leaf(LEAF.moss, 0x888d7e, .95, .1),
+  oak: leaf(LEAF.oak, 0x415030, .30, .06), pine: leaf(LEAF.needle, 0x40502f, .34, .10), fan: leaf(LEAF.fan, 0x576841, .42), dead: leaf(LEAF.fan, 0x8c7753, .5), moss: leaf(LEAF.moss, 0x7c8274, .95, .1),
   banana: leaf(LEAF.paddle, 0x50693a, .45, .1), bloom: leaf(LEAF.bloom, 0xd07a98, .25, .06),
   cord: leaf(LEAF.cord, 0xa89a56, .5, .1), weed: leaf(LEAF.weed, 0x5f7048, .5), shrub: leaf(LEAF.shrub, 0x4b6039, .22), fern: leaf(LEAF.fern, 0x43582f, .25),
 };
-const BARK: Paint = { c: 0x736a5f, m: M.leaf, v: 1, vary: .05 }, PALM: Paint = { c: 0x9c9184, m: M.leaf, v: 2, vary: .05 }, PINE: Paint = { c: 0x9a7f68, m: M.leaf, v: 3, vary: .05 };
+const BARK: Paint = { c: 0x6e6961, m: M.leaf, v: 1, vary: .05 }, PALM: Paint = { c: 0x9c9184, m: M.leaf, v: 2, vary: .05 }, PINE: Paint = { c: 0x7e6c5f, m: M.leaf, v: 3, vary: .05 };
 
+/** While somebody is taking a tree down as a list (land/nursery.ts), its limbs go here and not into the kit: two ends, two girths, two shades, which bark, what color. */
+export const taken: { limbs: number[] | null } = { limbs: null };
 /** A limb: bark run round a line that bends, with nothing to show where it was sewn. `flute` lets the thick end be anything but round. */
 export function limb(k: Kit, path: readonly V3[], girth: readonly number[], sides: number, opt: { tile?: number; flute?: (a: number, i: number) => number; dim?: (i: number) => number; from?: number } = {}): void {
-  const n = path.length; if (n < 2) return; const tile = opt.tile ?? 1, dirs = path.map((_, i): V3 => { const a = path[max(0, i - 1)], b = path[min(n - 1, i + 1)]; return unit(b[0] - a[0], b[1] - a[1], b[2] - a[2]); });
+  const n = path.length; if (n < 2) return;
+  if (taken.limbs) { const { c, id, big: g } = k.wears; for (let i = 0; i + 1 < n; i++) taken.limbs.push(...k.apply(path[i]), ...k.apply(path[i + 1]), girth[i] * g, girth[i + 1] * g, opt.dim?.(i) ?? 1, opt.dim?.(i + 1) ?? 1, id, c); return; }
+  const tile = opt.tile ?? 1, dirs = path.map((_, i): V3 => { const a = path[max(0, i - 1)], b = path[min(n - 1, i + 1)]; return unit(b[0] - a[0], b[1] - a[1], b[2] - a[2]); });
   // Carry one side along the whole way so that it never twists.
   let side = unit(...cross(dirs[0], Math.abs(dirs[0][1]) > .9 ? [1, 0, 0] : [0, 1, 0])); const S: V3[] = [], U: V3[] = []; for (let i = 0; i < n; i++) { const d = dirs[i], q = side[0] * d[0] + side[1] * d[1] + side[2] * d[2]; side = unit(side[0] - d[0] * q, side[1] - d[1] * q, side[2] - d[2] * q); S.push(side); U.push(cross(d, side)); }
   const along = [opt.from ?? 0]; for (let i = 1; i < n; i++) along.push(along[i - 1] + hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1], path[i][2] - path[i - 1][2])); const turns = max(1, Math.round(TAU * girth[0] / tile * 1.4));
@@ -36,18 +43,14 @@ export function limb(k: Kit, path: readonly V3[], girth: readonly number[], side
 
 // ---- how a tree finds its shape
 interface Wood { x: number[]; y: number[]; z: number[]; up: number[]; r: number[]; kids: number[][]; tips: number }
-/** Branches that look for light. Each point of light calls the bud nearest to it; the bud grows that way; a point that has been reached is gone. (Runions and others, 2007.) */
-function reachOut(roll: Dice, start: readonly { p: V3; up: number }[], lights: readonly V3[], opt: { step: number; near: number; kill: number; bend?: V3; gnarl?: number; most?: number }): Wood {
-  const x: number[] = [], y: number[] = [], z: number[] = [], up: number[] = []; for (const s of start) { x.push(s.p[0]); y.push(s.p[1]); z.push(s.p[2]); up.push(s.up); }
-  const m = lights.length, who = new Int32Array(m).fill(-1), far = new Float64Array(m).fill(1e9), bend = opt.bend ?? [0, 0, 0], gnarl = opt.gnarl ?? .2, kill = opt.kill * opt.kill, near = opt.near * opt.near; let first = 0;
-  const look = (from: number) => { for (let i = 0; i < m; i++) { if (who[i] === -2) continue; const p = lights[i]; for (let j = from; j < x.length; j++) { const a = p[0] - x[j], b = p[1] - y[j], c = p[2] - z[j], d = a * a + b * b + c * c; if (d < far[i]) { far[i] = d; who[i] = j; } } if (far[i] < kill) who[i] = -2; } };
-  look(0); const most = opt.most ?? 3000;
-  for (let turn = 0; turn < 160 && x.length < most; turn++) {
-    const pull = new Map<number, V3>(); for (let i = 0; i < m; i++) { const j = who[i]; if (j < 0 || far[i] > near) continue; const p = lights[i], l = sqrt(far[i]) || 1, s = pull.get(j) ?? [0, 0, 0]; s[0] += (p[0] - x[j]) / l; s[1] += (p[1] - y[j]) / l; s[2] += (p[2] - z[j]) / l; pull.set(j, s); }
-    if (!pull.size) break; first = x.length;
-    for (const [j, s] of pull) { const d0 = unit(...s), was: V3 = up[j] < 0 ? d0 : unit(x[j] - x[up[j]], y[j] - y[up[j]], z[j] - z[up[j]]), d = unit(d0[0] + was[0] * .35 + bend[0] + (roll() - .5) * gnarl, d0[1] + was[1] * .35 + bend[1] + (roll() - .5) * gnarl, d0[2] + was[2] * .35 + bend[2] + (roll() - .5) * gnarl); x.push(x[j] + d[0] * opt.step); y.push(y[j] + d[1] * opt.step); z.push(z[j] + d[2] * opt.step); up.push(j); }
-    // Two buds that call each other back and forth get nowhere. Lose the point they want.
-    const before = first; look(before); if (turn % 8 === 7) for (let i = 0; i < m; i++) if (who[i] >= 0 && who[i] < first - 900) who[i] = -2;
+/** Wood from the trunk to every bunch of leaves. Each branch leaves what is there already wherever that is the shortest way, for itself and for the sap, and nothing grows back the way it came. (Cuntz and others, 2010.) */
+function branch(roll: Dice, start: readonly { p: V3; up: number }[], ends: readonly V3[], o: { step: number; from: number; way?: number; rise?: number; gnarl?: number }): Wood {
+  const x: number[] = [], y: number[] = [], z: number[] = [], up: number[] = [], way: number[] = [], put = (p: V3, u: number) => { x.push(p[0]); y.push(p[1]); z.push(p[2]); up.push(u); way.push(u < 0 ? 0 : way[u] + hypot(p[0] - x[u], p[1] - y[u], p[2] - z[u])); };
+  for (const s of start) put(s.p, s.up); const near = (p: V3) => hypot(p[0] - x[o.from], p[1] - y[o.from], p[2] - z[o.from]), far = o.way ?? .35, gnarl = o.gnarl ?? .12;
+  for (const e of [...ends].sort((a, b) => near(a) - near(b))) {
+    let j = o.from, best = 1e9; for (let q = o.from; q < x.length; q++) { const a = e[0] - x[q], b = e[1] - y[q], c = e[2] - z[q], l = hypot(a, b, c) || 1e-6, u = up[q], m = u < 0 ? 1 : hypot(x[q] - x[u], y[q] - y[u], z[q] - z[u]) || 1, back = u < 0 ? 0 : max(0, .25 - (a * (x[q] - x[u]) + b * (y[q] - y[u]) + c * (z[q] - z[u])) / (l * m)), cost = l * (1 + 1.3 * back) + far * way[q]; if (cost < best) { best = cost; j = q; } }
+    const p: V3 = [x[j], y[j], z[j]], u = up[j], was = u < 0 ? [0, 1, 0] as V3 : unit(p[0] - x[u], p[1] - y[u], p[2] - z[u]), l = hypot(e[0] - p[0], e[1] - p[1], e[2] - p[2]), n = max(1, Math.round(l / o.step)), m = [0, 1, 2].map(i => (p[i] + e[i]) / 2 + was[i] * l * .22 + (i === 1 ? (o.rise ?? 0) * l : 0) + (roll() - .5) * gnarl * 2 * l) as unknown as V3;
+    for (let i = 1; i <= n; i++) { const t = i / n, a = (1 - t) ** 2, b = 2 * t * (1 - t), c = t * t, g = i < n ? gnarl * o.step * .8 : 0; put([p[0] * a + m[0] * b + e[0] * c + (roll() - .5) * g, p[1] * a + m[1] * b + e[1] * c + (roll() - .5) * g, p[2] * a + m[2] * b + e[2] * c + (roll() - .5) * g], j); j = x.length - 1; }
   }
   const kids: number[][] = x.map(() => []); for (let i = 0; i < x.length; i++) if (up[i] >= 0) kids[up[i]].push(i);
   return { x, y, z, up, r: [], kids, tips: 0 };
@@ -67,7 +70,7 @@ function runs(w: Wood): number[][] {
   return out;
 }
 /** Bark on all of it that is thicker than a finger. What is thinner is in the drawings. */
-function bark(k: Kit, w: Wood, paint: Paint, opt: { least?: number; tile: number; /** What it stands on: the way up to where the first branch takes over. */ foot?: { path: V3[]; girth: number[]; sides: number }; flute?: (a: number, r: number, y: number) => number; fine?: number; dim?: (y: number) => number }): void {
+function bark(k: Kit, w: Wood, paint: Paint, opt: { least?: number; tile: number; /** What it stands on: the way up to where the first branch takes over. */ foot?: { path: V3[]; girth: number[]; sides: number }; flute?: (a: number, r: number, y: number) => number; fine?: number; dim?: (p: V3) => number }): void {
   const least = opt.least ?? .018, fine = opt.fine ?? 1; k.paint(paint);
   for (const run of runs(w)) {
     const path: V3[] = [], girth: number[] = [], foot = w.up[run[0]] < 0 ? opt.foot : undefined; let last = 0, was = 0; const big = w.r[run[min(1, run.length - 1)]]; if (big < least) continue;
@@ -78,63 +81,90 @@ function bark(k: Kit, w: Wood, paint: Paint, opt: { least?: number; tile: number
       const q = run[i], r = was = i ? max(w.r[q], was * (.91 - .02 * was)) : min(w.r[q] * .82, big * 1.3), p: V3 = [w.x[q], w.y[q], w.z[q]]; if (i && w.r[q] < least && path.length > 1) break;
       // Straight pieces need no corners.
       if (foot && p[1] < foot.path[foot.path.length - 1][1] + .25 && i < 8) { was = foot.girth[foot.girth.length - 1]; continue; }
-      if (i > 0 && i < run.length - 1 && path.length) { const a = path[path.length - 1], s = run[i + 1], u = unit(p[0] - a[0], p[1] - a[1], p[2] - a[2]), v = unit(w.x[s] - p[0], w.y[s] - p[1], w.z[s] - p[2]), gone = hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]); last = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; if (gone < max(.30, r * 1.1) && last > .8 || last > (r > .06 ? .993 : .975) && gone < 1.6) continue; }
+      if (i > 0 && i < run.length - 1 && path.length) { const a = path[path.length - 1], s = run[i + 1], u = unit(p[0] - a[0], p[1] - a[1], p[2] - a[2]), v = unit(w.x[s] - p[0], w.y[s] - p[1], w.z[s] - p[2]), gone = hypot(p[0] - a[0], p[1] - a[1], p[2] - a[2]); last = u[0] * v[0] + u[1] * v[1] + u[2] * v[2]; if (gone < max(.30, r * 1.1) && last > .8 || last > (r > .06 ? .9965 : .98) && gone < 1.6) continue; }
       path.push(p); girth.push(r);
     }
-    const sides = foot ? foot.sides : max(3, Math.round((big > .3 ? 13 : big > .15 ? 9 : big > .07 ? 7 : big > .035 ? 5 : 3) * fine)); limb(k, path, girth, sides, { tile: opt.tile, dim: opt.dim ? i => opt.dim!(path[i][1]) : undefined, flute: opt.flute && big > .16 ? (a, i) => 1 + opt.flute!(a, girth[i], path[i][1]) : undefined });
+    const sides = foot ? foot.sides : max(3, Math.round((big > .3 ? 13 : big > .15 ? 9 : big > .07 ? 7 : big > .035 ? 5 : 3) * fine)); limb(k, path, girth, sides, { tile: opt.tile, dim: opt.dim ? i => opt.dim!(path[i]) : undefined, flute: opt.flute && big > .16 ? (a, i) => 1 + opt.flute!(a, girth[i], path[i][1]) : undefined });
   }
 }
 
-export interface Oak { /** How far the crown reaches, and how high. */ r: number; h: number; /** Trunk. */ girth?: number; fork?: number; seed: number; moss?: number; /** Nothing grows where this says no. */ clear?: (p: V3) => boolean; lean?: readonly [number, number]; /** Crown pushed to one side by the wind or a wall. */ off?: readonly [number, number]; /** 1 near the eye. Half as much leaf and wood at .5, in bigger cards. */ fine?: number; paint?: Paint; low?: number }
+// ---- how a tree wears its leaves
+interface Card { at: V3; d: V3; s: V3; l: number; w: number; paint: Paint; out: V3; dim: number; tip: number; droop: number; flip: boolean }
+/** A bunch of leaves at the end of a branch: where it is, how big, how flat, which way out of the tree is from there. */
+interface Bunch { c: V3; r: number; flat: number; out: V3; paint: Paint }
+/** The same green, a little lighter or darker, and yellower where it is lighter. */
+const toned = (p: Paint, k: number): Paint => ({ ...p, c: (min(255, ((p.c >> 16) & 255) * (k > 1 ? k ** 1.35 : k)) << 16) | (min(255, ((p.c >> 8) & 255) * k) << 8) | min(255, (p.c & 255) * (k > 1 ? 1 : k)) });
+/** Sprays out of the middle of every bunch, more of them up than down, `size` long. */
+function wear(roll: Dice, cards: Card[], all: readonly Bunch[], size: number, many: (b: Bunch) => number, o: { under?: number; up?: number; loose?: number; clear?: (p: V3) => boolean } = {}): void {
+  const { under = .55, up = .12, loose = 1.3 } = o, stray = () => (roll() - .5) * loose; for (const b of all) for (let i = 0, n = many(b), turn = roll() * TAU; i < n; i++) {
+    const u = 1 - (1 + under) * (i + .5) / n, q = sqrt(max(0, 1 - u * u)), a = turn + i * 2.39996 + (roll() - .5) * .7, v = unit(cos(a) * q + b.out[0] * .5, u + up + b.out[1] * .25, sin(a) * q + b.out[2] * .5), g = b.r * (.50 + .72 * roll()), e: V3 = [b.c[0] + v[0] * g, b.c[1] + v[1] * g * b.flat, b.c[2] + v[2] * g], d = unit(v[0] + stray(), v[1] + stray(), v[2] + stray()), l = size * (.74 + .52 * roll()), s = unit(...cross(d, unit(v[0] * .6 + roll() - .5, v[1] * .6 + roll() - .5, v[2] * .6 + roll() - .5)));
+    if (!o.clear || o.clear(e)) cards.push({ at: [e[0] - d[0] * l * .86, e[1] - d[1] * l * .86, e[2] - d[2] * l * .86], d, s, l, w: l * (.92 + .2 * roll()), paint: b.paint, out: v, dim: 1, tip: 1, droop: .04 + .12 * roll(), flip: roll() < .5 });
+  }
+}
+const SKY: readonly V3[] = Array.from({ length: 26 }, (_, i): V3 => { const y = 1 - 1.38 * (i + .5) / 26, q = sqrt(1 - y * y), a = i * 2.39996; return [cos(a) * q, y, sin(a) * q]; });
+type Light = (p: V3) => { open: number; way: V3 };
+/** What can be seen of the sky from anywhere among these leaves, past all of them, and which way most of it is. The leaves are put in boxes and the boxes are looked through. That is where a crown gets its dark inside and its bright edge, with nothing there to cast a shadow on it. `thick` is how much a leaf hides. */
+function among(cards: readonly Card[], thick = 1): Light {
+  const at = (c: Card, t: number): V3 => [c.at[0] + c.d[0] * c.l * t, c.at[1] + c.d[1] * c.l * t, c.at[2] + c.d[2] * c.l * t], lo: V3 = [1e9, 1e9, 1e9], hi: V3 = [-1e9, -1e9, -1e9]; for (const c of cards) for (const t of [.1, .95]) at(c, t).forEach((v, i) => { lo[i] = min(lo[i], v - .5); hi[i] = max(hi[i], v + .5); });
+  const cell = max(.34, max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 30), [nx, ny, nz] = [0, 1, 2].map(i => Math.ceil((hi[i] - lo[i]) / cell) + 2), full = new Float32Array(nx * ny * nz);
+  for (const c of cards) for (const t of [.35, .6, .85]) { const p = at(c, t), q = p.map((v, i) => (v - lo[i]) / cell), f = q.map(Math.floor), much = c.l * c.w * .16 * thick / cell ** 2; for (let i = 0; i < 8; i++) { const a = i & 1, b = (i >> 1) & 1, d = i >> 2; full[f[0] + a + nx * (f[1] + b + ny * (f[2] + d))] += much * Math.abs(1 - a - q[0] + f[0]) * Math.abs(1 - b - q[1] + f[1]) * Math.abs(1 - d - q[2] + f[2]); } }
+  return p => {
+    let open = 0, all = 0; const way: V3 = [0, 0, 0]; for (const d of SKY) { let sum = 0; for (let s = .9; s < 40 && sum < 5; s++) { const i = Math.round((p[0] - lo[0]) / cell + d[0] * s), j = Math.round((p[1] - lo[1]) / cell + d[1] * s), l = Math.round((p[2] - lo[2]) / cell + d[2] * s); if (i < 0 || j < 0 || l < 0 || i >= nx || j >= ny || l >= nz) break; sum += full[i + nx * (j + ny * l)]; } const w = d[1] < 0 ? .35 : 1, t = Math.exp(-sum) * w; open += t; all += w; for (let i = 0; i < 3; i++) way[i] += d[i] * t; }
+    return { open: open / all, way: unit(...way) };
+  };
+}
+/** Hang them all, each with the light it gets. */
+function hang(k: Kit, cards: readonly Card[], light: Light, o: { rows?: number; turn?: number } = {}): void {
+  const tone = (v: number) => min(1, .12 + 1.14 * v), t = o.turn ?? .68; for (const c of cards) { const a = light([c.at[0] + c.d[0] * c.l * .3, c.at[1] + c.d[1] * c.l * .3, c.at[2] + c.d[2] * c.l * .3]), b = light([c.at[0] + c.d[0] * c.l * .85, c.at[1] + c.d[1] * c.l * .85, c.at[2] + c.d[2] * c.l * .85]); k.paint(c.paint).spray(c.at, c.d, c.s, c.l, c.w, { out: unit(b.way[0] * t + c.out[0] * (1 - t), b.way[1] * t + c.out[1] * (1 - t), b.way[2] * t + c.out[2] * (1 - t)), dim: tone(a.open), tip: tone(b.open), droop: c.droop, flip: c.flip, rows: o.rows ?? 1 }); }
+}
+/** How dark the bark is there. */
+const shaded = (light: Light) => (p: V3): number => .26 + .66 * min(1, light(p).open * 1.5);
+
+export interface Oak { /** How far the crown reaches, and how high. */ r: number; h: number; /** Trunk. */ girth?: number; fork?: number; seed: number; moss?: number; /** Nothing grows where this says no. */ clear?: (p: V3) => boolean; lean?: readonly [number, number]; /** Crown pushed to one side by the wind or a wall. */ off?: readonly [number, number]; /** 1 near the eye. Half as much leaf and wood at .5, in bigger cards. */ fine?: number; paint?: Paint; low?: number; /** How it stands. A live oak goes out before it goes up. A water oak is an egg on a stick, and a sweetgum comes to a point. */ habit?: 'wide' | 'egg' | 'spire'; leaf?: number }
 /** A place on a limb, in the tree's own meters: what a rope or a lantern can be hung from. */
 export interface Bough { at: V3; r: number; along: V3 }
-/** Live oak. Wider than it is high, on limbs that go out before they go up, with moss on whatever keeps still. */
+/** Live oak. Wider than it is high, on limbs that go out before they go up, with moss on whatever keeps still. And its cousins, that go up. */
 export function liveOak(k: Kit, x: number, y: number, z: number, o: Oak): Bough[] {
-  const roll = dice(o.seed), { r, h } = o, R = o.girth ?? r * .085, fork = o.fork ?? h * .2, fine = o.fine ?? 1, off = o.off ?? [0, 0], lean = o.lean ?? [(roll() - .5) * .5, (roll() - .5) * .5], clear = o.clear ?? (() => true), low = o.low ?? .30, mid: V3 = [off[0], h * low, off[1]], tall = h * (1 - low);
+  const roll = dice(o.seed), { r, h } = o, habit = o.habit ?? 'wide', wide = habit === 'wide', R = o.girth ?? (wide ? r * .085 : h * .017 + .05), fork = o.fork ?? h * .2, fine = o.fine ?? 1, near = fine > .7, off = o.off ?? [0, 0], lean = o.lean ?? [(roll() - .5) * .5, (roll() - .5) * .5], clear = o.clear ?? (() => true), low = o.low ?? .30, mid: V3 = [off[0], h * low, off[1]], tall = h * (1 - low), turn = roll() * TAU, wave = [0, 1, 2, 3].map(() => roll() * TAU), green: Paint = { ...GREEN.oak, v: LEAF.bough, ...(o.leaf ? { c: o.leaf } : {}) };
   k.push().move(x, y, z);
-  // The crown is a heap of clouds.
-  const clouds: { c: V3; r: number }[] = [], many = Math.round(11 + r * 1.6), turn = roll() * TAU;
-  for (let i = 0; i < many; i++) { const f = (i + .5) / many, a = i * 2.39996 + turn + (roll() - .5) * .5, e = Math.asin(min(1, f * 1.02)) - .16, q = cos(e), s = sin(e), size = r * (.27 + .10 * roll()) * (1 - .18 * f), wide = r * (.80 + .16 * roll()) - size * .55; clouds.push({ c: [mid[0] + cos(a) * q * wide, mid[1] + s * (tall - size * .5) * (.86 + .14 * roll()), mid[2] + sin(a) * q * wide], r: size }); }
-  clouds.push({ c: [mid[0], mid[1] + tall * .42, mid[2]], r: r * .34 }); const lights: V3[] = [], dense = 30 * (.55 + .45 * fine);
-  for (const c of clouds) for (let i = 0; i < dense; i++) { const a = roll() * TAU, u = roll() * 2 - 1, q = sqrt(1 - u * u), l = c.r * Math.cbrt(.18 + .82 * roll()), p: V3 = [c.c[0] + cos(a) * q * l, c.c[1] + u * l * .62, c.c[2] + sin(a) * q * l]; if (p[1] > h * .15 && clear([p[0], p[1], p[2]])) lights.push(p); }
-  // The trunk, and five or six limbs that made up their minds early.
-  const start: { p: V3; up: number }[] = []; const trunk = 5; for (let i = 0; i <= trunk; i++) { const t = i / trunk; start.push({ p: [lean[0] * t * t + .05 * sin(t * 5 + turn), fork * t - .12, lean[1] * t * t + .05 * cos(t * 4 + turn)], up: i - 1 }); }
-  const top = start[trunk].p, arms = 5 + (r > 6 ? 1 : 0); for (let i = 0; i < arms; i++) { const a = turn + i / arms * TAU + (roll() - .5) * .55, high = i % 2 === 1, l = r * (high ? .30 : .40) * (.85 + .35 * roll()), rise = high ? .75 + .55 * roll() : .16 + .22 * roll(); let up = trunk - (i % 2), b = a, p: V3 = [...start[up].p] as V3; const steps = max(4, Math.round(l / .5)), e = [cos(a) * l, sin(a) * l]; if (!clear([e[0] * 1.2, fork + l * rise, e[1] * 1.2])) continue; for (let j = 1; j <= steps; j++) { const t = j / steps; b += (roll() - .5) * .42; p = [p[0] + cos(b) * l / steps, top[1] + l * rise * (t * t * 1.15 + .10 * sin(t * 6 + i)) - .10 * sin(t * PI) * l * .35, p[2] + sin(b) * l / steps]; start.push({ p, up }); up = start.length - 1; } }
-  const w = reachOut(roll, start, lights, { step: .42, near: r, kill: .62, gnarl: .55, bend: [0, .04, 0], most: 2600 }); thicken(w, R, .011); settle(w, 3, 1);
-  const five = 5, wave = roll() * TAU, flare = (a: number, r_: number, y_: number) => y_ < fork ? (.17 * cos(a * five + wave) + .06 * cos(a * 11 + 2)) * max(.22, 1.25 - y_ / fork * 1.5) : r_ > .2 ? .06 * cos(a * 3 + wave) : 0;
-  // Where it meets the ground it holds on.
-  const foot: V3[] = [], thick: number[] = []; for (const [t, q] of [[-.25, 2.0], [.0, 1.62], [.16, 1.32], [.45, 1.12], [.9, 1.02], [1.5, .97]] as const) { if (t > fork * .72) break; foot.push([lean[0] * (t / fork) ** 2, t, lean[1] * (t / fork) ** 2]); thick.push(R * q); }
-  k.ground(0, 1.2, .55).paint(o.paint ?? BARK);
-  if (fine > .7) for (let i = 0; i < five; i++) { const a = -(i / five * TAU) + wave / five + .1, l = R * (1.1 + .9 * roll()); limb(k, [0, .22, .48, .76, 1].map((t): V3 => [cos(a + t * .45) * (R * 1.1 + t * l), R * (.42 * (1 - t) ** 1.6 - .16 - t * .10), sin(a + t * .45) * (R * 1.1 + t * l)]), [R * .46, R * .40, R * .33, R * .24, R * .14], 9, { tile: 1.1 }); }
-  bark(k, w, o.paint ?? BARK, { tile: 1.1, flute: flare, foot: { path: foot, girth: thick, sides: fine > .7 ? 18 : 9 }, fine: .55 + .45 * fine, least: fine > .7 ? .018 : .04, dim: v => .62 + .38 * ease(h * .9, h * .2, v) }); k.noGround();
-  // Leaves, at the end of everything, turned to the light.
-  const n = w.x.length, deep = (p: V3): number => { let q = 9; for (const c of clouds) q = min(q, hypot(p[0] - c.c[0], (p[1] - c.c[1]) / .62, p[2] - c.c[2]) / c.r); return hypot((p[0] - mid[0]) / r, max(0, p[1] - mid[1]) / tall, (p[2] - mid[2]) / r) * .75 + min(q, 1.1) * .30; };
-  const size = (fine < .7 ? .92 : 1.12) / sqrt(max(.3, fine)); k.paint({ ...GREEN.oak, v: LEAF.bough });
-  for (let i = start.length; i < n; i++) {
-    if (w.r[i] > .036) continue; const end = !w.kids[i].length, cards = end ? (fine > .7 ? 4 : 3) : fine > .7 ? 1 : 1; if (!cards || (fine < .7 && !end)) continue;
-    const u = w.up[i], d = unit(w.x[i] - w.x[u], w.y[i] - w.y[u], w.z[i] - w.z[u]), p: V3 = [w.x[i], w.y[i], w.z[i]]; let c = clouds[0], q = 1e9; for (const e of clouds) { const l = hypot(p[0] - e.c[0], p[1] - e.c[1], p[2] - e.c[2]) / e.r; if (l < q) { q = l; c = e; } }
-    const o_ = unit((p[0] - c.c[0]) / c.r + (p[0] - mid[0]) / r * .8, (p[1] - c.c[1]) / c.r * 1.3 + .45, (p[2] - c.c[2]) / c.r + (p[2] - mid[2]) / r * .8), in_ = deep(p), under = .60 + .40 * ease(-1, .35, (p[1] - c.c[1]) / (c.r * .62));
-    for (let j = 0; j < cards; j++) {
-      const a = unit(d[0] * .55 + o_[0] * .65 + (roll() - .5) * 1.5, d[1] * .4 + o_[1] * .35 + (roll() - .62) * .9, d[2] * .55 + o_[2] * .65 + (roll() - .5) * 1.5), f = unit(o_[0] + (roll() - .5) * 1.1, o_[1] + .35 + (roll() - .5) * .9, o_[2] + (roll() - .5) * 1.1), s = unit(...cross(a, f)), l = size * (.78 + .5 * roll());
-      k.spray([p[0] - a[0] * l * .22, p[1] - a[1] * l * .22, p[2] - a[2] * l * .22], a, s, l, l * 1.02, { out: unit(o_[0] + a[0] * .3, o_[1] + a[1] * .3, o_[2] + a[2] * .3), dim: (.46 + .44 * ease(.45, 1.02, in_)) * under, tip: (.54 + .46 * ease(.45, 1.0, in_)) * under, droop: .10 + .18 * roll(), flip: roll() < .5, rows: 1 });
-    }
+  // The crown is a roof of leaves in bunches. It is higher in some places than in others, and here and there it has never closed.
+  const all: Bunch[] = [], size = (.68 + .11 * r) * fine ** -.2, n = max(16, min(96, Math.round(TAU * r * (r + tall) * .60 / (PI * size * size)))); for (let i = 0; i < n; i++) {
+    const inner = i % 6 === 5, u = -.17 + 1.16 * (i + .5) / n, v = (u + .17) / 1.16, a = turn + i * 2.39996 + (roll() - .5) * .5, b = size * (.70 + .66 * roll()), lobe = 1 + .13 * sin(3 * a + wave[0] + 2 * u) + .09 * sin(5 * a + wave[1] - 3 * u), f = (inner ? .40 + .30 * roll() : (1 - b / r * .72) * lobe) + (roll() - .5) * .07; if (!inner && u < .8 && sin(2 * a + wave[2] + 3 * u) * sin(3 * a + wave[3] - 2 * u) > .5 && roll() < .8) continue;
+    const q = (wide ? sqrt(1 - max(0, u) ** 2 * .97) : habit === 'egg' ? sin(PI * (.17 + .76 * v)) ** .8 : (1.03 - v) ** .72 * min(1, .5 + v * 5)) * r * f, c: V3 = [mid[0] + cos(a) * q, wide ? mid[1] + (u < 0 ? u * r * .5 : u * (tall - b * .6) * (.55 + .45 * lobe) * (inner ? .8 : 1)) : mid[1] + v * (tall - b * .6), mid[2] + sin(a) * q]; if (clear(c)) all.push({ c, r: b, flat: wide ? .62 : .74, out: unit(cos(a) * q / r, u * .9 + .1, sin(a) * q / r), paint: toned(green, .86 + .30 * roll()) });
   }
-  // Moss likes the shady side of a limb that doesn't move, and gives a tree away as old.
-  if (o.moss) { k.paint(GREEN.moss); for (let i = trunk + 2; i < n; i++) {
-    // It hangs where the wind has left it: under the skirts of the crown, and along whatever goes out flat.
-    const q = w.r[i]; if (q > .2 || w.y[i] < h * .22) continue; const skirt = q < .02 && clouds.some(c => w.y[i] < c.c[1] - c.r * .18 && hypot(w.x[i] - c.c[0], w.z[i] - c.c[2]) < c.r), patchy = .35 + 1.3 * ease(-.35, .5, sin(w.x[i] * .9 + turn) * cos(w.z[i] * .8)); if (roll() > o.moss * patchy * (skirt ? .20 : q < .02 ? 0 : .30)) continue; const strands = roll() < .5 ? 2 : 1;
-    for (let j = 0; j < strands; j++) { const l = min((.55 + 1.5 * roll() * roll()) * (.75 + .5 * o.moss), w.y[i] - 1.9); if (l < .3) continue; const a = roll() * TAU, e = .34 + .34 * roll(), out = unit(w.x[i] - mid[0] + cos(a) * 2, 1.6, w.z[i] - mid[2] + sin(a) * 2); k.spray([w.x[i] + (roll() - .5) * .3, w.y[i] - q * .3 - l, w.z[i] + (roll() - .5) * .3], [0, 1, 0], [cos(a), 0, sin(a)], l, e, { out, dim: .62 + .3 * roll(), tip: .5, root: 1, free: .4 + .5 * l, rows: 3, flip: roll() < .5 }); }
-  } }
+  // The trunk, and a few heavy limbs that made up their minds early.
+  const start: { p: V3; up: number }[] = [], collar: number[] = [], trunk = 5; for (let i = 0; i <= trunk; i++) { const t = i / trunk; start.push({ p: [lean[0] * t * t + .05 * sin(t * 5 + turn), fork * t - .12, lean[1] * t * t + .05 * cos(t * 4 + turn)], up: i - 1 }); }
+  const top = start[trunk].p; if (wide) for (let i = 0, arms = 5 + (r > 6 ? 1 : 0); i < arms; i++) {
+    const a = turn + i / arms * TAU + (roll() - .5) * .55, high = i % 2 === 1, l = r * (high ? .42 : .68) * (.85 + .3 * roll()), rise = high ? .75 + .55 * roll() : .10 + .20 * roll(), steps = max(5, Math.round(l / .42)); let up = trunk - (i % 3), b = a, p = start[up].p;
+    for (let j = 1; j <= steps; j++) { const t = j / steps; b += (roll() - .5) * .42; p = [p[0] + cos(b) * l / steps, min(h * .8, top[1] + l * rise * (t * t * 1.15 + .10 * sin(t * 6 + i)) - .10 * sin(t * PI) * l * .5), p[2] + sin(b) * l / steps]; if (!clear([p[0] * 1.06, p[1], p[2] * 1.06])) break; start.push({ p, up }); up = start.length - 1; collar[up] = 1 + .55 * max(0, 1 - (j - 1) / 3) ** 2; }
+  } else for (let i = 1, steps = 6; i <= steps; i++) { const t = i / steps, p: V3 = [top[0] + off[0] * t + .07 * r * sin(t * 4 + turn), fork + (h * .84 - fork) * t, top[2] + off[1] * t + .07 * r * cos(t * 5 + turn)]; if (clear(p)) start.push({ p, up: start.length - 1 }); }
+  const w = branch(roll, start, all.map(b => b.c), { step: near ? .5 : .8, from: 3, way: wide ? .30 : .12, rise: wide ? .05 : -.10, gnarl: wide ? .14 : .08 }); thicken(w, R, max(.018, R * .045)); settle(w, 2, 1);
+  // The first limbs are as old as the trunk, whatever they carry.
+  if (wide) for (let i = trunk + 1; i < start.length; i++) { const l = hypot(w.x[i] - top[0], w.y[i] - top[1], w.z[i] - top[2]) / r; w.r[i] = max(w.r[i], R * .46 * (1 - .95 * l)) * collar[i]; }
+  const cards: Card[] = [], leaf = (near ? .80 : .82) * fine ** -.42 * (wide ? 1 : .92); wear(roll, cards, all, leaf, b => max(4, Math.round((near ? 19 : 11) * (b.r / size) ** 1.6 * (near ? fine : (fine / .5) ** .2) * (wide ? 1 : 1.15))), { clear }); const light = among(cards, 1.5), dim = shaded(light);
+  const five = 5, twist = roll() * TAU, flare = (a: number, r_: number, y_: number) => y_ < fork ? (.17 * cos(a * five + twist) + .06 * cos(a * 11 + 2)) * max(.22, 1.25 - y_ / fork * 1.5) : r_ > .2 ? .06 * cos(a * 3 + twist) : 0;
+  // Where it meets the ground it holds on.
+  const foot: V3[] = [], thick: number[] = []; for (const [t, q] of near ? [[-.25, 2.0], [.0, 1.62], [.16, 1.32], [.45, 1.12], [.9, 1.02], [1.5, .97]] : [[-.3, 1.52], [.1, 1.36], [.4, 1.18], [.9, 1.04], [1.5, .97]]) { if (t > fork * .72) break; foot.push([lean[0] * (t / fork) ** 2, t, lean[1] * (t / fork) ** 2]); thick.push(R * q); }
+  k.ground(0, 1.2, .55).paint(o.paint ?? BARK);
+  if (near && wide) for (let i = 0; i < five; i++) { const a = -(i / five * TAU) + twist / five + .1, l = R * (1.1 + .9 * roll()); limb(k, [0, .22, .48, .76, 1].map((t): V3 => [cos(a + t * .45) * (R * 1.1 + t * l), R * (.42 * (1 - t) ** 1.6 - .16 - t * .10), sin(a + t * .45) * (R * 1.1 + t * l)]), [R * .46, R * .40, R * .33, R * .24, R * .14], 9, { tile: 1.1 }); }
+  bark(k, w, o.paint ?? BARK, { tile: 1.1, flute: flare, foot: { path: foot, girth: thick, sides: near ? 18 : 9 }, fine: .55 + .45 * fine, least: near ? .015 : fine > .4 ? .03 : .06, dim }); k.noGround(); hang(k, cards, light);
+  // Moss likes the shady side of whatever doesn't move, and gives a tree away as old. A few threads together, none as long as the next.
+  if (o.moss) { k.paint(GREEN.moss); const beards = (p: V3, spread: number, much: number) => {
+    const patchy = .35 + 1.3 * ease(-.35, .5, sin(p[0] * .9 + turn) * cos(p[2] * .8)); if (roll() > much * o.moss! * patchy) return; const many = near ? 2 + Math.floor(roll() * 3) : 1 + Math.floor(roll() * 2), lit = light(p);
+    for (let j = 0; j < many; j++) { const at: V3 = [p[0] + (roll() - .5) * spread, p[1] + (roll() - .5) * .1, p[2] + (roll() - .5) * spread], l = min((.45 + 1.7 * roll() ** 2) * (.75 + .5 * o.moss!), at[1] - 1.9), a = roll() * TAU; if (l < .3 || !clear(at)) continue; const u = Math.floor(roll() * 3) / 3; k.spray([at[0], at[1] - l, at[2]], [0, 1, 0], [cos(a), 0, sin(a)], l, max(.22, min(.6, l * .34 * (.8 + .5 * roll()))), { u: [u, u + 1 / 3], out: unit(lit.way[0] + cos(a) * .3, lit.way[1] * .6 + .3, lit.way[2] + sin(a) * .3), dim: .40 + .55 * lit.open, tip: .30 + .5 * lit.open, root: 1, free: .4 + .5 * l, rows: near ? 3 : 1, flip: roll() < .5 }); }
+  }; for (const b of all) beards([b.c[0], b.c[1] - b.r * b.flat * .45, b.c[2]], b.r * 1.3, .62); for (let i = trunk + 2; i < w.x.length; i++) if (w.r[i] < .2 && w.y[i] > h * .22) beards([w.x[i], w.y[i] - w.r[i] * .3, w.z[i]], .3, .20); }
   // Resurrection fern, along the tops of the big ones.
-  if (fine > .7 && (o.moss ?? 0) > .2) { k.paint(GREEN.fern); for (let i = trunk + 1; i < n; i++) { const q = w.r[i]; if (q < .09 || roll() > .85) continue; const u = w.up[i], d = unit(w.x[i] - w.x[u], w.y[i] - w.y[u], w.z[i] - w.z[u]); if (Math.abs(d[1]) > .6) continue; for (let j = 0; j < 3; j++) { const t = roll(), a = (roll() - .5) * 1.5, s = unit(-d[2], 0, d[0]), e = unit(s[0] * a + d[0] * (roll() - .5), .9, s[2] * a + d[2] * (roll() - .5)), l = .20 + .16 * roll(), p: V3 = [w.x[i] - d[0] * t * .42 + s[0] * a * q * .5, w.y[i] - d[1] * t * .42 + q * .86, w.z[i] - d[2] * t * .42 + s[2] * a * q * .5]; k.spray(p, e, unit(...cross(e, [cos(j * 2.1), .1, sin(j * 2.1)])), l, l * 1.1, { out: [0, 1, 0], dim: .7, droop: .3, rows: 1, still: true }); } } }
-  k.pop(); const boughs: Bough[] = []; for (let i = trunk + 2; i < n; i++) if (w.r[i] > .05) { const u = w.up[i]; boughs.push({ at: [w.x[i], w.y[i], w.z[i]], r: w.r[i], along: unit(w.x[i] - w.x[u], w.y[i] - w.y[u], w.z[i] - w.z[u]) }); }
+  if (near && (o.moss ?? 0) > .2) { k.paint(GREEN.fern); for (let i = trunk + 1; i < w.x.length; i++) { const q = w.r[i]; if (q < .09 || roll() > .85) continue; const u = w.up[i], d = unit(w.x[i] - w.x[u], w.y[i] - w.y[u], w.z[i] - w.z[u]); if (Math.abs(d[1]) > .6) continue; for (let j = 0; j < 3; j++) { const t = roll(), a = (roll() - .5) * 1.5, s = unit(-d[2], 0, d[0]), e = unit(s[0] * a + d[0] * (roll() - .5), .9, s[2] * a + d[2] * (roll() - .5)), l = .20 + .16 * roll(), p: V3 = [w.x[i] - d[0] * t * .42 + s[0] * a * q * .5, w.y[i] - d[1] * t * .42 + q * .86, w.z[i] - d[2] * t * .42 + s[2] * a * q * .5]; k.spray(p, e, unit(...cross(e, [cos(j * 2.1), .1, sin(j * 2.1)])), l, l * 1.1, { out: [0, 1, 0], dim: .7, droop: .3, rows: 1, still: true }); } } }
+  k.pop(); const boughs: Bough[] = []; for (let i = trunk + 2; i < w.x.length; i++) if (w.r[i] > .05) { const u = w.up[i]; boughs.push({ at: [w.x[i], w.y[i], w.z[i]], r: w.r[i], along: unit(w.x[i] - w.x[u], w.y[i] - w.y[u], w.z[i] - w.z[u]) }); }
   return boughs;
 }
 
 // ---- palms
 /** One leaf that isn't flat. `fold` is how far its halves come up, `fall` how far it lets its edges down, `hub` how far up the picture its fingers start. */
 function frond(k: Kit, at: V3, dir: V3, side: V3, L: number, W: number, o: { fold?: number; fall?: number; hub?: number; rows?: number; cols?: number; dim?: number; tip?: number } = {}): void {
-  const { fold = .3, fall = .4, hub = 0, rows = 3, cols = 4 } = o, up = cross(side, dir), p = (s: number, t: number): V3 => {
+  const { fold = .3, fall = .4, hub = 0, rows = 3, cols = 4 } = o, up = cross(side, dir);
+  if (taken.limbs) { const c = 1 / hypot(1, fold), a = fold * c, foot: V3 = [at[0] - dir[0] * hub * L, at[1] - dir[1] * hub * L, at[2] - dir[2] * hub * L]; for (const e of [-1, 1]) { const s: V3 = [side[0] * c + up[0] * a * e, side[1] * c + up[1] * a * e, side[2] * c + up[2] * a * e]; k.spray([foot[0] + s[0] * W * .25 * e, foot[1] + s[1] * W * .25 * e, foot[2] + s[2] * W * .25 * e], dir, s, L, W * .5, { out: unit(...up), dim: o.dim ?? 1, tip: o.tip ?? o.dim ?? 1, droop: fall * .42, rows: 2, u: e < 0 ? [0, .5] : [.5, 1], still: true }); } return; }
+  const p = (s: number, t: number): V3 => {
     const x = s * W / 2, y = (t - hub) * L, q = hypot(x, y) / (L * (1 - hub)), lift = Math.abs(x) * fold, sag = fall * q * q * L * .4; return [at[0] + side[0] * x + dir[0] * y + up[0] * lift, at[1] + side[1] * x + dir[1] * y + up[1] * lift - sag, at[2] + side[2] * x + dir[2] * y + up[2] * lift];
   };
   k.net(rows, cols, (r, c) => { const s = c / cols * 2 - 1, t = r / rows, a = p(s + .06, t), b = p(s - .06, t), d = p(s, t + .06), e = p(s, t - .06); return { p: p(s, t), n: unit(...cross([a[0] - b[0], a[1] - b[1], a[2] - b[2]], [d[0] - e[0], d[1] - e[1], d[2] - e[2]])), u: c / cols, v: t, dim: (o.dim ?? 1) + ((o.tip ?? o.dim ?? 1) - (o.dim ?? 1)) * t }; });
@@ -146,13 +176,13 @@ function stalk(k: Kit, a: V3, dir: V3, l: number, fall: number, r: number, steps
 export interface Palm { h: number; seed: number; lean?: readonly [number, number]; fronds?: number; dead?: number; fine?: number; girth?: number; boots?: number }
 /** Cabbage palmetto, the one on the state's flag. A round head of fans, a skirt of dead ones, and the stubs of the leaves it has let go. */
 export function sabal(k: Kit, x: number, y: number, z: number, o: Palm): void {
-  const roll = dice(o.seed), { h } = o, R = o.girth ?? .17, [lx, lz] = o.lean ?? [(roll() - .5) * .8, (roll() - .5) * .8], fine = o.fine ?? 1, n = o.fronds ?? 26, at = (t: number): V3 => [lx * max(0, t) ** 1.8, h * t, lz * max(0, t) ** 1.6], N = fine > .7 ? 9 : 5; k.push().move(x, y, z);
+  const roll = dice(o.seed), { h } = o, R = o.girth ?? .17, [lx, lz] = o.lean ?? [(roll() - .5) * .8, (roll() - .5) * .8], fine = o.fine ?? 1, n = Math.round((o.fronds ?? 26) * 1.25), at = (t: number): V3 => [lx * max(0, t) ** 1.8, h * t, lz * max(0, t) ** 1.6], N = fine > .7 ? 9 : 5; k.push().move(x, y, z);
   const path = Array.from({ length: N + 1 }, (_, i) => at(i / N)); path[0] = [0, -.2, 0]; k.ground(0, .7, .55).paint(PALM); limb(k, path, path.map((_, i) => R * (1 + .55 * (1 - i / N) ** 7 + .10 * sin(i * 2.3 + o.seed) * .5 + (i === N ? .28 : 0))), fine > .7 ? 11 : 6, { tile: 1 }); k.noGround(); const top = at(1);
   if (fine > .7) { const many = Math.round((o.boots ?? .5) * h * 9); for (let i = 0; i < many; i++) { const a = i * 2.39996, t = 1 - (i + .5) * .062 / h, c = at(t), l = .20 + .13 * roll(), b: V3 = [c[0] + cos(a) * R * .8, c[1], c[2] + sin(a) * R * .8]; k.paint({ ...PALM, c: roll() < .5 ? 0x8a7a66 : 0xa39478 }); limb(k, [b, [b[0] + cos(a) * l * .45, b[1] + l * .55, b[2] + sin(a) * l * .45], [b[0] + cos(a) * l * .8, b[1] + l * 1.15, b[2] + sin(a) * l * .8]], [.055, .042, .016], 4, { tile: .5, dim: j => .6 + .2 * j }); } }
-  const all = n + (o.dead ?? 6); for (let i = 0; i < all; i++) {
-    const old = i >= n, f = i / n, a = i * 2.39996 + roll() * .3, e = old ? -1.15 - roll() * .25 : 1.42 - 2.05 * f ** .85 + (roll() - .5) * .22, dir: V3 = [cos(a) * cos(e), sin(e), sin(a) * cos(e)], l = (old ? .75 : 1.0 + .5 * roll()) * (R / .17), from: V3 = [top[0] + cos(a) * R * .5, top[1] + (old ? -.35 - roll() * .5 : .05 + .22 * (1 - f)), top[2] + sin(a) * R * .5];
-    k.paint(old ? { c: 0x8b7450, m: M.leaf, v: 0, vary: .1 } : { c: 0x77884c, m: M.leaf, v: 0, vary: .06, wind: .10 }); const s = stalk(k, from, dir, l, old ? .1 : .16 + .10 * roll(), .021, fine > .7 ? 3 : 1), side0 = unit(-sin(a), 0, cos(a)), tw = (roll() - .5) * .7, up = cross(side0, s.dir), side: V3 = unit(side0[0] * cos(tw) + up[0] * sin(tw), side0[1] * cos(tw) + up[1] * sin(tw), side0[2] * cos(tw) + up[2] * sin(tw));
-    const L = (old ? 1.45 : 1.75 + .35 * roll()) * (R / .17) ** .7, bow = unit(s.dir[0], s.dir[1] - (old ? .2 : .32), s.dir[2]); k.paint(old ? GREEN.dead : f > .82 ? { ...GREEN.fan, c: 0x74713f } : GREEN.fan); frond(k, s.at, bow, side, L, L * (old ? .55 : 1.02), { hub: .42, fold: old ? .9 : .26 + .22 * roll(), fall: old ? .25 : .55 + .35 * roll(), rows: fine > .7 ? 4 : 2, cols: fine > .7 ? 4 : 2, dim: old ? .45 : .5 + .3 * (1 - f), tip: old ? .55 : .62 + .38 * (1 - f * .8) });
+  const all = n + (o.dead ?? 9), big = (R / .17) ** .7; for (let i = 0; i < all; i++) {
+    const old = i >= n, f = i / n, a = i * 2.39996 + roll() * .4, e = old ? -1.02 - roll() * .42 : 1.46 - 2.10 * f ** .92 + (roll() - .5) * .30, dir: V3 = [cos(a) * cos(e), sin(e), sin(a) * cos(e)], l = (old ? .65 + .35 * roll() : 1.05 + .55 * roll()) * big, from: V3 = [top[0] + cos(a) * R * .5, top[1] + (old ? -.25 - roll() * .55 : .05 + .22 * (1 - f)), top[2] + sin(a) * R * .5];
+    k.paint(old ? { c: 0x8b7450, m: M.leaf, v: 0, vary: .1 } : { c: 0x77884c, m: M.leaf, v: 0, vary: .06, wind: .10 }); const s = stalk(k, from, dir, l, old ? .1 : .14 + .12 * roll(), .021, fine > .7 ? 3 : 1), side0 = unit(-sin(a), 0, cos(a)), tw = (roll() - .5) * 1.1, up = cross(side0, s.dir), side: V3 = unit(side0[0] * cos(tw) + up[0] * sin(tw), side0[1] * cos(tw) + up[1] * sin(tw), side0[2] * cos(tw) + up[2] * sin(tw));
+    const L = (old ? 1.15 + .3 * roll() : 1.30 + .36 * roll()) * big, bow = unit(s.dir[0], s.dir[1] - (old ? .3 : .30 * roll()), s.dir[2]), shade = old ? .42 : .30 + .70 * ease(-.75, .9, sin(e)); k.paint(old ? toned(GREEN.dead, .82 + .3 * roll()) : f > .86 ? { ...GREEN.fan, c: 0x7a7440 } : toned(GREEN.fan, .86 + .26 * roll())); frond(k, s.at, bow, side, L, L * (old ? .55 : 1.0), { hub: .42, fold: old ? .9 : .24 + .30 * roll(), fall: old ? .25 : .60 + .50 * roll(), rows: fine > .7 ? 4 : 2, cols: fine > .7 ? 4 : 2, dim: shade * .8, tip: shade });
   }
   k.pop();
 }
@@ -174,20 +204,27 @@ export function bananas(k: Kit, x: number, y: number, z: number, h: number, n: n
 
 // ---- pines, shrubs, grass
 export interface Pine { h: number; seed: number; girth?: number; lean?: readonly [number, number]; /** How much of it is crown. */ crown?: number; fine?: number; wide?: number }
-/** Loblolly. A mast with a few clouds caught in the top of it. */
+/** Loblolly. A mast, bare for more than half its height, and limbs that sag and then turn up. Along the outer half of each its needles lie like a cloud, and between one cloud and the next is the sky. No side of it is like another. */
 export function loblolly(k: Kit, x: number, y: number, z: number, o: Pine): void {
-  const roll = dice(o.seed), { h } = o, fine = o.fine ?? 1, R = o.girth ?? h * .0155 + .04, crown = o.crown ?? .42, wide = (o.wide ?? 1) * h * .19, [lx, lz] = o.lean ?? [(roll() - .5) * h * .06, (roll() - .5) * h * .06], turn = roll() * TAU, at = (t: number): V3 => [lx * t ** 1.6 + .02 * h * sin(t * 5 + turn) * t, h * t, lz * t ** 1.6 + .018 * h * cos(t * 4 + turn) * t], thick = (t: number) => R * (1 - .80 * t) * (1 + .5 * (1 - min(1, t * 14)) ** 2) + .012, N = fine > .7 ? 9 : 5;
-  k.push().move(x, y, z).ground(0, 1, .55).paint(PINE); const up = [-.012, .012, ...Array.from({ length: N }, (_, i) => (i + 1) / N * .985)]; limb(k, up.map(t => t < 0 ? [0, t * h, 0] as V3 : at(t)), up.map(t => thick(max(0, t))), fine > .7 ? 11 : 6, { tile: 1.3 }); k.noGround();
-  const many = Math.round((18 + h * .5) * (.45 + .55 * fine)), size = min(1.25, .55 + h * .036) / sqrt(max(.4, fine));
-  const tuft = (p: V3, d: V3, much: number, shade: number) => { for (let j = 0; j < much; j++) { const a = roll() * TAU, u = roll() * 1.5 - .45, q = sqrt(max(0, 1 - u * u)), v = unit(cos(a) * q + d[0] * .7, u + .25, sin(a) * q + d[2] * .7), s = unit(...cross(v, unit(roll() - .5, roll() - .5, roll() - .5))), l = size * (.8 + .4 * roll()); k.spray([p[0] - v[0] * l * .15, p[1] - v[1] * l * .15, p[2] - v[2] * l * .15], v, s, l, l * .96, { out: unit(v[0] + d[0] * .6, v[1] + .6, v[2] + d[2] * .6), dim: shade * (.5 + .2 * ease(-.4, .8, v[1])), tip: shade * (.62 + .38 * ease(-.5, .9, v[1])), droop: .12, rows: 1, flip: roll() < .5 }); } };
-  if (fine > .7) for (let i = 0; i < 7; i++) { const t = (1 - crown) * (.45 + .55 * roll()), p = at(t), a = roll() * TAU, l = .3 + roll() * 1.1, r = thick(t); k.paint({ ...PINE, c: 0x857a6d }); limb(k, [[p[0] + cos(a) * r * .5, p[1], p[2] + sin(a) * r * .5], [p[0] + cos(a) * l * .6, p[1] + .06, p[2] + sin(a) * l * .6], [p[0] + cos(a + .2) * l, p[1] - .02, p[2] + sin(a + .2) * l]], [.035, .022, .008], 3, { tile: 1.3 }); }
-  const needles: Paint = fine < .7 ? { ...GREEN.pine, v: LEAF.plume } : GREEN.pine;
+  const roll = dice(o.seed), { h } = o, fine = o.fine ?? 1, near = fine > .7, R = o.girth ?? h * .0155 + .04, crown = o.crown ?? .42, wide = (o.wide ?? 1) * h * .225, [lx, lz] = o.lean ?? [(roll() - .5) * h * .06, (roll() - .5) * h * .06], turn = roll() * TAU, at = (t: number): V3 => [lx * t ** 1.6 + .016 * h * sin(t * 5 + turn) * t, h * t, lz * t ** 1.6 + .014 * h * cos(t * 4 + turn) * t], thick = (t: number) => R * (1 - .80 * t) * (1 + .5 * (1 - min(1, t * 14)) ** 2) + .012, N = near ? 9 : 6, green: Paint = { ...GREEN.pine, v: LEAF.plume };
+  const many = Math.round((18 + h * .56) * (.62 + .86 * crown)), size = max(.62, min(1.16, .52 + h * .034)), cards: Card[] = [], limbs: { path: V3[]; r: number }[] = [], stray = (a: number) => (roll() - .5) * a;
+  // A card is the end of a bough with its needles on. `c` is the middle of them.
+  const tufted = (c: V3, way: V3, out: V3, paint: Paint, s = 1) => { const d = unit(way[0] + stray(.9), way[1] + stray(.7), way[2] + stray(.9)), l = size * s * (.80 + .44 * roll()); cards.push({ at: [c[0] - d[0] * l * .56, c[1] - d[1] * l * .56, c[2] - d[2] * l * .56], d, s: unit(...cross(d, unit(stray(1), stray(1) + .22, stray(1)))), l, w: l * (.84 + .24 * roll()), paint, out, dim: 1, tip: 1, droop: .03 + .09 * roll(), flip: roll() < .5 }); };
   for (let i = 0; i < many; i++) {
-    const f = (i + .3 + .4 * roll()) / many, t = 1 - crown * (1 - f) ** 1.15, p = at(min(.985, t)), a = i * 2.39996 + turn + roll() * .5, l = wide * (.25 + .75 * sin(PI * (.30 + .66 * f)) ** .9) * (.72 + .45 * roll()), e = -.10 + .95 * f + (roll() - .5) * .25, r = max(.014, thick(t) * .34), path = [0, .34, .68, 1].map((s): V3 => [p[0] + cos(a + s * .22) * cos(e) * l * s, p[1] + sin(e) * l * s + l * .22 * s * s, p[2] + sin(a + s * .22) * cos(e) * l * s]), d = unit(path[3][0] - path[2][0], path[3][1] - path[2][1], path[3][2] - path[2][2]);
-    k.paint(PINE); limb(k, path, [r, r * .7, r * .45, r * .22], fine > .7 ? 4 : 3, { tile: 1.3 }); k.paint({ ...needles, c: i % 4 ? 0x435538 : 0x4d5e3b }); const shade = .80 + .20 * f; tuft(path[3], d, fine > .7 ? 4 : 3, shade); tuft([path[2][0], path[2][1] + .1, path[2][2]], d, fine > .7 ? 3 : 2, shade * .92);
-    if (l > wide * .55) for (const s of [-1, 1]) { const b = a + s * .8, m = path[1 + (s > 0 ? 1 : 0)], q = l * .34, g: V3 = [m[0] + cos(b) * q, m[1] + q * .25, m[2] + sin(b) * q]; k.paint(PINE); limb(k, [m, g], [r * .4, r * .16], 3, { tile: 1.3 }); k.paint(needles); tuft(g, unit(cos(b), .3, sin(b)), fine > .7 ? 3 : 2, shade * .94); }
+    const f = (i + .5) / many, t = min(.972, 1 - crown * (1 - f) ** 1.10 * (.95 + .10 * roll())), p = at(t), a = i * 2.39996 + turn + stray(.9), broken = f < .6 && roll() < .14 ? .5 : 1, l = max(.62, wide * sin(PI * (.23 + .70 * f)) ** .85 * (.60 + .58 * roll()) * broken), e = -.22 + 1.02 * f ** 1.25 + stray(.30), sweep = stray(.55), r = max(.016, thick(t) * .34 * (.7 + .3 * l / wide));
+    const on = (s: number): V3 => [p[0] + cos(a + s * sweep) * cos(e) * l * s, p[1] + sin(e) * l * s - .10 * l * sin(PI * min(1, s)) + .15 * l * s ** 3, p[2] + sin(a + s * sweep) * cos(e) * l * s], path = (near ? [0, .2, .4, .6, .8, 1] : [0, .34, .68, 1]).map(on); limbs.push({ path, r });
+    // Every bough has its own green, and its own flat cloud, thickest a little short of its end.
+    const mine = .84 + .32 * roll(), from = l > 1.6 ? .34 + .12 * roll() : .16, n = Math.max(3, Math.round(l * (1 - from) * 5.1 / size)); for (let j = 0; j < n; j++) {
+      const s = from + (1.02 - from) * ((j + .3 + .5 * roll()) / n) ** .82, m = on(s), b = a + s * sweep, side = j % 2 ? 1 : -1, reach = l * .30 * sin(PI * (.20 + .68 * (s - from) / (1.02 - from))) ** .9 * (.25 + .85 * roll()), g: V3 = [m[0] - sin(b) * side * reach + cos(b) * reach * .45, m[1] + reach * (.10 + .34 * roll()) + size * (.02 + .16 * roll()), m[2] + cos(b) * side * reach + sin(b) * reach * .45];
+      if (reach > .42 && (near || j % 3 === 0)) limbs.push({ path: [m, g], r: r * .36 }); const open = side * min(1.1, reach / l * 3.4); tufted(g, unit(cos(b) - sin(b) * open, .30 + .25 * f, sin(b) + cos(b) * open), unit(cos(b) - sin(b) * open * .8, .75, sin(b) + cos(b) * open * .8), toned(green, mine * (.93 + .14 * roll())), .84 + .22 * sin(PI * s));
+    }
   }
-  k.paint(needles); tuft(at(1), [0, 1, 0], 7, 1); k.pop();
+  for (let i = 0; i < 9; i++) { const a = turn + i * 2.39996, q = size * .5 * sqrt(i / 9), p = at(.995 - .012 * i); tufted([p[0] + cos(a) * q, p[1] + size * .1, p[2] + sin(a) * q], unit(cos(a) * .7 * q, .9, sin(a) * .7 * q), unit(cos(a) * .5, 1, sin(a) * .5), toned(green, .95 + .2 * roll()), .8); }
+  const light = among(cards, .8), dim = shaded(light);
+  k.push().move(x, y, z).ground(0, 1, .55).paint(PINE); const up = [-.012, .012, ...Array.from({ length: N }, (_, i) => (i + 1) / N * .985)]; limb(k, up.map(t => t < 0 ? [0, t * h, 0] as V3 : at(t)), up.map(t => thick(max(0, t))), near ? 11 : 7, { tile: 1.3, dim: i => dim(at(max(0, up[i]))) }); k.noGround();
+  // What the shade has killed is still there, as a stub or as a long gray stick.
+  for (let i = 0; i < (near ? 9 : 5); i++) { const t = max(.08, 1 - crown * (1.02 + .72 * roll() ** 1.4)), p = at(t), a = roll() * TAU, l = (.25 + roll() ** 2 * 1.5) * (h / 19), r = thick(t); k.paint({ ...PINE, c: 0x857a6d }); limb(k, [[p[0] + cos(a) * r * .5, p[1], p[2] + sin(a) * r * .5], [p[0] + cos(a) * l * .6, p[1] + .06, p[2] + sin(a) * l * .6], [p[0] + cos(a + .2) * l, p[1] - .02 - .08 * l, p[2] + sin(a + .2) * l]], [.035, .022, .008], 3, { tile: 1.3 }); }
+  k.paint({ ...PINE, c: 0x74645a }); for (const { path, r } of limbs) limb(k, path, path.map((_, i) => max(near ? .010 : .013, r * (1 - .74 * i / (path.length - 1)))), near ? 5 : 3, { tile: 1.3, dim: i => dim(path[i]) }); hang(k, cards, light, { turn: .5 }); k.pop();
 }
 export interface Bush { r: number; rz?: number; h: number; seed: number; n?: number; leaf?: Paint; /** Flowers, and how many of a hundred cards carry them. */ bloom?: number; much?: number; size?: number; stems?: boolean }
 /** Whatever grows up from the ground in a heap: wax myrtle, azalea, oleander, sea grape. Thick outside, and dark and empty in the middle. */
@@ -216,12 +253,12 @@ export function beard(k: Kit, x: number, y: number, z: number, l: number, w: num
 export interface Myrtle { h: number; r: number; seed: number; stems?: number; /** The color of it in the summer. */ bloom?: number; much?: number; leaf?: number; fine?: number }
 /** Crape myrtle, the tree towns plant along a street: smooth stems out of one foot, opening like a vase. */
 export function myrtle(k: Kit, x: number, y: number, z: number, o: Myrtle): void {
-  const roll = dice(o.seed), { h, r } = o, fine = o.fine ?? 1, many = o.stems ?? 5, turn = roll() * TAU, bare = h * .42, lights: V3[] = [], start: { p: V3; up: number }[] = [], leaf: Paint = { ...GREEN.shrub, c: o.leaf ?? 0x4e6139, wind: .3 }; k.push().move(x, y, z);
-  for (let i = 0; i < 150 * (.4 + .6 * fine) + r * 40; i++) { const a = roll() * TAU, u = Math.cbrt(roll()), f = roll(), wide = r * (.45 + .55 * sin(PI * min(1, .18 + .80 * f))) * u * (1 + .18 * sin(a * 3 + turn)), p: V3 = [cos(a) * wide, bare + (h - bare) * f, sin(a) * wide]; lights.push(p); }
-  for (let i = 0; i < many; i++) { const a = turn + i / many * TAU + (roll() - .5) * .6, out = r * (.22 + .16 * roll()); let up = -1; for (let j = 0; j <= 6; j++) { const t = j / 6; start.push({ p: [cos(a) * (.07 + out * t ** 1.5) + .03 * sin(j * 1.7 + i), bare * 1.15 * t - .06, sin(a) * (.07 + out * t ** 1.5) + .03 * cos(j * 2.1 + i)], up }); up = start.length - 1; } }
-  const w = reachOut(roll, start, lights, { step: .24, near: r * 1.5, kill: .36, gnarl: .30, bend: [0, .12, 0], most: 900 }); thicken(w, .028 + .012 * h, .006); settle(w, 1, 1); k.ground(0, .5, .6).paint({ c: 0xa08d78, m: M.leaf, v: 2, vary: .05 }); for (const run of runs(w)) if (run.length > 1 && w.r[run[0]] > .007 / fine) limb(k, run.map(i => [w.x[i], w.y[i], w.z[i]] as V3), run.map(i => w.r[i]), fine > .7 ? 7 : 4, { tile: .9 }); k.noGround();
-  let all = 0; const want = (i: number) => !w.kids[i].length ? 2 : i % 3 ? 0 : 1; for (let i = start.length; i < w.x.length; i++) if (w.r[i] <= .014) all += want(i); const most = (130 + 60 * r * (h - bare)) * fine, keep = min(1, most / all), size = min(1.3, (.50 + .05 * r) / sqrt(max(.3, min(1, all / most) * fine)));
-  for (let i = start.length; i < w.x.length; i++) { if (w.r[i] > .014) continue; const end = !w.kids[i].length, cards = want(i); for (let j = 0; j < cards; j++) { if (roll() > keep) continue; const p: V3 = [w.x[i], w.y[i], w.z[i]], o_ = unit(p[0], .55 * r + (p[1] - bare) * .5, p[2]), v = unit(o_[0] + (roll() - .5) * 1.4, .35 + (roll() - .5) * .9, o_[2] + (roll() - .5) * 1.4), s = unit(...cross(v, unit(o_[0] + (roll() - .5) * 1.1, o_[1] + .3, o_[2] + (roll() - .5) * 1.1))), l = size * (.75 + .5 * roll()), f = ease(bare * .8, h, p[1]); k.paint(leaf).spray([p[0] - v[0] * l * .3, p[1] - v[1] * l * .3, p[2] - v[2] * l * .3], v, s, l, l, { out: o_, dim: .50 + .3 * f, tip: .66 + .34 * f, droop: .15, rows: 1, flip: roll() < .5 }); if (o.bloom !== undefined && end && roll() * 100 < (o.much ?? 55)) { const q = l * .6; k.paint({ ...GREEN.bloom, c: o.bloom }).spray([p[0] + v[0] * l * .3, p[1] + v[1] * l * .3, p[2] + v[2] * l * .3], v, s, q, q * .8, { out: o_, dim: .85, tip: 1, rows: 1, flip: roll() < .5 }); } } }
+  const roll = dice(o.seed), { h, r } = o, fine = o.fine ?? 1, near = fine > .7, many = o.stems ?? 5, turn = roll() * TAU, bare = h * .40, green: Paint = { ...GREEN.shrub, c: o.leaf ?? 0x55683a, wind: .3 }, all: Bunch[] = [], start: { p: V3; up: number }[] = [], size = (.34 + .12 * r) * fine ** -.15, n = Math.round((10 + 8 * r) * (.6 + .4 * fine)); k.push().move(x, y, z);
+  for (let i = 0; i < n; i++) { const f = (i + .5) / n, a = turn + i * 2.39996 + (roll() - .5) * .6, q = r * (1 - size / r * .7) * sqrt(f) * (1 + .16 * sin(a * 3 + turn)) * (i % 5 === 4 ? .6 : 1), y_ = bare + (h - size * .7 - bare) * (1 - .70 * f ** 1.5 - .30 * roll()) * (i % 5 === 4 ? .60 : 1); all.push({ c: [cos(a) * q, y_, sin(a) * q], r: size * (.75 + .55 * roll()), flat: .85, out: unit(cos(a) * q / r, .55, sin(a) * q / r), paint: toned(green, .86 + .3 * roll()) }); }
+  start.push({ p: [0, -.06, 0], up: -1 }); for (let i = 0; i < many; i++) { const a = turn + i / many * TAU + (roll() - .5) * .6, out = r * (.20 + .16 * roll()); let up = 0; for (let j = 1; j <= 4; j++) { const t = j / 4; start.push({ p: [cos(a) * (.05 + out * t ** 1.4) + .03 * sin(j * 1.7 + i), bare * 1.05 * t, sin(a) * (.05 + out * t ** 1.4) + .03 * cos(j * 2.1 + i)], up }); up = start.length - 1; } }
+  const w = branch(roll, start, all.map(b => b.c), { step: near ? .35 : .6, from: 1, way: .25, rise: -.06, gnarl: .07 }); thicken(w, .030 + .011 * h, .008); settle(w, 1, 1); const cards: Card[] = []; wear(roll, cards, all, min(.80, .42 + .07 * r) * fine ** -.35, b => max(3, Math.round((near ? 9 : 6) * (b.r / size) ** 1.5)), { under: .15, up: .3 }); const light = among(cards, 1.6), dim = shaded(light);
+  k.ground(0, .5, .6).paint({ c: 0xa08d78, m: M.leaf, v: 2, vary: .05 }); for (const run of runs(w)) if (run.length > 1 && w.r[run[min(1, run.length - 1)]] > .009 / fine) limb(k, run.map(i => [w.x[i], w.y[i], w.z[i]] as V3), run.map(i => w.r[i]), near ? 7 : 4, { tile: .9, dim: i => dim([w.x[run[i]], w.y[run[i]], w.z[run[i]]]) }); k.noGround(); hang(k, cards, light);
+  if (o.bloom !== undefined) for (const c of cards) { if (c.out[1] < .1 || roll() * 100 > (o.much ?? 55) * .8) continue; const q = c.l * .62, a = light([c.at[0] + c.d[0] * c.l, c.at[1] + c.d[1] * c.l, c.at[2] + c.d[2] * c.l]); k.paint({ ...GREEN.bloom, c: o.bloom }).spray([c.at[0] + c.d[0] * c.l * .62, c.at[1] + c.d[1] * c.l * .62 + .03, c.at[2] + c.d[2] * c.l * .62], c.d, c.s, q, q * .8, { out: a.way, dim: .85 * min(1, .4 + a.open), tip: min(1, .5 + a.open), rows: 1, flip: c.flip }); }
   k.pop();
 }
 /** Grass that nobody cuts, standing round a ring of its own, `h` high and about `w` across. `n` under three is a few blades and no more. */
@@ -260,20 +297,20 @@ export function potted(k: Kit, x: number, y: number, z: number, kind: Potted, s 
 
 /** Red cedar. Every one is a slightly different flame. */
 export function cedar(k: Kit, x: number, y: number, z: number, h: number, seed: number): void {
-  const roll = dice(seed), leaf: Paint = { ...GREEN.shrub, c: 0x394730, vary: .08 }; k.push().move(x, y, z).paint(BARK); limb(k, [[0, -.1, 0], [.03, h * .3, .02], [0, h * .8, 0]], [.15, .11, .03], 7, { tile: .9 });
-  for (let i = 0; i < 9; i++) { const t = (i + .5) / 9, wide = h * .19 * (1 - t) ** .75 * (.85 + .35 * roll()) + .12, a = roll() * TAU, off = wide * .22; heap(k, cos(a) * off, h * (.10 + .86 * t), sin(a) * off, wide, h * .085, wide * (.85 + .3 * roll()), leaf, { size: max(.35, wide * .85), n: Math.round(16 + 14 * (1 - t)), dark: .34 }); }
-  k.pop();
+  const roll = dice(seed), turn = roll() * TAU, green: Paint = { ...GREEN.pine, v: LEAF.plume, c: 0x3a4a2f, wind: .16 }, lean = (roll() - .5) * .07, n = Math.round(50 + h * 19), cards: Card[] = [], big = .46 + .045 * h; k.push().move(x, y, z);
+  for (let i = 0; i < n; i++) { const v = 1 - sqrt(1 - .985 * (i + .5) / n), a = i * 2.39996 + turn, q = (h * .20 * (1.02 - v) ** .72 * min(1, .55 + v * 6) * (1 + .20 * sin(a * 3 + v * 7 + turn) + .12 * sin(a * 5 - v * 11)) + .05) * (i % 4 === 3 ? .5 : .82), d = unit(cos(a) * (.62 - .42 * v) + (roll() - .5) * .6, .72 + .4 * v + (roll() - .5) * .4, sin(a) * (.62 - .42 * v) + (roll() - .5) * .6), l = big * (.66 + .5 * roll()) * (1.05 - .4 * v), p: V3 = [cos(a) * q + lean * h * v, h * (.05 + .90 * v), sin(a) * q]; cards.push({ at: [p[0] - d[0] * l * .45, max(.02, p[1] - d[1] * l * .45), p[2] - d[2] * l * .45], d, s: unit(...cross(d, unit(roll() - .5, roll() - .5, roll() - .5))), l, w: l * .86, paint: toned(green, .84 + .3 * roll()), out: unit(cos(a), .35, sin(a)), dim: 1, tip: 1, droop: 0, flip: roll() < .5 }); }
+  const light = among(cards, 2); k.paint(BARK); limb(k, [[0, -.1, 0], [lean * h * .3, h * .3, .02], [lean * h * .8, h * .8, 0]], [.02 * h, .014 * h, .02], 7, { tile: .9, dim: () => .5 }); hang(k, cards, light); k.pop();
 }
 export function specimen(opt: Record<string, string | number | boolean> = {}): Mesh {
   const k = new Kit(Number(opt.seed ?? 7) * 131 + 5), n = (a: string, d: number) => Number(opt[a] ?? d), seed = n('seed', 7), fine = n('fine', 1);
   if (opt.floor) k.paint({ c: 0x6f6a4c, m: M.ground, v: 5 }).box(60, .2, 60, 0, -.2, 0);
   switch (String(opt.kind ?? 'oak')) {
-    case 'palm': sabal(k, 0, 0, 0, { h: n('h', 6.5), seed }); break;
-    case 'pine': loblolly(k, 0, 0, 0, { h: n('h', 19), seed, fine, ...(opt.girth ? { girth: n('girth', .3) } : {}), ...(opt.crown ? { crown: n('crown', .42) } : {}) }); break;
+    case 'palm': sabal(k, 0, 0, 0, { h: n('h', 6.5), seed, fine }); break;
+    case 'pine': loblolly(k, 0, 0, 0, { h: n('h', 19), seed, fine, ...(opt.girth ? { girth: n('girth', .3) } : {}), ...(opt.crown ? { crown: n('crown', .42) } : {}), ...(opt.wide ? { wide: n('wide', 1) } : {}) }); break;
     case 'scrub': scrub(k, 0, 0, 0, n('h', 1), n('n', 14), seed); break;
     case 'banana': bananas(k, 0, 0, 0, n('h', 2.6), 8, seed); break;
     case 'bush': bush(k, 0, 0, 0, { r: n('r', 1.2), h: n('h', 1.7), seed, ...(opt.bloom ? { bloom: 0xd2688f, much: 55 } : {}) }); break;
-    case 'myrtle': myrtle(k, 0, 0, 0, { h: n('h', 4.6), r: n('r', 1.9), seed, fine, ...(opt.bloom ? { bloom: 0xc9587c } : {}) }); break;
+    case 'myrtle': myrtle(k, 0, 0, 0, { h: n('h', 4.6), r: n('r', 1.9), seed, fine, ...(opt.bloom ? { bloom: 0xc9587c } : {}), ...(opt.leaf ? { leaf: n('leaf', 0) } : {}) }); break;
     case 'snag': snag(k, 0, 0, 0, n('h', 13), seed); break;
     case 'cedar': cedar(k, 0, 0, 0, n('h', 7), seed); break;
     case 'thicket': { const roll = dice(seed * 77 + 3); for (let i = 0; i < 6; i++) bush(k, -3.6 + i * 1.42 + (roll() - .5) * .5, 0, (roll() - .5) * 1.6, { r: 1.0 + .5 * roll(), h: 1.9 + 1.5 * roll(), seed: seed * 10 + i }); for (let i = 0; i < 4; i++) bush(k, -4.4 + i * 2.9 + (roll() - .5), 0, 1.5 + .4 * roll(), { r: .8, h: .9 + .5 * roll(), seed: seed * 20 + i, n: 24 }); break; }
@@ -288,9 +325,16 @@ export function specimen(opt: Record<string, string | number | boolean> = {}): M
       break;
     }
     case 'pots': { const kinds: Potted[] = ['geranium', 'marigold', 'herb', 'fern', 'tomato', 'snake', 'aloe']; for (const [i, w] of kinds.entries()) { k.paint({ c: 0xa0604a, m: M.stone }).lathe([[.10, 0], [.13, .19], [.145, .195], [.14, .24], [.12, .235], [.12, .20], [.001, .20]], 18, (i - 3) * .62, 0, 0, { caps: false }); potted(k, (i - 3) * .62, .21, 0, w, 1.2); } break; }
+    case 'row': {
+      // All of them side by side, near ones and far ones, for looking at.
+      liveOak(k, -40, 0, 0, { r: 7.6, h: 9.6, girth: .62, fork: 2.1, seed: 11, moss: .8, low: .36 }); liveOak(k, -22, 0, 0, { r: 7.5, h: 9, seed: 7, moss: 1, fine: .5 }); liveOak(k, -8, 0, 0, { r: 4, h: 13, seed: 58, moss: .2, low: .26, habit: 'egg', leaf: 0x4c5c33, fine: .5 }); liveOak(k, 2, 0, 0, { r: 3.6, h: 14, seed: 91, low: .2, habit: 'spire', leaf: 0x5c6d38, fine: .5 });
+      loblolly(k, 12, 0, 0, { h: 19, seed: 7, crown: .44 }); loblolly(k, 22, 0, 0, { h: 23, seed: 12, crown: .40, fine: .5 }); loblolly(k, 31, 0, 0, { h: 10, seed: 31, crown: .72, fine: .5 }); sabal(k, 38, 0, 0, { h: 7, seed: 3 }); sabal(k, 43, 0, 0, { h: 5, seed: 9, fine: .5 }); myrtle(k, 49, 0, 0, { h: 5, r: 2.2, seed: 5, fine: .5 }); cedar(k, 55, 0, 0, 7, 6); cedar(k, 59, 0, 0, 9.5, 8); break;
+    }
+    // One of a kind (land/kinds.ts) as it grows and, next to it, as its picture. They have to look the same.
+    case 'pair': for (const [i, n_] of String(opt.of ?? '0-4').split('-').map(Number).entries()) { const kind = KINDS[n_], o = kind.opt, f = Number(o.fine ?? .5), s = { r: Number(o.r), h: Number(o.h), seed: Number(o.seed) }; if (o.kind === 'oak') liveOak(k, i * 26, 0, 0, { ...s, moss: Number(o.moss), fine: f, ...(o.low ? { low: Number(o.low) } : {}), ...(o.habit ? { habit: o.habit as Oak['habit'] } : {}), ...(o.leaf ? { leaf: Number(o.leaf) } : {}) }); else loblolly(k, i * 26, 0, 0, { h: s.h, seed: s.seed, fine: f, girth: Number(o.girth), crown: Number(o.crown), ...(o.wide ? { wide: Number(o.wide) } : {}) }); k.plant(n_, i * 26 + 13, 0, 0, kind.high); } break;
     case 'heap': heap(k, 0, 1.2, 0, 1.2, .6, .8, GREEN.shrub); break;
     case 'grass': for (let i = 0; i < 40; i++) tuft(k, k.range(-2, 2), 0, k.range(-2, 2), k.range(.2, .5), 3, GREEN.weed); break;
-    default: liveOak(k, 0, 0, 0, { r: n('r', 7.5), h: n('h', 9), seed, moss: n('moss', 1), fine });
+    default: liveOak(k, 0, 0, 0, { r: n('r', 7.5), h: n('h', 9), seed, moss: n('moss', 1), fine, ...(opt.low ? { low: n('low', .3) } : {}), ...(opt.habit ? { habit: opt.habit as Oak['habit'] } : {}), ...(opt.leaf ? { leaf: n('leaf', 0) } : {}) });
   }
   return k.build();
 }

@@ -25,7 +25,7 @@ export const door: Script = noon('door', function* (s) {
   ], { self: 'wait', knew: [`tape ${EYE.tape}`, `shadow ${shade(20)}`], touches: ['robot', 'pim'] });
   let end: End | 'caught' | '' = '', caught = false;
   if (go === 'go' && first(20).goes === 'left') {
-    s.thing('robot', 'bot.piano', 'collar').hear('step', undefined, { at: 'bot.piano', gain: .2 }).rest(1.2).hear('pianoNote', 'One note.', { at: 'hall.piano', force: .5 }).me({ mark: 'bot.near', look: 'bot.piano' }).say(FINCH, 'That’s the A.', { to: JO }).does(FINCH, 'clap').rest(1).say(PIM, 'It’s *done* it.', { to: JO }).see('She’s still holding the card.');
+    s.thing('robot', 'bot.piano', 'collar').go(PIM, 'bot.pim', { gait: 'walk', gaze: 'bot.piano', meanwhile: true }).hear('step', undefined, { at: 'bot.piano', gain: .2 }).rest(1.2).hear('pianoNote', 'One note.', { at: 'hall.piano', force: .5 }).me({ mark: 'bot.near', look: 'bot.piano' }).say(FINCH, 'That’s the A.', { to: JO }).does(FINCH, 'clap').rest(1).say(PIM, 'It’s *done* it.', { to: JO }).see('She’s still holding the card.');
     const { a } = yield* s.ask('again', [
       { id: 'again', say: 'Put it back on the line, for Pim', on: 'bot.piano', how: 'carry', cost: 10, weigh: true, aside: 'It’s done it once. Everybody saw.' },
       { id: 'done', say: 'Turn it off while it’s winning', on: 'bot.piano', how: 'turn', weigh: true, aside: 'It’s never once worked twice.' },
@@ -39,10 +39,10 @@ export const door: Script = noon('door', function* (s) {
       if (card === 'hear') s.does(PIM, 'read').say(PIM, '“This is a pelican. It’s going to go wrong. Please could nobody help it.”', { how: 'reading the card' }).rest(1.8).say(ODIE, 'It *didn’t* go wrong.', { to: PIM }).rest(.8).say(PIM, 'I know.', { to: ODIE }).looks(PIM, `p:${JO}`).rest(1.6);
       else s.see('She folds it up until it won’t fold any more, and puts it in the piano.').hear('pianoNote', undefined, { at: 'hall.piano', force: .2 }).say(FINCH, 'That’s the A again.', { to: JO }).rest(1.4);
     }
-    else s.me({ act: 'carry', at: 'bot.start' }).thing('robot', 'bot.start', 'collar');
+    else s.go(PIM, 'hall.startLine', { gait: 'walk', gaze: 'bot.start', meanwhile: true }).me({ mark: 'bot.line', look: 'bot.start', act: 'carry', at: 'bot.start' }).thing('robot', 'bot.start', 'collar');
   } else s.pass(10);
   if (!end) {
-    s.say(PIM, 'This is—', { to: JO }).rest(.8).thing('robot', 'bot.mid', 'collar').hear('step', undefined, { at: 'bot.mid', gain: .2 }).say(ODIE, `Tape, ${say(EYE.tape)}. Window, ${say(shade(30))}.`, { to: JO }).see('It doesn’t follow the tape. It follows the shadow of the window, which is going the other way.').does(ODIE, 'nod').go(ODIE, 'bot.odie2', { gait: 'run' }).thing('robot', 'bot.door', 'collar').say(ODIE, 'It’s going out the *door*. Should I turn it around? Should I stop it? Jo?', { to: JO }).me({ mark: 'bot.jo', look: 'bot.door' });
+    s.say(PIM, 'This is—', { to: JO }).rest(.8).thing('robot', 'bot.mid', 'collar').hear('step', undefined, { at: 'bot.mid', gain: .2 }).say(ODIE, `Tape, ${say(EYE.tape)}. Window, ${say(shade(30))}.`, { to: JO }).see('It doesn’t follow the tape. It follows the shadow of the window, which is going the other way.').does(ODIE, 'nod').go(ODIE, 'bot.odie2', { gait: 'run', gaze: 'bot.door', meanwhile: true }).thing('robot', 'bot.door', 'collar').me({ mark: 'bot.jo', look: 'bot.door' }).say(ODIE, 'It’s going out the *door*. Should I turn it around? Should I stop it? Jo?', { to: JO });
     const { a } = yield* s.ask('help', [
       { id: 'let', say: '“Please stop helping.”', on: `p:${ODIE}`, how: 'talk', weigh: true, aside: 'I want to see what it thinks a door is.' },
       { id: 'catch', say: 'Catch it', on: 'bot.door', how: 'take', weigh: true, aside: 'It’s a whole winter, and it’s heading for a river.' },
@@ -53,7 +53,7 @@ export const door: Script = noon('door', function* (s) {
         { id: 'down', say: 'Put it down, facing the way it was', on: 'me', how: 'put', weigh: true, aside: 'It’s still got its battery.' },
         { id: 'back', say: 'Carry it back to the line', on: 'bot.mid', how: 'carry', weigh: true, aside: 'It can see out of both eyes. That’s all that’s wrong with it.' },
       ], { self: 'down', touches: ['robot', 'pim'] });
-      if (b === 'back') { end = 'caught'; s.me({ mark: 'bot.near', look: 'bot.piano', act: 'hold', at: 'bot.piano' }).thing('robot', 'bot.piano', 'collar').see('You walk it all the way down the tape, bent double, with your thumb over one of its eyes.').hear('pianoNote', 'One note.', { at: 'hall.piano', force: .5 }).say(FINCH, 'That’s the A.', { to: JO }).does(FINCH, 'clap').rest(1).say(PIM, 'You *did* that.', { to: JO }).say(JO, 'Only the one eye.', { to: PIM }).rest(1.8); }
+      if (b === 'back') { end = 'caught'; s.go(PIM, 'bot.pim', { gait: 'walk', gaze: 'bot.piano', meanwhile: true }).me({ mark: 'bot.near', look: 'bot.piano', act: 'hold', at: 'bot.piano' }).thing('robot', 'bot.piano', 'collar').see('You walk it all the way down the tape, bent double, with your thumb over one of its eyes.').hear('pianoNote', 'One note.', { at: 'hall.piano', force: .5 }).say(FINCH, 'That’s the A.', { to: JO }).does(FINCH, 'clap').rest(1).say(PIM, 'You *did* that.', { to: JO }).say(JO, 'Only the one eye.', { to: PIM }).rest(1.8); }
     }
   }
   if (!end) {

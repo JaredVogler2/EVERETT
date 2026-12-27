@@ -6,6 +6,7 @@
 // origin with the ground (or deck) at y = 0.
 
 import type { Patches } from './bounce/patches.ts';
+import type { Nursery } from './land/nursery.ts';
 import { kindOf, M, type Mat } from './surfaces.ts';
 export { M, type Mat };
 
@@ -70,6 +71,8 @@ export interface Mesh {
   bed?: Bed;
   /** Trees that stand too far off to be built, eight numbers to a tree (land/kinds.ts). */
   trees?: Float32Array;
+  /** Every kind of tree taken down as a list of limbs and sprays, for the ones that stand near enough (land/nursery.ts). Only the land brings it. */
+  nursery?: Nursery;
   /** The same thing boiled down to flat parts, for working out what light comes back off it. Only when asked for. */
   flat?: Patches;
   /** Named points in the piece's own space. */
@@ -196,6 +199,7 @@ export class Kit {
   private step(p: V3): V3 { const m = this.m; return [m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[4] * p[0] + m[5] * p[1] + m[6] * p[2], m[8] * p[0] + m[9] * p[1] + m[10] * p[2]]; }
 
   /** How much bigger than written things come out just now. */
+  /** What the next thing will wear, and how much bigger than it says it will be, for whoever writes things down instead of building them. */ get wears(): { c: number; id: number; big: number } { return { c: this.cur.c, id: this.cur.m + 16 * this.cur.v, big: this.girth() }; }
   private girth() { const m = this.m; return Math.cbrt(Math.abs(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]))); }
   /** Enough sides for something this big round to look round. Small things keep what they were given. */
   private round(seg: number, r: number, k = 1) { const m = this.cur.m; r *= this.girth(); return r < .035 || m === M.leaf || m === M.ground ? seg : Math.max(seg, Math.min(44, Math.round((6 + 31 * Math.sqrt(r)) * k))); }
@@ -257,10 +261,10 @@ export class Kit {
   private face(a: number, b: number, c: number) { this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c; }
 
   /** A net of corners, `rows` by `cols` meshes of it, for whatever has to say for itself where its pattern lies: bark round a limb, or a leaf that isn't flat. Counter-clockwise from the front when u goes right and v goes up. */
-  net(rows: number, cols: number, at: (r: number, c: number) => { p: V3; n: V3; u: number; v: number; dim?: number; /** Of the paint's own. */ wind?: number; /** 0 a whole leaf, 1 none of it left: for the ragged end of something. */ thin?: number }): this {
-    const leaf = this.cur.m === M.leaf && this.cur.v >= 4; this.shade(); this.grow((rows + 1) * (cols + 1), leaf ? 0 : rows * cols * 6); const s = this.nv, w = cols + 1, w0 = this.cur.wind;
-    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) { const q = at(r, c); this.cur.wind = min1(w0 * (q.wind ?? 1)); const i = this.vert(q.p, q.n, q.u, q.v, q.dim ?? 1); if (q.thin) this.mor[i * 4 + 3] = Math.round(q.thin * 255); } this.cur.wind = w0;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = s + r * w + c; if (leaf) this.grown.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); else { this.face(a, a + 1, a + w + 1); this.face(a, a + w + 1, a + w); } }
+  net(rows: number, cols: number, at: (r: number, c: number) => { p: V3; n: V3; u: number; v: number; dim?: number; /** Of the paint's own. */ wind?: number; /** 0 a whole leaf, 1 none of it left: for the ragged end of something. */ thin?: number; /** Here, instead of everywhere: how worn, how damp and what color, for ground (land/spread.ts). */ worn?: number; damp?: number; c?: number; /** No mesh is laid that touches this corner. */ out?: boolean }): this {
+    const leaf = this.cur.m === M.leaf && this.cur.v >= 4; this.shade(); this.grow((rows + 1) * (cols + 1), leaf ? 0 : rows * cols * 6); const s = this.nv, w = cols + 1, w0 = this.cur.wind, gaps = new Set<number>();
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) { const q = at(r, c); this.cur.wind = min1(w0 * (q.wind ?? 1)); const i = this.vert(q.p, q.n, q.u, q.v, q.dim ?? 1); if (q.thin) this.mor[i * 4 + 3] = Math.round(q.thin * 255); if (q.worn !== undefined) this.mor[i * 4] = Math.round(q.worn * 255); if (q.damp !== undefined) this.mor[i * 4 + 2] = Math.round(q.damp * 255); if (q.c !== undefined) for (let j = 0; j < 3; j++) this.col[i * 4 + j] = q.c >> 16 - 8 * j & 255; if (q.out) gaps.add(i); } this.cur.wind = w0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = s + r * w + c; if (gaps.size && (gaps.has(a) || gaps.has(a + 1) || gaps.has(a + w) || gaps.has(a + w + 1))) continue; if (leaf) this.grown.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); else { this.face(a, a + 1, a + w + 1); this.face(a, a + w + 1, a + w); } }
     return this;
   }
   /**
@@ -568,6 +572,8 @@ export function combed(m: Mesh): Mesh {
 const CLEAR = M.glass + 16, SMALL = .05, THIN = .007;
 /** The mark on a corner of something made for arm's length. */
 export const NEAR = 253;
+/** What glows here is lamplight that somebody painted on, for whoever looks in from too far off for the lamps themselves to count. */
+export const LAMPLIT = 64;
 
 /** A direction in two bytes. */
 function octa(d: V3): [number, number] {

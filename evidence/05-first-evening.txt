@@ -1,0 +1,111 @@
+The first evening as text: town 1, wait, keep, leave. Printed by the game. Lines starting with a number are what could be done.
+
+== EVERETT ==
+  The wheelhouse of the Soonest, tied up on the yard side. The bell cord hangs by your right hand. Behind you is the pier. Ahead is the Cut, a quarter mile of brown water, and then the town with its lamps coming on.
+  ♪ Tap. Tap-tap. Tap.
+  Tolly (some way off): Three minutes, Nell.
+[nell/look · Nell · 6:07 pm]
+   1. Lean out and look down the pier (1 min)  @ferry.port
+   2. Ask him what he’s tapping for (1 min)  @p:12
+   3. Answer the radio (1 min)  @ferry.radio
+   4. Look over the chart (1 min)  @ferry.chart
+   5. Pick up the sock (1 min)  @ferry.socks
+   6. Take the cord and wait for 6:10 (3 min)  @ferry.cord
+
+— 6:10 pm
+  ♪ The minute hand drops.
+  Tolly (some way off): That’s ten past. I think there’s somebody behind the train.
+[nell/bell · Nell · 6:10 pm]
+   1. Ring off ◆ “It’s on the board as ten past.”  @ferry.cord
+   2. Hold the boat ◆ “For however long a train is.”  @ferry.door
+
+  Nell: Give it a minute.
+  Tolly (some way off): How many minutes?
+  Nell: Four.
+  Dell (quietly): The bus goes at 6:20.
+  Nell: I know when the bus goes.
+[nell/wait · Nell · 6:10 pm]
+   1. Look at the shallows by the slip (2 min)  @ferry.shore
+   2. Tell Ruth you’re running late (2 min)  @ferry.radio
+   3. Go down and say it to their faces (2 min)  @p:23
+
+— 6:12 pm
+  Below the slipway there’s a strip of flat water, orange at this hour. A heron stands in it, minding its own business.
+  He was five. He kept one hand on my collar the whole way, and told everyone he’d swum it alone.
+[nell/wait#1 · Nell · 6:12 pm]
+   1. Tell Ruth you’re running late (1 min)  @ferry.radio
+   2. Go down and say it to their faces (1 min)  @p:23
+
+— 6:13 pm
+  Nell: Soonest for the bus. I’m four behind. Call it 6:23.
+  Ruth (on the radio): Nell. I’ve got people.
+  Nell: So have I.
+  The last car goes through. Behind it there’s a road, and a gate, and two people already running.
+— 6:14 pm
+[nell/ring · Nell · 6:14 pm]
+   1. Ring for them  @ferry.cord
+
+  ♪ The bell. Two quick. A long wait. One more.
+  The last car goes through. At the far end of the pier there’s a lamp, and a boat still under it.
+  Jo: She’s still there. Kit, she’s still there.
+[kit/run · Kit · 6:13 pm]
+   1. Run (1 min)  @pier.kit
+
+— 6:14 pm
+  ♪ The bell, right over your head. Two quick. A long wait. One more.
+  Tolly: I’ve got six and a tuba. That leaves one seat.
+  Tolly holds his hand out for the fare. You open yours. One brass token, and the shape of it printed in your palm.
+[kit/token · Kit · 6:14 pm]
+   1. See if the bird survived  @me.pocket
+   2. Ask Jo what she’s running for  @p:8
+   3. Ask whose name is on the board  @p:8
+   4. Give Tolly the token ◆ “You said you’d be there before lights out.”  @p:15
+   5. Put it in Jo’s hand ◆ “She hasn’t asked.”  @p:8
+
+  Jo: Go on. I’ll tell them you stayed.
+  Kit: That’s four times.
+  Jo: I’m not counting.
+  Kit: You’re an electrician. You count everything.
+  ♪ On the pier Jo raps the rail with a wrench. Two quick. A long wait. One more.
+  The driver’s seat of the station bus, facing the landing. Three people in the mirror. A paper strip under the wiper with three holes punched in it.
+  Station (on the radio): Station for the bus. I’m setting the marsh gate. What time do I give them?
+  Say it now and I’m held to it. The gate shuts behind the 6:31.
+[ruth/gate · Ruth · 6:18 pm]
+   1. Look in the mirror  @bus.mirror
+   2. Look for the ferry  @bus.ahead
+   3. Check the wing mirror  @bus.wing
+   4. Count the punches  @bus.strip
+   5. Say 6:20 ◆ “It’s what’s painted on the shelter.”  @bus.radio
+   6. Say 6:23 ◆ “Nell’ll be in at 6:23.”  @bus.radio
+
+  Ruth (on the radio): 6:20.
+  Station (on the radio): Got you. Gate’s yours.
+— 6:20 pm
+[ruth/go · Ruth · 6:20 pm]
+   1. Let the brake off  @bus.brake
+
+  ♪ The brakes let go with a long breath.
+  Out on the water the Soonest is all lit up and coming. Somebody at the rail is waving something flat and white.
+  ♪ Outside, a long breath of air. The bus.
+  A slope of ceiling with a stain like a rabbit. A lamp. Your mother on the edge of the bed with the book shut on her finger.
+  Ines: Eyes.
+  Wren: They are shut.
+  Ines: The other one.
+— 6:22 pm
+  ♪ Somebody runs across the square. Boot, sock, boot, sock. Then he stops.
+  Ari (some way off): Oh, you *absolute*—
+  Wren: What’s an absolute?
+  Ines: It’s a kind of bus.
+— 6:23 pm
+  ♪ In the kitchen drawer the spoons shiver, stop, and shiver again.
+  Wren: That’s the Soonest.
+  Ines: It’s late.
+  ♪ A lot of feet come up the ramp fast, and then slow.
+  Emmett (some way off): Well. Who’s for a walk?
+— 6:24 pm
+  ♪ Boots on the outside stair.
+  ♪ On the door. Two quick. A long wait. One more.
+  Ines: Now who could that be.
+[wren/knock · Wren · 6:24 pm]
+   1. Knock back  @wren.wall
+   2. Hide under the covers  @wren.pillow

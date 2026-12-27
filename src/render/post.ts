@@ -2,7 +2,7 @@
 // can hold a sun and a cellar at once; here corners are darkened, bright things
 // bleed a little, the eye gets used to the dark, and it is all laid down as a
 // photograph.
-import { DepthTexture, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector4, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
+import { DepthTexture, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import { COMMON } from './glsl.ts';
 import { look } from './look.ts';
 
@@ -10,7 +10,17 @@ const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.x
 /** Light was squeezed below one so that the edges of bright things could be averaged; this lets it out again. */
 const OPEN = /* glsl */`vec3 opened(vec3 c){ return c/max(1.-max(c.r,max(c.g,c.b)),.0035); }`;
 const LEVELS = 6;
+/** How far the eye has opened, by how bright it all is and whether it is in a room; and how much further for a corner that is darker than the rest by so many stops. */
+export const USED_TO = /* glsl */`
+uniform float uHush, uShut;
+/* How much of a day it is. Indoors it starts as soon as there is any light in the window. By day a room is seen by daylight, and the windows may run hot. Lamplight is dimmer, but one gets used to it. Once somebody has put the lamp out it is meant to be dark. */
+float day_(){ return max(smoothstep(.02,.30,uDay.y),uShut); }
+float opened_(float lit,float cave){ float day=cave*day_(); return clamp(exp2((mix(-2.45,-1.45,day)-lit)*mix(.42,.74,cave)),.60,mix(1.9,mix(mix(9.,2.6,uHush),mix(9.,22.,uShut),day),cave)); }
+/* It opens up a little for a dark corner without letting go of the street, and in a room it doesn't open all the way for a window. */
+float lifted_(float b,float cave){ return exp2(clamp(-(b+.75)*mix(.26,.50,smoothstep(.0,.22,uDay.y))*mix(1.,.6,cave),0.,1.35)-max(0.,b-1.6)*.40*cave*uShut); }`;
 
+/** What the last picture came to. */
+export interface Seen { eye: Texture; wide: Texture; cave: number; shut: number; hush: number; /** There was no last one worth the name. */ cut: boolean }
 export interface Finish { /** Corner shade: how many looks round. 0 leaves it out. */ corners: number; bloom: boolean; msaa: number; /** How much of the lost edge to put back. */ sharp: number }
 
 export class Post {
@@ -64,12 +74,17 @@ export class Post {
         void main(){ vec3 c=vec3(0.); for(int y=-1;y<2;y++) for(int x=-1;x<2;x++) c+=texture2D(uFrom,vUv+vec2(x,y)*uStep).rgb*float((2-abs(x))*(2-abs(y))); gl_FragColor=vec4(mix(texture2D(uSame,vUv).rgb,c/16.,uMix),1.); }`, { uFrom: tex(), uSame: tex(), uStep: v2(), uMix: { value: .6 } }),
       // How bright it is on the whole, with more said by the middle; and how long it takes to get used to it.
       eye: mat(/* glsl */`
-        uniform sampler2D uFrom, uWas; uniform float uEase, uCave;
-        void main(){ float s=0.,w=0.; vec3 tone=vec3(0.); for(int y=0;y<9;y++) for(int x=0;x<16;x++){ vec2 uv=(vec2(x,y)+.5)/vec2(16.,9.); float k=1.-.55*length((uv-.5)*1.6); vec3 c=textureLod(uFrom,uv,0.).rgb; float l=dot(c,vec3(.2126,.7152,.0722)); s+=k*log2(clamp(l,.0004,mix(16.,.20,uCave))); tone+=k*c/(l+.002); w+=k; } tone/=w; vec4 now=vec4(s/w,tone.r,tone.b,1.); gl_FragColor=mix(texelFetch(uWas,ivec2(0),0),now,uEase); }`, { uFrom: tex(), uWas: tex(), uEase: { value: 1 }, uCave: { value: 0 } }),
+        uniform sampler2D uFrom, uWas; uniform float uEase, uCave, uShut;
+        void main(){
+          float s=0.,w=0.,ls[144]; for(int y=0,i=0;y<9;y++) for(int x=0;x<16;x++,i++){ vec2 uv=(vec2(x,y)+.5)/vec2(16.,9.); float k=1.-.55*length((uv-.5)*1.6),l=log2(clamp(dot(textureLod(uFrom,uv,0.).rgb,vec3(.2126,.7152,.0722)),.0004,mix(16.,.20,uCave))); ls[i]=l; s+=k*l; w+=k; } s/=w;
+          // Nobody in a room goes by the window. What is a good deal brighter than the rest hardly counts, and then less again.
+          if(uCave*uShut>.01) for(int turn=0;turn<2;turn++){ float t=0.,v=0.; for(int y=0,i=0;y<9;y++) for(int x=0;x<16;x++,i++){ float k=(1.-.55*length((vec2(x,y)+.5)/vec2(16.,9.)*1.6-.8))*(1.-.92*uCave*uShut*smoothstep(.5,2.3,ls[i]-s)); t+=k*ls[i]; v+=k; } s=t/v; }
+          gl_FragColor=mix(texelFetch(uWas,ivec2(0),0),vec4(s,1.,1.,1.),uEase); }`, { uFrom: tex(), uWas: tex(), uEase: { value: 1 }, uCave: { value: 0 }, uShut: { value: 0 } }),
       out: mat(/* glsl */`
         uniform vec4 uWool; uniform vec3 uWoolHue;
         ${COMMON.replace('return c*(1.-uFade);', 'return c*(1.-uFade*(1.-uWool.x));')} ${OPEN}
-        uniform sampler2D uPicture, uCorner, uGlowing, uEye; uniform highp sampler2D uDepth; uniform vec4 uProj; uniform vec2 uSize; uniform float uCave;
+        uniform sampler2D uPicture, uCorner, uGlowing, uEye; uniform highp sampler2D uDepth; uniform vec4 uProj; uniform vec2 uSize; uniform float uCave; uniform vec3 uHue;
+        ${USED_TO}
         // Half as many corners as pixels: take only the ones that are on the same thing.
         float cornered(vec2 uv,vec2 px){ float z=uProj.x/(textureLod(uDepth,uv,0.).r*2.-1.+uProj.y); vec2 n=vec2(textureSize(uCorner,0)), g=uv*n-.5, i=floor(g), f=g-i; float s=0.,w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec4 c=texelFetch(uCorner,ivec2(clamp(i+vec2(x,y),vec2(0.),n-1.)),0); float d=(c.g+c.b/255.)*250., k=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)*exp(-abs(d-z)/(z*.02+.03))+1e-5; s+=c.r*k; w+=k; } return s/w; } uniform sampler2D uWide; uniform float uCorners, uBloom, uSharp; varying vec2 vUv;
         /** The whole picture as a piece of knitting. Rows are counted from the foot of it, and each one runs the other way from the one below. rgb is its light, a how much of the picture it is in front of. */
@@ -92,13 +107,15 @@ export class Post {
           if(uSharp>0.){ vec2 e=1./uSize; vec3 a=texture2D(uPicture,vUv+vec2(e.x,0.)).rgb,b=texture2D(uPicture,vUv-vec2(e.x,0.)).rgb,d=texture2D(uPicture,vUv+vec2(0.,e.y)).rgb,f=texture2D(uPicture,vUv-vec2(0.,e.y)).rgb; vec3 lo=min(p.rgb,min(min(a,b),min(d,f))),hi=max(p.rgb,max(max(a,b),max(d,f))); c=opened(clamp(p.rgb+(p.rgb*4.-a-b-d-f)*uSharp,lo,hi)); }
           if(uCorners>.5){ float ao=cornered(vUv,gl_FragCoord.xy), share=clamp(1.-p.a,0.,1.); vec3 tinted=mix(vec3(ao),vec3(1.),vec3(.10,.07,.05)*(1.-ao)); c*=mix(vec3(1.),tinted,share*.92+.08*(1.-share)); }
           if(uBloom>0.) c=mix(c,texture2D(uGlowing,vUv).rgb,uBloom);
-          vec4 seen=texelFetch(uEye,ivec2(0),0); float lit=seen.r; { vec3 cast_=vec3(seen.g,1.,seen.b); cast_/=max(dot(cast_,vec3(.2126,.7152,.0722)),.01); c/=mix(vec3(1.),clamp(cast_,.55,1.9),.40*uCave); } /* By day a room is seen by daylight, and the windows may run hot. By lamplight it stays a dim place. */ float day=uCave*smoothstep(.02,.30,uDay.y); c*=clamp(exp2((mix(-2.45,-1.45,day)-lit)*mix(.42,.74,uCave)),.60,mix(1.9,9.,uCave));
-          // The eye opens up a little for a dark corner without letting go of the street. What it goes by is broad and soft, so nothing gets an outline.
-          { float b=log2(light_(textureLod(uWide,vUv,0.).rgb)+1e-4)-lit; c*=exp2(clamp(-(b+.75)*mix(.26,.50,smoothstep(.0,.22,uDay.y))*mix(1.,.6,uCave),0.,1.35)); }
+          float lit=texelFetch(uEye,ivec2(0),0).r;
+          // Under a lamp white paper is white, after a while. Half of the color of the light in a room is lost on whoever is in there, and more of it by day; what is left is what makes it look like lamplight.
+          c/=mix(vec3(1.),pow(clamp(uHue,vec3(.12),vec3(2.4)),vec3(mix(.40,mix(.55,.82,uShut),day_()))),uCave); c*=opened_(lit,uCave);
+          // What it goes by in a corner is broad and soft, so nothing gets an outline.
+          c*=lifted_(log2(light_(textureLod(uWide,vUv,0.).rgb)+1e-4)-lit,uCave);
           vec2 q=vUv-.5; c*=1.-dot(q,q)*.26;
           if(uWool.x>.5){ float rows=max(uWool.z,uFade), all=uStill>.5?max(uWool.y,rows):uWool.y; if(rows>.999) c=vec3(0.); vec4 k=knitted(gl_FragCoord.xy,all,uStill>.5?0.:rows); c=mix(c,k.rgb,k.a); }
           gl_FragColor=vec4(film(c/max(uExposure,1e-4),gl_FragCoord.xy),1.);
-        }`, { ...look, uPicture: tex(), uCorner: tex(), uGlowing: tex(), uWide: tex(), uEye: tex(), uDepth: tex(), uProj: { value: new Vector4() }, uSize: v2(), uCave: { value: 0 }, uCorners: { value: 1 }, uBloom: { value: .05 }, uSharp: { value: .06 } }),
+        }`, { ...look, uPicture: tex(), uCorner: tex(), uGlowing: tex(), uWide: tex(), uEye: tex(), uDepth: tex(), uProj: { value: new Vector4() }, uSize: v2(), uCave: { value: 0 }, uShut: { value: 0 }, uHue: { value: new Vector3(1, 1, 1) }, uHush: { value: 0 }, uCorners: { value: 1 }, uBloom: { value: .05 }, uSharp: { value: .06 } }),
     };
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.mats.out); this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
@@ -109,8 +126,16 @@ export class Post {
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   /** The eye starts again somewhere else, and is used to it already. */
   cut() { this.first = true; }
+  /** What the last picture came to, for whoever has to know before the next one. */
+  get seen(): Seen { return { hush: this.first ? this.hush : this.mats.out.uniforms.uHush.value as number, shut: this.first ? this.shut : this.mats.out.uniforms.uShut.value as number, eye: this.eyes[0].texture, wide: this.mats.out.uniforms.uWide.value as Texture ?? this.glow[3].texture, cave: this.first ? this.cave : this.mats.out.uniforms.uCave.value as number, cut: this.first }; }
   /** 1 when the eye is in a room. It opens a good deal further in there than it ever does in the street. */
   cave = 0;
+  /** 1 in a room with four walls and a window, 0 in a wheelhouse, which is mostly windows. */
+  shut = 0;
+  /** What color the light is in there, taking one corner with another. */
+  readonly hue = new Vector3(1, 1, 1);
+  /** 1 once somebody has put out a lamp here. */
+  hush = 0;
   /** From light to the canvas. */
   develop(camera: PerspectiveCamera, dt: number) {
     const r = this.r, { mats: m, finish: f } = this, pic = this.picture.texture, depth = this.picture.depthTexture, auto = r.autoClear; r.autoClear = false;
@@ -120,9 +145,9 @@ export class Post {
       const s = m.smooth.uniforms; s.uFrom.value = this.corner.texture; s.uDepth.value = depth; s.uSize.value.set(this.corner.width, this.corner.height); proj(s.uProj.value); this.pass(m.smooth, this.smooth);
     }
     const d = m.down.uniforms; for (let i = 0; i < LEVELS; i++) { const from = i ? this.glow[i - 1] : this.picture; d.uFrom.value = from.texture; d.uStep.value.set(1 / from.width, 1 / from.height); d.uFirst.value = i ? 0 : 1; this.pass(m.down, this.glow[i]); }
-    const snap = this.first, [was, now] = this.eyes, y = m.eye.uniforms; y.uFrom.value = this.glow[Math.min(LEVELS - 1, 4)].texture; y.uWas.value = was.texture; y.uCave.value = this.cave; y.uEase.value = this.first ? 1 : 1 - Math.exp(-dt * 1.5); this.pass(m.eye, now); this.eyes = [now, was]; this.first = false;
+    const snap = this.first, [was, now] = this.eyes, y = m.eye.uniforms; y.uFrom.value = this.glow[Math.min(LEVELS - 1, 4)].texture; y.uWas.value = was.texture; y.uCave.value = this.cave; y.uShut.value = this.shut; y.uEase.value = this.first ? 1 : 1 - Math.exp(-dt * 1.5); this.pass(m.eye, now); this.eyes = [now, was]; this.first = false;
     if (f.bloom) { const u = m.up.uniforms; for (let i = LEVELS - 1; i > 0; i--) { const from = this.glow[i], to = this.glow[i - 1]; void to; u.uFrom.value = this.up(i, from).texture; u.uSame.value = this.glow[i - 1].texture; u.uStep.value.set(1 / from.width, 1 / from.height); u.uMix.value = .62; this.pass(m.up, this.room(i - 1)); } }
-    const o = m.out.uniforms; o.uCave.value += (this.cave - o.uCave.value) * (snap ? 1 : 1 - Math.exp(-dt * 1.5)); o.uPicture.value = pic; o.uCorner.value = this.smooth.texture; o.uCorners.value = f.corners > 0 ? 1 : 0; o.uGlowing.value = f.bloom ? this.room(0).texture : this.glow[0].texture; o.uWide.value = f.bloom ? this.room(2).texture : this.glow[3].texture; o.uBloom.value = f.bloom ? .055 : 0; o.uSharp.value = f.sharp; o.uEye.value = now.texture; o.uSize.value.set(this.w, this.h); o.uDepth.value = depth; proj(o.uProj.value); this.pass(m.out, null); r.autoClear = auto;
+    const o = m.out.uniforms, soon = snap ? 1 : 1 - Math.exp(-dt * 1.5); o.uHush.value += (this.hush - o.uHush.value) * soon; o.uCave.value += (this.cave - o.uCave.value) * soon; o.uShut.value += (this.shut - o.uShut.value) * soon; o.uHue.value.lerp(this.hue, snap ? 1 : 1 - Math.exp(-dt * .8)); o.uPicture.value = pic; o.uCorner.value = this.smooth.texture; o.uCorners.value = f.corners > 0 ? 1 : 0; o.uGlowing.value = f.bloom ? this.room(0).texture : this.glow[0].texture; o.uWide.value = f.bloom ? this.room(2).texture : this.glow[3].texture; o.uBloom.value = f.bloom ? .055 : 0; o.uSharp.value = f.sharp; o.uEye.value = now.texture; o.uSize.value.set(this.w, this.h); o.uDepth.value = depth; proj(o.uProj.value); this.pass(m.out, null); r.autoClear = auto;
   }
   /** Only the curtain, with whatever was there last behind it. */
   curtain() { const auto = this.r.autoClear; this.r.autoClear = false; this.mats.out.uniforms.uSize.value.set(this.w, this.h); this.pass(this.mats.out, null); this.r.autoClear = auto; }

@@ -59,6 +59,16 @@ export function hangarFrame(o?: Options): Mesh {
 }
 const SIDE_MID = -284.5;
 
+/** Where oil has gone into the wood: x, z, how far across, and how much longer than that. */
+const SOAKED = [[-289.8, -24.2, 0.9, 1.2], [-278.3, -24, 1.0, 1.1], [-302.4, -24.6, 0.8, 1.3], [-292.2, -30.6, 0.5, 2]] as const;
+/** How much of it is in the wood here, 0 to 1. It has a ragged edge, runs along the boards farther than across them, and a few drips got away. */
+const soaked = (x: number, z: number): number => SOAKED.reduce((most, [cx, cz, r, l], i) => {
+  const dx = (x - cx) / l, dz = z - cz, a = Math.atan2(dz, dx), d = Math.hypot(dx, dz) / r, rag = 0.13 * Math.sin(a * 2 + i * 2.1) + 0.09 * Math.sin(a * 5 + i * 4.7) + 0.05 * Math.sin(a * 11 + i) + 0.10 * (hash(Math.floor(z / 0.232), i) - 0.5);
+  let s = Math.max(0, Math.min(1, (1.08 + rag - d) / 0.62)); s = s * s * (3 - 2 * s) * (0.8 + 0.2 * hash(Math.round(x * 6), Math.round(z * 6)));
+  for (let j = 0; j < 4; j++) { const b = hash(i, j) * 6.28, q = r * (1.2 + hash(j, i) * 0.55); s = Math.max(s, 0.7 * Math.max(0, 1 - Math.hypot(x - cx - Math.cos(b) * q * l, z - cz - Math.sin(b) * q) / (0.05 + 0.08 * hash(i, j, 2)))); }
+  return Math.max(most, s);
+}, 0);
+
 /** Concrete where things roll, end-grain blocks where people kneel, and yellow lines that have been argued with. */
 function floor(k: Kit, o?: Options) {
   k.noGround();
@@ -67,7 +77,13 @@ function floor(k: Kit, o?: Options) {
     const r = hash(x, z), c = r < 0.08 ? Q.slabPale : r > 0.94 ? tint(Q.slab, Q.tar.c, 0.42) : tint(Q.slab, 0x6e6a60, hash(z, x) * 0.5), e = (n: number) => Y + (hash(x, z, n) - 0.5) * 0.006, q = 0.008;
     k.paint({ ...c, vary: 0.03 }).quad([x + q, e(1), z + 29 / 14 - q], [x + 2 - q, e(2), z + 29 / 14 - q], [x + 2 - q, e(3), z + q], [x + q, e(4), z + q]);
   }
-  for (let i = 0; i < 56; i++) { const z = H.z0 + (LINE.z - H.z0) * i / 56, d = (LINE.z - H.z0) / 56; let x = H.x0 as number; while (x < H.x1 - 0.05) { const l = Math.min(H.x1 - x, 2.0 + hash(x, i) * 1.9); k.paint({ ...tint(Q.block, hash(x, i, 4) < 0.5 ? 0x4b3f35 : 0x8d7a64, hash(i, x) * 0.45), vary: 0.04 }).quad([x + 0.004, Y, z + d - 0.004], [x + l - 0.004, Y, z + d - 0.004], [x + l - 0.004, Y, z + 0.004], [x + 0.004, Y, z + 0.004]); x += l; } }
+  for (let i = 0; i < 56; i++) { const z = H.z0 + (LINE.z - H.z0) * i / 56, d = (LINE.z - H.z0) / 56; let x = H.x0 as number; while (x < H.x1 - 0.05) { const l = Math.min(H.x1 - x, 2.0 + hash(x, i) * 1.9); k.paint({ ...tint(Q.block, hash(x, i, 4) < 0.5 ? 0x4b3f35 : 0x8d7a64, hash(i, x) * 0.45), vary: 0.04 }); const x0 = x, near = SOAKED.some(([cx, cz, r, w]) => Math.abs(z + d / 2 - cz) < r * 2 && x0 < cx + r * w * 2 && x0 + l > cx - r * w * 2);
+    if (!near) k.quad([x + 0.004, Y, z + d - 0.004], [x + l - 0.004, Y, z + d - 0.004], [x + l - 0.004, Y, z + 0.004], [x + 0.004, Y, z + 0.004]);
+    else { // the board itself, cut fine enough to be darker here than there
+      const n = Math.ceil(l / 0.09), from = k.vertices, a = l - 0.008, b = d - 0.008, o = hash(i, x0, 7) * 40; k.net(2, n, (r, c) => ({ p: [x0 + 0.004 + a * c / n, Y, z + d - 0.004 - b * r / 2], n: [0, 1, 0], u: o + a * c / n, v: b * r / 2 }));
+      const col = k['col'], pos = k['pos'], rim = k['rim']; for (let v = from; v < k.vertices; v++) { const r = Math.floor((v - from) / (n + 1)), c = (v - from) % (n + 1), s = 0.74 * soaked(pos[v * 3], pos[v * 3 + 2]); for (let j = 0; j < 3; j++) col[v * 4 + j] += (((0x2f251d >> (16 - j * 8)) & 255) - col[v * 4 + j]) * s; rim.set([(c / n - 0.5) * a * 1000, (r / 2 - 0.5) * b * 1000, a * 500, b * 500], v * 4); }
+    }
+    x += l; } }
   // Lines round the bays, thinned by forty years of wheels.
   k.paint(Q.line); const worn = (a: [number, number], b: [number, number], w = 0.1) => { const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.3)); for (let i = 0; i < n; i++) { if (hash(a[0] + i, a[1], b[1]) < 0.13) continue; const p = (t: number): [number, number] => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; stripe(k, p((i + 0.02 + hash(i, a[0]) * 0.1) / n), p((i + 0.98 - hash(i, b[1]) * 0.1) / n), w, Y + 0.006); } };
   for (const [x0, x1] of [[-307.8, -296.3], [-295.7, -284.3], [-283.7, -272.9]]) { worn([x0, LINE.z + 0.35], [x1, LINE.z + 0.35]); worn([x0, LINE.z + 0.35], [x0, H.z0 + 1.6]); worn([x1, LINE.z + 0.35], [x1, H.z0 + 1.6]); }
@@ -77,7 +93,6 @@ function floor(k: Kit, o?: Options) {
   k.push().move(-296.1, Y + 0.007, -13.3).turn(Math.PI / 2).pitch(-Math.PI / 2).letters('1', 1.15, 0, 0, 0, { weight: 0.17 }).pop();
   // What has dripped, been dragged, and never quite come up.
   for (const [x, z, r, l] of [[-302.6, -13.2, 1.5, 1.4], [-299.4, -15.8, 0.6, 1], [-288, -17.4, 0.9, 1.6], [-280.5, -11.5, 0.7, 1.2], [-276.2, -18.6, 1.1, 1.8], [-292.2, -5.8, 1.0, 2.4], [-286, 2.6, 0.5, 1.2], [-297.6, 1.6, 0.6, 1.4], [-274.6, -4, 0.7, 1]] as const) blot(k, x, Y + 0.003, z, r, Q.oil, Q.slab, l);
-  for (const [x, z, r, l] of [[-289.8, -24.2, 0.9, 1.2], [-278.3, -24, 1.0, 1.1], [-302.4, -24.6, 0.8, 1.3], [-292.2, -30.6, 0.5, 2]] as const) blot(k, x, Y + 0.003, z, r, { ...Q.block, c: 0x3f3228 }, Q.block, l);
   // Tracks from the doors, where the dollies turn.
   k.paint({ ...Q.oil, c: 0x625d55, vary: 0.04 }); for (const o of [-1.25, 1.25]) { let p: [number, number] = [H.x1 + 0.1, -22 + o]; for (let i = 1; i <= 9; i++) { const t = i / 9, q: [number, number] = [H.x1 - t * 15, -22 + o + 6.4 * t * t]; if (hash(i, o) > 0.18) stripe(k, p, q, 0.15, Y + 0.0045); p = q; } }
   // The clean rectangle by the south wall where something large used to be.

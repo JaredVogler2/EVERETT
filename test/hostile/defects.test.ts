@@ -258,7 +258,45 @@ test('DEFECT 20, town/life.ts birthday(): thirteen people in five rooms for year
   const t = Town.create(99), out = new Set<string>(); for (let y = 1; y <= 4; y++) { t.advance(START + y * YEAR); for (const f of faults(t)) out.add(f); } assert.deepEqual([...out], []);
 });
 
+/** Two places with water between them and nothing that floats, or nothing at all. */
+const dry = (l: readonly { from: number; until: number; spot: string; doing: string; note?: string }[]): string => {
+  let last: (typeof l)[number] | null = null, wet = false;
+  for (const x of l) { if (['ferry', 'launch', 'bus'].includes(x.spot) || (x.note ?? '').includes('long way around')) { wet = true; continue; } if (x.doing === 'commuting') continue; if (last && !wet && walkMinutes(last.spot as SpotId, x.spot as SpotId) === Infinity) return `${last.doing} at ${last.spot} from ${hm(last.from)} to ${hm(last.until)}, and ${x.doing} at ${x.spot} at ${hm(x.from)}`; last = x; wet = false; } return '';
+};
+test('DEFECT 25, town/day.ts Day(): somebody comes off a night shift, and is still at work when they are at their own gate over the water', () => {
+  // The way home from the night and the way home from the shopping were both kept as "the way home", and the second one was taken for both.
+  // So they sorted parcels from midnight till eight in the morning, went out by their own front door, and got home from the night at a quarter to one, with the shopping. Every Saturday.
+  const t = Town.create(31), out: string[] = []; let nights = 0; for (const [a, b] of [[1082, 1097], [2215, 2245]]) {
+    t.advance(a * DAY); const late = t.living().filter(p => (t.person(p)!.job?.end ?? 0) >= DAY);
+    for (let d = a; d < b; d++) { t.advance((d + 1) * DAY); for (const p of late) { const l = t.day(p, d * DAY); if (l[0]?.doing === 'working') nights++; const x = dry(l); if (x) out.push(`${t.person(p)!.first} on day ${d}: ${x}`); } }
+  }
+  assert.ok(nights > 200, `${nights} nights looked at`); assert.deepEqual(out, []);
+});
+
+test('DEFECT 26, town/life.ts fallIll(): twelve days in the clinic with a bad back, and a cold sends them home for the evening and back again before breakfast', () => {
+  const out: string[] = []; let stays = 0; for (const [seed, d1] of [[36, 3046], [61, 7876]]) {
+    const t = Town.create(seed); t.advance((d1 + 1) * DAY); for (const e of t.events({ since: (d1 - 60) * DAY, kinds: ['ill'], limit: Infinity })) {
+      if (e.spot !== 'station') continue; const p = e.who[0]; stays++; let home = '';
+      for (let d = Math.floor(e.t / DAY); d <= d1; d++) for (const x of t.day(p, d * DAY)) { if (x.until <= e.t) continue; if (x.note === 'ill in bed') home ||= `day ${d} at ${hm(x.from)}`; else if (x.note === 'at the clinic' && home) { out.push(`town ${seed}: ${t.person(p)!.first} is ill in bed at home on ${home}, and at the clinic on day ${d} at ${hm(x.from)}`); d = d1; break; } }
+    }
+  }
+  assert.ok(stays > 8, `${stays} times somebody was kept at the clinic`); assert.deepEqual(out, []);
+});
+
+test('DEFECT 27, town/talk.ts hold(): who told them is one person, and when is when somebody else did', () => {
+  // The second teller made them surer and moved the hour, and the name stayed. In town 24 somebody has it from a neighbor who had left on the evening boat, an hour and a half after it went.
+  const t = Town.create(7), [a, b, c] = [2, 3, 5], tell = (k: Parameters<Town['tell']>[0]): void => { const r = t.tell(k); assert.ok(r.ok, r.ok ? '' : r.why); }; tell({ k: 'fact', subject: 1, what: 'means to sell', value: 1, seenBy: [a, b] }); const fact = t.beliefs(a).find(x => x.t === t.now)!.fact, it = (): { from: number; t: number; sure: number } => t.beliefs(c).find(x => x.fact === fact)!;
+  tell({ k: 'tell', from: a, to: c, fact }); const first = { from: a, t: t.now }, sure = it().sure; assert.deepEqual([it().from, it().t], [first.from, first.t]); t.advance(t.now + 90); tell({ k: 'tell', from: b, to: c, fact }); assert.ok(it().sure > sure, 'two people saw it');
+  assert.deepEqual([it().from, it().t], [b, t.now], `they have it from ${it().from}, ${(t.now - it().t) / 60} hours ago, and nobody by that number said anything then`);
+});
+
 test('DEFECT 15, town/commands.ts cash and promise: a number too large to keep is taken, and the books are ruined', () => {
   const t = Town.create(1, { residents: 240 }), p = t.living()[5], was = t.money().all, paid = t.tell({ k: 'cash', who: p, cents: 1e308, note: 'a windfall' }); assert.ok(!paid.ok || t.money().all === was, `there was $${was / 100} in the world, and now there is $${t.money().all / 100}`);
   const u = Town.create(1, { residents: 240 }), due = 2 ** 31, r = u.tell({ k: 'promise', from: 1, to: 2, what: 'to be there', due }); assert.ok(!r.ok || u.promise(r.id!)!.due === due, `due in minute ${due}, and kept as ${r.ok && u.promise(r.id!)!.due}`);
+});
+
+test('DEFECT 28, town/ties.ts season() and feel(): two friends each have a different day for the last time they met', () => {
+  const t = Town.create(7); t.advance(START + 3 * YEAR); let pairs = 0; const out: string[] = [];
+  for (const p of t.living()) for (const x of t.person(p)!.ties) { const back = x.to > p ? t.person(x.to)!.ties.find(y => y.to === p) : undefined; if (!back) continue; pairs++; if (back.met !== x.met) out.push(`${p} and ${x.to}, ${Math.round(Math.abs(back.met - x.met) / DAY)} days apart`); }
+  assert.ok(pairs > 5000, String(pairs)); assert.deepEqual(out.slice(0, 5), [], `${out.length} of ${pairs} pairs`);
 });

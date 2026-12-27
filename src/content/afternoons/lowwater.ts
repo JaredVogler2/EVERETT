@@ -60,7 +60,7 @@ export const lowwater: Script = noon('lowwater', function* (s) {
     s.thing('pole', 'me').say(NELL, 'Go and see.', { to: PIM }).go(PIM, 'ferry.steps', { gait: 'run' });
     s.cut('spit', NELL, 'spit.edge', { t: Math.max(T(14, 20), s.t + 14), look: 'sand.pim', weather: 'fair' }).put(TAM, 'sand.tam', { act: 'hop' }).put(WREN, 'sand.wren', { stance: 'crouch', act: 'sand' }).put(ODIE, 'sand.odie', { act: 'hop' }).put(PIM, 'sand.pim', { act: 'hop' }).thing('pole', 'me');
     s.see('Pim Roe’s running round and round in a circle with her arms out. She doesn’t seem to be counting it.').rest(1.4).looks(PIM, 'ferry').say(PIM, 'Nell? What’s she on?', { to: NELL }).say(NELL, 'Forty.', { to: PIM }).say(PIM, 'She *draws* forty.').say(NELL, 'She does.').say(PIM, 'So how’s she floating?').rest(1).say(NELL, 'She isn’t.');
-    s.say(TAM, 'Are we *stuck*?', { to: NELL }).say(NELL, `Till about twenty past nine.`, { to: TAM }).rest(.8).does(ODIE, 'clap').see('Nobody says anything. Then all four of them start screaming, and it takes you a second to understand that it’s joy.');
+    s.go(TAM, 'sand.near', { gait: 'run', gaze: `p:${NELL}` }).say(TAM, 'Are we *stuck*?', { to: NELL }).say(NELL, `Till about twenty past nine.`, { to: TAM }).rest(.8).does(ODIE, 'clap').see('Nobody says anything. Then all four of them start screaming, and it takes you a second to understand that it’s joy.');
     s.think('That’s the four-thirty gone, and the ten past six, and the seven-forty.');
     s.put(BRAM, 'launch.helm', { stance: 'helm' }).ride('launch', T(14, 8), T(14, 44), 'west');
     const { a } = yield* s.ask('stuck', [

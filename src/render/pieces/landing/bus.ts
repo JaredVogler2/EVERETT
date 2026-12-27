@@ -55,6 +55,8 @@ function shell(k: Kit) {
     // Rubber on the outside of the glass, and glass.
     under(k, 0.9).paint(GASKET); round(k, loop, 0, [[[-.011, .012], [-.011, -.003], [-.006, -.009], [.003, -.010], [.010, -.006], [.012, 0]]], false);
     const over = .006, w2 = x1 - x0; if (sort !== 'side') { k.clear(x0 - over, y0 - over, x1 + over, y1 + over, g); return; }
+    // Beside the driver it is one pane that winds down into the door that isn't there. It is only up when it rains.
+    if (w.front) { k.clear(x0 - over, y0 - over, x1 + over, y0 + .026, g); under(k, .7).paint(CHROME).box(w2 + .012, .008, .010, (x0 + x1) / 2, y0 + .022, g); return; }
     // The big panes are fixed. The two over them slide past each other, and somebody has always just slid one.
     const bar = y0 + (y1 - y0) * .69, gone = [.05, .22, .09, .31, .07, .16, .12][Math.floor(k.rand() * 7)] * (w2 > .8 ? 1 : .4), mid = (x0 + x1) / 2; k.clear(x0 - over, y0 - over, x1 + over, bar, g); k.clear(x0 - over, bar, mid + .02, y1 + over, g + .003).clear(mid - .02 - gone, bar, x1 + over - gone, y1 + over, g - .010);
     under(k, 0.7).paint(CHROME).box(w2 + .012, .020, .030, mid, bar - .010, g - .004).box(.014, y1 - bar + .006, .008, mid + .014, bar, g + .003).box(.014, y1 - bar + .006, .008, mid - .014 - gone, bar, g - .010).box(.010, y1 - bar + .006, .008, x1 - gone, bar, g - .010);

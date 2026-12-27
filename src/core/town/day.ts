@@ -82,17 +82,18 @@ export class Day {
       if (P.fate[p] !== HERE && P.gone[p] <= known) continue; const r = rowAt(s, p, known); if (!r) continue;
       const S = D.sheet(r), o = D.start(r); if (plain && quiet[r] && S[o + R_FROM] <= known - DAY && !(last && last.first[p])) continue; const home = S[o + R_HOME]; if (!home) continue;
       const spot = B.spot[home], old = S[o + R_FROM] <= known - DAY ? r : rowAt(s, p, known - DAY), bed = last ? last.slept(s, p, spot, r) : 0;
-      // Last night's shift coming home.
-      if (old) {
-        const h = D.get(old, R_HOURS), end = h >>> 11 & 4095, days = h >>> 23 & 127, mode = end < DAY ? 0 : D.get(old, R_JOB) >>> 21 & 7;
-        if (end >= DAY && !(last && last.never(p)) && days >> was & 1 && (mode === BOAT || mode === BUS) && !(offWas && days === WEEKDAYS_ONLY) && !gapAt(s, p, (d - 1) * DAY + (h & 2047), known - DAY)) this.home(s, p, D.get(old, R_PLACE) & 63, spot, end - DAY, D.get(old, R_JOB) >>> 16 & 31, h >>> 30 > 1);
+      // Last night's shift coming home. It is a journey of its own, whatever else they do that day.
+      let night = false; if (old && (D.get(old, R_HOURS) >>> 11 & 4095) >= DAY && nightBefore(s, p, d, old, last)) {
+        const h = D.get(old, R_HOURS), mode = D.get(old, R_JOB) >>> 21 & 7; night = true;
+        if (mode === BOAT || mode === BUS) this.home(s, p, D.get(old, R_PLACE) & 63, spot, (h >>> 11 & 4095) - DAY, D.get(old, R_JOB) >>> 16 & 31, h >>> 30 > 1, FROM_NIGHT);
       }
-      const job = S[o + R_JOB], hours = S[o + R_HOURS], place = S[o + R_PLACE], mode = job >>> 21 & 7, start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127, weak = hours >>> 30 > 1, on = days >> wd & 1 && !(off && days === WEEKDAYS_ONLY);
+      const job = S[o + R_JOB], hours = S[o + R_HOURS], place = S[o + R_PLACE], mode = job >>> 21 & 7, start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127, weak = hours >>> 30 > 1, on = days >> wd & 1 && !(off && days === WEEKDAYS_ONLY) && !(night && end < DAY);
       if (on) {
         const rides = !(job >>> 26 & OWN) && (mode === BOAT || mode === BUS);
         if ((rides || bed && !this.near(bed, place & 63)) && !gapAt(s, p, d * DAY + start, known)) { const go = bed && this.near(bed, place & 63) || this.out(s, p, bed || spot, place & 63, start, job >>> 24 & 3, D.get(r, R_CARE) > 0, weak); if (end < DAY && go && rides) this.home(s, p, place & 63, spot, end, job >>> 16 & 31, weak); }
       } else if (bed) this.home(s, p, bed, spot, UP_AT, NO_FIRM, weak);
-      else {
+      // Nobody who has just come off a night goes over for the shopping. They are asleep.
+      else if (!night) {
         const a = (d * DAY - P.born[p]) / YEAR, ht = place >>> 6 & 63;
         if (school && a >= 4 && (a < 16 || job >>> 26 & STUDIES) && apart && YARD_SIDE[spot]) { if (this.out(s, p, spot, AT.school, SCHOOL_IN, 0, false)) this.home(s, p, AT.school, spot, SCHOOL_OUT, NO_FIRM); }
         // Nobody goes over for their lunch on a day when somebody small has to be fetched at ten past three.
@@ -167,10 +168,10 @@ export class Day {
     if (this.out(s, p, from, to, need, 0, false, weak)) this.home(s, p, to, from, boat.at - w - 6, NO_FIRM, weak);
   }
   /** Finish somewhere and try to get home. */
-  private home(s: State, p: number, from: number, to: number, end: number, firm: number, weak = false): void {
+  private home(s: State, p: number, from: number, to: number, end: number, firm: number, weak = false, way = 1): void {
     const L = this.list, across = !this.near(from, to); let hop: number, hop2 = -1;
     if (across) { hop = this.hop(from); if (STATION_SIDE[to]) hop2 = UP; else if (STATION_SIDE[from]) { hop2 = hop; hop = DOWN; } } else hop = STATION_SIDE[to] ? UP : DOWN;
-    const i = this.add(p, 1, from, to, end), o = i * WIDE, r = this.rec, w = this.foot(from, STOP_FROM[hop]);
+    const i = this.add(p, way, from, to, end), o = i * WIDE, r = this.rec, w = this.foot(from, STOP_FROM[hop]);
     const water = hop2 >= 0 && !isBus(hop2) ? hop2 : hop; let kept = firm !== NO_FIRM && chance(firm === 0 ? 55 : 18, 1000, s.seed, STAY, s.lot(p), this.d) ? 10 + roll(35, s.seed, STAY_BY, s.lot(p), this.d) : 0;
     // Nobody is asked to stay past the last boat. Almost nobody.
     if (kept && across && !(this.way === CALL ? this.answers(end + kept + w + 3) > 0 : nextRun(L, water, end + kept + w + 3)) && !chance(6, 100, s.seed, STAY_BY, s.lot(p), this.d, 1)) kept = 0;
@@ -219,13 +220,13 @@ export class Day {
   /** No seat. Walk if it can be walked, wait if waiting is any use, otherwise turn round. */
   private again(i: number, r: Run): void { if (isBus(r.hop) && !this.slow[i]) this.onward(i, -1, r.at + WALK_OUT, r.hop); else if (!this.hopeless(i, r)) this.pool[r.hop].push(i); else this.turn(i); }
   private turn(i: number): void { const j = i + 1; if (j < this.n && this.rec[j * WIDE + T_WHO] === this.rec[i * WIDE + T_WHO] && this.rec[j * WIDE + T_WAY] === 1) this.off[j] = true; }
-  private hopeless(i: number, r: Run): boolean { const o = i * WIDE; if (this.rec[o + T_WAY] === 1) return false; const n = r.id >= CALLS ? { arr: r.arr + COMES + FERRY_MINUTES } : nextRun(this.list, r.hop, r.at + 1); return !n || n.arr > this.rec[o + T_NEED] + 150; }
+  private hopeless(i: number, r: Run): boolean { const o = i * WIDE; if (this.rec[o + T_WAY]) return false; const n = r.id >= CALLS ? { arr: r.arr + COMES + FERRY_MINUTES } : nextRun(this.list, r.hop, r.at + 1); return !n || n.arr > this.rec[o + T_NEED] + 150; }
   /** Whether they were over there when the last boat had gone. Somebody who turned round in the morning was not. */
   stuck(i: number): boolean { return i >= 0 && !this.off[i] && this.rec[i * WIDE + T_THERE] < 0; }
   /** Whether they set out, and never got there. */
   never(p: number): boolean { const i = this.find(p, 0); return i >= 0 && this.rec[i * WIDE + T_THERE] < 0; }
   /** Where they slept, if it was on the wrong side. 0 if they were at home. `next` is their row for the morning after. */
-  slept(s: State, p: number, home: number, next: number): number { const j = this.find(p, 1); if (j < 0) return YARD_SIDE[home] && this.way !== BRIDGE ? this.landed(s, next) : 0; const r = this.stuck(j) ? rowAt(s, p, this.d * DAY + DAWN) : 0; if (!r || !(s.days.get(r, R_HOURS) >>> 23 & 127)) return 0; const at = this.rec[j * WIDE + T_FROM]; return YARD_SIDE[at] === YARD_SIDE[home] ? 0 : YARD_SIDE[at] ? AT.office : AT.shelter; }
+  slept(s: State, p: number, home: number, next: number): number { let j = this.find(p, 1); if (j < 0) j = this.find(p, FROM_NIGHT); if (j < 0) return YARD_SIDE[home] && this.way !== BRIDGE ? this.landed(s, next) : 0; const r = this.stuck(j) ? rowAt(s, p, this.d * DAY + DAWN) : 0; if (!r || !(s.days.get(r, R_HOURS) >>> 23 & 127)) return 0; const at = this.rec[j * WIDE + T_FROM]; return YARD_SIDE[at] === YARD_SIDE[home] ? 0 : YARD_SIDE[at] ? AT.office : AT.shelter; }
   /** Off a train with everything they have, and nothing going over until the morning. */
   private landed(s: State, r: number): number {
     const D = s.days, at = this.d * DAY; let first = 0; for (; r && D.get(r, R_FROM) > at + DAWN; r = D.get(r, R_PREV)) if (D.get(r, R_HOME)) first = r; if (!first || r && D.get(r, R_HOME)) return 0;
@@ -233,6 +234,12 @@ export class Day {
   }
   /** This person's journey that day, or -1. */
   find(p: number, way: number): number { for (let i = this.first[p]; i; i = this.rec[(i - 1) * WIDE + T_NEXT]) if (this.rec[(i - 1) * WIDE + T_WAY] === way) return i - 1; return -1; }
+}
+/** The way home from last night's shift, which is not the way home from today. */
+const FROM_NIGHT = 2;
+/** Whether they worked the night that ended this morning. `old` is what they did for a living then. */
+function nightBefore(s: State, p: number, d: number, old: number, last: Day | null): boolean {
+  const h = s.days.get(old, R_HOURS), days = h >>> 23 & 127; return (h >>> 11 & 4095) >= DAY && !last?.never(p) && (days >> (weekday(d) + 6) % 7 & 1) === 1 && !(holiday(d - 1) && days === WEEKDAYS_ONLY) && !gapAt(s, p, (d - 1) * DAY + (h & 2047), d * DAY + DAWN - DAY);
 }
 /** Where a run is counted. The small boat is counted for the day, each way. */
 const row = (r: Run): number => r.id < CALLS ? r.id : CALLED + r.hop;
@@ -248,7 +255,7 @@ const put = (a: number, z: number, spot: number, act: number, who = 0, say = 0, 
 /** Small phrases, by number. Above 100 it is a boat or bus that was missed; above 1000, where they like to go. */
 /** What somebody on a course says is the name of the course. */
 const ON_COURSE = 22;
-const SAYS = ['', 'no boat that would get there in time', 'gave up and went home', 'asleep under the coats in the yard office', 'lunch at the union kitchen', 'ill in bed', 'at the clinic', 'kept late', 'staying with the family', 'the after-school club', 'with the minder', 'a day at the county office, asking', 'the week’s shopping', 'on the long way round by the bridge', 'looking in on them', 'the school holidays', 'last night’s shift', 'nobody has come yet', 'no boat back for a while', 'the launch, as a favour', 'the school gate', 'come to fetch somebody', '', 'asleep on the bench in the bus shelter', 'on the swings', 'by the swings, holding the coats'];
+const SAYS = ['', 'no boat that would get there in time', 'gave up and went home', 'asleep under the coats in the yard office', 'lunch at the union kitchen', 'ill in bed', 'at the clinic', 'kept late', 'staying with the family', 'the after-school club', 'with the minder', 'at the county office, asking about work', 'the week’s shopping', 'on the long way around by the bridge', 'looking in on them', 'the school holidays', 'last night’s shift', 'nobody has come yet', 'no boat back for a while', 'the launch, as a favor', 'the school gate', 'come to fetch somebody', '', 'asleep on the bench in the bus shelter', 'on the swings', 'by the swings, holding the coats'];
 const WAKE = word('wake'), BED = word('bed'), LEAD = word('lead'), EVENING = word('evening'), VISIT_AT = word('visit at'), VISIT_DAY = word('visit day'), PLAY = word('play'), ASKS = word('asks'), TEND = word('tend'), LUNCH = word('lunch');
 const bedAt = (s: State, p: number, a: number, d: number): number => a < 5 ? hm(19) + roll(30, s.seed, BED, s.lot(p)) : a < 12 ? hm(19, 45) + a * 4 + roll(20, s.seed, BED, s.lot(p)) : a < 18 ? hm(21, 45) + roll(50, s.seed, BED, s.lot(p)) : hm(21, 50) + roll(100, s.seed, BED, s.lot(p)) + roll(25, s.seed, BED, s.lot(p), d);
 const wakeAt = (s: State, p: number, a: number, d: number): number => (a < 12 ? hm(6, 40) : a > 64 ? hm(5, 50) : hm(6, 50)) + roll(65, s.seed, WAKE, s.lot(p)) + roll(12, s.seed, WAKE, s.lot(p), d) + (weekday(d) > 4 ? 35 : 0);
@@ -364,7 +371,8 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
   if (row && D.get(row, R_HOME)) {
     const from = s.homes.spot[D.get(row, R_HOME)], job = D.get(row, R_JOB), hours = D.get(row, R_HOURS), place = D.get(row, R_PLACE), mode = job >>> 21 & 7, flags = job >>> 26 & 63;
     const start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127, work = place & 63, boss = D.get(row, R_BOSS), care = D.get(row, R_CARE), waits = D.get(row, R_WAITS), friend = D.get(row, R_FRIEND);
-    const has = days !== 0, on = has && (days >> wd & 1) === 1 && !(holiday(d) && days === WEEKDAYS_ONLY), gone = on && gapAt(s, p, start0 + start, known) !== 0, nights = has && end >= DAY, taught = has && (job >>> 16 & 31) === NO_FIRM && !(flags & OWN), ht = place >>> 6 & 63, htAt = place >>> 12 & 2047;
+    const old = rowAt(s, p, known - DAY), night = old !== 0 && nightBefore(s, p, d, old, day.last);
+    const has = days !== 0, on = has && (days >> wd & 1) === 1 && !(holiday(d) && days === WEEKDAYS_ONLY) && !(night && end < DAY), gone = on && gapAt(s, p, start0 + start, known) !== 0, nights = has && end >= DAY, taught = has && (job >>> 16 & 31) === NO_FIRM && !(flags & OWN), ht = place >>> 6 & 63, htAt = place >>> 12 & 2047;
     const small = care && age >= 16 ? waiting(s, p, d) : 0, works = on && !gone, back = works ? backAt(s, day, row, p, small) : 0, free = !back;                       // no boat, no shift
     const bed = day.last ? day.last.slept(s, p, from, row) : 0;
     // A small one at home, whatever else there is to do.
@@ -383,12 +391,12 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
       }
     }
     // Last night's shift, and the sleep after it.
-    const old = rowAt(s, p, known - DAY); let over = !old;
+    let over = !old;
     if (old) {
       const oh = D.get(old, R_HOURS), oend = oh >>> 11 & 4095, od = oh >>> 23 & 127, ow = D.get(old, R_PLACE) & 63, om = D.get(old, R_JOB) >>> 21 & 7;
-      if (oend >= DAY && !day.last?.never(p) && od >> (wd + 6) % 7 & 1 && !(holiday(d - 1) && od === WEEKDAYS_ONLY) && !gapAt(s, p, start0 - DAY + (oh & 2047), known - DAY)) {
+      if (night) {
         const z = oend - DAY; put((oh & 2047) - DAY, z, ow, DO.working, D.get(old, R_BOSS));
-        const h = homeward(s, day, p, from, ow, om, z, waits); put(h, h + 25, spot, DO.home); put(h + 25, h + 25 + hm(7) + roll(50, s.seed, BED, s.lot(p), d), spot, DO.sleeping, 0, 16);
+        const h = homeward(s, day, p, from, ow, om, z, waits, 0, DO.working, FROM_NIGHT); put(h, h + 25, spot, DO.home); put(h + 25, h + 25 + hm(7) + roll(50, s.seed, BED, s.lot(p), d), spot, DO.sleeping, 0, 16);
       } else over = od > 0 && oend < DAY;
     }
     // Stranded over there last night.
@@ -417,6 +425,11 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
     if (age >= 3 && age < 13 && !on && !term(d)) { const o = outing(s, day, p, d, age, from, care, known); if (o) trip(day, from, LOTS[o.lot].spot, o.a, o.z, DO.out, o.by, 24, waits); }
     if (age >= 7 && age < 18 && !on && !term(d) && roll(100, s.seed, PLAY, s.lot(p), d) < 55) trip(day, from, HANGOUTS[roll(HANGOUTS.length, s.seed, PLAY, s.lot(p), d, 2)], hm(10), hm(12) + roll(120, s.seed, PLAY, s.lot(p), d, 1), DO.out, 0, 0, waits);
     if (age >= 18 && place >>> 23 >> wd & 1 && htAt < hm(18) && (day.dinners || ht !== AT.kitchen)) trip(day, from, ht, htAt, htAt + 45 + roll(80, s.seed, HAUNT_STAY, s.lot(p), d), DO.out, 0, 1000 + ht, waits);
+    // An hour out of doors before supper, on their own bank: more of them when there is nothing to get up for in the morning. Home again before anybody can come to see them.
+    if (age >= 10 && !(care && s.people.born[care] + 10 * YEAR > start0) && roll(100, s.seed, STROLL, s.lot(p), d) < [26, 26, 26, 26, 26, 62, 48][wd]) {
+      const [first, span] = wd === 5 ? [hm(13, 40), 250] : wd === 6 ? [hm(16, 40), 80] : [hm(15, 45), 125], to = strollTo(s, p, d, from), w = day.foot(from, to), at = Math.max(first + roll(span, s.seed, STROLL, s.lot(p), d, 1), back ? back + 18 + w : 0), z = Math.min(at + 25 + roll(50, s.seed, STROLL, s.lot(p), d, 2), hm(18, 40) - w);
+      if (z - at >= 15) trip(day, from, to, at, z, DO.out, 0, 1000 + to, waits);
+    }
     // The evening: in, out, or at somebody's table.
     const out = age >= 16 && (free || !nights && end <= hm(19)) ? evening(s, p, d) : 0;
     if (out === 1) { const late = htAt >= hm(18) ? ht : STATION_SIDE[from] ? AT.station : 0, at = Math.max(htAt >= hm(18) ? htAt : hm(19), back ? back + 12 + day.foot(from, late) : 0); if (late && day.near(from, late) && at < hm(20, 45)) trip(day, from, late, at, at + 70 + roll(60, s.seed, HAUNT_STAY, s.lot(p), d, 1), DO.out, 0, 1000 + late, waits); }
@@ -475,9 +488,15 @@ function turned(day: Day, i: number, from: number, boss: number, waits: number):
   const R = day.rec, o = i * WIDE, second = R[o + T_RUN1] !== 0 && R[o + T_HOP2] > 0, stop = STOP_FROM[R[o + (second ? T_HOP2 : T_HOP1)] - 1], ready = R[o + (second ? T_READY2 : T_READY1)], gone = R[o + T_MISSED] ? day.byId[R[o + T_MISSED] - 1]!.at : ready, turn = Math.max(ready, gone) + 10;
   put(ready, turn, stop, DO.waiting, boss, 1); steps(turn, stop, from, waits, 2);
 }
+/** Where people stand about before supper. Half of them go where they always go, and nobody walks to the far end of town for it. */
+const ABOUT = [AT.landing, AT.lanterns, AT.square, AT.frontSouth, AT.fishTables, AT.lampTower, AT.riseTop, AT.club, AT.hall], STROLL = word('stroll');
+function strollTo(s: State, p: number, d: number, from: number): number {
+  if (YARD_SIDE[from]) return AT.gate; if (STATION_SIDE[from]) return AT.station; if (from === AT.marshRow && s.lot(p) % 3 === 0) return AT.marshRow;
+  const usual = ABOUT[s.lot(p) % ABOUT.length], other = ABOUT[roll(ABOUT.length, s.seed, STROLL, s.lot(p), d, 3)]; const to = roll(2, s.seed, STROLL, s.lot(p), d, 4) ? usual : other; return walk(from, to) <= 12 ? to : walk(from, other) <= 12 ? other : AT.frontSouth;
+}
 const HANGOUTS = [AT.square, AT.landing, AT.fishTables, AT.repair, AT.club, AT.riseTop, AT.lampTower, AT.frontSouth, AT.hall];
-function homeward(s: State, day: Day, p: number, from: number, work: number, mode: number, z: number, waits: number, small = 0, till: number = DO.working): number {
-  const j = day.find(p, 1), f = small ? fetched(s, day, p) : null, kid = f && f.who === p && f.straight ? small : 0, by = kid ? f!.leave : 0;
+function homeward(s: State, day: Day, p: number, from: number, work: number, mode: number, z: number, waits: number, small = 0, till: number = DO.working, way = 1): number {
+  const j = day.find(p, way), f = small ? fetched(s, day, p) : null, kid = f && f.who === p && f.straight ? small : 0, by = kid ? f!.leave : 0;
   if (j < 0) { const m = mode === BOAT || mode === BUS ? FOOT : mode; return kid ? round(z, work, from, by, kid, m, waits) : wayBy(m, work, from, z, waits); }
   const off = leaves(day, j); if (off > z) put(z, off, work, till, waits);
   const t = wayOf(day, j, waits, kid, by); if (t > 0) return t;
@@ -569,7 +588,7 @@ export class Looker {
   }
   private says(p: number, k: number, spot: number, t: number): string {
     if (k >= 1000) return hauntSays(this.s.seed, this.s.lot(p), k - 1000, t % DAY);
-    if (k > 100) { const r = this.day(Math.floor(t / DAY)).byId[k - 101]; if (!r) return ''; const h = Math.floor(r.at / 60) % 12 || 12, m = r.at % 60; return r.id >= CALLS ? 'no room in the boat' : r.hop > DOWN ? 'missed the bus round' : `missed the ${h}:${m < 10 ? '0' : ''}${m}${r.hop > BACK ? ' bus' : ''}`; }
+    if (k > 100) { const r = this.day(Math.floor(t / DAY)).byId[k - 101]; if (!r) return ''; const h = Math.floor(r.at / 60) % 12 || 12, m = r.at % 60; return r.id >= CALLS ? 'no room in the boat' : r.hop > DOWN ? 'missed the bus around' : `missed the ${h}:${m < 10 ? '0' : ''}${m}${r.hop > BACK ? ' bus' : ''}`; }
     return k === ON_COURSE ? this.s.words.list[this.s.days.get(rowAt(this.s, p, t), R_JOB) & 0xffff] : SAYS[k];
   }
   /** Who was close enough to be with: the same rooms at home, the same bench or deck anywhere else. */

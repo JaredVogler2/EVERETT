@@ -59,6 +59,16 @@ def heights(sx, sy, px, py, keep=1 / 5):
     k = np.hypot(np.fft.fftfreq(n)[:, None], np.fft.fftfreq(n)[None]) * n          # waves to the tile
     return np.real(np.fft.ifft2(h * (1 - np.exp(-(k * keep) ** 2))))
 
+def crumbs(n=SIZE, seed=1909):
+    """Which spots of a thin lawn, of blown sand or of a road's edge go first: clumps, tufts, blades lying every way, and crumbs. As much of it lies under .3 as under .3 of the way."""
+    r = np.random.default_rng(seed); even = lambda a: (a - a.mean()) / a.std(); lumps = lambda s: even(blur(r.standard_normal((n, n)).astype('float32'), s))
+    fy, fx = np.fft.fftfreq(n)[:, None], np.fft.rfftfreq(n)[None]
+    def strokes(turn, long=7., wide=.85):
+        u, v = fx * np.cos(turn) + fy * np.sin(turn), fy * np.cos(turn) - fx * np.sin(turn)
+        return even(np.fft.irfft2(np.fft.rfft2(r.standard_normal((n, n))) * np.exp(-2 * np.pi ** 2 * ((long * u) ** 2 + (wide * v) ** 2)), (n, n)))
+    blades = even(np.max([strokes(np.pi * i / 9) for i in range(9)], 0))
+    return rank(lumps(24) + .85 * lumps(8) + .75 * blades + .45 * lumps(2.4))
+
 slopes = lambda h, px, py: ((np.roll(h, -1, 1) - np.roll(h, 1, 1)) / (2 * px), (np.roll(h, -1, 0) - np.roll(h, 1, 0)) / (2 * py))
 gut = lambda a: np.pad(a, ((PAD, PAD), (PAD, PAD)) + ((0, 0),) * (a.ndim - 2), mode='wrap')
 gray = lambda a: np.repeat(a[..., None], 3, -1)
@@ -81,12 +91,15 @@ for at, l in enumerate(layers):
     if l.get('kind') == 'three':
         parts = [fit(scan(p.split(':')[1])[3]) for p in l['parts']]
         parts = [np.clip((p - np.percentile(p, 1)) / (np.percentile(p, 99.5) - np.percentile(p, 1)), 0, 1) for p in parts]
-        color = np.stack(parts, -1); h = np.full((SIZE, SIZE), .5); rough = h; mask = h; relief = 0; note = ''; mean = [.5] * 3
+        color = np.stack(parts, -1); h = np.full((SIZE, SIZE), .5); rough = h; mask = crumbs(); relief = 0; note = ''; mean = [.5] * 3
     else:
         c, n, rough, _ = scan(l['name'], l.get('turn')); c = fit(c); rough = fit(rough) if rough is not None else np.full((SIZE, SIZE), .8, np.float32)
         z = np.maximum(n[..., 2], .2); sx, sy = fit(-n[..., 0] / z), fit(n[..., 1] / z)
         k = l.get('relief', 1); sx, sy = sx * k, sy * k
-        mean = c.mean((0, 1)); low = blur(c, SIZE / 6); c = c / np.maximum(low / mean, .05) ** l.get('flat', .5); mean = c.mean((0, 1))
+        # What lies on the ground lies there for a hundred meters: waves longer than this part of a tile go, in height as in color.
+        far = SIZE / l.get('even', 6)
+        if 'even' in l: sx, sy = sx - .9 * blur(sx, far), sy - .9 * blur(sy, far)
+        mean = c.mean((0, 1)); low = blur(c, far); c = c / np.maximum(low / mean, .05) ** l.get('flat', .5); mean = c.mean((0, 1))
         ratio = c / mean; gl = lum(c) / lum(c).mean(); ratio = gl[..., None] * (1 - l['hue']) + ratio * l['hue']
         if 'clip' in l: ratio = 1 + l['clip'] * np.tanh((ratio - 1) / l['clip'])
         color = np.sqrt(np.clip(ratio, 0, 4) / 4)

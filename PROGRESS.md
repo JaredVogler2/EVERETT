@@ -20,16 +20,53 @@ Branch `claude/magical-ptolemy-q0w3l1`. The study in `study/` is untouched and s
 **Three ways this could be wrong**
 
 1. *It is a picture with buttons under it.* The study already reads that way. Falsified if a cold player's first consequential act is not on an object in the world within 15 seconds of control, or if the first 90 seconds stop making sense with captions and sound off. Tested first in 00 and 03, again in 21 by a reviewer who has not seen the code.
-2. *The town is decoration.* Falsified if two histories that differ by one early act never lead an uncast resident to do something different within ten years, across at least 20 seeds, or if outcomes collapse into one shape regardless of play. Tested in 04, 07 and 18. For the first evening it held on 25 December over seeds 1 to 20 for each of its three decisions, with three gaps: in seeds 6 and 9 (the bell) and 16 (the token) one setting of the other two answers reaches nobody outside the cast (`test/came.test.ts`, [how it is counted](docs/ARCHITECTURE.md)).
+2. *The town is decoration.* Falsified if two histories that differ by one early act never lead an uncast resident to do something different within ten years, across at least 20 seeds, or if outcomes collapse into one shape regardless of play. Tested in 04, 07 and 18. Measured again on 26 December on the present rules (`node tools/reach.ts`, [output](evidence/00-reach.txt)): in each of towns 1 to 20, each of the three decisions reaches residents nobody cast. It does not do so whatever else is answered. Of 240 pairs 13 reach nobody within ten years, 11 of them at the bell. In town 12 the bell matters to two strangers in one pair of four and to none in the others.
 3. *It will not run where people are.* A river that mirrors a town is expensive. Falsified if draw calls or triangles in the busiest view exceed the budgets in [docs/LOOK.md](docs/LOOK.md) (raised with the visual program from 220 calls and 450k triangles to 350 and 1.2 M on a desktop, 250 and 600k on a phone), if the core takes over 5 s for 30 years, or if real devices miss 22 ms p95. The first two can be tested here. The last cannot, because this machine has no GPU, and will be reported as unverified rather than estimated. Tested in 04 and 19.
 
-**Next action** · See the two sections below. The 22 phases are playable in part and none is proved yet. The visual program runs alongside them from now on.
+**Next action** · See the sections below. The 22 phases are playable in part. Seven have a page of proof with what is still open in each, and none is passed. The visual program runs alongside them from now on.
 
 ## Where the phases stand
 
-Built and tested, with the proof still to be written up: the first evening from three bodies and a child's bed (00, 01, 03), both banks (02), the town (04), beliefs and the ride (05, 06), the works and its economy (07), Gus, Dell, Pim and anybody (08, 09, 10), the space between lives and its habits (11), meeting yourself (12), the table where "what would it have taken" is worked out by replay (13), twelve afternoons in other people's lives (14), saves and settings (15). Still to do: hostile runs over 100 towns on the final rules (18), measurements (19), the showcase package (20), the audit (21).
+Built, tested and written up, with open points: first contact (00), one clock (01), the town (04), beliefs and the ride (05, 06), the works and its economy (07), trying to break it (18). Built and tested, with the proof still to be written up: the first evening from three bodies and a child's bed (03), both banks (02), Gus, Dell, Pim and anybody (08, 09, 10), the space between lives and its habits (11), meeting yourself (12), the table where "what would it have taken" is worked out by replay (13), twelve afternoons in other people's lives (14), saves and settings (15). Still to do: measurements (19), the showcase package (20), the audit (21).
 
 **The afternoons and the table, state of 26 December.** All twelve afternoons have been played from first to last line, by touch at 390×844 and by mouse at 1000×625. 4,555 routes through them come to 163 different outcomes; two routes count as the same when they leave the same flags behind. Which three plans protect different people, where being quick hurts everybody and where getting ready first helps everybody is in [docs/AFTERNOONS.md](docs/AFTERNOONS.md). At the table, eight people have put in their own questions ([docs/TABLE.md](docs/TABLE.md)), and an answer can be kept. Weakest, by their maker's own account: the bus afternoon is mostly two seated talks, the hangar afternoon still puts its plan on a card, and one afternoon has 1,120 routes for four outcomes. Not checked: any of its sound, a real phone, and anybody but its maker playing.
+
+**What proving 00, 01, 04 to 07 and 18 mended, state of 26 December.** The night shift walked home twice. A cold sent people home from the clinic. A rumor carried the wrong teller's hour. Friends remembered different last meetings. Nobody was out of doors before supper. Any change of the rules refused every saved town or set it back. "It happened in March" had nothing behind it, and is an evening of its own now. People at the Payday table had already lost their jobs by the town's own book. Seven of the ten places kept in `src/content/came.ts` had to be found again, because the rules had changed (`RULES = '6'`). Measured on the way: 42 of 100 towns left alone end the same sad way, with the works shut, fewer boats and fewer people.
+
+## 00 · First contact
+Status: active
+Evidence: [first contact](evidence/00.md)
+From a clean build the bell is pulled by key and by touch and heard on the other side. Nothing is asked of another machine, and there are no errors. Open: nobody who does not know the code has played it.
+
+## 01 · One clock for every life
+Status: active
+Evidence: [one clock](evidence/01.md)
+The same answers give the same world on five clocks, with 28 pauses, and in any storage order, and what is drawn keeps to the same minute. Open: nobody has been asked whether the eight evenings make sense to them.
+
+## 04 · A town of people with somewhere to be
+Status: active
+Evidence: [the town](evidence/04.md)
+2,131 people on the first evening, thirty years, every cent accounted for. Open: about 28 couples live in two houses, and one launch is run by the same person thirteen and a half hours a day.
+
+## 05 · Private worlds
+Status: active
+Evidence: [what people know](evidence/05.md)
+Every rumor is followed from teller to teller, a changed secret moves nobody, and a misheard line can be put right. Open: the town itself never mishears anybody, attention and things in the way exist only in written scenes, and nobody else has judged the voices.
+
+## 06 · A promise that might cost you
+Status: active
+Evidence: [what a word is worth](evidence/06.md)
+New: an evening in March where the same words work once and fail once, and the token is somebody else's. Open: the pump cannot be met while playing.
+
+## 07 · The last bay at the works
+Status: active
+Evidence: [the works](evidence/07.md)
+Two matched histories, and receipts that add up to the cent. Open: nobody has checked whether a player sees from the floor which order matters.
+
+## 18 · Try to break your favorite result
+Status: active
+Evidence: [trying to break it](evidence/18.md)
+A hundred towns for thirty years, every law kept. All 21 planted faults are noticed. Open: the table of selfish people on more than two towns, the long browser run, the acceptance run in one piece, and any browser but Chromium.
 
 ## The visual program
 
@@ -39,7 +76,7 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | --- | --- | --- |
 | Directive saved word for word, standing rules in AGENTS.md | done | this file |
 | Repeatable pictures: 45 places, any screen, even steps, flicker map, side by side | done | `tools/look.mjs`, `tools/views.mjs` |
-| "Before" pictures on desktop, phone and phone on its side | done | to be put in `evidence/look/` with the first comparison |
+| "Before" pictures on desktop, phone and phone on its side | done | the first comparisons are in [evidence/look](evidence/look/README.md) |
 | Light that bounces, surfaces from scans, a sky worked out from air, clouds, waves, river mirror, film | in | [how it works](docs/RENDERER.md), `test/light.test.ts`, `test/surfaces.test.ts`, `test/govern.test.ts` |
 | Rain that falls on roofs and drips from eaves, wet ground that mirrors the street, clear glass | in; clear glass in the wheelhouse and the bus | [rain](docs/RENDERER.md), `tools/shot.mjs` with `weather=rain` |
 | People: bodies, faces, skin, hair and clothes worked out from public-domain body data, at three distances | two rounds in; the second brought the player's own hands, mouths that follow the line, feelings, and hands that close on what they hold | [how they are made](docs/PEOPLE.md), `test/people.test.ts`, `test/people-cloth.test.ts`, `test/people-acting.test.ts`, `test/people-touch.test.ts` |
@@ -49,7 +86,15 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | Wheelhouse and bus rebuilt at arm's length, with three real mirrors in the bus | in | [mirrors, close detail, slices](docs/RENDERER.md), `src/render/pieces/{wheelhouse,landing/cabin}.ts`, `src/render/mirror.ts`, `test/slices.test.ts` |
 | Words that keep off what they point at | in, not yet looked at in every scene | [labels](docs/LOOK.md), `test/labels.test.ts` |
 | Gus's kitchen table, stove and shelves at arm's length | in | `src/render/pieces/crockery.ts` |
-| Docks, boats at work, birds, Marsh Row and Workshop Row | being built | |
+| Docks, boats at work, birds, Marsh Row and Workshop Row | in; nobody is at work on them yet | [what stands in the water](docs/RENDERER.md), `src/render/pieces/water/`, `src/play/traffic.ts`, `node tools/look.mjs out w-landing w-river w-marsh w-shops` |
+| Lanterns on the rail, with glass, soot and flames that carry across the river | in | [glass and flames](docs/RENDERER.md), [before and after](evidence/look/README.md), `src/render/pieces/landing/lanterns.ts` |
+| Trees that are grown, out to a hundred meters on a desktop and eighty on a phone | in | [leaves and trees](docs/RENDERER.md), [before and after](evidence/look/README.md), `src/render/grove.ts`, `test/grove.test.ts` |
+| Wren's room from her pillow, and a lamp that can really be put out | in | [lights out](docs/RENDERER.md), [before and after](evidence/look/README.md), `src/render/pieces/landing/{room,bedding,furniture,keepsakes,laundry}.ts`, `test/light.test.ts` |
+| Ground that wears down to the same gray sand | in | [what the land is made of](docs/RENDERER.md), [before and after](evidence/look/README.md), `src/render/land/spread.ts` |
+| Rooms bright enough by day, without blotches, stripes or light through thin walls | in | [rooms by day](docs/RENDERER.md), [before and after](evidence/look/README.md), `test/light.test.ts`, `test/rooms.test.ts` |
+| Light on people's faces | in | [light for faces](docs/RENDERER.md), `src/render/people/{meter,card}.ts`, measured by `tools/lives.mjs` |
+| Talks near enough to see who is speaking, and a view that holds what there is to decide | in; the limit is six meters | [where people stand](docs/ARCHITECTURE.md), `test/staging.test.ts`, `test/afternoons-staging.test.ts` |
+| Instruments for the band, played on the beat | in; nobody has listened | [a band](docs/PEOPLE.md), [before and after](evidence/look/README.md), `test/people-band.test.ts` |
 | The other rooms at arm's length | open | |
 | Transitions between lives, cause and chance made visible | open | |
 | Refinement pass 1, 2, 3, each with reviewers, pictures, tests, results | open | |
@@ -57,28 +102,56 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 
 **What the "before" pictures show.** The staging is good and stays. What gives it away: flat light with no shade where things meet, razor-sharp edges, bare surfaces, leaves cut from paper, plastic color, thick-necked people with drawn-on faces, plain ground, a sky without depth, water without a bottom, and towns that look the same in every history.
 
-**Still wrong with the light, seen in pictures.** Warm pools painted into floors by hand still sit under the real light. The tide line on piles is too sharp. Turning vehicles keep the light they were baked with until they stop. Speed on a real phone is not known. A phone now starts at the medium level instead of loading the desktop's pictures first. The figures below are an average per frame, since the river, the sun's wide rings and the mirrors are not drawn afresh every time. They were counted on 26 December in an emulated phone (390×844, medium) and a 1280×720 window (high). They are counts, not speeds.
+**Still wrong with the light, seen in pictures.** The tide line on piles is too sharp. Turning vehicles keep the light they were baked with until they stop. Speed on a real phone is not known. A phone now starts at the medium level instead of loading the desktop's pictures first. The figures below are an average per frame, since the river, the sun's wide rings and the mirrors are not drawn afresh every time. They were counted on 26 and 27 December in an emulated phone (390×844, medium) and a 1280×720 window (high). They are counts, not speeds.
 
 | | Phone: triangles, calls | Desktop: triangles, calls |
 | --- | --- | --- |
-| First view, in the wheelhouse | 354,000 in 126 | |
-| At the wheel of the bus | 503,000 in 195 | 919,000 in 335 |
-| The bus leaving | | 1,006,000 in 366, over the limit of 350 |
-| The square by day | 394,000 in 162 | 827,000 in 261 |
-| Gus's kitchen | 202,000 | 297,000 |
+| First view, in the wheelhouse | 369,000 in 130 | 610,000 in 188 |
+| At the wheel of the bus | 494,000 in 202 | 991,000 in 380, over the limit of 350 |
+| The bus leaving | | 1,022,000 in 376, over the limit of 350 |
+| The square by day | 384,000 in 170 | 799,000 in 274 |
+| Front Street, looking north | 480,000 in 169 | 550,000 in 176 |
+| Wren's bed, lamp out | 333,000 in 123 | 465,000 in 165 |
+| The lantern rail | 467,000 in 178 | 671,000 in 207 |
+| The working end of the landing, from the river | 269,000 in 114 | 984,000 in 248 |
+| Marsh Row from its road | 78,000 in 58 | 195,000 in 77 |
+| Workshop Row from the lane | 131,000 in 101 | 244,000 in 151 |
+| Gus's kitchen | 202,000 | 248,000 in 145 |
+| The hall, full of people | 296,000 in 145 | 737,000 in 262 |
+| The hangar floor, eighteen years on | 265,000 in 121 | 691,000 in 203 |
+| The band on the sandbar | 129,000 in 82 | 247,000 in 111 |
 
 **What is wrong with the people, from their maker's own list.** Hair doesn't move and long hair falls in stiff sheets. Cloth doesn't move either, so a long coat hangs like a board when somebody sits. Bent knuckles are pointed from less than a meter. Only a handful of scenes ask for a feeling yet. In a warm room, faces turned from the window are a little too orange. Bags are hard boxes and glasses have no lenses.
 
-**What is wrong with the thread scene.** Up to 1.9 million triangles while two years stand in one place, against 1.2 million allowed. Workshop Row and Marsh Row are bare boxes, so nothing leads there.
+**What is wrong with the thread scene.** Up to 1.9 million triangles while two years stand in one place, against 1.2 million allowed. Workshop Row and Marsh Row were bare boxes when it was made, so nothing leads there yet.
 
-**What a film of the bus leaving showed.** The eye flies from one life to the next, and on the way it goes through a passenger and through the wall of Wren's room. It starts from where the bus was a moment ago. That has been so since the first version.
+**What is wrong with the water's edge, from its maker's list and from pictures.** Nobody works on the wharf or lives on the two rows yet. Houses and boats jump from their far version to the near one. The boat's wake hardly shows in the evening. Tufts in the marsh stand in rows, and the creek doesn't mirror the houses on Marsh Row.
 
-**Next action** · The way from one life to the next:
+**From one life to the next: done.** The camera leaves the one you were, looking back, goes out by whatever is open, over the town and in past the next one's shoulder, and the clock runs along. Nothing solid and nobody is flown through. People come and go on their own feet, and they look at whoever they talk to. How it works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); how it is checked is in [evidence/18.md](evidence/18.md). Weak: from the ferry's deck to the bus it is ten seconds, and the first town picture after a flight can still be loading its trees.
 
-1. Leave by something that is open: a window, a door, the windscreen. Start from inside whatever is moving. See the person you were from outside, and the face of the person you are about to be.
-2. A test that flies every flight there is and finds nothing solid in the way.
-3. Then trees at ten to forty meters, which still look like cut paper, and the lanterns on the rail.
-4. Two pieces of work are under way beside this: life on the water with the two bare rows, and the proof for 00, 01, 04 to 07 and 18.
+**What a picture of every line and every question showed** (`tools/lives.mjs --shots`, a desktop on the highest level, all 18 parts looked at). Five of the seven things on that list are changed now:
+
+1. Rooms were too dark and too orange by day, and Finch's face at the piano was nearly black at noon. Rooms with small windows now get more of the day, the eye goes by the room and not by the window, and a face in front of a bright window gets light from the side.
+2. People talked to you from too far off, 55 of 144 of them from over four meters or behind your back. Their places are moved, and a test complains about anybody farther than six meters who isn't meant to be shouting.
+3. The band on the sandbar had nothing in its hands. It has a tuba, a clarinet, brushes on a tool case and Dell's drum, and plays them on the beat.
+4. Nell sat on the bare floor of the wheelhouse. There is a stool. Priya climbs the stairs before she speaks.
+5. When the bell has to be decided, both answers are in the picture.
+6. **Open:** close up, hems and sleeve ends are jagged, and the shelves of the stores hold plain colored blocks.
+7. **Open:** the first thing you see as Kit is a plain green load on a freight car.
+
+The same run before the change, with a light meter at every face: 264 faces talked to you, half of them brighter than 30 on a scale where white paper is 100, and 130 darker than that. 68 of 305 lines came from more than four meters away, and 41 from outside the picture. The same run on the new build is the next thing to do.
+
+**What is still wrong with rooms, talks and the band.** Kit on the pier at night is a dark shape five meters off. The glass on Finch's piano has hard blue edges. Mugs, bottles and bags on the mess table are blocks. Shop windows on Front Street are black panes with nothing behind them. The bus is over its limit of draw calls. The crowds with lamps that Dell and June see on both banks are in the words but not yet in the picture.
+
+**What is still wrong with the new trees, lanterns and Wren's room.** Every tree of a kind is the same one, turned and stretched. On the lowest level crowns past 56 meters are lumpy. The far pictures are up to a quarter lighter than the grown trees they take over from. Moss close up is a hard rag. The vertex shader reads several textures for every corner of a leaf, which an old phone may not like, and none has been tried. In Wren's room the bay's curtains hang like boards, the table and the sewing corner are plain, and it takes about two seconds to build.
+
+**Next action** · In this order:
+
+1. The run over all lines again, on this build, and its numbers next to the old ones.
+2. The people with lamps on both banks while the band plays, and the tide coming up over the sandbar.
+3. Things at arm's length in the stores, the mess, the kitchens and the office. Hems, sleeves and collars.
+4. Then play the whole built game by hand on both sizes, call it the first playable production build, and start the three passes with nine reviewers.
+5. One launch is run by the same person thirteen and a half hours a day, and about 28 couples live in two houses.
 
 ## Commands
 

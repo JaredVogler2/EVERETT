@@ -12,6 +12,8 @@ const at = (m: number) => SIX_PM + m;
 const chosen = (s: Scene): EveningChoices => { const c = s.world.story.choices; return { pilot: c.pilot ?? 'sail', runner: c.runner ?? 'keep', driver: c.driver ?? 'leave', ...(c.seat ? { seat: c.seat } : {}) }; };
 const flag = (s: Scene, k: string, v: number | string | boolean = true) => { s.world.story.flags[k] = v; };
 
+/** Where six people are when they have all run for the same door. */
+export const CLUMP = ['bus.outside', 'kerb.c1', 'kerb.c3', 'kerb.c2', 'kerb.c5', 'kerb.c4'] as const;
 /** Six people and a deckhand, sitting the way they always sit. */
 export function aboard(s: Scene) {
   s.put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' });
@@ -23,6 +25,8 @@ export function aboard(s: Scene) {
   s.put(PRIYA, 'ferry.seat6', { stance: 'sit', act: 'write' });
   s.thing('pie', `p:${MAGS}`).thing('tuba', `p:${OSRIC}`); if (s.you !== DELL) s.thing('timetable', `p:${DELL}`);
 }
+/** Nearly in. Everybody who has a bus to catch is at the gangway. */
+export const gather = (s: Scene) => [DELL, OSRIC, LOTTIE, PRIYA, EMMETT, MAGS].forEach((p, i) => s.put(p, 'ferry.gate' + i, { stance: 'stand', gaze: 'landing.step' }));
 
 // ---------------------------------------------------------------- Nell
 export const nell: Script = function* (s) {
@@ -120,8 +124,8 @@ export function countingIn(s: Scene) {
   s.say(EMMETT, 'I’m only going for the ride. But I’d hate to be the odd one out.');
 }
 export function ruthRings(s: Scene) {
-  s.say(RUTH, 'Bus for the Soonest. Are you on time, Nell?', { via: 'radio' }).say(NELL, 'I’m sat here looking on time.');
-  s.say(RUTH, 'Good. I’ve three for the 6:31 train, and I lost two people that train on Tuesday.', { via: 'radio' });
+  s.say(RUTH, 'Bus for the Soonest. Are you on time, Nell?', { via: 'radio' }).say(NELL, 'I’m sitting here looking on time.');
+  s.say(RUTH, 'Good. I’ve got three for the 6:31 train, and I lost two people that train on Tuesday.', { via: 'radio' });
 }
 export function ruthHears(s: Scene, a: string) {
   if (a === 'ari') s.say(NELL, 'There’s a boy coming for yours. Tall. You’ll know him, he’ll be late.').say(RUTH, 'Is this his first night?', { via: 'radio' }).say(NELL, 'You didn’t hear it from me.');
@@ -138,8 +142,8 @@ export function toTheirFaces(s: Scene) {
   s.say(MAGS, 'Well. The pie isn’t getting any hotter.').say(LOTTIE, 'If I miss that bus, Anders stays on till I get there. Anders has been on since five this morning.');
   s.say(EMMETT, 'You’d want it held if it was you, though.').say(LOTTIE, 'I know. That’s what’s annoying.');
 }
-export const kitGoes = (s: Scene) => s.say(JO, 'Go on. I’ll tell them you stayed.', { to: KIT }).say(KIT, 'That’s four times.').say(JO, 'I’m not counting.').say(KIT, 'You’re an electrician. You count everything.');
-export const joGoes = (s: Scene) => s.say(JO, 'Kit.').say(KIT, 'Go on. It’s my name on the board anyway.').say(JO, 'Check the lamp at eight. And ten. And sign your own name this time. It’ll confuse them.');
+export const kitGoes = (s: Scene) => s.say(JO, 'Go on. I’ll tell them you stayed.', { to: KIT }).say(KIT, 'That’s four times.', { to: JO }).say(JO, 'I’m not counting.', { to: KIT }).say(KIT, 'You’re an electrician. You count everything.', { to: JO });
+export const joGoes = (s: Scene) => s.say(JO, 'Kit.', { to: KIT }).say(KIT, 'Go on. It’s my name on the board anyway.', { to: JO }).say(JO, 'Check the lamp at eight. And ten. And sign your own name this time. It’ll confuse them.', { to: KIT });
 
 function quay(s: Scene, clear: number) {
   s.me({ stance: 'lean', look: 'crossing.kit', at: 'ferry.port', act: 'lean' });
@@ -172,7 +176,7 @@ function chart(s: Scene) {
   s.me({ look: 'ferry.chart', act: 'look', at: 'ferry.chart' });
   s.see('The chart of the Cut. The islands come and go, so the children aboard get to name them. CHEESE. MY DAD’S BACK. A long thin one says PLEASE LET ME DRIVE.');
   s.see('Down the margin in pencil there’s a different list. Little upright strokes, in fives.');
-  s.think('That’s everyone I’ve seen still on the dock when I looked round. Thirty-one since June.');
+  s.think('That’s everyone I’ve seen still on the dock when I looked around. Thirty-one since June.');
   learn(s, 'tally');
 }
 function sock(s: Scene) {
@@ -210,7 +214,7 @@ export const kit: Script = function* (s) {
     s.say(JO, 'She’s still there. Kit, she’s still there.');
   }
   yield* s.ask('run', [{ id: 'run', say: held ? 'Run' : 'Go down to the water anyway', on: held ? 'pier.kit' : 'pier.launchKit', how: 'walk', cost: 1, walk: true }], { self: 'run' });
-  s.until(there).me({ mark: held ? 'pier.kit' : 'pier.launchKit', look: held ? `p:${TOLLY}` : `p:${BRAM}` }).go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'walk', meanwhile: true });
+  s.until(there).me({ gait: 'run', mark: held ? 'pier.kit' : 'pier.launchKit', look: held ? `p:${TOLLY}` : `p:${BRAM}` }).go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'walk', meanwhile: true });
 
   if (held) {
     s.hear('bell', `The bell, right over your head. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: 1.1 });
@@ -299,7 +303,9 @@ export const ruth: Script = function* (s) {
   s.cut('bus', RUTH, 'bus.driver', { t: signal, look: 'bus.ahead', stance: 'drive', on: 'bus' });
   s.put(TEO, 'bus.seat2', { stance: 'sit', act: 'eat', at: 'sandwich' }).put(IMOGEN, 'bus.seat0', { stance: 'sit' }).put(CASS, 'bus.seat5', { stance: 'sit' });
   s.thing('sandwich', `p:${TEO}`, 'halves').thing('case', `p:${CASS}`).thing('strip', 'bus.strip', 'three');
-  s.put(ARI, 'rise.window', { act: 'hop' });
+  s.put(ARI, 'rise.window', { act: 'hop' }); aboard(s); if (ferryIn <= ready) gather(s); s.put(NELL, 'ferry.nell', { stance: 'helm' });
+  // Whoever Kit let go is out there too, on one boat or the other.
+  const goer = went(before, JO) ? JO : went(before, KIT) ? KIT : 0, sailed = before.ride === 'ferry'; if (goer) s.put(goer, sailed ? 'ferry.next' : 'launch.seat1', { stance: 'sit' }); if (!sailed) s.put(BRAM, 'launch.helm', { stance: 'sit' });
   s.see('The driver’s seat of the station bus, facing the landing. Three people in the mirror. A paper strip under the wiper with three holes punched in it.');
   s.hear('radioIn', undefined, { at: 'bus.radio' }).say(0, 'Station for the bus. I’m setting the marsh gate. What time do I give them?', { via: 'radio', as: 'Station' });
   s.think('Say it now and I’m held to it. The gate shuts behind the 6:31.');
@@ -327,14 +333,21 @@ export const ruth: Script = function* (s) {
   if (hold) s.say(RUTH, 'I know what it is.');
   s.hear('radioOut', undefined, { at: 'bus.radio' });
 
-  const on = { at: 0 }; const board = (list: readonly number[], text: string) => { for (const p of list) { s.put(p, 'bus.outside', {}); s.go(p, `bus.seat${[1, 3, 4, 6, 7, 8, 9][on.at++] ?? 9}`, { stance: 'sit', meanwhile: true }); } s.see(text); };
-  const six = () => {
-    s.hear('gangway', undefined, { at: 'landing.step' }).hear('stepRun', 'Feet on the ramp. A lot of them.', { at: 'landing.step', beats: [0, 11, 23, 31, 42, 55, 62, 74, 88, 95, 108, 121, 129, 143, 158, 171, 190, 212], gain: .8 });
-    board(SIX, 'Six of them come up the ramp in a clump, with a tuba in the middle. A young man in front has a timetable in his teeth.');
-    s.say(EMMETT, 'Thank you. Thank you. Thank you.', { to: RUTH }).say(RUTH, 'It’s a bus, Emmett.');
+  // They are off the boat before the ramp has stopped moving. Then one at a time, because it is a narrow door.
+  const on = { at: 0 };
+  const ashore = () => {
+    s.me({ look: 'landing.step' }).hear('gangway', undefined, { at: 'landing.step' }); SIX.forEach((p, i) => s.go(p, CLUMP[i], { gait: p === MAGS ? 'hurry' : 'run', stance: 'stand', meanwhile: true }));
+    if (goer && sailed) s.go(goer, goer === JO ? 'hall.steps' : 'stair.foot', { gait: goer === JO ? 'hurry' : 'walk', meanwhile: true });
+    s.hear('stepRun', 'Feet on the ramp. A lot of them.', { at: 'landing.step', beats: [0, 11, 23, 31, 42, 55, 62, 74, 88, 95, 108, 121, 129, 143, 158, 171, 190, 212], gain: .8 });
   };
-  if (ferryIn <= ready) { s.until(ferryIn); if (ferryIn <= now.busLeft && now.six) { yield* s.ask('door', [{ id: 'open', say: 'Open the doors', on: 'bus.doorLever', how: 'pull' }], { self: 'open' }); s.hear('doorBus', undefined, { at: 'bus.door' }); six(); } }
+  const six = () => {
+    s.see(`Six of them come up the ramp in a clump, with a tuba in the middle. A young man in front has a timetable in his teeth.${!sailed ? '' : goer === JO ? ' A woman with a tool bag goes the other way, toward the hall, nearly running.' : goer === KIT ? ' A man in coveralls goes the other way, toward the bait shop.' : ''}`);
+    const seat = Object.fromEntries(SIX.map(p => [p, `bus.seat${[1, 3, 4, 6, 7, 8, 9][on.at++] ?? 9}`])); for (const p of [DELL, OSRIC, LOTTIE, PRIYA]) s.go(p, seat[p], { stance: 'sit', meanwhile: true }).rest(.5);
+    s.go(EMMETT, 'bus.step', { gait: 'run' }).say(EMMETT, 'Thank you. Thank you. Thank you.', { to: RUTH }).say(RUTH, 'It’s a bus, Emmett.').go(EMMETT, seat[EMMETT], { stance: 'sit', meanwhile: true }).rest(.5).go(MAGS, seat[MAGS], { stance: 'sit', meanwhile: true });
+  };
+  if (ferryIn <= ready) { s.until(ferryIn); if (ferryIn <= now.busLeft && now.six) { ashore(); yield* s.ask('door', [{ id: 'open', say: 'Open the doors', on: 'bus.doorLever', how: 'pull' }], { self: 'open' }); s.hear('doorBus', undefined, { at: 'bus.door' }); six(); } }
   s.until(ready);
+  if (ferryIn > ready) gather(s);
   if (hold) {
     s.see('6:20 comes and goes. Nobody says anything. In the mirror Teo Lisk is looking at you.');
     const { a } = yield* s.ask('why', [
@@ -346,8 +359,9 @@ export const ruth: Script = function* (s) {
     else s.does(TEO, 'fold').see('He wraps the other half of the sandwich back up, corner by corner. He doesn’t ask.');
     owe(s.world, { k: 'feel', who: TEO, about: RUTH, strain: a === 'say' ? 10 : 22, trust: a === 'say' ? -4 : -12, because: ['ruth/gate'] });
     if (now.ari) {
-      s.until(at(n.ariAt)).put(ARI, 'square.c2', { act: 'breathless' }).go(ARI, 'bus.step', { gait: 'run' });
-      s.hear('stepRun', 'Boot, sock, boot, sock, across the square.', { at: 'square.c2', beats: [0, 40, 74, 114, 148], gain: .8 });
+      // Out at his own front door, over the road, and along the side of the bus. You hear him before you see him.
+      s.out(ARI).until(at(n.ariAt) - 1).put(ARI, 'rise.step', {}).until(at(n.ariAt)).go(ARI, 'bus.step', { gait: 'run', meanwhile: true });
+      s.hear('stepRun', 'Boot, sock, boot, sock, across the square.', { at: `p:${ARI}`, beats: [0, 40, 74, 114, 148], gain: .8 });
       s.say(ARI, 'Is this the— am I—').say(RUTH, 'Get on, Ari.');
       s.say(ARI, 'Did my mother call you?').rest(.8);
       s.say(RUTH, told(s.world, RUTH, 'ari') ? 'Does your mother look like a woman who calls people?' : knows(s, 'hopping') ? 'No. You left your curtains open.' : 'No. Should she have?');
@@ -355,13 +369,14 @@ export const ruth: Script = function* (s) {
       s.go(ARI, `bus.seat${now.six && ferryIn <= ready ? 9 : 1}`, { stance: 'sit' }); on.at = Math.max(on.at, 1);
       if (told(s.world, RUTH, 'ari')) learn(s, 'rangAhead', ARI);
     }
-    if (ferryIn > ready && now.six) { s.until(ferryIn); yield* s.ask('door', [{ id: 'open', say: 'Open the doors', on: 'bus.doorLever', how: 'pull' }], { self: 'open' }); s.hear('doorBus', undefined, { at: 'bus.door' }); six(); }
+    if (ferryIn > ready && now.six) { s.until(ferryIn); ashore(); yield* s.ask('door', [{ id: 'open', say: 'Open the doors', on: 'bus.doorLever', how: 'pull' }], { self: 'open' }); s.hear('doorBus', undefined, { at: 'bus.door' }); six(); }
     s.until(now.busLeft);
   }
+  if (!hold && late) s.go(DELL, 'ferry.rail2', { stance: 'stand', meanwhile: true });
   s.me({ look: 'bus.ahead' });
   yield* s.ask('go', [{ id: 'go', say: 'Let the brake off', on: 'bus.brake', how: 'pull' }], { self: 'go' });
   s.ride('bus', now.busLeft, now.stationAt, 'road').me({ look: 'bus.ahead' }).hear('doorBus', undefined, { at: 'bus.door' }).hear('airbrake', 'The brakes let go with a long breath.', { at: 'bus.brake' });
-  if (!hold && late) s.see('Out on the water the Soonest is all lit up and coming. Somebody at the rail is waving something flat and white.');
+  if (!hold && late) s.does(DELL, 'wave', { loop: true }).see('Out on the water the Soonest is all lit up and coming. Somebody at the rail is waving something flat and white.');
   story.next = 'wren';
 };
 function glance(s: Scene, a: string, late: boolean, ferryIn: number, n: typeof EVENING) {
@@ -408,18 +423,18 @@ export const wren: Script = function* (s) {
     s.say(EMMETT, 'Well. Who’s for a walk?', { via: 'far' });
   } else if (now.ferryIn === now.busLeft) s.hear('spoons', 'In the kitchen drawer the last of the spoons are still going.', { at: 'wren.drawer', gain: .6 }).say(WREN, 'The Soonest was late.').say(INES, 'She waited for somebody.');
 
-  const ask = (say: string, still: string): Act[] => [
+  const ask = (say: string, still: string, on: string): Act[] => [
     { id: 'knock', say, on: 'wren.wall', how: 'knock', play: 'knock' },
-    { id: 'still', say: still, on: 'wren.pillow', how: 'hold' },
+    { id: 'still', say: still, on, how: 'wait' },
   ];
   const trashcan = () => s.until(lights).hear('chair', undefined, { at: 'hall', gain: .4 }).say(PIM, 'Ladies and gentlemen. This is a trash can.', { via: 'far' }).hear('clap', 'Down in the street, a lot of people clap for longer than you’d expect.', { at: 'hall', gain: .5 });
-  const dark = () => { s.until(lights).say(INES, 'That’s lights, love.').say(WREN, 'He said.').say(INES, 'I know he did.'); s.thing('lamp', 'wren.lamp', 'off').hear('switch', undefined, { at: 'wren.lamp' }).go(INES, 'wren.door', { gait: 'walk' }); };
+  const dark = () => { s.until(lights).say(INES, 'That’s lights, honey.').say(WREN, 'He said.').say(INES, 'I know he did.'); s.thing('lamp', 'wren.lamp', 'off').hear('switch', undefined, { at: 'wren.lamp' }).go(INES, 'wren.table1', { gait: 'walk', stance: 'sit' }); };
 
   if (kitIn && byFerry) {
-    s.until(door).hear('step', 'Boots on the outside stair.', { at: 'wren.outside', beats: [0, 38, 76, 114] });
+    s.until(door).put(KIT, 'wren.outside', { act: 'breathless' }).me({ look: 'wren.door' }).hear('step', 'Boots on the outside stair.', { at: 'wren.outside', beats: [0, 38, 76, 114] });
     s.hear('knock', `On the door. ${spoken(story.bell)}.`, { at: 'wren.door', beats: story.bell }).say(INES, 'Now who could that be.');
-    const { a, p } = yield* s.ask('knock', ask('Knock back', 'Hide under the covers'), { self: 'knock' }); answer(s, a, p);
-    s.put(KIT, 'wren.door', { act: 'breathless' }).go(KIT, 'wren.bedside', { stance: 'sit' }).go(INES, 'wren.table1', { stance: 'sit', meanwhile: true });
+    const { a, p } = yield* s.ask('knock', ask('Knock back', 'Hide under the covers', 'wren.page'), { self: 'knock' }); answer(s, a, p);
+    s.go(INES, 'wren.table1', { stance: 'sit', meanwhile: true }).go(KIT, 'wren.bedside', { stance: 'sit', gaze: `p:${WREN}` });
     if (a === 'still') s.say(KIT, 'Nobody home. I’ll have to read to this pillow.').say(WREN, 'It’s me.').say(KIT, 'It talks.');
     else s.say(KIT, 'I heard a knock.').say(WREN, 'That was me.').say(KIT, 'It was very professional.');
     hand(s.world, 'heron', WREN, 'He put it on the page to hold their place.');
@@ -437,9 +452,9 @@ export const wren: Script = function* (s) {
     dark();
     if (kitIn) {
       s.until(now.crossedAt).hear('spoons', 'Much later. Only the teaspoons.', { at: 'wren.drawer', gain: .35 }).think('That’s Bram. Bram’s boat only wakes the little ones.');
-      s.until(door).hear('step', 'Somebody on the stair with his boots in his hand.', { at: 'wren.outside', beats: [0, 90, 190], gain: .3 });
-      s.put(KIT, 'wren.bedside', { stance: 'sit' }).thing('sketchbook', 'wren.pillow').see('The bed dips. Something thin goes under the edge of your pillow. Paper, folded small. He sits there and doesn’t say anything.');
-      const { a, p } = yield* s.ask('knock', ask('Tap on the wall', 'Keep your eyes shut'), { self: 'still' }); answer(s, a, p);
+      s.until(door).put(KIT, 'wren.outside', {}).hear('step', 'Somebody on the stair with his boots in his hand.', { at: 'wren.outside', beats: [0, 90, 190], gain: .3 });
+      s.go(KIT, 'wren.bedside', { stance: 'sit', gaze: `p:${WREN}` }).me({ look: `p:${KIT}` }).thing('sketchbook', 'wren.pillow').see('The bed dips. Something thin goes under the edge of your pillow. Paper, folded small. He sits there and doesn’t say anything.');
+      const { a, p } = yield* s.ask('knock', ask('Tap on the wall', 'Keep your eyes shut', `p:${KIT}`), { self: 'still' }); answer(s, a, p);
       hand(s.world, 'heron', WREN, 'He stood it on the shelf in the dark.'); hand(s.world, 'sketchbook', WREN, 'He drew it on the launch, on the back of a work order.', 'HOW HE GOES');
       if (a === 'knock') s.rest(1).hear('knock', `On the bed frame, very quietly, he does it back.`, { at: 'wren.bed', beats: strikes(p), gain: .35 }).say(KIT, 'You’re asleep.', { via: 'low' }).say(WREN, 'I know.', { via: 'low' });
       else s.say(KIT, 'He was going to be a flamingo.', { via: 'low' }).see('He says it to the dark, very quietly, all of it, up to the knees.');
@@ -463,7 +478,7 @@ export const wren: Script = function* (s) {
 /** Somebody else is at work by then. There's four hundred yards of flat water, and no wind. */
 function* seven(s: Scene): Part {
   const played = s.world.story.arg.seven as number[] | undefined; if (!played?.length) return;
-  s.until(at(40)).say(INES, 'That’s lights, both of you.').thing('lamp', 'wren.lamp', 'off').hear('switch', undefined, { at: 'wren.lamp' }).go(INES, 'wren.door', { gait: 'walk' });
+  s.until(at(40)).say(INES, 'That’s lights, both of you.').thing('lamp', 'wren.lamp', 'off').hear('switch', undefined, { at: 'wren.lamp' });
   s.until(at(60)).me({ look: 'wren.outside' }).hear('drumRim', `A long way off, somebody’s playing something on a rail. ${spoken(played)}.`, { at: 'pier.rail', beats: [...played], gain: .5, force: .6 }).rest(1.2).say(WREN, 'Who’s *that*?', { via: 'low' }).say(KIT, 'That’s Dell. He’s on at seven.', { via: 'low' });
   const { a, p } = yield* s.ask('seven', [
     { id: 'knock', say: 'Do it back with the lamp', on: 'wren.lamp', how: 'light', play: 'knock' },

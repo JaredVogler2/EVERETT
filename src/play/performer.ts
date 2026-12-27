@@ -2,41 +2,60 @@
 // ever says what; how long, from which side and with which hand is up to here.
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { clockText, DAY, yearOf } from '../core/clock.ts';
-import type { Act, Beat, Gesture, Handle, Pair, Tableau, View, Weather } from '../core/scene.ts';
+import type { Act, Beat, Gesture, Handle, Pair, Stance, Tableau, View, Weather } from '../core/scene.ts';
 import { setLight } from '../render/look.ts';
 import type { Stage } from '../render/stage.ts';
 import { look as light } from '../render/look.ts';
 import type { Sound, Cue, XYZ } from '../audio/types.ts';
 import type { Hands } from '../render/people/own.ts';
-import type { Gait, Grip } from '../render/people/types.ts';
+import type { Figure as Person_, Gait, Grip } from '../render/people/types.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { Actors, Person } from './actors.ts';
 import { Captions } from './captions.ts';
-import type { Eye } from './eye.ts';
+import { Eye, type Build } from './eye.ts';
+import { Feeler } from './feeler.ts';
 import type { Handles } from './handles.ts';
 import { headOf } from './print.ts';
 import { clamp, ease, Pulse, smooth, turnBy } from './pulse.ts';
 import { inward } from './ground.ts';
 import { CLOSE } from './layout.ts';
 import { Between, SEALED } from './between.ts';
+import { minuteAt, passage, type Bystander, type Passage, type Request } from './passage.ts';
 import type { Plate } from './plate.ts';
 import type { Seam } from './seam.ts';
-import type { TownSet } from './set.ts';
+import type { Body, TownSet } from './set.ts';
 import type { Bench, Toy } from './toys.ts';
 import { pecking, type Things } from './things.ts';
 import { PECK } from '../render/props/rigs.ts';
 
-export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void; plate: Plate; seam: Seam; /** How much of the foot of the picture has words over it, pixels. */ foot?: () => number }
+export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void; plate: Plate; seam: Seam; /** How much of the foot of the picture has words over it, pixels. */ foot?: () => number; /** Whoever is about and has no part in it. */ folk?: () => readonly { fig: Person_ | null; body: Body; tall: number }[] }
 export type V3 = [number, number, number];
+/** A way, taken apart so many meters along it. */
+const parted = (way: V3[], far: number): [V3[], V3[]] => { for (let i = 1, l = 0; i < way.length; i++) { const a = way[i - 1], b = way[i], s = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (l + s >= far && s > 0) { const k = (far - l) / s, m: V3 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; return [[...way.slice(0, i), m], [m, ...way.slice(i)]]; } l += s; } return [way, way.slice(-2)]; };
 export interface Curtain { fade(to: number, s: number): Promise<void>; lids(open: number, s: number): Promise<void>; card(title: string, sub?: string, s?: number, until?: Promise<unknown> | null): Promise<void>; /** Whether it is knitted. */ readonly wool: boolean; soften(hue: V3, k: number): void; knit(hue: V3, s: number): Promise<void> }
 /** Wool for the curtain: yours, and the other one's. */
 export const YARN: V3 = [.52, .036, .012], SPUN: V3 = [.72, .41, .115];
 type Of<K extends Beat['b']> = Extract<Beat, { b: K }>;
 const SETUP = new Set<Beat['b']>(['be', 'thing', 'ride', 'set', 'sky', 'music']);
+/** Beats that put the stage in order and take no time. */
+const sets = (b: Beat): boolean => SETUP.has(b.b) || (b.b === 'do' && !!b.loop && !b.text);
+/** Beds with covers on them, by the room they are in and in the order it wants to know. */
+const BEDS: Record<string, readonly Handle[]> = { wrenRoom: ['wren.bed', 'wren.odie', 'wren.tam'] };
+/** A place is often described before everybody has been put in it, and nobody should come out of the air for that. So whatever only sets the stage and comes before anything happens belongs to the cut as well. Once somebody has had a thought about it, that is only true of people who were not there yet. */
+function already(setup: Beat[], b: Beat[], from: number): Beat[] {
+  const there = new Set<number>(), came = new Set<number>(), out: Beat[] = []; let thought = false; for (const s of setup) if (s.b === 'be' && s.mark) there.add(s.who);
+  for (let i = from; i < b.length; i++) {
+    const y = b[i]; if (y.b === 'see') continue; if (y.b === 'think') { thought = true; continue; } if (!sets(y)) break;
+    if (y.b === 'be' && y.mark && !there.has(y.who)) { there.add(y.who); came.add(y.who); out.push(y); } else if (y.b === 'be' || y.b === 'do') { if (came.has(y.who) && !(y.b === 'be' && (y.mark || y.out))) out.push(y); else thought = true; } else if (!thought) out.push(y);
+  }
+  return out;
+}
 /** Cold river, and a lamp from very close up. */
 const DEEP: V3 = [.004, .02, .03], WARM: V3 = [1.5, 1.02, .52];
 /** Handles that aren't the bird's: which thing goes round, how thick its grip is, and what you're watching while you do it. */
 const ARMS: Record<Handle, { id: string; size: number; see: Handle; far: number }> = { 'mud.crank': { id: 'winchArm', size: .052, see: 'mud.nose', far: .042 }, 'repair.crank': { id: 'dynamoArm', size: .03, see: 'repair.dots2', far: .2 } };
+/** What somebody can be seen doing with their hands when you look back at them. */
+const STILL_AT = new Set<Gesture>(['pull', 'hold', 'turn', 'write', 'wind', 'knock', 'take', 'put', 'steer', 'crank', 'tune', 'peg', 'light', 'drum']);
 const GRIP: Partial<Record<Gesture, Grip>> = { pull: 'wrap', hold: 'wrap', take: 'wrap', put: 'wrap', give: 'pinch', knock: 'fist', turn: 'rest', wind: 'pinch', write: 'pinch', light: 'pinch', peg: 'pinch', tune: 'wrap', crank: 'wrap', steer: 'rest' };
 
 export class Performer {
@@ -61,7 +80,7 @@ export class Performer {
   /** Where the eyes go when they are told to look at it. */
   sight(h: Handle, out = new Vector3()): Vector3 { return h.startsWith('under.desk') ? this.c.set.deep.desk.glance(h.slice(11), out) : this.point(h, out); }
   /** Somewhere to tie a thread. To a person, it's round the wrist. */
-  knot(h: Handle, out = new Vector3()): Vector3 { if (h.startsWith('under.desk.')) return this.c.set.deep.desk.where(h.slice(11), out, true); this.point(h, out); if (h.startsWith('p:')) out.y -= .62; else if (!h.includes(':') && !h.startsWith('under.') && this.c.set.where(h).stand) out.y -= .3; return out; }
+  knot(h: Handle, out = new Vector3()): Vector3 { if (h.startsWith('under.desk.')) return this.c.set.deep.desk.where(h.slice(11), out, true); this.point(h, out); if (h.startsWith('p:')) out.y -= Math.min(.62, .1 + .25 * out.distanceTo(this.c.eye.at)); else if (!h.includes(':') && !h.startsWith('under.') && this.c.set.where(h).stand) out.y -= .3; return out; }
   /** What a thread could be wound round: somebody's wrist, whichever of them is more in the picture, or the thing itself. */
   wrist(h: Handle): () => Vector3 {
     const p = /^p:(\d+)$/.exec(h), out = new Vector3(), a = this.c.actors, e = this.c.eye; if (!p) return () => this.point(h, out); const pid = Number(p[1]), seen = (n: 'handL' | 'handR') => { const q = a.point(pid, n); return q ? out.copy(q).sub(e.at).normalize().dot(e.ahead) : -2; }, hand = seen('handL') > seen('handR') ? 'handL' : 'handR';
@@ -80,26 +99,75 @@ export class Performer {
   }
   /** Everybody and everything the way a tableau has them, all at once. Whoever is looking stays where they are. */
   async stand_(s: Tableau, t: number, scene: string, gone: () => boolean): Promise<void> {
-    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), Object.entries(s.sets)), c.actors.ready(cast)]); if (gone()) return;
+    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), [...this.covers(s.place, new Map<number, { mark?: Handle; stance?: string; act?: string }>([[s.you.pid, s.you], ...Object.entries(s.cast).map(([pid, p]): [number, typeof p] => [Number(pid), p])])), ...Object.entries(s.sets)]), c.actors.ready(cast)]); if (gone()) return;
     light.uMemory.value = s.sets.memory?.on ? 1 : 0; for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, t, 0, c.eye.at, c.eye.ahead);
     c.actors.only(new Set(cast)); for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p); c.things.clear(new Set(Object.keys(s.things))); for (const [id, x] of Object.entries(s.things)) void c.things.put(id, x.at, x.state);
   }
-  private stand(pid: number, mark: Handle, p: Tableau['cast'][string]) { if (this.c.actors.people[pid]) this.c.actors.put(pid, mark, p); }
-  enter(pid: number, place: string, scene: string) {
-    this.you = pid; this.place = place; this.scene = scene; const c = this.c, p = c.actors.people[pid]; c.actors.you = pid; if (c.hands) c.hands.root.visible = !!p;
-    // Between people there is no body to speak of: a pair of eyes, a little under two metres of them.
-    if (p) { const h = height(p); c.eye.build = { stand: h * .935, torso: h * .45 }; c.hands?.dress(p.look, p.age, p.seed); } else c.eye.build = { stand: 1.5, torso: .7 };
+  private stand(pid: number, mark: Handle, p: Tableau['cast'][string], soft = false) { if (this.c.actors.people[pid]) this.c.actors.put(pid, mark, p, false, soft); }
+  /** On their way out when the picture changes. */
+  private parting = new Set<number>();
+  /** Whether somebody standing at this spot would be in the picture just now. */
+  private shows(at: Vector3, more = 1.05): boolean {
+    const c = this.c, v = c.stage.camera.fov * Math.PI / 360, p = new Vector3(at.x, at.y + .9, at.z); if (this.passing || light.uFade.value >= .9 || p.distanceTo(c.eye.at) > 45 || c.eye.off(p) > Math.hypot(v, Math.atan(Math.tan(v) * c.stage.camera.aspect)) * more) return false;
+    const old = this.sense, f = (old && old.cut === this.cut && Math.abs(old.t - this.t) < .01 ? old : this.sense = { cut: this.cut, t: this.t, f: new Feeler(c.set) }).f; if (!f.hit(c.eye.at, p, 'soft')) return true; p.y = at.y + 1.5; return !f.hit(c.eye.at, p, 'soft');
   }
+  private sense: { cut: number; t: number; f: Feeler } | null = null;
+  private watched(pid: number): boolean { const a = this.c.actors.cast.get(pid); return !!a && a.fig.root.visible && this.shows(a.fig.root.getWorldPosition(new Vector3())); }
+  /** The nearest spot out of the picture with nothing between it and here. People come in from there, and that is where they go. */
+  private wings(at: V3): V3 | null {
+    const g = this.c.set.ground, eye = this.c.eye.at; for (const r of [2, 3, 4.2, 5.6, 7.4, 9.5]) for (let i = 0; i < 20; i++) {
+      const a = i * 2.4, x = at[0] + Math.sin(a) * r, z = at[2] + Math.cos(a) * r, y = g.open(x, z, at[1]); if (y === null || Math.abs(y - at[1]) > .4 || Math.hypot(x - eye.x, z - eye.z) < 1.3 || this.shows(new Vector3(x, y, z), 1.2) || !g.clearWay([x, y, z], at)) continue; return [x, y, z];
+    } return null;
+  }
+  /** Whoever is done here goes, on their own feet if there is somewhere near to go to. */
+  private goes(pid: number): void {
+    const c = this.c, a = c.actors.cast.get(pid); if (!a || a.off) return; if (!this.watched(pid)) { c.actors.out(pid); return; }
+    const p = a.fig.root.getWorldPosition(new Vector3()), f = c.set.ground.floor(p.x, p.z, p.y + .1), to = p.distanceTo(c.eye.at) < 18 && a.stance !== 'lie' ? this.wings([p.x, f?.y ?? p.y, p.z]) : null; if (to) void c.actors.leave(pid, to); else c.actors.out(pid, true);
+  }
+  /** Somebody is wanted somewhere in the middle of a scene. Nobody is moved like a chess piece while you look on: they walk if it is near, and otherwise they come in from the side. */
+  private async comes(x: Of<'be'>, gone: () => boolean, early = false): Promise<void> {
+    const c = this.c, a = c.actors.cast.get(x.who), p = x as never as Tableau['cast'][string], w = c.set.where(x.mark!), there = this.shows(w.at); if (!c.actors.people[x.who]) return;
+    const upright = !x.stance || x.stance === 'stand' || x.stance === 'sit' || x.stance === 'lean', enter = (): boolean => { const f = there && upright && w.at.distanceTo(c.eye.at) < 14 ? c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3) : null, from = f ? this.wings([w.at.x, f.y, w.at.z]) : null; if (!from) return false; if (!c.actors.cast.has(x.who)) this.stand(x.who, x.mark!, p); c.actors.wait_(x.who, from); return true; };
+    if (!a) { if (early || !enter()) return this.stand(x.who, x.mark!, p, there); return this.walks(x, gone); }
+    const from = a.fig.root.getWorldPosition(new Vector3()), here = this.shows(from);
+    if ((here || there) && from.distanceTo(w.at) < 16) {
+      const f = c.set.ground.floor(from.x, from.z, from.y + .1), end = c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = c.set.ground.way([from.x, f?.y ?? from.y, from.z], [w.at.x, end?.y ?? w.at.y, w.at.z]), last = way[way.length - 1]; let long = 0; for (let i = 1; i < way.length; i++) long += Math.hypot(way[i][0] - way[i - 1][0], way[i][2] - way[i - 1][2]);
+      if (long < 18 && Math.hypot(last[0] - w.at.x, last[2] - w.at.z) < 1.3 && Math.abs(last[1] - w.at.y) < 1) {
+        return this.walks(x, gone, long > 6);
+      }
+    }
+    if (here) { await c.pulse.tween(.4, k => a.fig.ghost?.(k), false); if (gone()) return; } if (!early && enter()) return this.walks(x, gone); this.stand(x.who, x.mark!, p, there);
+  }
+  private async walks(x: Of<'be'>, gone: () => boolean, far = false): Promise<void> {
+    const c = this.c, mark = x.mark!; if (x.gaze !== undefined) c.actors.gaze(x.who, null); await Promise.race([c.actors.go(x.who, mark, far ? 'hurry' : 'walk', x.stance), c.pulse.wait(8)]); if (gone() || c.actors.cast.get(x.who)?.mark !== mark) return;
+    if (x.gaze !== undefined) c.actors.gaze(x.who, x.gaze === `p:${this.you}` ? 'me' : x.gaze); if (x.mood) c.actors.mood(x.who, x.mood);
+  }
+  enter(pid: number, place: string, scene: string) {
+    this.you = pid; this.place = place; this.scene = scene; this.c.actors.you = pid; this.embody(pid);
+  }
+  /** Eyes as high as theirs, and their hands. */
+  private embody(pid: number) { const c = this.c, p = c.actors.people[pid]; if (c.hands) c.hands.root.visible = !!p; c.eye.build = this.built(pid); if (p) c.hands?.dress(p.look, p.age, p.seed); }
+  /** Between people there is no body to speak of: a pair of eyes, a little under two metres of them. */
+  private built(pid: number): Build { const p = this.c.actors.people[pid]; if (!p) return { stand: 1.5, torso: .7 }; const h = height(p); return { stand: h * .935, torso: h * .45 }; }
   /** Down there, whatever could be taken hold of is already hanging in the light before anybody says so. */
   signs(v: View) { this.c.set.deep.offer(v.acts.map(a => a.on ?? '').filter(on => on.startsWith('under.') && on !== 'under.hull')); }
 
   // ---- playing it through
   async play(v: View, people: Record<number, Person>): Promise<boolean> {
     const mine = ++this.cut, c = this.c, b = v.beats; c.actors.people = { ...c.actors.people, ...people }; this.playing = true; this.last = v; c.captions.hold(false); if (this.place === 'under') this.signs(v);
-    const gone = () => mine !== this.cut;
+    const gone = () => mine !== this.cut, early = new Set<Beat>();
     for (let i = 0; i < b.length; i++) {
       const x = b[i]; if (gone()) return false;
-      if (x.b === 'cut') { let j = i + 1; while (j < b.length && (SETUP.has(b[j].b) || (b[j].b === 'do' && (b[j] as Of<'do'>).loop && !(b[j] as Of<'do'>).text))) j++; await (v.scene === 'bench' ? this.between.cut(x, b.slice(i + 1, j), v, gone) : this.change(x, b.slice(i + 1, j), v, gone)); i = j - 1; continue; }
+      if (early.has(x)) continue;
+      // Whoever is taken out just before the picture changes goes with the picture. Whoever you walk up to is there before you set off.
+      if (x.b === 'be' && x.out) { const next = b.slice(i + 1).find(y => !(y.b === 'be' && y.out) && y.b !== 'ride'); if (next?.b === 'cut') { this.parting.add(x.who); continue; } }
+      if (x.b === 'me' && x.mark) for (let j = i + 1; j < b.length; j++) { const y = b[j]; if (y.b === 'see' || y.b === 'thing' || (y.b === 'hear' && !y.text)) continue; if (y.b !== 'be' || !y.mark) break; if (y.who !== this.you && !c.actors.cast.has(y.who)) { early.add(y); void this.comes(y, gone, true); } }
+      if (x.b === 'be' && x.mark) {
+        // Several of them at once, each with whatever they start on when they get there.
+        const all = new Map<number, Beat[]>([[x.who, [x]]]); while (i + 1 < b.length) { const y = b[i + 1]; if (early.has(y)) break; if (y.b === 'be' && y.mark && !all.has(y.who)) all.set(y.who, [y]); else if (y.b === 'do' && sets(y) && all.has(y.who)) all.get(y.who)!.push(y); else break; i++; }
+        await Promise.all([...all.values()].map(async l => { for (const y of l) if (!gone()) await this.beat(y, gone); })); continue;
+      }
+      if (x.b === 'cut') { let j = i + 1; while (j < b.length && sets(b[j])) j++; const setup = b.slice(i + 1, j); if (v.scene === 'bench') await this.between.cut(x, setup, v, gone); else { const more = already(setup, b, j); for (const y of more) early.add(y); await this.change(x, [...setup, ...more], v, gone); } this.parting.clear(); i = j - 1; continue; }
       // Time and feet move together: running down a pier takes the minute it takes.
       if (x.b === 'clock') { const legs: Promise<unknown>[] = [this.pass(x.t)]; let j = i + 1; while (j < b.length && (b[j].b === 'clock' || (b[j].b === 'me' && (b[j] as Of<'me'>).mark) || (b[j].b === 'go' && (b[j] as Of<'go'>).meanwhile) || b[j].b === 'ride')) { const y = b[j]; if (y.b === 'clock') legs[0] = legs[0].then(() => this.pass(y.t)); else legs.push(this.beat(y, gone)); j++; } await Promise.all(legs); i = j - 1; continue; }
       await this.beat(x, gone);
@@ -122,17 +190,19 @@ export class Performer {
       case 'hear': return this.hear(x);
       case 'go': {
         if (x.who === this.you) return this.walk(x.to, x.gait === 'run' ? 3.6 : 1.9);
-        const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return x.meanwhile ? c.captions.read(c.pulse, 0) : Promise.race([p, c.pulse.wait(9)]).then(() => c.captions.read(c.pulse, 0));
+        c.actors.gaze(x.who, null); const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text }); if (x.meanwhile) return c.captions.read(c.pulse, 0);
+        /* Nobody speaks before they have got there, unless it is a long way or you are in a hurry. */ const from = c.pulse.now; await Promise.race([p, c.pulse.wait(9)]); if (c.pulse.now - from > 8.9 && c.actors.cast.get(x.who)?.fig.walking) await Promise.race([p, c.pulse.wait(7)]); return c.captions.read(c.pulse, 0);
       }
       case 'do': { if (x.who === this.you) { if (x.at) await this.reach(x.act as Gesture, x.at, .9); return; } const s = c.actors.act(x.who, x.act, x.at, x.loop, x.s, x.hand); if (x.text) c.captions.show({ kind: 'see', text: x.text }); return c.pulse.wait(x.loop ? 0 : Math.min(s * .5, .8)).then(() => c.captions.read(c.pulse, 0)); }
       case 'be': {
-        if (x.out) { c.actors.out(x.who); return; } if (x.who === this.you) return; const a = c.actors.cast.get(x.who);
-        if (x.mark && (!a || a.mark !== x.mark)) this.stand(x.who, x.mark, x as never); else if (x.stance && a && a.stance !== x.stance && !a.busy) c.actors.stance(x.who, x.stance);
+        if (x.out) return this.goes(x.who); if (x.who === this.you) return; const a = c.actors.cast.get(x.who);
+        if (x.mark && (!a || a.mark !== x.mark)) return this.comes(x, gone); if (x.stance && a && a.stance !== x.stance && !a.busy) c.actors.stance(x.who, x.stance);
+        /* Put there again, they have stopped what they were doing, unless the next thing said is that they go on. */ if (x.mark && a) a.free = !!a.loop;
         if (x.gaze !== undefined) c.actors.gaze(x.who, x.gaze === `p:${this.you}` ? 'me' : x.gaze); if (x.mood) c.actors.mood(x.who, x.mood); return;
       }
       case 'me': return this.me(x);
       case 'thing': { const s = x.text ? c.captions.show({ kind: 'see', text: x.text }) : 0; await c.things.put(x.id, x.at, x.state); if (x.id === 'yardLamp' && x.state === 'mad') void this.rave('officeLamp'); return c.captions.read(c.pulse, s); }
-      case 'ride': { const r = { leaves: x.leaves, arrives: x.arrives, from: x.from }; if (x.leaves <= this.t + .01) await Promise.race([c.actors.aboard(x.id), c.pulse.wait(6, false)]); c.set.trips[x.id] = r; return; }
+      case 'ride': { const r = { leaves: x.leaves, arrives: x.arrives, from: x.from }; /* Nobody is left in the water because you were quick. */ if (x.leaves <= this.t + .01) await c.actors.aboard(x.id); c.set.trips[x.id] = r; return; }
       case 'set': if (this.between.set(x.piece, x.opt)) return; if (x.piece === 'memory') { void this.remember(!!x.opt.on, 1.9); return c.pulse.wait(x.opt.on ? 0 : .5); } return void c.set.change(x.piece, x.opt);
       case 'clock': return this.pass(x.t);
       case 'sky': this.weather = x.weather; return;
@@ -147,13 +217,21 @@ export class Performer {
   private async speak(x: Of<'say'>, gone: () => boolean) {
     const c = this.c, mine = x.who === this.you, who = x.as ?? c.actors.people[x.who]?.first; const s = c.captions.show({ kind: 'say', text: x.text, who, mine, via: x.via }), a = c.actors.cast.get(x.who);
     if (!mine && a) {
-      const p = () => this.point(`p:${x.who}`); a.fig.speak(s * .86, x.via === 'far' ? .9 : x.via === 'low' ? .35 : .6, x.text); if (!a.gaze || a.gaze === 'me') c.actors.gaze(x.who, x.to && x.to !== this.you ? `p:${x.to}` : 'me');
-      const off = c.eye.off(p()), wide = c.stage.camera.fov * Math.PI / 360 * .82; c.captions.from(off < wide * Math.max(1, c.stage.camera.aspect * .8) ? 0 : this.side(p()));
+      const p = () => this.point(`p:${x.who}`); a.fig.speak(s * .86, x.via === 'far' ? .9 : x.via === 'low' ? .35 : .6, x.text);
+      // Nobody talks to somebody without looking at them. If their eyes have something else to do, they finish the sentence on you and go back to it.
+      const to = x.to && x.to !== this.you ? `p:${x.to}` : 'me', wheel = a.stance === 'helm' || a.stance === 'drive', late = s > 1.7 ? s * .42 : .1; if (!a.gaze || a.gaze === 'me' || a.gaze === to) { c.actors.gaze(x.who, to); a.fig.heed?.(s); } else c.actors.glance(x.who, to, late, wheel ? 1.3 : s - late + .7);
+      c.actors.facing(x.who, this.point(to), s); if (x.to && x.to !== this.you) { c.actors.glance(x.to, `p:${x.who}`, .22, s + .5); c.actors.facing(x.to, p(), s); } if (x.via !== 'far' && x.via !== 'phone' && x.via !== 'radio') c.actors.heard(p(), `p:${x.who}`, x.who, x.to ?? 0, s);
+      const [ax, ay] = this.inPicture(p()); c.captions.from(Math.abs(ax) < .97 && Math.abs(ay) < .97 ? 0 : this.side(p()));
       // Heads turn to people near enough to talk to. A shout from the deck below does not need a face.
-      const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (off > wide && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7 });
-    } else { c.captions.from(0); if (mine && x.to) { const t = c.actors.cast.get(x.to); if (t) { c.actors.gaze(x.to, 'me'); const p = () => this.point(`p:${x.to}`); if (c.eye.off(p()) > .5) c.eye.attend(p, { rate: 1.9 }); } } }
+      const turn = () => { const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (!this.faced(p()) && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7, edge: .2 }); };
+      turn(); if (a.fig.walking) for (const at of [.7, 1.4, 2.1, 2.8]) if (at < s) void c.pulse.wait(at, false).then(() => { if (!gone() && c.actors.cast.get(x.who) === a) turn(); });
+    } else { c.captions.from(0); if (mine && x.to) { const t = c.actors.cast.get(x.to); if (t) { if (!t.gaze || t.gaze === 'me') { c.actors.gaze(x.to, 'me'); t.fig.heed?.(s + .5); } else c.actors.glance(x.to, 'me', .15, s + .8); c.actors.facing(x.to, c.eye.at, s); c.actors.heard(c.eye.at, 'me', 0, x.to, s); const p = () => this.point(`p:${x.to}`); if (!this.faced(p())) c.eye.attend(p, { rate: 1.9, edge: .2 }); } } }
     c.sound.hush?.(1, .25); await c.captions.read(c.pulse, s); if (!gone()) await c.pulse.wait(.14); c.sound.hush?.(0, 1.1);
   }
+  /** Where in the picture something is: from the middle, 1 at the right edge and 1 at the top. */
+  private inPicture(p: Vector3): [number, number] { const e = this.c.eye, d = e.toward(p), v = this.c.stage.camera.fov * Math.PI / 360, a = -turnBy(e.yaw, d.yaw); return [a / Math.atan(Math.tan(v) * this.c.stage.camera.aspect), (d.pitch - e.pitch) / v]; }
+  /** Whether you're as good as looking at them already. A phone held upright is narrow, and along the foot of every picture there are words. */
+  private faced(p: Vector3): boolean { const [x, y] = this.inPicture(p); return Math.abs(x) < .64 && y < .62 && y > -.3; }
   private side(p: Vector3): -1 | 1 | 2 { const e = this.c.eye, d = turnBy(e.yaw, e.toward(p).yaw); return Math.abs(d) > 2.4 ? 2 : d > 0 ? -1 : 1; }
   private async hear(x: Of<'hear'>) {
     const c = this.c, at = x.at ? this.xyz(x.at) : undefined, s = x.text ? c.captions.show({ kind: 'hear', text: x.text }) : 0, own = this.rung && x.cue === 'bell'; let span = 0;
@@ -175,7 +253,7 @@ export class Performer {
 
   private async me(x: Of<'me'>) {
     const c = this.c; const legs: Promise<unknown>[] = [];
-    if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) { legs.push(this.walk(x.mark, d > 12 ? 4.4 : 1.8, x.stance, x.look)); if (x.look) { this.lookedAt = x.look; x = { ...x, look: undefined }; } } else if (x.stance) c.eye.pose(x.stance, w); }
+    if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) { legs.push(this.walk(x.mark, x.gait ? 4.7 : 1.8, x.stance, x.look)); if (x.look) { this.lookedAt = x.look; x = { ...x, look: undefined }; } } else if (x.stance) c.eye.pose(x.stance, w); }
     else if (x.stance) c.eye.pose(x.stance);
     if (x.stance === 'lean' && x.at) c.eye.leanOut(c.set.where(x.at)); else if (x.stance || x.mark) c.eye.leanOut(null);
     if (x.look) { const l = x.look, near = x.mark ? undefined : CLOSE[l]; this.lookedAt = l; c.eye.attend(() => this.sight(l), { force: true, rate: x.mark ? 1.6 : 2.6, hold: !!near }); if (near) c.eye.peer(() => this.sight(l), ...near); legs.push(c.pulse.wait(near ? 2.6 : .7)); }
@@ -190,10 +268,16 @@ export class Performer {
     const c = this.c, w = c.set.where(mark), from = c.eye.world(), f = c.set.ground.floor(from.x, from.z, from.y + .1), end = c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = c.set.ground.past(c.set.ground.way([from.x, f?.y ?? from.y, from.z], [w.at.x, end?.y ?? w.at.y, w.at.z]), this.heads());
     let l = 0; for (let i = 1; i < way.length; i++) l += Math.hypot(way[i][0] - way[i - 1][0], way[i][2] - way[i - 1][2]);
     const frame = c.eye.body === w.body ? w.body : c.set.land, start = c.eye.world(); c.eye.yaw += c.eye.body.deck.ry - frame.deck.ry; c.eye.body = frame; c.eye.feet.set(...inward(frame.deck, start.x, start.y, start.z));
-    const s = clamp(l / speed, .5, 11); this.step_ = speed > 3 ? 'run' : 'walk'; const see = () => { if (look) c.eye.attend(() => this.point(look), { force: true, rate: 2.2, hold: true }); }; if (look) void c.pulse.wait(s * .62, false).then(() => { if (this.step_) see(); }); await c.eye.travel(way.map(p => inward(frame.deck, ...p)), frame, s); this.step_ = null;
+    const see = () => { if (look) c.eye.attend(() => this.point(look), { force: true, rate: 2.2, hold: true }); }, legs = way.map((p): V3 => inward(frame.deck, ...p)); this.step_ = speed > 3 ? 'run' : 'walk';
+    if (l > 14 && speed < 3) await this.skip(legs, l, speed, frame, see); else { const s = clamp(l / speed, .5, 12.5); if (look) void c.pulse.wait(s * .62, false).then(() => { if (this.step_) see(); }); await c.eye.travel(legs, frame, s); } this.step_ = null;
     const n = c.set.where(mark), sit = stance ?? (n.pose === 'sit' ? 'sit' : undefined); if (c.eye.body !== n.body) { c.eye.yaw += c.eye.body.deck.ry - n.body.deck.ry; c.eye.body = n.body; } c.eye.feet.set(...inward(n.body.deck, n.at.x, n.at.y, n.at.z)); if (sit) c.eye.pose(sit, n); if (look) { c.eye.attend(() => this.point(look), { force: true, rate: 2.6 }); await c.pulse.wait(.45); }
   }
   step_: 'run' | 'walk' | null = null;
+  /** Further than anybody wants to watch. You set off, and the next you know you're nearly there. Whoever else was on their way has come as far in the meantime. */
+  private async skip(way: V3[], l: number, speed: number, frame: Body, see: () => void) {
+    const c = this.c, cut = this.cut, [off, rest] = parted(way, 2.7), [, on] = parted(rest, l - 2.7 - 3.3), dark = c.pulse.wait(2.7 / speed - .42, false).then(() => cut === this.cut ? c.curtain.fade(1, .42) : undefined);
+    await c.eye.travel(off, frame, 2.7 / speed); await dark; if (cut !== this.cut) return; c.eye.feet.set(...on[0]); c.eye.yaw = Math.atan2(on[1][0] - on[0][0], on[1][2] - on[0][2]); c.eye.pitch = -.04; c.actors.ahead((l - 6) / speed); see(); void c.curtain.fade(0, .5); await c.eye.travel(on, frame, 3.3 / speed);
+  }
 
   // ---- hands
   holding: Act | null = null;
@@ -242,12 +326,12 @@ export class Performer {
   }
   /** What you watch while your hands are busy. It's hardly ever your hands. */
   private aim(a: Act): { at: () => Vector3; zoom: number; lean?: Handle } | null {
-    const b = this.c.eye.body, at = a.on!, over = (x: number, y: number, z: number) => () => b.world([x, y, z]), here = this.c.eye.at;
+    const c = this.c, b = c.eye.body, at = a.on!, over = (x: number, y: number, z: number) => () => b.world([x, y, z]), here = this.c.eye.at;
     if (a.play === 'steer' && a.with?.oars) return this.place === 'row' ? { at: over(-9, -1.1, 0), zoom: 0 } : { at: over(-15, .9, 1.4), zoom: 0 };
     if (a.play === 'steer') return { at: () => this.point('ferry.ahead'), zoom: 0 };
     if (a.play === 'tune' && a.with?.hands !== 'pim') return { at: () => this.point('hall.pin').clone().lerp(this.point('hall.glass'), .5), zoom: .7, lean: 'hall.pinLean' };
     if (a.play === 'tune') return { at: () => this.point('hall.glass').clone().add(new Vector3(-.3, 0, 0)), zoom: .7 };
-    if (a.play === 'left') return at === 'gus.arm' ? { at: () => new Vector3(here.x - 9, here.y - 2.3, here.z), zoom: 0 } : { at: () => this.point(at).clone().addScaledVector(UPWARD, .06), zoom: .35 };
+    if (a.play === 'left') return at === 'gus.arm' ? { at: () => new Vector3(here.x - 9, here.y - 2.3, here.z), zoom: 0 } : { at: () => this.point(at).clone().lerp(this.point('hall.hands'), c.stage.camera.aspect < 1 ? .35 : .8).addScaledVector(UPWARD, .04), zoom: .2 };
     if (a.play === 'crank') return at in ARMS ? { at: () => this.point(at).clone().lerp(this.point(ARMS[at].see), ARMS[at].far), zoom: 0 } : { at: () => this.point('fair.stand').clone().addScaledVector(UPWARD, -.03), zoom: 0 };
     if (a.play === 'doors') return { at: () => this.point('repair.glass'), zoom: 0 };
     if (a.play === 'lift') { const m = this.c.set.moving.iron; return { at: a.with?.way === 'dead' ? () => m.bar?.body.getWorldPosition(new Vector3()) ?? this.point(at) : a.with?.way === 'bench' ? () => new Vector3(here.x + 1, here.y + .9, here.z) : () => this.point(at), zoom: 0 }; }
@@ -266,7 +350,7 @@ export class Performer {
     if (a.play === 'lift') return Promise.resolve();          // they're on it already
     if (a.play === 'doors') { const o = c.things.get('doorLever'), g = c.things.part('doorLever', 'grip')?.position; return o && g ? h.reach('R', at(o, g.x, g.y, g.z), 'wrap', { seconds: s, on: o, size: .024 }) : null; }
     if (a.play === 'tune') { const o = c.things.get('hammer'); if (!o?.parent || a.with?.hands === 'pim') return null; this.pin(-num(a.with?.off, 14)); return h.reach('R', at(o, -.235, .044, 0), 'wrap', { seconds: s, on: o, size: .014 }); }
-    if (a.play === 'left') { const p = this.point(a.on!), on = this.on(a.on!); return h.reach('L', p.clone().addScaledVector(r, a.on === 'gus.arm' ? 0 : -.14).addScaledVector(UPWARD, .02), 'rest', { seconds: s, on }); }
+    if (a.play === 'left') { const p = this.point(a.on!), on = this.on(a.on!); return h.reach('L', p.clone().addScaledVector(r, a.on === 'gus.arm' ? 0 : -.07).addScaledVector(UPWARD, .02), 'rest', { seconds: s, on }); }
     if (a.play === 'drum') { const p = this.point(a.on!), on = c.eye.body.group; return Promise.all((['L', 'R'] as const).map(k => h.reach(k, p.clone().addScaledVector(r, k === 'R' ? .15 : -.15).addScaledVector(UPWARD, .22), 'wrap', { seconds: s, on }))); }
     return null;
   }
@@ -334,23 +418,39 @@ export class Performer {
     if (to <= this.t + .001) return; const from = this.t, d = to - from; if (d > 200) { this.t = to; this.limit = to + .85; return; }
     this.limit = to; this.passing = true; const s = clamp(.8 + d * .85, 1.1, 5.4); await this.c.pulse.tween(s, k => { this.t = from + d * (d < 1.6 ? k : smooth(k)); }, true); this.passing = false; this.t = to; this.limit = to + .85; this.c.captions.tick(clockText(to));
   }
+  /** Covers go over whoever is in bed, as far as they reach, and lie flat over nobody. */
+  private covers(place: string, all: Map<number, { mark?: Handle; stance?: string; act?: string }>): [string, Options][] {
+    const beds = BEDS[place]; if (!beds) return []; const lie = [...all].filter(([, p]) => p.stance === 'lie' && !!p.mark && beds.includes(p.mark)), long = beds.map(m => { const who = lie.find(([, p]) => p.mark === m)?.[0], p = who === undefined ? undefined : this.c.actors.people[who]; return p ? height(p).toFixed(2) : '0'; });
+    return [[place, { abed: long.join(','), ...(lie.length && lie.every(([, p]) => p.act === 'sleep') ? { asleep: true } : {}) }]];
+  }
   /** Leaving one pair of eyes for another. */
   private async change(x: Of<'cut'>, setup: Beat[], v: View, gone: () => boolean) {
     const c = this.c, first = !this.started, under = this.place === 'under', into = x.place === 'under', before = { you: this.you, t: this.t, at: c.eye.at.clone(), ahead: c.eye.ahead.clone(), body: c.eye.body, feet: c.eye.feet.clone(), yaw: c.eye.yaw, stance: c.eye.stance };
-    const near = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && !SEALED.has(this.place) && !SEALED.has(x.place), said = setup.filter((s): s is Of<'set'> => s.b === 'set').map((s): [string, Options] => [s.piece, s.opt]); this.started = true;
-    c.captions.clear(); if (!near && !first && !this.washed) await c.curtain.fade(1, .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
+    // Somebody else, about now, and not far off: there is a way there. Nobody flies back to themselves. They walk there if it is only a step, and otherwise it is a blink.
+    const about = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && !SEALED.has(this.place) && !SEALED.has(x.place), dark = light.uFade.value > .95, near = about && !dark && x.who !== before.you, self = about && x.who === before.you, on = self && !dark && this.goesOn(x, setup), lying = new Map<number, { mark?: Handle; stance?: string; act?: string }>([[x.who, { mark: x.mark, stance: x.stance }]]), said = setup.filter((s): s is Of<'set'> => s.b === 'set').map((s): [string, Options] => [s.piece, s.opt]); this.started = true;
+    for (const s of setup) if (s.b === 'be' && s.mark) lying.set(s.who, { mark: s.mark, stance: s.stance }); else if (s.b === 'do') { const l = lying.get(s.who); if (l) l.act = s.act; } said.unshift(...this.covers(x.place, lying));
+    c.captions.clear(); if (!near && !on && !first && !this.washed) await c.curtain.fade(1, self ? .3 : .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
     const here = new Set<number>([x.who]); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
     if (x.fresh) { c.set.forget(); said.unshift(...x.fresh); } c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])])]); if (gone()) return;
-    { const m = said.filter(([p]) => p === 'memory').pop(); if (!near) light.uMemory.value = m?.[1].on ? 1 : 0; else void this.remember(!!m?.[1].on, 2.4); }
+    { const m = said.filter(([p]) => p === 'memory').pop(); if (!near && !on) light.uMemory.value = m?.[1].on ? 1 : 0; else void this.remember(!!m?.[1].on, 2.4); }
     for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
-    this.enter(x.who, x.place, v.scene); if (into) this.signs(v); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
+    if (near) { this.you = x.who; this.place = x.place; this.scene = v.scene; } else this.enter(x.who, x.place, v.scene); if (into) this.signs(v); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
     // A cut forgets everything that was put out before it, unless it's said again. What's in sight stays till it's out of sight, but it isn't in your hands any more.
-    { const kept = new Set(setup.flatMap(s => s.b === 'thing' ? [s.id] : [])); if (!near) c.things.clear(kept); else for (const id of [c.things.mine.L, c.things.mine.R]) if (id && !kept.has(id)) void c.things.put(id, null); }
+    { const kept = new Set(setup.flatMap(s => s.b === 'thing' ? [s.id] : [])); if (!near && !on) c.things.clear(kept); else for (const id of [c.things.mine.L, c.things.mine.R]) if (id && !kept.has(id)) void c.things.put(id, null); }
     if (near) {
       // Whoever we were stays where they are, and can be seen from outside.
-      if (c.actors.people[before.you]) { const a = c.actors.put(before.you, this.lastMark ?? x.mark, { stance: before.stance }); const p = before.feet; before.body.group.add(a.fig.root); a.body = before.body; a.fig.place(p, before.yaw, before.stance, c.eye.seated ? .46 : 0); a.fig.gaze(null); /* You are still in there. It comes out of the air once you’re a step away from it. */ a.fig.ghost?.(1); c.actors.you = 0; }
-      for (const s of setup) if (s.b === 'be' && s.mark && !(s.who === before.you)) this.stand(s.who, s.mark, s as never); this.stand(x.who, x.mark, { mark: x.mark, stance: x.stance }); for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') { if (s.b === 'be' && s.mark && s.who !== before.you) continue; await this.beat(s, gone); }
-      c.things.reseat(); await this.fly(x, before, gone);
+      if (c.actors.people[before.you]) {
+        // Sitting, they face the way the seat does, and only their head is turned to what you were looking at. On their feet, they face it.
+        const mark = this.lastMark ?? x.mark, w = c.set.where(mark), set = c.eye.seated, a = c.actors.put(before.you, mark, { stance: before.stance === 'helm' ? 'stand' : before.stance }); before.body.group.add(a.fig.root); a.body = before.body; a.fig.place(before.feet, set ? w.face - before.body.deck.ry : before.yaw, before.stance === 'helm' ? 'stand' : before.stance, set ? w.h || .46 : 0); a.fig.gaze(before.at.clone().addScaledVector(before.ahead, 5)); /* You are still in there. It comes out of the air once you’re a step away from it. */ a.fig.ghost?.(1); c.actors.you = 0;
+      }
+      // Whoever is about already, and can be seen, goes there on their own feet. You yourself go there once the camera is out of your head.
+      const me = setup.filter((s): s is Of<'be'> => s.b === 'be' && !!s.mark && s.who === before.you).pop(), mine = (s: Beat) => !!me && 'who' in s && s.who === before.you;
+      for (const s of setup) if (s.b === 'be' && s.mark && s.who !== before.you) { const a = c.actors.cast.get(s.who); if (a?.mark === s.mark && a.fig.walking) { if (s.gaze) c.actors.gaze(s.who, s.gaze); } else void this.comes(s, gone, true); }
+      this.stand(x.who, x.mark, { mark: x.mark, stance: x.stance }); for (const s of setup) if (s.b !== 'ride' && s.b !== 'set' && !(s.b === 'be' && s.mark) && !mine(s)) await this.beat(s, gone);
+      c.things.reseat(); await this.fly(x, { ...before, to: me?.mark }, gone);
+      if (me && !gone()) { this.stand(me.who, me.mark!, me as never, this.shows(c.set.where(me.mark!).at)); for (const s of setup) if (mine(s) && s !== me) await this.beat(s, gone); }
+    } else if (on) { for (const pid of this.parting) c.actors.out(pid, true);
+      this.t = Math.max(this.t, x.t); this.limit = x.t + .85; for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') await this.beat(s, gone); if (gone()) return; await this.walk(x.mark, 1.9, x.stance, x.look);
     } else {
       this.t = x.t; this.limit = x.t + .85; c.actors.only(here); for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') await this.beat(s, gone);
       const w = c.set.where(x.mark); c.eye.settle(w, x.stance ?? 'stand', into ? c.set.deep.where('under.ahead') : x.look ? this.point(x.look) : undefined);
@@ -358,31 +458,46 @@ export class Performer {
     if (gone()) return; c.actors.only(here); c.actors.you = x.who; const me = c.actors.cast.get(x.who); if (me) c.actors.out(x.who); c.things.reseat();
     this.t = Math.max(this.t, x.t); this.limit = x.t + .85; this.lastMark = x.mark; if (x.look && !into) c.eye.attend(() => this.point(x.look!), { force: true, hold: false }); void c.set.soon(x.place);
     if (into) { if (first) this.setWash(DEEP, 1); void c.curtain.fade(0, .01); await this.arrive(gone); return; }
-    if (x.title && !first) { await c.curtain.fade(1, .9); this.clearWash(); await c.curtain.card(x.title, x.sub, 3); } else if (x.title) await c.curtain.card(x.title, x.sub, 0); else if (under && this.washed) await this.tint(WARM, 0, 1.9); else { this.clearWash(); if (!near) await c.curtain.fade(0, .9); } if (!gone()) c.captions.tick(clockText(x.t));
+    if (x.title && !first) { await c.curtain.fade(1, .9); this.clearWash(); await c.curtain.card(x.title, x.sub, 3); } else if (x.title) await c.curtain.card(x.title, x.sub, 0); else if (under && this.washed) await this.tint(WARM, 0, 1.9); else { this.clearWash(); if (!near && !on) await c.curtain.fade(0, self ? .45 : .9); } if (!gone()) c.captions.tick(clockText(x.t));
   }
   lastMark: Handle | null = null;
-  /** The same minute, from the other side. The camera goes with the sound that both of them heard. */
-  async fly(x: Of<'cut'>, from: { at: Vector3; ahead: Vector3; t: number; you: number }, gone: () => boolean) {
-    const c = this.c, w = c.set.where(x.mark), lying = x.stance === 'lie';
-    if (!c.motion()) { await c.curtain.fade(1, .35); this.t = x.t; c.actors.cast.get(from.you)?.fig.ghost?.(0); c.eye.settle(w, x.stance ?? 'stand', x.look ? this.point(x.look) : undefined); await c.curtain.fade(0, .5); return; }
-    c.set.update(0, x.t, 0, c.eye.at, c.eye.ahead); c.eye.settle(w, x.stance ?? 'stand', x.look ? this.point(x.look) : undefined); const eyes = c.eye.at.clone(), facing = c.eye.ahead.clone(); facing.y = 0; facing.normalize(); const right = new Vector3(-facing.z, 0, facing.x);
-    c.set.update(0, this.t, 0, from.at, from.ahead);
-    const span = from.at.distanceTo(eyes), lift = clamp(span * .055, 1.2, 20), mid = from.at.clone().lerp(eyes, .5); mid.y = Math.max(from.at.y, eyes.y) + lift;
-    const crowd = (s: number) => { const p = eyes.clone().addScaledVector(right, s * 1.05); let n = 0; for (const a of c.actors.cast.values()) if (a.pid !== x.who) { const q = c.actors.point(a.pid, 'eyes'); if (q && q.distanceTo(p) < 1.1) n++; } return n; }, side = crowd(1) <= crowd(-1) ? 1 : -1;
-    const points = [from.at.clone(), from.at.clone().addScaledVector(from.ahead, 1.4).add(new Vector3(0, .5, 0)), mid], looks = [from.at.clone().addScaledVector(from.ahead, 8), eyes.clone(), eyes.clone()];
-    if (lying) points.push(eyes.clone().addScaledVector(UPWARD, 1.5).addScaledVector(facing, 1.2)); else {
-      const back = from.at.clone().sub(eyes); back.y = 0; const facingUs = back.normalize().dot(facing) > .1;
-      if (facingUs) points.push(eyes.clone().addScaledVector(facing, 2.6).addScaledVector(right, side * .5).addScaledVector(UPWARD, .1), eyes.clone().addScaledVector(right, side * .85).addScaledVector(facing, .1).addScaledVector(UPWARD, .06)); points.push(eyes.clone().addScaledVector(facing, -1.05).addScaledVector(right, side * .3).addScaledVector(UPWARD, .16));
-    }
-    const ahead = eyes.clone().addScaledVector(facing, 7); looks.push(...(lying ? [eyes.clone()] : [eyes.clone(), ahead, ahead])); points.push(eyes);
-    const s = clamp(3 + span / 95, 3.4, 8.2), t0 = this.t, d = this.scene === 'bench' ? x.t - t0 : Math.max(0, x.t - t0); this.limit = Math.max(x.t, this.limit); c.sound.play('soft', { gain: .4 });
-    await c.eye.fly(points, looks, s, k => {
-      this.t = t0 + d * k; const me = c.actors.cast.get(x.who), eye = c.stage.camera.position; if (me) { const d = me.fig.point('eyes').distanceTo(eye), g = Math.max(smooth(clamp((1.15 - d) / .65, 0, 1)), smooth(clamp((k - .9) / .08, 0, 1))); me.fig.root.visible = g < .995; me.fig.ghost?.(g); } const old = c.actors.cast.get(from.you); if (old && old.pid !== x.who) { const g = smooth(clamp((1.1 - eye.distanceTo(from.at)) / .6, 0, 1)); old.fig.root.visible = g < .995; old.fig.ghost?.(g); }
-      if (lying && k > .93) light.uFade.value = clamp((k - .93) / .06, 0, 1);
-    });
-    c.actors.cast.get(from.you)?.fig.ghost?.(0); c.actors.cast.get(x.who)?.fig.ghost?.(0); if (gone()) return; if (lying) { light.uFade.value = 1; await c.curtain.lids(1, 1.6); }
+  /** Whether it is only a few steps to there, and everybody and everything is where it was. */
+  private goesOn(x: Of<'cut'>, setup: Beat[]): boolean {
+    const c = this.c; if (x.place !== this.place || x.t - this.t > 1 || x.title || c.eye.seated || c.eye.stance === 'helm') return false; for (const s of setup) { if (s.b === 'set' || s.b === 'ride' || s.b === 'sky') return false; if (s.b === 'be' && s.mark && c.actors.cast.get(s.who)?.mark !== s.mark) return false; } if ([...c.actors.cast.keys()].some(p => p !== x.who && !this.parting.has(p) && !c.actors.cast.get(p)!.off && !setup.some(s => s.b === 'be' && s.who === p))) return false;
+    const w = c.set.where(x.mark), from = c.eye.world(), way = c.set.ground.way([from.x, from.y, from.z], [w.at.x, w.at.y, w.at.z]); let l = 0; for (let i = 1; i < way.length; i++) l += Math.hypot(way[i][0] - way[i - 1][0], way[i][2] - way[i - 1][2]); const end = way[way.length - 1]; return w.body === c.eye.body && l < 14 && Math.hypot(end[0] - w.at.x, end[2] - w.at.z) < 1.3;
   }
-
+  /** The same minute, from the other side. The camera goes with the sound that both of them heard, by whatever is open: see passage.ts. */
+  async fly(x: Of<'cut'>, from: { t: number; you: number; stance?: Stance; to?: Handle }, gone: () => boolean) {
+    const c = this.c, stance = x.stance ?? 'stand', t0 = this.t, build = this.built(x.who), there = <T>(job: () => T): T => { c.set.update(0, x.t, 0, c.eye.at, c.eye.ahead); const r = job(); c.set.update(0, t0, 0, c.eye.at, c.eye.ahead); return r; }, face = () => x.look ? this.point(x.look) : undefined, get = (pid: number) => pid ? c.actors.cast.get(pid) : undefined;
+    this.limit = t0; this.passing = true; const bare = { nobody: !from.you && !x.who }, ends = { from: { ...c.eye.end, ...bare }, to: { ...there(() => Eye.would(c.set.where(x.mark), stance, build, face())), ...bare } }, way = c.motion() ? await this.plan({ ...ends, t0, t1: x.t, others: this.about(from.you, x.who) }, gone) : null; if (gone()) return;
+    if (!way) { await c.curtain.fade(1, .35); if (gone()) return; this.passing = false; this.t = x.t; this.limit = x.t + .85; get(from.you)?.fig.ghost?.(0); c.set.update(0, x.t, 0, c.eye.at, c.eye.ahead); this.embody(x.who); c.actors.you = x.who; c.eye.settle(c.set.where(x.mark), stance, face()); await c.curtain.fade(0, .5); return; }
+    const was = c.eye.snap(), spot = new Vector3(); this.embody(x.who); if (c.hands) c.hands.root.visible = false; there(() => c.eye.settle(c.set.where(x.mark), stance, face())); c.eye.board(way, was); c.sound.play('soft', { gain: .4 }); void this.goOn(from.you, from.stance, gone, from.to);
+    // Nobody is seen from inside their own head. They come out of the air a step away, and are gone again a step before. The same goes for anybody you brush past on a full bus.
+    const near = (pid: number, eyes: Vector3, a: number, b: number) => { const f = get(pid)?.fig; if (!f) return; const g = smooth(clamp((a - eyes.distanceTo(c.stage.camera.position)) / (a - b), 0, 1)); f.root.visible = g < .995; f.ghost?.(g); };
+    const close = way.flaws.includes('somebody') ? .62 : .38; await c.pulse.tween(way.seconds, k => { c.eye.carry(k); this.t = minuteAt(way, k); near(from.you, way.from.world(ends.from.at, spot), 1.05, .5); near(x.who, way.to.world(ends.to.at, spot), 1.05, .5); for (const [pid, a] of c.actors.cast) if (pid !== from.you && pid !== x.who) near(pid, a.fig.point('eyes'), close, close * .66); if (way.lying && k > .93) light.uFade.value = clamp((k - .93) / .06, 0, 1); }, true);
+    this.passing = false; c.actors.you = x.who; for (const a of c.actors.cast.values()) { a.fig.root.visible = a.pid !== x.who; a.fig.ghost?.(0); } c.eye.land(); if (c.hands) c.hands.root.visible = !!c.actors.people[this.you]; if (gone()) return; if (way.lying) { light.uFade.value = 1; await c.curtain.lids(1, 1.6); }
+  }
+  /** What you did last. */
+  did: Act | null = null;
+  /** You are out of there, and whoever it was is still doing what you had them do. Then they go back to their work. */
+  private async goOn(pid: number, stance: Stance | undefined, gone: () => boolean, to?: Handle) {
+    const c = this.c, did = this.did, a = c.actors.cast.get(pid), mark = this.lastMark; this.did = null; if (!a) return;
+    if (did?.on && did.how && STILL_AT.has(did.how) && !/^(me|under)\b/.test(did.on) && this.point(did.on).distanceTo(a.fig.point('chest')) < 1.05) { const s = c.actors.act(pid, did.how, did.on); await c.pulse.wait(s, true); } else await c.pulse.wait(.6, true);
+    if (!gone() && this.passing && to && c.actors.cast.get(pid) === a) return c.actors.go(pid, to, 'hurry');
+    if (!gone() && this.passing && stance === 'helm' && mark && c.actors.cast.get(pid) === a) await c.actors.go(pid, mark, 'walk', 'helm');
+  }
+  /** Think of a way, a little every frame. Nobody waits for it much longer than a second. */
+  private async plan(q: Request, gone: () => boolean): Promise<Passage | null> {
+    const c = this.c, begun = performance.now(); let was = begun, job: Generator<void, Passage | null> | null = null, way: Passage | null = null;
+    await c.pulse.until(() => {
+      const now = performance.now(), most = clamp((now - was) * .4, 6, 60); was = now; if (gone()) return true; job ??= passage(c.set, new Feeler(c.set), { ...q, enough: () => performance.now() - begun > 1300 });
+      for (let r = job.next(); ; r = job.next()) { if (r.done) { way = r.value; return true; } if (performance.now() - now > most) return false; }
+    }, 30); return way;
+  }
+  /** Everybody else who is about, and how much of the air they take up. */
+  private about(...but: number[]): Bystander[] {
+    const c = this.c, out: Bystander[] = [], one = (body: Body, r: Vector3, high: number) => out.push({ body, at: [r.x, r.y, r.z], high }); for (const a of c.actors.cast.values()) { if (but.includes(a.pid)) continue; const e = a.fig.point('eyes'), f = a.fig.root.getWorldPosition(new Vector3()); one(a.body, a.fig.root.position, Math.max(.4, e.y - f.y + .14)); } for (const e of c.folk?.() ?? []) if (e.fig) one(e.body, e.fig.root.position, e.tall); return out;
+  }
   // ---- down, and back up into somebody
   /** The whole picture is one colour, so what is behind it can be changed. */
   private washed = false;

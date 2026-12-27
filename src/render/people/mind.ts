@@ -42,6 +42,7 @@ export class Mind {
   /** Along the lines of a page. */ scan(t: number) { const x = (t * 0.62) % 1; this.line = x < 0.88 ? -0.055 + 0.11 * x / 0.88 : 0.055 - 0.11 * (x - 0.88) / 0.12; this.reading = 2; }
   private reading = 0;
   /** Where has it gone? */ search(t: number) { const n = Math.floor(t / 1.15); this.wander[0] = (luck(this.p.seed, 900 + n) - 0.5) * 1.7; this.wander[1] = 0.45 + 0.35 * luck(this.p.seed, 950 + n); this.wNextLook = 1; }
+  /** Eyes up from the work for this long: somebody is being spoken to. */ heed(seconds: number) { this.work = 0; this.workNext = seconds; }
   /** No fidgets while this goes on. */ quietly() { this.idleAt = Math.max(this.idleAt, 3); }
 
   /** Everything at once where it should be: after a cut. */
@@ -112,14 +113,14 @@ export class Mind {
     }
     /* the eyes go all the way, the head a third of it */ const ay = av[0] * away, ap = av[1] * away; yaw += ay * 0.32; pitch += ap * 0.32;
     if (this.asleep > 0) { yaw *= 1 - this.asleep; pitch = mix(pitch, p.pose === 'lie' ? 0 : 0.62, this.asleep); w = mix(w, 1.6, this.asleep); }
-    const from = level > 0.5 ? cy : 0; let d = wrapPi(yaw - from); if (Math.abs(d) > 2.5 && this.side && Math.sign(d) !== this.side) d += this.side * Math.PI * 2; this.side = Math.sign(d) || 1; const over = Math.abs(d) > 1.7 ? 1.15 : 0, h = over ? this.side * over : clamp(d - 0.26 * Math.tanh(d * 2.6), -1.18, 1.18), hp = clamp(pitch - 0.16 * Math.tanh(pitch * 3.6), -0.75, 0.85);
+    const from = level > 0.5 ? cy : 0; let d = wrapPi(yaw - from); if (Math.abs(d) > 2.95 && this.side && Math.sign(d) !== this.side) d += this.side * Math.PI * 2; this.side = Math.sign(d) || 1; const over = Math.abs(d) > 1.7 ? 1.15 : 0, h = over ? this.side * over : clamp(d - 0.26 * Math.tanh(d * 2.6), -1.18, 1.18), hp = clamp(pitch - 0.16 * Math.tanh(pitch * 3.6), -0.75, 0.85);
     if (this.woke) { g[0] = from + h; g[2] = hp; g[1] = g[3] = 0; } chase(g, 0, from + h, w, dt); chase(g, 2, hp, w * 0.95, dt);
-    const D = wrapPi(yaw - C[YAW]), turnBack = p.pose === 'lie' || this.asleep > 0 ? 0 : p.mode === 2 ? 0.15 : p.pose === 'drive' || p.pose === 'helm' ? 0.35 : 1; chase(g, 8, know ? turnBack * 0.46 * Math.tanh(Math.max(0, Math.abs(D) - 0.38) / 0.95) * Math.sign(D) : 0, 3.6, dt); chase(g, 10, know && p.mode === 0 ? turnBack * 0.16 * Math.max(0, pitch - 0.35) : 0, 3.2, dt); if (this.woke) { g[8] = know ? turnBack * 0.46 * Math.tanh(Math.max(0, Math.abs(D) - 0.38) / 0.95) * Math.sign(D) : 0; g[9] = 0; }
+    const D = wrapPi(yaw - C[YAW]), seat = p.pose === 'sit' || p.pose === 'perch' ? 0.34 * ramp(1.0, 1.7, Math.abs(D)) : 0, turnBack = p.pose === 'lie' || this.asleep > 0 ? 0 : p.mode === 2 ? 0.15 : p.pose === 'drive' || p.pose === 'helm' ? 0.35 : 1; const back = know ? turnBack * (0.46 * Math.tanh(Math.max(0, Math.abs(D) - 0.38) / 0.95) + /* in a chair the feet stay where they are, so the back does more of it */ seat) * Math.sign(D) : 0; chase(g, 8, back, 3.6, dt); chase(g, 10, know && p.mode === 0 ? turnBack * 0.16 * Math.max(0, pitch - 0.35) : 0, 3.2, dt); if (this.woke) { g[8] = back; g[9] = 0; }
     // The head itself: kept level, with a little of whatever the back is doing.
     const hy = g[0] + C[TURN], hx = g[2] + C[NOD], hr = C[TILT]; let hh = hy, hq = hx, ho = hr; if (level > 0.5) { hh = cy + clamp(wrapPi(hy - cy), -1.25, 1.25); hq = clamp(hx + cp * 0.16, cp - 1.0, cp + 0.82); ho = clamp(hr + cr * 0.22, cr - 0.6, cr + 0.6); qturn(T, 8, hh, hq, ho); } else { qturn(T, 0, hy, hx, hr); qmul(T, 8, Q, c, T, 0); }
     if (level > 0.02 && level < 0.98 && level > 0.5) { qturn(T, 0, wrapPi(hy - cy), hx, hr); qmul(T, 4, Q, c, T, 0); qmix(T, 8, T, 4, T, 8, level); } rig.skull(T, 8);
-    // The eyes have already arrived.
-    const ey0 = clamp(wrapPi(yaw + ay * 0.68 + this.jitter[0] - this.line - hh), -0.62, 0.62) * (1 - this.asleep), ep0 = clamp(pitch + ap * 0.68 + this.jitter[1] - hq, -0.42, 0.52) * (1 - this.asleep) + 0.25 * this.asleep; if (this.woke) { g[4] = ey0; g[6] = ep0; g[5] = g[7] = 0; } if (Math.abs(ey0 - g[4]) > 0.38 && this.blinkT > 1) this.blink(); chase(g, 4, ey0, 62, dt); chase(g, 6, ep0, 62, dt); this.woke = false; this.want = d;
+    // The eyes have already arrived. Over their own shoulder nobody strains them into the corners: they look roughly that way.
+    const side = over ? 0.36 : 0.52, ey0 = clamp(wrapPi(yaw + ay * 0.68 + this.jitter[0] - this.line - hh), -side, side) * (1 - this.asleep), ep0 = clamp(pitch + ap * 0.68 + this.jitter[1] - hq, -0.42, 0.52) * (1 - this.asleep) + 0.25 * this.asleep; if (this.woke) { g[4] = ey0; g[6] = ep0; g[5] = g[7] = 0; } if (Math.abs(ey0 - g[4]) > 0.38 && this.blinkT > 1) this.blink(); chase(g, 4, ey0, 62, dt); chase(g, 6, ep0, 62, dt); this.woke = false; this.want = d;
   }
 
   /** Nobody looks into a face for longer than a few seconds at a time. While they talk it goes with the words, otherwise by itself. */
