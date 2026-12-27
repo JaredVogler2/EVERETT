@@ -92,7 +92,7 @@ function afternoon(s: Scene, w: World, t: number): void {
   const f = planned(w), from = handedFrom(w), m = t - THREE_PM, home = flag(w, 'w18.until') === 'home', left = home && m > f.leaveBy, lesson = f.jobs.find(j => j.id === 'workshop')!, looking = f.jobs.find(j => m >= j.check && m <= j.finish), bench = flag(w, 'w18.bench') as Job, done = (id: Job) => f.jobs.find(j => j.id === id)!.finish;
   s.set('hangarInside', { year: 18, bays: 2, four: 'shut', ...chalked(w, 18) }).set('floor.clock', { fast: 4 }).set('craft.island', { out: f.freightOnTime && m >= done('freight'), done: !f.freightOnTime && f.freightReleased && m >= done('freight') }).set('craft.yellow', { out: f.showOnTime && m >= done('show'), done: !f.showOnTime && f.showReleased && m >= done('show') });
   if (m < 180) s.put(JO, 'bay2.work0', { act: 'wrench', at: 'bay2.hinge' }); if (from.hands && m < 180) s.put(ARI, 'bay2.pair', { act: 'wrench', at: 'bay2.pins' }); if (from.tool && m < 180) s.put(CASS, 'bay1.work0', { act: 'wrench', at: 'bay1.hinge' }).thing('case', `p:${CASS}`);
-  const teaching = m >= lesson.start && m < lesson.end && !left, signs = f.trained && m === lesson.finish; s.put(ETTA, 'floor.prep1', { act: signs ? 'write' : teaching ? 'wrench' : 'read', at: 'prep.etta' }).thing('workOrder', 'prep.etta', f.trained && m >= lesson.finish ? 'signed' : 'three');
+  const teaching = m >= lesson.start && m < lesson.end && !left, signs = f.trained && m === lesson.finish; s.put(ETTA, 'floor.prep1', { act: signs ? 'write' : teaching ? 'wrench' : 'read', at: 'prep.etta' }).thing('workOrder', 'prep.etta', f.workshopDone && m >= lesson.finish ? (f.trained ? 'signed' : 'his') : 'three');
   if (looking && looking.finish <= f.cutoff) s.put(HOLLIS, looking.finish !== m ? 'floor.machine' : looking === lesson ? 'prep.far' : 'floor.time', looking.finish !== m ? { act: 'read', at: 'floor.machineWork' } : looking === lesson ? { act: signs ? 'fold' : 'write', at: signs ? undefined : 'prep.etta', gaze: `p:${ETTA}` } : { act: 'write', at: 'floor.rack' }); else if (m < f.cutoff) s.put(HOLLIS, m < 30 ? 'floor.machine' : 'floor.orders', { gaze: 'floor.board' });
   if (!left) {
     const first = f.jobs[0].end, spot = m <= 0 ? 'floor.board' : home && m === f.leaveBy ? 'floor.coats' : teaching ? 'floor.prep' : m < first ? { workshop: 'prep.beside', freight: 'prep.alone', show: 'floor.bench2' }[bench] : 'floor.board';
@@ -126,7 +126,26 @@ const bench = (w: World) => flag(w, 'w18.bench') as Job, goes = (w: World) => TH
 /** Whoever was left on the yard side, and whoever got over. */
 const behind = (w: World) => went(ev(w), KIT) ? JO : KIT, across = (w: World) => went(ev(w), KIT) ? KIT : JO, holder = (w: World) => w.story.choices.runner === 'give' ? JO : KIT;
 const FLOOR = seen('works', 'floor'), PREP = seen('works', 'prep'), PIER = seen('yardPier', 'pier'), pier = (w: World) => seen('yardPier', ev(w).late ? 'berth' : 'launch');
+/** Making the departure and finishing a job are different questions.
+ * See both histories when the later one has finished or been put away.
+ * A plane can be signed off after its owner has already gone home. */
+function finished(job: Job, knot: Handle, where: Shot, away?: Shot): Moment {
+  const t = (w: World) => {
+    const f = planned(w);
+    return THREE_PM + Math.min(f.cutoff, f.jobs.find(j => j.id === job)!.finish);
+  };
+  const outside = (w: World) => job === 'show' ? planned(w).showOnTime : job === 'freight' && planned(w).freightOnTime;
+  return {
+    t, both: (a, b) => Math.max(t(a), t(b)),
+    near: w => away && outside(w) ? away : where,
+    wide: (a, b) => away && (outside(a) || outside(b)) ? away : where,
+    knot, stage: work,
+  };
+}
 export const MOMENTS: Record<string, Moment> = {
+  showReady: finished('show', 'bay1.craft', seen('works', 'yellow'), seen('works', 'compass')),
+  freightReady: finished('freight', 'bay2.craft', seen('works', 'island'), seen('works', 'slip')),
+  workshop: finished('workshop', 'prep.etta', PREP),
   bell: { t: w => ev(w).ferryLeft, both: () => at(12), near: () => shot('ferry', 'ferry.beside', 'ferry.cord', { on: 'ferry' }), wide: shot('yardPier', 'pier.run2', 'pier.head'), knot: 'ferry.cord', stage: eve('west') },
   token: { t: at(14), both: () => at(18), near: pier, wide: PIER, knot: 'pier.rail', tied: w => `p:${holder(w)}`, stage: eve('west') },
   gate: { t: at(18), both: () => at(21), near: () => shot('bus', 'bus.step', `p:${RUTH}`, { on: 'bus' }), wide: seen('landing', 'stop'), knot: 'bus.radio', stage: eve('east') },

@@ -37,7 +37,7 @@ const NOT: Record<string, string> = {
   band: 'they use the machine', sound: 'Hollis has to look worse', freightReady: 'the island plane isn’t finished', showReady: 'the yellow one isn’t finished', workshop: 'Etta goes without', kitHome: 'Kit sleeps at the yard', joHome: 'Jo sleeps at the yard',
 };
 /** The place to see it from, when it isn't its own. */
-const SEEN: Record<string, string> = { train: 'station', bus: 'landing', kitHome: 'stranded', joHome: 'stranded', freightReady: 'freight', showReady: 'show', workshop: 'apprentice', sound: 'queue' };
+const SEEN: Record<string, string> = { train: 'station', bus: 'landing', kitHome: 'stranded', joHome: 'stranded', sound: 'queue' };
 /** What somebody did, as it was and as it might have been. What it took, and where to stand to see it. */
 interface Deed { did: string; had: string; took?: string; at?: string }
 const deeds = (at: string, all: Record<string, [string, string, string?]>): Record<string, Deed> => Object.fromEntries(Object.entries(all).map(([k, [did, had, took]]) => [k, { did, had, at, ...(took ? { took } : {}) }]));
