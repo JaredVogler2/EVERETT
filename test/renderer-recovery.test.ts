@@ -1,18 +1,23 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
+import { test, type TestContext } from 'node:test';
 import { DirectionalLight, PerspectiveCamera, Scene, WebGL3DRenderTarget, WebGLCoordinateSystem, WebGLRenderTarget, type Color, type RenderTarget, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { Around, around, pool } from '../src/render/around.ts';
 import { Clouds } from '../src/render/cloud.ts';
+import { groves } from '../src/render/grove.ts';
 import { look, none } from '../src/render/look.ts';
+import { leafy } from '../src/render/matter.ts';
 import { Glass } from '../src/render/mirror.ts';
 import { Post } from '../src/render/post.ts';
 import { Rain } from '../src/render/rain.ts';
+import { arm } from '../src/render/slices.ts';
 import { Stage, TIERS } from '../src/render/stage.ts';
 import { Water } from '../src/render/water.ts';
 
 // Real targets, cameras and uniforms. Record which draws were requested,
 // without trying to infer GPU timing or pixel contents from Node.
-function fixture() {
+function fixture(t: TestContext) {
+  // The suite can share one process. Never leave a different tier behind.
+  const { reach, most } = groves, { long } = arm, fine = leafy.uFine.value, sky = look.uClouds.value;
   const scene = new Scene(), camera = new PerspectiveCamera(), water = new Water(8);
   camera.position.set(0, 2, 3); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
   const g = new Glass([[-.4, -.3], [.4, -.3], [.4, .3], [-.4, .3]]);
@@ -35,12 +40,18 @@ function fixture() {
     matter: { again() { reloaded.push('materials'); }, resize() {} },
     woods: { again() { reloaded.push('trees'); } }, resize() {},
   });
+  t.after(() => {
+    stage.around.cut(); stage.around.dispose(); stage.clouds.dispose(); stage.rain.dispose();
+    water.dispose(); g.dispose(); stage.post.dispose();
+    groves.reach = reach; groves.most = most; arm.long = long;
+    leafy.uFine.value = fine; look.uClouds.value = sky;
+  });
   stage.setTier('medium');
   return { stage, water, scene, g, camera, renderer, calls, reloaded };
 }
 
-test('low quality retires the wet street, river reflection, distant shadow and bus mirror', () => {
-  const { stage, water, renderer, scene, camera, g, calls } = fixture();
+test('low quality retires the wet street, river reflection, distant shadow and bus mirror', t => {
+  const { stage, water, renderer, scene, camera, g, calls } = fixture(t);
   const u = (water.mesh.material as ShaderMaterial).uniforms, glass = (g.mesh.material as ShaderMaterial).uniforms;
   const off = () => {
     assert.equal(water.mirrored.value, 0); assert.equal(u.uMirror.value, none);
@@ -69,11 +80,10 @@ test('low quality retires the wet street, river reflection, distant shadow and b
   water.reflect(renderer, scene, camera, 3); off();
   water.reflect(renderer, scene, camera, 1);
   stage.setTier('high'); off();
-  water.dispose(); g.dispose();
 });
 
-test('a restore at the same instant rebuilds generated maps and discards a partial room reflection', () => {
-  const { stage, water, scene, camera, g, renderer, calls, reloaded } = fixture();
+test('a restore at the same instant rebuilds generated maps and discards a partial room reflection', t => {
+  const { stage, water, scene, camera, g, renderer, calls, reloaded } = fixture(t);
   const { clouds, rain, post } = stage;
   const glass = (g.mesh.material as ShaderMaterial).uniforms;
   const room = (all: boolean) => stage.around.tick(renderer, scene, camera, [], water.mirrored, 1 / 30, all);
@@ -105,42 +115,34 @@ test('a restore at the same instant rebuilds generated maps and discards a parti
     calls.length = 0; water.tick(renderer); water.tick(renderer); assert.equal(calls.length, 2);
   } finally {
     look.uRain.value = oldRain; look.uTime.value = oldTime; look.uStill.value = oldStill;
-    stage.around.cut(); look.uClouds.value = none;
-    clouds.dispose(); stage.around.dispose(); rain.dispose(); water.dispose(); g.dispose(); post.dispose();
   }
 });
 
-test('a tier change keeps the last sky until the final tile and shows it just once', () => {
-  const { stage, renderer, calls } = fixture(), { clouds } = stage;
-  const was = look.uClouds.value;
-  try {
-    clouds.tend(renderer, 64);
-    const sky = calls.at(-1)!.to!;
-    assert.equal(look.uClouds.value, sky.texture);
-    assert.equal(sky.width, TIERS.medium.cloud[0]);
-    assert.equal(calls.filter(c => c.to === sky).length, 1);
-    let retired = 0;
-    sky.addEventListener('dispose', () => retired++);
-    stage.setTier('low');
-    assert.equal(clouds.waiting, true);
-    calls.length = 0; clouds.tend(renderer, 63);
-    assert.equal(retired, 0);
-    assert.equal(sky.width, TIERS.medium.cloud[0]);
-    assert.equal(look.uClouds.value, sky.texture);
-    assert.equal(calls.some(c => c.to === sky), false);
-    clouds.tend(renderer, 1);
-    assert.equal(clouds.waiting, false);
-    assert.equal(retired, 1);
-    assert.equal(sky.width, TIERS.low.cloud[0]);
-    assert.equal(calls.filter(c => c.to === sky).length, 1);
-  } finally {
-    look.uClouds.value = was;
-    clouds.dispose();
-  }
+test('a tier change keeps the last sky until the final tile and shows it just once', t => {
+  const { stage, renderer, calls } = fixture(t), { clouds } = stage;
+  clouds.tend(renderer, 64);
+  const sky = calls.at(-1)!.to!;
+  assert.equal(look.uClouds.value, sky.texture);
+  assert.equal(sky.width, TIERS.medium.cloud[0]);
+  assert.equal(calls.filter(c => c.to === sky).length, 1);
+  let retired = 0;
+  sky.addEventListener('dispose', () => retired++);
+  stage.setTier('low');
+  assert.equal(clouds.waiting, true);
+  calls.length = 0; clouds.tend(renderer, 63);
+  assert.equal(retired, 0);
+  assert.equal(sky.width, TIERS.medium.cloud[0]);
+  assert.equal(look.uClouds.value, sky.texture);
+  assert.equal(calls.some(c => c.to === sky), false);
+  clouds.tend(renderer, 1);
+  assert.equal(clouds.waiting, false);
+  assert.equal(retired, 1);
+  assert.equal(sky.width, TIERS.low.cloud[0]);
+  assert.equal(calls.filter(c => c.to === sky).length, 1);
 });
 
-test('lighting still advances under a fixed shader clock', () => {
-  const { stage } = fixture(), intervals: number[] = [], exposure: number[] = [];
+test('lighting still advances under a fixed shader clock', t => {
+  const { stage } = fixture(t), intervals: number[] = [], exposure: number[] = [];
   const oldTime = look.uTime.value;
   try {
     stage.deep = true; look.uTime.value = 12;
