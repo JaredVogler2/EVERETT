@@ -1,0 +1,22 @@
+      60      33966 steps, 14 questions, 75 things said, 1563 s, world 24676e2c9e86e795
+      30      18594 steps, 14 questions, 75 things said, 1028 s, world 24676e2c9e86e795
+      10      16128 steps, 14 questions, 75 things said, 783 s, world 24676e2c9e86e795
+      ragged  21996 steps, 14 questions, 75 things said, 1042 s, world 24676e2c9e86e795
+      paused  22938 steps, 14 questions, 75 things said, stopped 28 times, 832 s, world 24676e2c9e86e795
+ok    the world after every answer, bit for bit: 30 against 60
+ok    the world after every answer, bit for bit: 10 against 60
+ok    the world after every answer, bit for bit: ragged against 60
+ok    the world after every answer, bit for bit: paused against 60
+ok    what is written down of it: 30 against 60
+ok    what is written down of it: 10 against 60
+ok    what is written down of it: ragged against 60
+ok    what is written down of it: paused against 60
+ok    what was said, in what order: 30 against 60
+ok    what was said, in what order: 10 against 60
+ok    what was said, in what order: ragged against 60
+ok    what was said, in what order: paused against 60
+ok    what is drawn is where that minute has it: 30 against 60, at most 11.7 s of the evening apart and 0.18 m
+ok    what is drawn is where that minute has it: 10 against 60, at most 22.6 s of the evening apart and 0.85 m
+ok    what is drawn is where that minute has it: ragged against 60, at most 20.6 s of the evening apart and 0.26 m
+ok    what is drawn is where that minute has it: paused against 60, at most 22.6 s of the evening apart and 0.18 m
+all the same, 5253 s. Chromium, clock advanced without drawing frames.

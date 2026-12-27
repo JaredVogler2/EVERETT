@@ -8,6 +8,7 @@
 //   node tools/clock-check.mjs [--site dir] [--draw] [--keep file.json] [--clocks 60,10,ragged]
 // Without --draw no picture is made, which changes nothing about the clock.
 import { chromium } from 'playwright';
+import { angle, slow } from './gl.mjs';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,7 +22,7 @@ let site = flag('site') && resolve(flag('site')); if (!site) { const { build } =
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const server = createServer((q, r) => { const f = join(site, decodeURIComponent(new URL(q.url, 'http://x').pathname).slice(1) || 'index.html'); if (!f.startsWith(site) || !existsSync(f) || !statSync(f).isFile()) return void r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f)); });
 await new Promise(d => server.listen(0, '127.0.0.1', d));
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server'] });
+const browser = await chromium.launch({ args: angle });
 
 /** What is answered: these three, and otherwise what whoever it is would do. And how many tenths of a second after the question, one after another. The same for every clock. */
 const TOLD = { 'nell/bell': 'wait', 'kit/token': 'keep', 'ruth/gate': 'leave' }, TENTHS = [21, 34, 12, 55, 87, 15, 9, 64, 71, 18, 6, 27];
@@ -51,7 +52,8 @@ const live = async ({ told, tenths: list, clock, draw }) => {
 const runs = {}, clocks = flag('clocks') ? flag('clocks').split(',').map(c => Number(c) || c) : [60, 30, 10, 'ragged', 'paused'], T0 = Date.now(); let failed = 0;
 for (const clock of clocks) {
   const t0 = Date.now(), page = await (await browser.newContext({ viewport: { width: 360, height: 640 }, deviceScaleFactor: .5 })).newPage(), gripes = []; page.on('pageerror', e => gripes.push(e.message)); page.on('console', m => m.type() === 'error' && gripes.push(m.text()));
-  try { await page.goto(`http://127.0.0.1:${server.address().port}/?hand&tier=low&silent&seed=1`); await page.waitForFunction(() => globalThis.everett?.frame && everett.drawn !== undefined, null, { timeout: 120_000, polling: 50 }); runs[clock] = await page.evaluate(live, { told: TOLD, tenths: TENTHS, clock, draw: process.argv.includes('--draw') }); assert.deepEqual(gripes, []); console.log(`      ${String(clock).padEnd(7)} ${runs[clock].steps} steps, ${runs[clock].out.length} questions, ${runs[clock].said.length} things said${runs[clock].naps.length ? `, stopped ${runs[clock].naps.length} times` : ''}, ${((Date.now() - t0) / 1000).toFixed(0)} s, world ${runs[clock].out.at(-1).digest}`); }
+  if (slow) page.setDefaultTimeout(slow);
+  try { await page.goto(`http://127.0.0.1:${server.address().port}/?hand&tier=low&silent&seed=1`); await page.waitForFunction(() => globalThis.everett?.frame && everett.drawn !== undefined, null, { timeout: slow || 120_000, polling: 50 }); runs[clock] = await page.evaluate(live, { told: TOLD, tenths: TENTHS, clock, draw: process.argv.includes('--draw') }); assert.deepEqual(gripes, []); console.log(`      ${String(clock).padEnd(7)} ${runs[clock].steps} steps, ${runs[clock].out.length} questions, ${runs[clock].said.length} things said${runs[clock].naps.length ? `, stopped ${runs[clock].naps.length} times` : ''}, ${((Date.now() - t0) / 1000).toFixed(0)} s, world ${runs[clock].out.at(-1).digest}`); }
   catch (e) { failed++; console.log(`FAIL  ${clock}: ${e.message.split('\n').slice(0, 4).join('\n      ')}\n      ${gripes.slice(0, 4).join('\n      ')}`); } finally { await page.context().close(); }
 }
 const same = (what, of) => { const first = runs[clocks[0]]; if (!first) return; for (const c of clocks.slice(1)) { if (!runs[c]) continue; try { assert.deepEqual(of(runs[c]), of(first)); } catch (e) { failed++; console.log(`FAIL  ${what}: ${c} against ${clocks[0]}\n      ${e.message.split('\n').slice(2, 16).join('\n      ')}`); continue; } console.log(`ok    ${what}: ${c} against ${clocks[0]}`); } };
@@ -66,4 +68,4 @@ for (const c of clocks.slice(1)) {
   const ok = !bad.length; if (!ok) failed++; console.log(`${ok ? 'ok   ' : 'FAIL '} what is drawn is where that minute has it: ${c} against ${clocks[0]}, at most ${late.toFixed(1)} s of the evening apart and ${far.toFixed(2)} m${bad.length ? ': ' + bad.slice(0, 4).join(', ') : ''}`);
 }
 if (flag('keep')) writeFileSync(flag('keep'), JSON.stringify(runs, null, 1)); await browser.close(); server.closeAllConnections(); server.close(); rmSync(scratch, { recursive: true, force: true });
-console.log(`${failed ? failed + ' failed' : 'all the same'}, ${((Date.now() - T0) / 1000).toFixed(0)} s. Chromium, drawn in software.`); process.exit(failed ? 1 : 0);
+console.log(`${failed ? failed + ' failed' : 'all the same'}, ${((Date.now() - T0) / 1000).toFixed(0)} s. Chromium, ${process.argv.includes('--draw') ? 'sampled frames drawn' : 'clock advanced without drawing frames'}.`); process.exit(failed ? 1 : 0);
