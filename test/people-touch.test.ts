@@ -12,6 +12,7 @@ import { Eye } from '../src/play/eye.ts';
 import { Performer, type Crew } from '../src/play/performer.ts';
 import { Pulse } from '../src/play/pulse.ts';
 import { ferryHouse } from '../src/render/pieces/ferry.ts';
+import { contestBird, fair, fairCrank, STAND } from '../src/render/pieces/landing/fair.ts';
 import { spit } from '../src/render/pieces/rise/river.ts';
 import { kitchen } from '../src/render/pieces/yard/kitchen.ts';
 import { gusHouse } from '../src/render/pieces/rise/gus.ts';
@@ -337,6 +338,88 @@ function lipLine(f: Person): Vector3 {
   }
   return lower.lerp(upper, .5);
 }
+
+test('Wren turns the real bobbin with one hand and steadies the stand with the other', async () => {
+  const set = new Theatre({ fair, fairCrank, fairHeron: contestBird }).set;
+  await set.scene('fair', 18, [['fair', { stage: 'during' }]]);
+  const c = principal(castId('wren'))!, look = (name: string) => set.where(name).at.clone();
+  const actors = new Actors(set, makeFigure, new Pulse(), look), at = look('fair.crank');
+  actors.people = { [c.id]: { ...c, age: c.age + 18, seed: Math.imul(c.id, 2654435761) >>> 0 } };
+  const put = () => actors.put(c.id, 'fair.crank', { act: 'crank', at: 'fair.handle' });
+  const f = put().fig as Person, skin = new Skin(f), { handle, knob, bill } = set.moving;
+  const right = Object.values(bones('R')).map(b => skin.of(b)), left = skin.of(Object.values(bones('L')).flat());
+  const v = new Vector3(), w = new Vector3(), post = look('fair.stand');
+  const spin = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -STAND.ry);
+  const eye = look('from.fair').add(new Vector3(0, 1.5, 0)), ahead = post.clone().sub(eye).normalize();
+  const step = (dt: number) => {
+    set.update(dt, 0, 0, eye, ahead);
+    actors.update(dt, eye);
+    f.root.updateMatrixWorld(true);
+  };
+  const last = f.point('handR'), pages = new Set<number>();
+  const soles = (['L', 'R'] as const).map(side => {
+    const heel = new Vector3(), toe = new Vector3();
+    f.sole!(side, heel, toe);
+    return { side, heel, toe };
+  });
+  let high = -Infinity, low = Infinity, deep = 0, speed = 0, worst = 0, air = 0, under = 0;
+  for (let i = 0; i <= 180; i++) {
+    set.still = i < 15 || i >= 164;
+    const prev = handle.rotation.z;
+    step(i ? 1 / 30 : 0);
+    if (set.still) assert.equal(handle.rotation.z, prev);
+    pages.add(bill.root.children.findIndex(o => o.visible));
+    const h = knob.getWorldPosition(w).y - at.y;
+    high = Math.max(high, h);
+    low = Math.min(low, h);
+    const hand = f.point('handR');
+    speed = Math.max(speed, last.distanceTo(hand));
+    last.copy(hand);
+    for (const { side, heel, toe } of soles) {
+      f.sole!(side, v, w);
+      assert.ok(v.distanceTo(heel) < .001 && w.distanceTo(toe) < .001, 'foot slid');
+    }
+    // The bobbin has a 34 mm waist and two flared ends.
+    for (const group of right) {
+      let nearest = Infinity;
+      for (const index of group) {
+        knob.worldToLocal(skin.at(index, v));
+        if (v.z < -.05 || v.z > .055) continue;
+        const radius = .017 + Math.max(0, (-v.z - .03) * .25, (v.z - .035) * .3);
+        const gap = Math.hypot(v.x, v.y) - radius;
+        deep = Math.max(deep, -gap);
+        nearest = Math.min(nearest, Math.abs(gap));
+      }
+      worst = Math.max(worst, nearest);
+    }
+    let y = Infinity;
+    for (const index of left) {
+      skin.at(index, v).sub(post).applyQuaternion(spin);
+      if (Math.abs(v.x) < .56 && Math.abs(v.z) < .29) y = Math.min(y, v.y);
+    }
+    under = Math.max(under, -y);
+    air = Math.max(air, y);
+  }
+  assert.ok(high - low > .299 && pages.size >= 6);
+  assert.ok(speed < .034, 'wrist jumped ' + speed);
+  assert.ok(worst < .002 && deep < .002, 'hold ' + [worst, deep]);
+  assert.ok(air < .005 && under < .002, 'brace ' + [air, under]);
+  set.moving.beak = 1;
+  step(.1);
+  assert.ok(bill.root.children.at(-1)?.visible, 'overrode a spoken cue');
+  set.moving.beak = null;
+  actors.out(c.id);
+  actors.update(0, eye);
+  assert.equal(handle.rotation.z, 0);
+  actors.you = c.id;
+  put();
+  set.still = false;
+  handle.rotation.z = -.56;
+  knob.rotation.z = .56;
+  step(.1);
+  assert.equal(handle.rotation.z, -.56, 'overrode the player');
+  actors.dispose();
+});
 
 test('four diners keep their arms above the oilcloth, out of the soup and the torn edge at their lips', () => {
   const room = kitchen({ soup: true }), table = new Vector3(...room.anchors['kitchen.table']);

@@ -189,6 +189,7 @@ export class Puppet {
   private get when(): number { return this.pace === 1 ? this.actT : this.lead + this.pace * this.actT + 0.5 * Math.sin(0.37 * this.actT + this.lead); }
   do(name: string, opt: ActOptions): number {
     this.taps = opt.taps;
+    if (name === 'fairCrank') this.easeC.fresh = this.easeG[0].fresh = this.easeG[1].fresh = true;
     const m = ACTS[name] ?? ACTS.idle; if (opt.beat !== undefined) this.pulse = opt.beat; if (MUSIC.has(name) && !MUSIC.has(this.actName)) this.beats = joinIn(this); this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; this.easeG[0].w = this.easeG[1].w = 11; this.act = m; this.actName = name; this.actT = 0; this.actK = opt.strength ?? 1; this.firm.fill(0); this.own.fill(0); this.actLoop = opt.loop ?? !!m.loop; this.lead = 0; this.pace = 1; if (this.actLoop && ROUNDS.has(name)) { this.lead = this.mind.whim() * 7.4; this.pace = 0.861 + 0.28 * this.mind.whim(); } const h = opt.hand ?? this.handy(m); this.actHand = h === 'L' ? 0 : 1; const len = m.len + (this.at.on ? 0.15 : 0); this.actLen = opt.seconds ?? len; return m === ACTS.idle ? 0.4 : this.actLen;
   }
   /** Talk for a while. Most people's hands join in; some people's hardly do. */
@@ -260,7 +261,10 @@ export class Puppet {
   update(dt: number): void {
     dt = dt > 0 ? Math.min(dt, 0.25) : 0; this.clock += dt; this.since += dt; this.travel(dt); this.sense?.(); this.mind.tick(dt); const C = this.C, m = this.act;
     // An act that has run its course lets go by itself.
-    this.actT += dt; keep(this, dt); const inn = m.in ?? 0.4, out = m.out ?? 0.45; this.env = m === ACTS.idle ? 0 : this.actLoop && this.held[this.h]?.bite ? 1 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT)); if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
+    this.actT += dt; keep(this, dt); const inn = m.in ?? 0.4, out = m.out ?? 0.45;
+    const underway = this.actLoop && (this.held[this.h]?.bite || m === ACTS.fairCrank);
+    this.env = m === ACTS.idle ? 0 : underway ? 1 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT));
+    if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
     this.lift = 0; C.fill(0); C[LEVEL] = 1; poseBody(this, C, this.L); this.play?.stance(this);
     if (this.turnover < 1) this.changeOver(dt); this.Cs.set(C); for (let i = 0; i < 2; i++) this.Lf[i].set(this.L[i]);
     this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.when, this.env * this.actK); this.play?.body(this, C); this.easeC.run(C, dt, 7.5);

@@ -9,7 +9,7 @@ export type Doing =
   | 'idle' | 'talk' | 'listen' | 'nod' | 'shake' | 'shrug' | 'laugh' | 'sigh' | 'breathless' | 'wave' | 'point' | 'beckon' | 'palm' | 'clap' | 'tap' | 'watch' | 'fold' | 'hips' | 'hide'
   | 'give' | 'take' | 'pull' | 'push' | 'crank' | 'write' | 'type' | 'hammer' | 'wrench' | 'sand' | 'stir' | 'eat' | 'drink' | 'drum' | 'piano' | 'knock' | 'lift' | 'haul' | 'coil' | 'read' | 'sweep' | 'sleep'
   /** hop: on one leg, looking for the other sock (loop). signal: a flat raised palm, hold on. */
-  | 'hop' | 'signal'
+  | 'hop' | 'signal' | 'fairCrank'
   /** What a band does, by the beat (band.ts). The ones with `Rest` have it down on a knee, or loosely in both hands, and are for talking. Everybody who is in the middle of one is in the same bar. pianoLeft: with the left hand only. pianoRight: the tune and nothing under it, for somebody who has company; not by the beat. */
   | 'tuba' | 'tubaRest' | 'clarinet' | 'clarinetRest' | 'brushes' | 'brushesRest' | 'sing' | 'singRest' | 'pianoLeft' | 'pianoRight';
 /** What somebody is going through, for a scene that knows. */

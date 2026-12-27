@@ -123,6 +123,18 @@ export class Actors {
     a.loop = keep ? name : null;
     if (keep && at) a.on = at; else delete a.on;
     a.placed = !!at;
+    // A witness can watch Wren at work here. The player's turn at the
+    // same handle still belongs to their own hands in Performer.
+    if (keep && name === 'crank' && at === 'fair.handle' && a.mark === 'fair.crank' &&
+        pid !== this.you && this.set.moving?.knob?.parent) {
+      this.turning = { actor: a, elapsed: 0 };
+      this.crank(0);
+      const on = this.set.moving.knob;
+      if (!a.gaze) this.gaze(pid, 'fair.heron');
+      const t = a.fig.act('fairCrank', { at: on.getWorldPosition(new Vector3()), on, hand: 'R', loop: true });
+      a.fig.update(0);
+      return t;
+    }
     const supper = keep && name === 'eat' && !at && a.stance === 'sit' && /^kitchen\.seat[0-3]$/.test(a.mark);
     return a.fig.act(name as Doing, {
       ...(supper && this.set.paint ? { supper: bread(this.set.paint, pid) } : {}),
@@ -159,8 +171,25 @@ export class Actors {
   busy(): Promise<unknown> { return Promise.all([...this.cast.values()].map(a => a.busy)); }
 
   private tmp = new Vector3(); private round = 0; private clock = 0;
+  private turning?: { actor: Actor; elapsed: number };
+  private crank(dt: number) {
+    const turn = this.turning!;
+    const { actor: a } = turn, m = this.set.moving;
+    if (this.cast.get(a.pid) !== a || a.pid === this.you || a.loop !== 'crank' || a.on !== 'fair.handle') {
+      delete this.turning;
+      if (a.pid !== this.you) m.handle.rotation.z = m.knob.rotation.z = 0;
+      return;
+    }
+    if (!this.set.still) turn.elapsed += dt;
+    // The bicycle arm turns. The bobbin turns back in the fist.
+    const t = Math.PI * 1.3 * turn.elapsed, angle = t - .12 * Math.sin(t);
+    m.handle.rotation.z = -angle;
+    m.knob.rotation.z = angle;
+    if (m.beak == null) m.bill.show(Math.sin(angle * .5) ** 10);
+  }
   update(dt: number, eye: Vector3) {
     this.round++; this.clock += dt; this.set.ajar = false;
+    if (this.turning) this.crank(dt);
     for (const a of [...this.cast.values()]) {
       if (a.lost && this.set.has(a.mark)) { const { extra, ...o } = a.lost; this.put(a.pid, a.mark, { ...o, ...(a.gaze ? { gaze: a.gaze } : {}), ...(a.mood ? { mood: a.mood } : {}), ...(a.loop ? { act: a.loop, ...(a.on ? { at: a.on } : {}) } : {}) }, extra); }
       const far = a.fig.root.getWorldPosition(this.tmp).distanceTo(eye); if (a.pid !== this.you && this.set.threshold(this.tmp)) this.set.ajar = true; if (a.bound) this.board(a, this.tmp); a.fig.root.visible = a.pid !== this.you && far < 170; if (a.fade > 0) a.fig.ghost?.(a.fade = Math.max(0, a.fade - dt / .5)); if (!a.fig.root.visible) continue;

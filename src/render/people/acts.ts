@@ -35,6 +35,9 @@ const onFace = (p: Puppet, s: S, x: number, y: number, z: number, o: Arr, j = 0)
 const between = (p: Puppet, s: S, t: number, second: () => void) => { K.set(p.A[s]); const w = p.Aw[s]; second(); arc(p.A[s], K, p.A[s], t); p.Aw[s] = w; };
 const add = (p: Puppet, i: number, x: number) => { p.mind.E[i] += x; };
 const pat = (t: number, s: number) => luck(s, Math.floor(t)) ;
+// Index, other three fingers, then thumb. The thumb lies along the larger
+// rim of the bicycle bobbin and the other fingers bend back around its waist.
+const BOBBIN = Float64Array.from([71, 60.5, 50.5, 56, -1.5, -1], x => x * Math.PI / 180);
 
 // ---- talking hands: eight places a hand goes while somebody explains something
 const TALK: readonly (readonly [number, number, number, number, number, number, number, number, number, Hold])[] = [
@@ -120,6 +123,23 @@ export const ACTS: Record<string, Move> = {
   look: act(2.2, { in: 0.5, out: 0.6, look: 1, hit: 2, body(p, C, _t, k) { if (p.at.on) C[BEND] += 0.07 * k; else p.mind.glance(); add(p, BROW, 0.12 * k); } }),
   answer: act(3, { in: 0.55, out: 0.55, using: true, stretch: 0, body(p, C, _t, k) { C[TILT] += 0.08 * k * sg(p.h); }, arms(p) { const s = p.h; onFace(p, s, p.looks.skW + 16, -16, 6, v); put(p, s, p.env, v, 0, 'palm', -0.12, 0.85, -0.25, 1, 0.1, 0.1, 0.55, -0.8, 0.35, 'cradle'); p.firm[s] = 0; } }),
   // ---- work
+  fairCrank: act(3.4, {
+    loop: true, twoHands: true, look: .4,
+    body(p, C, _t, k) {
+      const low = clamp((.92 - p.at.p[1]) / .3, 0, 1);
+      C[PITCH] += (.36 + .15 * low) * k;
+      C[BEND] += (.16 + .14 * low) * k;
+      C[Y] -= .13 * p.u * (.65 + .45 * low) * k;
+      C[Z] += .04 * k;
+    },
+    arms(p) {
+      aimAt(p, -.12, .77, .58, v);
+      p.touch(1, 1, v[0] + .020, v[1] - .004, v[2] + .006, 'grip',
+        .6, -.8, 0, .8, .6, 0, -.75, -.25, -.55, 'wrap', p.A[1], 1.45);
+      p.A[1].set(BOBBIN, 10);
+      p.touch(0, 1, .24, 1.002, .80, 'tips', -.10, -.20, 1, 0, 1, 0, .8, -.33, -.56, 'palm');
+    },
+  }),
   crank: act(3.4, { loop: true, in: 0.45, out: 0.5, look: 0.6, hit: 0.5, body(p, C, t, k) { const a = TAU * 0.95 * Math.max(0, t - 0.5); C[PITCH] += k * (0.05 + 0.045 * Math.sin(a)); C[TWIST] += 0.05 * k * Math.sin(a) * sg(p.h) * -1; C[Y] -= 0.012 * p.u * k * (0.5 - 0.5 * Math.cos(a)); }, arms(p, t) { const s = p.h, a = TAU * 0.95 * Math.max(0, t - 0.5), r = 0.115 * p.u; aimAt(p, 0.13 * sg(s), 1.08, 0.45, v); v[1] += r * (Math.cos(a) - 1); v[2] += r * Math.sin(a); put(p, s, p.env, v, 0, 'grip', -0.12, -0.08 - 0.2 * Math.cos(a), 1, 0.18, 0.98, 0.1, 0.6, -0.8, -0.2, 'wrap'); } }),
   write: act(3.2, { loop: true, in: 0.5, out: 0.55, using: true, look: 0.88, hit: 0.55, body(p, C, _t, k) { if (!p.at.on || wall(p, p.at.p) < 0.5) C[BEND] += 0.10 * k; }, arms(p, t) {
     const s = p.h, o = p.o, u = p.u, x = Math.max(0, t - 0.55), line = 2.7, q = (x % line) / line, go = q < 0.86 ? q / 0.86 : 1 - glide(0.86, 1, q), n = Math.floor(x / line) % 6, sit = p.pose === 'sit' || p.pose === 'perch'; let pad = false; if (!p.at.on && !sit) { pad = true; p.hand(o, p.env, -0.20, -0.56, 0.56, -0.72, 0.12, 0.65, 0.12, -0.95, 0.2, 0.5, -0.85, -0.3, 'palm'); v[0] = p.S0[o * 3] + p.A[o][0]; v[1] = p.S0[o * 3 + 1] + p.A[o][1]; v[2] = p.S0[o * 3 + 2] + p.A[o][2]; v[0] -= sg(o) * 0.075 * u; v[1] += 0.035 * u; v[2] += 0.05 * u; } else aimAt(p, 0.05 * sg(s), 1.0, 0.42, v);
