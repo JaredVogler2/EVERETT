@@ -7,6 +7,6 @@ export default defineConfig({
   base: './',
   resolve: whole ? { alias: [{ find: /^\.\/threads\.ts$/, replacement: new URL('./src/threads.inline.ts', import.meta.url).pathname }] } : {},
   build: { outDir: 'dist/game', emptyOutDir: true, target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 1600 },
-  worker: { format: 'es' },
+  worker: { format: whole ? 'iife' : 'es' },
   server: { fs: { strict: true } },
 });

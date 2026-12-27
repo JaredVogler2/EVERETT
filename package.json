@@ -12,7 +12,8 @@
     "build": "vite build && node tools/precache.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4181",
     "typecheck": "tsc --noEmit",
-    "test": "node --test \"test/**/*.test.{mjs,ts}\""
+    "test": "node --test \"test/**/*.test.{mjs,ts}\"",
+    "portable": "node tools/portable-game.mjs"
   },
   "dependencies": {
     "three": "0.188.0"
