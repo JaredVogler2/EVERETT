@@ -36,7 +36,20 @@ export class Edge {
       keepsakes: keepsakes(app), town: saves(app, this.towns, (f, fresh, note) => { void this.enter(f, fresh); this.also(note); }),
     }, () => this.said); this.panel.hold = () => this.gone.open;
     app.doors.pause = () => { this.panel.show(); void this.call(); }; app.doors.histories = () => this.panel.show('histories'); app.doors.keepsakes = () => this.panel.show('keepsakes');
-    this.towns.onkept = () => this.panel.refresh(); this.towns.ontrouble = why => { if (!this.door?.open) this.notice(why, ['Take it with you', () => void this.take()]); }; this.towns.onelsewhere = () => { if (!this.door?.open) this.elsewhere(); };
+    this.towns.onkept = () => {
+      this.panel.refresh();
+      if (this.strip && this.savingNote && this.towns.trouble === 'none') {
+        // If somebody is tabbing to "Take it with you", leave that button
+        // under their hand and replace the warning with the new status.
+        this.savingNote = false;
+        if (this.strip.contains(document.activeElement)) this.strip.querySelector('p')!.textContent = this.towns.status();
+        else this.quiet();
+      }
+    };
+    this.towns.ontrouble = why => {
+      if (!this.door?.open) { this.notice(why, ['Take it with you', () => void this.take()]); this.savingNote = true; }
+    };
+    this.towns.onelsewhere = () => { if (!this.door?.open) this.elsewhere(); };
     this.listen(); this.watch(); this.keys();
   }
   private name = '';
@@ -111,9 +124,9 @@ export class Edge {
   }
 
   // ---- things that have to be said while somebody is playing
-  private strip: HTMLElement | null = null;
+  private strip: HTMLElement | null = null; private savingNote = false;
   notice(text: string, ...does: [string, () => void][]) { this.quiet(); const d = this.strip = el('div', 'notice'), row = el('div', 'does'); d.setAttribute('role', 'status'); for (const [t, go] of does) row.append(button('act', t, () => { this.quiet(); go(); })); row.append(button('act', 'All right', () => this.quiet())); d.append(el('p', '', text), row); (this.door?.open ? document.body : this.app.ui).append(d); }
-  quiet() { this.strip?.remove(); this.strip = null; }
+  quiet() { this.strip?.remove(); this.strip = null; this.savingNote = false; }
   /** What there is to say about a town that has just been opened, if it is news. That a copy is only in this tab was said where it was picked. */
   private also(note?: string) { if (note && note !== WORDS.held) this.notice(note); }
   /** Another tab has the town. This one stops, and stays where it was until somebody says otherwise. */

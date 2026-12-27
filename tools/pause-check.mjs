@@ -390,6 +390,33 @@ check('a full disk says so once, and goes on by itself when there is room',async
   await live(page,2); await page.waitForSelector('.notice'); assert.match(await text(page,'.notice'),/^There is no room left on this device, so the last safe copy was kept\./); await picture(page,'full'); await press(page,'All right','.notice'); await live(page,2); await page.waitForTimeout(150); assert.equal(await page.locator('.notice').count(),0,'said once'); const disk=await page.evaluate(()=>at.kept()); assert.equal(disk.find(e=>e.slot==='auto').held,true);
   await page.evaluate(()=>disk(false)); await page.waitForTimeout(50); await live(page,1); await kept(page); await page.waitForTimeout(60); const now=await how(page); await down(page); assert.match(await text(page,'[data-go=town]'),/Kept just now on this device/); assert.ok(now.length>was.length); await page.reload(); await goOn(page); assert.deepEqual(await how(page),now); await ctx.close();
 });
+check('a storage warning clears on recovery without stealing keyboard focus',async g=>{
+  const {ctx,open}=await person(g,{init:()=>{globalThis.disk=full=>new BroadcastChannel('disk').postMessage(full);}});
+  const page=await open(READ,tampered('room',`(${fills})();`));
+  const space=async full=>{await page.evaluate(full=>disk(full),full); await page.waitForTimeout(50);};
+  await begin(page); await live(page,2); await kept(page);
+  for(const reading of [false,true]){
+    await space(true); await live(page,1);
+    assert.equal((await kept(page)).find(e=>e.slot==='auto').held,true);
+    await page.locator('.notice').waitFor();
+    assert.match(await text(page,'.notice'),/^There is no room/);
+    await space(false);
+    const saves=await page.evaluate(async reading=>{
+      await at.live(1);
+      if(reading)document.querySelector('.notice button').focus();
+      return at.kept();
+    },reading);
+    assert.ok(!saves.find(e=>e.slot==='auto').held);
+    if(reading){
+      assert.match(await text(page,'.notice'),/^Kept /);
+      assert.equal(await focus(page),'Take it with you');
+      await press(page,'All right','.notice');
+    }
+    assert.equal(await page.locator('.notice').count(),0);
+  }
+  const now=await how(page); await page.reload(); await goOn(page); assert.deepEqual(await how(page),now);
+  await ctx.close();
+});
 check('a damaged save is said out loud, and the one before it opens',async g=>{
   const {ctx,open}=await person(g), page=await open(READ); await begin(page); await live(page,4); await kept(page); await live(page,1); await kept(page); const was=await how(page);
   await page.evaluate(async()=>{const name=(await indexedDB.databases()).map(d=>d.name).find(n=>/^everett .*saves$/.test(n)), db=await new Promise((y,n)=>{const r=indexedDB.open(name); r.onsuccess=()=>y(r.result); r.onerror=()=>n(r.error);}), t=db.transaction('bodies','readwrite'), s=t.objectStore('bodies'), keys=await new Promise(y=>{s.getAllKeys().onsuccess=e=>y(e.target.result);}), last=keys.sort((a,b)=>Number(a)-Number(b)).at(-1), body=await new Promise(y=>{s.get(last).onsuccess=e=>y(e.target.result);}); const b=new Uint8Array(body.body??body); b[b.length>>1]^=255; s.put(body.body?{...body,body:b}:b,...(s.keyPath?[]:[last])); await new Promise(y=>{t.oncomplete=y;}); db.close();});
