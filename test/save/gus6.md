@@ -47,3 +47,19 @@ upgrade, events generated after the checkpoint can change. The game warns
 about this before accepting the file. See the rules 6 test in
 [test/pause-vault.test.ts](../pause-vault.test.ts) for the current branch,
 re-export and second profile checks.
+
+## The second file
+
+`gus8.everett` is a second real export from revision `1632dac`, with the
+same scene and sixteen answers in town 22. To reproduce it, use that revision
+in the archive command, change the seed from 7 to 22 and use the test label
+`rules-8-1632dac` in place of the site build number. The file is 266,872
+bytes. Its original checkpoint checksum is `d2d8d75f69e4ffe3`. The old town
+reached `ac20aa2c6cb91df0` and the old world reached `506b3b8d8aab9a25`.
+
+In both cases the expected checkpoint in the test comes from unpacking
+the saved world in the **old** code at `1632dac` and calling
+`world.digest('9')`. Only the rules label changes in this calculation.
+The old town already counted its passengers that morning. On resuming,
+the next count takes account of pupils absent from school. The checkpoint
+and any journeys already queued keep their original order.
