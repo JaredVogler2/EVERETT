@@ -76,6 +76,39 @@ function distances(S: Stock): Distance[] { return lods ??= [0, 1, 2].map(k => { 
 const cuts = new WeakMap<Garment, { corners: number[]; rows: Uint16Array }[]>();
 function distancesOf(g: Garment): { corners: number[]; rows: Uint16Array }[] { let d = cuts.get(g); if (!d) cuts.set(g, d = g.tri.map(tri => ({ corners: [...new Set(tri)], rows: Uint16Array.from(tri, c => g.corner[c]) }))); return d; }
 const pile = new Pile(), T3 = new Float64Array(3);
+// Shoes conceal the coarse cut at the ends of the toes. For bare feet on
+// the sand, take the sharp corners off the last few rings before making
+// the normals. Keep the ankle, heel and ball of the foot where they are.
+let toes: Map<number, number[]> | undefined;
+function pads(p: Float32Array, feet: number[][]) {
+  if (!toes) {
+    toes = new Map(feet.flat().map(v => [v, [] as number[]]));
+    const tri = nearTri();
+    for (let i = 0; i < tri.length; i += 3) for (let j = 0; j < 3; j++) {
+      const a = tri[i + j], b = tri[i + (j + 1) % 3];
+      toes.get(a)?.push(b);
+    }
+  }
+  for (const foot of feet) {
+    let lo = Infinity, hi = -Infinity;
+    for (const v of foot) { const z = p[3 * v + 2]; lo = Math.min(lo, z); hi = Math.max(hi, z); }
+    const length = hi - lo, end = hi - .34 * length;
+    const next: number[] = [];
+    for (const v of foot) {
+      const i = 3 * v, z = p[i + 2], near = toes.get(v)!;
+      if (z <= end || !near.length) continue;
+      let x = 0, y = 0, f = 0;
+      for (const w of near) { x += p[3 * w]; y += p[3 * w + 1]; f += p[3 * w + 2]; }
+      const soft = .42 * ramp(end, hi - .18 * length, z);
+      const low = ramp(.008 * length, .05 * length, p[i + 1]);
+      next.push(i, mix(p[i], x / near.length, soft * .65), mix(p[i + 1], y / near.length, soft * low * .45),
+        mix(z, f / near.length, soft) - (z - end) * .057);
+    }
+    for (let j = 0; j < next.length; j += 4) {
+      const i = next[j]; p[i] = next[j + 1]; p[i + 1] = next[j + 2]; p[i + 2] = next[j + 3];
+    }
+  }
+}
 export function sculpt(opt: SculptOptions): Sculpted {
   const { look, age, seed } = opt, near = opt.detail !== 'far', S = body(), L = known(), who = whoIs(look, age, seed, opt.pron, opt.temper), shape = shapeOf(look, age, who), p = mold(shape), J = S.jointAt, kid = clamp((12 - age) / 6, 0, 1), old = clamp((age - 46) / 38, 0, 1); if (age < 17) younger(S, p, mold({ ...shape, years: faceYears(age) }), L.skull); rested(S, p, atRest(who, kid, old));
   // ---- to their own height, a small person with a head not so very much smaller
@@ -85,7 +118,7 @@ export function sculpt(opt: SculptOptions): Sculpted {
   const at = (n: string, o: number[] = [0, 0, 0]) => { const r = J[n] * 3; o[0] = p[r]; o[1] = p[r + 1]; o[2] = p[r + 2]; return o; };
   // ---- hands, laid on the plan
   const frames = { L: new Float32Array(9), R: new Float32Array(9) }, length = (Math.hypot(...[0, 1, 2].map(c => p[J.tip2L * 3 + c] - p[J.handL * 3 + c])) + Math.hypot(...[0, 1, 2].map(c => p[J.tip2R * 3 + c] - p[J.handR * 3 + c]))) * 500 * 190 / 194.5, hand = handShape(length, age, who.fem, look.build, who.round); layHands(S, L, p, hand, frames);
-  const sm = who.round * .0; void sm;
+  if (look.feet === 'barefoot') pads(p, L.feet);
   // ---- everything outward from it
   const nor = normalsOf(p, nearTri()), hull = normalsOf(p, S.hull); { const a = normalsOf(p, S.skirt), b = normalsOf(p, S.head); for (const r of S.skirt) for (let c = 0; c < 3; c++) hull[r * 3 + c] = a[r * 3 + c]; for (const r of S.head) for (let c = 0; c < 3; c++) hull[r * 3 + c] = b[r * 3 + c]; }
   const worn = dressed(look, who, age), laid: Laid[] = worn.map(w => lay(S, w, garment(w.name), p, hull, w.name === 'round' || w.name === 'square' || garment(w.name).head ? s * q : s)); layers(S, laid, hull, s, p);

@@ -144,3 +144,32 @@ test('June’s fingers settle against the outside of her dress while she waits f
   }
   f.dispose();
 });
+
+test('June stands on both bare soles as she breathes and waits on the sand', () => {
+  const c = principal(castId('june'))!;
+  const f = makeFigure({ look: { ...c.look, feet: 'barefoot' }, age: c.age + 9, seed: Math.imul(c.id, 2654435761) >>> 0, pron: c.pron });
+  f.place(new Vector3(), 0, 'stand');
+  f.act('singRest', { loop: true });
+  f.gaze(new Vector3(.5, 1.2, 2.6));
+  const skin = new Skin(f), pose = f.mesh.geometry.getAttribute('position'), point = new Vector3();
+  const feet = [skin.of([B.footL, B.toeL]), skin.of([B.footR, B.toeR])];
+  for (const foot of feet) {
+    assert.ok(foot.length >= 120);
+    const z = foot.map(i => pose.getZ(i)), tip = Math.max(...z), length = tip - Math.min(...z);
+    // The sharp corners on the tips extended her foot to 226 mm.
+    assert.ok(length > .210 && length < .222, String(length));
+    assert.ok(z.filter(v => tip - v < .015).length >= 5, 'rounded toe ends');
+  }
+  for (let i = 0; i < 360; i++) {
+    f.update(1 / 60);
+    if (i % 12 !== 11) continue;
+    f.root.updateMatrixWorld(true);
+    f.mesh.skeleton.update();
+    for (const foot of feet) {
+      let bottom = Infinity;
+      for (const v of foot) bottom = Math.min(bottom, skin.at(v, point).y);
+      assert.ok(Math.abs(bottom) < .003, 'sole height ' + bottom + ' at ' + i);
+    }
+  }
+  f.dispose();
+});
