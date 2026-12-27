@@ -19,8 +19,17 @@ export const REACHES: readonly Reach[] = [
   { bank: -1, way: -1, from: 59, wet: [[60, -238], [92, -231], [145, -220], [205, -218], [265, -230], [355, -262], [485, -330], [640, -470], [800, -690], [1000, -960], [1300, -1290]], firm: [[60, -241], [86, -246], [142, -262], [205, -296], [268, -340], [355, -398], [485, -480], [640, -640], [800, -870], [1000, -1150], [1300, -1500]] },
   { bank: -1, way: 1, from: 44, wet: [[45, -238], [76, -229], [122, -219], [195, -220], [285, -240], [425, -274], [600, -372], [800, -520], [1000, -700], [1300, -980]], firm: [[45, -241], [82, -246], [152, -266], [222, -300], [305, -340], [425, -390], [600, -490], [800, -640], [1000, -830], [1300, -1130]] },
 ];
+// Above the 560 m sounding the whole river turns west. The town marsh
+// crosses x = 0 and its trees follow. Divide the reaches in open water.
+const [townUp, , yardUp] = REACHES;
+export const townBend = (x: number, z: number): boolean =>
+  x <= 0 && z < -560 && x * 2 > read(townUp.wet, -z) + read(yardUp.wet, -z);
 /** Which reach this is abreast of, or none: the two towns look after their own waterfronts. */
-export const reachAt = (x: number, z: number): Reach | null => { for (const r of REACHES) if ((x > 0) === (r.bank > 0) && (z > 0) === (r.way > 0) && Math.abs(z) >= r.from) return r; return null; };
+export const reachAt = (x: number, z: number): Reach | null => {
+  const town = x > 0 || townBend(x, z);
+  for (const r of REACHES) if (town === (r.bank > 0) && (z > 0) === (r.way > 0) && Math.abs(z) >= r.from) return r;
+  return null;
+};
 /** 0 where the last grass stands in the water, 1 where the first tree stands. Under 0 is river. */
 export const across = (r: Reach, x: number, z: number): number => { const s = Math.abs(z), a = read(r.wet, s), b = read(r.firm, s); return (x - a) / (b - a); };
 export const shore = (r: Reach, s: number): P2 => [read(r.wet, s), read(r.firm, s)];

@@ -4,7 +4,7 @@
 import type { Kit } from '../kit.ts';
 import { dice } from '../pieces/grow.ts';
 import { LAND } from '../../core/places.ts';
-import { HAMMOCKS, height, MADE, noise, offRoad, railAt, REACHES, shore } from './chart.ts';
+import { HAMMOCKS, height, MADE, noise, offRoad, railAt, REACHES, shore, townBend } from './chart.ts';
 import { KIND, KINDS } from './kinds.ts';
 
 /** Things that would rather be seen, and how much room they need. */
@@ -31,7 +31,18 @@ export function forest(k: Kit, fine = 1): number {
   const roll = dice(771); let n = 0; const { oak, spread, old, laurel, water, magnolia, pine, tall, short, longleaf, young, snag, palm, squat, myrtle, wax, thicket, brush, cedar, flame, gum, pines, mixed, oaks, hammock } = KIND;
   // Nobody grows inside of somebody else.
   const stems = new Map<number, [number, number][]>(), cell = (x: number, z: number) => Math.floor(x / 3) * 4096 + Math.floor(z / 3), alone = (x: number, z: number, room: number) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b] of stems.get(cell(x + i * 3, z + j * 3)) ?? []) if (Math.hypot(a - x, b - z) < room) return false; const c = cell(x, z); stems.set(c, [...stems.get(c) ?? [], [x, z]]); return true; };
-  const tree = (kind: number, x: number, z: number, size: number, deep: number) => { const h = height(x, z); if (h < 1.05 || !free(x, z) || built(x, z) || !alone(x, z, KINDS[kind].high < 6 ? .9 : 2.2)) return; const how = { wide: (roll() < .5 ? -1 : 1) * (.88 + .26 * roll()), tint: roll(), deep }; if (fine < 1 && spare(x, z, deep)) return; k.plant(kind, x, h - .12, z, Math.min(KINDS[kind].high * size, below(x, z)), how); n++; }, any = <T>(...a: T[]): T => a[Math.min(a.length - 1, Math.floor(roll() * a.length))];
+  // The newly exposed bend needs its own dice for the shape of each
+  // tree. Otherwise it moves every later tree, right into town.
+  const bend = dice(772);
+  const tree = (kind: number, x: number, z: number, size: number, deep: number) => {
+    const h = height(x, z);
+    if (h < 1.05 || !free(x, z) || built(x, z) || !alone(x, z, KINDS[kind].high < 6 ? .9 : 2.2)) return;
+    const shape = townBend(x, z) ? bend : roll;
+    const how = { wide: (shape() < .5 ? -1 : 1) * (.88 + .26 * shape()), tint: shape(), deep };
+    if (fine < 1 && spare(x, z, deep)) return;
+    k.plant(kind, x, h - .12, z, Math.min(KINDS[kind].high * size, below(x, z)), how); n++;
+  };
+  const any = <T>(...a: T[]): T => a[Math.min(a.length - 1, Math.floor(roll() * a.length))];
   /** One spot in the wood: how many rows in from the edge, and what sort of wood it is here. */
   const spot = (x: number, z: number, row: number) => {
     const sand = noise(x * .0075 + 3, z * .0075 + 11), size = .84 + .36 * roll();

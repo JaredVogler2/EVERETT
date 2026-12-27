@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PerspectiveCamera, type DataTexture } from 'three';
 import { grove, groves, planted } from '../src/render/grove.ts';
-import { pruned } from '../src/render/land/chart.ts';
+import { height, pruned, REACHES, reachAt, shore } from '../src/render/land/chart.ts';
 import { KIND, KINDS, SHEET, STRIDE } from '../src/render/land/kinds.ts';
 import { FULL, nursery } from '../src/render/land/nursery.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
@@ -16,9 +16,24 @@ test('any beginning of a list is already the whole tree', () => {
   for (const [i, k] of KINDS.entries()) { if (k.name === 'stand') { assert.equal(lists.at[i * 2 + 1], 0); continue; } assert.ok(lists.at[i * 2 + 1] > 20, `${k.name} ${i}`); assert.ok(high(i, .36) > high(i, 1) * .8, `${k.name} ${i} is cut off at ${high(i, .36).toFixed(1)} of ${high(i, 1).toFixed(1)} m`); assert.ok(high(i, 1) <= k.high, `${k.name} ${i} is higher than its picture`); }
 });
 
+test('the town marsh follows the westward bend across the middle of the chart', () => {
+  const [town, , yard] = REACHES;
+  for (let s = 860; s <= 1300; s += 10) {
+    const [wet, firm] = shore(town, s), [opposite] = shore(yard, s);
+    assert.ok(height((wet + opposite) / 2, -s) < -3, 'the channel is still open');
+    assert.ok(Math.abs(height(-1, -s) - height(1, -s)) < .3, 'no cliff at x = 0');
+    for (let i = 1; i <= 20; i++) {
+      const x = wet + (firm - wet) * i / 20;
+      assert.equal(reachAt(x, -s), town);
+      assert.ok(height(x, -s) > .05, `dry marsh at ${x}, ${-s}`);
+    }
+  }
+});
+
 test('nobody grows inside of somebody else, or in a yard', () => {
   const t = PIECES.farShore({}).trees!, at: [number, number][] = []; for (let i = 0; i < t.length; i += STRIDE) { const x = t[i], z = t[i + 2]; assert.ok(!(x > 205 && x < 330 && z > -42 && z < 62), `a tree in town at ${x.toFixed(0)}, ${z.toFixed(0)}`); if (KINDS[t[i + 4]].high > 6) at.push([x, z]); }
   at.sort((a, b) => a[0] - b[0]); for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length && at[j][0] - at[i][0] < 2; j++) assert.ok(Math.hypot(at[j][0] - at[i][0], at[j][1] - at[i][1]) > 2, `two trunks at ${at[i].map(v => v.toFixed(1)).join(', ')}`);
+  assert.ok(at.some(([x, z]) => x < 0 && z < -860 && reachAt(x, z) === REACHES[0]), 'trees follow the bend');
   const near = (kind: number) => t.some((_, i) => i % STRIDE === 4 && t[i] === kind && Math.hypot(Math.max(205 - t[i - 4], 0, t[i - 4] - 330), Math.max(-42 - t[i - 2], 0, t[i - 2] - 62)) < 90); for (const k of [KIND.pines, KIND.mixed, KIND.oaks, KIND.hammock]) assert.ok(!near(k), 'a picture of a wood where one could walk up to it');
 });
 
