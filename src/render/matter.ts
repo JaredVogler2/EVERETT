@@ -4,6 +4,7 @@
 // up in them. Until a sheet arrives its place is a plain gray, so a thing is
 // its right color from the first moment and only gets more particular.
 import { DataArrayTexture, DataTexture, FloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, OrthographicCamera, PlaneGeometry, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, Texture, Vector2, WebGLArrayRenderTarget, type WebGLRenderer } from 'three';
+import { Sheets } from './sheets.ts';
 import { LAYERS, REAL, SKINS, TILE, type Layer } from './surfaces.ts';
 
 /** How many numbers of four each kind of surface takes in the table. */
@@ -38,8 +39,8 @@ export const fileAt = (path: string): string => carried[path] ?? path;
 export class Matter {
   private r: WebGLRenderer; private a: WebGLArrayRenderTarget | null = null; private b: WebGLArrayRenderTarget | null = null; private size = 0; private sharp = 4;
   private quad: Mesh<PlaneGeometry, ShaderMaterial>; private scene = new Scene(); private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  private sheets = new Map<Layer, Blob>(); private todo: { name: Layer; img: ImageBitmap | HTMLImageElement }[] = []; private stale = false; private over = false; private due = 0;
-  /** Still on their way. */ get waiting(): number { return this.due + this.todo.length + (this.stale ? 1 : 0); }
+  private sheets = new Map<Layer, Blob>(); private todo = new Sheets(); private dirty = 0; private stale = 0; private over = false; private due = 0;
+  /** Still on their way. */ get waiting(): number { return this.over ? 0 : this.due + this.todo.waiting + (this.dirty ? 1 : 0); }
 
   constructor(r: WebGLRenderer) {
     this.r = r;
@@ -67,32 +68,36 @@ export class Matter {
     const make = () => { const t = new WebGLArrayRenderTarget(size, size, LAYERS.length, { depthBuffer: false, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: false, anisotropy: this.sharp }); return t; };
     this.a = make(); this.b = make(); const u = this.quad.material.uniforms; u.uWhat.value = 0; for (let i = 0; i < LAYERS.length; i++) for (const t of [this.a, this.b]) this.draw(t, i); this.mips();
     matter.uMatA.value = this.a.texture; matter.uMatB.value = this.b.texture;
-    for (const [name, b] of this.sheets) void this.open(name, b);
+    for (const [name, b] of this.sheets) this.todo.add(name, b);
   }
   private draw(t: WebGLArrayRenderTarget, layer: number) { const r = this.r, was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; r.setRenderTarget(t, layer); r.render(this.scene, this.cam); r.setRenderTarget(was); r.autoClear = auto; }
   private mips() {
     const gl = this.r.getContext() as WebGL2RenderingContext, st = this.r.state as unknown as { bindTexture(t: number, x: WebGLTexture | null): void; unbindTexture(): void };
-    for (const t of [this.a, this.b]) { const x = (this.r.properties.get(t!.texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!x) continue; st.bindTexture(gl.TEXTURE_2D_ARRAY, x); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); st.unbindTexture(); } this.stale = false;
+    for (const t of [this.a, this.b]) { const x = (this.r.properties.get(t!.texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!x) continue; st.bindTexture(gl.TEXTURE_2D_ARRAY, x); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); st.unbindTexture(); } this.dirty = 0;
   }
 
   /** Fetch the sheets, the ones in `first` before any others. Nothing waits for this; a missing one stays gray. */
   async load(first: readonly Layer[] = []): Promise<void> {
     const list = [...new Set([...first, ...LAYERS])].filter(n => !this.sheets.has(n)); this.due += list.length; let i = 0;
-    const one = async (): Promise<void> => { while (i < list.length && !this.over) { const name = list[i++]; try { const a = await fetch(fileAt(`matter/${name}.webp`)); if (!a.ok) throw new Error(String(a.status)); const b = await a.blob(); this.sheets.set(name, b); await this.open(name, b); } catch (e) { console.warn('surface', name, e); } this.due--; } };
+    const one = async (): Promise<void> => { while (i < list.length && !this.over) { const name = list[i++]; try { const a = await fetch(fileAt(`matter/${name}.webp`)); if (!a.ok) throw new Error(String(a.status)); const b = await a.blob(); if (!this.over) { this.sheets.set(name, b); this.todo.add(name, b); } } catch (e) { console.warn('surface', name, e); } this.due--; } };
     await Promise.all(Array.from({ length: 6 }, one));
   }
-  private async open(name: Layer, b: Blob) { const img = await createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); this.todo.push({ name, img }); }
   /** Draw a few of what has come in. Called once for every picture; `most` is higher while nobody can see. */
   tend(most = 1): void {
-    if (!this.a || !this.b) return; let n = 0;
-    while (this.todo.length && n++ < most) {
-      const { name, img } = this.todo.shift()!, t = new Texture(img as unknown as HTMLImageElement); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true;
+    if (this.over || !this.a || !this.b) return; let n = 0;
+    while (n++ < most) {
+      const sheet = this.todo.take(); if (!sheet) break;
+      const { name, img } = sheet, t = new Texture(img); t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = LinearFilter; t.needsUpdate = true;
       const u = this.quad.material.uniforms, [w, h] = TILE[name], [deep, mean] = REAL[name], layer = LAYERS.indexOf(name); u.uSheet.value = t; u.uPix.value.set(deep / 1000 / (2 * w / N), deep / 1000 / (2 * h / N)); u.uMean.value = mean;
-      u.uWhat.value = 1; this.draw(this.a, layer); u.uWhat.value = 2; this.draw(this.b, layer); t.dispose(); (img as ImageBitmap).close?.(); this.stale = true;
+      u.uWhat.value = 1; this.draw(this.a, layer); u.uWhat.value = 2; this.draw(this.b, layer); t.dispose(); img.close(); this.dirty++;
     }
-    if (this.stale && (!this.todo.length && !this.due || n && this.todo.length % 8 === 0)) this.mips();
+    // Regenerate the two *whole* arrays in batches, even when the network
+    // supplies just one layer at a time. Flush the tail on the last decode,
+    // or after eight frames if the next sheet is slow to arrive.
+    if (this.dirty && (++this.stale >= 8 || this.dirty >= 8 || !this.todo.waiting && !this.due)) this.mips();
+    if (!this.dirty) this.stale = 0;
   }
   /** The graphics card was taken away and has come back empty. */
   again() { const s = this.size; this.size = 0; this.a = this.b = null; this.resize(s, this.sharp); }
-  dispose() { this.over = true; this.a?.dispose(); this.b?.dispose(); this.quad.geometry.dispose(); this.quad.material.dispose(); }
+  dispose() { this.over = true; this.todo.close(); this.sheets.clear(); this.a?.dispose(); this.b?.dispose(); this.quad.geometry.dispose(); this.quad.material.dispose(); }
 }
