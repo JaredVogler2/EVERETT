@@ -1,0 +1,103 @@
+{
+  "version": "0762ee2a18a86d9d",
+  "browser": "26.5",
+  "scene": "dell3",
+  "seed": 1,
+  "key": "dell3/call",
+  "time": 8176110,
+  "place": "spit",
+  "at": [
+    6,
+    1.7295732261652612,
+    33.71
+  ],
+  "tier": "medium",
+  "buffer": [
+    1440,
+    900
+  ],
+  "viewport": [
+    1440,
+    900,
+    1
+  ],
+  "ui": true,
+  "fps": 30,
+  "sequence": [
+    {
+      "gl": 0,
+      "lost": false,
+      "calls": 111,
+      "triangles": 292407,
+      "textures": 62,
+      "shapes": 57,
+      "time": 47.85099999999981,
+      "gaze": [
+        3.141592653589793,
+        -0.19277131535457062
+      ],
+      "pair": {
+        "stats": [
+          {
+            "on": false,
+            "calls": 15,
+            "triangles": 30,
+            "ms": 4646
+          },
+          {
+            "on": true,
+            "calls": 16,
+            "triangles": 46,
+            "ms": 4945
+          },
+          {
+            "on": true,
+            "calls": 16,
+            "triangles": 46,
+            "ms": 6532
+          },
+          {
+            "on": false,
+            "calls": 15,
+            "triangles": 30,
+            "ms": 4160
+          }
+        ],
+        "contact": {
+          "darker": 32121,
+          "brighter": 0,
+          "most": 124,
+          "bounds": [
+            380,
+            543,
+            1091,
+            660
+          ]
+        },
+        "control": {
+          "darker": 0,
+          "brighter": 0,
+          "most": 0,
+          "bounds": [
+            1440,
+            900,
+            0,
+            0
+          ]
+        },
+        "second": {
+          "darker": 0,
+          "brighter": 0,
+          "most": 0,
+          "bounds": [
+            1440,
+            900,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  ],
+  "errors": []
+}

@@ -1,0 +1,103 @@
+{
+  "version": "0762ee2a18a86d9d",
+  "browser": "26.5",
+  "scene": "kit",
+  "seed": 1,
+  "key": "kit/breath",
+  "time": 412930,
+  "place": "yardPier",
+  "at": [
+    -253,
+    3.7395815142559568,
+    -0.55
+  ],
+  "tier": "medium",
+  "buffer": [
+    780,
+    1688
+  ],
+  "viewport": [
+    390,
+    844,
+    2
+  ],
+  "ui": true,
+  "fps": 30,
+  "sequence": [
+    {
+      "gl": 0,
+      "lost": false,
+      "calls": 148,
+      "triangles": 396276,
+      "textures": 64,
+      "shapes": 83,
+      "time": 66.8519999999989,
+      "gaze": [
+        1.3057534668974422,
+        -0.11971527997163849
+      ],
+      "pair": {
+        "stats": [
+          {
+            "on": false,
+            "calls": 15,
+            "triangles": 30,
+            "ms": 6696
+          },
+          {
+            "on": true,
+            "calls": 15,
+            "triangles": 30,
+            "ms": 10624
+          },
+          {
+            "on": true,
+            "calls": 15,
+            "triangles": 30,
+            "ms": 8195
+          },
+          {
+            "on": false,
+            "calls": 15,
+            "triangles": 30,
+            "ms": 8304
+          }
+        ],
+        "contact": {
+          "darker": 0,
+          "brighter": 0,
+          "most": 0,
+          "bounds": [
+            780,
+            1688,
+            0,
+            0
+          ]
+        },
+        "control": {
+          "darker": 0,
+          "brighter": 0,
+          "most": 0,
+          "bounds": [
+            780,
+            1688,
+            0,
+            0
+          ]
+        },
+        "second": {
+          "darker": 0,
+          "brighter": 0,
+          "most": 0,
+          "bounds": [
+            780,
+            1688,
+            0,
+            0
+          ]
+        }
+      }
+    }
+  ],
+  "errors": []
+}
