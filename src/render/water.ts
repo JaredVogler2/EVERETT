@@ -1,6 +1,6 @@
 // The Cut. A mirror pass is broken into strips by the ripples, the way a river
 // does it, with foam where the boats have been and glitter toward the sun.
-import { CustomBlending, DataTexture, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, Plane, PlaneGeometry, RedFormat, ShaderMaterial, UniformsLib, UniformsUtils, UnsignedByteType, Vector4, WebGLRenderTarget } from 'three';
+import { CustomBlending, DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, Plane, PlaneGeometry, RedFormat, ShaderMaterial, UniformsLib, UniformsUtils, Vector4, WebGLRenderTarget } from 'three';
 import type { Object3D, Scene, WebGLRenderer } from 'three';
 import { pool } from './around.ts';
 import { CLOUDS, COMMON, LIGHT } from './glsl.ts';
@@ -9,6 +9,11 @@ import { look, LAMP_COUNT, none } from './look.ts';
 import { PATCH, Waves } from './waves.ts';
 
 export interface Wake { x: number; z: number; heading: number; speed: number; length: number }
+
+// The chart travels in bytes. Some GPUs round a linearly filtered R8
+// sample back to a byte, drawing straight steps through ankle-deep water.
+// Use the same filterable half floats as the waves for the resident copy.
+const DEPTH = Uint16Array.from({ length: 256 }, (_, i) => DataUtils.toHalfFloat(i / 255));
 
 export class Water {
   readonly mesh: Mesh;
@@ -105,7 +110,19 @@ export class Water {
   }
 
   /** What the ground does under it. */
-  bed(b: Bed) { (this.mat.uniforms.uBed.value as DataTexture | null)?.dispose(); const t = new DataTexture(b.data, b.w, b.h, RedFormat, UnsignedByteType); t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true; this.mat.uniforms.uBed.value = t; (this.mat.uniforms.uBedAt.value as Vector4).set(b.x0 - b.size / 2, b.z0 - b.size / 2, 1 / (b.w * b.size), 1 / (b.h * b.size)); }
+  bed(b: Bed) {
+    const u = this.mat.uniforms;
+    let t = u.uBed.value as DataTexture | null;
+    if (!t || t.image.width !== b.w || t.image.height !== b.h) {
+      t?.dispose();
+      t = new DataTexture(new Uint16Array(b.w * b.h), b.w, b.h, RedFormat, HalfFloatType);
+      t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; u.uBed.value = t;
+    }
+    const data = t.image.data as Uint16Array;
+    for (let i = 0; i < data.length; i++) data[i] = DEPTH[b.data[i]];
+    t.needsUpdate = true;
+    (u.uBedAt.value as Vector4).set(b.x0 - b.size / 2, b.z0 - b.size / 2, 1 / (b.w * b.size), 1 / (b.h * b.size));
+  }
   resize(size: number) { this.target.setSize(size, size); }
   setWake(slot: 0 | 1, w: Wake | null) {
     const v = (this.mat.uniforms.uWakeAt.value as Vector4[])[slot];
@@ -145,6 +162,6 @@ export class Water {
     renderer.setRenderTarget(old); pool.uPool.value = this.target.texture; pool.uPoolMat.value.copy(this.mat.uniforms.uMirrorMat.value as Matrix4); pool.uPoolAt.value.y = flood === null ? 0 : 1;
     this.mesh.visible = seen; this.hide.forEach((o, i) => { o.visible = states[i]; }); if (sky) sky.visible = skySeen;
   }
-  dispose() { this.waves.dispose(); this.target.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
+  dispose() { this.waves.dispose(); this.target.dispose(); (this.mat.uniforms.uBed.value as DataTexture | null)?.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
 }
 const MIRROR_BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);

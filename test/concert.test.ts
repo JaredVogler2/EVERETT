@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, InstancedMesh, PerspectiveCamera, Ray, ShaderMaterial, Vector3 } from 'three';
+import { DataTexture, DataUtils, Group, HalfFloatType, InstancedMesh, LinearFilter, PerspectiveCamera, Ray, ShaderMaterial, Vector3 } from 'three';
 import { LINUS, PIM } from '../src/core/evening.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import { Ground, deck } from '../src/play/ground.ts';
@@ -12,6 +12,7 @@ import { Kit, M, type Bed } from '../src/render/kit.ts';
 import { lifted, listener, listeners, shoal } from '../src/render/pieces/concert.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { spit } from '../src/render/pieces/rise/river.ts';
+import { Water } from '../src/render/water.ts';
 import { Theatre } from './theatre.ts';
 import { carrying, rig } from './wander.ts';
 
@@ -174,6 +175,23 @@ test('the depth chart has shallow water at the drum and stays intact for other c
   await set.need('river'); await set.change('concert', show); await set.change('concert', { swing: 'yard' });
   set.forget();
   assert.deepEqual(uploads, [chart, bar, chart]);
+});
+
+test('the river keeps sub-byte depth between soundings and reuses its chart through a crossing', () => {
+  const river = new Water(8), uniforms = (river.mesh.material as ShaderMaterial).uniforms;
+  const chart = { x0: -12, z0: 10, size: 3, w: 16, h: 16, data: Uint8Array.from({ length: 256 }, (_, i) => i) };
+  river.bed(chart);
+  const map = uniforms.uBed.value as DataTexture, data = map.image.data as Uint16Array, version = map.version;
+  assert.equal(map.type, HalfFloatType); assert.equal(map.minFilter, LinearFilter); assert.equal(map.magFilter, LinearFilter);
+  assert.ok(data.every((v, i) => Math.abs(DataUtils.fromHalfFloat(v) - i / 255) < .0005));
+  let freed = 0;
+  map.addEventListener('dispose', () => freed++);
+  river.bed(shoal(chart));
+  assert.equal(uniforms.uBed.value, map); assert.ok(map.version > version);
+  assert.ok(data.some((v, i) => DataUtils.fromHalfFloat(v) > i / 255 + .05));
+  river.bed(chart); assert.equal(freed, 0);
+  assert.ok(data.every((v, i) => Math.abs(DataUtils.fromHalfFloat(v) - i / 255) < .0005));
+  river.dispose(); assert.equal(freed, 1);
 });
 
 test('the recorded tide moves the boat, never reverses and clears between stories', () => {
