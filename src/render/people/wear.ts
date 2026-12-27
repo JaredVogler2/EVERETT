@@ -39,7 +39,9 @@ export function dressed(look: Look, who: Who, age: number): Worn[] {
   if (who.id === 2) add('socks', 1, 0x6f7d5b, 'knit', { used: .6, mark: { kind: 'odd', ink: 0x8a8f94 } }); // one green, one gray
   // ---- on the legs
   const whole = look.top === 'coverall' || look.legs === 'coverall', legsC = whole ? look.topC : look.top === 'dress' ? look.topC : look.legsC;
-  if (look.top === 'dress' || look.legs === 'skirt') add('skirt', 3, legsC, look.top === 'dress' ? 'cotton' : wool(legsC), { loose: .7, used: used(2) });
+  // A skirt can catch the wind only until it meets a calf. The vertex
+  // displacement scales with the square of this weight.
+  if (skirted) add('skirt', 3, legsC, look.top === 'dress' ? 'cotton' : wool(legsC), { loose: kid ? .23 : .32, used: used(2) });
   else if (look.legs === 'jeans') add('jeans', 3, legsC, 'denim', { two: 0x4a3322, twoOf: 'leather', used: used(2, .35, .95) });
   else if (look.legs === 'shorts') add('shorts', 3, legsC, 'cotton', { loose: .25, used: used(2) });
   else add('trousers', 3, legsC, look.legs === 'pyjamas' || whole ? 'cotton' : who.rnd(77) < .5 ? 'wool' : 'cotton', { ...(look.legs === 'pyjamas' && { mark: { kind: 'stripes', ink: lum(legsC) > .5 ? tone(legsC, .66) : blendHex(legsC, 0xf3ead6, .62) } }), loose: look.legs === 'pyjamas' ? .3 : .08, used: used(2, whole ? .5 : .2, whole ? .95 : .7) });

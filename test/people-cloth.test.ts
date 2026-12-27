@@ -11,7 +11,27 @@ import { B } from '../src/render/people/bones.ts';
 import { PART } from '../src/render/people/pile.ts';
 import { garment } from '../src/render/people/data.ts';
 import type { Stance } from '../src/render/people/types.ts';
-import { principal } from '../src/core/cast.ts';
+import { CAST, castId, principal, type Look } from '../src/core/cast.ts';
+import { whoIs } from '../src/render/people/who.ts';
+import { look as sky } from '../src/render/look.ts';
+import { spit } from '../src/render/pieces/rise/river.ts';
+
+test('putting on a coat or taking off shoes keeps the same face, eyes and temperament', () => {
+  // Props and clothes include a copied look on the way through the shop.
+  // Osric used to go from blue eyes to brown when he took his boots off.
+  for (const c of CAST) {
+    const age = c.age + 15, seed = Math.imul(c.id, 2654435761) >>> 0;
+    const identity = (look: Look) => {
+      const { id, face, iris, odd, round, temper, seed: key } = whoIs(look, age, seed, c.pron);
+      return { id, face, iris, odd, round, temper, key };
+    };
+    const dressed = identity(c.look);
+    assert.equal(dressed.id, c.id, 'every principal has a distinct look');
+    assert.deepEqual(identity({ ...c.look, feet: 'barefoot', feetC: c.look.skin, bag: undefined }), dressed);
+    assert.deepEqual(identity({ ...c.look, hat: 'beanie', hatC: 0xb9862e, top: 'jacket',
+      topC: 0x5e4b3b, underC: c.look.topC }), dressed);
+  }
+});
 
 const PIXEL = .006, spread = (n: number, from: number, to: number) => Array.from({ length: n }, (_, i) => { const y = from + (to - from) * (i + .5) / n, a = i * 2.399963, r = Math.sqrt(1 - y * y); return [r * Math.cos(a), y, r * Math.sin(a)]; });
 /** For every face, the most dots it fills from any of these directions; and for each direction, how many dots the faces fill that were never seen before. */
@@ -27,6 +47,62 @@ function seen(P: ArrayLike<number>, idx: readonly number[], from: number[][], be
 const facesAt = (m: Sculpted, k: number): number[] => (k ? [m.lump.runs[k + 2]] : m.lump.runs.slice(0, 3)).flatMap(([a, n]) => Array.from(m.lump.index.subarray(a, a + n)));
 /** Every corner where the bones of this moment put it. */
 function posed(f: Person, m: Sculpted): Float32Array { const M = f.mesh.skeleton.boneMatrices!, L = m.lump, p = L.position, o = new Float32Array(p.length); for (let i = 0; i < p.length / 3; i++) for (let e = 0; e < 4; e++) { const w = L.skinWeight[i * 4 + e] / 255, b = L.skinIndex[i * 4 + e] * 16; if (w) for (let c = 0; c < 3; c++) o[i * 3 + c] += w * (M[b + c] * p[i * 3] + M[b + 4 + c] * p[i * 3 + 1] + M[b + 8 + c] * p[i * 3 + 2] + M[b + 12 + c]); } return o; }
+
+test('when the river wind catches June’s skirt, both calves still go inside the hem', () => {
+  const bar = spit({ height: 1, concert: true }), mark = bar.marks['spit.mike'], c = principal(castId('june'))!;
+  const opt = { look: { ...c.look, feet: 'barefoot' as const, feetC: c.look.skin, bag: undefined },
+    age: c.age + 15, seed: Math.imul(c.id, 2654435761) >>> 0, pron: c.pron, detail: 'near' as const };
+  const m = sculpt(opt), f = makeFigure(opt, m);
+  f.place(new Vector3(...mark.at), mark.face, mark.pose, mark.h);
+  f.act('singRest', { loop: true });
+  f.gaze(new Vector3(...bar.marks['spit.drummer'].at).add(new Vector3(0, 1.3, 0)));
+  for (let i = 0; i < 90; i++) f.update(1 / 30);
+  f.root.updateMatrixWorld(true);
+  const xyz = posed(f, m), { position, part } = m.lump;
+  const point = (i: number) => new Vector3().fromArray(xyz, i * 3).applyMatrix4(f.root.matrixWorld);
+  for (const k of [0, 1, 2]) {
+    const vertices = [...new Set(facesAt(m, k))];
+    const skirt = vertices.filter(i => part[i * 4] === PART.cloth && m.worn[part[i * 4 + 1]].name === 'skirt');
+    const edge = Math.min(...skirt.map(i => position[i * 3 + 1]));
+    const legs = vertices.filter(i => part[i * 4] === PART.skin && position[i * 3 + 1] > edge - .12 &&
+      position[i * 3 + 1] < edge + .14).map(point);
+    const top = Math.max(...legs.map(v => v.y));
+    const calves = legs.filter(v => v.y > top - .06);
+    const hem = skirt.filter(i => position[i * 3 + 1] < edge + .085).map(i => {
+      const start = point(i);
+      return { start, at: start.clone(), loose: part[i * 4 + 2] / 255 };
+    });
+    assert.ok(calves.length >= 2 && hem.length >= 24);
+    // The skin under the skirt is trimmed when the model is made. Check
+    // the top edge of what remains against the cloth from sixteen sides.
+    const views = Array.from({ length: 16 }, (_, i) => {
+      const dir = new Vector3(Math.cos(i * Math.PI / 8), 0, Math.sin(i * Math.PI / 8));
+      return { dir, inner: Math.max(...calves.map(v => v.dot(dir))) };
+    });
+    let most = 0, least = Infinity;
+    for (let n = 0; n <= 300; n++) {
+      // Sample the vertex displacement in shade.ts across the gust in
+      // the desktop capture. Keep her pose fixed to isolate the cloth.
+      const t = 18 + n / 30;
+      for (const { start, at, loose } of hem) {
+        const { x, y, z } = start;
+        const gust = .55 + .45 * Math.sin(t * .37 + x * .021 + z * .017);
+        const a = Math.sin(t * 1.7 + x * .9 + z * .6) + .5 * Math.sin(t * 3.1 + x * 2.3 - z * 1.4 + y);
+        at.copy(start).addScaledVector(sky.uWind.value, (a * .055 + .05) * loose ** 2 * gust * 3.2);
+        at.y -= Math.abs(a) * .02 * loose;
+        most = Math.max(most, at.distanceTo(start));
+      }
+      for (const { dir, inner } of views) {
+        let outer = -Infinity;
+        for (const { at } of hem) outer = Math.max(outer, at.dot(dir));
+        least = Math.min(least, outer - inner);
+      }
+    }
+    assert.ok(least > .012, 'wind revealed the top of a calf at detail ' + k + ', clearance ' + least);
+    assert.ok(most > .025, 'the hem stopped moving at detail ' + k);
+  }
+  f.dispose();
+});
 
 test('hats, scarves round a head and glasses go with the head, and with nothing else', () => {
   for (const name of ['cap', 'driver', 'beanie', 'bandana', 'sunhat', 'round', 'square']) { const g = garment(name); assert.ok(g.head, name); for (let i = 0; i < g.n; i++) { let on = 0, all = 0; for (let e = 0; e < 4; e++) { const w = g.part[i * 4 + e], b = g.bone[i * 4 + e]; all += w; if (b === B.head || b === B.tail || b === B.tail2) on += w; } assert.equal(all, 255, name); assert.equal(on, 255, `${name}: a point of it stays behind when the head turns`); } }

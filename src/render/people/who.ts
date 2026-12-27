@@ -6,8 +6,12 @@ import { clamp, luma, rgb } from './clay.ts';
 import type { Cut } from './face.ts';
 
 export interface Who { id: number; fem: number; round: number; temper: [number, number, number, number, number]; face: Cut; /** jaw, eyes, mouth, brows: how far from even, -1..1 */ odd: [number, number, number, number]; iris: number; seed: number; rnd: (n: number) => number }
-const known = new Map<string, (typeof CAST)[number]>(CAST.map(p => [JSON.stringify(p.look), p]));
-export const principal = (look: Look) => known.get(JSON.stringify(look));
+// A coat or a pair of shoes can change mid-scene, including while the
+// model shop is fitting the new clothes. Only use features that stay.
+const features = ({ h, build, skin, hair, style, beard }: Look) =>
+  JSON.stringify([h, build, skin, hair, style, beard]);
+const known = new Map(CAST.map(p => [features(p.look), p]));
+export const principal = (look: Look) => known.get(features(look));
 
 /** How soft each principal is, whatever their build: 0 all sinew, 1 all cushion. */
 const SOFT: Record<number, number> = { 1: .42, 2: .12, 3: .28, 4: .4, 5: .34, 6: .2, 7: .75, 8: .2, 9: .16, 10: .3, 11: .04, 12: .14, 13: .2, 14: .62, 15: .55, 16: .74, 17: .12, 18: .42, 19: .42, 20: .1, 21: .95, 22: .08, 23: .4, 24: .16, 25: .18, 26: .26, 27: .82, 28: .22, 29: .6, 30: .34, 31: .4, 32: .4, 33: .4, 34: .55, 35: .24, 36: .66, 37: .5, 38: .24 };
