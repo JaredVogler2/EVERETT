@@ -65,6 +65,7 @@ export class Concert {
   private cue: Options = {};
   private banks: Partial<Record<Bank, Audience>> = {};
   private extra = 0;
+  private dock = 0;
   private arrive = 0;
   private fetch = 0;
   private beat = 0;
@@ -75,12 +76,15 @@ export class Concert {
   get rowing() { return !!this.cue.row || !!this.cue.fetch; }
   say(opt: Options, snap: boolean) {
     this.cue = { ...this.cue, ...opt };
-    if (snap) { this.extra = this.cue.finish ? 1 : 0; this.arrive = this.cue.row ? 1 : 0; this.fetch = this.cue.fetch ? 1 : 0; }
+    if (snap) {
+      this.dock = this.cue.swing === 'quiet' || this.cue.finish ? 1 : 0;
+      this.extra = this.cue.finish ? 1 : 0; this.arrive = this.cue.row ? 1 : 0; this.fetch = this.cue.fetch ? 1 : 0;
+    }
   }
   forget() {
     for (const bank of Object.values(this.banks)) bank.dispose();
     this.group.removeFromParent(); this.banks = {}; this.cue = {};
-    this.beat = this.from = this.extra = this.arrive = this.fetch = 0;
+    this.beat = this.from = this.extra = this.dock = this.arrive = this.fetch = 0;
   }
   clap(at: string) {
     const bank = at === 'spit.west' ? this.banks.yard : at === 'spit.east' ? this.banks.town : undefined;
@@ -107,6 +111,7 @@ export class Concert {
       bank.update(dt, time, this.beat, cue.swing === 'both' || cue.swing === side, still);
     }
     if (cue.finish) this.extra = Math.min(1, this.extra + dt / 4);
+    if (t >= back) this.dock = Math.min(1, this.dock + dt / 7);
     if (cue.row) this.arrive = Math.min(1, this.arrive + dt / 7);
     if (cue.fetch) this.fetch = Math.min(1, this.fetch + dt / 10);
     const tide = .54 * fraction((t - start) / (back - start));
@@ -127,8 +132,11 @@ export class Concert {
       const f = smooth(this.fetch);
       return { x: x - 10.6 * f * f, z: z + 18.4 * f, ry: -1.7 - f * .72, under: f > 0 && f < 1, speed: 1.8 * Math.sin(this.fetch * Math.PI) };
     }
-    const k = (t - Number(this.cue.back) + 36) / 36;
+    // The long crossing shares the time lapse with the tide. Give the
+    // final eleven metres real seconds, while Nell calls out to the band.
+    const k = (t - Number(this.cue.back) + 48) / 48;
     if (k <= 0) return pose;
-    return { x: 6.2 + (pose.x - 6.2) * (1 - fraction(k)), z: pose.z, ry: 0, under: true, speed: k < 1 ? .14 * Math.sin(k * Math.PI) : 0 };
+    const left = 11 * (1 - smooth(this.dock)) + (pose.x - 17.2) * (1 - fraction(k));
+    return { x: 6.2 + left, z: pose.z, ry: 0, under: true, speed: k < 1 ? .10 * Math.sin(k * Math.PI) : 66 / 7 * this.dock * (1 - this.dock) };
   }
 }

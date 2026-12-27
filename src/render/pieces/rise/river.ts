@@ -38,11 +38,40 @@ export function rowboat(opt?: Opt): Mesh {
 
 // ---- the spit
 const S = LAND.spit, NORTH = 11, SOUTH = 49;
+// The sand holds water where they have trampled it. The boxes, the plank
+// of shoes and the bucket also shut out some of the sky. Keep this in the
+// ground itself so the river can cover it without a second layer of paint.
+function pressed(x: number, z: number) {
+  const shade = (a: number, b: number, w: number, d: number) => Math.exp(-(((x - a) / w) ** 2 + ((z - b) / d) ** 2));
+  const feet = (a: number, b: number) => .28 * shade(a, b, .39, .29) + .3 * (shade(a - .13, b, .112, .17) + shade(a + .13, b, .112, .17));
+  const boxes = shade(4.79, 30.854, .33, .34) + shade(7.26, 30.825, .32, .34) + shade(5.86, 28.92, .35, .32)
+    + shade(4.9, 32.36, .34, .33) + shade(7.1, 32.36, .34, .33) + shade(5.26, 31.12, .2, .19);
+  const plank = shade(6.42, 29.32 - .54 * (x - 6.42), .85, .25);
+  return Math.min(.76, feet(5.54, 30.42) + feet(6.55, 30.49) + boxes * .72 + plank * .55);
+}
+/** More corners on the two middle strips. Keep the shoreline and the
+ * shape of the pools exactly as they are on other visits to the island. */
+function sandGrid(n: number, close: boolean) {
+  const axis: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const d = Math.abs(i + .5 - n / 2), steps = !close ? 1 : d < 1 ? 14 : d < 2 ? 4 : 1;
+    for (let j = 0; j < steps; j++) axis.push(i + j / steps);
+  }
+  axis.push(n); return axis;
+}
 /** Forty yards of sand, twice a month. `height` 1 is one of those times. */
 export function spit(opt?: Opt): Mesh {
   const k = bench(4820), dry = num(opt, 'height', 0) >= 0.5, top = dry ? 0.44 : -0.3, wide = (v: number) => 8.3 * Math.sin(Math.PI * Math.min(1, Math.max(0, 0.05 + v * 0.9))) ** 0.55 * (1 + 0.1 * Math.sin(v * 9)), mid = (v: number) => S.x + 1.1 * Math.sin(v * 4.2) - 0.9 * v, sand = (u: number, v: number) => top - 0.66 * Math.abs(u) ** 1.9 - 0.12 * Math.abs(v - 0.5) ** 2 * 4;
   const nz = 26, nx = 12, wet = 0x85765b, pale = 0xb9a883, SAND: Paint = { c: pale, m: M.ground, v: 3, vary: 0 }, rows: V3[][] = []; for (let i = 0; i <= nz; i++) { const v = i / nz, z = lerp(NORTH, SOUTH, v), w = wide(v), m = mid(v); rows.push(Array.from({ length: nx + 1 }, (_, j): V3 => { const u = (j / nx - 0.5) * 2; return [m + u * w * (1 + 0.05 * Math.sin(i * 2.3 + j)), sand(u, v), z + 0.4 * Math.sin(u * 2.1 + v * 7) * (i % nz ? 1 : 0)]; })); }
-  k.paint(SAND).net(nx, nz, (r, c) => { const p = rows[c][r], u = Math.abs(r / nx - 0.5) * 2, q = patchy(p[0], p[2], 2.6), low = ease(0.35, 0.95, u + 0.35 * (q - 0.5)); return { p, n: [(r / nx - 0.5) * 0.25, 1, 0], u: p[0], v: -p[2], c: dry ? shade(shade(pale, 0xc4b591, q), wet, low) : shade(0x7f7552, 0x4f5a4a, u), damp: dry ? 0.62 * low : 0.6, worn: 0.1 }; });
+  const close = dry && !!opt?.concert, across = sandGrid(nx, close), along = sandGrid(nz, close);
+  k.paint(SAND).net(across.length - 1, along.length - 1, (i, j) => {
+    const r = across[i], c = along[j], a = Math.min(nx - 1, Math.floor(r)), b = Math.min(nz - 1, Math.floor(c));
+    const axis = (k: number) => lerp(lerp(rows[b][a][k], rows[b][a + 1][k], r - a), lerp(rows[b + 1][a][k], rows[b + 1][a + 1][k], r - a), c - b);
+    const x = axis(0), z = axis(2), deep = close ? pressed(x, z) : 0;
+    const u = Math.abs(r / nx - .5) * 2, q = patchy(x, z, 2.6), low = ease(.35, .95, u + .35 * (q - .5));
+    return { p: [x, axis(1), z], n: [(r / nx - .5) * .25, 1, 0], u: x, v: -z, dim: 1 - deep,
+      c: dry ? shade(shade(pale, 0xc4b591, q), wet, low + .32 * deep) : shade(0x7f7552, 0x4f5a4a, u), damp: dry ? .62 * low + .24 * deep : .6, worn: .1 };
+  });
   // Skirt, so the water has something to be shallow against.
   k.paint({ c: 0x4c4a3c, m: M.ground, v: 3, vary: 0 }); for (const j of [0, nx]) for (let i = 0; i < nz; i += 2) { const a = rows[i][j], b = rows[Math.min(nz, i + 2)][j], s = j ? 1 : -1, lo = (p: V3): V3 => [p[0] + s * 1.6, -1.8, p[2]]; s > 0 ? k.quad(b, a, lo(a), lo(b)) : k.quad(a, b, lo(b), lo(a)); }
   if (dry) { k.paint({ c: 0x31434a, m: M.glass, vary: 0.01 }); for (const [x, z, a, b, t] of [[3.9, 20.6, 1.3, 0.36, 0.2], [8.6, 36.4, 1.6, 0.42, -0.3], [4.6, 40.6, 1.1, 0.34, 0.1]] as const) dip(k).fan(Array.from({ length: 11 }, (_, i): V3 => { const q = -i / 11 * TAU, e = 0.8 + 0.4 * hash(i, z); return [x + Math.cos(q) * a * e + t * Math.sin(q), top - 0.045, z + Math.sin(q) * b * e]; })); for (let i = 0; i < 20; i++) { const x = S.x + (k.rand() - 0.5) * 10, z = NORTH + 4 + k.rand() * 32, r = 0.018 + k.rand() * 0.022; k.paint({ c: [0xe2d8c2, 0xb8a48c, 0x6a6258][i % 3], m: M.stone, vary: 0.1 }).lathe([[r, 0], [0.001, r * 0.6]], 5, x, top + 0.004 - 0.66 * Math.abs((x - S.x) / 8.2) ** 1.9, z, { caps: false }); } }

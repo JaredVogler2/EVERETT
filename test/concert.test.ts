@@ -8,6 +8,7 @@ import { Concert } from '../src/play/concert.ts';
 import { Eye } from '../src/play/eye.ts';
 import { CLOSE } from '../src/play/layout.ts';
 import { BERTH } from '../src/play/ride.ts';
+import { M } from '../src/render/kit.ts';
 import { listeners } from '../src/render/pieces/concert.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { spit } from '../src/render/pieces/rise/river.ts';
@@ -88,6 +89,17 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
   assert.ok(a[0] > d[0] && d[0] > b[0]);
   assert.ok([a, b].every(p => bar.solids.some(s => Math.abs(s.x - p[0]) < .01 && Math.abs(s.z - p[2]) < .01 && Math.abs(s.y1 - p[1]) < .01)));
   assert.ok(bar.anchors['spit.lamp0'][1] > .81);
+  // The damp patches are in the sand mesh, so a rising surface leaves
+  // nothing stuck to the water under the musicians.
+  for (const name of ['spit.mike', 'spit.b', 'spit.c', 'spit.o']) {
+    const [x, y, z] = bar.marks[name].at;
+    let dark = false;
+    for (let i = 0; i < bar.position.length / 3; i++) {
+      if (bar.aux[4 * i] % 16 !== M.ground || bar.color[4 * i + 3] > 190 || !bar.more[4 * i + 2]) continue;
+      if (Math.hypot(x - bar.position[3 * i], y - bar.position[3 * i + 1], z - bar.position[3 * i + 2]) < .23) dark = true;
+    }
+    assert.ok(dark, name + ' is standing on damp sand');
+  }
 });
 
 test('the whole rail, including the one outlier, fits in each shot from the stool', () => {
@@ -125,6 +137,9 @@ test('the recorded tide moves the boat, never reverses and clears between storie
     const height = tide(t); assert.ok(height >= prev && height - prev < .012); prev = height;
   }
   assert.equal(tide(show.back), .54);
+  const ferry = () => c.boat('ferry', BERTH.ferry.east, show.back);
+  assert.equal(ferry().x, 17.2); tide(show.back, 3.5);
+  assert.ok(Math.abs(ferry().x - 11.7) < .001 && ferry().speed > 0);
   c.say({ row: true }, false); const row = BERTH.rowboat.east;
   const start = c.boat('rowboat', row, show.back);
   tide(show.back, 7); const near = c.boat('rowboat', row, show.back);
@@ -132,11 +147,11 @@ test('the recorded tide moves the boat, never reverses and clears between storie
   c.say({ fetch: true }, false); tide(show.back, 10);
   const fetched = c.boat('rowboat', row, show.back);
   assert.ok(Math.hypot(fetched.x - 2.5, fetched.z - 46.4) < 4);
-  assert.equal(c.boat('ferry', BERTH.ferry.east, show.back).x, 6.2);
+  assert.equal(ferry().x, 6.2); assert.equal(ferry().speed, 0);
   c.say({ finish: true }, false);
   assert.ok(tide(show.back, 2) > .54); assert.ok(Math.abs(tide(show.back, 2) - .70) < .001);
   c.forget(); assert.equal(air.children.length, 0); assert.equal(tide(show.back), 0);
-  c.say({ ...show, held: true }, true); assert.equal(tide(show.back), .81);
+  c.say({ ...show, held: true, swing: 'quiet' }, true); assert.equal(tide(show.back), .81); assert.equal(ferry().x, 6.2);
   c.say({ finish: true }, false); assert.equal(tide(show.back, 8), .81);
   c.forget(); paint.dispose();
 });
