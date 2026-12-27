@@ -48,14 +48,16 @@ export const SHOWS: Record<string, readonly string[]> = {
   'rise.gardens': ['vane', 'top', 'riseMid.0', 'riseMid.1'], 'rise.hill': [2, 3, 4, 5, 6, 7, 8].map(i => `riseMid.${i}`), nellHouse: ['nell'], gusHouse: ['gus'], dellHouse: ['dell'], pumpHouse: ['pump', 'pumpRooms'], lampTower: ['lamp'],
   hall: ['hall', 'hallRooms'], baitShop: ['bait', 'wren'], shelter: ['shelter'], landingGreen: ['square', 'playSquare'], landingFar: ['wren', 'playSquare', 'hall'], riseFar: ['school', 'hats', 'grocer', 'mabel', 'corner', 'nell', 'rose', 'repair', 'bread', 'breadRooms', 'club', 'gus', 'vane', 'pump', 'pumpRooms', 'dell', 'top', 'frontSouth.0', 'frontSouth.1', ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `riseMid.${i}`)], kitchen: ['kitchen'], station: ['station'],
 };
+/** Floor, light and machines all use the same record, including views from the pier. */
+export const INSIDE_WORKS = ['hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk', 'craft.yellow', 'craft.island', 'craft.mail', 'craft.four'];
 const NAMES: readonly (readonly [string, string])[] = [['COOPERATIVE', 'cooperative'], ['ASTLEY', 'astley'], ['NORTHWATER', 'outside']];
 /** The works. It was drawn with these switches long before the town could work them. */
 function yard(w: Walls): [string, Options][] {
   const a = w.works; if (!a) return []; const shut = a.u !== undefined && a.u !== 'building', y = a.y ?? 24, named = (k: Kept | undefined): string => NAMES.find(([t]) => k?.s?.includes(t))?.[1] ?? (shut ? 'closed' : 'works');
   const all: Options = { sign: named(a), shut, boards: a.u === 'boarded', boats: !!a.a?.some(x => x[0] === 'boats'), since: a.z ?? 0, worn: Math.round(Math.max(3, 10 + (y - 24) * .4 + (shut ? 2 + (a.z ?? 0) * 1.2 : 0))), kept: Math.round(Math.max(.1, Math.min(.92, .62 + (24 - y) * .018)) * 20) / 20 }, in_: Options = a.b === undefined ? {} : { bays: a.b, four: a.b >= 4 ? 'busy' : a.b === 0 ? 'shut' : 'idle' };
-  return [['hangar', { ...all, ...in_ }], ['yardGate', { ...all, sign: named(w.gate ?? a) }], ['yardFar', { ...all, sign: named(a), mess: w.kitchen?.u ? 0 : 1 }], ['yardGround', { wild: shut ? Math.min(1, .45 + (a.z ?? 0) * .05) : .35, lit: shut ? 0 : 1 }], ['scrapBins', { lit: shut ? 0 : 1 }], ...['hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk'].map((p): [string, Options] => [p, in_])];
+  return [['hangar', { ...all, ...in_ }], ['yardGate', { ...all, sign: named(w.gate ?? a) }], ['yardFar', { ...all, sign: named(a), mess: w.kitchen?.u ? 0 : 1 }], ['yardGround', { wild: shut ? Math.min(1, .45 + (a.z ?? 0) * .05) : .35, lit: shut ? 0 : 1 }], ['scrapBins', { lit: shut ? 0 : 1 }], ...INSIDE_WORKS.map((p): [string, Options] => [p, in_])];
 }
-const YARD = ['hangar', 'yardGate', 'yardFar', 'yardGround', 'scrapBins', 'hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk'];
+const YARD = ['hangar', 'yardGate', 'yardFar', 'yardGround', 'scrapBins', ...INSIDE_WORKS];
 /** The same record as options for the pieces: one short text each, the same text for as long as nothing they draw has changed. No record, and everything is the way it was drawn. */
 export function kept(w: Walls | null): [string, Options][] {
   const said = new Map(w ? yard(w) : []);

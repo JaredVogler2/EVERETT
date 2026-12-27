@@ -3,6 +3,7 @@ import { LAND, SPOTS, type SpotId } from '../core/places.ts';
 import type { Mark, Mesh, V3 } from '../render/kit.ts';
 import type { Options } from '../render/pieces/index.ts';
 import { FERRY } from '../render/pieces/ferry.ts';
+import { INSIDE_WORKS } from './walls.ts';
 import { deck, outward, type Deck } from './ground.ts';
 
 export type Area = 'yard' | 'works' | 'landing' | 'hall' | 'wren' | 'rise' | 'shops' | 'river' | 'ferry' | 'launch' | 'bus' | 'freight' | 'under' | 'fair' | 'home' | 'room' | 'spit' | 'row' | 'bridge' | 'station' | 'marsh';
@@ -23,7 +24,7 @@ export const LAYOUT: Entry[] = [
   { piece: 'farShore', area: 'river', noShade: true }, { piece: 'channelMarks', area: 'river', noShade: true }, { piece: 'marshFar', area: 'river', noShade: true, unless: 'marshRow', inland: true }, { piece: 'marshRow', area: 'marsh', inside: -24, small: true }, { piece: 'marshYards', area: 'marsh', inside: 24, small: true }, { piece: 'shrimpDock', area: 'river' }, { piece: 'shrimpYard', area: 'marsh', inside: 46, small: true },
   { piece: 'hull', area: 'ferry' }, { piece: 'house', area: 'ferry' }, { piece: 'wheelhouse', area: 'ferry' }, { piece: 'launchBoat', area: 'launch' }, { piece: 'bus', area: 'bus', opt: { tyres: false } }, { piece: 'busInside', area: 'bus', inside: 7 }, { piece: 'busDash', area: 'bus', inside: 2.4 }, { piece: 'rowboat', area: 'row', opt: { oars: 'none' } }, { piece: 'boatLamp', area: 'row' },
   { piece: 'yardPier', area: 'yard' }, { piece: 'yardGround', area: 'yard' }, { piece: 'yardGate', area: 'yard' }, { piece: 'hangar', area: 'yard' }, { piece: 'scrapBins', area: 'yard' }, { piece: 'kitchen', area: 'yard' }, { piece: 'lastPost', id: 'lastPost.west', area: 'yard', opt: { side: 'west', knockers: 0 } },
-  ...['hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk', 'craft.yellow', 'craft.island', 'craft.mail', 'craft.four', 'fixture', 'pegboard'].map((piece): Entry => ({ piece, area: 'works', inside: piece === 'hangarInside' || piece.startsWith('craft') ? 96 : 44 })),   // the doors are ten meters wide, so the big things show from the pier
+  ...[...INSIDE_WORKS, 'fixture', 'pegboard'].map((piece): Entry => ({ piece, area: 'works', inside: piece === 'hangarInside' || piece.startsWith('craft') ? 96 : 44 })),   // the doors are ten meters wide, so the big things show from the pier
   { piece: 'landingGround', area: 'landing' }, { piece: 'landingGreen', area: 'landing' }, { piece: 'townPier', area: 'landing' }, { piece: 'lanternRail', area: 'landing' }, { piece: 'shelter', area: 'landing' }, { piece: 'fishTables', area: 'landing' }, { piece: 'baitShop', area: 'landing' }, { piece: 'hall', area: 'landing' }, { piece: 'hallPanes', area: 'landing', noShade: true, sham: true }, { piece: 'lastPost', id: 'lastPost.east', area: 'landing', opt: { side: 'east', knockers: 0 } }, { piece: 'callBoats', area: 'landing', when: rowed },
   { piece: 'wrenRoom', area: 'wren', opt: { door: false }, inside: 22 }, { piece: 'wrenDoor', area: 'landing', at: [224.07, 5.5, -24.63], ry: -Math.PI / 2, noShade: true }, { piece: 'hallInside', area: 'hall', inside: 26 }, { piece: 'fair', area: 'fair', opt: { moving: false }, when: here('fair') },
   { piece: 'frontStreet.road', area: 'rise' }, { piece: 'frontStreet.north', area: 'rise' }, { piece: 'frontStreet.south', area: 'rise' }, { piece: 'rise.street', area: 'rise' }, { piece: 'rise.gardens', area: 'rise' }, { piece: 'rise.hill', area: 'rise' }, { piece: 'workshopRow', area: 'rise', inland: true },
@@ -40,7 +41,7 @@ export const PLACES: Record<string, { area: Area; needs: [Area[], Area[]] }> = {
   spit: { area: 'spit', needs: [['spit', 'ferry'], ['launch', 'landing', 'yard', 'rise']] }, row: { area: 'row', needs: [['row', 'ferry', 'landing', 'yard'], []] }, bridge: { area: 'bridge', needs: [['bridge', 'yard', 'landing'], ['ferry', 'rise']] }, under: { area: 'under', needs: [['under'], []] }, station: { area: 'station', needs: [['station'], []] },
 };
 /** One word in a script, and all the pieces that have to hear about it. */
-const WORKS = ['hangar', 'hangarInside', 'hangarInside.bays', 'hangarInside.stores', 'hangarInside.common', 'hangarInside.four', 'office', 'catwalk', 'craft.yellow', 'craft.island', 'craft.mail', 'craft.four'];
+const WORKS = ['hangar', ...INSIDE_WORKS];
 const flat = (o: Options, ...keys: string[]): Options => Object.fromEntries(keys.filter(k => o[k] !== undefined).map(k => [k, o[k]]));
 export function meaning(piece: string, o: Options): [string, Options][] {
   switch (piece) {

@@ -6,6 +6,12 @@ import type { World } from '../core/world.ts';
 import type { TownCommand } from '../core/town/types.ts';
 
 export const who = castId;
+/** Aircraft in the other bays follow the works on this date. What the
+ * neighbours do in Four after hours is a separate question. The small
+ * scene fixtures have no property register, so supply their old default. */
+export function workingBays(w: World, fallback = 3, t = w.t): number {
+  return w.town.place?.('works', t)?.bays ?? fallback;
+}
 /** The evening's numbers for this world. Tests and later histories can move the weather or the clock. */
 export function numbers(w: World): EveningNumbers {
   const over = w.story.flags; const n = { ...EVENING };

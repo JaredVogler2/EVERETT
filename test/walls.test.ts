@@ -5,6 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { at, HOUR, START } from '../src/core/clock.ts';
 import type { View } from '../src/core/scene.ts';
+import type { World } from '../src/core/world.ts';
+import { workingBays } from '../src/content/tell.ts';
 import type { Fabric, PlaceView, TownApi } from '../src/core/town/types.ts';
 import { PIECES, type Options } from '../src/render/pieces/index.ts';
 import { chained, shutUp } from '../src/render/pieces/yard/plan.ts';
@@ -52,6 +54,25 @@ test('a works that shut is chained up for as long as the record says so, unless 
 test('a name on a bench, a tree with its age, and a color go from the record to the piece that shows them', () => {
   const t = when(12), w = wallsOf(fabric(t, place({ id: 'square', added: [{ what: 'bench', name: 'Nils Czerny', years: 3, event: 4, t: when(9) }] as never }), place({ id: 'home:77', drawn: 'dell', paint: { color: 'sage', years: 2, event: 7, t: when(10) } as never, added: [{ what: 'tree', name: 'a pecan', years: 7, event: 5, t: when(5) }] as never }))), o = opts(w);
   assert.deepEqual(JSON.parse(String(o.get('landingGreen')!.walls)).square.a, [['bench', 2, 'Nils Czerny']]); assert.deepEqual(JSON.parse(String(o.get('dellHouse')!.walls)).dell, { y: 24, c: 'sage', f: 2, a: [['tree', 6, 'a pecan']] }); assert.deepEqual(o.get('gusHouse'), {});
+});
+test('a closing and a reopening move the aircraft with the lights, even across the river', () => {
+  const count = (t: number) => t < when(4) ? 3 : t < when(9) ? 0 : t < when(15) ? 2 : 4;
+  const lot = (t: number) => place({ id: 'works', bays: count(t) });
+  const w = { t: when(15), town: { place: (id: string, t: number) => {
+    assert.equal(id, 'works');
+    return lot(t);
+  } } } as unknown as World;
+  for (const year of [1, 4, 9, 15]) {
+    const t = when(year), fromPier = opts(wallsOf(fabric(t, lot(t))));
+    const inside = new Map(meaning('hangarInside', { year, bays: workingBays(w, 0, t), four: 'band' }));
+    assert.equal(inside.get('hangarInside.four')?.four, 'band');
+    for (const piece of ['hangar', 'hangarInside', 'hangarInside.bays', 'craft.yellow', 'craft.island', 'craft.mail', 'craft.four']) {
+      assert.equal(fromPier.get(piece)?.bays, count(t), piece);
+      assert.equal(inside.get(piece)?.bays, count(t), piece);
+    }
+  }
+  assert.equal(workingBays(w), 4);
+  assert.equal(workingBays({ town: {} } as World, 0), 0);
 });
 test('how it already was on the first morning is never passed on as something that happened', () => {
   const t = START + 3 * 1440, w = wallsOf(fabric(t, place({ id: 'hats', use: 'empty', paint: { color: 'river', years: 9, event: 0, t: 0 } as never, sign: { text: 'PYNE & DAUGHTER HATS', event: 0 } as never }))); assert.deepEqual(w.hats, { y: 24 });
