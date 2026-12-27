@@ -10,7 +10,12 @@ export const NORTH = 11, SOUTH = 49;
 export function profile(top = .44) {
   const wide = (v: number) => 8.3 * Math.sin(Math.PI * Math.min(1, Math.max(0, .05 + v * .9))) ** .55 * (1 + .1 * Math.sin(v * 9));
   const mid = (v: number) => LAND.spit.x + 1.1 * Math.sin(v * 4.2) - .9 * v;
-  const sand = (u: number, v: number) => top - .66 * Math.abs(u) ** 1.9 - .12 * Math.abs(v - .5) ** 2 * 4;
+  const sand = (u: number, v: number) => {
+    // The south end runs into the hummock. The north end has open water
+    // under it, so take it below the surface just beyond the gauge.
+    const lip = Math.max(0, 1 - v * (SOUTH - NORTH) / 1.45) * Math.max(0, 1 - u * u);
+    return top - .66 * Math.abs(u) ** 1.9 - .12 * Math.abs(v - .5) ** 2 * 4 - Math.max(0, top) * lip;
+  };
   return { wide, mid, sand };
 }
 

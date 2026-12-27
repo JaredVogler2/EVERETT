@@ -139,8 +139,20 @@ export function spit(opt?: Opt): Mesh {
     const x = across[i], z = along[j];
     return { ...point(x, z), out: pools.some(([a, b]) => Math.abs(x - a) < 1 && Math.abs(z - b) < 1) };
   });
-  // Skirt, so the water has something to be shallow against.
-  k.paint({ c: 0x4c4a3c, m: M.ground, v: 3, vary: 0 }); for (const j of [0, nx]) for (let i = 0; i < nz; i += 2) { const a = rows[i][j], b = rows[Math.min(nz, i + 2)][j], s = j ? 1 : -1, lo = (p: V3): V3 => [p[0] + s * 1.6, -1.8, p[2]]; s > 0 ? k.quad(b, a, lo(a), lo(b)) : k.quad(a, b, lo(b), lo(a)); }
+  // From the stool you can see through the shallows. Follow every
+  // corner of the sand and carry it out under opaque water before the
+  // drop. A steep skirt here made a second, straight shore underwater.
+  for (const side of [-1, 1]) {
+    const edge = along.map(j => point(side < 0 ? 0 : nx, j));
+    k.paint(SAND).net(2, along.length - 1, (i, j) => {
+      const layer = side < 0 ? 2 - i : i, start = edge[j];
+      if (!layer) return start;
+      const [x, y, z] = start.p, far = layer === 2;
+      const u = x + side * (far ? 6.4 : 4.8);
+      return { p: [u, far ? -1.8 : y - .29, z], n: [side * (far ? .8 : .1), 1, 0], u, v: -z,
+        c: far ? 0x4c4a3c : 0x695d48, damp: .82, worn: .1 };
+    });
+  }
   if (dry) {
     // A pocket of the last tide. Join every corner of its patch of sand
     // to a damp rim, then turn down into the pool. Water stays level.

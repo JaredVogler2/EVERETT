@@ -9,7 +9,7 @@ import { Eye } from '../src/play/eye.ts';
 import { CLOSE } from '../src/play/layout.ts';
 import { BERTH } from '../src/play/ride.ts';
 import { Kit, M, type Bed } from '../src/render/kit.ts';
-import { lifted, listener, listeners, shoal } from '../src/render/pieces/concert.ts';
+import { lifted, listener, listeners, NORTH, shoal } from '../src/render/pieces/concert.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { spit } from '../src/render/pieces/rise/river.ts';
 import { Water } from '../src/render/water.ts';
@@ -106,8 +106,8 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
   assert.ok(a[0] > d[0] && d[0] > b[0]);
   assert.ok([a, b].every(p => bar.solids.some(s => Math.abs(s.x - p[0]) < .01 && Math.abs(s.z - p[2]) < .01 && Math.abs(s.y1 - p[1]) < .01)));
   assert.ok(bar.anchors['spit.lamp0'][1] > .81);
-  function surfaces(x: number, z: number, mesh = bar) {
-    const ray = new Ray(new Vector3(x, 2.5, z), new Vector3(0, -1, 0)), hit = new Vector3(), wood: number[] = [];
+  function surfaces(x: number, z: number, mesh = bar, from = new Vector3(x, 2.5, z)) {
+    const ray = new Ray(from, new Vector3(x, 0, z).sub(from).normalize()), hit = new Vector3(), wood: number[] = [];
     const p = new Vector3(), q = new Vector3(), r = new Vector3();
     let sand = -Infinity, seat = -Infinity;
     for (let i = 0; i < mesh.index.length; i += 3) {
@@ -138,6 +138,19 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
       assert.ok(depth > .02 && depth < .035);
       for (const p of pool) if (p.distanceTo(mid) > .01) assert.ok(surfaces(p.x, p.z, mesh).sand > level);
     }
+    // Dell can see the bottom through both shallows. A vertical drop
+    // right off the sand leaves sky showing through these rays.
+    const eye = new Vector3(...bar.marks['spit.drummer'].at); eye.y += 1.31;
+    for (const dx of [-8.1, 8.1]) for (const z of [29, 32, 35]) {
+      const { sand } = surfaces(eye.x + dx, z, mesh, eye);
+      assert.ok(sand < -.05 && sand > -.6, 'bottom at ' + dx + ', ' + z + ' is at ' + sand);
+    }
+    // No open edge hanging above the water on the ferry approach.
+    for (const dx of [-1, 0, 1]) {
+      const { sand } = surfaces(eye.x + dx, NORTH + .05, mesh);
+      assert.ok(sand < 0 && sand > -.4);
+    }
+    assert.ok(surfaces(eye.x, NORTH + 1.6, mesh).sand > .3, 'the gauge stands on dry ground');
   }
   // A seated mark can still float above the mesh, especially out on the
   // sloping part of the island. Check the seat top and the bed below it.
