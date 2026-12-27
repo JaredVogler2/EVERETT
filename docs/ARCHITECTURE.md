@@ -74,7 +74,7 @@ When the story goes on in somebody else, the camera goes to them. `play/performe
 
 **A flight** (`play/passage.ts`) is worked out before it starts, a few milliseconds a frame, while the picture stays alive. That took .25 to 1.3 seconds here, on a slow machine. You leave somebody backwards, so you see who you were. You go out by whatever is open: a door, a window, a windscreen. You go past the next one's shoulder and wait a moment behind them, so you see who you are about to be. Then you are them. With a wall at their back, you come from the front. The clock runs from one minute to the other on the way, and the boats and the bus with it.
 
-**What is in the way** is for `play/feeler.ts` to say. It knows every triangle of everything that stands in the place, and where each boat, the bus and the train are at each moment of the flight. Nothing solid is ever gone through. Clear glass may be, and leaves if there is no better way.
+**What is in the way** is for `play/feeler.ts` to say. It knows every triangle of everything that stands in the place, and where each boat, the bus and the train are at each moment of the flight. Nothing solid is ever gone through. Clear glass may be, and leaves if there is no better way. Nobody's eyes are ever nearer than 32 cm, and to squeeze by somebody counts for more than anything else but a wall. While the camera goes along with a boat or the bus, its path is worked out and smoothed in their space. In the world's space a bus in a bend is never quite where it was on the average, and its window frames are close by.
 
 At the table, a step along the thread is the same kind of flight, but nobody is left behind, so it is shorter and straighter.
 

@@ -28,8 +28,8 @@ const TAU = Math.PI * 2, RATE = 60, SLACK = .28, DEG = Math.PI / 180;
 const TURN = 118 * DEG;
 /** How long it takes to have a look at somebody, before and after the best place to do it from. */
 const PAUSE = .42;
-/** What a lens needs all round it so that nothing is cut off by the glass itself, and what a person needs. */
-const ROOM = .1, BODY = .42;
+/** What a lens needs all round it so that nothing is cut off by the glass itself, what a person needs, and how near it may ever come to a pair of eyes. */
+const ROOM = .1, BODY = .42, FACE = .32;
 /** How far a place is from somebody who stands or sits there and is so high. */
 const beside = (p: Vector3, feet: Vector3, high: number): number => Math.hypot(p.x - feet.x, p.z - feet.z, p.y < feet.y ? feet.y - p.y : Math.max(0, p.y - feet.y - high));
 const world = (f: Frame, p: V3): Vector3 => new Vector3(...outward(f, p[0], p[1], p[2])), local = (f: Frame, p: Vector3): V3 => inward(f, p.x, p.y, p.z);
@@ -149,8 +149,14 @@ function* draw(f: Feeler, set: TownSet, q: Request, a: Leg, b: Leg, how: 'back' 
     const p1 = now[j], p2 = now[j + 1], p0 = now[j - 1], p3 = now[j + 2], h = T[j + 1] - T[j], u = (y - T[j]) / h, uu = u * u, uuu = uu * u;
     for (const [c, ax] of (['x', 'y', 'z'] as const).entries()) { const v1 = p1[ax], v2 = p2[ax], d = (v2 - v1) / h, m1 = p0 ? slope(T[j] - T[j - 1], h, (v1 - p0[ax]) / (T[j] - T[j - 1]), d) : 0, m2 = p3 ? slope(h, T[j + 2] - T[j + 1], d, (p3[ax] - v2) / (T[j + 2] - T[j + 1])) : 0; X[i * 3 + c] = (2 * uuu - 3 * uu + 1) * v1 + (uuu - 2 * uu + u) * h * m1 + (3 * uu - 2 * uuu) * v2 + (uuu - uu) * h * m2; }
   }
+  const letgo = T[a.fixed] + SLACK, gone = T[a.fixed + 1] + SLACK, there = T[J - b.fixed] + SLACK, nearly = T[J - b.fixed - 1] + SLACK, kept = [(x: number) => 1 - step((x - letgo) / Math.max(.1, gone - letgo)), (x: number) => step((x - nearly) / Math.max(.1, there - nearly))];
+  // The corners come off in the space of whatever it goes along with. A bus in a bend is not where it was on the average, and the frame of a window is close by.
+  const mild = [0, 1, 2].map(c => soften(X, n, .13 / dt, 3, c)); for (const [e, w] of kept.entries()) {
+    const by = e ? to.body : from.body; if (by === set.land) continue; const l = new Float32Array(n * 3); for (let i = 0; i < n; i++) l.set(inward(set.berth(by, when[i]), X[i * 3], X[i * 3 + 1], X[i * 3 + 2]), i * 3); const m = [0, 1, 2].map(c => soften(l, n, .13 / dt, 3, c));
+    for (let i = 0; i < n; i++) { const k = w(i * dt); if (k <= 0) continue; const v = outward(set.berth(by, when[i]), m[0][i], m[1][i], m[2][i]); for (let c = 0; c < 3; c++) mild[c][i] += (v[c] - mild[c][i]) * k; }
+  }
   // On a boat that is under way, the last of it has to be where the boat is, and not where it was on the average.
-  const sx = [0, 1, 2].map(c => { const v = soften(X, n, .13 / dt, 3, c), a = X[c] - v[0], b = X[(n - 1) * 3 + c] - v[n - 1]; for (let i = 0; i < n; i++) v[i] += a * (1 - step(i * dt / .5)) + b * (1 - step((n - 1 - i) * dt / .5)); return v; }), P = new Vector3(), Q = new Vector3(), least = set.stage.water.level + .7; let near = 9; const flaws: string[] = [], flaw = (s: string) => { if (!flaws.includes(s)) flaws.push(s); };
+  const sx = [0, 1, 2].map(c => { const v = mild[c], a = X[c] - v[0], b = X[(n - 1) * 3 + c] - v[n - 1]; for (let i = 0; i < n; i++) v[i] += a * (1 - step(i * dt / .5)) + b * (1 - step((n - 1 - i) * dt / .5)); return v; }), P = new Vector3(), Q = new Vector3(), least = set.stage.water.level + .7; let near = 9; const flaws: string[] = [], flaw = (s: string) => { if (!flaws.includes(s)) flaws.push(s); };
   // Is there anything in the way?
   const crowd = (q.others ?? []).map(o => ({ o, w: new Vector3() })), d0 = new Float32Array(n), d1 = new Float32Array(n), old = new Float32Array(n * 3), young = new Float32Array(n * 3), turn0 = new Float32Array(n), turn1 = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -158,7 +164,7 @@ function* draw(f: Feeler, set: TownSet, q: Request, a: Leg, b: Leg, how: 'back' 
     if (P.y < least) return no('water'); if (!i) f.when(t); else {
       f.next(t); const h = f.hit(Q, P); if (h) return no(`${h.name} at ${(i * dt).toFixed(1)} s, ${d0[i].toFixed(1)} from the one, ${d1[i].toFixed(1)} from the other`); if (!flaws.includes('leaves') && f.hit(Q, P, 'soft')) flaw('leaves');
       if (i % 3 === 0 && d0[i] > .3 && d1[i] > .3) { const g = f.gap(P, .16); if (g.d < near) near = g.d; if (g.d < ROOM * .72) return no(`${g.name} ${(g.d * 100).toFixed(0)} cm away at ${(i * dt).toFixed(1)} s, ${d0[i].toFixed(1)} from the one, ${d1[i].toFixed(1)} from the other`); if (g.d < ROOM) flaw('tight'); }
-      if (i % 3 === 0) for (const c of crowd) { c.w.copy(world(set.berth(c.o.body, t), c.o.at)); if (beside(P, c.w, c.o.high) < BODY) flaw('somebody'); }
+      if (i % 3 === 0) for (const c of crowd) { c.w.copy(world(set.berth(c.o.body, t), c.o.at)); if (beside(P, c.w, c.o.high) < BODY) { if (Math.hypot(P.x - c.w.x, P.y - c.w.y - c.o.high + .12, P.z - c.w.z) < FACE) return no(`somebody's face at ${(i * dt).toFixed(1)} s, ${d0[i].toFixed(1)} from the one, ${d1[i].toFixed(1)} from the other`); flaw('somebody'); } }
     } Q.copy(P); if (i % 24 === 23) { yield; f.when(t); }
   }
   // Which way to look. First the way they were looking, then at them, then whatever this is about, then the way the next one looks.
@@ -179,8 +185,7 @@ function* draw(f: Feeler, set: TownSet, q: Request, a: Leg, b: Leg, how: 'back' 
   // Where the head would have to turn too fast, everything takes longer.
   const slow = new Float32Array(n).fill(1); let turn = 0; for (let i = 1; i < n; i++) { const r = Math.hypot((Y[i] - Y[i - 1]) * Math.cos(I[i]), I[i] - I[i - 1]) / dt; slow[i] = Math.max(1, r / TURN); } const eased = soften(slow, n, .22 / dt), stamp = new Float32Array(n); for (let i = 1; i < n; i++) stamp[i] = stamp[i - 1] + dt * Math.max(eased[i], slow[i]);
   const seconds = stamp[n - 1], N = Math.ceil(seconds * RATE) + 1, r: Passage = { seconds, n: N, at: new Float32Array(N * 3), yaw: new Float32Array(N), pitch: new Float32Array(N), lens: new Float32Array(N), t: new Float64Array(N), held: new Float32Array(N * 2), from: from.body, to: to.body, lying: !!to.lying, how: `${a.how} → ${how} +${lift} → ${b.how}`, tries: 0, rays: 0, turn: 0, gap: near, flaws };
-  const letgo = T[a.fixed] + SLACK, gone = T[a.fixed + 1] + SLACK, there = T[J - b.fixed] + SLACK, nearly = T[J - b.fixed - 1] + SLACK;
-  for (let i = 0, j = 0; i < N; i++) { const s = seconds * i / (N - 1); while (j < n - 2 && s > stamp[j + 1]) j++; const u = clamp((s - stamp[j]) / Math.max(1e-6, stamp[j + 1] - stamp[j]), 0, 1), g = (v: ArrayLike<number>) => v[j] + (v[j + 1] - v[j]) * u, x = (j + u) * dt; for (let c = 0; c < 3; c++) r.at[i * 3 + c] = g(sx[c]); r.yaw[i] = g(Y); r.pitch[i] = g(I); r.lens[i] = g(Z); r.t[i] = g(when); r.held[i * 2] = 1 - step((x - letgo) / Math.max(.1, gone - letgo)); r.held[i * 2 + 1] = step((x - nearly) / Math.max(.1, there - nearly)); if (i) turn = Math.max(turn, Math.hypot((r.yaw[i] - r.yaw[i - 1]) * Math.cos(r.pitch[i]), r.pitch[i] - r.pitch[i - 1]) * (N - 1) / seconds); }
+  for (let i = 0, j = 0; i < N; i++) { const s = seconds * i / (N - 1); while (j < n - 2 && s > stamp[j + 1]) j++; const u = clamp((s - stamp[j]) / Math.max(1e-6, stamp[j + 1] - stamp[j]), 0, 1), g = (v: ArrayLike<number>) => v[j] + (v[j + 1] - v[j]) * u, x = (j + u) * dt; for (let c = 0; c < 3; c++) r.at[i * 3 + c] = g(sx[c]); r.yaw[i] = g(Y); r.pitch[i] = g(I); r.lens[i] = g(Z); r.t[i] = g(when); r.held[i * 2] = kept[0](x); r.held[i * 2 + 1] = kept[1](x); if (i) turn = Math.max(turn, Math.hypot((r.yaw[i] - r.yaw[i - 1]) * Math.cos(r.pitch[i]), r.pitch[i] - r.pitch[i - 1]) * (N - 1) / seconds); }
   r.turn = turn; return { why: '', way: r };
 }
 
@@ -195,6 +200,8 @@ function* clear(f: Feeler, set: TownSet, e: End, t: number, list: readonly Leg[]
   } return [...good, ...spare.slice(0, Math.max(1, most - good.length))];
 }
 
+/** Leaves can be brushed through and a tight corner can be got round. To squeeze by somebody is worse than both. */
+const trouble = (p: Passage): number => p.flaws.reduce((s, f) => s + (f === 'somebody' ? 3 : 1), 0);
 /** Work out a way, or find that there is none. It stops for breath now and then, so that whoever asked can get on with things. `tell` hears about everything that was no good. */
 export function* passage(set: TownSet, f: Feeler, q: Request, tell?: (s: string) => void): Generator<void, Passage | null> {
   const { from, to } = q, A = world(set.berth(from.body, q.t0), from.at), B = world(set.berth(to.body, q.t1), to.at), z0 = roomAt(from.body, from.at), z1 = roomAt(to.body, to.at), same = from.body === to.body, known0 = new Map<Zone, Way[]>(), known1 = q.t0 === q.t1 ? known0 : new Map<Zone, Way[]>(), rays = f.rays;
@@ -207,9 +214,9 @@ export function* passage(set: TownSet, f: Feeler, q: Request, tell?: (s: string)
   // The first that has nothing wrong with it. Failing that, the best of the first few that have.
   const bad = new Map<Leg, number>(), more = (l: Leg) => bad.set(l, (bad.get(l) ?? 0) + 1); let tries = 0, spareAt = 0, fallback: Passage | null = null;
   for (const w of whole) {
-    if ((bad.get(w.a) ?? 0) > 4 || (bad.get(w.b) ?? 0) > 4) continue; if (tries >= 120 || (fallback && (tries - spareAt >= 9 || q.enough?.()))) break; if (q.enough?.() && tries > 24) break;
+    if ((bad.get(w.a) ?? 0) > 4 || (bad.get(w.b) ?? 0) > 4) continue; if (tries >= 120 || (fallback && (tries - spareAt >= (trouble(fallback) < 3 ? 9 : 45) || q.enough?.()))) break; if (q.enough?.() && tries > 24) break;
     tries++; const d = yield* draw(f, set, q, w.a, w.b, w.how, w.lift), name = `${w.a.how} → ${w.how} +${w.lift} → ${w.b.how}`;
-    if (d.way) { d.way.tries = tries; if (!d.way.flaws.length) { d.way.rays = f.rays - rays; return d.way; } tell?.(`  ${name}: ${d.way.flaws.join(', ')}`); if (!fallback) spareAt = tries; if (!fallback || d.way.flaws.length < fallback.flaws.length) fallback = d.way; continue; }
+    if (d.way) { d.way.tries = tries; if (!d.way.flaws.length) { d.way.rays = f.rays - rays; return d.way; } tell?.(`  ${name}: ${d.way.flaws.join(', ')}`); if (!fallback) spareAt = tries; if (!fallback || trouble(d.way) < trouble(fallback)) fallback = d.way; continue; }
     tell?.(`  ${name}: ${d.why}`); const m = / ([\d.]+) from the one, ([\d.]+) from the other/.exec(d.why); if (m) { if (Number(m[1]) < 4) more(w.a); if (Number(m[2]) < 4) more(w.b); }
   }
   if (fallback) fallback.rays = f.rays - rays; return fallback;

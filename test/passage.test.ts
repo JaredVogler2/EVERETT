@@ -79,6 +79,18 @@ test('there is a way from every person to the next, wherever they had been looki
   assert.deepEqual(bad, []); assert.ok(how.size > 2, `only ${[...how]}`);
 });
 
+test('a bus that is moving off can be left at any moment, and nobody who is on it is flown through', { timeout: 300_000 }, async () => {
+  const l = [...evening.values()].find(l => l.view.scene === 'wren')!, bad: string[] = [], head = new Vector3(), at = new Vector3(); let on = 0;
+  for (const late of [0, .06, .1, .126, .15, .2]) for (const turn of [0, -.7]) {
+    const { th, from, to, t0, t1, others, feel } = await ready(l), set = th.set, name = `${(late * 60).toFixed(0)} s after she let the brake go${turn ? `, turned ${turn}` : ''}`; set.update(0, t0 + late, 0, at, new Vector3(0, 0, 1));
+    const seats = Object.entries(l.before.stage.cast).filter(([pid, p]) => Number(pid) !== l.you.pid && !!p.mark && set.has(p.mark) && set.where(p.mark).body.id === 'bus').map(([, p]): Bystander => { const w = set.where(p.mark); return { body: w.body, at: inward(w.body.deck, w.at.x, w.at.y, w.at.z), high: w.h + .85 }; }); on = seats.length;
+    const p = done(passage(set, feel, { from: { ...from, yaw: from.yaw + turn }, to, t0: t0 + late, t1, others: [...others, ...seats] })); if (!p) { bad.push(`${name}: no way`); continue; }
+    let least = 9; for (let i = 0; i < p.n; i++) for (const o of seats) { head.set(...outward(set.berth(o.body, p.t[i]), o.at[0], o.at[1] + o.high - .12, o.at[2])); least = Math.min(least, head.distanceTo(at.fromArray(p.at, i * 3))); }
+    if (least < .3) bad.push(`${name}: ${least.toFixed(2)} m from somebody's eyes`); bad.push(...fly(name, th, p, { ...from, yaw: from.yaw + turn }, to, t1, feel));
+  }
+  assert.ok(on >= 3, `${on} on the bus`); assert.deepEqual(bad, []);
+});
+
 test('at the table, every step along the thread has a way as well, and the same spot is no journey', { timeout: 300_000 }, async () => {
   const all = new Map<string, Leap>();
   for (const i of [3, 47, 86, 140]) { const g = straight(EVERY[i], i + 1); for (const q of OUTCOMES.filter(q => q.settled(g.world) && !q.quiet)) { const d = new Desk(g, { at: q.id }); let before = quickly(d.open()); const say = (a: string) => { const r = quickly(d.answer(a)); assert.ok(!('k' in r)); leaps(before, r, 400, all); before = r; }, can = () => d.view.acts.filter(a => !a.off).map(a => a.id); if (!can().includes('thread')) continue; say('thread'); for (let n = 0; n < 14 && can().includes('earlier'); n++) say('earlier'); } }
