@@ -6,6 +6,7 @@ import type { TownApi } from './town/types.ts';
 import { Scene, type Ask, type Beat, type Decision, type Reply, type Script, type View, type Work } from './scene.ts';
 import { newStory, newWorld, packWorld, RULES, unpackWorld, type PackedWorld, type World } from './world.ts';
 import { START } from './clock.ts';
+import { depthOf } from './json.ts';
 import { founds, pocketed, type Found } from './found.ts';
 
 export interface Cmd { k: string; a: string; p?: unknown; w?: number; /** Nobody was playing them. They did it themselves. */ s?: 1 }
@@ -98,12 +99,21 @@ const dawn = (w: World, o?: Opening): Stop => { const world = w.clone(), scene =
 const said = (seed: number, b: Branch, at: number): string => new Digest().int(seed).text(JSON.stringify([b.start ?? null, b.fixed ?? null, b.log.slice(0, at)])).done();
 /** What somebody has in their hand, as it can be written down. The log keeps its own copy. */
 function carried(p: unknown): unknown {
-  if (p === undefined) return undefined; let text: string | undefined, deep = 0, most = 0; try { text = JSON.stringify(p); } catch { /* it has itself inside it, or cannot be written at all */ }
-  if (text === undefined) throw new RangeError('That is not something that can be written down'); if (text.length > 4000) throw new RangeError('That is too much to carry in one act');
-  for (const c of text) if (c === '[' || c === '{') most = Math.max(most, ++deep); else if (c === ']' || c === '}') deep--; if (most > 16) throw new RangeError('That is too much to carry in one act');
+  if (p === undefined) return undefined; let text: string | undefined; try { text = JSON.stringify(p); } catch { /* it has itself inside it, or cannot be written at all */ }
+  if (text === undefined) throw new RangeError('That is not something that can be written down');
+  if (text.length > 4000 || depthOf(new TextEncoder().encode(text)) > 16) throw new RangeError('That is too much to carry in one act');
   return JSON.parse(text);
 }
+// A command can hold nested drum beats, a sketch or another player's
+// guess. No export or branch should retain a writable handle to them.
+const copyAnswer = (c: Cmd): Cmd => c.p === undefined ? { ...c } : { ...c, p: structuredClone(c.p) };
 const opens = (b: Branch) => b.start ? { start: structuredClone(b.start) } : {};
+const copyBranch = (b: Branch): Branch => ({
+  ...b, log: b.log.map(copyAnswer),
+  ...(b.from ? { from: { ...b.from } } : {}),
+  ...(b.fixed ? { fixed: { ...b.fixed } } : {}),
+  ...opens(b),
+});
 
 export class Game {
   readonly rig: Rig; readonly seed: number;
@@ -141,7 +151,7 @@ export class Game {
   /** What this person would do here if nobody were playing them. */
   suggest(): string { return this.run.ask!.self; }
   get log(): readonly Cmd[] { return this.branches.get(this.here)!.log; }
-  list(): { id: string; name: string; from?: { id: string; at: number }; /** The scene it opens with, when that is not the first. */ opens?: string; length: number }[] { return [...this.branches.values()].map(b => ({ id: b.id, name: b.name, ...(b.from ? { from: b.from } : {}), ...(b.start ? { opens: b.start.scene } : {}), length: b.log.length })); }
+  list(): { id: string; name: string; from?: { id: string; at: number }; /** The scene it opens with, when that is not the first. */ opens?: string; length: number }[] { return [...this.branches.values()].map(b => ({ id: b.id, name: b.name, ...(b.from ? { from: { ...b.from } } : {}), ...(b.start ? { opens: b.start.scene } : {}), length: b.log.length })); }
   digest(id = this.here): string { return finish(this.wake(id)).world.digest(); }
 
   *step(a: string, p?: unknown, w?: number): Generator<Work, View, void> {
@@ -161,7 +171,7 @@ export class Game {
     const b = this.branches.get(from); if (!b) throw new RangeError('No such history');
     if (!Number.isInteger(at) || at < 0 || at > b.log.length) throw new RangeError('That moment is not in this history');
     const id = this.fresh(), stops = this.stops.get(from)!.filter(s => s.at <= at);
-    this.branches.set(id, { id, name, from: { id: from, at }, log: b.log.slice(0, at).map(c => ({ ...c })), ...(b.fixed ? { fixed: { ...b.fixed } } : {}), ...opens(b) }); this.stops.set(id, stops.slice());
+    this.branches.set(id, { id, name, from: { id: from, at }, log: b.log.slice(0, at).map(copyAnswer), ...(b.fixed ? { fixed: { ...b.fixed } } : {}), ...opens(b) }); this.stops.set(id, stops.slice());
     yield* this.wake(id); this.here = id; return id;
   }
   /**
@@ -175,7 +185,7 @@ export class Game {
     const from = this.here, was = this.run, act = was.view.acts.find(x => x.id === a), scene = act?.meta === 'fork' ? String(act.with?.door ?? '') : '', make = this.rig.doors?.[scene];
     if (!act || !make) throw new RangeError(`"${a}" is not a way into anywhere`); if (act.off) throw new RangeError(act.off);
     const stops = this.stops.get(from)!, stop = stops[stops.length - 1], start: Opening = { scene, arg: structuredClone(make(was.world)) }, root = [...this.branches.values()].find(b => !b.start);
-    const id = this.fresh(), log = this.branches.get(from)!.log.slice(stop.at).map(c => ({ ...c, k: scene + c.k.slice(c.k.indexOf('/')) }));
+    const id = this.fresh(), log = this.branches.get(from)!.log.slice(stop.at).map(c => ({ ...copyAnswer(c), k: scene + c.k.slice(c.k.indexOf('/')) }));
     this.branches.set(id, { id, name: '', from: { id: from, at: 0 }, log, start }); this.stops.set(id, [dawn(root ? this.stops.get(root.id)![0].world : newWorld(this.seed, this.rig.town), start)]);
     try { yield* this.wake(id); this.here = id; return yield* this.step(a, p, w); }
     catch (e) { this.here = from; this.branches.delete(id); this.stops.delete(id); this.runs.delete(id); throw e; }
@@ -202,11 +212,11 @@ export class Game {
     const id = o.id ?? this.here; if (!this.branches.has(id)) throw new RangeError('No such history'); const b = this.branches.get(id)!, was = finish(this.wake(id)).world, known = (o.after?.world ?? was).decisions, stops = o.after?.stops ?? this.stops.get(id)!, all = { ...b.fixed, ...o.after?.changes, ...changes };
     const first = o.bend ? undefined : known.find(d => d.key in changes); let i = 0; if (first) for (let n = 0; n < stops.length; n++) if (stops[n].tag === first.scene) i = n;
     const stop: Stop = o.bend ? { ...stops[0], world: stops[0].world.clone() } : stops[i]; if (o.bend) Object.assign(stop.world.story.flags, o.bend);
-    const said = new Map(b.log.map(c => [c.k, c])), meant = new Map(was.decisions.map(d => [d.key, said.get(d.ask)])), log = (o.after?.log ?? b.log).slice(0, stop.at).map(c => ({ ...c })), run = new Run(this.rig, stop, [], stops.slice(0, i + 1));
+    const said = new Map(b.log.map(c => [c.k, c])), meant = new Map(was.decisions.map(d => [d.key, said.get(d.ask)])), log = (o.after?.log ?? b.log).slice(0, stop.at).map(copyAnswer), run = new Run(this.rig, stop, [], stops.slice(0, i + 1));
     run.world.changes = { ...all };
     const answer = (ask: Ask): Reply => {
       const can = (a?: string) => ask.acts.some(x => x.id === a && !x.off && !x.meta), change = all[ask.settles], old = said.get(ask.key), then = meant.get(ask.settles);
-      const again = (c: Cmd): Reply => c.s ? { a: ask.self, s: 1 } : { a: c.a, p: c.p, w: c.w };   // left to themselves then, left to themselves now
+      const again = (c: Cmd): Reply => c.s ? { a: ask.self, s: 1 } : { a: c.a, p: c.p === undefined ? undefined : structuredClone(c.p), w: c.w };   // left to themselves then, left to themselves now
       // They look around as they did before, and then do the other thing.
       if (change !== undefined) { const r = old && old !== then && can(old.a) ? again(old) : null; if (r && !ask.acts.find(x => x.id === r.a)!.weigh) return r; if (can(change)) return { a: change, p: then?.p }; }
       if (old && can(old.a)) return again(old); if (then && can(then.a)) return again(then);
@@ -221,7 +231,7 @@ export class Game {
   /** Go and live there. The history it grew from is left alone. */
   *adopt(x: Imagined, name = ''): Generator<Work, string, void> {
     const from = this.branches.get(x.from); if (!from) throw new RangeError('No such history'); if (x.bent) throw new RangeError('That evening was only tried on, a minute out. It cannot be walked into.'); let at = 0; while (at < x.log.length && at < from.log.length && x.log[at].k === from.log[at].k && x.log[at].a === from.log[at].a) at++;
-    const id = this.fresh(); this.branches.set(id, { id, name, from: { id: x.from, at }, log: x.log.map(c => ({ ...c })), ...opens(from) });
+    const id = this.fresh(); this.branches.set(id, { id, name, from: { id: x.from, at }, log: x.log.map(copyAnswer), ...opens(from) });
     // What was fixed in advance while imagining is, from here on, simply what happened.
     this.stops.set(id, x.stops.filter(s => s.at <= at).map(s => { if (!Object.keys(s.world.changes).length) return s; const world = s.world.clone(); world.changes = {}; return { ...s, world }; }));
     const minds = x.world.decisions.filter(d => d.by === 'self' && d.key in x.changes && !x.log.some(c => c.k === d.ask)); if (minds.length) this.branches.get(id)!.fixed = Object.fromEntries(minds.map(d => [d.key, x.changes[d.key]]));
@@ -240,7 +250,7 @@ export class Game {
   keep(f: Found): void { const now = pocketed(this.table, f); if (JSON.stringify(now) === JSON.stringify(this.table)) return; this.table = now; this.noted++; }
 
   // ---- putting it away
-  save(): GameDoc { return { rules: RULES, content: this.rig.content, seed: this.seed, here: this.here, count: this.count, branches: [...this.branches.values()].map(b => ({ ...b, log: b.log.map(c => ({ ...c })), ...opens(b) })), ...(this.table.length ? { table: this.table.map(f => ({ ...f })) } : {}) }; }
+  save(): GameDoc { return { rules: RULES, content: this.rig.content, seed: this.seed, here: this.here, count: this.count, branches: [...this.branches.values()].map(copyBranch), ...(this.table.length ? { table: this.table.map(f => ({ ...f })) } : {}) }; }
   shelves(): Record<string, PackedStop> {
     const out: Record<string, PackedStop> = {};
     for (const [id, list] of this.stops) { const s = list[list.length - 1]; if (s.at > 0) out[id] = { branch: id, at: s.at, scene: s.scene, said: said(this.seed, this.branches.get(id)!, s.at), sum: s.world.digest(), world: packWorld(s.world) }; }
@@ -251,7 +261,7 @@ export class Game {
     g.count = Math.max(0, doc.count); g.here = doc.here; g.table = founds(doc.table);
     for (const b of doc.branches) {
       if (b.start && !rig.scenes[b.start.scene]) throw new RangeError('This save opens with a scene that is not here');
-      g.branches.set(b.id, { ...b, log: b.log.map(c => ({ ...c })), ...opens(b) });
+      g.branches.set(b.id, copyBranch(b));
       const stops: Stop[] = [dawn(first, b.start)], s = shelves[b.id];
       if (s && s.at <= b.log.length && s.said === said(doc.seed, b, s.at)) { const world = unpackWorld(s.world, rig.town, rig.open); /* It adds up by the rules it was lived under. */ if (world.digest(doc.rules) === s.sum) stops.push({ at: s.at, scene: s.scene, tag: tagOf(world, s.scene), world }); }
       g.stops.set(b.id, stops);

@@ -41,6 +41,7 @@ test('looking on is only looking on', () => {
 
 test('one thing nobody did begins another evening, and the first is left as it was', () => {
   const g = go(lived(), 'beside/now:watch', x => x.view.key === 'beside/now#1'), a = g.digest('a'), steps = g.log.length;
+  const unopened = JSON.stringify(g.save()), position = g.view.key;
   // He is still getting a word in when she would have come and asked him what he was tapping for, so she never does.
   go(g, 'beside/now:say beside/say:nothing', x => x.here === 'b' && x.view.key.startsWith('beside/now')); const b = g.here; assert.equal(b, 'b');
   assert.equal(g.digest('a'), a); assert.equal(told(g.lived('a'), NELL, 'six'), true); assert.equal(told(g.world, NELL, 'six'), false);
@@ -51,9 +52,18 @@ test('one thing nobody did begins another evening, and the first is left as it w
   quickly(g.fork(g.log.findIndex((c, i) => i >= at && c.k === 'beside/ten'))); const c = g.here; go(g, 'beside/ten:say beside/say:offer', after('under')); const second = g.digest(c);
   assert.equal(told(g.world, NELL, 'six'), false); assert.equal(told(g.world, NELL, 'offered'), true); assert.equal(told(g.lived(b), NELL, 'offered'), false); assert.equal(g.world.story.choices.pilot, 'wait'); assert.equal(g.lived(b).story.choices.pilot, 'sail');
   for (let i = 0; i < 10; i++) quickly(g.visit(['a', b, c][i % 3]));
+  const alone = quickly(Game.open(rig(), JSON.parse(unopened)));
+  assert.equal(alone.list().length, 1); assert.equal(alone.digest(), a);
+  assert.equal(alone.view.key, position); assert.equal(alone.log.length, steps);
+  const before = g.list().find(x => x.id === b)!.name;
+  g.rename(b, 'Quiet at ten past');
+  assert.equal(g.digest(b), first);
   const doc = JSON.parse(JSON.stringify(g.save())), short = JSON.parse(JSON.stringify(g.shelves()));
   for (const shelves of [short, {}]) {
     const h = quickly(Game.open(rig(), doc, shelves)); assert.equal(h.digest('a'), a); assert.equal(h.digest(b), first); assert.equal(h.digest(c), second); assert.equal(h.list().find(x => x.id === b)!.opens, 'beside'); assert.equal(h.lived('a').story.choices.pilot, 'sail'); assert.equal(h.save().branches[0].log.length, steps);
+    assert.equal(h.list().find(x => x.id === b)!.name, 'Quiet at ten past');
+    h.rename(b, before); assert.equal(h.list().find(x => x.id === b)!.name, before);
+    assert.equal(h.digest(b), first);
     assert.equal(told(h.lived(c), NELL, 'six'), false); quickly(h.visit('a')); go(h, '', after('under')); quickly(h.visit(c)); go(h, '', after('gus1'));
   }
 });

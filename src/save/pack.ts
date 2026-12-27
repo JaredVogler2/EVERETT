@@ -8,7 +8,9 @@
 //
 // JSON has no word for some values. Those are written { "$": [kind, …] }, and a
 // real key that could be mistaken for one, or for something worse, gets a "$" in front.
+import { depthOf } from '../core/json.ts';
 import { Refusal } from './words.ts';
+export { depthOf };
 
 export type Bytes = Uint8Array<ArrayBuffer>;
 /** Brackets inside brackets. The game needs about twenty. Writing stops a little short of what reading allows. */
@@ -73,18 +75,6 @@ export function pack(value: unknown): Bytes {
   let at = head + json.length;
   runs.forEach((r, i) => { view.setUint32(8 + 4 * i, r.length, true); out.set(r, at); at += r.length; });
   return out;
-}
-
-/** How many brackets deep a JSON text goes. Read before the parser sees it. */
-export function depthOf(json: Uint8Array): number {
-  let depth = 0, most = 0;
-  for (let i = 0; i < json.length; i++) {
-    const c = json[i];
-    if (c === 34) { while (++i < json.length && json[i] !== 34) if (json[i] === 92) i++; }
-    else if (c === 123 || c === 91) { if (++depth > most) most = depth; }
-    else if (c === 125 || c === 93) depth--;
-  }
-  return most;
 }
 
 /** Throws a Refusal for anything `pack` would not have written. Every length is checked before it is used. */
