@@ -4,6 +4,7 @@ import { Object3D, Vector3 } from 'three';
 import type { Look, Pronoun } from '../core/cast.ts';
 import type { Placed, Stance } from '../core/scene.ts';
 import type { Sculpted, SculptOptions } from '../render/people/sculpt.ts';
+import { bread } from '../render/people/bread.ts';
 import type { Doing, Figure, Gait } from '../render/people/types.ts';
 import type { V3 } from '../render/kit.ts';
 import { inward } from './ground.ts';
@@ -122,7 +123,9 @@ export class Actors {
     a.loop = keep ? name : null;
     if (keep && at) a.on = at; else delete a.on;
     a.placed = !!at;
+    const supper = keep && name === 'eat' && !at && a.stance === 'sit' && /^kitchen\.seat[0-3]$/.test(a.mark);
     return a.fig.act(name as Doing, {
+      ...(supper && this.set.paint ? { supper: bread(this.set.paint, pid) } : {}),
       ...(taps ? { taps } : {}), ...(at ? { at: this.look(at) } : {}), ...(keep ? { loop: true } : {}),
       ...(seconds ? { seconds } : {}), ...(hand ? { hand } : {}),
     });

@@ -13,6 +13,7 @@ import { Performer, type Crew } from '../src/play/performer.ts';
 import { Pulse } from '../src/play/pulse.ts';
 import { ferryHouse } from '../src/render/pieces/ferry.ts';
 import { spit } from '../src/render/pieces/rise/river.ts';
+import { kitchen } from '../src/render/pieces/yard/kitchen.ts';
 import { gusHouse } from '../src/render/pieces/rise/gus.ts';
 import { ACTS } from '../src/render/people/acts.ts';
 import { mouth } from '../src/render/people/band.ts';
@@ -336,6 +337,106 @@ function lipLine(f: Person): Vector3 {
   }
   return lower.lerp(upper, .5);
 }
+
+test('four diners keep their arms above the oilcloth, out of the soup and the torn edge at their lips', () => {
+  const room = kitchen({ soup: true }), table = new Vector3(...room.anchors['kitchen.table']);
+  const set = new Theatre({}).set, actors = new Actors(set, makeFigure, new Pulse(), () => table);
+  const tip = new Vector3(), center = new Vector3(), moving = new Float64Array(3), vertex = new Vector3();
+  const first = new Set<number>();
+  for (const [i, who] of ['kit', 'jo', 'hollis', 'dell'].entries()) {
+    const c = principal(castId(who))!, mark = 'kitchen.seat' + i, seat = room.marks[mark];
+    const f = makeFigure({ look: c.look, age: c.age + 1, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });
+    const at = new Vector3(...seat.at), bowl = new Vector3(at.x, at.y + .829, table.z + (i % 2 ? .244 : -.235));
+    const toward = room.marks[i % 2 ? 'kitchen.head' : 'kitchen.seat' + (i + 1)];
+    f.place(at, seat.face, 'sit', seat.h);
+    f.gaze(new Vector3(...toward.at).add(new Vector3(0, 1.2, 0)));
+    actors.cast.set(c.id, { pid: c.id, fig: f, stance: 'sit', body: set.land, mark,
+      loop: null, gaze: null, busy: null, trip: 0, bound: null, fade: 0 });
+    actors.act(c.id, 'eat', undefined, true);
+    const bread = f.root.getObjectByName('supper'), edge = bread?.getObjectByName('bread.bite');
+    assert.ok(bread && edge, who + ' has nothing to eat');
+    const skin = new Skin(f), lips = lipLine(f);
+    const hands = (['L', 'R'] as const).map(s => {
+      const a = armAt(s);
+      return skin.of([...Object.values(bones(s)).flat(), a + ARM.elb, a + ARM.fore, a + ARM.twi]);
+    });
+    let low = Infinity, inside = 0, wet = 0, touching = 0, mouthfuls = 0, close = false, fingers = Infinity;
+    for (let step = 0; step < 540; step++) {
+      if (step) f.update(1 / 30);
+      f.root.updateMatrixWorld(true);
+      f.puppet.on(B.head, 0, 0, lips.y, lips.z, moving);
+      f.root.localToWorld(center.fromArray(moving));
+      const distance = edge.getWorldPosition(tip).distanceTo(center), bite = distance < .009;
+      if (bite) {
+        touching++;
+        if (!close) {
+          mouthfuls++;
+          if (mouthfuls === 1) first.add(step);
+          const { gap, deep } = measure(f, 'R', bread);
+          assert.ok(gap.thumb < .003 && gap.index < .003 && deep < .002, who + ' lost their grip');
+        }
+      }
+      close = bite;
+      for (const hand of hands) for (const index of hand) {
+        skin.at(index, vertex);
+        if (bite) fingers = Math.min(fingers, vertex.distanceToSquared(center));
+        if (Math.abs(vertex.z - table.z) > .410) continue;
+        const dy = vertex.y - table.y;
+        if (dy < -.047) continue;
+        low = Math.min(low, dy);
+        if (dy < -.002) inside++;
+        if (vertex.y > bowl.y - .073 && vertex.y < bowl.y &&
+            (vertex.x - bowl.x) ** 2 + (vertex.z - bowl.z) ** 2 < .107 ** 2) wet++;
+      }
+    }
+    assert.equal(inside, 0, who + ' went through the table');
+    assert.equal(wet, 0, who + ' brushed the soup');
+    assert.ok(low < .005, who + ' never touched the cloth');
+    assert.ok(Math.sqrt(fingers) > .010, who + ' got fingers in the way of the bread');
+    assert.ok(mouthfuls >= 2 && touching > 22 && touching < 100, who + ' took ' + mouthfuls + ' bites in ' + touching + ' frames');
+    actors.act(c.id, 'idle');
+    assert.equal(f.root.getObjectByName('supper'), undefined);
+    f.dispose();
+  }
+  assert.equal(first.size, 4, 'everybody ate in unison');
+});
+
+test('a reply interrupts a bite, a change of clothes keeps it in hand and explicit props take priority', () => {
+  const room = kitchen({ soup: true }), mark = 'kitchen.seat0', seat = room.marks[mark];
+  const set = new Theatre({}).set, actors = new Actors(set, makeFigure, new Pulse(), () => new Vector3());
+  const c = principal(castId('kit'))!, opt = { look: c.look, age: c.age + 1, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 };
+  const f = makeFigure(opt), at = new Vector3(...seat.at);
+  f.place(at, seat.face, 'sit', seat.h);
+  actors.cast.set(c.id, { pid: c.id, fig: f, stance: 'sit', body: set.land, mark,
+    loop: null, gaze: null, busy: null, trip: 0, bound: null, fade: 0 });
+  actors.act(c.id, 'eat', undefined, true);
+  const food = f.root.getObjectByName('supper')!, edge = food.getObjectByName('bread.bite')!, tip = new Vector3();
+  for (let i = 0; i < 360 && edge.getWorldPosition(tip).y < at.y + 1.15; i++) f.update(1 / 30);
+  assert.ok(tip.y > at.y + 1.15);
+  const now = makeFigure(opt);
+  assert.ok(now.resume?.(f));
+  f.dispose();
+  assert.equal(now.root.getObjectByName('supper'), food);
+  assert.ok(tip.distanceTo(edge.getWorldPosition(new Vector3())) < .005);
+  now.speak(2.4, .6, 'I’d want the ride home written down.');
+  for (let i = 0; i < 72; i++) {
+    now.update(1 / 30);
+    if (i >= 18) assert.ok(edge.getWorldPosition(tip).y < at.y + 1.03, 'mouth covered during the answer');
+  }
+  const sandwich = prop('sandwich');
+  now.hold('R', sandwich);
+  assert.equal(now.root.getObjectByName('supper'), undefined);
+  now.act('idle');
+  assert.ok(sandwich.parent);
+  actors.cast.get(c.id)!.fig = now;
+  actors.act(c.id, 'eat', undefined, true);
+  assert.equal(now.root.getObjectByName('supper'), undefined);
+  now.hold('R', null);
+  actors.cast.get(c.id)!.mark = 'square.bench';
+  actors.act(c.id, 'eat', undefined, true);
+  assert.equal(now.root.getObjectByName('supper'), undefined);
+  now.dispose();
+});
 
 test('the band keeps both footprints through the count, a whole phrase, and the return to rest', () => {
   const set = spit({ height: 1, concert: true }), at = new Vector3();

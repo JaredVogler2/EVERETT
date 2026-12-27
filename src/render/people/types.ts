@@ -52,7 +52,7 @@ export interface Figure {
   /** Look up from whatever the hands are doing, for this long. The hands go on. */
   heed?(seconds: number): void;
   /** A gesture. `at` is a world point the working hand should really touch. Returns its length in seconds. */
-  act(name: Doing, opt?: ActOptions & Riding & { at?: Vector3 }): number;
+  act(name: Doing, opt?: ActOptions & Riding & { at?: Vector3; supper?: Object3D }): number;
   reach(hand: Side, at: Vector3 | null, seconds?: number, opt?: Riding): void;
   /** Something that is played (its anchors are called `tuba.…`, `clarinet.…` or `case.…`) goes to the body and both hands, whichever hand is named; null in the right hand takes it away again. */
   hold(hand: Side, thing: Object3D | null, grip?: Grip): void;

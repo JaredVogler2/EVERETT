@@ -149,6 +149,7 @@ export class Puppet {
     else if (o.actName !== 'idle' && !o.actName.startsWith('i.')) {
       this.do(o.actName, { hand: o.actHand ? 'R' : 'L', seconds: o.actLen, loop: o.actLoop, strength: o.actK, taps: o.taps });
       this.actT = o.actT; this.lead = o.lead; this.pace = o.pace;
+      if (o.held[o.h]?.bite) this.own.set(o.own);
     }
     this.mind = o.mind.inhabit(this);
     if (!going) {
@@ -199,9 +200,15 @@ export class Puppet {
     const l = this.held[0], r = this.held[1]; if (m.using) { if (l && !r) return 'L'; if (r && !l) return 'R'; } else { if (l && !r) return 'R'; if (r && !l) return 'L'; } if (this.at.on && !m.twoHands) { const x = this.at.p[0]; if (x > 0.16 * this.u) return 'L'; if (x < -0.06 * this.u) return 'R'; } return this.me.lefty ? 'L' : 'R';
   }
   /** Let the arms drift from what they are doing now to whatever comes next. */
-  soften(w: number) { for (const e of this.easeG) { e.cut = true; e.w = w; } }
+  soften(w: number) { if (this.held[this.h]?.bite) return; for (const e of this.easeG) { e.cut = true; e.w = w; } }
   reach(i: 0 | 1, on: boolean, seconds: number) { if (on && this.go[i].on && this.goW[i] > 0.5) { for (let k = 0; k < 3; k++) this.goL[i][k] = this.go[i].p[k]; } this.go[i].on = on; this.goT[i] = Math.max(0.12, seconds); }
-  hold(i: 0 | 1, h: Held | null) { this.held[i] = h; if (h) this.heldW[i] = Math.max(this.heldW[i], 0.001); this.easeG[i].cut = true; }
+  hold(i: 0 | 1, h: Held | null) {
+    this.held[i] = h;
+    if (h) this.heldW[i] = Math.max(this.heldW[i], 0.001);
+    this.easeG[i].cut = true;
+    // A cut to a meal already in progress. Don't blend up through the tabletop.
+    if (h?.bite && this.clock - this.placed < .2) this.easeG[0].fresh = this.easeG[1].fresh = true;
+  }
   /** The hand an act is using, and the other one. */
   get h(): 0 | 1 { return this.actHand; }
   get o(): 0 | 1 { return (1 - this.actHand) as 0 | 1; }
@@ -216,7 +223,11 @@ export class Puppet {
   curls(s: 0 | 1, g: Arr, c: Hold) { const h = this.held[s]; g.set(h ? h.close ?? CURL[h.curl] : CURL[c], 10); }
   /** Bring a part of a hand to a point in root space. Directions are in root space too. */
   touch(s: 0 | 1, w: number, px: number, py: number, pz: number, tool: Tool, ax: number, ay: number, az: number, nx: number, ny: number, nz: number, ex: number, ey: number, ez: number, curl: Hold, g: Arr = this.A[s], stiff = 0.9): void {
-    const m = this.mitts[s], S = this.S0, i = s * 3, L = this.rig.arms[s]; this.curls(s, g, curl); m.tool(tool, g, 10, V2, 0, (tool === 'page' ? this.held[s] ?? this.held[1 - s] : this.held[s])?.tip ?? 0); let l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= l; ay /= l; az /= l; g[3] = ex; g[4] = ey; g[5] = ez;
+    const m = this.mitts[s], S = this.S0, i = s * 3, L = this.rig.arms[s]; this.curls(s, g, curl);
+    const bite = tool === 'pinch' && this.held[s]?.bite;
+    if (bite) V2.set(bite);
+    else m.tool(tool, g, 10, V2, 0, (tool === 'page' ? this.held[s] ?? this.held[1 - s] : this.held[s])?.tip ?? 0);
+    let l = Math.sqrt(ax * ax + ay * ay + az * az) || 1; ax /= l; ay /= l; az /= l; g[3] = ex; g[4] = ey; g[5] = ez;
     for (let e = 0; ; e++) {
       m.lay(ax, ay, az, nx, ny, nz, g, 6); qput(g, 6, V2[0], V2[1], V2[2], V2, 3); const wx = px - V2[3] - S[i], wy = py - V2[4] - S[i + 1], wz = pz - V2[5] - S[i + 2]; g[0] = wx; g[1] = wy; g[2] = wz; if (e === 2) break;
       // A wrist only bends so far. If this asks for more, give way towards the forearm and try again.
@@ -249,7 +260,7 @@ export class Puppet {
   update(dt: number): void {
     dt = dt > 0 ? Math.min(dt, 0.25) : 0; this.clock += dt; this.since += dt; this.travel(dt); this.sense?.(); this.mind.tick(dt); const C = this.C, m = this.act;
     // An act that has run its course lets go by itself.
-    this.actT += dt; keep(this, dt); const inn = m.in ?? 0.4, out = m.out ?? 0.45; this.env = m === ACTS.idle ? 0 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT)); if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
+    this.actT += dt; keep(this, dt); const inn = m.in ?? 0.4, out = m.out ?? 0.45; this.env = m === ACTS.idle ? 0 : this.actLoop && this.held[this.h]?.bite ? 1 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT)); if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
     this.lift = 0; C.fill(0); C[LEVEL] = 1; poseBody(this, C, this.L); this.play?.stance(this);
     if (this.turnover < 1) this.changeOver(dt); this.Cs.set(C); for (let i = 0; i < 2; i++) this.Lf[i].set(this.L[i]);
     this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.when, this.env * this.actK); this.play?.body(this, C); this.easeC.run(C, dt, 7.5);

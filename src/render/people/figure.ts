@@ -44,15 +44,22 @@ class Grasp {
     if (leaf) h.tip = h.both ? clamp(195 - wide / 2, 88, 106) : 88;
     // Which way its axes go, on the hand as it is modelled: along the fingers a, towards the thumb c, out of the back n.
     const { a, c, n } = m, S = m.s, set = (xa: number, xc: number, xn: number, ya: number, yc: number, yn: number) => { for (let i = 0; i < 3; i++) { D[i] = a[i] * xa + c[i] * xc + n[i] * xn; D[3 + i] = a[i] * ya + c[i] * yc + n[i] * yn; } const l = Math.hypot(D[0], D[1], D[2]); for (let i = 0; i < 3; i++) D[i] /= l; const d = D[0] * D[3] + D[1] * D[4] + D[2] * D[5]; for (let i = 0; i < 3; i++) D[3 + i] -= d * D[i]; const e = Math.hypot(D[3], D[4], D[5]); for (let i = 0; i < 3; i++) D[3 + i] /= e; qxy(this.q, 0, D[0], D[1], D[2], D[3], D[4], D[5]); }, at = (A: number, C: number, N: number) => m.plan(A, C, N, this.o, 0);
+    const bite = k === 'small' && thing.getObjectByName('bread.bite');
     switch (k) {
       case 'tool': { const slant = thing.getObjectByName('brush.end') ? BRUSH.across : 0, sb = Math.sin(slant), cb = Math.cos(slant); set(sb, cb, 0, -cb, sb, 0); at(80, 0, -29); break; } case 'cup': set(0, 0, 1, 0, 1, 0); at(84, 4, -30); break; case 'page': set(S, 0, 0, 0, 1, 0); at(h.tip || 104, 22, -26); if (leaf && !s) for (let i = 0; i < 3; i++) this.o[i] -= far * S * a[i] - G.grip2!.position.z * n[i]; /* a left hand has the left edge */ break;
-      case 'pen': set(PEN[0], PEN[1], PEN[2], 0.5, 0.2, 0.8); at(128, 14, -52); break; case 'small': set(S, 0, 0, 0, 1, 0); at(132, 16, -50); break; case 'hook': set(0, 1, 0, 0, 0, 1); at(92, 0, -26); break; default: if (coin) { set(0, -S, 0, 1, 0, 0); at(70, -4, -16); } else { set(1, 0, 0, 0, 0, -1); at(74, -4, -15 - Math.max(0, -box.min.y * 1000) * 190 / p.body.hand); const r = thing.getObjectByName('rest'); if (r && k === 'tray') { qput(this.q, 0, r.position.x, 0, r.position.z, D, 0); for (let i = 0; i < 3; i++) this.o[i] -= D[i]; } } }
+      case 'pen': set(PEN[0], PEN[1], PEN[2], 0.5, 0.2, 0.8); at(128, 14, -52); break; case 'small': set(bite ? -1 : S, 0, 0, 0, 1, 0); at(132, 16, -50); break; case 'hook': set(0, 1, 0, 0, 0, 1); at(92, 0, -26); break; default: if (coin) { set(0, -S, 0, 1, 0, 0); at(70, -4, -16); } else { set(1, 0, 0, 0, 0, -1); at(74, -4, -15 - Math.max(0, -box.min.y * 1000) * 190 / p.body.hand); const r = thing.getObjectByName('rest'); if (r && k === 'tray') { qput(this.q, 0, r.position.x, 0, r.position.z, D, 0); for (let i = 0; i < 3; i++) this.o[i] -= D[i]; } } }
     if (k === 'box') { const [a, b] = flanks(thing, box); h.half = (b - a) / 2; h.side = (a + b) / 2; }
     if (slip) { // on from the ends of thumb and finger, away from the palm
       const g = CURL.pinch; m.tool('pinch', g, 0, this.o, 0); m.pinching(g, 0, D, 0); const x = [D[0], D[1], D[2]], z = [D[3], D[4], D[5]]; qxy(this.q, 0, x[0], x[1], x[2], z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]); for (let i = 0; i < 3; i++) this.o[i] -= x[i] * (box.min.x + 0.013);
     }
     if (k === 'small' || k === 'pen') { m.tool('pinch', CURL[h.curl], 0, this.o, 0); if (h.plumb) { m.pinching(CURL[h.curl], 0, D, 0); const up = [0, 1, 2].map(i => n[i] * 0.7 - a[i] * 0.7); let z = [-D[3], -D[4], -D[5]]; /* the long side of it away from the palm */ if (((up[1] * z[2] - up[2] * z[1]) * a[0] + (up[2] * z[0] - up[0] * z[2]) * a[1] + (up[0] * z[1] - up[1] * z[0]) * a[2] > 0) !== (box.max.x > -box.min.x)) z = z.map(e => -e); const x = [up[1] * z[2] - up[2] * z[1], up[2] * z[0] - up[0] * z[2], up[0] * z[1] - up[1] * z[0]], l = Math.hypot(...x), L = Math.hypot(...z), y = [z[1] * x[2] - z[2] * x[1], z[2] * x[0] - z[0] * x[2], z[0] * x[1] - z[1] * x[0]].map(e => e / l / L); this.line.set(z); for (let i = 0; i < 3; i++) this.o[i] += y[i] * Math.min(0.016, -box.min.y * 0.2); /* well in from the edge */ qxy(this.q, 0, x[0] / l, x[1] / l, x[2] / l, y[0], y[1], y[2]); } }
     if (pads && k !== 'box') h.close = pads.hold(thing, slip ? 'small' : k, this.q, this.o, CURL[h.curl], coin);
+    if (bite) {
+      const { x, y, z } = bite.position;
+      h.bite = new Float64Array(3);
+      qput(this.q, 0, x, y, z, h.bite, 0);
+      for (let i = 0; i < 3; i++) h.bite[i] += this.o[i];
+    }
     return h;
   }
   /** Follow the hand. M is column by column, root space. */
@@ -164,6 +171,8 @@ class Somebody implements Person {
     this.at = previous.at; this.look = previous.look; this.go = previous.go;
     this.puppet.become(previous.puppet);
     this.rejoin(previous.puppet, previous.tune.children[0]);
+    const s = this.puppet.h, held = previous.hands[s];
+    if (held.held?.bite) this.hold(s ? 'R' : 'L', held.thing, 'pinch');
     this.ghost(previous.gone);
     this.update(0);
     return true;
@@ -184,7 +193,22 @@ class Somebody implements Person {
       const y = low + Math.min(0.11, (top - low) * 0.4); let a = 9, b = -9, n = 9, f = -9; for (const all of [false, true]) { if (b > a) break; for (let i = 0; i < pts.length; i += 3) if (all || Math.abs(pts[i + 1] - y) < 0.07 || top - low > 0.2 && pts[i + 1] < y) { a = Math.min(a, pts[i]); b = Math.max(b, pts[i]); n = Math.min(n, pts[i + 2]); f = Math.max(f, pts[i + 2]); } } if (b - a > 0.08) return Float64Array.of(a, b, y, n + (f - n) * 0.45);
     } return null;
   }
-  act(name: Doing, opt: ActOptions & Riding & { at?: Vector3 } = {}): number { this.adopt(); const p = this.puppet; p.load = (name as string) === 'carry' ? this.burden() : null; this.kids = this.root.children.length; if (opt.at) { this.at.put(opt.at, this.rider(opt.at, opt, 1.4)); p.at.on = true; this.sense(); } else { this.at.drop(); p.at.on = false; } return p.do(name, opt); }
+  act(name: Doing, opt: ActOptions & Riding & { at?: Vector3; supper?: Object3D } = {}): number {
+    this.adopt();
+    const p = this.puppet;
+    if (p.held[p.h]?.bite) this.hold(p.h ? 'R' : 'L', null);
+    p.load = (name as string) === 'carry' ? this.burden() : null;
+    this.kids = this.root.children.length;
+    if (opt.at) { this.at.put(opt.at, this.rider(opt.at, opt, 1.4)); p.at.on = true; this.sense(); }
+    else { this.at.drop(); p.at.on = false; }
+    const t = p.do(name, opt);
+    // The roll belongs to this one meal. Never supplant a prop someone was given.
+    if (opt.supper && name === 'eat' && !p.play && !p.held[0] && !p.held[1]) {
+      this.hold(p.h ? 'R' : 'L', opt.supper, 'pinch');
+      this.update(0);
+    }
+    return t;
+  }
   reach(hand: Side, at: Vector3 | null, seconds = 0.6, opt?: Riding) { this.adopt(); const i = hand === 'L' ? 0 : 1; if (at) this.go[i].put(at, this.rider(at, opt, 1.4)); this.puppet.reach(i, !!at, seconds); if (at) this.sense(); }
   /** An instrument belongs to the body: it hangs from the root, and both hands and the mouth go to it (band.ts). */
   private plays(thing: Object3D | null): void {
@@ -217,6 +241,10 @@ class Somebody implements Person {
   ghost(k: number) { if (k === this.gone) return; this.gone = k; const s = this.shell; if (s) { s.ghost(k); s.mesh.visible = k < 0.995; } for (const h of this.hands) h.node.visible = k < 0.5; this.tune.visible = k < 0.5; }
   hideHead(on: boolean) { this.puppet.hideHead = on; }
   private kids = 0;
-  update(dt: number) { this.adopt(); if (this.puppet.actName === 'carry' && this.root.children.length !== this.kids) { /* what they carry may be put beside them later than they are told to carry it */ this.kids = this.root.children.length; this.puppet.load = this.burden(); } this.puppet.update(dt); this.joints.fresh = true; this.shell?.face(this.puppet.mind.face, this.puppet.mind.flush); this.shell?.tick(dt); this.seat(); for (let i = 0; i < 2; i++) if (this.hands[i].held) this.hands[i].follow(this.puppet, i as 0 | 1); this.bear(); if (this.paper) this.lips(); }
+  update(dt: number) {
+    this.adopt();
+    const p = this.puppet;
+    if (p.held[p.h]?.bite && (p.actName !== 'eat' || p.pose !== 'sit' || p.mode !== 0)) this.hold(p.h ? 'R' : 'L', null);
+    if (this.puppet.actName === 'carry' && this.root.children.length !== this.kids) { /* what they carry may be put beside them later than they are told to carry it */ this.kids = this.root.children.length; this.puppet.load = this.burden(); } this.puppet.update(dt); this.joints.fresh = true; this.shell?.face(this.puppet.mind.face, this.puppet.mind.flush); this.shell?.tick(dt); this.seat(); for (let i = 0; i < 2; i++) if (this.hands[i].held) this.hands[i].follow(this.puppet, i as 0 | 1); this.bear(); if (this.paper) this.lips(); }
   dispose() { this.over = true; if (this.shell) this.shell.dispose(); else this.joints.dispose(); for (const h of this.hands) h.node.clear(); this.tune.clear(); this.paper = undefined; this.root.removeFromParent(); }
 }

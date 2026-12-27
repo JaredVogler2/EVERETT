@@ -133,7 +133,55 @@ export const ACTS: Record<string, Move> = {
     if (!tool) put(p, s, p.env, v, 0, 'grip', -0.35, 0.25 + 0.3 * sa, 0.8, 0.7 * ca, 0.75, -0.3 + 0.3 * sa, 0.65, -0.75, -0.2, 'wrap'); else if (low) put(p, s, p.env, v, 0, 'bar', -0.75 * ca + 0.5 * sa, -0.05, 0.45 + 0.6 * sa, 0.05, 1, 0, 0.8, -0.5, -0.35, 'wrap', 1.1); else put(p, s, p.env, v, 0, 'bar', -0.55, -0.55 * sa + 0.1, 0.62, 0.35, 0.2, -0.95, 0.85, -0.45, -0.1, 'wrap', 1.1); p.settleOn(o, p.env, v, 3, p.A[o], 'palm', 'cradle'); p.Aw[o] = p.env * (p.held[o] ? 0.2 : 1); p.firm[o] = 1; } }),
   sand: act(3, { loop: true, in: 0.45, out: 0.5, using: true, look: 0.85, hit: 0.5, body(p, C, t, k) { const f = Math.sin(TAU * 1.3 * Math.max(0, t - 0.5)); C[PITCH] += k * (0.07 + 0.035 * f); C[TWIST] += 0.05 * k * f * sg(p.h); }, arms(p, t) { const s = p.h, o = p.o, u = p.u, f = Math.sin(TAU * 1.3 * Math.max(0, t - 0.5)) * 0.105 * u; aimAt(p, 0.04 * sg(s), 0.96, 0.44, v); const w = wall(p, v); v[3] = v[0] + sg(o) * 0.17 * u; v[4] = v[1]; v[5] = v[2] - 0.05 * u * (1 - w); v[0] += f * 0.35 * sg(s) * -1; v[2] += f * 0.9 * (1 - w); v[1] += f * 0.9 * w; p.settleOn(s, p.env, v, 0, p.A[s], 'palm', 'palm'); p.Aw[s] = p.env; p.firm[s] = 1; p.settleOn(o, p.env, v, 3, p.A[o]); p.Aw[o] = p.env; p.firm[o] = 1; } }),
   stir: act(3.4, { loop: true, in: 0.45, out: 0.5, using: true, look: 0.7, hit: 0.5, body(p, C, _t, k) { C[BEND] += 0.05 * k; }, arms(p, t) { const s = p.h, a = TAU * 0.72 * Math.max(0, t - 0.5), r = 0.05 * p.u; aimAt(p, 0.08 * sg(s), 1.12, 0.42, v); v[0] += r * Math.sin(a) * sg(s); v[2] += r * (Math.cos(a) - 1); put(p, s, p.env, v, 0, 'pinch', -0.45, -0.32 + 0.08 * Math.cos(a), 0.82, 0.6, 0.72, 0.1, 0.8, -0.55, -0.2, 'pinch'); } }),
-  eat: act(4.4, { loop: true, in: 0.5, out: 0.55, using: true, stretch: 0, body(p, C, t, k) { const x = Math.min(4.4, t % 7.4), up = glide(0.35, 1.05, x) * (1 - glide(1.5, 2.2, x)); C[NOD] += 0.10 * k * up; C[BEND] += 0.06 * k * up; const open = hump(0.75, 1.42, x), chew = ramp(1.5, 1.7, x) * (1 - ramp(3.9, 4.3, x)); add(p, JAW, k * (0.85 * open + 0.15 * chew * (0.5 - 0.5 * Math.cos(TAU * 1.55 * x)))); add(p, WIDE, 0.25 * k * chew * Math.sin(TAU * 0.78 * x)); }, arms(p, t) { const had = p.held[p.h]?.kind, tray = (had === 'palm' || had === 'tray') && !p.held[1 - p.h], s = tray ? p.o : p.h, x = Math.min(4.4, t % 7.4), up = glide(0.3, 1.05, x) * (1 - glide(1.55, 2.3, x)), b = p.held[s] ? 24 : 6; if (tray) { const g = p.h; p.hand(g, p.env * 0.6, -0.02, -0.56, 0.62, -0.62, 0.02, 0.8, -0.05, -1, 0.05, 0.35, -0.9, -0.3, 'palm'); p.mitts[g].tool('palm', p.A[g], 10, w3, 0, 0); v[0] = p.S0[g * 3] + p.A[g][0]; v[1] = p.S0[g * 3 + 1] + p.A[g][1]; v[2] = p.S0[g * 3 + 2] + p.A[g][2]; qput(p.A[g], 6, w3[0], w3[1], w3[2], w3, 3); for (let i = 0; i < 3; i++) v[i] += w3[3 + i]; v[1] += 0.03 * p.u; put(p, s, p.env, v, 0, 'pinch', -0.55, -0.55, 0.6, 0.35, 0.75, 0.3, 0.7, -0.6, -0.2, 'pinch'); } else if (p.at.on && !p.held[s]) { aimAt(p, 0, 0, 0, v); flat(p, s, v[0], v[2], v, 3); p.touch(s, p.env, v[0], v[1], v[2], 'pinch', v[3], -0.4, v[5], 0.4 * sg(s), 1, 0, sg(s) * 0.6, -0.8, -0.2, 'pinch'); } else p.hand(s, p.env, -0.14, -0.60, 0.50, -0.55, 0.12, 0.8, 0.65, 0.45, -0.1, 0.5, -0.85, -0.3, 'pinch'); if (up > 0) between(p, s, up, () => { mouthAt(p, s, 8, 4, 10 + b, v); put(p, s, p.env, v, 0, 'pinch', -0.62, 0.62, -0.18, 0.62, 0.35, 0.6, 0.55, -0.8, 0.1, 'pinch'); }); p.firm[s] = 0; } }),
+  eat: act(4.4, {
+    loop: true, in: .5, out: .55, using: true, stretch: 0,
+    body(p, C, t, k) {
+      const x = Math.min(4.4, t % 7.4), up = glide(.35, 1.05, x) * (1 - glide(1.5, 2.2, x));
+      if (p.held[p.h]?.bite) {
+        // An answer interrupts a bite. Let the hand descend, skip the
+        // rest of this mouthful and wait for the next unoccupied one.
+        const round = Math.floor(t / 7.4) + 1;
+        if (p.mind.talking && p.own[0] !== round) {
+          p.own[0] = round;
+          p.own[1] = p.actT;
+        }
+        p.own[2] = p.own[0] === round ? 1 - glide(0, .55, p.actT - p.own[1]) : 1;
+        k *= p.own[2];
+        C[TILT] += (.5 - luck(p.seed, 114)) * .13 * up * k;
+      }
+      C[NOD] += .10 * k * up;
+      C[BEND] += .06 * k * up;
+      const open = hump(.75, 1.42, x), chew = ramp(1.5, 1.7, x) * (1 - ramp(3.9, 4.3, x));
+      add(p, JAW, k * (.85 * open + .15 * chew * (.5 - .5 * Math.cos(TAU * 1.55 * x))));
+      add(p, WIDE, .25 * k * chew * Math.sin(TAU * .78 * x));
+    },
+    arms(p, t) {
+      const had = p.held[p.h]?.kind, tray = (had === 'palm' || had === 'tray') && !p.held[1 - p.h];
+      const s = tray ? p.o : p.h, x = Math.min(4.4, t % 7.4);
+      const up = glide(.3, 1.05, x) * (1 - glide(1.55, 2.3, x)), b = p.held[s] ? 24 : 6;
+      if (p.held[s]?.bite) {
+        // The free hand rests on the oilcloth, clear of the bowl. The
+        // bread moves a little while the other person has the floor.
+        const q = sg(p.o), reach = luck(p.seed, 112), drift = Math.sin(t * 1.55 + 5 * reach);
+        const lean = luck(p.seed, 114) - .5;
+        p.touch(p.o, 1, q * (.32 + .032 * reach) * p.u, p.seat + .309, .414 + .047 * reach, 'tips',
+          (.23 - .35 * reach) * q, -.235, 1, .04 * q, 1, 0, q * .65, -.78, -.33, 'palm');
+        v[0] = sg(s) * ((.12 + .064 * reach) * p.u + .017 * drift);
+        v[1] = p.seat + .5 + .095 * lean + .01 * drift + .006 * p.mind.breath;
+        v[2] = .355 - .056 * reach + .017 * Math.cos(t * 1.24);
+        put(p, s, 1, v, 0, 'pinch', -.4, .27, .94, .65, .45, -.1, .65, -.82, -.33, 'pinch');
+        const raise = glide(.2 + .15 * reach, 1.01, x) * (1 - glide(1.52, 2.05 + .45 * reach, x));
+        if (raise > 0) between(p, s, raise * p.own[2], () => {
+          mouthAt(p, s, 0, -11, 7, v);
+          put(p, s, 1, v, 0, 'pinch', -.62 - .4 * lean, .62 + .24 * lean, -.25 - .22 * lean,
+            .62 + .18 * reach, .35 - .4 * lean, .6 + .15 * lean, .53 + .4 * lean, -.8 + .25 * lean, .11 + .17 * lean, 'pinch');
+        });
+        p.firm[s] = 0;
+        return;
+      }
+      if (tray) { const g = p.h; p.hand(g, p.env * 0.6, -0.02, -0.56, 0.62, -0.62, 0.02, 0.8, -0.05, -1, 0.05, 0.35, -0.9, -0.3, 'palm'); p.mitts[g].tool('palm', p.A[g], 10, w3, 0, 0); v[0] = p.S0[g * 3] + p.A[g][0]; v[1] = p.S0[g * 3 + 1] + p.A[g][1]; v[2] = p.S0[g * 3 + 2] + p.A[g][2]; qput(p.A[g], 6, w3[0], w3[1], w3[2], w3, 3); for (let i = 0; i < 3; i++) v[i] += w3[3 + i]; v[1] += 0.03 * p.u; put(p, s, p.env, v, 0, 'pinch', -0.55, -0.55, 0.6, 0.35, 0.75, 0.3, 0.7, -0.6, -0.2, 'pinch'); } else if (p.at.on && !p.held[s]) { aimAt(p, 0, 0, 0, v); flat(p, s, v[0], v[2], v, 3); p.touch(s, p.env, v[0], v[1], v[2], 'pinch', v[3], -0.4, v[5], 0.4 * sg(s), 1, 0, sg(s) * 0.6, -0.8, -0.2, 'pinch'); } else p.hand(s, p.env, -0.14, -0.60, 0.50, -0.55, 0.12, 0.8, 0.65, 0.45, -0.1, 0.5, -0.85, -0.3, 'pinch'); if (up > 0) between(p, s, up, () => { mouthAt(p, s, 8, 4, 10 + b, v); put(p, s, p.env, v, 0, 'pinch', -0.62, 0.62, -0.18, 0.62, 0.35, 0.6, 0.55, -0.8, 0.1, 'pinch'); }); p.firm[s] = 0;
+    },
+  }),
   drink: act(3.6, { in: 0.5, out: 0.6, using: true, stretch: 0, body(p, C, t, k) { const x = p.actLoop ? t % 7.5 : t, sip = glide(0.7, 1.1, x) * (1 - glide(2, 2.5, x)); C[NOD] -= 0.24 * k * sip; C[BEND] -= 0.03 * k * sip; add(p, JAW, 0.12 * k * sip); add(p, WIDE, -0.5 * k * sip); add(p, LID, -0.3 * k * sip); }, arms(p, t) { const s = p.h, x = p.actLoop ? t % 7.5 : t, up = glide(0.15, 0.95, x) * (1 - glide(2.15, 2.95, x)), tip = glide(0.8, 1.2, x) * (1 - glide(1.9, 2.3, x)); p.hand(s, p.env, -0.10, -0.58, 0.52, -0.55, 0.05, 0.85, 0.85, 0.05, 0.45, 0.45, -0.88, -0.25, 'wrap'); if (up > 0) between(p, s, up, () => { mouthAt(p, s, 40, 22 - 10 * tip, 40, v); put(p, s, p.env, v, 0, 'grip', -0.80, 0.20 + 0.30 * tip, -0.12 + 0.05 * tip, 0.5, 0.05 + 0.2 * tip, 0.85, 0.46, -0.88, 0.12, 'wrap', 1.12); }); p.firm[s] = 0; } }),
   drum: act(3.6, { loop: true, in: 0.42, out: 0.5, twoHands: true, look: 0.4, hit: DRUM_LIFT,
     body(p, C, t, k) {
