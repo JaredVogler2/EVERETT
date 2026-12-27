@@ -44,6 +44,7 @@ ${LIGHT}
 uniform sampler2D uWoodA, uWoodB; uniform float uFine, uWet;
 varying float vBuilt; varying vec3 vAt, vRight, vToward; varying vec2 vCell, vWhat; varying vec4 vHow;
 void main(){
+  /*first*/
   vec4 A=texture2D(uWoodA,vCell); vec2 px=vCell*vec2(${SHEET.cols * SHEET.cell}.,${SHEET.rows * SHEET.cell}.),gx=dFdx(px),gy=dFdy(px); float mip=max(.5*log2(max(dot(gx,gx),dot(gy,gy))+1e-9),0.),side=fract(vCell.x*${SHEET.cols}.),rim=exp2(mip)/${SHEET.cell}.;
   // Small pictures of one tree run into the next one on the sheet, so they stop a little short of it.
   float a=A.a*(1.+min(mip,4.)*.08)*smoothstep(rim*.5,rim*1.5+.003,min(1.-vHow.w,min(side,1.-side)));
@@ -58,11 +59,12 @@ void main(){
   airAt(vAt,vec3(0.,1.,0.),1.); vec3 sun=uSunColor*sees*smoothstep(-.05,.02,uSun.y);
   // A crown is ten thousand leaves turned every way there is. With the sun behind you they send it back, and with the sun behind them they let it through.
   vec3 c=sun*mix(.50,.71,smoothstep(.05,.6,uSun.y))*(body*(.62+.24*back)+warm*(.18-.12*back+1.1*pow(clamp(-back,0.,1.),7.))); c+=1.10*(body*page(normalize(o+vec3(0.,.08,0.)))+warm*page(-V)*.16)*min(open_*2.1,1.)*mix(.45,1.,under);
+  /*crown*/
   vec4 h=hazeAt(vAt,cameraPosition); c=mix(c,h.rgb,h.a); gl_FragColor=vec4(grade(c,gl_FragCoord.xy),uDirect>.5?1.:cover);
 }`;
 
 let shown: ShaderMaterial | null = null;
-const material = (): ShaderMaterial => shown ??= new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG.replaceAll('LAMPS', '8'), lights: true, alphaToCoverage: true, uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...look, ...matter, ...bounced, ...around, ...leafy, ...own } });
+const material = (): ShaderMaterial => shown ??= new ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG.replaceAll('LAMPS', '8'), lights: true, alphaToCoverage: true, defines: { WOODS: 1 }, uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...look, ...matter, ...bounced, ...around, ...leafy, ...own } });
 
 const card = new Float32Array([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 1, 0]);
 /** Trees as they come from the shop (`Mesh.trees`), standing: their pictures, and the ones among them that are near. */
@@ -72,7 +74,7 @@ export function stand(trees: Float32Array, shader: { shown: string; cast: string
   for (let i = 0; i < n; i++) r = Math.max(r, p.set(at[i * 4], at[i * 4 + 1], at[i * 4 + 2]).distanceTo(mid) + at[i * 4 + 3] * 1.2);
   g.setAttribute('position', new BufferAttribute(card, 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aStand', new InstancedBufferAttribute(at, 4)); g.setAttribute('aHow', new InstancedBufferAttribute(how, 4)); g.instanceCount = n; g.boundingSphere = new Sphere(mid, r);
   const m = new Mesh(g, material()), near = grove(trees, shader); m.name = 'woods'; m.castShadow = false; m.receiveShadow = false;
-  m.onBeforeRender = (_r, _s, camera) => { own.uSolid.value = near.aim(camera) ? 1 : 0; own.uLevel.value = near.level; material().uniformsNeedUpdate = true; }; return [m, near.mesh];
+  m.onBeforeRender = (_r, _s, camera) => { own.uSolid.value = near.aim(camera) ? 1 : 0; own.uLevel.value = near.level; m.material.uniformsNeedUpdate = true; }; return [m, near.mesh];
 }
 
 /** The sheet of pictures, taken apart for the graphics card. */

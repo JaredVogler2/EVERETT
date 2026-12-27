@@ -12,7 +12,6 @@ import type { Mesh as Cut } from './kit.ts';
 import { leafCast, leafMaterial } from './leaves.ts';
 import { clearCast, clearMaterial } from './clear.ts';
 import { look } from './look.ts';
-import { matter } from './matter.ts';
 
 /** How far one level meter counts toward the edge, against one straight up. */
 export const SLOPE = .5;
@@ -65,19 +64,37 @@ const made = new WeakMap<Material, Map<number, ShaderMaterial>>();
 /** The same paint, leaf or pane, on one side of the edge (1: in here, −1: out there, 0: it is the same in both, and only turns to wool and back). */
 export function folded(m: ShaderMaterial, side: -1 | 0 | 1): ShaderMaterial {
   let all = made.get(m); if (!all) made.set(m, all = new Map()); const old = all.get(side); if (old) return old;
-  const leaf = m === leafMaterial(), pane = m === clearMaterial(), cut = side !== 0 || leaf || pane, first = `/*first*/\n  Fold fd=foldAt(vAt,normalize(vN),length(cameraPosition-vAt));${pane ? '\n  if(fd.k>.35) discard;' : ''}${side || pane ? CUT : ''}`;
+  // The grove and loose leaves share a fragment program, but a grove has
+  // its own vertex program, bark pass and list of instances. Its distant
+  // silhouette has another program and faces the eye instead of a normal.
+  const grove = m.defines.GROVE === 1, crown = m.defines.WOODS === 1;
+  const leaf = grove || m === leafMaterial(), pane = m === clearMaterial(), cut = side !== 0 || leaf || pane || crown;
+  const first = `/*first*/\n  Fold fd=foldAt(vAt,normalize(${crown ? 'vToward' : 'vN'}),length(cameraPosition-vAt));${pane ? '\n  if(fd.k>.35) discard;' : ''}${side || pane ? CUT : ''}`;
   let f = m.fragmentShader.replace('void main(){', `${FOLD}\nvoid main(){`).replace('/*first*/', first); const put = (at: string, s: string): void => { if (!f.includes(at)) throw new Error(`The shader has no place for ${at}`); f = f.replace(at, s + at); };
-  if (leaf) { put('  airAt(vAt,out_,1.);', '  body=mix(body*(uFoldSide<0.&&fd.q>0.?.42:1.),uFoldHue*.7,fd.red*step(-.5,uFoldSide)); rough=mix(rough,.95,fd.k); known=max(known,fd.red);\n'); put('  vec4 h=hazeAt(vAt,eye);', '  c+=uFoldHue*(fd.red*fd.k*1.4+fd.lit*.30);\n'); }
+  const grain = '  c*=uFoldSide<0.&&fd.q>0.?.42:1.; c=mix(c,uFoldHue*.7,fd.red*step(-.5,uFoldSide)); c+=uFoldHue*(fd.red*fd.k*1.4+fd.lit*.30);\n';
+  if (grove) put('/*bark*/', grain);
+  if (crown) put('/*crown*/', grain);
+  else if (leaf) { put('  airAt(vAt,out_,1.);', '  body=mix(body*(uFoldSide<0.&&fd.q>0.?.42:1.),uFoldHue*.7,fd.red*step(-.5,uFoldSide)); rough=mix(rough,.95,fd.k); known=max(known,fd.red);\n'); put('  vec4 h=hazeAt(vAt,eye);', '  c+=uFoldHue*(fd.red*fd.k*1.4+fd.lit*.30);\n'); }
   else if (!pane) { put('  float glow=vSurf.y, on=', WOOL); put('  c+=uAccent.rgb*uLift/', LIT); f = f.replace('if(id==3&&vEdge.z>.12', 'if(id==3&&fd.k<.5&&vEdge.z>.12'); }
   const v = new ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: f, uniforms: { ...m.uniforms, ...fold, uFoldSide: { value: side } }, lights: m.lights, side: m.side, defines: { ...m.defines, FOLD_CUT: cut ? 1 : 0 }, transparent: m.transparent, depthWrite: m.depthWrite, blending: m.blending, blendSrc: m.blendSrc, blendDst: m.blendDst, blendSrcAlpha: m.blendSrcAlpha, blendDstAlpha: m.blendDstAlpha, premultipliedAlpha: m.premultipliedAlpha, alphaToCoverage: m.alphaToCoverage });
   v.shadowSide = m.shadowSide; all.set(side, v); return v;
 }
-const casts = new Map<number, ShaderMaterial>();
-/** Its shade goes when it goes. */
+const casts = new WeakMap<ShaderMaterial, Map<number, ShaderMaterial>>();
+/** Its shade goes when it goes. Keep the tree's instance list and leaf mask
+ * on the depth pass too. A regular pane cannot position a thousand sprays. */
 function foldedCast(m: Material | undefined, side: -1 | 1): ShaderMaterial {
-  const by = m === leafCast() ? leafCast() : clearCast(), k = (by === leafCast() ? 10 : 0) + side, old = casts.get(k); if (old) return old;
-  const v = new ShaderMaterial({ vertexShader: by.vertexShader, uniforms: { ...look, ...matter, ...fold, uFoldSide: { value: side } }, side: by.side, defines: { ...by.defines }, fragmentShader: by === leafCast() ? by.fragmentShader.replace('void main(){', 'varying vec3 vAt; uniform vec4 uFoldAt, uFold; uniform float uFoldSide;\nvoid main(){ { vec2 d=vAt.xz-uFoldAt.xz; if((vAt.y-uFoldAt.y+uFoldAt.w*length(d)<uFold.x)!=(uFoldSide>0.)) discard; }') : 'varying vec3 vAt; uniform vec4 uFoldAt, uFold; uniform float uFoldSide; void main(){ vec2 d=vAt.xz-uFoldAt.xz; if((vAt.y-uFoldAt.y+uFoldAt.w*length(d)<uFold.x)!=(uFoldSide>0.)) discard; gl_FragColor=vec4(1.); }' });
-  casts.set(k, v); return v;
+  const by = m instanceof ShaderMaterial && (m === leafCast() || m.defines.GROVE === 1) ? m : clearCast();
+  let pair = casts.get(by);
+  if (!pair) casts.set(by, pair = new Map());
+  const old = pair.get(side);
+  if (old) return old;
+  const main = 'varying vec3 vAt; uniform vec4 uFoldAt, uFold; uniform float uFoldSide;\nvoid main(){ { vec2 d=vAt.xz-uFoldAt.xz; if((vAt.y-uFoldAt.y+uFoldAt.w*length(d)<uFold.x)!=(uFoldSide>0.)) discard; }';
+  const v = new ShaderMaterial({
+    vertexShader: by.vertexShader, uniforms: { ...by.uniforms, ...fold, uFoldSide: { value: side } },
+    side: by.side, defines: { ...by.defines },
+    fragmentShader: by === clearCast() ? main + ' gl_FragColor=vec4(1.); }' : by.fragmentShader.replace('void main(){', main),
+  });
+  pair.set(side, v); return v;
 }
 
 interface Plain { material: Material | Material[]; cast: Material | undefined }

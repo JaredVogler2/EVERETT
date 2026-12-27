@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { PerspectiveCamera, type DataTexture } from 'three';
+import { leafCast, leafMaterial } from '../src/render/leaves.ts';
 import { grove, groves, planted } from '../src/render/grove.ts';
 import { height, pruned, REACHES, reachAt, shore } from '../src/render/land/chart.ts';
 import { KIND, KINDS, SHEET, STRIDE } from '../src/render/land/kinds.ts';
@@ -39,7 +40,7 @@ test('nobody grows inside of somebody else, or in a yard', () => {
 
 test('a tree goes over into its picture little by little, and is always one or the other', () => {
   let clock = 1000; const was = performance.now; performance.now = () => clock; try {
-    planted(lists); const s = grove(new Float32Array([0, 0, -200, 20, KIND.pine, 1, .4, 0, 30, 0, -20, 9, KIND.oak, 1, .7, 0]), { shown: '', cast: '' }), eye = new PerspectiveCamera(52, 1.6, .1, 900), level = () => (s.level as DataTexture).image.data![0], look = (z: number, ms: number): number => { clock += ms; eye.position.set(0, 2, z); eye.updateMatrixWorld(true); assert.ok(s.aim(eye)); return level(); };
+    planted(lists); const s = grove(new Float32Array([0, 0, -200, 20, KIND.pine, 1, .4, 0, 30, 0, -20, 9, KIND.oak, 1, .7, 0]), { shown: leafMaterial().fragmentShader, cast: leafCast().fragmentShader }), eye = new PerspectiveCamera(52, 1.6, .1, 900), level = () => (s.level as DataTexture).image.data![0], look = (z: number, ms: number): number => { clock += ms; eye.position.set(0, 2, z); eye.updateMatrixWorld(true); assert.ok(s.aim(eye)); return level(); };
     assert.equal(look(0, 16), 0); let far = -(200 - groves.reach - 1), last = look(far, 500); assert.equal(last, 0, 'still too far');
     let steps = 0; for (far -= 6; last < 255; steps++) { const now = look(far, 16); assert.ok(now >= last && now - last < 24, `from ${last} to ${now} in one picture`); last = now; assert.ok(steps < 90); } assert.ok(steps > 20);
     assert.equal(look(far + 4, 16), 255, 'and does not come back for one step'); assert.ok(look(far + 9, 16) < 255); assert.equal(look(0, 16), 0, 'nothing is left of it from far off'); assert.equal(look(far - 30, 5000), 255, 'whoever turns up finds it standing');

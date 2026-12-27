@@ -73,6 +73,7 @@ export const GROVE_BARK = /* glsl */`
     float mip=.5*log2(max(dot(gx,gx),dot(gy,gy))*float(textureSize(uMatA,0).x*textureSize(uMatA,0).x)+1e-9),fine=1.-smoothstep(1.5,5.,mip); vec2 slope=(B.xy*2.-1.)*fine; vec3 n=normalize(n0+normalize(cross(up,n0))*slope.x*.9+up*slope.y*.9); float occ=vPaint.a*mix(1.,smoothstep(.0,.5,B.w),.5*fine);
     vec3 body=pow(vPaint.rgb,vec3(2.2))*A.rgb*A.rgb*4.; if(uWet>.004) body*=1.-.35*uWet; airAt(vAt,n0,1.); float cap=1.-vPaint.a,shade=castShade(vAt+uSun*.2,n0)*mix(.10,1.,smoothstep(cap-.5,cap+.15,dot(normalize(n0+uSun*.6),uSun)));
     vec3 c=body*uSunColor*shade*max(dot(n,uSun),0.)+body*page(n)*occ; for(int i=0;i<LAMPS;i++){ if(abs(uLampRoom[i]-airRoom)>.5) continue; vec3 l=uLampAt[i].xyz-vAt; float R=uLampAt[i].w,d2=dot(l,l); if(d2<R*R) c+=body*max(dot(n,l/sqrt(max(d2,1e-4))),0.)*uLampTint[i]*reachOf(d2,R)*occ; }
+    /*bark*/
     vec4 h=hazeAt(vAt,cameraPosition); c=mix(c,h.rgb,h.a); gl_FragColor=vec4(grade(c,gl_FragCoord.xy),uDirect>.5?1.:whole); return;
   }`;
 
@@ -107,7 +108,7 @@ export function grove(trees: Float32Array, shader: { shown: string; cast: string
     for (const t of near) if (t.want && picks < MOST) { const many = Math.max(12, Math.floor(t.want * less)); pick[picks++].set(items, many + (seeing ? levels[t.i] / 255 : 1) * .99, t.i, lists[trees[t.i * STRIDE + 4] * 2]); items += many; }
     g.instanceCount = items; own.uPicks.value = picks; own.uTrees.value = where; return true;
   };
-  mesh.onBeforeRender = (_r, _s, camera) => { aim(camera); shown!.uniformsNeedUpdate = true; };
-  mesh.onBeforeShadow = (_r, _o, camera, sun) => { aim(sun, camera); cast!.uniformsNeedUpdate = true; };
+  mesh.onBeforeRender = (_r, _s, camera) => { aim(camera); mesh.material.uniformsNeedUpdate = true; };
+  mesh.onBeforeShadow = (_r, _o, camera, sun) => { aim(sun, camera); if (mesh.customDepthMaterial instanceof ShaderMaterial) mesh.customDepthMaterial.uniformsNeedUpdate = true; };
   return { mesh, level, aim };
 }
