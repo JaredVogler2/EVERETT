@@ -36,11 +36,21 @@ export class Reader {
   }
   /** Add what just happened and what could be done about it. */
   add(f: Frame, chosen?: Act) {
+    const previous = this.page.childElementCount ? this.frame?.view : undefined;
+    let who = previous?.who, minute = previous?.t;
     this.frame = f; this.extra = null;
     const reading = this.open && (this.acts.contains(document.activeElement) || document.activeElement === document.body);
     const you = f.people[f.view.who]?.first ?? '', name = (p: number) => f.people[p]?.first ?? 'Somebody'; if (chosen) this.page.append(el('p', 'r-did', chosen.say));
     let at: HTMLElement | null = null; for (const b of f.view.beats) {
-      if (b.b === 'cut' && b.who) { const h = el('h2', 'r-cut', name(b.who)); at ??= h; this.page.append(h); }
+      if (b.b === 'cut') {
+        // A new place needn't mean a new person. Keep the clock when
+        // the afternoon skips ahead, even if it's still Gus on the porch.
+        const changed = who !== b.who;
+        if (changed && b.who) { const h = el('h2', 'r-cut', name(b.who)); at ??= h; this.page.append(h); }
+        who = b.who;
+        if (!changed && !b.title && minute === b.t) continue;
+        minute = b.t;
+      } else if (b.b === 'clock') minute = b.t;
       for (const l of linesOf([b], name)) { const last = this.page.lastElementChild; if (l.kind === 'time' && last?.className === 'r-time') { if (last === at) at = null; last.remove(); } const e = this.line(l, you); at ??= e; this.page.append(e); }
     }
     if (f.view.pair) for (const l of pairOf(f.view.pair)) { const e = this.line(l, you); at ??= e; this.page.append(e); }

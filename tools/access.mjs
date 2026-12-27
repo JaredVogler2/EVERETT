@@ -425,7 +425,12 @@ async function play(route) {
     await press(q('.histories .back-again'));
     await resume();
     console.log(route, 'returned to original and undid removal');
-    await answer('gus breathe up ask kettle promise take stay tap on hob find water me left answer bed n8 word mine crew n21 n3 n8 give desk crew go true in left bed dell finch thea hall tune nell crab home dell light sit play');
+    await answer('gus breathe up ask kettle promise take stay tap on hob find water me left');
+    const headings = await q('.r-cut').allTextContents();
+    assert.equal(headings.filter(h => h === 'Gus').length, 1, 'camera cuts did not change whose life this is');
+    assert.equal(await q('.r-time').last().textContent(), '6:05 pm', 'clock on reaching the porch');
+    await photo('porch');
+    await answer('answer bed n8 word mine crew n21 n3 n8 give desk crew go true in left bed dell finch thea hall tune nell crab home dell light sit play');
     const end = await state();
     console.log(route, 'life', end);
     assert.match(end.key, /^under.*\/drift$/);
