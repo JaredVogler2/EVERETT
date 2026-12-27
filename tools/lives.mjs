@@ -65,7 +65,16 @@ const live = async ({ told, stop, faces, shots, dwell, frames, timeout }) => {
   const meet = () => { for (const l of saying) { const at = e.actors.point(l.who, 'eyes'), to = l.to === P.you ? eye : e.actors.point(l.to, 'eyes'); if (!at || !to || !e.actors.cast.get(l.who)?.fig.root.visible || at.distanceTo(eye) > 12) continue; const d = gazing(l.who, aim); if (!d) continue; const k = Math.acos(Math.max(-1, Math.min(1, d.dot(them.copy(to).sub(at).normalize())))) * 57.3; l.n++; if (k < 14) l.on++; if (k < l.best) { l.best = k; const a = e.actors.cast.get(l.who), f = a.fig, z = new V(0, 0, 1).applyQuaternion(f.root.getWorldQuaternion(e.stage.camera.quaternion.clone())), x = to.x - at.x, y = to.y - at.y, w = to.z - at.z, turn = Math.atan2(x, w) - Math.atan2(z.x, z.z); l.how = `${a.stance}, ${f.puppet.actName}, ${a.mark}, ${Math.hypot(x, w).toFixed(1)} m, ${(Math.atan2(Math.sin(turn), Math.cos(turn)) * 57.3).toFixed(0)} round and ${(Math.atan2(y, Math.hypot(x, w)) * 57.3).toFixed(0)} up from the way they sit or stand, looking at ${a.peek?.on ? a.peek.at + ' for a moment' : a.gaze}`; } } };
   const look = (talking = true) => {
     e.stage.camera.updateMatrixWorld(); eye.setFromMatrixPosition(e.stage.camera.matrixWorld); jumps(); if (talking) meet(); if (e.stage.dark > .98) return;
-    for (const [pid, a] of e.actors.cast) { if (!a.fig.root.visible || (a.fig.gone ?? 0) > .9) continue; const p = e.actors.point(pid, 'eyes'); if (!p) continue; const d = p.distanceTo(eye); if (d < near[0]) near = [d, `person ${pid} at ${e.frame.view.key}`]; if (d < .24) bad.add(`the camera is in the head of person ${pid} at ${e.frame.view.key}, ${P.t.toFixed(2)}${e.eye.way ? ', flying' : ''}`); }
+    for (const [pid, a] of e.actors.cast) {
+      if (!a.fig.root.visible || (a.fig.gone ?? 0) > .9) continue;
+      const p = e.actors.point(pid, 'eyes'); if (!p) continue;
+      const d = p.distanceTo(eye);
+      if (d < near[0]) {
+        const at = v => v.toArray().map(x => x.toFixed(2)).join(' ');
+        near = [d, `person ${pid} at ${e.frame.view.key}, ${a.mark} ${at(p)}, player ${P.you} at ${P.lastMark} ${at(eye)}`];
+      }
+      if (d < .24) bad.add(`the camera is in the head of person ${pid} at ${e.frame.view.key}, ${P.t.toFixed(2)}${e.eye.way ? ', flying' : ''}`);
+    }
   };
   // The light on a face, read from the picture itself, as a gray card would show it there.
   const lin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, light = Y => Y > .008856 ? 116 * Math.cbrt(Y) - 16 : 903.3 * Y, faced = new V(), lit_ = [];

@@ -33,14 +33,15 @@ test('a missed ferry can be walked: gate, pier, gangway, deck, steps, wheelhouse
   // Jo needs room to pass Kit, including the first step off her mark.
   // With 67 cm between the foot paths their eyes came within 21 cm.
   const quay = town();
-  for (const [from, wait, to] of [['pier.launchJo', 'pier.launchKit', 'launch.seat1'], ['pier.jo', 'pier.kit', 'ferry.next']]) {
+  for (const [from, wait, to] of [['pier.launchJo', 'pier.launchKit', 'launch.seat1'], ['pier.jo', 'pier.kit', 'ferry.next'],
+    ['pier.launchJo', 'pier.byBollard', 'launch.seat1'], ['pier.launchKit', 'pier.byBollard', 'launch.seat1']]) {
     const [x, , z] = quay.where(wait), path = quay.g.way(quay.where(from), quay.where(to));
     assert.ok(path.length >= 2);
     for (let i = 1; i < path.length; i++) {
       const [a, , b] = path[i - 1], u = path[i][0] - a, v = path[i][2] - b;
       const at = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1)));
       const gap = Math.hypot(x - a - at * u, z - b - at * v);
-      assert.ok(gap > .85, `Jo passes ${wait} by only ${gap.toFixed(2)} m on her way to ${to}`);
+      assert.ok(gap > .85, `${from} passes ${wait} by only ${gap.toFixed(2)} m on the way to ${to}`);
     }
   }
   const { g, where } = quay, legs: [string, string, number, number][] = [['crossing.kit', 'pier.head', 40, 75], ['pier.head', 'ferry.gang', 1, 9], ['ferry.gang', 'ferry.steps', 6, 40], ['ferry.steps', 'ferry.nell', 2, 9], ['ferry.nell', 'crossing.jo', 50, 110]];

@@ -53,6 +53,9 @@ export function yardPier(): Mesh {
   k.mark('pier.launch', LAND.launchWest.x - 0.6, y + 0.05, -z - 2.35, Math.PI)
     .mark('pier.launchKit', LAND.launchWest.x - 1.0, y + 0.05, -z - 1.29, Math.PI - 0.1)
     .mark('pier.launchJo', LAND.launchWest.x - 2.15, y + 0.05, -z - 1.55, quarter + 0.6)
+    // The signal is given from the landward side of the iron. Keep the
+    // approach to the step clear even as the other person is boarding.
+    .mark('pier.byBollard', LAND.launchWest.x - 3.12, y + 0.05, -z - 2.05, 2.28)
     .mark('pier.bench', x1 - 9.9, y + 0.05, -z + 0.5, 0, 'sit', 0.44).mark('pier.bench1', x1 - 9.2, y + 0.05, -z + 0.5, 0, 'sit', 0.44);
   for (let i = 0; i < 5; i++) k.mark('pier.run' + i, x0 + 3 + i * 9.4, y + 0.05, (i % 2 ? 0.5 : -0.4), quarter);
   // The other side of the rails, where a train makes you wait.
