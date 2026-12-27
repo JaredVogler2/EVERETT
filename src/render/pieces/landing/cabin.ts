@@ -43,6 +43,8 @@ function panels(k: Kit) {
     k.paint(CHROME).tube([by(s, lo - .008, foot, .0105), by(s, hi + .008, foot, .0105)], .0065, 8, false).tube([by(s, lo - .008, foot, .009), by(s, lo - .008, top, .009)], .0055, 8, false);
     k.paint(ALLOY); for (const x of steps(Math.max(2, Math.round(w / .32)), lo + .04, hi - .04)) wall(k, s, x, F + .113, .0118, k => screw(k, 0, 0, 0, .0042));
   }
+  // The driver's window winds down. She has done it so often that the knob is the shape of her hand.
+  wall(k, -1, 1.02, 1.215, .012, k => { k.paint(CHROME); dish(k, [[.026, 0], [.026, .003], [.020, .008], [.0002, .011]], 22); k.beam([0, 0, .013], [-.074, -.036, .019], .011, .006); k.push().move(-.074, -.036, .022); k.paint(BLACK); dish(k, [[.008, 0], [.0125, .008], [.0135, .020], [.011, .030], [.0002, .033]], 16); k.pop(); });
   // Which seat is whose. White enamel, on the rail beside each.
   k.noGround(); for (const [n, x, s] of [['1', .10, -1], ['2', -.06, -1], ['3', .02, 1], ['4', -.80, -1], ['5', -.96, -1], ['6', -.88, 1]] as const) wall(k, s, x, 1.442, .0045, k => plate_(k, n));
 }

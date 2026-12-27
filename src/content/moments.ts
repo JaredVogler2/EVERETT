@@ -5,6 +5,7 @@ import { DELL, HOLLIS, INES, ARI, JO, KIT, NELL, PIM, RUTH, SIX_PM, THREE, TOLLY
 import type { Handle, Scene, Stance } from '../core/scene.ts';
 import { RING, type Job } from '../core/shift.ts';
 import type { World } from '../core/world.ts';
+import { CLUMP } from './evening.ts';
 import { handedFrom, planned, THREE_PM } from './hangar.ts';
 import { chalked, numbers, who } from './tell.ts';
 
@@ -60,8 +61,8 @@ function evening(s: Scene, w: World, t: number, side: Side): void {
     if (!away || t < e.busLeft + 1) { s.put(RUTH, 'bus.driver', { stance: 'drive' }); s.put(TEO, 'bus.seat2', { stance: 'sit' }).put(IMOGEN, 'bus.seat0', { stance: 'sit' }).put(CASS, 'bus.seat5', { stance: 'sit' }).thing('case', `p:${CASS}`); }
     if (!boat) {
       s.put(NELL, 'ferry.nell', { stance: 'helm' });
-      if (e.six) { const running = t - e.ferryIn < 1 && t < e.busLeft - .5; if (!away) six.forEach((p, i) => s.put(p, running ? ['landing.kerb', 'square.c7', 'square.c2', 'bus.outside', 'square.c4', 'shelter.stand'][i] : `bus.seat${seats[i]}`, running ? { act: 'breathless' } : { stance: 'sit' })); }
-      else { for (const [p, k] of [[EMMETT, 'square.c7'], [MAGS, 'shelter.stand'], [OSRIC, 'square.c2'], [LOTTIE, 'square.bench'], [PRIYA, 'shelter.sit0'], ...(off ? [] : [[DELL, 'landing.kerb'] as const])] as const) s.put(p, k, k === 'square.bench' || k === 'shelter.sit0' ? { stance: 'sit' } : { gaze: 'bus.stop' }); }
+      if (e.six) { const running = t - e.ferryIn < 1 && t < e.busLeft - .5; if (!away) six.forEach((p, i) => s.put(p, running ? CLUMP[i] : `bus.seat${seats[i]}`, running ? { act: 'breathless' } : { stance: 'sit' })); }
+      else { for (const [p, k] of [[EMMETT, 'kerb.c2'], [MAGS, 'shelter.stand'], [OSRIC, 'square.c2'], [LOTTIE, 'square.bench'], [PRIYA, 'shelter.sit0'], ...(off ? [] : [[DELL, 'landing.kerb'] as const])] as const) s.put(p, k, k === 'square.bench' || k === 'shelter.sit0' ? { stance: 'sit' } : { gaze: 'bus.stop' }); }
       if (!e.six || !away) s.thing('tuba', `p:${OSRIC}`);
     }
     if (m >= n.ariAt) { if (!e.ari) s.put(ARI, 'square.run', m === n.ariAt ? { act: 'breathless' } : { gaze: 'rise.foot' }); else if (!away) s.put(ARI, m === n.ariAt ? 'bus.outside' : 'bus.seat9', m === n.ariAt ? { act: 'breathless' } : { stance: 'sit' }); }

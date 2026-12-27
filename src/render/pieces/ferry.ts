@@ -149,6 +149,8 @@ export function ferryHouse(): Mesh {
   B.forEach((x, i) => k.mark('ferry.seat' + i, x, R + 0.07, bz + 0.03, 0, 'sit', 0.44));
   k.mark('ferry.in0', -4.9, D, 0.32, 0, 'sit', 0.45).mark('ferry.in1', -3.4, D, 0.32, 0, 'sit', 0.45).mark('ferry.in2', -1.9, D, 0.32, 0, 'sit', 0.45).mark('ferry.in3', -4.2, D, -0.32, Math.PI, 'sit', 0.45).mark('ferry.in4', -2.6, D, -0.32, Math.PI, 'sit', 0.45).mark('ferry.in5', 1.4, D, 0.32, 0, 'sit', 0.45).mark('ferry.in6', 2.7, D, -0.32, Math.PI, 'sit', 0.45);
   k.mark('ferry.rail1', -6.9, R + 0.07, -1.5, -half - 0.4, 'lean').mark('ferry.rail2', 4.9, R + 0.07, 1.4, half, 'lean').mark('ferry.rail3', 4.9, R + 0.07, -1.0, half, 'lean').mark('ferry.gang', -0.6, D + 0.05, -2.75, 0);
+  // Along the rail on both sides of the gangway, for whoever has to be first off.
+  [0.2, -1.4, 0.9, -2.1, 1.6, -2.8].forEach((x, i) => k.mark('ferry.gate' + i, x, D + 0.05, -2.68, Math.PI - Math.sign(x + 0.6) * 0.5));
   k.anchor('ferry.dellRail', 0.44, R + 1.1, -0.36).anchor('ferry.line', -0.9, D + 0.95, -3.0).anchor('ferry.mooring', -8.2, 1.9, -1.5).anchor('ferry.mast', 1.05, R + 4.05, 0).anchor('ferry.deck', bx, R + 1, bz + 0.6).anchor('ferry.tuba', B[3] + 0.02, R + 0.07, bz + 0.62);
   void W;
   return k.build();

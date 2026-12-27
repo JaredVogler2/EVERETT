@@ -13,7 +13,7 @@ import type { Room } from '../render/bounce/mill.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
-import { deck, Ground, type Deck } from './ground.ts';
+import { deck, Ground, type Deck, type Frame } from './ground.ts';
 import { aged, ALIAS, BAND, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, SWITCHED, TOPS, type Area, type Entry, type Now } from './layout.ts';
 import { kept, onRecord, type Walls } from './walls.ts';
 import { Moving } from './moving.ts';
@@ -197,6 +197,8 @@ export class TownSet {
   // ---- moving things
   private readonly off = new Vector3();
   private place(b: Body, x: number, y: number, z: number, ry: number, pitch: number, roll: number) { const d = b.deck; d.x = x; d.y = y; d.z = z; d.ry = ry; b.group.position.set(x, y, z); b.group.rotation.set(roll, ry, pitch, 'YXZ'); b.group.updateMatrixWorld(true); }
+  /** Where something that moves will be at a minute, give or take the sea. */
+  berth(b: Body, t: number): Frame { const id = b.id; if (id === 'bus') { const q = busAt(this.trips.bus, t); return { x: q.x, y: 2.1, z: q.z, ry: q.ry }; } if (id === 'ferry' || id === 'launch' || id === 'rowboat') { const p = boatAt(id, this.trips[id], t); return { x: p.x, y: this.stage.water.level, z: p.z, ry: p.ry }; } return b.deck; }
   /** Is she still running? In some of these years she is not. */
   get ferry(): boolean { return !(this.now.year >= 34 && (this.now.way === 'call' || this.now.way === 'none')); }
   /** The share of the hands with something to do, and whether the machine is one of them. */

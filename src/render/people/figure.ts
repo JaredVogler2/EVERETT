@@ -119,6 +119,7 @@ class Somebody implements Person {
   stop() { this.adopt(); this.puppet.halt(); }
   turn(face: number, seconds?: number) { this.adopt(); this.puppet.face(face, seconds ?? 0.6 * this.puppet.mind.heart.pace(TURNING)); }
   gaze(at: Vector3 | null, opt?: Riding) { if (!at) { this.look.drop(); this.puppet.look.on = false; return; } this.look.put(at, this.rider(at, opt, 3)); this.puppet.look.on = true; }
+  heed(seconds: number) { this.puppet.mind.heed(seconds); }
   /** Something too big for one hand is not in a hand at all: it hangs in front of somebody, on the same root. Where its two sides are. */
   private burden(): Float64Array | null {
     const own = new Set<Object3D>([this.hands[0].node, this.hands[1].node, ...(this.shell ? [this.shell.node] : [])]), v = new Vector3(); for (const o of this.root.children) {

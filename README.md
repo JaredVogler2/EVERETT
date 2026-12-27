@@ -31,7 +31,7 @@ The game is still being built. What has been proved so far, and what has not, st
 - **The assignment** · [One launch prompt](START_HERE.md) covers [all 22 implementation briefs](prompts/) and resumes from [the ledger](PROGRESS.md).
 - **How it is made** · [Architecture](docs/ARCHITECTURE.md), [the picture](docs/RENDERER.md), [the look](docs/LOOK.md), [people](docs/PEOPLE.md), [where everything comes from](docs/ASSETS.md).
 - **Play the short study it began as** · With Node 20+ run `node tools/portable.mjs`. Open `dist/EVERETT_First_Crossing.html` in a browser. Alternatively, serve the repository with `python3 -m http.server 4173 --bind 127.0.0.1` and open [the study](http://127.0.0.1:4173/study/). Sound is optional. The circular arrow replays the short experiment. No account, API keys or downloads during play.
-- **Test the rules** · Run `npm test` (about twenty minutes) and `node tools/program.mjs --check`. `node tools/smoke.mjs` plays the built game in a browser, by key and by touch. The stricter `--release` check is expected to fail while full-game gates are open. The reader reports local progress. It does not launch a cloud job.
+- **Test the rules** · Run `npm test` (about twenty minutes) and `node tools/program.mjs --check`. `node tools/smoke.mjs` plays the built game in a browser, by key and by touch, and `node tools/lives.mjs` plays every life in it. The stricter `--release` check is expected to fail while full-game gates are open. The reader reports local progress. It does not launch a cloud job.
 
 ## Try the Butterfly Effect in the study
 

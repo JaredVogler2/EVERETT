@@ -41,7 +41,7 @@ From a clean build the bell is pulled by key and by touch and heard on the other
 ## 01 · One clock for every life
 Status: active
 Evidence: [one clock](evidence/01.md)
-The same answers give the same world on five clocks, with 28 pauses, and in any storage order. Open: from Nell to Kit the picture's clock stays a minute ahead. `tools/clock-check.mjs` is red for that one reason.
+The same answers give the same world on five clocks, with 28 pauses, and in any storage order, and what is drawn keeps to the same minute. Open: nobody has been asked whether the eight evenings make sense to them.
 
 ## 04 · A town of people with somewhere to be
 Status: active
@@ -113,14 +113,25 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 
 **What is wrong with the water's edge, from its maker's list and from pictures.** Nobody works on the wharf or lives on the two rows yet. Houses and boats jump from their far version to the near one. The boat's wake hardly shows in the evening. At Workshop Row the flat pictures that stand for far trees are only 20 to 40 meters off, huge and blurred, one of them cut off straight at the side. The verge of the marsh road is a loud yellow. The ground under the houses on Marsh Row is flat mud with straight edges, and the creek doesn't mirror them.
 
-**What a film of the bus leaving showed.** The eye flies from one life to the next, and on the way it goes through a passenger and through the wall of Wren's room. It starts from where the bus was a moment ago. That has been so since the first version.
+**From one life to the next: done.** The camera leaves the one you were, looking back, goes out by whatever is open, over the town and in past the next one's shoulder, and the clock runs along. Nothing solid and nobody is flown through. People come and go on their own feet, and they look at whoever they talk to. How it works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); how it is checked is in [evidence/18.md](evidence/18.md). Weak: from the ferry's deck to the bus it is ten seconds, and the first town picture after a flight can still be loading its trees.
 
-**Next action** · The way from one life to the next:
+**What a picture of every line and every question showed** (`tools/lives.mjs --shots`, a desktop on the highest level, all 18 parts looked at):
 
-1. Leave by something that is open: a window, a door, the windscreen. Start from inside whatever is moving. See the person you were from outside, and the face of the person you are about to be.
-2. A test that flies every flight there is and finds nothing solid in the way.
-3. Then trees at ten to forty meters, which still look like cut paper, and the lanterns on the rail.
-4. One launch is run by the same person thirteen and a half hours a day, and about 28 couples live in two houses.
+1. Rooms are too dark and too orange. Finch's face at the piano is nearly black at noon, and so are Gus's kitchen, the office and Nell's front room with the window behind her. The hall changes its color a moment after a cut.
+2. People talk to you from too far off: of 144 pairs of places somebody speaks from, 55 are over four meters away or behind somebody's back. Jo in the office, Linus and Hollis at the deal over Bay Four, Hollis across the floor, Osric behind a cymbal, Nell at the wheel from behind.
+3. The evening on the sandbar is meant to be the high point of Dell's story, and the band stands there like chessmen with nothing in its hands.
+4. In Pim's first scene Nell sits on the bare floor of the wheelhouse, and Priya says three lines while she is still climbing the stairs.
+5. When the bell has to be decided, you are still looking at the radio, and both answers are outside the picture.
+6. Close up, hems and sleeve ends are jagged, and the shelves of the stores hold plain colored blocks.
+7. The first thing you see as Kit is a plain green load on a freight car.
+
+**Next action** · In this order:
+
+1. The lanterns on the rail, rebuilt with glass and flames that carry across the river. Then trees that are grown and not cut out of paper, to a hundred meters. Then Wren's room. All three are built and have to be brought together and tested.
+2. Light on faces, and people where you can see them: the list above, checked with the same pictures before and after, on a desktop and a phone.
+3. Ground: lawns and verges with hard edges, pale puddles, the yellow verge of the marsh road.
+4. Then play the whole built game by hand on both sizes, call it the first playable production build, and start the three passes with nine reviewers.
+5. One launch is run by the same person thirteen and a half hours a day, and about 28 couples live in two houses.
 
 ## Commands
 

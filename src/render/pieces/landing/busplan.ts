@@ -65,13 +65,13 @@ const hole = (r: V3[][], i: number, j: number): Quad => [r[WIN][i % N], r[WIN][j
 const FRAME: Record<Sort, { side: number; foot: number; head: number; r: number }> = { screen: { side: .026, foot: .03, head: .045, r: .075 }, quarter: { side: .02, foot: .03, head: .045, r: .04 }, side: { side: .022, foot: .03, head: .055, r: .062 }, back: { side: .03, foot: .075, head: .07, r: .095 } };
 
 /** One window lying flat in front of you: x along its foot, y up the glass, z out into the street. */
-export interface Pane { sort: Sort; /** The square hole in her side, and the one in the lining. */ out: Quad; inn: Quad; /** Where the frame lies, and how round it is. */ x0: number; y0: number; x1: number; y1: number; r: number; /** How deep the lining is. */ deep: number; /** Which side of the aisle: -1 the driver's, 1 the door's. */ s: number }
+export interface Pane { sort: Sort; /** The square hole in her side, and the one in the lining. */ out: Quad; inn: Quad; /** Where the frame lies, and how round it is. */ x0: number; y0: number; x1: number; y1: number; r: number; /** How deep the lining is. */ deep: number; /** Which side of the aisle: -1 the driver's, 1 the door's. */ s: number; /** The one beside whoever drives. */ front: boolean }
 /** For every window there is, with the kit already turned to face it. */
 export function windows(k: Kit, out: V3[][], inn: V3[][], build: (w: Pane) => void) {
   for (const w of WINDOWS) {
     const O = hole(out, w.i, w.j), I = hole(inn, w.i, w.j), [a, b, c, d] = O, l = Math.hypot(b[0] - a[0], b[2] - a[2]), ry = Math.atan2(-(b[2] - a[2]), b[0] - a[0]), ex: V3 = [(b[0] - a[0]) / l, 0, (b[2] - a[2]) / l], e0: V3 = [-ex[2], 0, ex[0]], m = sub([(c[0] + d[0]) / 2, (c[1] + d[1]) / 2, (c[2] + d[2]) / 2], a), rx = Math.atan2(dot(m, e0), m[1]), ey: V3 = [Math.sin(rx) * e0[0], Math.cos(rx), Math.sin(rx) * e0[2]], ez = cross(ex, ey);
     const flat = (q: Quad) => q.map((p): V3 => { const v = sub(p, a); return [dot(v, ex), dot(v, ey), dot(v, ez)]; }) as Quad, o = flat(O), q = flat(I), f = FRAME[w.sort];
-    k.push().move(...a).turn(ry).pitch(rx); build({ sort: w.sort, out: o, inn: q, x0: Math.max(o[0][0], o[3][0]) + f.side, y0: f.foot, x1: Math.min(o[1][0], o[2][0]) - f.side, y1: Math.min(o[2][1], o[3][1]) - f.head, r: f.r, deep: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4, s: w.i < LAST ? -1 : 1 }); k.pop();
+    k.push().move(...a).turn(ry).pitch(rx); build({ sort: w.sort, out: o, inn: q, x0: Math.max(o[0][0], o[3][0]) + f.side, y0: f.foot, x1: Math.min(o[1][0], o[2][0]) - f.side, y1: Math.min(o[2][1], o[3][1]) - f.head, r: f.r, deep: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4, s: w.i < LAST ? -1 : 1, front: w.i === 5 }); k.pop();
   }
 }
 /** The driver's half of the windscreen, from outside, lying the same way: her left hand is at the far end of x. */

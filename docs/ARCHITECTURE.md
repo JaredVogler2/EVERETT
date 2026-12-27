@@ -61,6 +61,31 @@ Marks for passers-by (`square.c*`, `front.c*`, `yard.c*`, `rise.c*`) should be p
 
 `audio/types.ts`, `save/types.ts`.
 
+## From one life to the next
+
+When the story goes on in somebody else, the camera goes to them. `play/performer.ts` picks how, in `change`:
+
+| what comes next | how you get there |
+|---|---|
+| somebody else, within twelve minutes, and both of you out in the town | a flight |
+| the same person, a few steps off, with everything as it was | they walk there |
+| the same person, somewhere else | a blink |
+| another day, or somewhere shut off from the town | the curtain, with a title if it needs one |
+
+**A flight** (`play/passage.ts`) is worked out before it starts, a few milliseconds a frame, while the picture stays alive. That took .25 to 1.3 seconds here, on a slow machine. You leave somebody backwards, so you see who you were. You go out by whatever is open: a door, a window, a windscreen. You go past the next one's shoulder and wait a moment behind them, so you see who you are about to be. Then you are them. With a wall at their back, you come from the front. The clock runs from one minute to the other on the way, and the boats and the bus with it.
+
+**What is in the way** is for `play/feeler.ts` to say. It knows every triangle of everything that stands in the place, and where each boat, the bus and the train are at each moment of the flight. Nothing solid is ever gone through. Clear glass may be, and leaves if there is no better way.
+
+At the table, a step along the thread is the same kind of flight, but nobody is left behind, so it is shorter and straighter.
+
+A tap ends a flight at once. With reduced motion there is none, only a short fade. The same goes for the rare case that no way is found.
+
+**People come and go on their own feet.** A script takes somebody out of a scene with `out` and brings somebody in with `put`. The performer asks whether you could see that. If you could, they walk off, or walk in from the nearest spot you cannot see (`goes`, `comes`, `wings`). If you could not, they are simply there. Whoever is on their way when the scene changes keeps walking. The person you were stays behind with a body of their own, and sets off once the camera is out of their head.
+
+**Boats and the bus carry people.** Somebody belongs to a boat from the first step on her deck to the last (`board` in `play/actors.ts`). A seat may be built after the person who sits in it (`lost`). No boat leaves while somebody is still getting on (`aboard`).
+
+To give a room a way out, its zone needs a real hole in a real wall, at least 25 cm wide and high. `test/passage.test.ts` flies every way the first evening can go, with heads turned three ways, and a sample of the steps along the thread. It also checks the feeler against the ray of three.js itself.
+
 ## The town and the works
 
 `core/town/types.ts` and `core/works/types.ts`. Scenes speak to the town only through `TownApi`.

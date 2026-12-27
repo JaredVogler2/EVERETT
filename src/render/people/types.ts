@@ -35,6 +35,8 @@ export interface Figure {
   stop(): void;
   turn(face: number, seconds?: number): void;
   gaze(at: Vector3 | null, opt?: Riding): void;
+  /** Look up from whatever the hands are doing, for this long. The hands go on. */
+  heed?(seconds: number): void;
   /** A gesture. `at` is a world point the working hand should really touch. Returns its length in seconds. */
   act(name: Doing, opt?: { hand?: Side; at?: Vector3; seconds?: number; loop?: boolean; strength?: number } & Riding): number;
   reach(hand: Side, at: Vector3 | null, seconds?: number, opt?: Riding): void;
