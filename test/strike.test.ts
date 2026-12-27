@@ -51,3 +51,17 @@ test('the ninth borrowed beat closes the instrument even when no frame landed on
     assert.deepEqual(play(ms, [0, 987], 'drum', lead), [...prefix, 96]);
   }
 });
+
+test('presses around each borrowed beat leave the same record across frame schedules', () => {
+  for (const tool of ['bell', 'drum'] as const) {
+    for (let n = 2; n <= 9; n++) {
+      const lead = Array.from({ length: n }, (_, i) => i * 8);
+      const due = lead.at(-1)! + (tool === 'bell' ? 0 : 16);
+      for (let d = -7; d <= 7; d++) {
+        const hands = [0, (due + d) * 10, (due + 30) * 10];
+        const slow = play(5000, hands, tool, lead);
+        assert.deepEqual(play(13, hands, tool, lead), slow, `${tool} ${n} at ${d}`);
+      }
+    }
+  }
+});
