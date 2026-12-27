@@ -60,14 +60,30 @@ export function sew(pile: Pile, list: readonly Sleeve[], g: Girth, o: { s: 1 | -
     const N = new Float32Array(P.length), tri: number[] = [], same = (i: number) => i % ncol === cols ? i - cols : i; for (let i = 0; i + 1 < nrows; i++) for (let c = 0; c < cols; c++) { const a = i * ncol + c, b = a + 1, d = a + ncol, e = d + 1; tri.push(a, d, b, b, d, e); }
     for (let k = 0; k < tri.length; k += 3) { const a = tri[k] * 3, b = tri[k + 1] * 3, c = tri[k + 2] * 3, ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx, m = Math.sqrt(Math.hypot(x, y, z)) || 1; for (const v of [tri[k], tri[k + 1], tri[k + 2]]) { const i = same(v) * 3; N[i] += x / m; N[i + 1] += y / m; N[i + 2] += z / m; } } for (let i = 0; i < P.length / 3; i++) { const j = same(i) * 3, q = Math.hypot(N[j], N[j + 1], N[j + 2]) || 1; if (j === i * 3) { N[j] /= q; N[j + 1] /= q; N[j + 2] /= q; } else for (let c = 0; c < 3; c++) N[i * 3 + c] = N[j + c]; }
     if (s < 0) for (let i = 0; i < P.length; i += 3) { P[i] = -P[i]; N[i] = -N[i]; }
-    pile.room(P.length / 3 + button.length * 64); const L = l.index, chance = Math.round(r(9) * 255), one = (P3: ArrayLike<number>, N3: ArrayLike<number>, i: number, z: number, uu: number, op: number, two: number, rib: number, st: number): number => {
+    pile.room(P.length / 3 + button.length * 6 * (fine ? 14 : 8)); const L = l.index, chance = Math.round(r(9) * 255), one = (P3: ArrayLike<number>, N3: ArrayLike<number>, i: number, z: number, uu: number, op: number, two: number, rib: number, st: number): number => {
       const v = pile.put(P3, N3, i), a = v * 4; W.fill(0); const zz = z / F; if (z > F + U * .5) { const t = ramp(F + U * .5, F + U * .88, z); W[OWN.up] = 1 - t; W[OWN_BACK] = t; } else armShares(Math.max(0, zz), W, 0, 1, F / 1000); pick(W, 0, pile.si, pile.sw, a); for (let k = 0; k < 4; k++) pile.al[a + k] = 0;
       pile.part[a] = PART.cloth; pile.part[a + 1] = L; pile.part[a + 2] = Math.round(rib * 255); pile.part[a + 3] = Math.round(clamp(st / 8, 0, 1) * 255); pile.tint[a] = Math.round(clamp(op, 0, 1) * 255); pile.tint[a + 1] = 140; pile.tint[a + 2] = Math.round(two * 255); pile.tint[a + 3] = chance; pile.uv[v * 2] = Math.round(clamp(uu / 1000, 0, 1) * 65535); pile.uv[v * 2 + 1] = Math.round(clamp((z + 60) / 1000, 0, 1) * 65535); pile.face[v * 2] = 65535; pile.face[v * 2 + 1] = 0; return v; };
     rows.forEach((row, i) => { for (let c = 0; c < ncol; c++) { const k = i * ncol + c; base.push(one(P, N, k, row.z, c / cols * TAU * R0, open[k], row.two ?? 0, row.rib ?? 0, row.st ?? stitch(row.z))); } }); for (let k = 0; k < tri.length; k += 3) if (s > 0) pile.tri(1, base[tri[k]], base[tri[k + 1]], base[tri[k + 2]]); else pile.tri(1, base[tri[k]], base[tri[k + 2]], base[tri[k + 1]]);
     // buttons: a rim, a dish, and a dark middle where the thread goes through
     if (!over || over.from > (button[0]?.[0] ?? 0)) for (const [z, t, off, rr] of button) {
-      const w = at(g.w, z) + off + (l.cut === 'coat' ? foldAt(z, t, top) * .3 : 0), d = at(g.d, z) + off + (l.cut === 'coat' ? off * .3 + foldAt(z, t, top) * .3 : 0), cx = at(g.x, z) + Math.sin(t) * w, cy = at(g.y, z) - (l.cut === 'coat' ? off * .15 : 0) + Math.cos(t) * d; let nx = Math.sin(t) / w, ny = Math.cos(t) / d; const m = Math.hypot(nx, ny); nx /= m; ny /= m; const n = fine ? 14 : 8, ring = (q: number, h: number, tilt: number, op: number) => Array.from({ length: n }, (_, i) => { const e = i / n * TAU, c = Math.cos(e), k = Math.sin(e), P1 = [(cx + ny * c * q + nx * h) / 1000 * s, (cy - nx * c * q + ny * h) / 1000, (z + k * q) / 1000], N1 = [(nx * (1 - Math.abs(tilt)) + ny * c * tilt) * s, ny * (1 - Math.abs(tilt)) - nx * c * tilt, k * tilt], len = Math.hypot(...N1); return one(P1, N1.map(x => x / len), 0, z, 0, op, 1, 0, 8); });
-      const all = [ring(rr, -.4, .9, .55), ring(rr, 1.3, .6, 1), ring(rr * .86, 1.9, .15, 1), ring(rr * .66, 1.5, -.3, .95), ring(rr * .30, 1.35, 0, .9), ring(rr * .12, 1.0, 0, .35)]; for (let i = 0; i + 1 < all.length; i++) for (let c = 0; c < n; c++) { const e = (c + 1) % n, a = all[i][c], b = all[i][e], x = all[i + 1][c], y = all[i + 1][e]; if (s > 0) { pile.tri(1, a, b, x); pile.tri(1, b, y, x); } else { pile.tri(1, a, x, b); pile.tri(1, b, x, y); } } for (let c = 1; c + 1 < n; c++) { const q = all[5]; if (s > 0) pile.tri(1, q[0], q[c], q[c + 1]); else pile.tri(1, q[0], q[c + 1], q[c]); }
+      const w = at(g.w, z) + off + (l.cut === 'coat' ? foldAt(z, t, top) * .3 : 0), d = at(g.d, z) + off + (l.cut === 'coat' ? off * .3 + foldAt(z, t, top) * .3 : 0), cx = at(g.x, z) + Math.sin(t) * w, cy = at(g.y, z) - (l.cut === 'coat' ? off * .15 : 0) + Math.cos(t) * d; let nx = Math.sin(t) / w, ny = Math.cos(t) / d; const m = Math.hypot(nx, ny); nx /= m; ny /= m; const n = fine ? 14 : 8, ring = (q: number, h: number, tilt: number, op: number) => Array.from({ length: n }, (_, i) => { const e = i / n * TAU, c = Math.cos(e), k = Math.sin(e), P1 = [(cx + ny * c * q + nx * h) / 1000 * s, (cy - nx * c * q + ny * h) / 1000, (z + k * q) / 1000], N1 = [(nx * (1 - Math.abs(tilt)) + ny * c * tilt) * s, ny * (1 - Math.abs(tilt)) - nx * c * tilt, k * tilt], len = Math.hypot(...N1); const v = one(P1, N1.map(x => x / len), 0, z, 500 + c * q, op, 1, 0, 8);
+        pile.uv[v * 2 + 1] = Math.round((.5 + k * q / 1000) * 65535);
+        return v;
+      });
+      const all = [ring(rr, -.4, .9, .55), ring(rr, 1.3, .6, 1), ring(rr * .86, 1.9, .15, 1), ring(rr * .66, 1.5, -.3, .95), ring(rr * .30, 1.35, 0, .9), ring(rr * .12, 1.0, 0, .35)];
+      // The circumferential axis points along (ny, -nx, 0). Cross it
+      // with +Z and we face the cloth. Reverse each triangle on +X.
+      const face = (a: number, b: number, c: number) => {
+        if (s > 0) pile.tri(1, a, c, b);
+        else pile.tri(1, a, b, c);
+      };
+      for (let i = 0; i + 1 < all.length; i++) for (let c = 0; c < n; c++) {
+        const e = (c + 1) % n, a = all[i][c], b = all[i][e], x = all[i + 1][c], y = all[i + 1][e];
+        face(a, b, x);
+        face(b, y, x);
+      }
+      const q = all[5];
+      for (let c = 1; c + 1 < n; c++) face(q[0], q[c], q[c + 1]);
     }
   });
 }
