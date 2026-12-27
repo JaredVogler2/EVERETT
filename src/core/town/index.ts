@@ -122,7 +122,10 @@ export class Town implements TownApi {
     let i = D.next(to); if (i) this.look.stamp++;
     // A rules 8 diary may still have missed boats queued by journey index.
     // Keep its existing counts, including this morning's if already made.
-    if (!s.schoolFrom && to > s.now && (steps > 0 || !i)) s.schoolFrom = nextCountDay(s.now);
+    if (to > s.now && (steps > 0 || !i)) {
+      if (!s.schoolFrom) s.schoolFrom = nextCountDay(s.now);
+      if (!s.boardFrom) s.boardFrom = nextCountDay(s.now);
+    }
     while (i) { if (steps-- <= 0) return false; wake(s, i); i = D.next(to); }
     if (to > s.now) { s.now = to; this.look.stamp++; } return true;
   }

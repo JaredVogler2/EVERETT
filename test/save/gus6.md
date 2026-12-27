@@ -64,11 +64,19 @@ reached `ac20aa2c6cb91df0` and the old world reached `506b3b8d8aab9a25`.
 checkpoint `287cdcd74f2cfb3e`. The old town reached `f5f97a6525f67438`
 and the world reached `ab28f6b910c5b019`.
 
-The expected checksums in the test come from opening all three files with
-`keeper.importFile` at `856869f`, unpacking `doc.shelves.a.world` with
-`unpackWorld` from `src/core/world.ts`, and calling `world.digest('10')`.
+## The fourth file
+
+`gus10.everett` comes from `dfeb979`, seed 48, build label
+`rules-10-dfeb979`. Its 264,507 bytes include the original checkpoint
+`e7c804e9518b40b2`. The old town reached `4e48b1e5978d74e4` and the
+old world reached `67865f2bf2fa1570`.
+
+The expected checksums in the test come from opening all four files with
+`keeper.importFile` at `dfeb979`, unpacking `doc.shelves.a.world` with
+`unpackWorld` from `src/core/world.ts`, and calling `world.digest('11')`.
 Check `world.digest(doc.stamp.rules)` against the original saved checksum
 first. Only the rules label changes in that calculation. The checkpoint
 keeps the passengers already counted that morning and the journeys already
-queued. Future trips count pupils absent from school. If the workers vote
+queued. Starting at the next count, both pupils and workers miss their
+trip if still away at the time they would have to set off. If the workers vote
 to sell in the future, the buyer pays the offer they voted on.
