@@ -22,7 +22,13 @@ const shot = (id: string, bank: Shot['bank'], wide: View, tall: View, knot: V3, 
 export const NEAR = 14;
 export function between(a: { x: number; y: number; z: number }, b: Vector3, k: number, out = new Vector3()): Vector3 {
   const far = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z); if (far < NEAR) { const up = 4 * k * (1 - k); out.set(a.x, a.y, a.z).lerp(b, k); out.y += Math.max(.5, far * .075) * up; if (Math.abs(b.z - a.z) > 6 && a.x > 243 && b.x > 243) out.x += 3.2 * up; return out; }
-  const over = smooth(clamp((k - .1) / .8, 0, 1)), high = smooth(clamp(k / .38, 0, 1)) * smooth(clamp((1 - k) / .38, 0, 1)); out.set(a.x, a.y, a.z).lerp(b, over); out.y += (Math.min(32, 15.6 + Math.max(0, far - 60) * .05) - out.y) * high; return out;
+  const over = smooth(clamp((k - .1) / .8, 0, 1)), high = smooth(clamp(k / .38, 0, 1)) * smooth(clamp((1 - k) / .38, 0, 1));
+  // Allow for the tree crowns above the higher of the two landings.
+  // A fixed height above sea level cuts through the oak from the lane.
+  const roof = Math.max(15.6 + Math.max(0, far - 60) * .05, Math.max(a.y, b.y) + 9.3);
+  out.set(a.x, a.y, a.z).lerp(b, over);
+  out.y += (Math.min(32, roof) - out.y) * high;
+  return out;
 }
 export const SHOTS = {
   gate: { ...shot('gate', 'yard', [[-245.6, 3.9, 2.2], [-262, 4.9, -3.4], 58], [[-243.2, 3.9, 1.2], [-262, 5.2, -.6], 76], [-255.1, 3.3, 3.2], 46, [-267, 2.1, -5], [-242, 2.1, -7.5], [-254.2, .5], [-253.5, -.5], [-254.4, -1.9], [-253.4, -2.6], [-254, 2.1], [-253.2, 1.4]), within: [[-254.2, .7], [-253.6, -.2], [-257.6, -2.3], [-258.5, -1.8], [-260.6, 1.2], [-261.3, .4]] },
@@ -34,6 +40,8 @@ export const SHOTS = {
   north: shot('north', 'town', [[246.4, 3.9, -9], [254, 4.2, -26], 54], [[245.4, 3.9, -10], [253.6, 5.4, -26], 76], [252.75, 5.4, -26.6], 34, [254.2, 2.2, -30.4], [248.6, 2.1, -9.5], [250.6, -18.2], [251.4, -17.4], [248.2, -19], [247.4, -19.8], [251, -21.4], [250.2, -22.2]),
   south: shot('south', 'town', [[246.4, 3.9, 3.5], [254, 4.1, 26], 54], [[245.2, 3.9, 5.4], [253.4, 5.6, 20.6], 76], [253.05, 4.4, 14.8], 34, [254.2, 2.2, 28.8], [247.6, 2.1, 5.5], [251.4, 13.8], [252.2, 13], [248.2, 14.6], [247.4, 15.4], [251.4, 16.6], [250.6, 17.4]),
   rise: shot('rise', 'town', [[262, 6.4, -4], [312, 12.6, -9], 52], [[259.6, 5.9, -4], [300, 12.4, -5.6], 74], [276.48, 7.6, -.8], 60, [280.6, 6.4, -7.2], [258.6, 2.6, -4], [279, -4], [279, -5.2], [275, -6.8], [276.2, -6.8], [275, -2.4], [275.6, -3.4]),
+  oak: shot('oak', 'town', [[296.25, 10.14, -3.94], [292.85, 9.67, 4.95], 42], [[295.2, 10.13, -5.74], [293.62, 9.82, 5.46], 71], [292.08, 9.47, 5.61], 29,
+    [294.40, 8.0, -.44], [289.5, 7.45, -1.22], [293.57, -1.57], [294.51, -1.34], [295.46, -.93], [295.89, -1.71], [293.86, .41], [294.64, .41]),
   lane: shot('lane', 'town', [[247, 3.9, 41], [259, 4.3, 51], 54], [[246.4, 3.9, 41.6], [258.4, 5.2, 51.8], 76], [253.3, 3.9, 49.7], 30, [260.2, 2.4, 50.6], [246.6, 2.1, 56], [254.2, 48.8], [255, 48], [252.2, 48], [251.4, 48.8], [253.8, 45.6], [255, 45.6]),
   marsh: shot('marsh', 'town', [[256, 4.2, 214], [236, 5, 240], 54], [[256.4, 4.3, 213.4], [242, 5.4, 236], 76], [240.6, 4.3, 230.4], 40, [241.2, 3.4, 232], [262, 2.3, 208], [249.6, 221], [250.4, 222], [248.4, 222.8], [247.6, 223.8], [251.4, 219.6], [252.2, 220.6]),
 } satisfies Record<string, Shot>;
@@ -46,12 +54,12 @@ export const shotFor = (key: string): Shot => SHOTS[DECIDED[key] ?? 'stop'];
 /** Where something happened. */
 export const shotAt = (spot: SpotId | undefined): Shot | null => spot ? SHOTS[AT[spot] ?? 'stop'] : null;
 /** From where a place is looked at, for whatever there is a picture of. */
-export const PICTURED: Record<string, ShotId> = { works: 'gate', kitchen: 'gate', playSquare: 'green', green: 'green', square: 'stop', bait: 'bait', 'home:2': 'bait', 'home:12': 'green', hats: 'north', grocer: 'north', school: 'north', 'home:3': 'north', bread: 'south', repair: 'south', club: 'south', lane: 'south', 'home:8': 'south', lamp: 'rise', pump: 'rise', 'home:25': 'rise', 'home:27': 'rise' };
+export const PICTURED: Record<string, ShotId> = { works: 'gate', kitchen: 'gate', playSquare: 'green', green: 'green', square: 'stop', bait: 'bait', 'home:2': 'bait', 'home:12': 'green', hats: 'north', grocer: 'north', school: 'north', 'home:3': 'north', bread: 'south', repair: 'south', club: 'south', lane: 'south', 'home:8': 'south', lamp: 'rise', pump: 'rise', 'home:25': 'rise', 'home:27': 'rise', 'home:14': 'oak' };
 export const shotOf = (place: string, spot: SpotId | undefined): Shot => PICTURED[place] ? SHOTS[PICTURED[place]] : shotAt(spot) ?? SHOTS.stop;
 /** Where the end of a thread hangs on a place. */
 export const knotOf = (place: string, spot?: SpotId): V3 => shotOf(place, spot).knot;
 /** What there could be a loose end on, from wherever a scene is set. */
-const YARD = ['works', 'kitchen'], SQUARE = ['playSquare', 'square', 'bait', 'home:2', 'home:12'], ROAD = ['hats', 'grocer', 'home:3', 'bread', 'repair', 'club', 'lane', 'home:8'], HILL = ['lamp', 'pump', 'home:25', 'home:27'];
+const YARD = ['works', 'kitchen'], SQUARE = ['playSquare', 'square', 'bait', 'home:2', 'home:12'], ROAD = ['hats', 'grocer', 'home:3', 'bread', 'repair', 'club', 'lane', 'home:8'], HILL = ['lamp', 'pump', 'home:25', 'home:27', 'home:14'];
 export const LOOSE: Record<string, readonly string[]> = { yard: YARD, yardPier: YARD, pier: YARD, landing: SQUARE, shelter: SQUARE, fair: SQUARE, front: [...ROAD, ...SQUARE], rise: HILL, gusHouse: HILL };
 /** What there is to see from there. */
 export const AREAS: Record<Shot['bank'], readonly Area[]> = { yard: ['yard', 'works'], town: ['landing', 'rise', 'shops', 'hall', 'wren', 'marsh'] };

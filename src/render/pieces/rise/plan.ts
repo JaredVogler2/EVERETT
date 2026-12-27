@@ -43,6 +43,10 @@ export const LOTS: readonly Lot[] = [
 ];
 /** How far back the gardens go, north and south. */
 export const BACK = { n: -21.5, s: 12.4 } as const;
+/** Two one-room homes on either side of the lane. Shared with the far bank. */
+export const OAK = { x0: 290.90, x1: 296.35, z0: 5.85, z1: 11.64, door: 291.84, step: .215, eave: 2.63, ridge: 4.10, wall: 0x659694 } as const;
+export const HENS = { x0: 291.36, x1: 298.18, z0: -20.89, z1: -16.15, door: 296.91, step: .36, eave: 2.54, ridge: 3.74, wall: 0xd0baa1 } as const;
+export const OAK_TREE = { x: 288.46, z: 7.24 } as const;
 export const lot = (id: string): Lot => LOTS.find(l => l.id === id)!;
 
 // The buildings people go into, written once so that walls, floors, windows and

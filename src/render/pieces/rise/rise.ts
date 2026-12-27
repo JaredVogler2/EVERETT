@@ -61,7 +61,7 @@ function steps(k: Kit, x0: number, x1: number, n: number, z0: number, z1: number
 }
 
 /** Where people have made a way through their own wall. */
-export const GATES: Record<string, V2[]> = { lime: [], jasmine: [[270.4, 271.5]], gus: [[282.5, 283.9]], hens: [[301.2, 302.3]], vane: [[317.2, 318.3]], nell: [], pump: [[267.4, 275.4]], grape: [[284.4, 285.5]], oak: [], dell: [[301.2, 304.9]], top: [[320.4, 321.6]] };
+export const GATES: Record<string, V2[]> = { lime: [], jasmine: [[270.4, 271.5]], gus: [[282.5, 283.9]], hens: [[301.2, 302.3]], vane: [[317.2, 318.3]], nell: [], pump: [[267.4, 275.4]], grape: [[284.4, 285.5]], oak: [[293.65, 295.15]], dell: [[301.2, 304.9]], top: [[320.4, 321.6]] };
 export const wallTop = (l: Lot, x: number) => Math.max(l.y + 0.4, riseAt(x) + LIFT + 0.42);
 function walls(k: Kit) {
   for (const l of LOTS) {

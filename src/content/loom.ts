@@ -160,7 +160,7 @@ export function* loose(game: Game, places: readonly string[], t: number, runs = 
   } return null;
 }
 /** Places there is a picture of, from outside. */
-export const SPOTS: readonly string[] = ['works', 'playSquare', 'hats', 'bread', 'lane', 'kitchen', 'grocer', 'repair', 'club', 'square', 'bait', 'lamp', 'pump', 'home:2', 'home:12', 'home:3', 'home:25', 'home:8', 'home:27'];
+export const SPOTS: readonly string[] = ['works', 'playSquare', 'hats', 'bread', 'lane', 'kitchen', 'grocer', 'repair', 'club', 'square', 'bait', 'lamp', 'pump', 'home:2', 'home:12', 'home:3', 'home:25', 'home:8', 'home:27', 'home:14'];
 /** Twenty years on and more, from that evening alone: both towns by themselves, with nobody in the story lifting a finger. The biggest difference any one of the three makes to anything with the way back written down. */
 export function* ahead(game: Game, town: () => TownApi, year: number, halt: () => boolean = () => false): Generator<Work, Loose | null, void> {
   const w = game.lived(), c = chosen(w); if (!c) return null; const until = START + year * YEAR, live = function* (x: EveningChoices, n: number): Generator<Work, TownApi | null, void> { const g = alone(town().clone(), x, until); let r = g.next(); while (!r.done) { if (halt()) return null; yield { ...r.value, done: r.value.done + n * r.value.of, of: r.value.of * 4 }; r = g.next(); } return inside({ town: r.value } as unknown as World); };
@@ -230,7 +230,7 @@ export function told(mine: TownApi, other: TownApi, k: Skein, to: string): Row[]
       }
     }
     const put = (l: [number, string][], v: number, s: string): void => { l.push([v - (x.p > 40 ? 15 : 0), s]); }; if (here === 'died' && there === 'here') put(gain, 60, `${x.name} is alive.`); else if (here === 'here' && there === 'died') put(loss, 60, `${x.name} is dead.`);
-    else if (here === 'left' && there === 'here') put(gain, 40, `${x.name} lives here.`); else if (here === 'here' && there === 'left') put(loss, 40, `${x.name} has gone.`); else if (here === 'not yet' && there === 'here') put(gain, 45, `${x.name} lives here.`); else if (here === 'here' && there === 'not yet') put(loss, 45, `${x.name} isn’t in town.`);
+    else if (here === 'left' && there === 'here') put(gain, 40, `${x.name} lives in Bellwether.`); else if (here === 'here' && there === 'left') put(loss, 40, `${x.name} has left Bellwether.`); else if (here === 'not yet' && there === 'here') put(gain, 45, `${x.name} lives in Bellwether.`); else if (here === 'here' && there === 'not yet') put(loss, 45, `${x.name} isn’t in town.`);
     else if (here === 'here' && there === 'here' && age < 66 && age > 18) { if (!job(u) && job(v)) put(gain, 20, `${x.name} has work, as ${an(job(v))}.`); else if (job(u) && !job(v)) put(loss, 20, `${x.name} is out of work.`); }
   }
   const best = (l: [number, string][]): string => l.reduce((m, x) => x[0] > m[0] ? x : m)[1]; if (gain.length) out.push({ k: 'gain', text: best(gain) }); if (loss.length) out.push({ k: 'loss', text: best(loss) });

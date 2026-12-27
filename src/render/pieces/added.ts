@@ -24,14 +24,14 @@ export function planted(k: Kit, x: number, y: number, z: number, name: string, y
     const h = grown(0.8, 3.6, 11, years); bush(k, 0, 0, 0, { r: h * 0.44, h, seed, leaf: { ...GREEN.shrub, c: 0x36502c }, bloom: 0xc24d63, much: 26 });
   });
 }
-/** One step at a time is no good to everybody. From the door, along the wall, to the ground: one in ten. */
-export function ramp(k: Kit, x: number, y: number, z: number, ry: number, drop: number, side: 1 | -1, years: number) {
-  const L = Math.max(1.6, drop * 9), W = 1.15, wood = years < 3 ? tint(P.pale, 0xb99a6e) : years < 12 ? tint(P.deck, 0x8f7c66) : tint(P.pier, 0x857a6b); k.at(x, y, z, ry, k => {
+/** From the door, along the wall, to the ground. The long boards are cut to fit the lot. */
+export function ramp(k: Kit, x: number, y: number, z: number, ry: number, drop: number, side: 1 | -1, years: number, run = drop * 9) {
+  const L = Math.max(1.6, run), W = 1.15, wood = years < 3 ? tint(P.pale, 0xb99a6e) : years < 12 ? tint(P.deck, 0x8f7c66) : tint(P.pier, 0x857a6b); k.at(x, y, z, ry, k => {
     k.paint(wood); k.boards(W + 0.25, W, 0, -0.02, W / 2 + 0.03, { board: 0.14, thick: 0.035 }); const s = side, x0 = s * (W / 2 + 0.12), n = Math.round(L / 0.145), at = (t: number): V3 => [x0 + s * L * t, -0.02 - drop * t, W / 2 + 0.03];
     for (let i = 0; i < n; i++) { const a = at(i / n), b = at((i + 0.94) / n); k.quad(...(s > 0 ? [[a[0], a[1], W + 0.03], [b[0], b[1], W + 0.03], [b[0], b[1], 0.03], [a[0], a[1], 0.03]] : [[b[0], b[1], W + 0.03], [a[0], a[1], W + 0.03], [a[0], a[1], 0.03], [b[0], b[1], 0.03]]) as [V3, V3, V3, V3]); }
     for (const q of [0.06, W]) k.beam([x0, -0.13, q], [x0 + s * L, -0.13 - drop + 0.06, q], 0.045, 0.17); for (let i = 0; i <= Math.ceil(L / 1.3); i++) { const t = Math.min(1, i * 1.3 / L), p = at(t); for (const q of [0.05, W + 0.01]) { k.box(0.08, 0.94 + (drop * (1 - t)), 0.08, p[0], -drop - 0.03, q, { bottom: true }); } }
     k.paint(tint(P.white, 0xd3cbb6)); for (const q of [0.05, W + 0.01]) for (const h of [0.52, 0.9]) k.beam([x0, h - 0.02, q], [x0 + s * L, h - 0.02 - drop, q], 0.05, h > 0.6 ? 0.075 : 0.045); railing(k, [-s * (W / 2 + 0.1), -0.02, 0.05], [-s * (W / 2 + 0.1), -0.02, W + 0.05], tint(P.white, 0xd3cbb6), { h: 0.9, bal: 0.2, ends: false, every: 9 });
-    const mid = at(0.5); k.at(mid[0], 0, mid[2], 0, k => k.floor(L, W, 0, s > 0 ? -0.02 : -0.02 - drop, 0, s > 0 ? -0.02 - drop : -0.02)); k.floor(W + 0.25, W, 0, -0.02, W / 2);
+    const mid = at(0.5); k.at(mid[0], 0, mid[2], 0, k => k.floor(L, W, 0, s > 0 ? -0.02 : -0.02 - drop, 0, s > 0 ? -0.02 - drop : -0.02)); k.floor(W + 0.25, W, 0, -0.02, W / 2 + .03);
   });
 }
 /** A bench by the water, and whose it is, on a plate the size of a hand. Faces along +z from where it stands. */

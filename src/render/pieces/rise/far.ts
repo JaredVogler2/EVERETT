@@ -8,7 +8,7 @@ import { P } from '../palette.ts';
 import { bench, dip, hash, lit, mix, TAU, tint } from './bits.ts';
 import { dune, GROVE } from './gardens.ts';
 import { workshopsFar } from '../water/shops.ts';
-import { BACK, DELL, GUS, LAMP, LOTS, NELL, RISE, STREET, Y, climbCuts, flag, hillAt, riseAt } from './plan.ts';
+import { BACK, HENS, OAK, OAK_TREE, DELL, GUS, LAMP, LOTS, NELL, RISE, STREET, Y, climbCuts, flag, hillAt, lot, riseAt } from './plan.ts';
 import { POLES } from './street.ts';
 
 type Opt = Record<string, string | number | boolean>;
@@ -30,11 +30,13 @@ const HOUSES: readonly House[] = [
   // Up the hill, where the evening gets to last.
   [269.9, 277, -20.4, -13.4, 5.85, 9.05, 10.85, 'x', 0xd8c79d, TIN, [[-18.2, 7.7, 1], [-15.2, 7.7, 0]]], [GUS.x0, GUS.x1, GUS.z0, GUS.z1, 7, GUS.eave, GUS.ridge, 'x', 0x9b9284, 0x6f574a, [[-15.6, 9.1, 1]]], [307.4, 316.2, -20.2, -13.2, 10.8, 14.1, 15.8, 'x', 0x8f9f86, SHAKE, [[-16.7, 12.8, 1]]],
   [268.75, 273.65, 5.3, 8.9, 4.6, 7.36, 8.77, 'z', 0x80594b, 0x5a6160], [277, 284, 4.4, 11, 6.9, 9.95, 11.5, 'x', 0xc0a264, RED, [[6.4, 8.7, 0], [9.2, 8.7, 1]]], [DELL.x0, DELL.x1, DELL.z0, DELL.z1, 9.2, DELL.eave, DELL.ridge, 'x', 0x4d7577, 0x5d5750, [[6.9, 11.7, 1], [9.8, 11.7, 0]]], [312.6, 320, 4.2, 10.8, 12, 15.05, 16.45, 'z', 0xb58474, SLATE, [[7.5, 13.9, 1]]],
+  [OAK.x0, OAK.x1, OAK.z0, OAK.z1, lot('oak').y, lot('oak').y + OAK.step + OAK.eave, lot('oak').y + OAK.step + OAK.ridge, 'z', OAK.wall, TIN, [[7.93, 9.66, 1], [10.42, 9.66, 0]]],
+  [HENS.x0, HENS.x1, HENS.z0, HENS.z1, lot('hens').y, lot('hens').y + HENS.step + HENS.eave, lot('hens').y + HENS.step + HENS.ridge, 'x', HENS.wall, RED, [[-18.99, 10.28, 0]]],
   // Behind.
   [268, 275.5, -32, -26, 4.6, 8.3, 9.8, 'x', 0xcdbf9d, RED, [[-30, 7, 1], [-27.7, 7, 0]]], [287, 294, -34, -27.5, 6.6, 10.4, 11.9, 'x', 0x5f7f80, TIN, [[-30.6, 9.2, 1]]], [302, 310, -40, -33.5, 7.6, 11.6, 13.1, 'z', 0xc9c3b2, SHAKE, [[-36.8, 10.4, 0]]], [269, 276, 21, 27.4, 4.8, 8.6, 10.1, 'x', 0x84947c, TIN, [[22.9, 7.3, 1], [25.4, 7.3, 0]]], [284, 291.4, 26, 32, 5.6, 9.5, 11, 'x', 0xa87868, SLATE, [[29, 8.2, 1]]], [301, 308, 20, 26.5, 8, 12, 13.5, 'z', 0xd5c6a0, RED, [[23.2, 10.7, 0]]], [316, 323.5, 24, 30, 9, 13, 14.5, 'x', 0x8399a2, SHAKE, [[27, 11.7, 1]]],
 ];
 /** Which place in the record each of them is, in the order they stand up there. A shop and the rooms over it are two. */
-const WHO: readonly (string | readonly [string, string] | null)[] = ['school', 'hats', ['grocer', 'mabel'], 'corner', 'nell', 'rose', 'repair', ['bread', 'breadRooms'], 'club', 'frontSouth.0', 'frontSouth.1', 'riseMid.0', 'gus', 'vane', ['pump', 'pumpRooms'], 'riseMid.1', 'dell', 'top'];
+const WHO: readonly (string | readonly [string, string] | null)[] = ['school', 'hats', ['grocer', 'mabel'], 'corner', 'nell', 'rose', 'repair', ['bread', 'breadRooms'], 'club', 'frontSouth.0', 'frontSouth.1', 'riseMid.0', 'gus', 'vane', ['pump', 'pumpRooms'], 'riseMid.1', 'dell', 'top', 'oak', 'hens'];
 const luma = (c: number) => ((c >> 16) * .3 + (c >> 8 & 255) * .59 + (c & 255) * .11) / 255;
 const LIT: Paint = { c: 0xe0a95e, m: M.glass, glow: 0.62, vary: 0.05 }, DARK: Paint = { c: 0x38424a, m: M.glass, vary: 0.05 }, BOARD: Paint = { c: 0x8c8172, m: M.wood, v: 2, vary: 0.06 };
 /** From over the water a window is a pale edge round a dark place, with a bar across it. Boards have the edge and nothing else. */
@@ -68,7 +70,7 @@ export function riseFar(opt?: Opt): Mesh {
   workshopsFar(k);
   // Everything green. The oak in the corner garden first, because it was.
   const grow = (kind: number, x: number, y: number, z: number, high: number, seed: number) => k.plant(kind, x, y - 0.1, z, high, { wide: hash(seed, 3) < 0.5 ? -1 : 1, tint: hash(seed, 5), deep: 0.1 });
-  grow(KIND.spread, 292.4, 7.6, 6.4, 9.6, 1); grow(KIND.oak, 256.4, 2.1, 88, 9.4, 2);
+  grow(KIND.spread, OAK_TREE.x, lot('oak').y, OAK_TREE.z, 8.7, 1); grow(KIND.oak, 256.4, 2.1, 88, 9.4, 2);
   GROVE.forEach((_, i) => dune(k, i));
   for (const [i, [x, y, z, h]] of ([[278.6, 6.4, -19.8, 5.4], [321.4, 12, 9.6, 6.2], [264.6, 2.1, -39.4, 6.6], [254.6, 2.1, 62.9, 6.4]] as const).entries()) grow(i % 2 ? KIND.palm : KIND.squat, x, y, z, h + 2.3, i);
   // Poles, and the lamps that go up the hill one at a time.

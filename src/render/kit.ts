@@ -147,6 +147,13 @@ export class Kit {
   }
   range(a: number, b: number) { return a + (b - a) * this.rand(); }
   pick<T>(list: readonly T[]): T { return list[Math.floor(this.rand() * list.length)]; }
+  /** A change at one address should never move a branch on the next lot. */
+  seeded(seed: number, build: (k: this) => void): this {
+    const was = this.seed;
+    this.seed = seed >>> 0 || 1;
+    try { build(this); } finally { this.seed = was; }
+    return this;
+  }
 
   // ---- state
   paint(p: Paint | number): this {

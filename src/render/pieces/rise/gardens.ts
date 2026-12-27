@@ -10,7 +10,7 @@ import { P } from '../palette.ts';
 import { bar, bench, card, chimney, dip, door, gabled, HALF, hash, type Hole, lapped, lay, lerp, mix, panel, pitch, plain, post, railing, rod, steps, stroke, TAU, tint, trim, plate } from './bits.ts';
 import { aerial, window_, type Life } from './facade.ts';
 import { banana, hen, lump, oak, palm, pot, potted, reeds, seaGrape, spray, weed } from './green.ts';
-import { BACK, LOTS, RISE, TURF, block, climbCuts, flat, hillAt, lot, riseAt, type Lot } from './plan.ts';
+import { BACK, HENS, OAK, OAK_TREE, LOTS, RISE, TURF, block, climbCuts, flat, hillAt, lot, riseAt, type Lot } from './plan.ts';
 import { GATES } from './rise.ts';
 import { TIN, bucket, chair, crate, stool, table, washing } from './things.ts';
 import { side, type Box, type Side } from './rooms.ts';
@@ -76,6 +76,107 @@ function lots(k: Kit) {
   // Dell's ground is a slope that gave up being level; the pump's is swept.
   const d = lot('dell'); for (const [a, b] of [[297, 301.2], [301.2, 303], [303, 304.9], [304.9, 309.6]]) yard(k, d, a, RISE.z1, b, BACK.s, (x, z) => z > 1.1 ? d.y : lerp(a > 300 && a < 304 ? riseAt(x) + 0.12 : d.y, d.y, (z - RISE.z1) / (1.1 - RISE.z1)));
 }
+/** The steps and the landing have the same door. The ground at the toe of the
+ * ramp and the gate are level. Only the record can change the way up. */
+function doorstep(k: Kit, x: number, y: number, z: number, face: number, drop: number, h: Kept | null, open: boolean) {
+  const put = h?.a?.find(a => a[0] === 'ramp'), L = 12 * drop;
+  if (put) {
+    ramp(k, x, y + .02, z, face, drop, -1, put[1], L);
+    if (open) k.at(x, y, z, face, k => {
+      // A shoulder can't pass through the rail. Leave the last turn clear.
+      railing(k, [-.685, 0, 1.16], [.68, 0, 1.16], tint(P.white, 0xd3cbb6), { h: .9, bal: .2, every: 2 });
+      k.solid(L + 1.38, .07, -L / 2, 1.16, -drop, drop + .95);
+      k.solid(.06, 1.16, .68, .60, -drop, drop + .95);
+    });
+  } else k.at(x, y - drop, z, face, k => {
+    const steps = Math.ceil(drop / .18);
+    for (let i = 0; i < steps; i++) {
+      const d = i ? .32 : .76, h = drop * (1 - i / steps), mid = i ? .76 + .32 * (i - .5) : .38;
+      k.paint(tint(P.brick, 0x856054)).box(1.28, h - .018, d, 0, 0, mid);
+      k.paint(tint(P.stone, 0xb9ad96)).box(1.36, .034, d + .034, 0, h - .034, mid);
+      if (open) k.floor(1.36, d + .02, 0, h, mid);
+    }
+  });
+}
+/** 73 Cooper's Rise. The house sits back from the low spot in the wall,
+ * with the big oak to the west and the rain barrel under the lowest elbow. */
+function underTheOak(k: Kit, h: Kept | null) {
+  const b = OAK, oy = lot('oak').y, y = oy + b.step, z = b.z0, door = b.door;
+  const blue = tint(P.teal, b.wall), cream = tint(P.cream, 0xe5dbc4), plum = tint(P.river, 0x523e39);
+  living(k, h, b.wall, k => {
+    house(k, { b, y, eave: b.eave, ridge: b.ridge, along: 'z', wall: blue, roof: IRON, trim: cream, row: .16, stack: [295.6, 9.8],
+      wins: { n: [[.20, .71, 'dark'], [.49, .71, 'lit']], w: [[.36, .74, 'lit'], [.79, .74, 'dark']], e: [[.28, .72, 'lit']], s: [[.46, .71, 'dark']] },
+      door: { s: 'n', at: (b.x1 - door) / (b.x1 - b.x0), paint: plum } });
+    k.at(door, y, z, Math.PI, k => {
+      // A tin hood, hung from two mismatched brackets.
+      pitch(k, tint(P.iron9, 0x756e63), [-.89, 2.22, .94], [.89, 2.22, .94], [.89, 2.49, 0], [-.89, 2.49, 0], { sheet: .62, under: cream });
+      for (const s of [-.73, .73]) {
+        k.paint(cream).box(.05, .63, .08, s, 1.84, .08).beam([s, 1.91, .10], [s, 2.22, .78], .045, .065);
+        k.paint(plum).box(.085, .06, .96, s, 2.16, .48);
+      }
+      // The cheap enamel number and the two screws that outlasted the paint.
+      k.at(-.84, 1.54, .1, 0, k => {
+        k.paint(tint(P.navy, 0x203e4a)).box(.35, .205, .028, 0, -.04, 0);
+        k.paint(cream).letters('73', .126, 0, 0, .017, { weight: .017 });
+        for (const x of [-.145, .145]) k.paint(P.brass).box(.013, .013, .008, x, .057, .018);
+      });
+      k.paint(P.brass).box(.06, .075, .03, -.84, 1.15, .068);
+    });
+    k.paint(TIN);
+    const pipeX = b.x1 + .32, drain = z + .74, lip = y + b.eave - .167;
+    k.beam([pipeX, lip, z - .25], [pipeX, lip, b.z1 + .27], .118, .078);
+    k.tube([[pipeX, lip, drain + .33], [b.x1 + .09, oy + 2.39, drain + .33], [b.x1 + .09, oy + .94, drain + .33], [pipeX, oy + .82, drain]], .038, 7);
+    k.paint(tint(P.pier, 0x6a5541)).lathe([[.24, 0], [.29, .37], [.244, .75]], 14, pipeX, oy, drain);
+    for (const v of [.12, .60]) k.paint(TIN).cyl(.282, .046, pipeX, oy + v, drain, 14);
+    k.paint(tint(P.iron, 0x2f3935)).cyl(.233, .009, pipeX, oy + .751, drain, 14);
+  });
+  const [tx, tz] = [OAK_TREE.x, OAK_TREE.z];
+  heap(k, STRAW, tx, tz, 2.3, 3.6, { y: () => oy, lift: .016, mid: .095, seed: 4 });
+  oak(k, tx, oy, tz, { r: 6.3, rz: 5.4, h: 5.6, dome: 2.3, trunk: .62, seed: 6843, shift: [-.4, -1.1], moss: 1, lean: [-.2, -.3],
+    keep: (x, z, y) => z > .9 && (x < 290.1 || z < 4.7 || y > 13.7) });
+  // The plank and swing were here long before the last coat of paint.
+  k.paint(P.timber).box(1.86, .06, .32, 289.55, oy + .4, 4.92);
+  for (const x of [288.86, 290.24]) k.paint(P.stone).box(.28, .4, .26, x, oy, 4.92, { bottom: true });
+  k.paint(tint(P.pier, 0x554535)).tube([[tx - .12, oy + 2.65, tz], [288.26, oy + 3.46, 5.21], [288.88, oy + 3.96, 3.25], [289.1, oy + 4.2, 1.67]], t => .22 - t * .178, 7);
+  for (const q of [2.70, 3.15]) {
+    const u = (3.25 - q) / 1.58;
+    k.paint(P.rope); rod(k, [288.88 + .22 * u, oy + 3.96 + .24 * u, q], [288.93, oy + .62, q], .012, 4);
+  }
+  k.paint(P.deck).box(.23, .038, .6, 288.93, oy + .60, 2.92);
+  // Crushed shells run in at the break in the wall, fork toward the step,
+  // and widen on the right where the rain barrel is.
+  const path: V2[] = [[294.39, -.45], [294.40, .48], [294.6, 1.36], [294.62, 2.38], [295.07, 3.4], [295.68, 4.05], [295.91, 5.28]];
+  trail(k, SANDY, path, .58, { y: () => oy, lift: .023, seed: 73 });
+  for (let i = 0; i < 5; i++) {
+    const x = 294.13 - .57 * i, z = 2.84 + .42 * i;
+    k.at(x, oy + .012, z, -.6 + .12 * k.rand(), k => k.paint(tint(P.stone, 0x9d9687)).box(.56, .026, .62, 0, 0, 0));
+  }
+  for (const [x, z, r] of [[290.76, 5.32, .19], [290.47, 5.16, .12]] as const) pot(k, x, oy, z, r, r * 1.5);
+  potted(k, 290.76, oy + .27, 5.32, 'geranium', 1.5);
+  for (const [x, z] of [[293, .28], [292.7, .41], [295.71, .22], [291.2, .1], [290.23, 4.92], [296.64, 4.16]]) weed(k, x, oy, z, .32, 6);
+  flat(k, 286.45, RISE.z1, 296.97, 5.88, oy);
+  block(k, 286.35, RISE.z1, 286.35, z, oy, 1.2);
+  block(k, 296.97, RISE.z1, 296.97, z, oy, 1.2);
+  block(k, 286.35, z, 296.97, z, oy, 2.3);
+  k.solid(1.87, .34, 289.55, 4.92, oy, .47).solid(.25, .62, 288.93, 2.92, oy, 1.8);
+  const tree = h?.a?.find(a => a[0] === 'tree');
+  if (tree) sapling(k, 291.78, oy, .96, tree[2] ?? '', tree[1], 73);
+  doorstep(k, door, y, z, Math.PI, b.step, h, true);
+}
+/** Across the Rise, behind the hens. A low roof with one long wall to the path. */
+function behindTheHens(k: Kit, h: Kept | null) {
+  const b = HENS, ground = lot('hens').y, y = ground + b.step;
+  living(k, h, b.wall, k => house(k, { b, y, eave: b.eave, ridge: b.ridge, along: 'x', wall: tint(P.cream, b.wall), roof: RED, trim: WHITE, row: .20, stack: [292.15, -19.15],
+    wins: { s: [[.17, .72, 'lit'], [.45, .72, 'dark']], w: [[.40, .69, 'dark']], n: [[.32, .72, 'lit']], e: [[.23, .71, 'dark'], [.67, .71, 'lit']] },
+    door: { s: 's', at: (b.door - b.x0) / (b.x1 - b.x0), paint: tint(P.river, 0x435e50) } }));
+  k.paint(tint(P.river, 0x344b42)).box(.34, .20, .04, b.door - .83, y + 1.50, b.z1 + .03);
+  k.paint(WHITE).letters('36', .124, b.door - .83, y + 1.54, b.z1 + .052, { weight: .016 });
+  bucket(k, 298.09, ground, -15.68);
+  const tree = h?.a?.find(a => a[0] === 'tree');
+  if (tree) sapling(k, 300.8, ground, -18.05, tree[2] ?? '', tree[1], 36);
+  doorstep(k, b.door, y, b.z1, 0, b.step, h, false);
+}
+
 function planted(k: Kit, at: Told) {
   // Limes, and a shed kept for the sake of its door.
   for (const [x, z] of [[264.4, -10.4], [267.2, -12.6], [264.0, -14.6]] as const) { tree(k, x, 4.55, z, 2.0, 1.1, { n: 3, leaves: 20, c: 0x4c6a3a }); for (let i = 0; i < 7; i++) { const a = i * 0.9 + x, q = 0.85 + 0.2 * k.rand(); k.paint({ c: i % 3 ? 0x9aa84a : 0xc0b24e, m: M.paint, vary: 0.08 }).lathe([[0.004, -0.045], [0.045, 0], [0.004, 0.045]], 5, x + Math.cos(a) * q, 4.55 + 1.15 + 0.35 * k.rand(), z + Math.sin(a) * q, { caps: false }); } }
@@ -102,8 +203,8 @@ function planted(k: Kit, at: Told) {
   // South side: a yellow cottage behind the sea grape.
   const py = lot('grape').y; living(k, at('riseMid.1'), 0xc0a264, k => house(k, { b: { x0: 277.0, x1: 284.0, z0: 4.4, z1: 11.0 }, y: py + 0.45, eave: 2.55, ridge: 4.1, along: 'x', wall: tint(P.mustard, 0xc0a264), roof: RED, trim: WHITE, stack: [282.8, 8.2], wins: { w: [[0.3, 0.7, 'dark'], [0.72, 0.7, 'lit']], n: [[0.2, 0.7, 'lit'], [0.8, 0.7, 'dark']], e: [[0.6, 0.7, 'lit']], s: [[0.5, 0.7, 'dark']] }, door: { s: 'n', at: 0.5, paint: tint(P.river, 0x35564f) } })); k.at(280.5, py, 4.4, Math.PI, k => { k.paint(P.concrete).box(1.4, 0.4, 0.5, 0, 0, 0.25).box(1.4, 0.2, 0.35, 0, 0, 0.66); k.at(1.7, 0, 0.7, -0.4, k => { chair(k, tint(P.white, 0xc2bba8)); }); }); for (let i = 0; i < 4; i++) k.paint(tint(P.stone, 0x8a8374)).box(0.55, 0.03, 0.4, 284.8 - i * 0.95, py, 0.7 + i * 0.75);
   washing(k, [284.4, py + 2.1, 4.2], [286.0 + 0.1, py + 2.0, 11.6], [{ what: 'shirt', c: 0xb0806a }, { what: 'towel', c: 0x8fa39a }, { what: 'sheet', c: 0xd9cda9 }, { what: 'vest', c: 0xd8d2c0 }], { sag: 0.12 }); k.paint(P.pier).box(0.09, 2.2, 0.09, 284.35, py, 4.15).box(0.09, 2.2, 0.09, 286.1, py, 11.65);
-  // The oak everybody steers by. A plank between two roots, a swing nobody admits to.
-  const oy = lot('oak').y; heap(k, STRAW, 292.2, 6.2, 4.6, 3.7, { y: () => oy, lift: 0.02, mid: 0.12, seed: 4 }); oak(k, 292.4, oy, 6.4, { r: 6.3, rz: 5.4, h: 5.6, dome: 2.3, n: 32, limbs: 7, trunk: 0.62, leaves: 50, leaf: 0.38, lump: 1.04, shift: [-0.6, -1.1], moss: 1, lean: [-0.2, -0.3], keep: (x, z) => z > 0.9 || x < 291 }); k.paint(P.timber).box(1.9, 0.06, 0.3, 291.1, oy + 0.4, 4.6); for (const x of [290.4, 291.8]) k.paint(P.stone).box(0.28, 0.4, 0.26, x, oy, 4.6, { bottom: true }); k.paint(P.rope); for (const z of [2.7, 3.15]) rod(k, [289.0, oy + 4.7, z + 0.1], [289.0, oy + 0.62, z], 0.012, 4); k.paint(P.deck).box(0.22, 0.03, 0.6, 289.0, oy + 0.6, 2.92); k.at(295.6, oy, 9.8, -0.4, k => { k.paint(P.pale); crate(k, 0.5, 0.3, 0.36); });
+  k.seeded(3611, k => behindTheHens(k, at('hens')));
+  k.seeded(7311, k => underTheOak(k, at('oak')));
   // Up top: a flat-roofed box that somebody got permission for.
   const ty = lot('top').y; living(k, at('top'), 0xb58474, k => house(k, { b: { x0: 312.6, x1: 320.0, z0: 4.2, z1: 10.8 }, y: ty + 0.4, eave: 2.6, ridge: 4.0, along: 'z', wall: tint(P.rose, 0xb58474), plaster: true, roof: SLATE, sheet: 9, trim: tint(P.cream, 0xddd0b2), stack: [318.8, 9.0], wins: { w: [[0.5, 0.7, 'lit']], n: [[0.2, 0.7, 'dark'], [0.78, 0.7, 'lit']], e: [[0.5, 0.7, 'lit']] }, door: { s: 'n', at: 0.5, paint: tint(P.navy, 0x34485a) } })); more(k, at('top'), { door: [316.3, ty + 0.4, 4.2, Math.PI, 0.4, 1], tree: [320.6, ty, 1.6] }); seaGrape(k, 311.0, ty, 2.4, 1.8, 1.0, 26); palm(k, 321.4, ty, 9.6, 6.2, [0.7, 0.3], 12, 5); k.at(318.8, ty, 2.0, 0.4, k => { table(k, 0.8, 0.8, 0.7, P.pier, P.pier); k.at(0.75, 0, 0.1, -HALF, k => stool(k, P.pale)); }); pot(k, 317.3, ty, 3.8, 0.17, 0.25); potted(k, 317.3, ty + 0.23, 3.8, 'geranium', 1.4);
   // Nell's yard, which is mostly bicycle.

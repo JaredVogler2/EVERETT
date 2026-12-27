@@ -152,7 +152,7 @@ test('the comparison says who is in town that day, even if someone is coming tom
   must(left, { k: 'leave', who: ari });
   page.t += DAY; left.advance(page.t); earlier.advance(page.t);
   assert.equal(left.stood(ari, page.t)?.is, 'left');
-  assert.equal(told(left, earlier, page, 'hold').find(r => r.k === 'gain')?.text, 'Ari lives here.');
+  assert.equal(told(left, earlier, page, 'hold').find(r => r.k === 'gain')?.text, 'Ari lives in Bellwether.');
 });
 
 test('an empty union kitchen and a shop offered for rent are described differently', () => {
