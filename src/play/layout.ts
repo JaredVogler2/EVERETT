@@ -145,6 +145,9 @@ export const NOTES: Record<string, Note> = {
 /** Where to look for something that has no anchor of its own. */
 /** How far a thing reaches to either side of the point its name stands for, and up and down from it, meters. Words about it stand clear of that. */
 export const SMALL: readonly [number, number] = [.11, .11];
+// Distances down from the swivel in bellCord. The waist is the place
+// to point to, and the rings at both ends should show past the words.
+export const PULL = { top: .654, waist: .703, foot: .749, clear: .036 };
 export const REACH: Record<string, readonly [number, number]> = {
   ferry: [2.4, 1.4], launch: [2, 1], bus: [2.2, 1.1], rowboat: [1.2, .4], gate: [.9, .8], 'hall.door': [.9, 1.05], 'gus.door': [.46, .95], 'home.door': [.46, .95], 'ferry.door': [.4, .9], 'bus.door': [.42, .95], 'floor.door': [.9, 1], 'hall.crowd': [1.5, .5], 'office.stairs': [.6, .5], 'rise.foot': [.5, .4],
   'ferry.wheel': [.46, .46], 'ferry.chart': [.45, .3], 'ferry.radio': [.19, .13], 'ferry.cord': [.07, .3], 'ferry.clock': [.13, .13], 'ferry.wing': [.6, .4], 'ferry.dellRail': [.4, .3], 'ferry.socks': [.3, .16], 'ferry.shelf': [.4, .16], 'row.oars': [.5, .2], 'landing.boat': [1.1, .4], 'landing.clock': [.3, .3], 'landing.pots': [.6, .4],

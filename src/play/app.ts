@@ -29,7 +29,7 @@ import { Input } from './input.ts';
 import { Link } from './link.ts';
 import { SPUN, YARN, Performer } from './performer.ts';
 import { Pulse, clamp, turnBy } from './pulse.ts';
-import { REACH, SMALL } from './layout.ts';
+import { PULL, REACH, SMALL } from './layout.ts';
 import { Reader } from './read.ts';
 import { TownSet } from './set.ts';
 import { keepSettings, loadSettings, type Settings } from './settings.ts';
@@ -246,16 +246,33 @@ export class App {
   /** Things a long way off that somebody is standing in front of. It takes a clear step to the side to see them again, or a label would come and go as people breathe. */
   private behind = new Set<string>();
   private see(a: Act): Seen | null {
-    if (!a.on || (a.on === 'me' && this.frame?.desk)) return null; if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6, free: true }; const cam = this.stage!.camera; this.performer.point(a.on, this.v); const who = /^p:/.test(a.on); if (who) this.v.y -= Math.min(.42, .1 + .25 * this.v.distanceTo(this.eye.at)); const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); let front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
+    if (!a.on || (a.on === 'me' && this.frame?.desk)) return null;
+    if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6, free: true };
+    const cam = this.stage!.camera, who = /^p:/.test(a.on);
+    if (a.on === 'ferry.cord') this.set.cord.localToWorld(this.v.set(0, -PULL.waist, 0));
+    else this.performer.point(a.on, this.v);
+    if (who) this.v.y -= Math.min(.42, .1 + .25 * this.v.distanceTo(this.eye.at));
+    if (a.on === 'ferry.socks') this.v.y -= .026; // the wool, just below the cuff
+    const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); let front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (front && this.v.y < -.9 && far < 1.7 && /\.drum$/.test(a.on)) return { x: w / 2, y: h * .74, front: true, side, far, free: true }; // it's in your lap, and nobody looks at their own knees while there are people to look at
     if (front && !who && far > 8) { const x = (this.v.x + 1) / 2 * w, y = (1 - this.v.y) / 2 * h, m = this.behind.has(a.id) ? 26 : 0; if (this.bodies.some(b => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m)) { this.behind.add(a.id); front = false; } else this.behind.delete(a.id); }
     const k = h / (2 * Math.tan(cam.fov * Math.PI / 360)) / Math.max(.2, far), known = REACH[a.on], [a0, a1] = who ? [.27, .42] : known ?? SMALL, most = Math.min(w, h) * (known ? .6 : .34), t = Math.tan(cam.fov * Math.PI / 360), wide = 1 + (this.v.x * t * cam.aspect) ** 2, high = 1 + (this.v.y * t) ** 2; /* A picture is stretched toward its edges. */ return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far, rx: clamp(a0 * k * wide, 9, most), ry: clamp(a1 * k * high, 9, most), hem: who };
   }
-  /** What a label should not cover: faces, and the clock; and if there is room, the rest of anybody. */
+  /** Leave faces, the clock and the bell pull clear. */
   private bodies: Rect[] = [];
   private faces(w: number, h: number): Disc[] {
     const out: Disc[] = [], bodies: Rect[] = this.bodies = [], cam = this.stage!.camera, k = h / (2 * Math.tan(cam.fov * Math.PI / 360)), add = (p: Vector3, size: number, body = true) => { const d = p.distanceTo(this.eye.at); if (d > 26) return; p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return; const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, m = k / d; out.push({ x, y, r: Math.max(12, size * m) }); if (body) bodies.push({ x: x - .25 * m, y: y - .15 * m, w: .5 * m, h: 1.1 * m }); };
-    for (const pid of this.actors.cast.keys()) if (pid !== this.performer.you) { const e = this.actors.point(pid, 'eyes'); if (e) add(e.clone(), .17); } this.crowd.faces(e => add(e, .17)); if (this.set.has('ferry.clock') && this.eye.body === this.set.bodies.ferry) add(this.set.where('ferry.clock').at.clone(), .17, false); return out;
+    for (const pid of this.actors.cast.keys()) if (pid !== this.performer.you) { const e = this.actors.point(pid, 'eyes'); if (e) add(e.clone(), .17); }
+    this.crowd.faces(e => add(e, .17));
+    if (this.eye.body === this.set.bodies.ferry) {
+      if (this.set.has('ferry.clock')) add(this.set.where('ferry.clock').at.clone(), .17, false);
+      if (this.handles.acts.some(a => a.on === 'ferry.cord')) {
+        for (const at of [PULL.top, PULL.waist, PULL.foot]) {
+          add(this.set.cord.localToWorld(this.v.set(0, -at, 0)), PULL.clear, false);
+        }
+      }
+    }
+    return out;
   }
   /** Sound you can see. */
   private ripple(at: Vector3, k = 1) { const cam = this.stage!.camera, p = at.clone().project(cam), w = this.canvas.clientWidth, h = this.canvas.clientHeight, r = el('i', 'ring'), front = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; let x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h; if (!front) { x = turnBy(this.eye.yaw, this.eye.toward(at).yaw) > 0 ? 0 : w; y = h * .45; } r.style.left = x + 'px'; r.style.top = y + 'px'; r.style.setProperty('--k', String(Math.abs(k))); if (k < 0) r.classList.add('in'); this.rings.append(r); r.addEventListener('animationend', () => r.remove()); if (this.rings.childElementCount > 14) this.rings.firstElementChild!.remove(); }
