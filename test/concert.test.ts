@@ -146,7 +146,14 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
       const near = CLOSE['spit.' + name], at = () => point(name);
       eye.attend(at, { force: true, rate: 2.6, hold: !!near });
       if (near) eye.peer(at, ...near);
-      for (let i = 0; i < seconds * 30; i++) eye.update(1 / 30, i / 30);
+      for (let i = 0; i < seconds * 30; i++) {
+        const yaw = eye.yaw;
+        eye.update(1 / 30, i / 30);
+        // A single turn between the two magnified views swept almost a
+        // quarter of the width per step. Turn back through the band first.
+        const width = 2 * Math.atan(aspect * Math.tan(cam.fov * Math.PI / 360));
+        assert.ok(Math.abs(eye.yaw - yaw) < width / 9, name + ' turns at the wider angle');
+      }
       cam.updateMatrixWorld();
     };
     for (const bank of ['yard', 'town'] as const) {
