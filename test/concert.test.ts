@@ -91,6 +91,7 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
   assert.ok(bar.anchors['spit.lamp0'][1] > .81);
   // The damp patches are in the sand mesh, so a rising surface leaves
   // nothing stuck to the water under the musicians.
+  assert.ok(bar.more);
   for (const name of ['spit.mike', 'spit.b', 'spit.c', 'spit.o']) {
     const [x, y, z] = bar.marks[name].at;
     let dark = false;
