@@ -70,7 +70,15 @@ export class Bounce {
     for (const d of this.dens.values()) if (d.to && d.from) { d.over = Math.min(1, d.over! + dt / .4); d.data = d.over < 1 ? between(d.from, d.to, d.over) : d.to; if (d.over >= 1) d.from = d.to = undefined; if (!this.fresh.includes(d)) this.fresh.push(d); }
     const to = this.wide ? 1 : 0, on = bounced.uOpenOn; on.value = to > on.value ? Math.min(to, on.value + (look.uFade.value > .9 ? 1 : dt / 1.6)) : to; if (!this.fresh.length) return; const gl = r.getContext() as WebGL2RenderingContext;
     for (const d of this.fresh.splice(0)) { if (!d.data) continue; if (d === this.out) { outside.image.data = d.data; outside.needsUpdate = true; continue; } if (d.cell < 0) continue; const n = d.room.cells * CELL, x0 = d.cell % SIDE * CELL, z0 = Math.floor(d.cell / SIDE) * CELL, row = n * 4; for (let z = 0; z < n; z++) for (let y = 0; y < TALL; y++) { const from = (z * TALL + y) * row; shelf.set(d.data.subarray(from, from + row), (((z0 + z) * TALL + y) * WIDE + x0) * 4); }
-      const own = (r.properties.get(rooms as Texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!own) continue; r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_3D, own); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_3D, 0, x0, 0, z0, n, TALL, n, gl.RGBA, gl.HALF_FLOAT, d.data); }
+      const own = (r.properties.get(rooms as Texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!own) continue;
+      r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_3D, own);
+      // Keep Three's unpack cache in sync. Otherwise a later byte map
+      // with odd-width rows can accidentally inherit two-byte alignment.
+      r.state.pixelStorei(gl.UNPACK_ALIGNMENT, rooms.unpackAlignment);
+      r.state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, rooms.flipY);
+      r.state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, rooms.premultiplyAlpha);
+      gl.texSubImage3D(gl.TEXTURE_3D, 0, x0, 0, z0, n, TALL, n, gl.RGBA, gl.HALF_FLOAT, d.data);
+    }
   }
 
   private hear(r: Reply) {
