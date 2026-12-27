@@ -201,6 +201,33 @@ async function play(route) {
       assert.equal(await q('.r-time').last().textContent(), '6:14 pm');
       assert.deepEqual(problems, []);
       console.log(route, 'Ari’s request, Kit at 6:13, the pier at 6:14');
+      await answer('give leave go knock');
+      assert.match(await q('.read-page').textContent(), /Two pockets.*habit/);
+      assert.match(await choice('keep.listen').textContent(), /Take the boots.*Listen for somebody running/);
+      await photo('pockets');
+      await act('keep.listen');
+      await pause();
+      assert.match(await q('.down-said').textContent(), /You took the boots\./);
+      await photo('boots');
+      await resume();
+      const took = await digest();
+      const saved = await p.evaluate(() => {
+        dispatchEvent(new Event('pagehide'));
+        return everett.link.ask({k:'keep', ask:{do:'list'}});
+      });
+      assert.ok(saved.some(s => s.slot === 'auto' && !s.held));
+      await p.reload();
+      await press(q('#door.known .yes'));
+      await ready();
+      assert.equal(await digest(), took);
+      const putDown = choice('let.listen');
+      assert.match(await putDown.textContent(), /Put down the boots.*You haven’t tried it since\./);
+      await putDown.scrollIntoViewIfNeeded();
+      await photo('untried');
+      await act('let.listen');
+      assert.ok((await state()).acts.includes('keep.listen'));
+      assert.deepEqual(problems, []);
+      console.log(route, 'took the boots, came back to two pockets, put them down without using them');
       return;
     }
     if (rest) {
@@ -435,6 +462,10 @@ async function play(route) {
     console.log(route, 'life', end);
     assert.match(end.key, /^under.*\/drift$/);
     assert.ok(end.acts.includes('thea') && end.acts.includes('dell'));
+    const lastBreath = q('.r-see').filter({ hasText: 'You breathe out for the last time.' });
+    assert.equal(await lastBreath.count(), 1);
+    const box = await lastBreath.boundingBox();
+    assert.ok(box && box.y >= 0 && box.y + box.height <= height, 'Gus’s last breath is in view above the choices');
     const duets = await savedBeats('gus1/left', 'gus2/left', 'gus3/last');
     assert.deepEqual(duets, Array(3).fill([0, 62, 124]));
     const readings = await inputs('gus1/tuner', 'gus3/note');
