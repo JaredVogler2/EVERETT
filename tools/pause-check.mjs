@@ -192,6 +192,33 @@ check('leave while something is being told, and it is told again',async g=>{
 });
 
 // ---- put down ----
+check('Escape at the bell cancels before the pull and pauses after it',async g=>{
+  // Stop the display clock so even a slow browser can deliver the two keys
+  // before the bell finishes. Move the camera with the ordinary number key.
+  const {ctx,open}=await person(g), page=await open('&hand&do=cord');
+  await page.waitForFunction(()=>globalThis.everett?.frame);
+  assert.equal(await page.evaluate(()=>everett.drawn),true);
+  const step=()=>page.evaluate(async()=>{
+    everett.rush=1;
+    for(let i=0;i<30;i++){everett.step(1/30,false); if(i%6===0)await new Promise(r=>setTimeout(r,0));}
+  });
+  // The shop finishes the figures and the boat on its own worker clock.
+  await asked(page);
+  const was=await how(page); assert.equal(was.key,'nell/bell');
+  const take=async()=>{
+    const key=await pin(page,'sail').getAttribute('aria-keyshortcuts');
+    for(let i=0;i<8&&!await page.evaluate(hold);i++){await step(); await page.keyboard.press(key);}
+    assert.equal(await focus(page),'sail!');
+  };
+  await take(); await page.keyboard.press('Escape');
+  assert.equal(await focus(page),'sail'); assert.equal(await page.evaluate(()=>everett.down),false);
+  await take(); await page.keyboard.press('Space'); await page.keyboard.press('Escape');
+  assert.equal(await focus(page),'Carry on'); assert.equal(await page.evaluate(()=>everett.down),true);
+  await up(page); assert.equal(await focus(page),'sail!');
+  assert.equal(await page.locator('.grip .strike.going').count(),1);
+  assert.deepEqual(await how(page),was);
+  await ctx.close();
+});
 check('Escape and Back go one step out, and the focus goes back to where it was',async g=>{
   const {ctx,open}=await person(g), page=await open(); await begin(page); await pin(page,'chart').focus(); const frames=()=>page.evaluate(()=>everett.frames), isOpen=()=>page.evaluate(()=>document.querySelector('dialog.down').open), place=()=>page.evaluate(()=>document.querySelector('dialog.down').dataset.at);
   const closed=async()=>{await page.waitForFunction(()=>!everett.down); assert.equal(await isOpen(),false); assert.equal(await focus(page),'chart'); assert.equal(await page.evaluate(()=>everett.down),false); const n=await frames(); await page.waitForFunction(n=>everett.frames>n+1,n);};

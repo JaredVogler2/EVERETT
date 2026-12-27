@@ -188,7 +188,7 @@ export class App {
   private cycle(d: 1 | -1) { const b = [...this.ui.querySelectorAll<HTMLButtonElement>('.pin, .grip button')]; if (!b.length) return; const i = b.indexOf(document.activeElement as HTMLButtonElement); b[(i + d + b.length) % b.length]?.focus({ preventScroll: true }); }
   private key(k: string, e: KeyboardEvent): boolean {
     if (!this.drawn) return this.reader.key(e) || (k === 'Escape' ? (this.ondoor(null), true) : false);
-    if (k === 'Escape') { if (this.held) this.back(); else this.ondoor(null); return true; } if (this.rewind.key(k)) return true;
+    if (k === 'Escape') { if (this.held && !this.grip.toy?.begun) this.back(); else this.ondoor(null); return true; } if (this.rewind.key(k)) return true;
     if (/^[1-9]$/.test(k) && !this.held) return this.handles.key(Number(k));
     if ((k === ' ' || k === 'Enter') && this.performer.playing) { this.hurry(); return true; }
     if (k === ' ' && e.target === document.body) { if (this.held) this.grip.press(); return true; }
