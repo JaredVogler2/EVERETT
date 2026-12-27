@@ -186,3 +186,42 @@ All six focused checks below passed together in 499 seconds of wall time. For Gu
 ```sh
 node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap --test-name-pattern='Gus can be asked again|the time between two things|boards over the windows|a new playground|same workers|uses the age' test/unravel.test.ts test/loom.test.ts
 ```
+
+## What the comparison can say about that day
+
+I arranged for Ivo to arrive one day later in the second history. A player looking back at the first day used to read “Ivo never came.” He was due the next morning. The line now reads “Ivo isn’t in town.” I advanced the second town past his arrival and turned back to the first day. The wording remained true of that page.
+
+A line about Bram getting work also used to hide what stayed the same for Ari. The comparison now checks both residence records at the time on the page. It compares the home identifier and displayed address, and looks up the role and employer on both sides before mentioning shared work. If the only shared fact it can verify is that a person lives in Bellwether, it says that. The job, address and age all come from the date under discussion.
+
+Finally, I compared two boarded buildings under different ownership, and two empty shops with different signs. Two copies of “It’s boarded up” or “It’s for rent” hid the difference. The comparison reads the signs now. The two histories can agree on the boards and disagree on the name. This change also covers a sign that is missing on just one side.
+
+All three failures appeared on rules 8 before the text change at `cc32cae`. The two neighboring checks passed. After the change all five passed in 44 seconds on the shared host.
+
+```sh
+node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap --test-name-pattern='different sign on two|uses the age|who is in town|the same workers|boards over the windows' test/loom.test.ts
+```
+
+## Ten different addresses under rules 8
+
+In town 8, Nell holds the boat and Kit gives Jo the token. Ruth leaves at 6.20. Teo catches his train. His brother Ivo moves down. Etta is born. Ten years later she and two other Lisks leave 109 Wall End. The next family takes that address. A succession of three moves involves 56 North Front Street, 47 Yard Cottages and 3 Lamp Walk. When the works opens under new management, the record leads back through those moves and that train. Twenty years on, 22 people work at Northwater Air. Had Ruth held the bus, the cooperative’s sign would be over boarded windows.
+
+I counted the ten records along that route separately from the eight other entries in the same picture. For instance, a plane taken away unfinished helps show what the works has been through. It does not establish a link to Ruth. Three neighbors among 85 pairs of consecutive lines across the ten stories lack a shared word. Every step on the recorded route has a direct cause in the next step.
+
+| Town | Year | One change | What the two records show | Exclusive events |
+| --- | ---: | --- | --- | ---: |
+| 8 | 20 | Ruth holds | Northwater Air employs 22, or the cooperative is boarded up | 10 |
+| 1 | 21 | Kit keeps | House 25 is empty, or Dmitri Underhill lives there | 10 |
+| 14 | 20 | Nell sails | Rooms over the bait shop are empty, or Kit and Ines live there | 11 |
+| 14 | 30 | Nell sails | Three swings at the square or rough grass | 4 |
+| 1 | 18 | Ruth holds | Union kitchen open or empty for a year | 14 |
+| 8 | 21 | Ruth holds | Two benches common to both, a third for Konrad Oyelaran in just one | 8 |
+| 2 | 23 | Ruth holds | A notice to let under Truong Hats or Ueda Hats | 11 in each |
+| 8 | 18 | Ruth holds | 73 Cooper’s Rise empty in both, with the ramp in just one | 4 |
+| 2 | 25 | Ruth holds | Jo’s rooms on Front Street empty or occupied | 10 |
+| 2 | 30 | Ruth holds | House 5 empty or home to three people | 12 in each |
+
+I looked for these cases by replaying evenings one answer apart and inspecting earlier years of the same histories. To check the candidates I returned to the exact year in each case. I used 16 stored histories from source `4c9061800ccc` and ran four to the required date with `70d0305ecec4`. On the same twenty histories I applied both the earlier comparison from `f1f987c` and the corrected one from `4130b19`. All ten paths had the same lengths under both comparisons. I checked every event for an explicit link and for absence in the other town. Every path includes at least one person outside the cast. I checked the two-sided examples in both directions. Each report has a verified common fact and different opening lines. The longest line in those reports is 66 characters.
+
+A second check reopened the exact years for the works and the playground and ran the Loom, its return to Ruth, the two-sided place records and the track in both directions. It also compared the third plaque and the ramp. All four checks passed. The two sets of pages measured 93,664 and 16,321 characters as JSON, below the limit of 130,000. The plate scrolls in the browser. This check measures the data sent to it. At the time of the check, the town recorded house 14 as `oak` and the comparison named its ramp. The scene had no dedicated camera or matching piece for that house. A picture of the ramp still needs independent inspection.
+
+The answers for each evening are in `TWICE` in `src/content/came.ts`. The place records are in `SEEN` in `test/came-seen.test.ts`. The latter now keeps only the pair being checked. The narrative test reads the first side of every thread and creates the second side when the player follows it. The full two-sided test still starts each town from scratch. To repeat the checks on the current sources, run `node tools/twice.ts` or the three test commands above. In the earlier rules 7 check, all eight original Loom checks and both place tests passed. The extra kitchen check was added after that Loom run.

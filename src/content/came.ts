@@ -74,14 +74,14 @@ export const madeSo = (p: PlaceView, x: Twice): number => x.what ? p.added.find(
 const that = (pilot: EveningChoices['pilot'], runner: EveningChoices['runner'], driver: EveningChoices['driver']): EveningChoices => ({ pilot, runner, driver });
 /** Ten of them, found by tools/twice.ts and all lived through again by test/came-seen.test.ts. When the town's rules change, some of these have to be looked for again. */
 export const TWICE: readonly Twice[] = [
-  { seed: 13, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 20, place: 'works', told: 'here' },
-  { seed: 1, c: that('wait', 'give', 'hold'), key: TOKEN, other: 'keep', year: 20, place: 'works', told: 'here' },
-  { seed: 2, c: that('wait', 'keep', 'hold'), key: BELL, other: 'sail', year: 25, place: 'hats', told: 'here' },
+  { seed: 8, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 20, place: 'works', told: 'here' },
+  { seed: 1, c: that('wait', 'give', 'leave'), key: TOKEN, other: 'keep', year: 21, place: 'home:25', told: 'here' },
+  { seed: 14, c: that('wait', 'give', 'hold'), key: BELL, other: 'sail', year: 20, place: 'home:2', told: 'here' },
   { seed: 14, c: that('wait', 'give', 'hold'), key: BELL, other: 'sail', year: 30, place: 'playSquare', told: 'here' },
-  { seed: 1, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 16, place: 'kitchen', told: 'here' },
-  { seed: 2, c: that('sail', 'give', 'leave'), key: GATE, other: 'hold', year: 30, place: 'square', what: 'bench', name: 'Alma Vo', told: 'here' },
-  { seed: 1, c: that('sail', 'give', 'hold'), key: TOKEN, other: 'keep', year: 30, place: 'hats', told: 'here' },
-  { seed: 1, c: that('sail', 'keep', 'leave'), key: GATE, other: 'hold', year: 25, place: 'home:11', what: 'ramp', told: 'here' },
-  { seed: 1, c: that('sail', 'give', 'leave'), key: GATE, other: 'hold', year: 30, place: 'home:9', told: 'here' },
-  { seed: 3, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 16, place: 'home:12', told: 'both' },
+  { seed: 1, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 18, place: 'kitchen', told: 'here' },
+  { seed: 8, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 21, place: 'square', what: 'bench', name: 'Konrad Oyelaran', told: 'here' },
+  { seed: 2, c: that('sail', 'give', 'leave'), key: GATE, other: 'hold', year: 23, place: 'hats', told: 'both' },
+  { seed: 8, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 18, place: 'home:14', what: 'ramp', told: 'here' },
+  { seed: 2, c: that('sail', 'keep', 'leave'), key: GATE, other: 'hold', year: 25, place: 'home:3', told: 'here' },
+  { seed: 2, c: that('sail', 'give', 'leave'), key: GATE, other: 'hold', year: 30, place: 'home:5', told: 'both' },
 ];

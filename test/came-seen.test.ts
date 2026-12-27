@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { alone, came, flip, madeSo, TWICE } from '../src/content/came.ts';
 import { parting } from '../src/core/apart.ts';
 import { DAY, START, YEAR } from '../src/core/clock.ts';
-import { evening, EVENING, type EveningChoices } from '../src/core/evening.ts';
+import { evening, EVENING, INES, JO, KIT, type EveningChoices } from '../src/core/evening.ts';
 import type { Town } from '../src/core/town/index.ts';
 import type { PlaceView } from '../src/core/town/types.ts';
 import { rig } from './wander.ts';
@@ -13,25 +13,29 @@ import { rig } from './wander.ts';
 /** What anybody walking past would see: how it is used, the sign, and what has been put up, with the name on it if it has one. */
 const seen = (p: PlaceView): string => [p.use, p.sign?.text ?? '-', ...p.added.filter(a => a.what === 'ramp' || a.what === 'swings' || a.what === 'bench' && a.name).map(a => a.name ?? a.what)].join(', ');
 const SEEN: readonly (readonly [string, string])[] = [
-  ['boarded, ASTLEY ESTATES', 'used, ASTLEY ESTATES'],
-  ['offered, ASTLEY ESTATES', 'boarded, ASTLEY ESTATES'],
-  ['used, MISHRA HAIR', 'used, DUPLESSIS FLOWERS'],
+  ['used, NORTHWATER AIR', 'boarded, BELLWETHER AIR WORKS COOPERATIVE'],
+  ['empty, -', 'used, -'],
+  ['empty, -', 'used, -'],
   ['used, NOBODY OVER TWELVE. THIS MEANS YOU, swings', 'never, -'],
   ['used, UNION KITCHEN', 'empty, UNION KITCHEN'],
-  ['used, -, Wanda Kaczmarek, Alma Vo', 'used, -, Wanda Kaczmarek'],
-  ['used, BONHEUR BOOKS', 'offered, OTIENO BOOKS'],
-  ['used, -, ramp', 'used, -'],
-  ['used, -', 'boarded, -'],
+  ['used, -, Yetunde Heyward, Manuela Arceneaux, Konrad Oyelaran', 'used, -, Yetunde Heyward, Manuela Arceneaux'],
+  ['offered, TRUONG HATS', 'offered, UEDA HATS'],
+  ['empty, -, ramp', 'empty, -'],
+  ['empty, -', 'used, -'],
   ['empty, -', 'used, -'],
 ];
-const towns = new Map<string, Town>(), finish = <T>(g: Generator<unknown, T, void>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
-const live = (seed: number, c: EveningChoices, year: number): Town => { const k = `${seed} ${c.pilot} ${c.runner} ${c.driver} ${year}`; let t = towns.get(k); if (!t) towns.set(k, t = finish(alone(rig().town(seed), c, START + year * YEAR)) as Town); return t; };
+const finish = <T>(g: Generator<unknown, T, void>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
+// Keep just the pair being compared. Each history starts at the first evening.
+const live = (seed: number, c: EveningChoices, year: number): Town => finish(alone(rig().town(seed), c, START + year * YEAR)) as Town;
 
 test('ten places, one answer apart: not the same to look at, and written down all the way back to that answer', () => {
   assert.equal(TWICE.length, 10); assert.equal(new Set(TWICE.map(x => x.key)).size, 3, 'each of the three answers has some');
+  assert.equal(new Set(TWICE.map(x => x.place)).size, 10, 'ten different addresses');
   for (const [i, x] of TWICE.entries()) {
     const at = START + x.year * YEAR, say = `${i + 1}, town ${x.seed}, ${x.place}`, a = live(x.seed, x.c, x.year), b = live(x.seed, flip(x.c, x.key, x.other), x.year), pa = a.place(x.place, at)!, pb = b.place(x.place, at)!, two = parting(a, b);
     assert.deepEqual([seen(pa), seen(pb)], SEEN[i], say); assert.deepEqual(a.place(x.place, START), b.place(x.place, START), `${say}: on the evening itself it is one place`);
+    if (x.place === 'home:2') assert.ok(pb.who.includes(KIT) && pb.who.includes(INES), 'Kit and Ines above the bait shop');
+    if (x.place === 'home:3') assert.ok(pb.who.includes(JO), 'Jo on Front Street');
     for (const [t, side, p, option] of [[a, 'here', pa, flip(x.c, x.key, x.other)], [b, 'there', pb, x.c]] as const) {
       const past = t.reel(x.place, { from: START, to: at, step: YEAR }); assert.equal(past.length, x.year + 1); assert.equal(past[0].place.use, p.use); assert.equal(past.at(-1)!.t, START);
       if (x.told !== 'both' && x.told !== side) continue; const e = madeSo(p, x), way = t.because(e, { to: x.key }); assert.ok(e, say); assert.equal(way.ends, 'decision', say); assert.equal(way.spine.at(-1)!.kind, 'chose'); assert.notEqual(way.spine.at(-1)!.note, `${x.key} ${option[x.key === 'nell/bell' ? 'pilot' : x.key === 'kit/token' ? 'runner' : 'driver']}`);
