@@ -146,6 +146,18 @@ class Somebody implements Person {
     const p = this.puppet, r = p.rig, J = r.J, e = p.eye; switch (name) { case 'eyes': r.spot(B.head, 0, e[1], e[2], D, 0); break; case 'crown': r.spot(B.head, 0, this.height, J[B.head * 3 + 2], D, 0); break; case 'chest': r.spot(B.chest, 0, J[B.chest * 3 + 1] + 0.06 * p.u, p.belly(J[B.chest * 3 + 1]), D, 0); break; case 'pocket': r.spot(B.hips, -0.13 * p.u, r.hip + 0.02 * p.u, 0.07 * p.u, D, 0); break; default: { const i = name === 'handL' ? 0 : 1, b = i ? B.handR : B.handL; p.mitts[i].plan(80, 0, -20, D, 4); r.spot(b, J[b * 3] + D[4], J[b * 3 + 1] + D[5], J[b * 3 + 2] + D[6], D, 0); } }
     const c = Math.cos(p.yaw), s = Math.sin(p.yaw); out.set(p.x + D[0] * c + D[2] * s, p.y + D[1], p.z - D[0] * s + D[2] * c); const q = this.root.parent; if (q) { q.updateWorldMatrix(true, false); out.applyMatrix4(q.matrixWorld); } return out;
   }
+  sole(side: Side, heel: Vector3, toe: Vector3): number {
+    const p = this.puppet, r = p.rig, foot = side === 'L' ? B.footL : B.footR;
+    const end = side === 'L' ? B.toeL : B.toeR, z = r.J[foot * 3 + 2];
+    // Keep the endpoints just inside the shoe. Use the toe joint separately
+    // so the shadow stays down at push-off while the heel comes up.
+    r.spot(foot, r.J[foot * 3], 0, z - p.body.heel * .46, D);
+    r.spot(end, r.J[end * 3], 0, z + p.body.tip * .79, D, 3);
+    const m = this.root.matrixWorld;
+    heel.fromArray(D, 0).applyMatrix4(m);
+    toe.fromArray(D, 3).applyMatrix4(m);
+    return 1 - this.gone;
+  }
   sky(k: number) { this.air = k; this.shell?.sky(k); }
   wheel(at: { y: number; z: number; r: number; tilt: number } | null) { this.puppet.wheel = at && { y: at.y, z: at.z, r: at.r, tilt: at.tilt * Math.PI / 180 }; } steer(angle: number) { this.puppet.steer = angle; }
   ghost(k: number) { if (k === this.gone) return; this.gone = k; const s = this.shell; if (s) { s.ghost(k); s.mesh.visible = k < 0.995; } for (const h of this.hands) h.node.visible = k < 0.5; this.tune.visible = k < 0.5; }

@@ -5,6 +5,7 @@
 import { DepthTexture, HalfFloatType, LinearFilter, Matrix4, Mesh, NearestFilter, NoBlending, OrthographicCamera, PlaneGeometry, RGBAFormat, Scene, ShaderMaterial, UnsignedIntType, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import { COMMON } from './glsl.ts';
 import { look } from './look.ts';
+import { Soles } from './soles.ts';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }';
 /** Light was squeezed below one so that the edges of bright things could be averaged; this lets it out again. */
@@ -24,6 +25,7 @@ export interface Seen { eye: Texture; wide: Texture; cave: number; shut: number;
 export interface Finish { /** Corner shade: how many looks round. 0 leaves it out. */ corners: number; bloom: boolean; msaa: number; /** How much of the lost edge to put back. */ sharp: number }
 
 export class Post {
+  readonly soles = new Soles();
   readonly picture: WebGLRenderTarget; private corner: WebGLRenderTarget; private smooth: WebGLRenderTarget; private glow: WebGLRenderTarget[] = []; private eyes: [WebGLRenderTarget, WebGLRenderTarget];
   private scene = new Scene(); private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1); private quad: Mesh<PlaneGeometry, ShaderMaterial>; private r: WebGLRenderer; private first = true; private last = 0; private w = 1; private h = 1;
   private mats: Record<'corner' | 'smooth' | 'down' | 'up' | 'eye' | 'out', ShaderMaterial>; finish: Finish = { corners: 3, bloom: true, msaa: 4, sharp: .06 };
@@ -86,7 +88,7 @@ export class Post {
         uniform sampler2D uPicture, uCorner, uGlowing, uEye; uniform highp sampler2D uDepth; uniform vec4 uProj; uniform vec2 uSize; uniform float uCave; uniform vec3 uHue;
         ${USED_TO}
         // Half as many corners as pixels: take only the ones that are on the same thing.
-        float cornered(vec2 uv,vec2 px){ float z=uProj.x/(textureLod(uDepth,uv,0.).r*2.-1.+uProj.y); vec2 n=vec2(textureSize(uCorner,0)), g=uv*n-.5, i=floor(g), f=g-i; float s=0.,w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec4 c=texelFetch(uCorner,ivec2(clamp(i+vec2(x,y),vec2(0.),n-1.)),0); float d=(c.g+c.b/255.)*250., k=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)*exp(-abs(d-z)/(z*.02+.03))+1e-5; s+=c.r*k; w+=k; } return s/w; } uniform sampler2D uWide; uniform float uCorners, uBloom, uSharp; varying vec2 vUv;
+        vec2 cornered(vec2 uv){ float z=uProj.x/(textureLod(uDepth,uv,0.).r*2.-1.+uProj.y); vec2 n=vec2(textureSize(uCorner,0)), g=uv*n-.5, i=floor(g), f=g-i; vec2 s=vec2(0.); float w=0.; for(int y=0;y<2;y++) for(int x=0;x<2;x++){ vec4 c=texelFetch(uCorner,ivec2(clamp(i+vec2(x,y),vec2(0.),n-1.)),0); float d=(c.g+c.b/255.)*250., k=(x==0?1.-f.x:f.x)*(y==0?1.-f.y:f.y)*exp(-abs(d-z)/(z*.02+.03))+1e-5; s+=c.ra*k; w+=k; } return s/w; } uniform sampler2D uWide; uniform float uCorners, uBloom, uSharp; varying vec2 vUv;
         /** The whole picture as a piece of knitting. Rows are counted from the foot of it, and each one runs the other way from the one below. rgb is its light, a how much of the picture it is in front of. */
         vec4 knitted(vec2 px,float much,float rows){
           float wide=min(uSize.x,uSize.y)/9.5*uWool.w, tall=wide*.74; vec2 g=px-.5*uSize+wide*vec2(.21*sin(uTime*.21),.17*sin(uTime*.17+1.))*(1.-uStill); g.x+=wide*.10*sin(g.y/tall*.9+1.7);
@@ -105,7 +107,14 @@ export class Post {
         void main(){
           vec4 p=texture2D(uPicture,vUv); vec3 c=opened(p.rgb);
           if(uSharp>0.){ vec2 e=1./uSize; vec3 a=texture2D(uPicture,vUv+vec2(e.x,0.)).rgb,b=texture2D(uPicture,vUv-vec2(e.x,0.)).rgb,d=texture2D(uPicture,vUv+vec2(0.,e.y)).rgb,f=texture2D(uPicture,vUv-vec2(0.,e.y)).rgb; vec3 lo=min(p.rgb,min(min(a,b),min(d,f))),hi=max(p.rgb,max(max(a,b),max(d,f))); c=opened(clamp(p.rgb+(p.rgb*4.-a-b-d-f)*uSharp,lo,hi)); }
-          if(uCorners>.5){ float ao=cornered(vUv,gl_FragCoord.xy), share=clamp(1.-p.a,0.,1.); vec3 tinted=mix(vec3(ao),vec3(1.),vec3(.10,.07,.05)*(1.-ao)); c*=mix(vec3(1.),tinted,share*.92+.08*(1.-share)); }
+          if(uCorners>.5){
+            // Both estimates use the same four depth-aware samples. A
+            // shoe can block the lamplight as well as the blue of the sky.
+            vec2 cover=cornered(vUv);
+            float ao=cover.x, share=clamp(1.-p.a,0.,1.);
+            vec3 tinted=mix(vec3(ao),vec3(1.),vec3(.10,.07,.05)*(1.-ao));
+            c*=mix(vec3(1.),tinted,share*.92+.08*(1.-share))*mix(.12,1.,cover.y);
+          }
           if(uBloom>0.) c=mix(c,texture2D(uGlowing,vUv).rgb,uBloom);
           float lit=texelFetch(uEye,ivec2(0),0).r;
           // Under a lamp white paper is white, after a while. Half of the color of the light in a room is lost on whoever is in there, and more of it by day; what is left is what makes it look like lamplight.
@@ -143,6 +152,7 @@ export class Post {
     if (f.corners > 0) {
       const u = m.corner.uniforms; u.uDepth.value = depth; u.uSize.value.set(this.corner.width, this.corner.height); proj(u.uProj.value); u.uDirs.value = f.corners; this.pass(m.corner, this.corner);
       const s = m.smooth.uniforms; s.uFrom.value = this.corner.texture; s.uDepth.value = depth; s.uSize.value.set(this.corner.width, this.corner.height); proj(s.uProj.value); this.pass(m.smooth, this.smooth);
+      if (depth) this.soles.draw(r, camera, depth, this.smooth.width, this.smooth.height);
     }
     const d = m.down.uniforms; for (let i = 0; i < LEVELS; i++) { const from = i ? this.glow[i - 1] : this.picture; d.uFrom.value = from.texture; d.uStep.value.set(1 / from.width, 1 / from.height); d.uFirst.value = i ? 0 : 1; this.pass(m.down, this.glow[i]); }
     const snap = this.first, [was, now] = this.eyes, y = m.eye.uniforms; y.uFrom.value = this.glow[Math.min(LEVELS - 1, 4)].texture; y.uWas.value = was.texture; y.uCave.value = this.cave; y.uShut.value = this.shut; y.uEase.value = this.first ? 1 : 1 - Math.exp(-dt * 1.5); this.pass(m.eye, now); this.eyes = [now, was]; this.first = false;
@@ -155,5 +165,5 @@ export class Post {
   private rooms: WebGLRenderTarget[] = [];
   private room(i: number): WebGLRenderTarget { const g = this.glow[i]; let q = this.rooms[i]; if (!q) q = this.rooms[i] = new WebGLRenderTarget(1, 1, { type: HalfFloatType, format: RGBAFormat, minFilter: LinearFilter, magFilter: LinearFilter, depthBuffer: false, generateMipmaps: false }); q.setSize(g.width, g.height); return q; }
   private up(i: number, last: WebGLRenderTarget) { return i === LEVELS - 1 ? last : this.room(i); }
-  dispose() { for (const t of [this.picture, this.corner, this.smooth, ...this.glow, ...this.eyes, ...this.rooms]) t?.dispose(); for (const m of Object.values(this.mats)) m.dispose(); this.quad.geometry.dispose(); }
+  dispose() { this.soles.dispose(); for (const t of [this.picture, this.corner, this.smooth, ...this.glow, ...this.eyes, ...this.rooms]) t?.dispose(); for (const m of Object.values(this.mats)) m.dispose(); this.quad.geometry.dispose(); }
 }

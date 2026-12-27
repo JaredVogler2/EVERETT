@@ -50,6 +50,8 @@ export interface Figure {
   mood(m: { ease?: number; joy?: number; tired?: number; wary?: number; /** or by its name, in place of the first two; null to go back to them */ feel?: Feel | null; /** how strongly, 0..1 */ much?: number }): void;
   /** World position of a hand or the eyes, for props and eyelines. */
   point(name: 'eyes' | 'handL' | 'handR' | 'chest' | 'pocket' | 'crown', out?: Vector3): Vector3;
+  /** A segment under the articulated heel and forefoot in world space. Returns opacity. */
+  sole?(side: Side, heel: Vector3, toe: Vector3): number;
   /** Set by the game: height of the floor under a foot, for stairs and gangways. */
   groundAt?: (x: number, z: number, near: number) => number;
   footfall?: (foot: Side, at: Vector3, speed: number) => void;
