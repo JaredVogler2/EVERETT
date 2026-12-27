@@ -65,7 +65,7 @@ export type Beat =
   | { b: 'see'; text: string; at?: Handle }
   | { b: 'think'; text: string }
   | { b: 'hear'; cue: string; text?: string; at?: Handle; beats?: number[]; gain?: number; force?: number }
-  | { b: 'go'; who: Pid; to: Handle; gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean }
+  | { b: 'go'; who: Pid; to: Handle; gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean | 'together' }
   | { b: 'do'; who: Pid; act: string; at?: Handle; text?: string; loop?: boolean; hand?: 'L' | 'R'; s?: number }
   | { b: 'be'; who: Pid; mark?: Handle; stance?: Stance; gaze?: Handle | null; mood?: [number, number]; out?: boolean }
   | { b: 'me'; mark?: Handle; look?: Handle; stance?: Stance; act?: Gesture; at?: Handle; s?: number; gait?: 'run' }
@@ -74,7 +74,7 @@ export type Beat =
   | { b: 'set'; piece: string; opt: Record<string, string | number | boolean> }
   | { b: 'clock'; t: number }
   | { b: 'sky'; weather: Weather }
-  | { b: 'rest'; s: number }
+  | { b: 'rest'; s: number; minimum?: number }
   | { b: 'card'; title: string; sub?: string }
   | { b: 'music'; theme: string | null; voices?: number }
   | { b: 'fade'; to: 'black' | 'under' | 'clear'; s: number }
@@ -183,7 +183,8 @@ export class Scene {
   see(text: string, at?: Handle): this { return this.push({ b: 'see', text, at }); }
   think(text: string): this { return this.push({ b: 'think', text }); }
   hear(cue: string, text?: string, o: { at?: Handle; beats?: number[]; gain?: number; force?: number } = {}): this { return this.push({ b: 'hear', cue, text, ...o }); }
-  go(who: Pid, to: Handle, o: { gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean; stance?: Stance; gaze?: Handle } = {}): this {
+  /** 'together' starts on the same clock beat as me, and waits for both of us. */
+  go(who: Pid, to: Handle, o: { gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean | 'together'; stance?: Stance; gaze?: Handle } = {}): this {
     const p = this.stage.cast[who] ?? { mark: to }; this.stage.cast[who] = clean({ mark: to, stance: o.stance, gaze: o.gaze, mood: p.mood });
     this.push({ b: 'go', who, to, gait: o.gait, text: o.text, meanwhile: o.meanwhile });
     if (o.stance || o.gaze) this.push({ b: 'be', who, stance: o.stance, gaze: o.gaze });
@@ -206,7 +207,8 @@ export class Scene {
   moor(id: string, side: 'west' | 'east' | 'road'): this { return this.ride(id, NEVER, NEVER + 9, side); }
   set(piece: string, opt: Record<string, string | number | boolean>): this { this.stage.sets[piece] = { ...this.stage.sets[piece], ...opt }; return this.push({ b: 'set', piece, opt }); }
   sky(weather: Weather): this { this.stage.weather = weather; return this.push({ b: 'sky', weather }); }
-  rest(s: number): this { return this.push({ b: 'rest', s }); }
+  /** A minimum can leave room for someone to get out of our way even in a hurry. */
+  rest(s: number, minimum = 0): this { return this.push(minimum > 0 ? { b: 'rest', s, minimum: Math.min(s, minimum) } : { b: 'rest', s }); }
   card(title: string, sub?: string): this { return this.push({ b: 'card', title, sub }); }
   music(theme: string | null, voices?: number): this { if (theme) this.stage.music = clean({ theme, voices }); else delete this.stage.music; return this.push({ b: 'music', theme, voices }); }
   fade(to: 'black' | 'under' | 'clear', s = 1): this { return this.push({ b: 'fade', to, s }); }

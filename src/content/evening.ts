@@ -218,7 +218,10 @@ export const kit: Script = function* (s) {
     s.say(JO, 'She’s still there. Kit, she’s still there.');
   }
   yield* s.ask('run', [{ id: 'run', say: held ? 'Run' : 'Go down to the water anyway', on: held ? 'pier.kit' : 'pier.launchKit', how: 'walk', cost: 1, walk: true }], { self: 'run' });
-  s.until(there).me({ gait: 'run', mark: held ? 'pier.kit' : 'pier.launchKit', look: held ? `p:${TOLLY}` : `p:${BRAM}` }).go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'walk', meanwhile: true });
+  // With no ferry to catch they can walk the pier briskly together.
+  // The token only comes out when Jo is close enough to take it.
+  s.until(there).me({ gait: held ? 'run' : undefined, mark: held ? 'pier.kit' : 'pier.launchKit', look: held ? `p:${TOLLY}` : `p:${BRAM}` })
+    .go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'hurry', meanwhile: 'together' });
 
   if (held) {
     s.hear('bell', `The bell, right over your head. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: 1.1 });

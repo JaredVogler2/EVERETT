@@ -17,6 +17,8 @@
 //   node tools/lives.mjs [--site dir] [--only word,word] [--jobs 2] [--phone] [--eyes] [--dwell] [--shots dir [--tier high] [--size 720x405]]
 // --dwell spends the same 24 frames at each question as a photo run.
 //   --webkit uses Playwright WebKit. --frames 0,1,9 keeps a subset of the pictures, retaining their original numbers.
+//   --track launch.seat1 --shots reel --only 'evening sail give leave' --size 512x288
+//   follows the first actor heading there for ten seconds at 30 Hz, including both endpoints.
 // Without --shots no picture is made, so it says nothing about how any of it looks. For places there is tools/look.mjs.
 import { chromium, webkit } from 'playwright';
 import { angle, slow } from './gl.mjs';
@@ -38,6 +40,8 @@ const useKit = process.argv.includes('--webkit'), browser = useKit
   ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE })
   : await chromium.launch({ args: angle });
 const frames = flag('frames') ? flag('frames').split(',').map(Number) : null;
+const track = flag('track');
+if (track && (frames || !flag('shots') || !flag('only'))) throw Error('Use --track with --shots and --only, without --frames');
 if (frames && (!flag('shots') || !frames.every(n => Number.isSafeInteger(n) && n >= 0))) throw Error('Use --frames with --shots and a comma-separated list of picture numbers.');
 
 /** The first evening all eight ways, and then one scene after another, each as far as the next. The towns are ones where the scene has the most in it. */
@@ -46,10 +50,35 @@ for (const bell of ['sail', 'wait']) for (const token of ['give', 'keep']) for (
 for (const x of ['gus1:1:gus2', 'gus2:1:gus3', 'gus3:1:dell1', 'dell1:1:dell2', 'dell2:3:dell3', 'dell3:1:pim1', 'pim1:1:pim2', 'pim2:2:pim3', 'pim3:3:life', 'wren18:1:nothing']) { const [from, seed, stop] = x.split(':'); PARTS.push({ name: from, from, seed: +seed, stop, told: {} }); }
 
 /** Runs in the page. */
-const live = async ({ told, stop, faces, shots, dwell, frames, timeout }) => {
+const live = async ({ told, stop, faces, shots, dwell, frames, track, timeout }) => {
   const e = everett, P = e.performer, V = e.stage.camera.position.constructor, eye = new V(), bad = new Set(), ways = []; let now = null, near = [9, ''], asks = 0, flights = 0;
   const wrap = (o, k, f) => { const was = o[k]; o[k] = function (...a) { f(...a); return was.apply(this, a); }; };
   wrap(P, 'fly', () => now?.by.push('flown')); wrap(P, 'walk', () => now?.by.push('walked')); wrap(e.curtain, 'fade', to => { if (to) now?.by.push('curtain'); });
+  let following, sample = 0, copy, pixels, frame2d;
+  if (track) wrap(e.actors, 'go', (who, to) => { if (to === track && !following) following = who; });
+  const rolling = () => !!following && sample <= 300;
+  const readFrame = async () => {
+    const s = e.stage, gl = s.renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+    if (!copy) {
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      copy = canvas.getContext('2d'); pixels = new Uint8Array(w*h*4); frame2d = new ImageData(w,h);
+    }
+    if (w !== copy.canvas.width || h !== copy.canvas.height) throw Error('Buffer size changed during the take');
+    // Read before yielding to the compositor. No intervening draws, DOM
+    // captions or new simulation steps between the pose and its image.
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+    if (gl.isContextLost() || gl.getError() !== gl.NO_ERROR) throw Error('WebGL readback at frame ' + sample);
+    for (let y = 0; y < h; y++) frame2d.data.set(pixels.subarray(y*w*4,(y+1)*w*4), (h-1-y)*w*4);
+    copy.putImageData(frame2d, 0, 0);
+    const to = e.actors.point(following, 'eyes');
+    await globalThis.recordFrame({
+      index: sample++, time: e.time, minute: P.t, who: P.you, actor: following, eye: eye.toArray(),
+      head: to?.toArray(), gap: to?.distanceTo(eye), dark: s.dark, key: e.frame.view.key,
+      moving: !!e.eye.way, buffer: [w,h], tier: s.tier, calls: s.renderer.info.render.calls,
+      triangles: s.renderer.info.render.triangles, version: document.querySelector('meta[name=everett]')?.content,
+    }, copy.canvas.toDataURL('image/jpeg', .95).split(',')[1]);
+  };
   { const was = P.change; P.change = async function (x, ...a) { const n = now = { from: P.you, to: x.who, place: x.place, by: [] }; ways.push(n); const r = await was.call(this, x, ...a); if (now === n) now = null; return r; }; }
   // What an eye would catch: somebody in the picture who is a stride further on than a moment ago, or was not there at all.
   const odd = new Map(), last = new Map(), spot = new V(), ahead = new V(); let lit = 0, wasAt = new V(), tick = 0;
@@ -107,8 +136,14 @@ const live = async ({ told, stop, faces, shots, dwell, frames, timeout }) => {
     await globalThis.photograph(index, what + (m ? m.card === undefined ? ' [turned away or out of the picture]' : ` [${m.card.toFixed(0)} in ${m.all.toFixed(0)}, ${m.d.toFixed(1)} m]` : ''), text);
   };
   for (let i = 0; i < 200_000; i++) {
-    if (!P.playing && !e.busy && e.handles.count > 0) {
+    if (!rolling() && !P.playing && !e.busy && e.handles.count > 0) {
       const v = e.frame.view, key = v.key.replace(/[~#].*/, '');
+      if (key === 'kit/token') {
+        const id = Number(v.acts.find(a => a.id === 'give')?.on?.split(':')[1]);
+        const jo = e.actors.cast.get(id), gap = e.actors.point(id, 'eyes')?.distanceTo(e.eye.at);
+        if (!jo || jo.fig.walking || !(gap < 1.6)) bad.add(`Jo isn't here to take the token (distance ${gap?.toFixed(2)} m, walking ${jo?.fig.walking})`);
+        else await globalThis.recordHandoff(gap);
+      }
       // Walking to the bus takes more than a metre in the time the
       // photographer waits. Compare adjacent frames even during the wait.
       if (shots || dwell) for (let k = 0; k < 24; k++) { e.step(1 / 30, false); look(); }
@@ -116,8 +151,11 @@ const live = async ({ told, stop, faces, shots, dwell, frames, timeout }) => {
       if (v.scene === 'under' || v.scene === 'bench' || v.scene === stop) return { asks, ways, near, talk, lit: lit_, bad: [...bad], odd: [...odd].map(x => x.join('')) };
       if (v.stage.place !== 'under') { for (const [pid, a] of e.actors.cast) if (a.fig.root.getWorldPosition(spot).distanceTo(eye) < 165 && ((a.fig.gone > 0 && !(a.fade > 0)) || !a.fig.root.visible)) bad.add(`person ${pid} cannot be seen at ${v.key}`); if (e.stage.dark > .02) bad.add('it is dark at ' + v.key); const w = e.eye.world(), m = e.set.where(v.stage.you.mark), d = Math.hypot(w.x - m.at.x, w.z - m.at.z); if (d > 2.2) bad.add(`${d.toFixed(1)} m from ${v.stage.you.mark} at ${v.key}`); }
       const want = told[key] ?? await e.link.ask({ k: 'habit' }), act = v.acts.find(a => a.id === want && !a.off) ?? v.acts.find(a => !a.off && !a.meta); if (!act) { bad.add('nothing to do at ' + v.key); return { asks, ways, near, talk, lit: lit_, bad: [...bad], odd: [...odd].map(x => x.join('')) }; } asks++; void e.submit(act, act.play ? { beats: [0, 34, 176], cents: 0 } : undefined);
-    } else if (e.eye.way) flights++; else if (i % 5 === 0 && !(faces && saying.size)) e.pulse.hurry(); // talk is hurried along; a flight is flown to the end
-    if (e.busy || e.shop?.owing) { await new Promise(r => setTimeout(r, 6)); if (e.busy) continue; } e.step(1 / 30, false); look();
+    } else if (e.eye.way) flights++; else if (!rolling() && i % 5 === 0 && !(faces && saying.size)) e.pulse.hurry(); // talk is hurried along; a flight is flown to the end
+    if (e.busy || e.shop?.owing) { await new Promise(r => setTimeout(r, 6)); if (e.busy) continue; }
+    const filming = rolling();
+    e.step(1 / 30, filming); look();
+    if (filming) await readFrame();
     if (shots) for (const l of saying) if (l.to === P.you && !l.shot && l.n > 22 && !e.eye.way) { l.shot = true; const at = e.actors.point(l.who, 'eyes'); if (at && e.eye.off(at) < 1) await photo(`${l.key} ${l.who}`, l.text, l.who); } if (i % 6 === 0) await new Promise(r => setTimeout(r, 0));
   }
   throw new Error('it never came to an end, at ' + e.frame.view.key);
@@ -129,8 +167,18 @@ const one = async part => {
   const name = part.name.replace(/ /g, '-'), roll = []; if (shots) await page.exposeFunction('photograph', async (index, what, text) => { const f = join(shots, `${name}-${String(index).padStart(3, '0')}.jpg`); await page.screenshot({ path: f, quality: 90, type: 'jpeg', timeout: slow || 180_000 }); console.log('saved', name, index, what); roll.push([f, `${what}  ${text.slice(0, 46)}`]); });
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/?hand&tier=${tier}&silent&seed=${part.seed}&from=${part.from}`, { timeout: slow || 120_000 }); await page.waitForFunction(() => globalThis.everett?.frame && everett.drawn !== undefined, null, { timeout: slow || 120_000, polling: 50 });
-    if (useKit && shots) await page.evaluate(installProof);
-    const r = await page.evaluate(live, { ...part, faces, shots: !!shots, dwell: process.argv.includes('--dwell'), frames, timeout: slow || 120_000 });
+    const reel = [];
+    await page.exposeFunction('recordHandoff', gap => console.log('token', name, Math.round(gap * 100), 'cm, Jo waiting'));
+    if (track) await page.exposeFunction('recordFrame', (row, jpg) => {
+      if (row.index !== reel.length || row.index && Math.abs(row.time - reel.at(-1).time - 1/30) > .00001) throw Error('Skipped step at ' + row.index);
+      reel.push(row);
+      writeFileSync(join(shots, name+'-'+String(row.index).padStart(3, '0')+'.jpg'), Buffer.from(jpg, 'base64'));
+      writeFileSync(join(shots, name+'.json'), JSON.stringify({ track, fps: 30, browser: browser.version(), seed: part.seed, size: page.viewportSize(), frames: reel })+'\n');
+      if (!(row.index % 15)) console.log('tracked', name, row.index, row.key, Math.round(row.gap * 100), 'cm');
+    });
+    if (useKit && shots && !track) await page.evaluate(installProof);
+    const r = await page.evaluate(live, { ...part, faces, shots: !!shots && !track, dwell: process.argv.includes('--dwell'), frames, track, timeout: slow || 120_000 });
+    if (track && reel.length !== 301) throw Error('Missing frames in the take for ' + track);
     if (frames && roll.length !== new Set(frames).size) throw Error('Not all requested pictures were found');
     const bad = [...r.bad, ...gripes]; asked += r.asks; lines += r.talk.lines; met += r.talk.met; past += r.talk.past.length; lights.push(...r.lit); for (const w of r.ways) { const k = w.from === w.to ? 'the same person' : 'somebody else', b = w.by[0] ?? 'at once'; ((how[k] ??= {})[b] ??= 0); how[k][b]++; } if (bad.length) failed++;
     console.log(`${bad.length ? 'FAIL ' : 'ok   '} ${part.name.padEnd(24)} ${String(r.asks).padStart(3)} answers, nobody's eyes nearer than ${r.near[0].toFixed(2)} m (${r.near[1]}), ${((Date.now() - t0) / 1000).toFixed(0)} s${bad.slice(0, 8).map(b => '\n        ' + b).join('')}${r.odd.slice(0, 30).map(b => '\n      ? ' + b).join('')}${r.talk.past.map(b => '\n      > ' + b).join('')}`); strange += r.odd.length;

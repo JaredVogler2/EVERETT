@@ -200,7 +200,9 @@ export class Performer {
       case 'hear': return this.hear(x);
       case 'go': {
         if (x.who === this.you) return this.walk(x.to, x.gait === 'run' ? 3.6 : 1.9);
-        c.actors.gaze(x.who, null); const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text }); if (x.meanwhile) return c.captions.read(c.pulse, 0);
+        c.actors.gaze(x.who, null); const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text });
+        if (x.meanwhile === 'together') await p;
+        if (x.meanwhile) return c.captions.read(c.pulse, 0);
         /* Nobody speaks before they have got there, unless it is a long way or you are in a hurry. */ const from = c.pulse.now; await Promise.race([p, c.pulse.wait(9)]); if (c.pulse.now - from > 8.9 && c.actors.cast.get(x.who)?.fig.walking) await Promise.race([p, c.pulse.wait(7)]); return c.captions.read(c.pulse, 0);
       }
       case 'do': {
@@ -220,7 +222,9 @@ export class Performer {
       case 'set': if (this.between.set(x.piece, x.opt)) return; if (x.piece === 'memory') { void this.remember(!!x.opt.on, 1.9); return c.pulse.wait(x.opt.on ? 0 : .5); } return void c.set.change(x.piece, x.opt);
       case 'clock': return this.pass(x.t);
       case 'sky': this.weather = x.weather; return;
-      case 'rest': return c.pulse.wait(x.s);
+      case 'rest':
+        if (x.minimum) { await Promise.all([c.pulse.wait(x.s), c.pulse.wait(x.minimum, false)]); return; }
+        return c.pulse.wait(x.s);
       case 'card': return c.curtain.card(x.title, x.sub);
       case 'music': c.sound.theme(x.theme as never, { voices: x.voices }); return;
       case 'note': c.plate.show(x.rows); for (const r of x.rows) c.captions.note({ kind: 'note', who: headOf(r), text: r.text }); return;
