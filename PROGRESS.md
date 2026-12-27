@@ -75,7 +75,7 @@ WebKit took 141 key presses through the eight text routes and reached eight dist
 ## 04 · A town of people with somewhere to be
 Status: active
 Evidence: [the town](evidence/04.md)
-2,131 people on the first evening, thirty years, every cent accounted for. Open: about 28 couples live in two houses, and one launch is run by the same person thirteen and a half hours a day.
+2,131 people on the first evening in the original run. The [timetable and housing review](evidence/town-revision.md) corrected the double count of partners to 14 pairs, gave both a single house-hunting appointment and divided the watch. Relief and absence rules have changed again since then. Check the thirty-year census, accounts and crew coverage on rules 11.
 
 ## 05 · Private worlds
 Status: active
@@ -119,8 +119,8 @@ Thirteen overlap checks and a focused replay passed. Check the silence left for 
 
 ## 13 · The Butterfly Effect · Ask the past a question
 Status: active
-Evidence: [the house on the Rise](evidence/13.md)
-32,544 study questions and three sets of oracle comparisons. Replayed the same house at four sizes. Repeat the long comparison under the new rules and check the cost on the shop floor.
+Evidence: [the house on the Rise](evidence/13.md) and [the two engine clearances](evidence/hangar.md)
+32,544 study questions and three sets of oracle comparisons. Replayed the same house at four sizes. `node tools/shift-check.mjs .cache/shift --webkit --screen phone,desk --run 3` now follows the shop-floor cost through the two sign-offs. The new town rules need the long comparison checked again.
 
 ## 14 · Aftershocks · Give the player a reason to return
 Status: active
@@ -151,7 +151,7 @@ The earlier rules have a hundred towns for thirty years and 21 planted faults on
 Status: active
 Evidence: [WebGL readback and worker recovery](evidence/19.md)
 
-`node tools/atlas-check.mjs --before .cache/original --site .cache/film1 --tier low` on Chromium and software EGL measured 50 → 6 simultaneous decoded scans. Every finished pixel matched. See the report for flags. `node --test test/sheets.test.ts test/link.test.ts test/shop.test.ts` exercises failures and retries. Next measure higher detail, long sessions and real hardware. A capped queue says nothing about phone temperature or speed.
+`node tools/atlas-check.mjs --before .cache/original --site .cache/film1 --tier low` on Chromium and software EGL measured 50 → 6 simultaneous decoded scans. Every finished pixel matched. See the report for flags. `node --test test/sheets.test.ts test/link.test.ts test/shop.test.ts` exercises failures and retries. `node tools/recovery-check.mjs --trace` recovered two losses across quality changes in Chromium and WPE WebKit with all 100 layers intact. Next measure higher detail, long sessions and real hardware. A capped queue says nothing about phone temperature or speed.
 
 ## 20 · Local builds and Side Quests material
 Status: active
