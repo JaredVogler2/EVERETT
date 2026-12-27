@@ -24,6 +24,8 @@ export interface Rig {
   town: (seed: number) => TownApi;
   open: (packed: object) => TownApi;
   content: string;
+  /** Bring forward the text in a verified copy of an older scene boundary. */
+  reviseStory?: (story: World['story']) => void;
   /** Scenes that can also open a history of their own, and what each has to be told about the one it is leaving. */
   doors?: Record<string, (w: World) => Record<string, unknown>>;
   /** Navigation through optional scenes can outlive the visit numbers in the log. */
@@ -351,7 +353,14 @@ export class Game {
       if (b.start && !rig.scenes[b.start.scene]) throw new RangeError('This save opens with a scene that is not here');
       g.branches.set(b.id, copyBranch(b));
       const stops: Stop[] = [dawn(first, b.start)], s = shelves[b.id];
-      if (s && s.at <= b.log.length && s.said === said(doc.seed, b, s.at)) { const world = unpackWorld(s.world, rig.town, rig.open); /* It adds up by the rules it was lived under. */ if (world.digest(doc.rules) === s.sum) stops.push({ at: s.at, scene: s.scene, tag: tagOf(world, s.scene), world }); }
+      if (s && s.at <= b.log.length && s.said === said(doc.seed, b, s.at)) {
+        const world = unpackWorld(s.world, rig.town, rig.open);
+        // Check the unaltered record by the rules it was lived under.
+        if (world.digest(doc.rules) === s.sum) {
+          if (doc.content !== rig.content) rig.reviseStory?.(world.story);
+          stops.push({ at: s.at, scene: s.scene, tag: tagOf(world, s.scene), world });
+        }
+      }
       g.stops.set(b.id, stops);
     }
     if (!g.branches.has(g.here)) throw new RangeError('This save does not know where you were');

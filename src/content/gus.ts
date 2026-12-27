@@ -15,6 +15,7 @@ import { somebody } from './runner.ts';
 import { chalked, learn, numbers, roots, say, settle, told, who, workingBays } from './tell.ts';
 
 const FINCH = who('finch'), THEA = who('thea'), FERRIS = who('ferris'), MAGS = who('mags'), CORVIN = who('corvin'), HOB = who('hob'), TOLLY = who('tolly'), LORETTA = who('loretta');
+export const TOKEN_TIN = 'Gus filled it. On the card, in her hand, TAKE ONE IF YOU’RE SHORT.';
 export const SATURDAY = at(0, 287), PAYDAY = at(1, 320), SUNDAY = at(4, 123);
 const SKIP = { one: 'Thirteen months go by', two: 'Three springs go by' };
 const get = (w: World, k: string) => w.story.flags['g.' + k];
@@ -541,8 +542,8 @@ function doors(s: Scene) {
 /** Three conversations over soup. What they want depends on what you have already done. */
 function* kitchen(s: Scene, book: boolean): Part<Pid[]> {
   const w = s.world, yes: Pid[] = [], asked = new Set<Pid>(), ride = get(w, 'ride'), words = get(w, 'words'), table: [Pid, string][] = [[KIT, 'kitchen.seat0'], [JO, 'kitchen.seat1'], [HOLLIS, 'kitchen.seat2'], [DELL, 'kitchen.seat3']];
-  s.cut('kitchen', GUS, 'kitchen.head', { look: 'kitchen.table', stance: 'sit' }).put(MAGS, 'kitchen.serving', { act: 'hips', gaze: `p:${GUS}` }); for (const [p, m] of table) s.put(p, m, { stance: 'sit', act: 'eat' });
-  s.hear('soft', 'One fan, with a bent blade. It ticks.', { at: 'kitchen.fan' }).see('Steam, soup, and one fan with a bend in it. Everybody stops talking and then everybody starts again, a bit louder.');
+  s.set('kitchen', { soup: true }).cut('kitchen', GUS, 'kitchen.head', { look: 'kitchen.table', stance: 'sit' }).put(MAGS, 'kitchen.serving', { act: 'hips', gaze: `p:${GUS}` }); for (const [p, m] of table) s.put(p, m, { stance: 'sit', act: 'eat', gaze: `p:${p === HOLLIS ? DELL : p === KIT ? JO : GUS}` });
+  s.hear('soft', 'A bent fan blade ticks once a turn.', { at: 'kitchen.fan' }).see('Four bowls of red soup on a striped cloth. Everybody stops talking and then everybody starts again, a bit louder.');
   s.say(GUS, 'If I gave you the works, would you take it?').rest(1.4).say(MAGS, 'Is that a joke or is it soup?').say(GUS, 'It takes three names. More would be better.');
   while (asked.size < 3) {
     const { a } = yield* s.ask('names', [KIT, JO, MAGS, HOLLIS, DELL].filter(p => !asked.has(p)).map((p): Act => ({ id: 'n' + p, say: `Ask ${s.name(p)}`, on: `p:${p}`, how: 'talk' })), { self: `n${[MAGS, KIT, JO].find(p => !asked.has(p)) ?? DELL}` });
@@ -653,7 +654,7 @@ export const gus3: Script = function* (s) {
     { id: 'tin', say: 'FERRY TOKENS', aside: 'For a tin on the yard gate. TAKE ONE IF YOU’RE SHORT.' },
     ...(way === 'house' ? [{ id: 'bank', say: 'THE BANK', aside: 'It’s the last four payments.' }] : []),
   ], way === 'house' ? 'bank' : 'thea');
-  put(s, 'flour', flour); if (flour === 'tin') { hand(w, 'tin', 'gate', 'Gus filled it, and after that somebody always did.', 'The token tin'); w.town.tell({ k: 'cash', who: GUS, cents: -110_000, note: 'tokens for whoever is short' }); } else if (flour === 'bank') w.town.tell({ k: 'cash', who: GUS, cents: -110_000, note: 'the last of the loan' });
+  put(s, 'flour', flour); if (flour === 'tin') { hand(w, 'tin', 'gate', TOKEN_TIN, 'The token tin'); w.town.tell({ k: 'cash', who: GUS, cents: -110_000, note: 'tokens for whoever is short' }); } else if (flour === 'bank') w.town.tell({ k: 'cash', who: GUS, cents: -110_000, note: 'the last of the loan' });
   s.see('There’s a chair out on the porch. You look at it for a while. Then you write a piece for that too.').me({ mark: 'gus.porch', look: 'gus.chair', act: 'put', at: 'gus.chair' }).thing('chairTape', 'gus.chair', 'on').think('NOT YET.');
 
   // Nothing has to be done today.
@@ -705,11 +706,12 @@ export const gus3: Script = function* (s) {
   s.hear('pianoRoll', ear ? 'Finch. He’s started without you. He’s left the holes.' : 'Finch, doing the top. Leaving the holes.', { at: 'hall.piano', gain: .4 });
   const { p } = yield* s.ask('last', [{ id: 'play', say: 'Play your half on the arm of the chair', on: 'gus.arm', how: 'drum', play: 'left', with: { quiet: 1 } }], { self: 'play' });
   story.arg.last = strikes(p, (story.arg.left as number[] | undefined) ?? [0, 60, 120]);
-  s.music('keeper', 2).rest(3).music('keeper', 1).see('He gets to the place where he nods.').rest(6);
+  s.music('keeper', 2).rest(3).music('keeper', 1).see('Finch gets to the place where he nods.').rest(3);
 
   // Everything she was holding is in somebody else's hands now.
   s.until(SUNDAY + 18 * 60 + 40); w.town.tell({ k: 'die', who: GUS, spot: 'gusPorch' }); put(s, 'done');
   const l = story.lives[story.lives.length - 1]; l.to = s.t; l.end = 'died'; story.arg.after = GUS;
+  s.see('Your fingers come to rest on the tape. NOT YET. You breathe out for the last time.').rest(3);
   s.fade('under', 6); story.next = 'under';
 };
 

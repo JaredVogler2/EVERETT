@@ -5,6 +5,7 @@ import { at } from '../core/clock.ts';
 import type { TownApi } from '../core/town/types.ts';
 import { CONTENT, SCENES } from './index.ts';
 import { pastOf } from './overlap.ts';
+import { TOKEN_TIN } from './gus.ts';
 import { retrace } from './under.ts';
 
 const missing = (): never => { throw new Error('The town has not been built yet'); };
@@ -25,4 +26,9 @@ const LETS = at(9, 165);
 /** The population is large, so it is handed in rather than imported here. */
 export const settleTown = (m: typeof make, o: typeof open): void => { make = m; open = o; };
 const settled = (seed: number): TownApi => { const t = make(seed); for (const [until, who] of WAITED) for (const k of who) t.tell({ k: 'stay', who: castId(k), until }); for (const k of PAYROLL) t.tell({ k: 'keeps', who: castId(k), until: FIVE }); t.tell({ k: 'lets', until: LETS }); return t; };
-export const rig = (): Rig => ({ scenes: SCENES, town: settled, open: p => open(p), content: CONTENT, retrace, doors: { beside: w => ({ past: pastOf(w) }) } });
+// Earlier saves promised a future refill the town had yet to record.
+const reviseStory: Rig['reviseStory'] = story => {
+  const first = story.keepsakes.tin?.trail[0];
+  if (first?.to === 'gate' && first.how === 'Gus filled it, and after that somebody always did.') first.how = TOKEN_TIN;
+};
+export const rig = (): Rig => ({ scenes: SCENES, town: settled, open: p => open(p), content: CONTENT, retrace, reviseStory, doors: { beside: w => ({ past: pastOf(w) }) } });
