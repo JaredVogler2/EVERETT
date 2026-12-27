@@ -19,7 +19,7 @@ const WHOLE = new Set(['heron', 'robot']);
  * +Z, on a crate; the spinner's cloth is a hand below its rim; the kettle's point
  * is its handle; and the ferry's is a metre over the boards.
  */
-const NUDGE: Record<string, Options> = { 'yard.latch': { turn: Math.PI / 2 }, 'spit.drum': { turn: Math.PI, ahead: -0.26, stool: 0 }, 'scrap.rim': { up: -0.123 }, 'gus.kettle': { ahead: 0.094, up: -0.09, round: 90 }, 'ferry.deck': { up: -0.945 } };
+const NUDGE: Record<string, Options> = { 'ferry.timetable': { turn: Math.PI / 2 }, 'yard.latch': { turn: Math.PI / 2 }, 'spit.drum': { turn: Math.PI, ahead: -0.26, stool: 0 }, 'scrap.rim': { up: -0.123 }, 'gus.kettle': { ahead: 0.094, up: -0.09, round: 90 }, 'ferry.deck': { up: -0.945 } };
 /** Already there: the bus has its own strip, the fair its own bird, and the landing rail hangs its own lamps. */
 const BUILT = new Set(['bus.strip', 'fair.stand', 'lantern.3']), hung = (id: string, at: string) => id.startsWith('lamp') && at.startsWith('rail.');
 /** These belong to a room, not to a hand, and somebody else has built them. */

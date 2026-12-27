@@ -44,6 +44,8 @@ export interface Figure {
   reach(hand: Side, at: Vector3 | null, seconds?: number, opt?: Riding): void;
   /** Something that is played (its anchors are called `tuba.…`, `clarinet.…` or `case.…`) goes to the body and both hands, whichever hand is named; null in the right hand takes it away again. */
   hold(hand: Side, thing: Object3D | null, grip?: Grip): void;
+  /** A folded timetable, held at the short edge while running. */
+  bite(paper: Object3D): void;
   /** Mouth, breath and small emphasis for a spoken line. With its text the lips follow the words, and the eyes, the brows and the head go along with what is said. */
   speak(seconds: number, energy?: number, text?: string): void;
   /** -1..1 each. Shown in shoulders, pace and brow before any words. */

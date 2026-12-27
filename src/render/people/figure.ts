@@ -11,7 +11,7 @@ import type { Aim, Held, HeldKind } from './parts.ts';
 import { Puppet } from './puppet.ts';
 import { clamp, qmul, qput, qxy } from './rig.ts';
 import { Pads } from './fit.ts';
-import { BRUSH, Played, type Tune } from './band.ts';
+import { BRUSH, Played, mouth, type Tune } from './band.ts';
 import { gauge } from './gauge.ts';
 import { needs, sculpt, type Sculpted, type SculptOptions } from './model.ts';
 import { rough } from './rough.ts';
@@ -83,7 +83,29 @@ export interface Person extends Figure {
 export function makeFigure(opt: MakeOptions, made?: Sculpted): Person { return new Somebody(opt, made ?? (needs(opt).every(has) ? sculpt(opt) : null)); }
 const NOBODY = new SkinnedMesh();
 
+// The timetable is folded along +X and droops below the mouth.
+const FOLD = new Quaternion().setFromRotationMatrix(new Matrix4().set(
+  0, 1, 0, 0,
+  -.6, 0, .8, 0,
+  .8, 0, .6, 0,
+  0, 0, 0, 1,
+));
 class Somebody implements Person {
+  private paper?: Object3D;
+  bite(paper: Object3D) {
+    this.root.add(paper);
+    this.paper = paper;
+    this.lips();
+  }
+  private lips() {
+    const leaf = this.paper;
+    if (!leaf || leaf.parent !== this.root) { this.paper = undefined; return; }
+    const p = this.puppet;
+    mouth(p, D, 0, 0);
+    leaf.quaternion.fromArray(p.rig.Q, B.head * 4).multiply(FOLD);
+    // The edge is 26 mm back from the grip. Bring 3 mm between the lips.
+    leaf.position.set(D[0], D[1], D[2]).addScaledVector(V.set(1, 0, 0).applyQuaternion(leaf.quaternion), .023);
+  }
   readonly root = new Group(); height!: number; puppet!: Puppet; triangles = 0; groundAt?: Figure['groundAt']; footfall?: Figure['footfall'];
   private shell: Shell | null = null; private joints!: Joints; private readonly opt: MakeOptions; private hands: [Grasp, Grasp] = [new Grasp(), new Grasp()]; private at = new Pin(); private look = new Pin(); private go: [Pin, Pin] = [new Pin(), new Pin()]; private home: Object3D | null = null; private step = new Vector3(); private gone = 0; private air = 1; private over = false; private made: Sculpted | null = null; private feel: [Pads | null, Pads | null] = [null, null]; /** what they are playing, on the body and not in a hand; and how finely it was cut when the hands were last laid on it */ private tune = new Group(); private cut = 0;
   constructor(opt: MakeOptions, made: Sculpted | null) {
@@ -163,6 +185,6 @@ class Somebody implements Person {
   ghost(k: number) { if (k === this.gone) return; this.gone = k; const s = this.shell; if (s) { s.ghost(k); s.mesh.visible = k < 0.995; } for (const h of this.hands) h.node.visible = k < 0.5; this.tune.visible = k < 0.5; }
   hideHead(on: boolean) { this.puppet.hideHead = on; }
   private kids = 0;
-  update(dt: number) { this.adopt(); if (this.puppet.actName === 'carry' && this.root.children.length !== this.kids) { /* what they carry may be put beside them later than they are told to carry it */ this.kids = this.root.children.length; this.puppet.load = this.burden(); } this.puppet.update(dt); this.joints.fresh = true; this.shell?.face(this.puppet.mind.face, this.puppet.mind.flush); this.shell?.tick(dt); this.seat(); for (let i = 0; i < 2; i++) if (this.hands[i].held) this.hands[i].follow(this.puppet, i as 0 | 1); this.bear(); }
-  dispose() { this.over = true; if (this.shell) this.shell.dispose(); else this.joints.dispose(); for (const h of this.hands) h.node.clear(); this.tune.clear(); this.root.removeFromParent(); }
+  update(dt: number) { this.adopt(); if (this.puppet.actName === 'carry' && this.root.children.length !== this.kids) { /* what they carry may be put beside them later than they are told to carry it */ this.kids = this.root.children.length; this.puppet.load = this.burden(); } this.puppet.update(dt); this.joints.fresh = true; this.shell?.face(this.puppet.mind.face, this.puppet.mind.flush); this.shell?.tick(dt); this.seat(); for (let i = 0; i < 2; i++) if (this.hands[i].held) this.hands[i].follow(this.puppet, i as 0 | 1); this.bear(); if (this.paper) this.lips(); }
+  dispose() { this.over = true; if (this.shell) this.shell.dispose(); else this.joints.dispose(); for (const h of this.hands) h.node.clear(); this.tune.clear(); this.paper = undefined; this.root.removeFromParent(); }
 }

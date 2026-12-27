@@ -97,6 +97,7 @@ export class Things {
     }
     const pid = /^p:(\d+)$/.exec(at); if (pid) {
       const a = this.actors.cast.get(Number(pid[1])); if (!a || t.state === 'pocket' || t.id in WORN) return; const b = t.kind.beside;
+      if (t.id === 'timetable' && t.state === 'teeth') { a.fig.bite(t.obj); return; }
       if (this.player(t)) { if (!t.obj.children.length) return; t.lap = Number(pid[1]); a.fig.hold('R', t.obj); for (const j of t.joints) a.fig.hold(j.name === 'brushL' ? 'L' : 'R', j.obj); return; }
       if (typeof b === 'string') { const w = this.set.where(b), l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); w.body.group.add(t.obj); t.obj.position.set(...l); return; }
       if (b) { a.fig.root.add(t.obj); t.obj.position.set(-b[0], b[1], b[2]); return; }

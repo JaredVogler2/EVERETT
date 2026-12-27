@@ -8,6 +8,7 @@ import { castId, principal } from '../src/core/cast.ts';
 import { DELL } from '../src/core/evening.ts';
 import { ferryHouse } from '../src/render/pieces/ferry.ts';
 import { ACTS } from '../src/render/people/acts.ts';
+import { mouth } from '../src/render/people/band.ts';
 import { ARM, armAt, B, KNUCKLE, knuckleAt } from '../src/render/people/bones.ts';
 import { makeFigure, type Doing, type Person, type Side } from '../src/render/people/index.ts';
 import { toGeometry } from '../src/render/paint.ts';
@@ -69,6 +70,49 @@ test('a hop is a hop', () => {
   for (const [id, both] of [[7, true], [13, true], [6, true], [14, false]] as [number, boolean][]) { const f = somebody(id), low = [9, 9]; f.act('hop', { loop: true }); let air = 0, top = 0, was = false, hops = 0; const feet = [B.footL, B.footR], rest = feet.map(b => f.puppet.rig.P[b * 3 + 1]); for (let i = 0; i < 60 * 8; i++) { f.update(1 / 60); const up = feet.map((b, k) => { const y = f.puppet.rig.P[b * 3 + 1] - rest[k]; low[k] = Math.min(low[k], y); return y; }), off = Math.min(...up); if (i > 30 && off > .02) { air++; if (!was) hops++; } was = off > .02; if (both) top = Math.max(top, off); else top = Math.max(top, off); } assert.ok(hops >= 3, `${name(id)} left the floor ${hops} times in eight seconds`); assert.ok(top > .04 * f.height / 1.3 && top < .2, `${name(id)} got ${mm(top)} off it`); assert.ok(Math.min(...low) > -.02, `${name(id)} went through it by ${mm(-Math.min(...low))}`); assert.ok(air / 480 > .08 && air / 480 < .6); f.dispose(); }
 });
 
+test('the folded timetable rests completely on the rail beside Dell', () => {
+  const m = ferryHouse(), at = new Vector3(...m.anchors['ferry.timetable']);
+  const sheet = staged('timetable', 'ferry.timetable')!;
+  const model = make({ id: 0, name: sheet.piece, opt: sheet.opt }).mesh!;
+  const paper = new Mesh(toGeometry(model));
+  paper.geometry.computeBoundingBox();
+  const { min, max } = paper.geometry.boundingBox!;
+  assert.ok(min.y >= 0 && min.y < .002);
+  const tri = new Triangle(), ray = new Ray(), hit = new Vector3();
+  for (const x of [min.x, max.x]) for (const z of [min.z, max.z]) {
+    ray.origin.set(x, .05, z).add(at);
+    ray.direction.set(0, -1, 0);
+    let top = -Infinity;
+    for (let i = 0; i < m.index.length; i += 3) {
+      tri.a.fromArray(m.position, 3*m.index[i]); tri.b.fromArray(m.position, 3*m.index[i+1]); tri.c.fromArray(m.position, 3*m.index[i+2]);
+      if (ray.intersectTriangle(tri.a, tri.b, tri.c, false, hit)) top = Math.max(top, hit.y);
+    }
+    assert.ok(Math.abs(at.y - top) < .001, 'supported at the corner');
+  }
+  paper.geometry.dispose();
+});
+
+test('the edge of the timetable stays between his lips down the ramp and releases into his pocket', () => {
+  const f = somebody(DELL), leaflet = prop('timetable'), a = new Float64Array(3);
+  f.bite(leaflet);
+  f.walk([new Vector3(), new Vector3(3, -.2, 2), new Vector3(7, -.2, 1)], 'run');
+  for (let i = 0; i < 120; i++) {
+    f.update(1 / 60);
+    f.root.updateMatrixWorld(true);
+    mouth(f.puppet, a, 0, 0);
+    const lips = f.root.localToWorld(new Vector3(...a));
+    const edge = leaflet.localToWorld(new Vector3(-.026, 0, 0));
+    assert.ok(lips.distanceTo(edge) < .0031);
+    if (!(i % 30)) assert.ok(Math.abs(new Hull(leaflet).gap(lips)) < .004);
+    assert.ok(leaflet.localToWorld(new Vector3(.18, 0, 0)).y < edge.y - .02);
+  }
+  leaflet.removeFromParent();
+  leaflet.position.set(0, 0, 0);
+  f.update(1 / 60);
+  assert.equal(leaflet.position.length(), 0);
+  f.dispose();
+});
+
 test('both of Dell’s hands strike the real grab rail and lift off again', () => {
   const m = ferryHouse(), at = new Vector3(...m.anchors['ferry.dellRail']), seat = m.marks['ferry.dell'];
   const c = principal(DELL)!, f = makeFigure({ look: c.look, age: c.age, seed: Math.imul(c.id, 2654435761) >>> 0 });
@@ -85,6 +129,7 @@ test('both of Dell’s hands strike the real grab rail and lift off again', () =
       let min = Infinity;
       for (const v of h.tips) {
         skin.at(v, p); min = Math.min(min, p.y);
+        if (Math.abs(p.y - at.y) < .012) assert.ok(p.z < m.anchors['ferry.timetable'][2] - .103, 'finger clear of the folded paper');
         if (p.y < h.low.y || !h.low.y) h.low.copy(p);
       }
       h.high = Math.max(h.high, min);

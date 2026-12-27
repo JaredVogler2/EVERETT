@@ -38,9 +38,12 @@ export const wren18: Script = function* (s) {
   s.say(HOLLIS, 'Hallow? You’re on the board. Take the coat nobody’s using.', { to: WREN });
   yield* s.ask('coat', [{ id: 'coat', say: 'Put the coat on', on: 'floor.coat', how: 'take', cost: 1 }], { self: 'coat' });
   s.thing('coat', 'me', 'worn').hear('soft').see('It’s a brown shop coat gone soft at the elbows. The pocket says GUS.');
-  s.go(ETTA, 'floor.byBoard', { gaze: `p:${WREN}`, meanwhile: true }).go(HOLLIS, 'floor.orders', { gaze: `p:${WREN}`, meanwhile: true }).me({ mark: 'floor.board', look: 'floor.clock' });
+  s.go(ETTA, 'floor.byBoard', { gaze: `p:${WREN}`, meanwhile: true }).me({ mark: 'floor.board', look: 'floor.clock' });
+  // From the machine, Hollis crosses the aisle Wren just used. Let her
+  // clear it before he comes over to explain the orders.
+  s.go(HOLLIS, 'floor.orders', { gaze: `p:${WREN}`, meanwhile: true });
   s.say(ETTA, 'That clock’s four minutes fast. Nobody knows why.', { to: WREN }).say(HOLLIS, 'Somebody knows why.');
-  s.go(HOLLIS, 'floor.orders', { gaze: `p:${WREN}` }).say(HOLLIS, 'Three for the jig. It only turns the one way, so all you get to say is who goes first.', { to: WREN });
+  s.say(HOLLIS, 'Three for the jig. It only turns the one way, so all you get to say is who goes first.', { to: WREN });
   s.say(HOLLIS, 'Island plane leaves at five. The man wants the yellow one at quarter past.').say(ETTA, 'And me.').say(HOLLIS, 'And her.');
   s.say(WREN, 'What’s the matter with her?').say(HOLLIS, 'Nothing a bellcrank won’t fix. They tell me you’re good with one.').say(WREN, 'I’m good with a bird.').say(HOLLIS, 'Same thing with the feathers off.').me({ look: 'floor.pegs' });
 

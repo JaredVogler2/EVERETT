@@ -23,7 +23,7 @@ export function aboard(s: Scene) {
   s.put(OSRIC, 'ferry.seat4', { stance: 'sit' });
   s.put(LOTTIE, 'ferry.seat3', { stance: 'sit', mood: [-20, 0] });
   s.put(PRIYA, 'ferry.seat6', { stance: 'sit', act: 'write' });
-  s.thing('pie', `p:${MAGS}`).thing('tuba', `p:${OSRIC}`); if (s.you !== DELL) s.thing('timetable', `p:${DELL}`);
+  s.thing('pie', `p:${MAGS}`).thing('tuba', `p:${OSRIC}`); if (s.you !== DELL) s.thing('timetable', 'ferry.timetable');
 }
 /** Nearly in. Everybody who has a bus to catch is at the gangway. */
 export const gather = (s: Scene) => [DELL, OSRIC, LOTTIE, PRIYA, EMMETT, MAGS].forEach((p, i) => s.put(p, 'ferry.gate' + i, { stance: 'stand', gaze: 'landing.step' }));
@@ -258,7 +258,9 @@ export const kit: Script = function* (s) {
     s.thing('token', `p:${JO}`, 'palm').hear('tokenPass', undefined, { at: `p:${JO}` }).does(JO, 'take');
     if (held) joGoes(s);
     else s.say(JO, 'They’ll have started without me.').say(KIT, 'Then you’ll be there for the end.').say(JO, 'Lamp at eight. And ten.').say(KIT, 'I know when the lamp is. It’s my turn.');
-    s.go(JO, held ? 'ferry.next' : 'launch.seat1', { stance: 'sit' }).looks(JO, `p:${KIT}`);
+    // Her route cuts across the path to the bollard. A hurried caption
+    // must not let Kit start that walk while Jo is in front of him.
+    s.go(JO, held ? 'ferry.next' : 'launch.seat1', { stance: 'sit', meanwhile: 'together' }).looks(JO, `p:${KIT}`);
     learn(s, 'watch');
     s.me({ mark: held ? 'pier.byRail' : 'pier.byBollard', look: iron, act: 'knock', at: iron }).hear('wrenchRail', `You rap the ${held ? 'rail' : 'bollard'} for her to go. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .8 }).me({ look: `p:${JO}` });
   }
@@ -343,6 +345,7 @@ export const ruth: Script = function* (s) {
   // They are off the boat before the ramp has stopped moving. Then one at a time, because it is a narrow door.
   const on = { at: 0 };
   const ashore = () => {
+    s.thing('timetable', `p:${DELL}`, 'teeth');
     s.me({ look: 'landing.step' }).hear('gangway', undefined, { at: 'landing.step' }); SIX.forEach((p, i) => s.go(p, CLUMP[i], { gait: p === MAGS ? 'hurry' : 'run', stance: 'stand', meanwhile: true }));
     if (goer && sailed) s.go(goer, goer === JO ? 'hall.steps' : 'stair.foot', { gait: goer === JO ? 'hurry' : 'walk', meanwhile: true });
     s.hear('stepRun', 'Feet on the ramp. A lot of them.', { at: 'landing.step', beats: [0, 11, 23, 31, 42, 55, 62, 74, 88, 95, 108, 121, 129, 143, 158, 171, 190, 212], gain: .8 });
@@ -350,6 +353,7 @@ export const ruth: Script = function* (s) {
   const six = () => {
     s.see(`Six of them come up the ramp in a clump, with a tuba in the middle. A young man in front has a timetable in his teeth.${!sailed ? '' : goer === JO ? ' A woman with a tool bag goes the other way, toward the hall, nearly running.' : goer === KIT ? ' A man in coveralls goes the other way, toward the bait shop.' : ''}`);
     const seat = Object.fromEntries(SIX.map(p => [p, `bus.seat${[1, 3, 4, 6, 7, 8, 9][on.at++] ?? 9}`])); for (const p of [DELL, OSRIC, LOTTIE, PRIYA]) s.go(p, seat[p], { stance: 'sit', meanwhile: true }).rest(.5);
+    s.thing('timetable', `p:${DELL}`, 'pocket');
     s.go(EMMETT, 'bus.step', { gait: 'run' }).say(EMMETT, 'Thank you. Thank you. Thank you.', { to: RUTH }).say(RUTH, 'It’s a bus, Emmett.').go(EMMETT, seat[EMMETT], { stance: 'sit', meanwhile: true }).rest(.5).go(MAGS, seat[MAGS], { stance: 'sit', meanwhile: true });
   };
   if (ferryIn <= ready) { s.until(ferryIn); if (ferryIn <= now.busLeft && now.six) { ashore(); yield* s.ask('door', [{ id: 'open', say: 'Open the doors', on: 'bus.doorLever', how: 'pull' }], { self: 'open' }); s.hear('doorBus', undefined, { at: 'bus.door' }); six(); } }

@@ -20,6 +20,13 @@ export function makeStandin(o: FigureOptions): Figure {
   const drop = (s: Stance, seat = 0) => s === 'sit' || s === 'drive' || s === 'perch' ? h * .47 - seat : s === 'lie' ? h * .8 : s === 'kneel' ? h * .25 : 0;
   return {
     root, height: h, get walking() { return path.length > 0; },
+    bite(paper) {
+      body.add(paper);
+      paper.position.set(0, h * .89, h * .062 + .01);
+      paper.rotation.set(Math.asin(.6), -Math.PI / 2, 0);
+      paper.rotateX(-Math.PI / 2);
+      paper.translateX(.023);
+    },
     place(at, f, s = 'stand', seat = 0) { root.position.copy(at); face = want = f; sink = drop(s, seat); path = []; }, stance(s, seat = 0) { sink = drop(s, seat); },
     walk(p, g: Gait = 'walk', mps) { path = p.map(x => x.clone()); i = 0; v = mps ?? PACE[g]; let l = 0; for (let j = 1; j < p.length; j++) l += p[j].distanceTo(p[j - 1]); if (p.length) root.position.copy(p[0]); sink = 0; return l / v; },
     stop() { path = []; }, turn(f) { want = f; }, gaze() { }, act() { return 1; }, reach() { }, hold(_s: Side, thing) { if (held) hand.remove(held); held = thing; if (thing) hand.add(thing); },

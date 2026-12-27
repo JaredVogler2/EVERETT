@@ -126,10 +126,12 @@ export function ferryHouse(): Mesh {
   // was above the sill, with only air under a drummer's fingertips.
   const railX = .20, railY = R + 1.145, railZ = -.38;
   k.ground(R, .5, .75).openSky(.82).paint({ ...P.timber, c: 0x9a6941, vary: .035 });
-  k.soft(.15, .045, .68, railX, railY - .045, railZ, .011);
+  // A clear place for the folded timetable beside the two tapping hands.
+  k.soft(.15, .045, .86, railX, railY - .045, railZ + .09, .011);
   k.anchor('ferry.dellRail', railX, railY, railZ);
+  k.anchor('ferry.timetable', railX, railY, railZ + .39);
   for (const end of [-1, 1]) {
-    const z = railZ + end * .28;
+    const z = railZ + (end < 0 ? -.28 : .46);
     k.paint(P.oxblood).soft(.018, .18, .067, .442, railY - .22, z, .005);
     k.paint(P.iron).beam([.44, railY - .06, z], [.15, railY - .06, z], .032)
       .beam([.44, railY - .20, z], [.21, railY - .06, z], .024);
