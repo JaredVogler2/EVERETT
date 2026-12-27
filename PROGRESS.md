@@ -76,7 +76,7 @@ Evidence: [the town](evidence/04.md)
 ## 05 · Private worlds
 Status: active
 Evidence: [what people know](evidence/05.md)
-Every rumor is followed from teller to teller, a changed secret moves nobody, and a misheard line can be put right. Open: the town itself never mishears anybody, attention and things in the way exist only in written scenes, and nobody else has judged the voices.
+Rules 8 record which two people spoke in person or by phone. Nine targeted tests passed. After four years in town 7 the two channels accounted for 706 and 1,372 secondhand memories. Repeat the thirty-year checks and the matching histories on these rules. Unwritten lives still need more ways to misunderstand each other. Independent listeners have yet to judge the voices.
 
 ## 06 · A promise that might cost you
 Status: active
