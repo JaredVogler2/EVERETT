@@ -3,7 +3,8 @@
 import { Box3, Group, Mesh, Object3D, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import type { SpotId } from '../core/places.ts';
 import { RACKED } from '../core/afternoons/lift.ts';
-import { SPOTS } from '../core/places.ts';
+import { LAND, SPOTS } from '../core/places.ts';
+import { RunningGear } from './freight.ts';
 import { Kit, type Mark, type Mesh as Cut, type V3, type Zone } from '../render/kit.ts';
 import { chooseLamps, placeLight, type PlacedLight } from '../render/lamps.ts';
 import { look } from '../render/look.ts';
@@ -52,6 +53,7 @@ export class TownSet {
   /** Where the story is. Decides what is worth drawing. */
   now: Now = { place: '', area: null, year: 0, way: '', low: false };
   readonly stage: Stage; private shop: Shop; private asked = new Map<string, Promise<void>>(); private far = new Map<Area, Mesh>(); private wish = new Map<string, Options>(); private standing = new Map<string, string>(); private coming = new Map<string, { key: string; job: Promise<void> }>(); private wanted = new Set<Area>(); private seat = new Map<string, V3>();
+  private gear?: RunningGear;
   private lamps: PlacedLight[] = []; private lampAge = 99; private carParts = new Map<CarKind, BufferGeometry>(); private cars: Mesh[] = []; private carList: { z: number; kind: CarKind; n: number }[] = [];
   private index = new Map<string, { body: Body; mark?: Mark; at: V3 }>(); private room = ''; fast = 0; lanterns = 7;
   still = false; t = 0; trainSpeed = 0; private lull = 1;
@@ -239,7 +241,15 @@ export class TownSet {
     }
     this.wheel.rotation.x = this.helm; this.cord.position.y = CORD[1] - this.pull * .17; this.cord.rotation.x = this.swing * .16; this.cord.rotation.z = this.swing * .05; this.swing *= Math.exp(-dt * .9);
     this.trainSpeed = freightAt(this.trips.freight, t, this.carList);
-    this.cars.forEach((m, i) => { const c = this.carList[i], g = c && this.carParts.get(c.kind); m.visible = !!g && !deep && !inland; if (!g) return; if (m.geometry !== g) m.geometry = g; m.position.set(-249.5, 2.1, c.z); m.rotation.y = -Math.PI / 2; });
+    this.cars.forEach((m, i) => { const c = this.carList[i], g = c && this.carParts.get(c.kind); m.visible = !!g && !deep && !inland; if (!g) return; if (m.geometry !== g) m.geometry = g; m.position.set(LAND.track, LAND.bankTop + .02, c.z); m.rotation.y = -Math.PI / 2; });
+    const detailed = this.stage.tier !== 'low' && this.trainSpeed > 0 && !deep && !inland;
+    if (!this.gear && detailed && this.carParts.size && Math.abs(eye.x - LAND.track) < 22) {
+      this.gear = new RunningGear(this.paint);
+      this.stage.scene.add(this.gear.trucks, this.gear.wheels);
+    }
+    if (this.gear && (detailed || this.gear.wheels.visible)) {
+      this.gear.update(detailed ? this.carList : [], this.cars, eye);
+    }
     this.land.group.visible = !deep; this.air.visible = !deep && !inland; this.stage.deep = deep; if (deep) { if (!this.deep.group.visible) this.deep.enter(this.bodies.under.group.position, this.lines); this.deep.still = this.still; this.deep.update(dt, time, eye); } else if (this.deep.group.visible) this.deep.leave();
     // Both banks in outline from the middle of the river, only the near one in full, and no rooms nobody could see into.
     const near = this.near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };

@@ -59,7 +59,10 @@ export function yardPier(): Mesh {
     .mark('pier.bench', x1 - 9.9, y + 0.05, -z + 0.5, 0, 'sit', 0.44).mark('pier.bench1', x1 - 9.2, y + 0.05, -z + 0.5, 0, 'sit', 0.44);
   for (let i = 0; i < 5; i++) k.mark('pier.run' + i, x0 + 3 + i * 9.4, y + 0.05, (i % 2 ? 0.5 : -0.4), quarter);
   // The other side of the rails, where a train makes you wait.
-  k.mark('crossing.kit', LAND.track - 3.5, 2.1, -0.55, quarter).mark('crossing.jo', LAND.track - 3.9, 2.1, 1.05, quarter + 0.3).mark('crossing.clear', LAND.track + 3.4, 2.1, 0, quarter);
+  k.mark('crossing.kit', LAND.track - 3.5, 2.1, -0.55, quarter).mark('crossing.jo', LAND.track - 2.5, 2.1, .80, Math.PI - .43).mark('crossing.clear', LAND.track + 3.4, 2.1, 0, quarter);
+  // Kit can see Jo against the boxcars, with the gaps between them to
+  // her left. The coupling sound still comes from the track straight ahead.
+  k.anchor('crossing.glance', LAND.track, 3.28, 2.35);
   k.anchor('crossing.train', LAND.track, 3.3, 0.4).anchor('crossing.gate', LAND.gate + 0.4, 3.1, -2.6).anchor('pier.rail', GX - 2.6, y + 1.05, -z + 0.12).anchor('pier.end', x1 - 2, y + 1.3, 0).anchor('pier.board', x1 - 17.5, y + 1.5, -z + 0.25).anchor('pier.water', x1 + 60, 1.5, -10);
   return k.build();
 }

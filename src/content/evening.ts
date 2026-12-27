@@ -201,12 +201,12 @@ export const kit: Script = function* (s) {
 
   if (!held) {
     // The bell again, from the wrong side of a train.
-    s.cut('yardPier', KIT, 'crossing.kit', { t: at(n.ferryReady), look: 'crossing.train', stance: 'stand' });
+    s.cut('yardPier', KIT, 'crossing.kit', { t: at(n.ferryReady), look: 'crossing.glance', stance: 'stand' });
     s.put(JO, 'crossing.jo', { act: 'breathless' }).put(BRAM, 'launch.helm', { stance: 'sit' });
     s.thing('token', 'me', 'palm').thing('heron', 'me', 'pocket');
     s.hear('bell', `The ferry bell, thin, through the gaps in a train. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: .3 });
     s.see('A freight goes by a yard from your face. In the gaps there’s the pier, and the sun on the water, and a boat that isn’t tied to anything.');
-    s.say(JO, 'Tell me that was a different bell.').say(KIT, 'That was a different bell.').say(JO, 'You’re a terrible liar.');
+    s.say(JO, 'Tell me that was a different bell.').say(KIT, 'That was a different bell.').say(JO, 'You’re a terrible liar.').me({ look: 'crossing.glance' });
     yield* breaths(s, 2);
     s.until(clear).hear('coupling', undefined, { at: 'crossing.train' }).see('The last car goes through and takes the noise with it. There’s the pier. There’s no ferry on the end of it.');
   } else {

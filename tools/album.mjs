@@ -18,9 +18,10 @@ const { values, positionals: [out, ...names] } = parseArgs({ allowPositionals: t
   url: { type: 'string', default: 'http://127.0.0.1:4181/' },
   tier: { type: 'string', default: 'high' }, screen: { type: 'string', default: 'story' },
   run: { type: 'string', default: '1' }, fps: { type: 'string', default: '30' },
-  webkit: { type: 'boolean' }, bare: { type: 'boolean' }, contacts: { type: 'boolean' },
+  webkit: { type: 'boolean' }, bare: { type: 'boolean' }, contacts: { type: 'boolean' }, gear: { type: 'boolean' },
 } });
 const shots = Number(values.run), fps = Number(values.fps);
+if (values.contacts && values.gear) throw Error('Compare one effect at a time');
 const sizes = { ...SCREENS, story: { w: 1600, h: 900, dpr: 1 } };
 if (!out || names.length === 0 || !Number.isInteger(shots) || shots < 1 || !(fps > 0 && fps <= 240)) throw new Error('Give an output directory, player views and a positive step count and frequency.');
 const url = new URL(values.url), screens = values.screen.split(',');
@@ -113,17 +114,25 @@ try {
           if (observed.gl || observed.lost) throw new Error('WebGL ' + JSON.stringify(observed));
           const path = join(out, name + (i ? '.run' + String(i).padStart(3, '0') : '') + '.png');
           await p.screenshot({ path, timeout: wait });
-          if (values.contacts && !i) {
-            // Present exactly the same colour and depth buffers with and
-            // without shoe contact. The camera, light, water and cast stay still.
-            const paired = await p.evaluate(() => {
+          if ((values.contacts || values.gear) && !i) {
+            // No simulation step inside the comparison. Reuse the same
+            // scene for the train, or the same depth buffer for the soles.
+            const paired = await p.evaluate(gear => {
               const s = everett.stage, p = s.post, r = s.renderer, gl = r.getContext();
+              const detail = gear && everett.set.gear;
+              if (gear && !detail?.wheels.visible) throw Error('No rolling wheels in this shot');
               const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
               const pairs = [], stats = [];
               for (const on of [false, true, true, false]) {
-                p.soles.enabled = on;
+                if (gear) detail.wheels.visible = detail.trucks.visible = on;
+                else p.soles.enabled = on;
                 p.cut();
                 const calls = r.info.render.calls, tris = r.info.render.triangles, began = performance.now();
+                if (gear) {
+                  r.setRenderTarget(p.picture);
+                  r.setClearColor(0x04080a, 1); r.clear();
+                  r.render(s.scene, s.camera);
+                }
                 p.develop(s.camera, 0);
                 const a = new Uint8Array(w * h * 4);
                 gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, a);
@@ -132,7 +141,8 @@ try {
                 stats.push({ on, calls: r.info.render.calls - calls, triangles: r.info.render.triangles - tris, ms });
                 pairs.push(a);
               }
-              p.soles.enabled = true;
+              if (gear) detail.wheels.visible = detail.trucks.visible = true;
+              else p.soles.enabled = true;
               const images = pairs.slice(0, 2).map(data => {
                 const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
                 const ctx = canvas.getContext('2d'), image = new ImageData(w, h);
@@ -153,8 +163,8 @@ try {
                 }
                 return { darker, brighter, most, bounds: [minX, minY, maxX, maxY] };
               };
-              return { stats, images, contact: compare(pairs[0], pairs[1]), control: compare(pairs[0], pairs[3]), second: compare(pairs[1], pairs[2]) };
-            });
+              return { stats, images, [gear ? 'gear' : 'contact']: compare(pairs[0], pairs[1]), control: compare(pairs[0], pairs[3]), second: compare(pairs[1], pairs[2]) };
+            }, !!values.gear);
             const { images, ...stats } = paired;
             for (const [n, image] of images.entries()) writeFileSync(join(out, name + (n ? '.on' : '.off') + '.png'), Buffer.from(image,'base64'));
             observed.pair = stats;
