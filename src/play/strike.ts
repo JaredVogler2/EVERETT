@@ -44,14 +44,20 @@ export class Strike {
     if (!this.beats.length) { this.first = ms; this.hit(ms, 'hand'); return; }
     // A hand can arrive between frames. Catch up to it and leave room for it.
     this.follow(Math.round((ms - this.first) / 10) - GAP);
-    if (this.beats.length < 9) this.hit(ms, 'hand');
+    if (this.finished(ms)) return;
+    this.hit(ms, 'hand');
     this.free = true;
   }
   tick(ms: number) {
     if (this.over || !this.beats.length) return;
     // One pull only: the clapper falls back, and much later swings across once more.
     this.follow((ms - this.first) / 10);
+    this.finished(ms);
+  }
+  /** The quiet period can also end while waiting for the next frame. */
+  private finished(ms: number) {
     const quiet = (this.opt.quiet ?? 1.5) * 1000, wait = this.free || this.auto >= this.lead.length;
     if ((wait && ms - this.last > quiet) || this.beats.length >= 9) { this.over = true; this.opt.ondone([...this.beats]); }
+    return this.over;
   }
 }

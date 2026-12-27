@@ -34,3 +34,10 @@ test('a hand can take over before, during or after the first rebound', () => {
     assert.deepEqual(play(ms, [0, 604, 930]), [0, 34, 60, 93]);
   }
 });
+
+test('a late press after the quiet period cannot reopen a rhythm between frames', () => {
+  for (const ms of clocks) {
+    assert.deepEqual(play(ms, [0, 3800]), KNOCK);
+    assert.deepEqual(play(ms, [0, 250, 2000]), [0, 25]);
+  }
+});
