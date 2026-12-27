@@ -285,7 +285,12 @@ export class Performer {
   /** Further than anybody wants to watch. You set off, and the next you know you're nearly there. Whoever else was on their way has come as far in the meantime. */
   private async skip(way: V3[], l: number, speed: number, frame: Body, see: () => void) {
     const c = this.c, cut = this.cut, [off, rest] = parted(way, 2.7), [, on] = parted(rest, l - 2.7 - 3.3), dark = c.pulse.wait(2.7 / speed - .42, false).then(() => cut === this.cut ? c.curtain.fade(1, .42) : undefined);
-    await c.eye.travel(off, frame, 2.7 / speed); await dark; if (cut !== this.cut) return; c.eye.feet.set(...on[0]); c.eye.yaw = Math.atan2(on[1][0] - on[0][0], on[1][2] - on[0][2]); c.eye.pitch = -.04; c.actors.ahead((l - 6) / speed); see(); void c.curtain.fade(0, .5); await c.eye.travel(on, frame, 3.3 / speed);
+    await c.eye.travel(off, frame, 2.7 / speed); await dark; if (cut !== this.cut) return;
+    c.eye.feet.set(...on[0]); c.eye.yaw = Math.atan2(on[1][0] - on[0][0], on[1][2] - on[0][2]); c.eye.pitch = -.04;
+    c.actors.ahead((l - 6) / speed); see();
+    // During a hurried approach the last steps can finish before the set
+    // is ready. Keep them concurrent, but never offer a decision in black.
+    await Promise.all([c.curtain.fade(0, .5), c.eye.travel(on, frame, 3.3 / speed)]);
   }
 
   // ---- hands
