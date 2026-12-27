@@ -1,0 +1,29 @@
+yes  Begin the evening
+EVERETT
+quay  1 Lean out and look down the pier 1 min 1 minute
+yes  Carry on
+down-said
+settings  Settings
+H2  Settings
+settings  Settings
+quay  1 Lean out and look down the pier 1 min 1 minute
+cord  6 Take the cord and wait for 6:10 3 min 3 minutes
+EVERETT
+sail  1 Ring off It’s on the board as ten past.
+sail!  Pull It’s on the board as ten past.
+sail  1 Ring off It’s on the board as ten past.
+yes  Carry on
+down-said
+settings  Settings
+histories  Other histories
+keepsakes  Keepsakes
+town  Your town Kept just now on this device.
+H2  Your town
+row  Take it with you One file, to open here again or anywhere else.
+row  Keep a copy Under a name of its own.
+row  Bring one in From a file.
+row  Start a new town New people, on the same evening.
+act  Stay here
+row  Start a new town New people, on the same evening.
+town  Your town Kept just now on this device.
+sail  1 Ring off It’s on the board as ten past.

@@ -1,0 +1,14 @@
+- main "EVERETT":
+  - log "The story so far":
+    - heading "Nell" [level=2]
+    - heading "EVERETT" [level=2]
+    - paragraph: The wheelhouse of the Soonest, tied up on the yard side. The bell cord hangs by your right hand. Behind you is the pier. Ahead is the Cut, a quarter mile of brown water, and then the town with its lamps coming on.
+    - paragraph: ♪ Tap. Tap-tap. Tap.
+    - paragraph: "Tolly (some way off): Three minutes, Nell."
+  - group "What you could do":
+    - button "1 Lean out and look down the pier 1 minute"
+    - button "2 Ask him what he’s tapping for 1 minute"
+    - button "3 Answer the radio 1 minute"
+    - button "4 Look over the chart 1 minute"
+    - button "5 Pick up the sock 1 minute"
+    - button "6 Take the cord and wait for 6:10 3 minutes"
