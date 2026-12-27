@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 const file = resolve(process.argv[2] || 'dist/EVERETT.html');
 const html = await readFile(file, 'utf8');
+assert.ok(html.includes(await readFile('node_modules/three/LICENSE', 'utf8')), 'three.js license travels with the game');
 const packed = JSON.parse(html.match(/id="everett-assets">([^<]+)<\/script>/)?.[1] ?? '{}');
 const assets = (await readdir('public', { recursive: true })).filter(p => /\.(bin|webp)$/.test(p));
 assert.ok(assets.length);
@@ -19,6 +20,40 @@ for (const path of assets) {
 }
 const url = pathToFileURL(file).href;
 const browser = await chromium.launch();
+async function keep() {
+  const ctx = await browser.newContext({ offline: true, reducedMotion: 'reduce', acceptDownloads: true });
+  try {
+    const page = await ctx.newPage(), errors = [];
+    page.setDefaultTimeout(180_000);
+    page.on('pageerror', e => errors.push(String(e)));
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    ctx.on('request', r => {
+      if (!/^(data|blob):/.test(r.url()) && r.url().split('?')[0] !== url) errors.push(r.url().slice(0, 150));
+    });
+    await page.goto(url + '?read&silent');
+    await page.getByRole('button', { name: 'Begin the evening' }).click();
+    await page.waitForFunction(() => !document.querySelector('#door') && everett.frame?.view.key === 'nell/look');
+    await page.keyboard.press('6');
+    await page.waitForFunction(() => everett.frame.view.key === 'nell/bell');
+    const was = await page.evaluate(async () => {
+      dispatchEvent(new Event('pagehide'));
+      await everett.link.ask({ k: 'keep', ask: { do: 'list' } });
+      return everett.link.ask({ k: 'digest' });
+    });
+    await page.getByRole('button', { name: 'Pause and settings' }).click();
+    await page.locator('[data-go=town]').click();
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: /^Take it with you/ }).click()]);
+    assert.match(file.suggestedFilename(), /\.everett$/);
+    const bytes = (await readFile(await file.path())).length;
+    assert.ok(bytes > 0);
+    await page.reload();
+    await page.getByRole('button', { name: 'Go on', exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector('#door') && everett.frame?.view.key === 'nell/bell');
+    assert.equal(await page.evaluate(() => everett.link.ask({ k: 'digest' })), was);
+    assert.deepEqual(errors, []);
+    console.log('Offline file save, export and reload agree', was, bytes, 'bytes');
+  } finally { await ctx.close(); }
+}
 const replay = async threaded => {
   const ctx = await browser.newContext({ offline: true, reducedMotion: 'reduce' });
   try {
@@ -55,4 +90,5 @@ try {
   const worker = await replay(true);
   assert.deepEqual(await replay(false), worker);
   console.log(relative(process.cwd(), file), browser.version(), assets.length, 'verified assets, offline, worker and local replay agree', worker);
+  await keep();
 } finally { await browser.close(); }
