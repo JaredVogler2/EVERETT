@@ -120,8 +120,9 @@ export function spit(opt?: Opt): Mesh {
   const k = bench(4820), dry = num(opt, 'height', 0) >= .5, top = dry ? .44 : -.3, { wide, mid, sand } = profile(top);
   const nz = 26, nx = 12, wet = 0x85765b, pale = 0xb9a883, SAND: Paint = { c: pale, m: M.ground, v: 3, vary: 0 }, rows: V3[][] = []; for (let i = 0; i <= nz; i++) { const v = i / nz, z = lerp(NORTH, SOUTH, v), w = wide(v), m = mid(v); rows.push(Array.from({ length: nx + 1 }, (_, j): V3 => { const u = (j / nx - 0.5) * 2; return [m + u * w * (1 + 0.05 * Math.sin(i * 2.3 + j)), sand(u, v), z + 0.4 * Math.sin(u * 2.1 + v * 7) * (i % nz ? 1 : 0)]; })); }
   const concert = dry && !!opt?.concert, across = sandGrid(nx, concert, true), along = sandGrid(nz, concert);
-  k.paint(SAND).net(across.length - 1, along.length - 1, (i, j) => {
-    const r = across[i], c = along[j], a = Math.min(nx - 1, Math.floor(r)), b = Math.min(nz - 1, Math.floor(c));
+  const pools = dry ? [[4, 6], [8, 19], [5, 20]] : [];
+  const point = (r: number, c: number) => {
+    const a = Math.min(nx - 1, Math.floor(r)), b = Math.min(nz - 1, Math.floor(c));
     const axis = (k: number) => lerp(lerp(rows[b][a][k], rows[b][a + 1][k], r - a), lerp(rows[b + 1][a][k], rows[b + 1][a + 1][k], r - a), c - b);
     const x = axis(0), z = axis(2), deep = concert ? pressed(x, z) : 0;
     const u = Math.abs(r / nx - .5) * 2, q = patchy(x, z, 2.6), low = ease(.35, .95, u + .35 * (q - .5));
@@ -129,13 +130,41 @@ export function spit(opt?: Opt): Mesh {
     // floor under the players and the seam with the submerged skirt.
     const edge = ease(.61, .8, u) * (1 - ease(.85, 1, u));
     const scallop = edge ? edge * .074 * (patchy(x, z, .59) - .5) : 0;
-    return { p: [x, axis(1) + scallop, z], n: [(r / nx - .5) * .25, 1, 0], u: x, v: -z, dim: 1 - deep,
+    return { p: [x, axis(1) + scallop, z] as V3, n: [(r / nx - .5) * .25, 1, 0] as V3, u: x, v: -z, dim: 1 - deep,
       c: dry ? shade(shade(pale, 0xc4b591, q), wet, low + .32 * deep) : shade(0x7f7552, 0x4f5a4a, u), damp: dry ? .62 * low + .24 * deep : .6, worn: .1 };
+  };
+  k.paint(SAND).net(across.length - 1, along.length - 1, (i, j) => {
+    const x = across[i], z = along[j];
+    return { ...point(x, z), out: pools.some(([a, b]) => Math.abs(x - a) < 1 && Math.abs(z - b) < 1) };
   });
   // Skirt, so the water has something to be shallow against.
   k.paint({ c: 0x4c4a3c, m: M.ground, v: 3, vary: 0 }); for (const j of [0, nx]) for (let i = 0; i < nz; i += 2) { const a = rows[i][j], b = rows[Math.min(nz, i + 2)][j], s = j ? 1 : -1, lo = (p: V3): V3 => [p[0] + s * 1.6, -1.8, p[2]]; s > 0 ? k.quad(b, a, lo(a), lo(b)) : k.quad(a, b, lo(b), lo(a)); }
   if (dry) {
-    k.paint({ c: 0x31434a, m: M.glass, vary: 0.01 }); for (const [x, z, a, b, t] of [[3.9, 20.6, 1.3, 0.36, 0.2], [8.6, 36.4, 1.6, 0.42, -0.3], [4.6, 40.6, 1.1, 0.34, 0.1]] as const) dip(k).fan(Array.from({ length: 11 }, (_, i): V3 => { const q = -i / 11 * TAU, e = 0.8 + 0.4 * hash(i, z); return [x + Math.cos(q) * a * e + t * Math.sin(q), top - 0.045, z + Math.sin(q) * b * e]; }));
+    // A pocket of the last tide. Join every corner of its patch of sand
+    // to a damp rim, then turn down into the pool. Water stays level.
+    for (const [a, b] of pools) {
+      const [x, y, z] = rows[b][a], level = y - .022;
+      const xs = across.filter(i => Math.abs(i - a) <= 1), zs = along.filter(i => Math.abs(i - b) <= 1);
+      const edge = [
+        ...zs.slice(0, -1).map(j => point(a - 1, j)), ...xs.slice(0, -1).map(i => point(i, b + 1)),
+        ...zs.slice(1).reverse().map(j => point(a + 1, j)), ...xs.slice(1).reverse().map(i => point(i, b - 1)),
+      ];
+      const lip = edge.map(({ p }) => {
+        const u = p[0] - x, v = p[2] - z;
+        const t = (.92 + .08 * Math.cos(3 * Math.atan2(v, u) + b)) / Math.hypot(u / .88, v / .43);
+        return [t * u, t * v];
+      });
+      const ring = (scale: number, h: number) => lip.map(([u, v]): V3 => [x + scale * u, level + h, z + scale * v]);
+      const rim = ring(1, .012), bed = ring(.46, -.027);
+      k.paint(SAND).net(2, edge.length, (i, j) => {
+        const m = j % edge.length;
+        if (!i) return edge[m];
+        const p = (i === 1 ? rim : bed)[m];
+        return { p, n: [0, 1, 0], u: p[0], v: -p[2], c: wet, damp: .88, worn: .1 };
+      });
+      k.paint({ ...SAND, c: wet }).fan(bed);
+      k.paint({ c: 0x31434a, m: M.glass, vary: .01 }).fan(ring(1, 0));
+    }
     // Pick a point on the actual net. The old cylindrical approximation
     // left the stones hanging in the air toward either end of the bar.
     for (let i = 0; i < 20; i++) {

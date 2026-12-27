@@ -98,18 +98,38 @@ test('the lamp stands and the rowboat are independent of the tide', () => {
   assert.ok(a[0] > d[0] && d[0] > b[0]);
   assert.ok([a, b].every(p => bar.solids.some(s => Math.abs(s.x - p[0]) < .01 && Math.abs(s.z - p[2]) < .01 && Math.abs(s.y1 - p[1]) < .01)));
   assert.ok(bar.anchors['spit.lamp0'][1] > .81);
-  function surfaces(x: number, z: number) {
+  function surfaces(x: number, z: number, mesh = bar) {
     const ray = new Ray(new Vector3(x, 2.5, z), new Vector3(0, -1, 0)), hit = new Vector3(), wood: number[] = [];
     const p = new Vector3(), q = new Vector3(), r = new Vector3();
     let sand = -Infinity, seat = -Infinity;
-    for (let i = 0; i < bar.index.length; i += 3) {
-      p.fromArray(bar.position, 3 * bar.index[i]); q.fromArray(bar.position, 3 * bar.index[i + 1]); r.fromArray(bar.position, 3 * bar.index[i + 2]);
+    for (let i = 0; i < mesh.index.length; i += 3) {
+      p.fromArray(mesh.position, 3 * mesh.index[i]); q.fromArray(mesh.position, 3 * mesh.index[i + 1]); r.fromArray(mesh.position, 3 * mesh.index[i + 2]);
       if (!ray.intersectTriangle(p, q, r, false, hit)) continue;
-      if (bar.aux[4 * bar.index[i]] % 16 === M.ground) sand = Math.max(sand, hit.y);
+      if (mesh.aux[4 * mesh.index[i]] % 16 === M.ground) sand = Math.max(sand, hit.y);
       else seat = Math.max(seat, hit.y);
-      if (bar.aux[4 * bar.index[i]] % 16 === M.wood) wood.push(hit.y);
+      if (mesh.aux[4 * mesh.index[i]] % 16 === M.wood) wood.push(hit.y);
     }
     return { sand, seat, wood };
+  }
+  // Each pool has its own level on the slope. The center should have
+  // water over the sand and the perimeter should be buried all around.
+  for (const mesh of [bar, ordinary]) {
+    const pools = new Map<number, Vector3[]>();
+    for (let i = 0; i < mesh.position.length / 3; i++) {
+      if (mesh.aux[i * 4] % 16 !== M.glass) continue;
+      const p = new Vector3().fromArray(mesh.position, i * 3);
+      if (p.y < 0 || p.y > .44 || p.z < 17 || p.z > 42) continue;
+      const pool = pools.get(p.y) ?? [];
+      if (!pool.some(q => q.equals(p))) pool.push(p);
+      pools.set(p.y, pool);
+    }
+    assert.equal(pools.size, 3);
+    for (const [level, pool] of pools) {
+      const mid = pool.reduce((p, q) => p.add(q), new Vector3()).divideScalar(pool.length);
+      const depth = level - surfaces(mid.x, mid.z, mesh).sand;
+      assert.ok(depth > .02 && depth < .035);
+      for (const p of pool) if (p.distanceTo(mid) > .01) assert.ok(surfaces(p.x, p.z, mesh).sand > level);
+    }
   }
   // A seated mark can still float above the mesh, especially out on the
   // sloping part of the island. Check the seat top and the bed below it.
