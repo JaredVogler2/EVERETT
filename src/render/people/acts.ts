@@ -186,7 +186,14 @@ export const ACTS: Record<string, Move> = {
 // Other names the scenes use for much the same thing.
 for (const [a, b] of [['steer', 'hold'], ['tune', 'turn'], ['peg', 'put'], ['keep', 'i.pocket'], ['lean', 'look'], ['wait', 'idle'], ['leave', 'idle'], ['walk', 'idle'], ['sit', 'idle']] as const) ACTS[a] = ACTS[b];
 
-function hip(p: Puppet, s: S, w: number): void { const y = p.body.waistY / 1000 - 0.012 * p.u; p.on(B.hips, s, p.waist(y) * 0.97, y, p.belly(y) * 0.30, v, 0); put(p, s, w, v, 0, 'palm', -0.40, -0.42, 0.80, 0.85, 0.42, 0.40, 1, -0.12, -0.42, 'cradle', 1.25); p.firm[s] = 0; }
+function hip(p: Puppet, s: S, w: number): void {
+  // The target is the middle of the palm. Leave the thickness of its
+  // heel outside the clothes. The fingers come round to meet the front.
+  const y = p.body.waistY / 1000 - 0.012 * p.u;
+  p.on(B.hips, s, p.waist(y) + .020 * p.u, y, p.belly(y) * .30 + .018 * p.u, v, 0);
+  put(p, s, w, v, 0, 'palm', -.40, -.42, .80, .85, .42, .40, 1, -.12, -.42, 'waist', 1.25);
+  p.firm[s] = 0;
+}
 /** Doubled over for a while, then upright for a while. */
 function double(p: Puppet, t: number): number { const a = 5.2 + 2 * p.me.luck(74), b = 4 + 2 * p.me.luck(75), x = t % (a + b); return glide(0, 0.5, x + (t < 1 ? 1 : 0)) * (1 - glide(a - 0.6, a + 0.5, x)) + glide(a + b - 0.9, a + b, x) * 0; }
 /** How far a cord has been drawn. */

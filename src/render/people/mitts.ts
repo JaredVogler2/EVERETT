@@ -9,6 +9,8 @@ import type { Grip } from './types.ts';
 const RAD = Math.PI / 180;
 /** index knuckle, index middle, the rest knuckle, the rest middle, thumb across, thumb bent. Degrees, then radians. */
 const TABLE = {
+  /** The heel of the hand against a waist, fingers round the front, thumb laid back. */
+  waist: [14, 18, 18, 19, -7, 0],
   rest: [15, 24, 23, 32, 8, 9], open: [-3, 4, -3, 4, -9, 0], fist: [80, 96, 85, 100, 34, 44], pinch: [51, 58, 46, 56, 58, -3], palm: [5, 9, 7, 11, -3, 4], point: [0, 3, 82, 96, 32, 40], wrap: [58, 62, 62, 66, 36, 34], hook: [32, 76, 32, 78, 0, 6], press: [8, 7, 46, 56, 24, 24], cradle: [18, 24, 25, 28, 10, 10],
   /** Fingers flat behind a page, not through it, and the thumb on its face. */ page: [4, 6, 4, 6, 40, -4], loose: [34, 44, 40, 50, 16, 18], flat: [0, 0, 0, 0, 2, 0], key: [34, 30, 34, 30, 4, 4], claw: [20, 34, 22, 36, 6, 8],
 } as const;

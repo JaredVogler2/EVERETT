@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoxGeometry, Group, Mesh, Object3D, Ray, Triangle, Vector3 } from 'three';
-import { principal } from '../src/core/cast.ts';
+import { castId, principal } from '../src/core/cast.ts';
 import { DELL } from '../src/core/evening.ts';
 import { ferryHouse } from '../src/render/pieces/ferry.ts';
 import { ACTS } from '../src/render/people/acts.ts';
@@ -99,6 +99,48 @@ test('both of Dell’s hands strike the real grab rail and lift off again', () =
       if (ray.intersectTriangle(tri.a, tri.b, tri.c, false, a)) top = Math.max(top, a.y);
     }
     assert.ok(Math.abs(top - low.y) < .005, 'fingertip within 5 mm of wood, measured on the model');
+  }
+  f.dispose();
+});
+
+test('June’s fingers settle against the outside of her dress while she waits for the first note', () => {
+  const c = principal(castId('june'))!;
+  const f = makeFigure({ look: { ...c.look, feet: 'barefoot' }, age: c.age + 9, seed: Math.imul(c.id, 2654435761) >>> 0, pron: c.pron });
+  f.place(new Vector3(), 0, 'stand');
+  f.act('singRest', { loop: true });
+  f.gaze(new Vector3(.5, 1.2, 2.6));
+  const p = f.puppet, skin = new Skin(f), y = p.body.waistY / 1000;
+  const waist = new Set(skin.of([B.hips, B.spine, B.chest, B.hipL, B.hipR, B.legL, B.legR, B.hemF, B.hemB]));
+  const b = bones(p.o ? 'R' : 'L'), hand = skin.of([...b.thumb, ...b.index, ...b.others, ...b.palm]);
+  const centre = new Float64Array(3), tip = new Vector3(), hit = new Vector3(), ray = new Ray();
+  const ix = f.mesh.geometry.index!.array;
+  assert.ok(hand.length > 450);
+  // The first intersection from outside is cloth, even when more skin is
+  // hidden beneath. A negative gap means the hand has gone through it.
+  for (let step = 1; step <= 360; step++) {
+    f.update(1 / 60);
+    if (step % 60 !== 0) continue;
+    f.root.updateMatrixWorld(true);
+    p.rig.spot(B.hips, 0, y, 0, centre, 0);
+    const cloth: Triangle[] = [];
+    for (let j = 0; j < f.triangles * 3; j += 3) {
+      if (!waist.has(ix[j]) || !waist.has(ix[j + 1]) || !waist.has(ix[j + 2])) continue;
+      const a = skin.at(ix[j], tip);
+      if (Math.abs(a.y - y) <= .21) cloth.push(new Triangle(a.clone(), skin.at(ix[j + 1], new Vector3()), skin.at(ix[j + 2], new Vector3())));
+    }
+    let lowest = Infinity, inside = 0;
+    for (const vertex of hand) {
+      skin.at(vertex, tip);
+      ray.direction.set(centre[0] - tip.x, 0, centre[2] - tip.z).normalize();
+      ray.origin.copy(tip).addScaledVector(ray.direction, -.35);
+      let gap = Infinity;
+      for (const t of cloth) if (ray.intersectTriangle(t.a, t.b, t.c, false, hit)) gap = Math.min(gap, ray.origin.distanceTo(hit) - .35);
+      assert.ok(Number.isFinite(gap), 'the waist was missed');
+      lowest = Math.min(lowest, gap);
+      if (gap < -.005) inside++;
+    }
+    assert.ok(lowest < .01 && lowest > -.01, 'no visible gap or deep clip, mm ' + 1000 * lowest);
+    assert.ok(inside < hand.length * .02, 'fingers buried in cloth ' + inside + '/' + hand.length);
   }
   f.dispose();
 });
