@@ -1,5 +1,6 @@
 // Opens the door.
 import './play/ui.css';
+import './play/controls.css';
 import { FoundryWorker, GameWorker, MillWorker, ShopWorker } from './threads.ts';
 import { createSound } from './audio/index.ts';
 import { App, type Parts } from './play/app.ts';

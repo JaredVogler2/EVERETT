@@ -1,0 +1,54 @@
+/* A direction is still free. The small brass figure beside it is the cost
+   of acting once Nell has turned to see it. */
+.handles .pin.edge.bearing {
+  background: rgba(8, 19, 24, .76);
+  column-gap: 6px;
+  padding-block: 6px;
+}
+.handles .pin.edge.bearing.toLeft { border-radius: 0 22px 22px 0; padding-right: 14px; }
+.handles .pin.edge.bearing.toRight { border-radius: 22px 0 0 22px; padding-left: 14px; }
+.handles .pin.edge.bearing:is(:hover, :focus-visible) { background: rgba(6, 12, 15, .96); }
+.handles .pin.edge.bearing .pin-dot { width: 10px; height: 10px; border-width: 2px 2px 0 0; }
+
+/* Only when the actual boxes would collide or be clipped. A turn still
+   works and leaves all the buttons in the same order under the finger. */
+#ui > .handles.column {
+  inset: auto var(--side) max(var(--low), min(22vh, 102px));
+  margin: auto;
+  max-width: 30em;
+  max-height: min(48vh, calc(100% - var(--top) - 80px));
+  border-radius: 16px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scroll-padding: 5px;
+  pointer-events: auto;
+  background: rgba(6, 15, 19, .92);
+  color: var(--paper);
+}
+.handles.column .pin {
+  position: relative;
+  width: 100%;
+  max-width: none;
+  border-radius: 0;
+  background: none;
+  padding: 9px 10px;
+  overflow-wrap: anywhere;
+  font-size: 1em;
+  transform: none !important;
+  touch-action: pan-y pinch-zoom;
+  opacity: 1;
+}
+.handles.column .pin + .pin { border-top: 1px solid var(--edge); }
+.handles.column .pin:is(:focus-visible, :hover) { outline-offset: -4px; background: #17323e; }
+.handles.column .pin[aria-disabled] { color: var(--quiet, #cabda7); }
+.handles.column .pin.edge.toLeft .pin-aside, .handles.column .pin.edge.toRight .pin-aside { display: block; }
+.contrast .handles .pin.edge.bearing, .contrast #ui > .handles.column { background: #000; color: #fff; }
+@media (forced-colors: active) {
+  #ui > .handles.column, .handles .pin.edge.bearing { background: Canvas; color: CanvasText; }
+  .handles.column .pin, .handles .pin.edge.bearing { border: 1px solid ButtonText; }
+}
+
+/* The canvas has a hold gesture. Leave text selection in the story and
+   pause panels alone. Make room for the caption and enlarged choices. */
+#town { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+#ui:has(.cap-line.on, .cap-sound.on, .handles.column) .hint { visibility: hidden; }

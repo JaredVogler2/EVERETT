@@ -2,7 +2,7 @@
 // buttons, so a keyboard, a finger and a screen reader all find them.
 import type { Act } from '../core/scene.ts';
 import { priceOf, priceSaid } from './print.ts';
-import { lineTo, place, type Disc, type Rect } from './labels.ts';
+import { crosses, lineTo, place, type Disc, type Rect } from './labels.ts';
 import { clamp } from './pulse.ts';
 import { sign } from './signs.ts';
 
@@ -10,6 +10,12 @@ import { sign } from './signs.ts';
 export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number; rx?: number; ry?: number; free?: boolean; hem?: boolean }
 interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; quiet: boolean; /** For so many seconds it says what it is all the same. */ told: number; x: number; y: number; vx: number; vy: number; rx: number; ry: number; free: boolean; hem: boolean; /** From the thing to the words: where they are, and where they are going. */ off: [number, number] | null; aim: [number, number] | null; w: number; h: number; mode: 'near' | 'edge'; born: number }
 const GAP = 4;
+// Only the initial directions. A first press turns Nell's head. Once the
+// object is visible the complete act and its cost are offered on the spot.
+const ways: Record<string, string> = {
+  'ferry.port/quay': 'Pier', 'ferry.radio/radio': 'Radio', 'ferry.chart/chart': 'Chart',
+  'ferry.socks/sock': 'Sock', 'ferry.cord/cord': 'Bell cord',
+};
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 /** Parts of the table itself. Everything else on it is there to be asked about. */
@@ -22,6 +28,22 @@ export class Handles {
   onpick: (act: Act, visible: boolean) => void = () => {};
   onpoint: (act: Act | null) => void = () => {};
   taken: Act | null = null;
+  private width = 0; private height = 0; private column = false;
+  private reconsider = 0;
+  private crowded = 0;
+  /** A label crossing another during a deliberate turn is transient.
+   * Keep a list scrollable through the turn and try the new view once. */
+  turning(seconds: number) { this.reconsider = this.now + seconds; this.crowded = 0; }
+  /** Rotation or a change of type size invalidates measured widths and
+   * anchors. Clear imposed widths on both sides before measuring either. */
+  refit() {
+    this.width = this.height = this.calm = this.crowded = this.reconsider = 0;
+    this.column = false; this.root.classList.remove('column');
+    for (const p of this.pins) {
+      p.el.style.minWidth = '';
+      p.w = p.h = 0; p.off = p.aim = null; p.x = p.y = -1;
+    }
+  }
   constructor(root: HTMLElement) { root.append(this.root); this.root.setAttribute('role', 'group'); this.root.setAttribute('aria-label', 'What you could do'); }
   get acts(): Act[] { return this.pins.map(p => p.act); }
   get count() { return this.pins.length; }
@@ -40,14 +62,22 @@ export class Handles {
       // A finger that was still drumming when this appeared did not mean this one.
       b.addEventListener('click', e => { e.stopPropagation(); if (e.detail && this.now < pin.born + .3) return; this.pick(pin); });
       b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
+      const way = ways[act.on + '/' + act.id];
+      if (way && !(act.id === 'sock' && act.how !== 'take') && !act.habit && !act.off && !act.weigh) {
+        b.dataset.way = way;
+        b.dataset.full = b.getAttribute('aria-label')!;
+      }
+      b.addEventListener('focus', () => { if (this.column) b.scrollIntoView({block:'nearest'}); });
       this.root.append(b); this.pins.push(pin);
   }
-  clear() { for (const p of this.pins) p.el.remove(); this.pins = []; this.taken = null; this.onpoint(null); }
+  clear() { for (const p of this.pins) p.el.remove(); this.pins = []; this.refit(); this.taken = null; this.onpoint(null); }
   private pick(p: Pin) { if (p.act.off) { p.el.classList.remove('no'); void p.el.offsetWidth; p.el.classList.add('no'); return; } this.onpick(p.act, p.mode === 'near'); }
   key(n: number): boolean { const p = this.pins[n - 1]; if (!p) return false; p.el.focus({ preventScroll: true }); this.pick(p); return true; }
   /** A finger that lands beside a label meant the label, and one that lands on the thing itself meant the thing, if there is only one thing to do with it. */
   nudge(x: number, y: number, slack = 26): boolean {
-    let best: Pin | null = null, far = slack; for (const p of this.pins) { const dx = Math.max(p.x - x, 0, x - p.x - Math.max(p.w, 44)), dy = Math.max(p.y - y, 0, y - p.y - Math.max(p.h, 44)), d = Math.hypot(dx, dy); if (d < far) { far = d; best = p; } }
+    // The column has its own scrolling hit area. A tap on the scene above
+    // it should still reach a visible, unambiguous object.
+    let best: Pin | null = null, far = slack; if (!this.column) for (const p of this.pins) { const dx = Math.max(p.x - x, 0, x - p.x - Math.max(p.w, 44)), dy = Math.max(p.y - y, 0, y - p.y - Math.max(p.h, 44)), d = Math.hypot(dx, dy); if (d < far) { far = d; best = p; } }
     if (!best) for (const p of this.pins) if (p.mode === 'near' && !p.free && !this.pins.some(q => q !== p && q.mode === 'near' && q.vx === p.vx && q.vy === p.vy)) { const d = Math.max(Math.abs(p.vx - x) / Math.max(24, Math.min(70, p.rx)), Math.abs(p.vy - y) / Math.max(24, Math.min(70, p.ry))); if (d < 1 && d * slack < far) { far = d * slack; best = p; } }
     if (best) this.pick(best); return best !== null;
   }
@@ -56,14 +86,37 @@ export class Handles {
 
   /** Lay them out beside what they belong to, clear of it, of one another and of everybody's face. */
   update(dt: number, find: (a: Act) => Seen | null, w: number, h: number, quick = false, avoid: readonly Disc[] = [], card: Rect | null = null, bodies: readonly Rect[] = []) {
+    if (this.reconsider && this.now + dt >= this.reconsider) {
+      this.reconsider = 0;
+      if (this.column) this.refit();
+    }
+    if (w !== this.width || h !== this.height) { this.refit(); this.width = w; this.height = h; }
     this.now += dt; const tall = w < 620, foot = this.foot || (tall ? 118 : 96), near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
     for (const p of this.pins) {
-      const s = p.act.on ? find(p.act) : null; if (!p.w) { p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
+      const s = p.act.on ? find(p.act) : null;
       // Once it is in sight it stays a little longer, so a rocking boat does not make it come and go.
       const was = p.mode, give = was === 'near' ? 16 : 0, ok = s && s.front && s.x > 26 - give && s.x < w - 26 + give && s.y > 30 - give && s.y < h - 40 + give; p.mode = ok ? 'near' : 'edge';
       if (ok) { p.vx = s.x; p.vy = s.y; p.rx = s.rx ?? 10; p.ry = s.ry ?? 10; p.free = !!s.free; p.hem = !!s.hem; near.push(p); } else if (s) (s.side < 0 ? left : right).push(p); else none.push(p);
-      if (was !== p.mode) { p.el.classList.toggle('edge', !ok); if (p.quiet) p.el.classList.toggle('open', !ok); p.off = p.aim = null; p.el.style.minWidth = ''; if (!ok) this.unlead(p); } const l = !ok && !!s && s.side < 0, r = !ok && !!s && s.side > 0; if (was !== p.mode || l !== p.el.classList.contains('toLeft') || r !== p.el.classList.contains('toRight')) { p.el.classList.toggle('toLeft', l); p.el.classList.toggle('toRight', r); p.el.style.minWidth = ''; p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; }
+      if (was !== p.mode) {
+        p.el.classList.toggle('edge', !ok);
+        if (p.quiet) p.el.classList.toggle('open', !ok || this.column);
+        p.off = p.aim = null;
+        if (!ok) { this.unlead(p); p.el.classList.remove('flip'); }
+      }
+      const l = !ok && !!s && s.side < 0, r = !ok && !!s && s.side > 0;
+      if (!p.w || was !== p.mode || l !== p.el.classList.contains('toLeft') || r !== p.el.classList.contains('toRight')) {
+        p.el.classList.toggle('toLeft', l); p.el.classList.toggle('toRight', r);
+        const { way, full } = p.el.dataset;
+        if (way && full) {
+          const short = (l || r) && (tall || h <= 480) && !this.column;
+          p.el.classList.toggle('bearing', short);
+          p.say.textContent = short ? way : p.act.say;
+          p.el.setAttribute('aria-label', (l || r) ? 'Turn toward ' + way + '. ' + full : full);
+        }
+        p.el.style.minWidth = ''; p.w = p.el.offsetWidth; p.h = p.el.offsetHeight;
+      }
     }
+    if (this.column) { for (const p of this.pins) p.el.classList.add('on'); return; }
     // What is out of sight waits at the side it is on. Everything else stands by its object and keeps clear of the rest.
     const put: Rect[] = [{ x: w - 62, y: 0, w: 62, h: 62 }, ...(card ? [card] : [])], keep = (p: Pin, x: number, y: number, W = Math.max(p.w, 44)) => { const H = Math.max(p.h, 44); this.move(p, x, y, dt, quick); put.push({ x, y, w: W, h: H }); };
     // Belonging to nothing in particular, some stand in a row along the bottom, or in as many rows as it takes.
@@ -71,7 +124,7 @@ export class Handles {
     const deep = rows.reduce((s, r) => s + high(r), 0), broad = Math.max(0, ...rows.map(wide)); let at = h - foot - deep; for (const r of rows) { let x = w / 2 - wide(r) / 2; for (const p of r) { keep(p, x, at); x += Math.max(p.w, 44) + 10; } at += high(r); }
     // All of a list is as wide as its longest line, so it reads as one thing.
     // Where the two sides would run into each other, as they do on a phone, the shorter list stands on top of the longer.
-    const span = (l: Pin[]) => Math.max(0, ...l.map(p => Math.max(p.w, 44))), tower = (l: Pin[]) => l.reduce((s, p) => s + Math.max(p.h, 44), 0), clash = left.length > 0 && right.length > 0 && span(left) + span(right) - 60 > w, low = tower(left) >= tower(right) ? left : right;
+    const span = (l: Pin[]) => Math.max(0, ...l.map(p => Math.max(p.w, 44))), tower = (l: Pin[]) => l.reduce((s, p) => s + Math.max(p.h, 44), 0), clash = left.length > 0 && right.length > 0 && span(left) + span(right) + GAP > w, low = tower(left) >= tower(right) ? left : right;
     const stack = (list: Pin[], side: -1 | 1) => { if (!list.length) return; const whole = list.reduce((s, p) => s + Math.max(p.h, 44), 0), W = Math.max(44, ...list.map(p => p.w)), out = W + 8, up = broad && w / 2 - broad / 2 < out ? deep : 0; let y = Math.max(60, h - foot - (tall || up ? 8 : -30) - up - whole - (clash && list !== low ? tower(low) : 0)); for (const p of list) { const m = `${Math.ceil(W)}px`; if (p.el.style.minWidth !== m) p.el.style.minWidth = m; keep(p, side < 0 ? 0 : w - W, y, W); y += Math.max(p.h, 44); } };
     stack(left, -1); stack(right, 1);
     // On a crowded table a thing says what it is only when it is pointed at.
@@ -90,6 +143,32 @@ export class Handles {
       for (const p of l) if (p === first && !free) this.lead(p, hem, rx, ry, avoid); else this.unlead(p);
     });
     for (const p of this.pins) p.el.classList.toggle('on', this.now >= p.born);
+    // Full-size type can make it impossible to fit every label. Keep the
+    // same focus order, prices and first-press turns, with one scrollable
+    // column instead of an unreachable action under another button. Judge
+    // destinations, never labels passing each other on the way there.
+    if ((tall || h <= 480) && !this.reconsider && !this.foot && !this.pins.some(p => p.quiet && !p.act.meta)) {
+      const fixed = put.slice(card ? 2 : 1).filter(r => r.w >= 44);
+      const all = fixed.concat(spots);
+      const through = spots.some(s => s.line && all.some(r => r !== s && crosses(s.line!, r)));
+      const tight = through || all.some((r, i) => r.x < -1 || r.y < 0 || r.x + r.w > w + 1 || r.y + r.h > h - 3 ||
+        all.some((q, j) => i < j && q.x < r.x + r.w - 1 && r.x < q.x + q.w - 1 && q.y < r.y + r.h - 1 && r.y < q.y + q.h - 1));
+      this.crowded = tight ? this.crowded + dt : 0;
+      if (this.crowded >= .24) this.asColumn();
+    }
+  }
+  private asColumn() {
+    this.column = true;
+    this.root.classList.add('column');
+    for (const p of this.pins) {
+      this.unlead(p);
+      p.el.classList.remove('flip', 'bearing');
+      p.el.classList.add('open', 'on');
+      p.el.style.minWidth = '';
+      if (p.el.dataset.full) p.say.textContent = p.act.say;
+    }
+    this.root.scrollTop = 0;
+    this.root.querySelector<HTMLElement>(':focus')?.scrollIntoView({block:'nearest'});
   }
   /** For how long nothing has moved, and where it all was. */
   private calm = 0; private sum = 0;
@@ -98,7 +177,9 @@ export class Handles {
   private lead(p: Pin, hem: boolean, rx: number, ry: number, faces: readonly Disc[]) {
     const l = lineTo({ x: p.vx, y: p.vy }, { x: p.x, y: p.y, w: Math.max(p.w, 44), h: Math.max(p.h, 44) }); if (!l) { this.unlead(p); return; } let [x1, y1, x0, y0] = l;
     // Nobody gets a dot in the chest, or in the eye. Theirs ends where they do. So does that of anything large.
-    if (!hem && rx > 70) { rx -= 9; ry -= 9; hem = true; }
+    // The sock's reach covers its whole length along the ledge. Its
+    // anchor, by contrast, is the cuff. Don't stop up in the window.
+    if (!hem && rx > 70 && p.act.on !== 'ferry.socks') { rx -= 9; ry -= 9; hem = true; }
     if (hem) { const k = Math.min(1, 1 / Math.max(1e-6, Math.abs(x0 - x1) / rx, Math.abs(y0 - y1) / ry)); x1 += (x0 - x1) * k; y1 += (y0 - y1) * k; for (const f of faces) for (let i = 0; i <= 12; i++) { const x = x0 + (x1 - x0) * i / 12, y = y0 + (y1 - y0) * i / 12; if (Math.hypot(x - f.x, y - f.y) < f.r) { x1 = x; y1 = y; break; } } }
     const long = Math.hypot(x1 - x0, y1 - y0); if (long < 5) { this.unlead(p); return; } if (!p.led) { p.led = true; p.el.classList.add('led'); }
     p.lead.style.width = `${long.toFixed(1)}px`; p.lead.style.transform = `translate(${(x0 - p.x).toFixed(1)}px,${(y0 - p.y).toFixed(1)}px) rotate(${Math.atan2(y1 - y0, x1 - x0).toFixed(3)}rad)`;
