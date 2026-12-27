@@ -93,6 +93,8 @@ export class Actors {
       this.gaze(pid, me.gaze);
     })(); a.busy = trip; return trip;
   }
+  /** Time has gone by while nobody was looking. Whoever is on their way is that much nearer. */
+  ahead(seconds: number): void { for (const a of this.cast.values()) if (a.busy) for (let t = 0; t < seconds && a.fig.walking; t += .1) a.fig.update(.1); }
   act(pid: number, name: string, at?: string, loop = false, seconds?: number, hand?: 'L' | 'R'): number { const a = this.cast.get(pid); if (!a) return 0; if (a.free) { a.free = false; if (loop && a.loop === name && a.on === at) return 0; } if (a.back && (loop || at)) { a.fig.turn(a.back.face, .5); delete a.back; } const keep = name !== 'breathless' && loop; if (name === 'breathless') seconds ??= 7; a.loop = keep ? name : null; if (keep && at) a.on = at; else delete a.on; a.placed = !!at; return a.fig.act(name as Doing, { ...(at ? { at: this.look(at) } : {}), ...(keep ? { loop: true } : {}), ...(seconds ? { seconds } : {}), ...(hand ? { hand } : {}) }); }
   gaze(pid: number, at: string | null) { const a = this.cast.get(pid); if (!a) return; delete a.peek; a.gaze = at; a.fig.gaze(at ? this.face(at) : null); }
   /** Where to look. At you means into your eyes. Things that are handed to you go lower. */

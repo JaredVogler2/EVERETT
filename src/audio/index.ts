@@ -109,6 +109,7 @@ export function createSound(setup: Setup = {}): Workings {
     rhythm(cue, beats, o) { hit(cue, beats, o, false); },
     bed(name, o = {}) { const h = new Hold(name, o); if (dead) { h.over = true; return h; } for (const x of holds) if (x.over && (!x.bed || x.bed.gone)) holds.delete(x); holds.add(h); start(h); awake(); return h; },
     theme(name, o = {}) { if (dead) return; tune = name ? { name, o: { ...o } } : null; rig?.band.play(name, o); awake(); },
+    get beat() { return !dead && rig && !muted && !resting && running() ? rig.band.beat : null; },
     listen(at, facing, room) {
       ear.at = [at[0], at[1], at[2]]; ear.facing = [facing[0], facing[1], facing[2]]; ear.room = room; if (!rig) return;
       // Standing in a doorway is not a reason to change rooms twenty times.

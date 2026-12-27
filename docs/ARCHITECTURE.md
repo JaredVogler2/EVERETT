@@ -86,6 +86,18 @@ A tap ends a flight at once. With reduced motion there is none, only a short fad
 
 To give a room a way out, its zone needs a real hole in a real wall, at least 25 cm wide and high. `test/passage.test.ts` flies every way the first evening can go, with heads turned three ways, and a sample of the steps along the thread. It also checks the feeler against the ray of three.js itself.
 
+## Where people stand when they talk
+
+A talk belongs within three meters, with light on the face. Somebody may call across a floor if it is meant as a call. The places are in `NOTES` in `play/layout.ts`, or in the piece itself for a boat or the bus. `test/staging.test.ts` and `test/afternoons-staging.test.ts` play people's lives without a picture. They complain about anybody who talks to you through a wall, or from more than six meters off. The three lines that are meant to carry farther are listed in `test/theatre.ts` (`CALLS`).
+
+**Whoever speaks to you is looked at** if they are not already well inside the picture (`faced` in `performer.ts`). Well inside means less on a phone held upright, because its picture is narrow, and less toward the bottom, because that is where the words are. The turn stops as soon as they are inside. It never fights a finger or a mouse that is moving the view.
+
+**At a question** you see what there is to decide (`face` in `app.ts`). If two weighty answers hang on two things, the view turns until both are in the picture (`gather` in `eye.ts`), as far as one picture can hold them. Otherwise nothing moves while at least one answer can be seen. If none can, it turns to somebody close by.
+
+**Somebody is in the picture when their eyes are in it.** Their label hangs lower, and a view that held only the label used to cut off the head.
+
+**A long walk is not walked in full.** On foot you do 1.8 meters a second, and across the works that is half a minute. Past fourteen meters you walk the first few steps, the picture dips to dark, and you walk the last few (`skip`). Everybody else gets as far in that time as they would have. A tap makes you hurry. Kit's dash for the pier is shown in full, because it is the point.
+
 ## The town and the works
 
 `core/town/types.ts` and `core/works/types.ts`. Scenes speak to the town only through `TownApi`.

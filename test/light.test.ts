@@ -2,18 +2,20 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { Kit } from '../src/render/kit.ts';
 import { patchesOf } from '../src/render/bounce/patches.ts';
-import { between, Mill, half } from '../src/render/bounce/mill.ts';
+import { cast } from '../src/render/bounce/bounce.ts';
+import { between, helped, Mill, half, whole } from '../src/render/bounce/mill.ts';
+import { daylit } from '../src/render/look.ts';
 import { PIECES } from '../src/render/pieces/landing/index.ts';
 import { SWITCHED } from '../src/play/layout.ts';
 import { RAYS } from '../src/render/bounce/mill.ts';
-import { reach, type Bulb, type Field, type Weather } from '../src/render/bounce/field.ts';
+import { Field, reach, type Bulb, type Weather } from '../src/render/bounce/field.ts';
 
 const W = 6, H = 3, T = .3, GRAY = 0xbababa; // reflects about half
 const DAY: Weather = { sun: [.6, .5, .62], light: [5, 4.6, 4], sky: new Float32Array(RAYS * 3).fill(.8), ground: [.4, .4, .35] }, NIGHT: Weather = { sun: [0, 1, 0], light: [0, 0, 0], sky: new Float32Array(RAYS * 3), ground: [0, 0, 0] };
 /** Four walls, a floor and a roof. With `window` there is a hole in the wall towards +X. */
-function box(window = false) {
+function box(window = false, W = 6) {
   const k = new Kit(3); k.paint({ c: GRAY, m: 0, vary: 0 }); k.box(W + 2 * T, T, W + 2 * T, 0, -T, 0).box(W + 2 * T, T, W + 2 * T, 0, H, 0).box(T, H, W + 2 * T, -W / 2 - T / 2, 0, 0).box(W, H, T, 0, 0, -W / 2 - T / 2).box(W, H, T, 0, 0, W / 2 + T / 2);
-  const x = W / 2 + T / 2; if (!window) k.box(T, H, W + 2 * T, x, 0, 0); else { k.box(T, .9, W + 2 * T, x, 0, 0).box(T, .5, W + 2 * T, x, H - .5, 0); for (const s of [-1, 1]) k.box(T, H - 1.4, 2, x, .9, s * 2.3); } return k.build();
+  const x = W / 2 + T / 2; if (!window) k.box(T, H, W + 2 * T, x, 0, 0); else { k.box(T, .9, W + 2 * T, x, 0, 0).box(T, .5, W + 2 * T, x, H - .5, 0); for (const s of [-1, 1]) k.box(T, H - 1.4, W / 3, x, .9, s * W * .3834); } return k.build();
 }
 function room(window: boolean, w: Weather, lamps: Bulb[] = []) {
   const m = new Mill(); m.part({ id: 'box', body: 'land', patches: patchesOf(box(window)), x: 0, y: 0, z: 0, ry: 0 }); m.room({ id: 'r', body: 'land', x: 0, y: 0, z: 0, w: W, h: H, d: W, ry: 0, cells: 1, closed: true }); for (const _ of m.bake('r')) void _;
@@ -38,12 +40,47 @@ test('daylight comes in where the window is, and thins out on the way', () => {
   assert.ok(mean(far) > .01, 'the far end is black'); assert.ok(mean(near) > mean(far) * 1.8, `${mean(near)} by the window, ${mean(far)} at the back`);
 });
 
+test('a room gets as much help from the day as its windows are short of it', () => {
+  const shut = room(false, DAY), open = room(true, DAY); assert.ok(shut.f.day() < .002, 'a box has no daylight of its own'); assert.ok(open.f.day() > shut.f.day() * 10, 'a window made no difference');
+  let was = Infinity; for (const d of [0, .001, .004, .007, .012, .019, .02, .05, .15, 1]) { const k = helped(d); assert.ok(k >= 1 && k <= 3.2 && k <= was, `${d}: ${k}`); was = k; }
+  assert.ok(helped(.0044) > 2.5, 'a kitchen with small windows is left in the dark'); assert.equal(helped(.08), 1, 'a bus is all windows'); assert.equal(helped(.0216), 1, 'the hangar has all the day it needs');
+  assert.equal(shut.baked.shut, 1, 'four walls and nobody noticed'); assert.equal(daylit(-.03), 0); assert.equal(daylit(.4), 1); assert.ok(daylit(.078) > .3 && daylit(.078) < .8, 'half past seven in October is neither night nor day');
+});
+
+test('a room has the color of the light that most of it is lit by', () => {
+  const lamp = [1, .474, .13, 1] as const, sky = [.9, 1, 1.15, 1] as const, one = cast([lamp])!; assert.ok(Math.abs(one[0] * .2126 + one[1] * .7152 + one[2] * .0722 - 1) < 1e-9, 'not as bright as white'); assert.ok(Math.abs(one[2] / one[0] - .13) < 1e-9);
+  for (const [i, v] of cast([lamp, lamp].map(([r, g, b, k]) => [r * 9, g * 9, b * 9, k] as const))!.entries()) assert.ok(Math.abs(v - one[i]) < 1e-9, 'stronger is not oranger'); assert.equal(cast([[0, 0, 0, 1]]), null);
+  const most = cast([lamp, lamp, lamp, lamp, [5, 5.5, 6.3, 1]])!, day = cast([sky, sky, sky, sky, lamp])!; assert.ok(most[2] / most[0] < .35, `one bright patch by the window made it ${most.map(v => v.toFixed(2))}`); assert.ok(day[2] / day[0] > .75, `one lamp by day made it ${day.map(v => v.toFixed(2))}`);
+});
+
+test('a wall is no darker for having a cupboard behind it', () => {
+  // The same wall twice in a hall, where the places stand 70 cm apart: a thin one with a shut, dark space at the back of it, and one that is solid all the way. `behind` is how far from the wall the first places in the dark are.
+  const W = 17, face = (Z: number, deep: number): number[] => {
+    const k = new Kit(3); k.paint({ c: GRAY, m: 0, vary: 0 }).box(W, H, deep, 0, 0, Z + deep / 2);
+    const m = new Mill(); for (const [id, mesh] of [['box', box(true, W)], ['wall', k.build()]] as const) m.part({ id, body: 'land', patches: patchesOf(mesh), x: 0, y: 0, z: 0, ry: 0 }); m.room({ id: 'r', body: 'land', x: 0, y: 0, z: 0, w: W, h: H, d: W, ry: 0, cells: 1, closed: true }); for (const _ of m.bake('r')) void _; m.light('r', DAY, 1, [], true);
+    const f = (m as unknown as { rooms: Map<string, { field: Field; h: number }> }).rooms.get('r')!, { nx, ny, nz } = f.field.l, o = f.field.out;
+    // The way the shader looks it up: a hand's breadth out from the wall, and from the places round there.
+    return [-6, -3, 0, 3, 6].map(x => { const q = [(x / W + .5) * nx - .5, 1.5 / f.h * ny - .5, ((Z - .32) / W + .5) * nz - .5], a = q.map(Math.floor); let v = 0; for (let e = 0; e < 8; e++) { const c = a.map((b, i) => b + (e >> i & 1)), w = c.reduce((s, b, i) => s * (1 - Math.abs(q[i] - b)), 1), i = ((c[1] * nz + c[2]) * nx + c[0]) * 16 + 4; v += w * Math.max(0, o[i] - 2 * o[i + 3]); } return v; });
+  };
+  for (const behind of [.02, .1, .3]) { const Z = (18.5 / 24 - .5) * W - behind, thin = face(Z, .03), solid = face(Z, W / 2 - Z); for (const [i, v] of thin.entries()) assert.ok(v > solid[i] * .9 && v < solid[i] * 1.12, `${behind} m, ${i}: ${v.toFixed(4)} in front of the cupboard, ${solid[i].toFixed(4)} without one`); }
+});
+
+test('a small window and a patch of sun leave no blotches on the walls', () => {
+  // A window no wider than a forearm is long, and the sun through it on the floor. The same room again with sixteen times the rays, to see what it ought to be.
+  const k = new Kit(3), x = W / 2 + T / 2, S = .6, y = 1.2; k.paint({ c: GRAY, m: 0, vary: 0 }); k.box(W + 2 * T, T, W + 2 * T, 0, -T, 0).box(W + 2 * T, T, W + 2 * T, 0, H, 0).box(T, H, W + 2 * T, -x, 0, 0).box(W, H, T, 0, 0, -x).box(W, H, T, 0, 0, x);
+  k.box(T, y, W + 2 * T, x, 0, 0).box(T, H - y - S, W + 2 * T, x, y + S, 0); for (const s of [-1, 1]) k.box(T, S, W / 2 + T - S / 2, x, y, s * (W / 4 + T / 2 + S / 4));
+  const m = new Mill(); m.part({ id: 'box', body: 'land', patches: patchesOf(k.build()), x: 0, y: 0, z: 0, ry: 0 }); m.room({ id: 'r', body: 'land', x: 0, y: 0, z: 0, w: W, h: H, d: W, ry: 0, cells: 1, closed: true }); for (const _ of m.bake('r')) void _;
+  const f = (m as unknown as { rooms: Map<string, { field: Field }> }).rooms.get('r')!.field, w = (n: number): Weather => ({ sun: [.8, .5, .1], light: [5, 4.6, 4], sky: new Float32Array(n * 3).fill(.8), ground: [.4, .4, .35] }), real = new Field(f.grid, f.l, RAYS * 16); for (const _ of real.trace()) void _; f.light(w(RAYS), 0, 3); real.light(w(RAYS * 16), 0, 3);
+  const g = (o: Field, i: number) => o.out[i * 16 + 4], { nx, nz } = f.l, n = f.n; let off = 0, a = 0, b = 0, many = 0, step = 0, ought = 0; for (let i = 0; i < n; i++) { const p = g(f, i), q = g(real, i); if (q < 1e-5) continue; a += p; b += q; off += Math.log2(p / q) ** 2; many++; for (const s of [1, nx, nx * nz]) if (i + s < n && g(real, i + s) > 1e-5) { step += Math.abs(Math.log2(p / g(f, i + s))); ought += Math.abs(Math.log2(q / g(real, i + s))); } }
+  assert.ok(many > n * .8); assert.ok(Math.abs(a / b - 1) < .12, `${(a / b).toFixed(3)} of the light there is`); assert.ok(Math.sqrt(off / many) < .3, `off by ${Math.sqrt(off / many).toFixed(3)} stops`); assert.ok(step < ought * 1.6, `from one place to the next ${(step / ought).toFixed(2)} times as much as there ought to be`);
+});
+
 test('the same room twice is the same room', () => { const a = room(true, DAY).baked, b = room(true, DAY).baked; assert.deepEqual(a.data, b.data); });
 
-test('half floats come back as they went', () => { const back = (h: number) => { const s = h & 0x8000 ? -1 : 1, e = h >> 10 & 31, m = h & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : 0; }; for (const v of [0, .001, .02, 1, -1, 3.75, -.33, 900]) assert.ok(Math.abs(back(half(v)) - v) <= Math.abs(v) * .001 + 1e-4, String(v)); });
+test('half floats come back as they went', () => { for (const v of [0, .001, .02, 1, -1, 3.75, -.33, 900]) assert.ok(Math.abs(whole(half(v)) - v) <= Math.abs(v) * .001 + 1e-4, String(v)); });
 
 test('from one light to another there is nothing in between that was in neither', () => {
-  const back = (h: number) => { const s = h & 0x8000 ? -1 : 1, e = h >> 10 & 31, m = h & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : 0; }, A = [0, .02, 3, .4, -.2, .3, -1], B = [.5, .5, .01, .4, -.9, -.3, 2], a = Uint16Array.from(A, half), b = Uint16Array.from(B, half);
+  const back = whole, A = [0, .02, 3, .4, -.2, .3, -1], B = [.5, .5, .01, .4, -.9, -.3, 2], a = Uint16Array.from(A, half), b = Uint16Array.from(B, half);
   assert.deepEqual(between(a, b, 0), a); assert.deepEqual(between(a, b, 1), b); let was = A.map((_, i) => back(a[i]));
   for (let k = .1; k < .999; k += .1) { const now = [...between(a, b, k)].map(back); now.forEach((v, i) => { const up = B[i] >= A[i]; assert.ok(up ? v >= was[i] - 1e-6 && v <= B[i] + .002 : v <= was[i] + 1e-6 && v >= B[i] - .002, `${A[i]} to ${B[i]}: ${v} at ${k.toFixed(1)}`); }); was = now; }
 });

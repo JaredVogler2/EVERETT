@@ -5,10 +5,11 @@ import { Bounce, bounced } from './bounce/bounce.ts';
 import { Clouds } from './cloud.ts';
 import { groves } from './grove.ts';
 import { DETAIL } from './leaves.ts';
-import { look, tendSky } from './look.ts';
+import { daylit, look, tendSky } from './look.ts';
 import { leafy, Matter } from './matter.ts';
 import type { Glass, Silver } from './mirror.ts';
 import { Woods } from './woods.ts';
+import { Meter } from './people/meter.ts';
 import { Post, type Finish } from './post.ts';
 import { arm } from './slices.ts';
 import { Rain } from './rain.ts';
@@ -40,6 +41,8 @@ export class Stage {
   readonly bounce: Bounce;
   /** What a polished thing shows; and whoever is looking, who must not be in it. */
   readonly around = new Around(); me: Object3D | null = null;
+  /** A white card beside the camera, for whoever's face would be too dark. */
+  readonly meter = new Meter();
   /** Looking glasses, where there are any to look in. */
   readonly glasses: Glass[] = [];
   tier: Tier = 'high';
@@ -119,7 +122,7 @@ export class Stage {
   tend(dt = 0) {
     const t = TIERS[this.tier], r = this.renderer, dark = look.uFade.value > .9;
     this.camera.updateMatrixWorld(); this.sky.visible = !this.deep; this.water.mesh.visible = !this.deep; this.matter.tend(dark ? 4 : 1); this.woods.tend(); tendSky(dark ? 1e6 : dt * 1000); if (dark) this.post.cut(); this.scene.updateMatrixWorld();
-    this.bounce.flush(r, dt); this.post.cave = bounced.uCave.value = !this.deep && this.bounce.within(this.camera.position) ? 1 : 0; if (!this.deep) this.clouds.tend(r, dark || !this.frame ? 64 : this.clouds.waiting ? 6 : t.cloud[2]);
+    this.bounce.flush(r, dt); const den = this.deep ? null : this.bounce.seen(this.camera); this.post.cave = bounced.uCave.value = den ? 1 : 0; this.post.shut = (den?.shut ?? 0) * daylit(look.uDay.value.y); if (den?.hue) this.post.hue.set(...den.hue); if (!this.deep) this.clouds.tend(r, dark || !this.frame ? 64 : this.clouds.waiting ? 6 : t.cloud[2]);
     // Shaders take a while to be made ready the first time. Have it done where nobody is waiting.
     if (dark && !this.brewing && this.scene.children.length !== this.known) { this.known = this.scene.children.length; this.brewing = true; void r.compileAsync(this.scene, this.camera).catch(() => {}).then(() => { this.brewing = false; }); }
   }
@@ -130,6 +133,7 @@ export class Stage {
     if (!this.deep) { this.aimSun(); this.water.tick(r); this.around.tick(r, this.scene, this.camera, [this.me], this.water.mirrored, dt, look.uFade.value > .9); }
     if (this.deep) this.rain.mesh.visible = false; else this.rain.tick(r, this.scene, this.camera, [this.me, this.sky, this.water.mesh], this.reach > 0, dt, this.water.level, r.domElement.height * this.scale);
     if (t.mirror && !this.deep && this.frame % t.mirrorEvery === 0) { const due = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; look.uDirect.value = 2; this.water.reflect(r, this.scene, this.camera, look.uWet.value > .05 ? this.footing : null); look.uDirect.value = 0; r.shadowMap.needsUpdate = due; } else this.water.mesh.position.y = this.water.level;
+    if (!this.deep) this.meter.read(r, this.camera, this.suns, this.post.seen, dt);
     const glass = this.deep ? null : this.turn(); if (glass) this.lookInto(glass);
     r.setRenderTarget(this.post.picture); r.setClearColor(0x04080a, 1); r.clear();
     r.render(this.scene, this.camera);
@@ -138,5 +142,5 @@ export class Stage {
   /** Whose turn it is to be drawn again. Nobody looks into two at once, so there is never more than one in a frame. */
   turn(): Glass | null { let next: Glass | null = null, most = 1 - 1e-6; for (const g of this.glasses) { const w = g.wants(this.camera, TIERS[this.tier].silver[1]); if (w > most) { most = w; next = g; } } return next; }
   lookInto(g: Glass) { const t = TIERS[this.tier]; g.draw(this.renderer, this.scene, this.camera, t.silver, t.msaa, [this.me, this.rain.mesh], this.water.mirrored); }
-  dispose() { this.bounce.close(); this.around.dispose(); this.clouds.dispose(); this.water.dispose(); this.matter.dispose(); this.woods.dispose(); this.rain.dispose(); this.post.dispose(); this.renderer.dispose(); }
+  dispose() { this.bounce.close(); this.meter.dispose(); this.around.dispose(); this.clouds.dispose(); this.water.dispose(); this.matter.dispose(); this.woods.dispose(); this.rain.dispose(); this.post.dispose(); this.renderer.dispose(); }
 }

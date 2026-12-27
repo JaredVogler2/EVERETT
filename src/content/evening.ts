@@ -142,8 +142,8 @@ export function toTheirFaces(s: Scene) {
   s.say(MAGS, 'Well. The pie isn’t getting any hotter.').say(LOTTIE, 'If I miss that bus, Anders stays on till I get there. Anders has been on since five this morning.');
   s.say(EMMETT, 'You’d want it held if it was you, though.').say(LOTTIE, 'I know. That’s what’s annoying.');
 }
-export const kitGoes = (s: Scene) => s.say(JO, 'Go on. I’ll tell them you stayed.', { to: KIT }).say(KIT, 'That’s four times.').say(JO, 'I’m not counting.').say(KIT, 'You’re an electrician. You count everything.');
-export const joGoes = (s: Scene) => s.say(JO, 'Kit.').say(KIT, 'Go on. It’s my name on the board anyway.').say(JO, 'Check the lamp at eight. And ten. And sign your own name this time. It’ll confuse them.');
+export const kitGoes = (s: Scene) => s.say(JO, 'Go on. I’ll tell them you stayed.', { to: KIT }).say(KIT, 'That’s four times.', { to: JO }).say(JO, 'I’m not counting.', { to: KIT }).say(KIT, 'You’re an electrician. You count everything.', { to: JO });
+export const joGoes = (s: Scene) => s.say(JO, 'Kit.', { to: KIT }).say(KIT, 'Go on. It’s my name on the board anyway.', { to: JO }).say(JO, 'Check the lamp at eight. And ten. And sign your own name this time. It’ll confuse them.', { to: KIT });
 
 function quay(s: Scene, clear: number) {
   s.me({ stance: 'lean', look: 'crossing.kit', at: 'ferry.port', act: 'lean' });
@@ -214,7 +214,7 @@ export const kit: Script = function* (s) {
     s.say(JO, 'She’s still there. Kit, she’s still there.');
   }
   yield* s.ask('run', [{ id: 'run', say: held ? 'Run' : 'Go down to the water anyway', on: held ? 'pier.kit' : 'pier.launchKit', how: 'walk', cost: 1, walk: true }], { self: 'run' });
-  s.until(there).me({ mark: held ? 'pier.kit' : 'pier.launchKit', look: held ? `p:${TOLLY}` : `p:${BRAM}` }).go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'walk', meanwhile: true });
+  s.until(there).me({ gait: 'run', mark: held ? 'pier.kit' : 'pier.launchKit', look: held ? `p:${TOLLY}` : `p:${BRAM}` }).go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'walk', meanwhile: true });
 
   if (held) {
     s.hear('bell', `The bell, right over your head. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: 1.1 });

@@ -67,6 +67,8 @@ look.uClouds.value = none;
 
 const { sin, cos, tan, acos, asin, max, min, abs, PI } = Math;
 const smooth = (a: number, b: number, v: number) => { const t = max(0, min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** How much of a day there is in a window, by how high the sun is. It starts a little before the sun does. */
+export const daylit = (up: number): number => smooth(-.02, .16, up);
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lum = (c: ArrayLike<number>) => c[0] * .2126 + c[1] * .7152 + c[2] * .0722;
 

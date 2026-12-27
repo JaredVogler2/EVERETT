@@ -74,6 +74,16 @@ export class Eye {
   /** Turn the head toward something, unless the player is already looking around. */
   attend(at: () => Vector3, o: { rate?: number; hold?: boolean; force?: boolean; /** Turn only until it is in the picture: as much of the way from the middle to the edge as this. */ edge?: number } = {}) { if (!o.force && this.idle < 1.2) return; this.turnTo = { at, k: 0, rate: o.rate ?? 2.4, hold: o.hold ?? false, edge: o.edge ?? 0 }; this.near = null; }
   leave() { this.turnTo = null; }
+  /** Where to look to have all of these in the picture at once, turning no farther than that takes. Null if no one picture can hold them. */
+  gather(at: readonly (() => Vector3)[], edge = .74): (() => Vector3) | null {
+    const shift = (): [number, number] | null => {
+      const v = this.camera.fov * Math.PI / 360, wide = Math.atan(Math.tan(v) * this.camera.aspect) * edge, tall = v * edge, d = at.map(f => this.toward(f())), first = turnBy(this.yaw, d[0].yaw), x = d.map(q => first + turnBy(d[0].yaw, q.yaw)), y = d.map(q => q.pitch - this.pitch);
+      const a = Math.max(...x) - wide, b = Math.min(...x) + wide, c = Math.max(...y) - tall, e = Math.min(...y) + tall; return a > b || c > e ? null : [clamp(0, a, b), clamp(0, c, e)];
+    };
+    if (!at.length || !shift()) return null;
+    return () => { const [x, y] = shift() ?? [0, 0], yaw = this.yaw + x + this.body.deck.ry, p = clamp(this.pitch + y, -1.3, 1.3), c = Math.cos(p) * 4; return this.at.clone().add(this.aim.set(Math.sin(yaw) * c, Math.sin(p) * 4, Math.cos(yaw) * c)); };
+  }
+  private aim = new Vector3();
   drag(dx: number, dy: number) { this.idle = 0; this.turnTo = null; this.near = null; this.yaw += dx; this.pitch = clamp(this.pitch + dy, -1.35, 1.35); }
   /** How far off centre a point is, in radians, and whether it is in the picture. */
   off(p: Vector3): number { const d = this.toward(p); return Math.hypot(turnBy(this.yaw, d.yaw), d.pitch - this.pitch); }
@@ -102,6 +112,8 @@ export class Eye {
   snap(): Snap { const c = this.camera; this.turned.setFromQuaternion(c.quaternion, 'YXZ'); return { at: c.position.clone(), yaw: this.turned.y - Math.PI, pitch: this.turned.x, roll: this.turned.z, fov: c.fov }; }
   private turned = new Euler();
   land() { this.way = null; const f = this.flight; this.flight = null; if (f) { f.pass?.(1); f.done(); } const r = this.route; this.route = null; r?.done(); }
+  /** Whoever is in a hurry walks faster. */
+  hasten() { if (this.route) this.route.v = Math.max(this.route.v, 5); }
   /** The player's own legs. f forward, s to the side, metres. */
   step(f: number, s: number): boolean {
     if (!this.free) return false; const a = this.yaw + this.body.deck.ry, dx = Math.sin(a) * f - Math.cos(a) * s, dz = Math.cos(a) * f + Math.sin(a) * s;

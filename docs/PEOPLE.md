@@ -90,6 +90,10 @@ Shadows are one draw. Whoever is near casts the middling shape into the sun's ne
 
 **Eyes on each other.** Nobody talks to somebody without looking at them. The director (`speak` in `src/play/performer.ts`) turns the eyes of both to one another. "Me" means into your eyes, wherever the camera is. If the script gave their eyes something else to do, they finish the sentence on you and go back to it (`glance` in `src/play/actors.ts`). Others within five and a half meters may look up, each in their own time (`heard`). Somebody on their feet or on a stool turns round when you stand behind them, and their work waits until they have finished (`facing`). In a chair the back does more of the turning. `figure.heed(seconds)` lifts the eyes from the work in hand. A script needs `gaze` only for somebody who should look at something else.
 
+**A band.** An instrument belongs to a body and not to a hand. `band.ts` lays a tuba in a lap, hangs a clarinet from the lips and puts a tool case across two knees, against the real clothes. Then the hands go to it and stay there. The bell of the tuba, the sticks and the brushes move on the beat. `tuba`, `clarinet`, `brushes`, `sing` and `pianoLeft` are playing (`pianoRight` is Finch with the tune alone, at his own pace); the same names with `Rest` are holding it and waiting. The instruments are in `props/band.ts`.
+
+Everybody keeps the same time. `Bandstand.beat` in `src/audio` says which beat of the tune can be heard at this moment, `follow()` in `band.ts` hands it to the players, and whoever is a little out is helped along so that nobody sees it. With the sound off they keep the time among themselves.
+
 ## The player's own hands
 
 `ownrig.ts` holds 38 joints for two arms, `ownbody.ts` shapes the skin of the same person at the same age from `own.bin` (`ownSkin`), `ownsleeve.ts` puts the sleeve they really wear around it, and `ownarm.ts` puts both together. `skinown.ts` draws nails, knuckles, tendons and veins on the page. `own.ts` moves them and holds things, `paw.ts` and `gauge.ts` say how a hand closes on what. A hand that is sent to close round something looks for what is really there (`found` in `own.ts`): if a handle lies up to six centimeters beside that place, it closes on the handle. `ownNeeds(o)` lists the files. A desktop gets about 20,000 triangles for an arm. Phones with a small picture get the shape before the last smoothing step.
@@ -147,3 +151,4 @@ In the order of how much it hurts:
 11. Somebody who crouches has elbows as high as the shoulders, a coat that stands off behind like a tail, and pale splinters at the bent knees.
 12. The collar of Ruth's coat is jagged at the shoulder, and Dell's vest gapes at the armholes.
 13. A bright blue smear was once seen on Ruth's coat in the bus. It has not been looked into.
+14. In the band, breath hardly shows. Osric's left hand lies flat against the tuba instead of holding it, and June's free arm hangs straight down while she sings. Nobody has yet listened to whether the beat of the hands and the beat in the speakers are the same to the ear.

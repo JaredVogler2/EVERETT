@@ -3,6 +3,8 @@
 import type { Options } from '../pieces/index.ts';
 
 const CALLED: Record<string, string> = { tuba: 'tubaCase', timetable: 'folded', case: 'worksCase', book: 'busBook', work: 'workOrder', key: 'bayKey', hands: 'handsBook', drum: 'spinnerDrum' };
+/** Taken out and played, by whoever has it. Everywhere else the tuba is a bag and the case is a case. */
+const PLAYED: Record<string, string> = { tuba: 'tubaPlayed', clarinet: 'clarinet', case: 'casePlayed' };
 /** Hooks, nails and latches. Things here hang from where a hand would hold them; anywhere else they stand or lie. */
 const HOOKS = new Set(['lantern.7', 'gus.lantern', 'yard.latch', 'floor.coat']);
 /** These stay the way they were made: the piano is lashed to its poles, and tape goes on whatever it's stuck to. */
@@ -26,6 +28,7 @@ const ROOMS = new Set(['board', 'lamp', 'yardLamp']);
 /** What to cut for `s.thing(id, at, state)`. Null when there is nothing to hold: it's part of the room, or they've put it on. */
 export function staged(id: string, at: string | null, state?: string | number): { piece: string; opt: Options } | null {
   if (!at || ROOMS.has(id) || BUILT.has(at) || hung(id, at) || state === 'worn') return null;
+  if (state === 'played' && PLAYED[id] && at.startsWith('p:')) return { piece: PLAYED[id], opt: {} };
   const held = at === 'me' || at.startsWith('p:'), opt: Options = {}; if (state !== undefined) opt.state = state;
   if (WHOLE.has(id)) opt.whole = 1; if (at === 'floor.coat') opt.state = 'hook';
   Object.assign(opt, NUDGE[at]);

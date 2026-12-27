@@ -62,7 +62,7 @@ export const thousand: Script = noon('thousand', function* (s) {
     read().say(KIT, 'A what?').say(WREN, 'This one says forty-five. This one says twenty K-G.').rest(1.4).say(RUTH, 'Where?').see('There are two of them, one at each end. They say 20 KG on the back, very small. That’s a pound light, each.');
     s.say(RUTH, `So you didn’t get nine sixty-five either.`, { to: KIT }).say(KIT, `I got nine fifty-nine.`).say(RUTH, 'In *October*.').rest(1).see('Ruth starts to laugh, and has to hold on to the bar.');
   } else {
-    s.me({ look: `p:${RUTH}` }).see('And then it’s all there, hanging off the ends of your arms, and nobody says anything.').say(RUTH, 'Down.', { to: KIT }); down('dead', m.dead, 'All of it, at once, on a wooden floor.').rest(1.4).say(RUTH, 'I counted that one.').does(WREN, 'idle').say(WREN, 'That’s a *thousand*.').say(KIT, 'I can’t—').say(RUTH, 'Then don’t.');
+    s.me({ look: `p:${RUTH}` }).see('And then it’s all there, hanging off the ends of your arms, and nobody says anything.').say(RUTH, 'Down.', { to: KIT }); down('dead', m.dead, 'All of it, at once, on a wooden floor.').rest(1.4).say(RUTH, 'I counted that one.').go(WREN, 'club.step', { gait: 'hurry', gaze: `p:${KIT}` }).say(WREN, 'That’s a *thousand*.').say(KIT, 'I can’t—').say(RUTH, 'Then don’t.');
     s.go(RUTH, 'club.ice', { gait: 'walk' }).thing('cakeBox', `p:${RUTH}`).put(RUTH, 'club.iceBack', { gaze: `p:${KIT}` }).say(RUTH, 'It’s been through two power outages. I carried it home on the bus both times. On my *knees*.', { to: KIT }).does(RUTH, 'light');
     read().me({ look: 'club.plate' }).say(KIT, 'A what?', { to: WREN, how: 'still bent over' }).say(WREN, 'This one says forty-five. This one says twenty K-G. And so does the one at the other end.');
     s.think('They came from the yard. I carried them up here myself. That’s a pound light, each. That’s two pounds, every lift. That’s nine ninety-four.');
@@ -86,7 +86,7 @@ export const thousand: Script = noon('thousand', function* (s) {
           { id: 'leave', say: 'Sit down on the floor', on: 'me', how: 'sit', weigh: true, aside: 'There’s always October.' },
         ], { self: 'lift', touches: ['club'] });
         if (go === 'lift') {
-          bar('').set('bar', { floor: clean, real: true }).hear('plates', undefined, { at: 'club.plate', gain: .6 }).go(WREN, 'club.wren', { gait: 'walk', meanwhile: true }).rest(1.2); bar('dead', 'low').rest(UNDER.dead - .3).me({ look: 'club.floorBar' });
+          bar('').set('bar', { floor: clean, real: true }).hear('plates', undefined, { at: 'club.plate', gain: .6 }).go(WREN, 'club.step', { gait: 'walk', gaze: `p:${KIT}`, meanwhile: true }).rest(1.2); bar('dead', 'low').rest(UNDER.dead - .3).me({ look: 'club.floorBar' });
           yield* heave('last', `Lift ${clean}`, 'club.floorBar', 'dead');
           s.rest(1.6); bar('dead', 'go', more.left).rest(takes(more.left));
           if (more.up) { honest = true; cake = true; s.me({ look: `p:${RUTH}` }).see('It comes up like a drawer that’s been painted shut.').rest(1).say(RUTH, 'Down.', { to: KIT }); down('dead', more).rest(1.4).say(WREN, 'That’s a thousand *and one*.').say(KIT, 'Are you crying?', { to: RUTH }).say(RUTH, 'It’s the match.').go(RUTH, 'club.ice', { gait: 'walk' }).go(RUTH, 'club.side', { gait: 'carry' }).thing('cakeBox', null).thing('cake', `p:${RUTH}`).see('It’s about as big as a matchbox. She cuts it in three with a ruler.').say(TOLLY, 'Three?').rest(1).see('She cuts it in four.'); }

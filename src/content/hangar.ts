@@ -38,11 +38,11 @@ export const wren18: Script = function* (s) {
   s.say(HOLLIS, 'Hallow? You’re on the board. Take the coat nobody’s using.', { to: WREN });
   yield* s.ask('coat', [{ id: 'coat', say: 'Put the coat on', on: 'floor.coat', how: 'take', cost: 1 }], { self: 'coat' });
   s.thing('coat', 'me', 'worn').hear('soft').see('It’s a brown shop coat gone soft at the elbows. The pocket says GUS.');
-  s.me({ mark: 'floor.board', look: 'floor.clock' });
+  s.go(ETTA, 'floor.byBoard', { gaze: `p:${WREN}`, meanwhile: true }).go(HOLLIS, 'floor.orders', { gaze: `p:${WREN}`, meanwhile: true }).me({ mark: 'floor.board', look: 'floor.clock' });
   s.say(ETTA, 'That clock’s four minutes fast. Nobody knows why.', { to: WREN }).say(HOLLIS, 'Somebody knows why.');
   s.go(HOLLIS, 'floor.orders', { gaze: `p:${WREN}` }).say(HOLLIS, 'Three for the jig. It only turns the one way, so all you get to say is who goes first.', { to: WREN });
   s.say(HOLLIS, 'Island plane leaves at five. The man wants the yellow one at quarter past.').say(ETTA, 'And me.').say(HOLLIS, 'And her.');
-  s.say(WREN, 'What’s the matter with her?').say(HOLLIS, 'Nothing a bellcrank won’t fix. They tell me you’re good with one.').say(WREN, 'I’m good with a bird.').say(HOLLIS, 'Same thing with the feathers off.');
+  s.say(WREN, 'What’s the matter with her?').say(HOLLIS, 'Nothing a bellcrank won’t fix. They tell me you’re good with one.').say(WREN, 'I’m good with a bird.').say(HOLLIS, 'Same thing with the feathers off.').me({ look: 'floor.pegs' });
 
   const looks: Act[] = [
     { id: 'rings', say: 'Ask about the pencil rings', on: 'floor.rack', how: 'look', cost: 3 },
@@ -110,7 +110,7 @@ export const wren18: Script = function* (s) {
 
   if (until === 'home') {
     s.thing('coat', 'floor.coat');
-    if (left.includes('workshop')) s.say(WREN, 'Tomorrow. First thing. I swear.', { to: ETTA }).say(ETTA, 'It’s fine.').see('She says it to the bellcrank.');
+    if (left.includes('workshop')) s.me({ mark: 'floor.byEtta', look: `p:${ETTA}`, gait: 'run' }).say(WREN, 'Tomorrow. First thing. I swear.', { to: ETTA }).say(ETTA, 'It’s fine.').see('She says it to the bellcrank.');
     else if (left.length) s.say(WREN, 'Will it keep?', { to: HOLLIS }).say(HOLLIS, 'Everything keeps. That’s what’s wrong with it.');
     else s.say(HOLLIS, 'Go on. I’ll do the lights.');
     yield* theFair(s, bell, fair);
@@ -129,8 +129,8 @@ function beforeThree(s: Scene, a: string, from: Inheritance) {
     // Somebody came in one night when she was ten, and nobody has ever seen it go home.
     const card = noted(s.world, 'cabinet.card'); if (card) s.me({ look: 'floor.clockcard' }).see(`Next to that there’s the rack with the time cards. One of them ${card === 'PELICAN' ? 'says PELICAN' : 'hasn’t got a name on it'}. It clocked in at ${clockText(Number(noted(s.world, 'cabinet.punched')))} one morning fourteen years ago, and it hasn’t clocked out.`);
   } else if (a === 'job') {
-    s.me({ mark: 'bay2.work2', look: `p:${JO}` }).say(WREN, 'Show me the job you do every day that nobody put on there.', { to: JO }).looks(JO, `p:${WREN}`).rest(1);
-    s.go(JO, 'floor.door', { gait: 'walk' }).does(JO, 'sweep', { loop: true, text: 'Jo thinks about it. Then she gets a broom and does the groove the big doors run in, all forty feet.' });
+    s.me({ mark: 'bay2.byJo', look: `p:${JO}` }).say(WREN, 'Show me the job you do every day that nobody put on there.', { to: JO }).looks(JO, `p:${WREN}`).rest(1);
+    s.go(JO, 'floor.door', { gait: 'walk', meanwhile: true }).me({ mark: 'floor.goods', look: `p:${JO}` }).go(JO, 'floor.door', { gait: 'walk' }).does(JO, 'sweep', { loop: true, text: 'Jo thinks about it. Then she gets a broom and does the groove the big doors run in, all forty feet.' });
     s.say(JO, 'Otherwise it goes home in everybody’s shoes.', { to: WREN }).say(WREN, 'Should I put it on the board?').say(JO, 'Put it on the board and somebody’ll time it.');
     s.go(JO, 'bay2.work0', { gait: 'walk', meanwhile: true }).does(JO, 'wrench', { at: 'bay2.craft', loop: true });
   } else if (a === 'feet') {
@@ -154,9 +154,9 @@ function beforeThree(s: Scene, a: string, from: Inheritance) {
 /** One thing comes off the jig, and Hollis has looked at it. That's what there is to see: him, signing. */
 function done(s: Scene, id: Job, finish: number, coached: boolean, back: string) {
   s.me({ look: `p:${id === 'workshop' ? ETTA : HOLLIS}` });
-  const signs = (at: string) => { if (at === 'floor.rack') s.go(HOLLIS, 'floor.atRack', { gait: 'walk' }); return s.does(HOLLIS, 'write', { at }).rest(2).does(HOLLIS, 'nod'); };
+  const signs = (at: string) => { if (at === 'floor.rack') s.go(HOLLIS, 'floor.atRack', { gait: 'walk', gaze: 'floor.rack' }); return s.does(HOLLIS, 'write', { at }).rest(2).does(HOLLIS, 'nod'); };
   if (id === 'freight') {
-    if (finish <= SHIFT.freightDue) signs('floor.rack').see(finish === SHIFT.freightDue ? 'Five o’clock exactly. Hollis is still writing his name when the propeller starts to turn.' : 'Hollis takes his glasses off, folds them, and signs his name once. The island plane rolls out into the light.').set('craft.island', { out: true }).say(HOLLIS, 'That’s her.');
+    if (finish <= SHIFT.freightDue) signs('floor.rack').see(finish === SHIFT.freightDue ? 'Five o’clock exactly. Hollis is still writing his name when the propeller starts to turn.' : 'Hollis takes his glasses off, folds them, and signs his name once. The island plane rolls out into the light.').set('craft.island', { out: true }).me({ mark: 'floor.timeside', look: `p:${HOLLIS}` }).looks(HOLLIS, 'me').say(HOLLIS, 'That’s her.', { to: WREN });
     else signs('floor.rack').see('The island plane’s done. There’s nobody left to give it to until morning.').set('craft.island', { done: true });
   } else if (id === 'show') {
     if (finish <= SHIFT.showDue) signs('floor.rack').see('The yellow one’s signed off. The man who came for it walks all the way around, touching things, and forgets that any of you are there.').set('craft.yellow', { out: true });

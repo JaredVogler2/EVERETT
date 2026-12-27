@@ -13,6 +13,8 @@ interface At { mark: string; stance: string; pid: number }
 /** How far away a thing can sensibly be done to something. */
 const REACH: Record<string, number> = { give: 5.5, take: 4.5, hold: 5, put: 5, pull: 4.2, turn: 4.2, write: 4.5, wind: 4, light: 4.2, peg: 4.5, tune: 4, crank: 4.5, steer: 4, knock: 6.2, drum: 4, read: 6.5, talk: 13, keep: 9, lean: 6, carry: 6, sit: 11 };
 
+/** How far off somebody may be and still be talking to you, in meters. Any farther and it's a call, and these are the ones that are meant to be: from the foot of the ferry's steps, across the shop floor, and from the rows at a meeting. */
+const TALK = 6, CALLS = /^(dell1 ferry\.tolly|wren18 floor\.machine|pim2 hall\.row\d+)$/;
 export class Theatre {
   readonly set: TownSet; readonly slips: Slip[] = []; private cuts = new Map<string, Cut | null>(); private ray = new Raycaster(); private you: At = { mark: '', stance: 'stand', pid: 0 }; readonly cast = new Map<number, At>(); private place = ''; private standing = ''; private said = new Set<string>(); asks = 0; lines = 0;
   constructor(PIECES: Record<string, Piece>) {
@@ -57,7 +59,7 @@ export class Theatre {
       case 'set': await this.set.change(b.piece, b.opt); return;
       case 'say': {
         this.lines++; if (b.who === this.you.pid || (b.via && b.via !== 'low')) return; const a = this.cast.get(b.who); if (!a) { this.slip(v.key, 'lost', `${b.as ?? b.who} speaks from nowhere: ${b.text.slice(0, 34)}`); return; } if (this.you.stance === 'lie' || this.place === 'under') return;
-        const p = this.eyes(a), e = this.eyes(this.you), d = p.distanceTo(e); if (d > 15) this.slip(v.key, 'shout', `${a.pid} at ${a.mark}, ${d.toFixed(1)} m from ${this.you.mark}: ${b.text.slice(0, 30)}`); else { const x = this.hidden(e, p); if (x) this.slip(v.key, 'behind', `${a.pid} at ${a.mark} talks to ${this.you.mark}, ${d.toFixed(1)} m, behind ${x}`); } return;
+        const p = this.eyes(a), e = this.eyes(this.you), d = p.distanceTo(e); if (d > 15 || d > TALK && (b.to === undefined || b.to === this.you.pid) && !CALLS.test(`${v.scene} ${a.mark}`)) this.slip(v.key, 'shout', `${a.pid} at ${a.mark}, ${d.toFixed(1)} m from ${this.you.mark}: ${b.text.slice(0, 30)}`); else { const x = this.hidden(e, p); if (x) this.slip(v.key, 'behind', `${a.pid} at ${a.mark} talks to ${this.you.mark}, ${d.toFixed(1)} m, behind ${x}`); } return;
       }
       default: return;
     }

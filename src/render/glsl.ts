@@ -114,6 +114,8 @@ void airAt(vec3 at,vec3 ng,float out_){
   vec3 q=vec3(uv.x,l/${OPEN.levels * 4}.,uv.y); vec4 r=textureLod(uOpen,q,0.),g=textureLod(uOpen,q+vec3(0.,.25,0.),0.),u=textureLod(uOpen,q+vec3(0.,.5,0.),0.),o=textureLod(uOpen,q+vec3(0.,.75,0.),0.); airL=airL*(1.-w)+mat4(r,g,u,o)*w; airKnown=w;
 }
 float page_(vec4 a,vec3 n){ float r=length(a.yzw), k=min(r/max(a.x,1e-6),.97), p=1.+2.*k, b=(1.-k)/(1.+k); return a.x*(b+(1.-b)*(p+1.)*pow(max(.5+.5*dot(n,a.yzw)/max(r,1e-7),0.),p)); }
+/** How much of the light round here gets to a surface that has only so much of the sky in front of it. Where all of it has been worked out, a dark corner is dark already, and this is only for the gaps between things. */
+float openly(float sky){ return mix(mix(.10,1.,sky),airRoom>-.5?mix(.80,1.,smoothstep(0.,.40,sky)):mix(.62,1.,sky),airKnown); }
 /** What a white page would send back here under all of that, facing n. */
 vec3 page(vec3 n){ return vec3(page_(airL[0],n),page_(airL[1],n),page_(airL[2],n)); }
 /** And what comes from one direction, as far as anybody remembers. */
@@ -146,7 +148,10 @@ float castTent(sampler2DShadow m,vec3 q,vec2 size){
   f+=uw.x*vw.z*texture(m,vec3(base+vec2(u.x,v.z),q.z))+uw.y*vw.z*texture(m,vec3(base+vec2(u.y,v.z),q.z))+uw.z*vw.z*texture(m,vec3(base+vec2(u.z,v.z),q.z));
   return f/144.;
 }
-vec3 castAt(int i,vec3 at,vec3 n){ vec4 q=directionalShadowMatrix[i]*vec4(at+n*directionalLightShadows[i].shadowNormalBias,1.); q.xyz/=q.w; q.z+=directionalLightShadows[i].shadowBias; return q.xyz; }
+// The sun's picture of a house shows the far side of its walls. So it takes the last hand's breadth in front of a wall for the wall itself, and
+// lights it. In a room the question is therefore put a little farther in, away from the sun, and at a distance only along the walls it shines on.
+vec3 tuck=vec3(0.); float tuckFar=1.;
+vec3 castAt(int i,vec3 at,vec3 n){ vec4 q=directionalShadowMatrix[i]*vec4(at+(n+tuck*(i==0?1.:tuckFar))*directionalLightShadows[i].shadowNormalBias,1.); q.xyz/=q.w; q.z+=directionalLightShadows[i].shadowBias; return q.xyz; }
 /** 1 well inside the box of one light, 0 at its edge. */
 float inside(vec3 q){ vec3 e=abs(q-.5)*2.; return 1.-smoothstep(.88,.98,max(max(e.x,e.y),e.z)); }
 #endif
@@ -177,11 +182,22 @@ float reachOf(float d2,float r){ float q=d2/(r*r); q=max(1.-q*q,0.); return 1.43
 vec3 lightIt(Surf s,vec3 at,vec3 V,out vec3 ambient){
   float nv=max(dot(s.n,V),1e-3), a=max(s.rough*s.rough,.0018), a2=a*a; vec3 f0=mix(vec3(.04),s.albedo,s.metal), body=s.albedo*(1.-s.metal);
   float facing=dot(s.n,uSun), front=dot(s.ng,uSun), wrap=s.soft*.5, sunlit=clamp((facing+wrap)/(1.+wrap),0.,1.)*smoothstep(-.02-wrap,.06,front), shade=1.;
-  if(front>-.25||s.thin>0.) shade=castShade(at,s.ng);
+  if(front>-.25||s.thin>0.){
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    if(airRoom>-.5&&s.soft<=0.&&front>.0){
+      vec4 a=uRoomAt[int(airRoom+.5)],b=uRoomBy[int(airRoom+.5)]; vec3 q=at-a.xyz; vec2 l=vec2(q.x*a.w-q.z*b.w,q.x*b.w+q.z*a.w), u=vec2(uSun.x*a.w-uSun.z*b.w,uSun.x*b.w+uSun.z*a.w), gap=b.xz-sign(u)*l;
+      tuck=(s.ng*front-uSun)*2.6/max(front,.12); tuckFar=s.ng.y>.7?1.-smoothstep(.25,.5,min(gap.x,gap.y)):1.;
+    }
+    #endif
+    shade=castShade(at,s.ng);
+    #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0
+    tuck=vec3(0.);
+    #endif
+  }
   vec3 c=vec3(0.), sun=uSunColor*shade;
   c+=body*sun*sunlit+body*sun*s.thin*(.30+1.3*pow(clamp(dot(-V,uSun),0.,1.),4.))*clamp(.35-facing,0.,1.);
   if(sunlit>0.){ vec3 h=normalize(uSun+V); float nl=max(facing,0.), nh=max(dot(s.n,h),0.), vh=max(dot(V,h),0.); c+=sun*3.14159265*nl*min(ggx(max(a2,.00002),nh),900.)*shadowing(a2,nv,nl)*fresnel(f0,vh)*smoothstep(-.02,.06,front); }
-  float open=mix(mix(.10,1.,s.sky),mix(.62,1.,s.sky),airKnown); vec3 sky=page(s.n), fill=vec3(0.);
+  float open=openly(s.sky); vec3 sky=page(s.n), fill=vec3(0.);
   vec3 r=reflect(-V,s.n); r=normalize(mix(r,s.n,a*.7)); 
   for(int i=0;i<${LAMP_COUNT};i++){
     if(abs(uLampRoom[i]-airRoom)>.5) continue; vec3 l=uLampAt[i].xyz-at; float R=uLampAt[i].w, d2=dot(l,l); if(d2>=R*R) continue;

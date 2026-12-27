@@ -4,6 +4,7 @@
 // One person is one lump of triangles. Near by it is drawn as skin, cloth and
 // hair, each with a program of its own; further off as one thing.
 import { DoubleSide, FrontSide, ShaderMaterial, type IUniform } from 'three';
+import { card, CARD_FRAG, CARD_VERT } from './card.ts';
 import { lightSource, townLight } from './seam.ts';
 import { OWN_CLOTH, OWN_SKIN } from './skinown.ts';
 
@@ -23,8 +24,13 @@ varying vec3 vAlong;
 #endif
 #ifdef OWNARM
 varying vec3 vWas;
+#else
+${CARD_VERT.head}
 #endif
 void main(){
+  #ifndef OWNARM
+  ${CARD_VERT.main}
+  #endif
   vec3 objectNormal=normal, transformed=position; vRest=position;
   if(aFace.x<65534.){
     // The face moves in its own shape, before the head turns it. See units.ts.
@@ -83,6 +89,9 @@ vec3 lightSkin(Surf s,vec3 V,float curve,float oil,out vec3 ambient){
     float l=max(nl.b,0.); if(l>0.){ vec3 h=normalize(L+V); float nh=max(dot(n,h),0.); c+=sun*shade*3.14159265*l*(.82*min(ggx(a2,nh),60.)*shadowing(a2,nv,l)+.18*oil*min(ggx(b2,nh),90.)*shadowing(b2,nv,l))*fresnel(f0,max(dot(V,h),0.)); } } }
   vec3 fill=vec3(0.);
   for(int i=0;i<LAMPS;i++){ if(!lampHere(i)) continue; vec3 l=uLampAt[i].xyz-vAt; float R=uLampAt[i].w,d2=dot(l,l); if(d2>=R*R) continue; vec3 L=l/sqrt(max(d2,1e-4)),e=uLampTint[i]*lampWay(d2,R); vec3 nl=vec3(dot(nr,L),dot(ny,L),dot(n,L)),q=w+.10,d=clamp((nl+q)/(1.+q),0.,1.); c+=body*e*pow(d,1.+w); fill+=e; if(s.thin>.03) c+=e*s.thin*.6*mix(.30,1.,fair)*pow(clamp(dot(-V,L),0.,1.),3.)*pow(body,vec3(.62))*vec3(.9,.25,.12); if(nl.b>0.){ vec3 h=normalize(L+V); float k=min(1.,a+.05/sqrt(d2+.02)),k2=k*k,nh=max(dot(n,h),0.); c+=e*3.14159265*nl.b*min(ggx(k2,nh),40.)*(a2/k2)*shadowing(a2,nv,nl.b)*fresnel(f0,max(dot(V,h),0.))*(1.+.5*oil); } }
+  #ifndef OWNARM
+  if(vGift.a>0.){ vec3 L=normalize(vGiver.xyz),e=vGift.rgb,nl=vec3(dot(nr,L),dot(ny,L),dot(n,L)),q=w+.12,d=clamp((nl+q)/(1.+q),0.,1.); c+=body*e*pow(d,1.+w)*mix(.55,1.,s.occ); if(nl.b>0.){ vec3 h=normalize(L+V); c+=e*3.14159265*nl.b*min(ggx(a2+.10,max(dot(n,h),0.)),8.)*shadowing(a2,nv,nl.b)*fresnel(f0,max(dot(V,h),0.))*(.6+.5*oil); } }
+  #endif
   float open=openly(s.sky); vec3 o=pow(vec3(max(s.occ,.02)),vec3(.90,1.01,1.05)), sky=mix(page(n),page(g),vec3(.70,.38,.22))*open+fill*.05; /* an eye allows for the color of a room when it looks at a face, much more than at the floor */ sky=mix(vec3(light_(sky)),sky,mix(.46,.36,1.-fair));
   /* A window is wide: some of it reaches round a head that is in front of it. And whoever takes a picture of somebody against a window opens up for the face. */ { float to=light_(page(V)),from_=light_(page(-V)); sky*=1.+.55*clamp((from_-to)/max(from_+to,1e-4)*1.6,0.,1.); }
   ambient=body*sky*mix(vec3(.16),vec3(1.),o); vec3 r=normalize(mix(reflect(-V,n),n,a*.7)); ambient+=seen_(vAt,r,s.rough,open)*mirrored(f0,s.rough,nv)*clamp(s.occ*1.3-.1,0.,1.)*(.75+.35*oil)*mix(.60,1.,fair);
@@ -106,7 +115,11 @@ vec3 eyeball(vec3 V,float close,out vec3 ambient){
   // What falls in: over the white as on a ball, over the iris as into a dish, so that the far side of it lights up.
   vec3 dish=normalize(M*vec3(-p/sA*.85*(1.-at)+e.xy*at*.8,.62)), got=vec3(0.); { vec3 L=uSun; float nl=mix(max(dot(dish,L),0.)*1.35,clamp((dot(n,L)+.25)/1.25,0.,1.),at); got+=sunHere()*nl*castShade(vAt+L*.012+s.ng*.006,s.ng); }
   for(int i=0;i<LAMPS;i++){ if(!lampHere(i)) continue; vec3 l=uLampAt[i].xyz-vAt; float R=uLampAt[i].w,d2=dot(l,l); if(d2>=R*R) continue; vec3 L=l/sqrt(max(d2,1e-4)); got+=uLampTint[i]*lampWay(d2,R)*mix(max(dot(dish,L),0.)*1.35,clamp((dot(n,L)+.3)/1.3,0.,1.),at); }
-  float open=openly(s.sky); vec3 soft=page(mix(dish,n,at))*open; c+=col*got*mix(.3,1.,lid);
+  vec3 spark=vec3(0.);
+  #ifndef OWNARM
+  if(vGift.a>0.){ vec3 L=normalize(vGiver.xyz); got+=vGift.rgb*mix(max(dot(dish,L),0.)*1.35,clamp((dot(n,L)+.3)/1.3,0.,1.),at); spark=vGift.rgb*5.*smoothstep(.988,.997,dot(n,normalize(L+V)))*smoothstep(-.05,.12,up-el); }
+  #endif
+  float open=openly(s.sky); vec3 soft=page(mix(dish,n,at))*open; c+=col*got*mix(.3,1.,lid)+spark;
   // Somewhere there is always a window, a lit wall or a bright piece of sky, and an eye shows it.
   vec3 W=normalize(windowAt()+vec3(0.,.25,0.)), H=normalize(W+V); float glint=smoothstep(.9925,.9985,dot(n,H)); vec3 more=col*soft*lid+(along_(W)*2.6+page(vec3(0.,1.,0.))*.8)*open*glint*.42*smoothstep(-.05,.12,up-el);
   ambient=gleam+more; return c+more;
@@ -115,8 +128,8 @@ vec3 person(vec3 V,float dist,out vec3 ambient){
   int kind=int(vPart.x+.5); float close=1.-smoothstep(1.4,4.5,dist);
   if(kind==1) return eyeball(V,close,ambient);
   Surf s; s.ng=normalize(vN); if(!gl_FrontFacing) s.ng=-s.ng; s.n=s.ng; s.metal=0.; s.thin=0.; s.soft=.4; airAt(vAt,s.ng,0.); s.sky=mix(uIndoor,1.,airKnown);
-  if(kind==2){ float t=vnoise3(vRest*420.); s.albedo=vec3(.62,.53,.40)*mix(.9,1.08,t)*mix(1.,.82,uMe[1].w); s.rough=.20; s.occ=vTint.x; vec3 c=lightIt(s,vAt,V,ambient); ambient*=vTint.x; return c*vTint.x; }
-  if(kind==3){ s.albedo=vec3(.36,.10,.085); s.rough=.26; s.occ=vTint.x; vec3 c=lightIt(s,vAt,V,ambient); ambient*=vTint.x; return c*vTint.x; }
+  if(kind==2){ float t=vnoise3(vRest*420.); s.albedo=vec3(.62,.53,.40)*mix(.9,1.08,t)*mix(1.,.82,uMe[1].w); s.rough=.20; s.occ=vTint.x; vec3 c=lightIt(s,vAt,V,ambient)+s.albedo*given_(s.n,.5,vTint.x); ambient*=vTint.x; return c*vTint.x; }
+  if(kind==3){ s.albedo=vec3(.36,.10,.085); s.rough=.26; s.occ=vTint.x; vec3 c=lightIt(s,vAt,V,ambient)+s.albedo*given_(s.n,.5,vTint.x); ambient*=vTint.x; return c*vTint.x; }
   vec2 g=vUv,gx=dFdx(g),gy=dFdy(g); vec3 px=dFdx(vAt),py=dFdy(vAt); float dens=max(vPart.y*.02,.05), foot=max(length(gx),length(gy));
   vec4 A=textureGrad(uMarks,vec3(g,0.),gx,gy),B=textureGrad(uMarks,vec3(g,1.),gx,gy),C=textureGrad(uMarks,vec3(g,2.),gx,gy); vec2 L0=complexion(g,gx,gy);
   float lips=smoothstep(.25,.75,A.r), nails=smoothstep(.4,.7,B.g), wet=C.b, palm=C.a, open=B.a*vTint.x, curve=vMore.x;
@@ -179,6 +192,9 @@ vec3 garment(vec3 V,float dist,out vec3 ambient){
   s.albedo=col; if(dot(n,V)<.02) n=normalize(n+V*(.04-dot(n,V))); s.n=n; s.rough=blunt(clamp(s.rough,.12,1.),n);
   s.occ=max(clamp(vTint.x*shut*mix(1.,smoothstep(.15,.95,light),.75),0.,1.)*(back?.72:1.),back?.30:.09);
   vec3 c=lightIt(s,vAt,V,ambient);
+  #ifndef OWNARM
+  c+=s.albedo*(1.-s.metal)*given_(s.n,.35,s.occ);
+  #endif
   // The nap of wool and brushed cotton catches light along its edge.
   float nv=max(dot(s.n,V),0.), nap=S.w*pow(1.-nv,3.)*(1.-s.metal)*(1.-two); vec3 fuzz=(page(s.n)*openly(s.sky)*.55+sunHere()*clamp(dot(s.ng,uSun)*.5+.35,0.,1.)*.10)*mix(vec3(light_(col)),col,.7)*nap*s.occ*1.5; ambient+=fuzz; return c+fuzz;
 }
@@ -209,6 +225,7 @@ vec3 locks(vec3 V,float dist,out vec3 ambient,out float cover){
   float shine=brow?.12:coil?.20:1.; /* coils send the light every way, so there is no line of it */ float deep=mix(.34,1.,smoothstep(.0,.85,open))*mix(.66,1.10,furrow); vec3 c=vec3(0.),fill=vec3(0.); float shift=(h.g-.5)*.34+(each-.5)*.12; vec3 T1=normalize(T-n*(.10+shift)),T2=normalize(T+n*(.13-shift)),tint=mix(vec3(light_(col)),col,1.)*1.0; vec3 body=col;
   { vec3 L=uSun,sun=sunHere(); float shade=castShade(vAt+L*.02+n*.01,n)*smoothstep(-.62,-.12,dot(s.ng,L)); if(shade>0.){ float nl=dot(n,L),tl=dot(T,L),d=mix(sqrt(max(1.-tl*tl,0.))*smoothstep(-.55,.35,nl),clamp((nl+.38)/1.38,0.,1.),.55); vec3 H=normalize(L+V); float lit=smoothstep(-.25,.25,nl); c+=sun*shade*(body*d+(vec3(.045)*strand(T1,H,95.)+tint*.36*strand(T2,H,26.))*lit*shine*mix(.35,1.,h.g)); { float rim=1.-max(dot(s.ng,V),0.); c+=sun*shade*body*pow(clamp(dot(-V,L),0.,1.),5.)*rim*rim*rim*2.2*shine; } } }
   for(int i=0;i<LAMPS;i++){ if(!lampHere(i)) continue; vec3 l=uLampAt[i].xyz-vAt; float R=uLampAt[i].w,d2=dot(l,l); if(d2>=R*R) continue; vec3 L=l/sqrt(max(d2,1e-4)),e=uLampTint[i]*lampWay(d2,R); float nl=dot(n,L),tl=dot(T,L),d=mix(sqrt(max(1.-tl*tl,0.))*smoothstep(-.55,.35,nl),clamp((nl+.38)/1.38,0.,1.),.55); vec3 H=normalize(L+V); c+=e*(body*d+(vec3(.040)*strand(T1,H,60.)+tint*.30*strand(T2,H,18.))*smoothstep(-.25,.25,nl)*shine*mix(.35,1.,h.g)); fill+=e; }
+  c+=body*given_(n,.45,1.);
   float o=openly(s.sky); vec3 up=normalize(n+vec3(0.,.0,0.)), W=windowAt(), HW=normalize(W+V); vec3 round_=page(up); round_=mix(vec3(light_(round_)),round_,.62); /* a blue sky does not make gray hair blue */ ambient=(body*(round_*o+fill*.05)+o*along_(W)*(vec3(.030)*strand(T1,HW,34.)+tint*.20*strand(T2,HW,14.))*smoothstep(-.4,.5,dot(n,W))*shine*mix(.35,1.,h.g))*mix(.30,1.,deep);
   return c*deep+ambient;
 }
@@ -223,7 +240,7 @@ ${skin || hair ? 'uniform vec4 uHairs[4];' : ''}
 #ifdef FINE
 uniform highp sampler2DArray uDetail;
 #endif
-${hair ? 'varying vec3 vAlong;' : ''}${arm ? 'varying vec3 vWas;' : ''}
+${hair ? 'varying vec3 vAlong;' : ''}${arm ? 'varying vec3 vWas;\nvec3 given_(vec3 n,float soft,float occ){ return vec3(0.); }' : CARD_FRAG}
 ${skin ? SKIN : ''}${own ? OWN_SKIN : ''}${coat === 'sleeve' ? OWN_CLOTH : ''}${cloth ? CLOTH : ''}${hair ? HAIRS : ''}
 void main(){
   cut(); float dist=distance(vAt,cameraPosition), gone=uGone; /* less than nothing: only where the other shape of the same person is not */ if(uGone<0.&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))>=-uGone) discard; if(uShy>0.) gone=max(gone,1.-smoothstep(uShy*.62,uShy,dist)); if(gone>.004&&fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))<gone) discard;
@@ -236,7 +253,7 @@ void main(){
 
 /** One coat for one person. Uniforms that are theirs alone come from outside, and all their coats share them. */
 export function coat(kind: Coat, lines: number, mine: Record<string, IUniform>): ShaderMaterial {
-  const m = new ShaderMaterial({ vertexShader: VERT(lines), fragmentShader: FRAG(kind), lights: true, side: kind === 'skin' || kind === 'own' ? FrontSide : DoubleSide, uniforms: { ...townLight(), ...mine }, defines: kind === 'hair' || kind === 'all' ? { HAIR: 1 } : kind === 'own' || kind === 'sleeve' ? { OWNARM: 1 } : {} });
+  const m = new ShaderMaterial({ vertexShader: VERT(lines), fragmentShader: FRAG(kind), lights: true, side: kind === 'skin' || kind === 'own' ? FrontSide : DoubleSide, uniforms: { ...townLight(), ...card, ...mine }, defines: kind === 'hair' || kind === 'all' ? { HAIR: 1 } : kind === 'own' || kind === 'sleeve' ? { OWNARM: 1 } : {} });
   if (kind === 'hair') m.alphaToCoverage = true; m.name = 'person ' + kind; return m;
 }
 /** What they look like to the sun. */

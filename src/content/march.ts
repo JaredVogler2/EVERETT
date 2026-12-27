@@ -28,9 +28,9 @@ export function* march(s: Scene): Part {
   const w = s.world, flags = w.story.flags, slept = sleptAtYard(w), asked = new Set<Pid>(), left: Pid[] = []; let who: Pid = 0, paid = '', vow = 0, skiff = false;
   const put = (k: string, v: string): void => { flags['g.' + k] = v; }, him = (p: Pid): string => (p === JO ? 'her' : 'him');
   yield* s.live(MARCH + STOPS);
-  s.moor('ferry', 'east').cut('works', GUS, 'floor.prep', { t: MARCH + STOPS, look: 'floor.rack', title: 'March', sub: 'Five months go by', weather: 'rain' });
-  s.put(HOLLIS, 'floor.orders', { act: 'read', at: 'floor.rack', gaze: null }).put(KIT, 'floor.timeside', { gaze: 'floor.clock' }).put(JO, 'floor.underClock', { gaze: `p:${KIT}` }).put(DELL, 'stores.hand', { act: 'drum', at: 'stores.sticks' });
-  s.say(HOLLIS, 'Island plane.', { to: GUS }).say(GUS, 'Good evening, Hollis.').say(HOLLIS, 'She hit a crab pot. They want her at first light.').say(GUS, 'How long?').say(HOLLIS, 'An hour. Hour and a quarter. Two of you, and me to look at it.');
+  s.moor('ferry', 'east').cut('works', GUS, 'floor.late', { t: MARCH + STOPS, look: 'floor.rack', title: 'March', sub: 'Five months go by', weather: 'rain' });
+  s.put(HOLLIS, 'floor.orders', { act: 'read', at: 'floor.rack', gaze: null }).put(KIT, 'floor.timeside', { gaze: 'floor.clock' }).put(JO, 'floor.underClock', { gaze: `p:${KIT}` }).put(DELL, 'floor.stores', { act: 'drum', at: 'stores.ledge' });
+  s.say(HOLLIS, 'Island plane.', { to: GUS }).say(GUS, 'Good evening, Hollis.').say(HOLLIS, 'She hit a crab pot. They want her at first light.').say(GUS, 'How long?').say(HOLLIS, 'An hour. Hour and a quarter. Two of you, and me to look at it.').looks(JO, 'me').looks(KIT, 'me').looks(DELL, 'me');
   s.see('Twenty to six. Everybody’s got a coat on. There’s one token in the tin till tomorrow, with a piece of tape on it that says HOLLIS.');
 
   while (!who) {
@@ -40,7 +40,7 @@ export function* march(s: Scene): Part {
       { id: 'wait', say: 'Let it go till morning', on: 'floor.rack', how: 'leave', weigh: true, aside: 'It’d be noon. The mail would go by rowboat.' },
     ], { self: next ? 'n' + next : 'wait', knew: ['the last boat', 'one token in the tin'], touches: ['works', 'ride', 'trust'] });
     if (a === 'wait') break;
-    const p = Number(a.slice(1)) as Pid, They = p === JO ? 'She' : 'He'; asked.add(p); s.me({ look: `p:${p}` });
+    const p = Number(a.slice(1)) as Pid, They = p === JO ? 'She' : 'He'; asked.add(p); s.me({ mark: p === JO ? 'floor.toJo' : p === DELL ? 'floor.toHatch' : 'floor.late', look: `p:${p}` });
     const { a: way } = yield* s.ask('cover', [
       { id: 'tin', say: `Give ${him(p)} the token in the tin`, on: 'floor.stores', how: 'give', walk: true, weigh: true, aside: 'That’s Hollis’s.' },
       { id: 'word', say: '“I’ll see you across.”', on: `p:${p}`, how: 'talk', weigh: true, aside: `You told ${p === slept ? him(p) : s.name(slept)} in October it wouldn’t happen again.` },
@@ -82,7 +82,7 @@ export function* march(s: Scene): Part {
 
   // Two people, an hour and a quarter, and then somebody has to get everybody home.
   const They = who === JO ? 'She' : 'He'; s.fade('black', .8); for (const p of [KIT, JO, DELL]) if (p !== who) s.out(p);
-  s.cut('works', GUS, 'floor.prep', { t: MARCH + DONE, look: 'floor.rack', keep: true }).put(HOLLIS, 'floor.orders', { act: 'write', at: 'floor.rack' }).put(who, 'floor.timeside', { act: 'fold', gaze: `p:${HOLLIS}` }).fade('clear', .8);
+  s.cut('works', GUS, 'floor.late', { t: MARCH + DONE, look: 'floor.rack', keep: true }).put(HOLLIS, 'floor.orders', { act: 'write', at: 'floor.rack' }).put(who, 'floor.timeside', { act: 'fold', gaze: `p:${HOLLIS}` }).fade('clear', .8);
   s.say(HOLLIS, 'That’s fine.', { to: GUS }).see('He signs. It’s seven minutes past seven, and you can hear the launch.');
   if (skiff) { skiff = chance(700, 1000, w.seed, 'a drummer with a skiff', MARCH / DAY); if (skiff) s.hear('drumRim', 'Out past the pier, somebody’s drumming on the side of a boat.', { at: 'floor.door', beats: [0, 22, 44, 55, 66], gain: .5 }).say(who, 'That’s me.'); else s.rest(1.4).say(who, 'He’ll have a gig.'); }
   if (!paid && !skiff) {

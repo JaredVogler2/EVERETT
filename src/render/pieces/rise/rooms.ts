@@ -33,16 +33,20 @@ export const middle = (b: Box, g: Gap, y: number): V3 => [g.s === 'w' ? b.x0 : g
 export function planks(k: Kit, x0: number, z0: number, x1: number, z1: number, y: number, along: 'x' | 'z', paint: Paint, opt: { w?: number; odd?: Paint; odds?: number; run?: number; gap?: number } = {}) {
   const W = along === 'x' ? z1 - z0 : x1 - x0, L = along === 'x' ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(W / (opt.w ?? 0.15))), s = W / n, g = (opt.gap ?? 0.008) / 2, run = opt.run ?? 2.6;
   lay(k.paint({ c: 0x1d1713, m: M.wood, vary: 0 }), x0, z0, x1, z1, y - 0.012);
+  // And a lip all the way round, or the day comes in under the wall at the end of every joint.
+  const c: V3[] = [[x0, 0, z0], [x0, 0, z1], [x1, 0, z1], [x1, 0, z0]]; for (let i = 0; i < 4; i++) { const [a, , b] = c[i], [e, , f] = c[(i + 1) % 4]; k.sheet([a, y - 0.014, b], [e, y - 0.014, f], [e, y + 0.004, f], [a, y + 0.004, b]); }
   for (let i = 0; i < n; i++) { let a = 0, e = run * (0.3 + k.rand() * 0.8); while (a < L - 0.01) { const b = L - e < 0.5 ? L : e, dy = (k.rand() - 0.5) * 0.004; k.paint(opt.odd && k.rand() < (opt.odds ?? 0.06) ? opt.odd : paint); along === 'x' ? k.quad([x0 + a, y + dy, z0 + (i + 1) * s - g], [x0 + b - 0.003, y + dy, z0 + (i + 1) * s - g], [x0 + b - 0.003, y + dy, z0 + i * s + g], [x0 + a, y + dy, z0 + i * s + g]) : k.quad([x0 + i * s + g, y + dy, z0 + b - 0.003], [x0 + (i + 1) * s - g, y + dy, z0 + b - 0.003], [x0 + (i + 1) * s - g, y + dy, z0 + a], [x0 + i * s + g, y + dy, z0 + a]); a = b; e = b + run * (0.7 + k.rand() * 0.6); } }
 }
 export interface Finish { wall: Paint; dado?: Paint; dadoAt?: number; rail?: Paint; skirt?: Paint; ceiling?: Paint; beams?: Paint; skip?: string; match?: boolean; board?: number }
+/** Nobody lives between walls of bare concrete. Said to be stone and no more than that, a wall in a house is plastered. */
+export const plastered = (p: Paint): Paint => p.m === M.stone && !p.v ? { ...p, v: 3 } : p;
 /** The four walls and the lid, seen from within. */
 export function lining(k: Kit, b: Box, y: number, h: number, gaps: readonly Gap[], f: Finish) {
   const dado = f.dado ? f.dadoAt ?? 0.95 : 0;
   for (const s of ['w', 'e', 'n', 's'] as const) {
     if (f.skip?.includes(s)) continue; const H = holes(b, gaps, s, true);
     side(k, b, s, y, true, (k, L) => {
-      k.ground(y, 0.5, 0.72); plain(k, f.wall, L, dado, h, H);
+      k.ground(y, 0.5, 0.72); plain(k, plastered(f.wall), L, dado, h, H);
       if (f.dado) { const low = H.filter(o => o.y < dado); if (f.match === false) plain(k, f.dado, L, 0, dado, low, { z: 0.004 }); else { const n = Math.round(L / (f.board ?? 0.16)), edges = low.flatMap(o => [o.x, o.x + o.w]); for (let i = 0; i < n; i++) { const a = L * i / n + 0.004, e = L * (i + 1) / n - 0.004, xs = [a, ...edges.filter(x => x > a + 0.004 && x < e - 0.004).sort((p, q) => p - q), e]; k.paint(f.dado); for (let j = 0; j + 1 < xs.length; j++) { const x0 = xs[j], x1 = xs[j + 1], m = (x0 + x1) / 2, o = low.find(o => m > o.x && m < o.x + o.w); if (!o) card(k, x0, 0, x1, dado, 0.008); else { if (o.y > 0.05) card(k, x0, 0, x1, o.y, 0.008); if (o.y + o.h < dado) card(k, x0, o.y + o.h, x1, dado, 0.008); } } } k.paint({ c: mix(f.dado.c, 0x0c0a08, 0.55), m: M.wood, vary: 0 }); for (const [p, q] of gapless(0, L, low)) card(k, p, 0, q, dado, 0.002); for (const o of low) if (o.y > 0.05) card(k, o.x, 0, o.x + o.w, o.y, 0.002); }
         k.paint(f.rail ?? f.dado); for (const [p, q] of gapless(0, L, low)) bar(k, p, q, dado - 0.03, dado + 0.03, 0, 0.03, 'blr'); }
       k.paint(f.skirt ?? f.rail ?? f.dado ?? P.cream); for (const [p, q] of gapless(0, L, H.filter(o => o.y < 0.05))) bar(k, p, q, 0, 0.11, 0, 0.022, 'blrd'); k.noGround();
@@ -51,8 +55,8 @@ export function lining(k: Kit, b: Box, y: number, h: number, gaps: readonly Gap[
   if (!f.skip?.includes('u')) { const c = f.ceiling ?? tint(P.cream, 0xcfc4aa), n = Math.max(1, Math.round((b.z1 - b.z0) / 0.3)); for (let i = 0; i < n; i++) { const z0 = b.z0 + (b.z1 - b.z0) * i / n, z1 = b.z0 + (b.z1 - b.z0) * (i + 1) / n; k.paint(c).quad([b.x0, y + h, z0 + 0.004], [b.x1, y + h, z0 + 0.004], [b.x1, y + h, z1 - 0.004], [b.x0, y + h, z1 - 0.004]); } k.paint({ c: mix(c.c, 0x100c0a, 0.6), m: M.wood, vary: 0 }).quad([b.x0 - 0.1, y + h + 0.012, b.z0 - 0.1], [b.x1 + 0.05, y + h + 0.012, b.z0 - 0.1], [b.x1 + 0.05, y + h + 0.012, b.z1 + 0.1], [b.x0 - 0.1, y + h + 0.012, b.z1 + 0.1]); }
 }
 /** What somebody over by the ferry sees through the glass before the room itself has been fetched: plain walls a hand behind the real ones, which cover them when they come. */
-export function shell(k: Kit, room: Box, y: number, h: number, gaps: readonly Gap[], wall: Paint, floor: Paint, stock?: (k: Kit, L: number) => void) {
-  const t = 0.05, up = h + 0.03, b: Box = { x0: room.x0, x1: room.x1 + t, z0: room.z0 - t, z1: room.z1 + t }; k.ground(y, 0.6, 0.7).openSky(0.3);
+export function shell(k: Kit, room: Box, y: number, h: number, gaps: readonly Gap[], paint: Paint, floor: Paint, stock?: (k: Kit, L: number) => void) {
+  const wall = plastered(paint), t = 0.05, up = h + 0.03, b: Box = { x0: room.x0, x1: room.x1 + t, z0: room.z0 - t, z1: room.z1 + t }; k.ground(y, 0.6, 0.7).openSky(0.3);
   for (const s of ['n', 's', 'e'] as const) side(k, b, s, y, true, (k, L) => { plain(k, wall, L, -0.04, up, holes(b, gaps, s, true), { raw: true }); if (s === 'e') stock?.(k, L); });
   lay(k.paint(floor), b.x0, b.z0, b.x1, b.z1, y - 0.035); k.paint(wall).quad([b.x0, y + up, b.z0], [b.x1, y + up, b.z0], [b.x1, y + up, b.z1], [b.x0, y + up, b.z1]).openSky(1).noGround();
 }

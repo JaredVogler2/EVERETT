@@ -71,7 +71,7 @@ function hall(k: Kit) {
 }
 /** One chair faces the river. The other one is for whoever has come to say something. */
 function parlour(k: Kit) {
-  const y = N.y, A = PARLOUR, h = H - 0.2, wall: Paint = { c: 0xb9a98a, m: M.stone, vary: 0.02, glow: 0.035 }, WOOD = tint(P.timber, 0x7a5638);
+  const y = N.y, A = PARLOUR, h = H - 0.2, wall: Paint = { c: 0xc3bba6, m: M.stone, v: 3, vary: 0.02 }, WOOD = tint(P.timber, 0x7a5638);
   k.openSky(0.3); planks(k, A.x0, A.z0, A.x1, A.z1, y, 'z', BOARD, { w: 0.13 }); lining(k, A, y, h, [GAPS[3], GAPS[4], { ...INTO, s: 'n' }], { wall, dado: tint(P.sage, 0x77877a), dadoAt: 0.86, rail: P.cream, ceiling: tint(P.cream, 0xcfc4aa), board: 0.22 }); k.paint(P.cream); for (const s of [-1, 1]) k.box(0.03, 2.02, 0.14, INTO.at + s * INTO.w / 2, y, HALL + 0.06); k.box(INTO.w, 0.03, 0.14, INTO.at, y + 2.0, HALL + 0.06); lay(k, INTO.at - INTO.w / 2, HALL - 0.01, INTO.at + INTO.w / 2, A.z0 + 0.01, y + 0.008);
   k.paint({ c: 0x55605f, m: M.cloth, vary: 0.05 }); lay(k, 254.0, 4.45, 256.9, 6.95, y + 0.006); k.paint({ c: 0x8a7a5c, m: M.cloth, vary: 0.04 }); for (const [a, b, c, d] of [[254.12, 4.57, 256.78, 4.65], [254.12, 6.75, 256.78, 6.83], [254.12, 4.65, 254.2, 6.75], [256.7, 4.65, 256.78, 6.75]] as const) lay(k, a, b, c, d, y + 0.008);
   // Hers, with its back to the light, so that you can't tell what she thinks of it.

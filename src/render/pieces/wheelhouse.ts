@@ -180,6 +180,13 @@ export function wheelhouse(): Mesh {
   k.ground(y, .3, .7).openSky(.45).paint(P.deck); for (let i = 0; i < 12; i++) k.box(.84, .022, .034, 2.70, y + .034, -.44 + i * .08); for (const x of [2.33, 2.70, 3.07]) k.box(.040, .014, .92, x, y + .020, 0);
   k.paint({ c: 0x3b4a3c, m: M.paint, v: 3, vary: .03 }); for (const s of [0, 1]) { k.push().move(1.94 + s * .145, y + .02, 1.33 - s * .02).turn(-HALF + .12 * s); k.skin([[.040, .115, .030, 0], [.043, .120, .030, .018], [.040, .112, .026, .045], [.040, .075, -.002, .095], [.045, .056, -.018, .13], [.050, .058, -.020, .24], [.055, .063, -.020, .33], [.053, .061, -.020, .335], [.048, .056, -.020, .30]].map(([a, b, o, h]): V3[] => Array.from({ length: 18 }, (_, i): V3 => { const t = -i / 18 * TAU; return [o + Math.cos(t) * b, h, Math.sin(t) * a]; }))); k.pop(); }
 
+  // A stool in the corner by the front window, for whoever isn't steering. The varnish has gone where the boots go.
+  k.push().move(3.24, y + .02, -1.12).turn(.35); k.paint(TEAK).lathe([[.120, .556], [.168, .558], [.182, .566], [.187, .578], [.184, .590], [.170, .596]], 40, 0, 0, 0, { caps: false }); k.paint(HIDE).lathe([[.168, .594], [.174, .602], [.172, .616], [.158, .626], [.110, .630], [.050, .626], [.0005, .624]], 40, 0, 0, 0, { caps: false });
+  k.paint(P.brass); for (let i = 0; i < 26; i++) { const a = i / 26 * TAU; k.push().move(Math.cos(a) * .1735, .603, Math.sin(a) * .1735).turn(-a).roll(-HALF).lathe([[.0052, 0], [.0042, .0022], [.0004, .0032]], 7, 0, 0, 0, { caps: false }).pop(); }
+  for (let i = 0; i < 4; i++) { k.push().turn(i * HALF + .785).move(.118, .566, 0).roll(.137); k.paint(TEAK).lathe([[.0135, -.571], [.0165, -.560], [.0150, -.500], [.0185, -.420], [.0225, -.360], [.0195, -.345], [.0195, -.335], [.0230, -.325], [.0235, -.200], [.0205, -.090], [.0170, -.030], [.0170, .000]], 14, 0, 0, 0, { caps: false }); k.pop(); }
+  k.paint(DARK); for (let i = 0; i < 4; i++) { const a = i * HALF + .785, b = a + HALF, r = .118 + .137 * .355; k.tube([[Math.cos(a) * r, .213, Math.sin(a) * r], [Math.cos((a + b) / 2) * r * .70, .213, Math.sin((a + b) / 2) * r * .70], [Math.cos(b) * r, .213, Math.sin(b) * r]].map(p => p as V3), t => .0085 + .0035 * Math.sin(t * Math.PI), 10); }
+  k.pop(); k.mark('ferry.doorway', 1.95, y + .02, -1.2, .35).mark('ferry.stool', 3.24, y + .02, -1.10, .12, 'perch', .62).solid(.36, .36, 3.24, -1.12, y, .62);
+
   // Running lights on the wings.
   k.noGround().openSky(1).paint(P.lampRed).box(.12, .13, .1, x1 - .2, y + H - .2, -hz - .1); k.paint(P.lampGreen).box(.12, .13, .1, x1 - .2, y + H - .2, hz + .1);
   k.anchor('port', 1.92, y + 1.5, -hz).anchor('eye', ...FERRY.eye).anchor('wheelHub', x1 - .72, y + .98, 0).anchor('ahead', x1 + .6, y + 1.5, 0);

@@ -17,6 +17,7 @@ import { copierSheet, envelope, folded, map, petition, sketchbook, strip, workOr
 import { RIGS } from './rigs.ts';
 import { about, gather, putDown } from './shop.ts';
 import { thin } from './thin.ts';
+import { brush, campStool, casePlayed, clarinet, clarinetCase, lineCoil, shoesOnPlank, tubaBag, tubaPlayed } from './band.ts';
 import { battery, blueDrawer, cakeBox, cardTable, doorLever, doorPlank, dots, dots2, dynamo, dynamoArm, flaps, glim, keycap, nameTape, offer, oneShoe, plaque, pole, softSign, soonerBoard, timecard, trashCan, warp, winchArm } from './noon.ts';
 import { transfer, transfers } from './transfers.ts';
 import { arisGame, bedLamp, phone, phoneBase, pocketPhone, radioHandset } from './wired.ts';
@@ -38,12 +39,15 @@ const ALL: Record<string, Piece> = {
   contestBird, contestBirdPart, birdCrank,
   letter, postcard, note, drawing, parcel, shopping, paper, flask, box, envelopes, names, sheet, notebook, labels, chairTape, chart, chair, tin, drumkit,
   battery, cakeBox, cardTable, dots, dots2, doorLever, doorPlank, dynamo, dynamoArm, winchArm, flaps, glim, nameTape, offer, plaque, pole, timecard, transfer, transfers, trashCan, warp, blueDrawer, keycap, oneShoe, softSign, soonerBoard,
+  tubaPlayed, clarinet, casePlayed, brush, tubaBag, clarinetCase, shoesOnPlank, lineCoil, campStool,
   // What a scene calls some of them.
-  hammer: tuningHammer, lamp1: o => lantern({ kind: 2, ...o }), lantern3: o => lantern({ kind: 3, ...o }),
+  hammer: tuningHammer, lamp0: o => lantern({ kind: 0, ...o }), lamp1: o => lantern({ kind: 2, ...o }), lamp2: o => lantern({ kind: 0, ...o }), lantern3: o => lantern({ kind: 3, ...o }),
 };
 
 /** The ones a scene is about. The rest are only what people happened to have on them. */
 const HERO = new Set(['heron', 'heronNeck', 'heronKey', 'heronCam', 'heronOld', 'heronOldNeck', 'token', 'strip', 'sketchbook', 'handsBook', 'bayKey', 'spinner', 'spinnerDrum', 'lantern', 'contestBird', 'contestBirdPart', 'transfer', 'transfers']);
+/** Played two meters from whoever is looking, and how much of it there may be. The last one is played by whoever is looking. */
+const PLAYED: Readonly<Record<string, number>> = { tubaPlayed: 4900, clarinet: 4900, casePlayed: 4900, brush: 4900, drumkit: 9800 };
 const span = (m: Mesh) => { let r = 0; for (let a = 0; a < 3; a++) { let lo = 1e9, hi = -1e9; for (let i = a; i < m.position.length; i += 3) { lo = Math.min(lo, m.position[i]); hi = Math.max(hi, m.position[i]); } r = Math.max(r, hi - lo); } return r * 1000; };
 /** All of it, moving parts and all, at rest. */
 function assembled(name: string, o?: Options): Mesh {
@@ -62,7 +66,7 @@ function assembled(name: string, o?: Options): Mesh {
 const finished = (name: string): Piece => asked => {
   const said = asked && asked.state === undefined && (asked.kit ?? asked.n) !== undefined ? { ...asked, state: asked.kit ?? asked.n } : asked;
   const o = said?.state === undefined ? said : { ...SAID[String(said.state)], ...said }, n = name === 'heron' && o?.state === 'old' ? 'heronOld' : name, m = o?.whole ? assembled(n, o) : ALL[n](o), hero = HERO.has(n); if (!m.anchors.rest) return m;
-  const near = thin(m, hero ? 1200 : 300, { within: hero ? 0.04 : Math.min(1, Math.max(0.05, span(m) * 0.0008)), cap: 3500 }), few = hero ? 1200 : 700, q = o?.far && near.index.length / 3 > few ? thin(m, few) : near; const set = o?.down ? putDown(q, PAGE.has(n) && upright(q)) : q; return o?.turn || o?.ahead || o?.up ? about(set, Number(o.turn ?? 0), Number(o.ahead ?? 0), Number(o.up ?? 0)) : set;
+  const near = thin(m, hero ? 1200 : 300, { within: hero ? 0.04 : Math.min(1, Math.max(0.05, span(m) * (PLAYED[n] ? 0.0003 : 0.0008))), cap: PLAYED[n] ?? 3500 }), few = hero ? 1200 : 700, q = o?.far && near.index.length / 3 > few ? thin(m, few) : near; const set = o?.down ? putDown(q, PAGE.has(n) && upright(q)) : q; return o?.turn || o?.ahead || o?.up ? about(set, Number(o.turn ?? 0), Number(o.ahead ?? 0), Number(o.up ?? 0)) : set;
 };
 /** Something flat that's standing on its edge, and wants laying down. */
 const upright = (m: Mesh) => { const lo = [1e9, 1e9], hi = [-1e9, -1e9]; for (let i = 0; i < m.position.length; i += 3) for (const c of [0, 1]) { const v = m.position[i + 1 + c]; lo[c] = Math.min(lo[c], v); hi[c] = Math.max(hi[c], v); } return hi[0] - lo[0] > hi[1] - lo[1]; };

@@ -1,12 +1,12 @@
 // The near end of the light mill: which rooms are worth having, where each one
 // is kept, and when the sun or the lamps have moved enough to ask again.
-import { ClampToEdgeWrapping, Data3DTexture, DataTexture, HalfFloatType, LinearFilter, RedFormat, RGBAFormat, Vector3, Vector4, type Box3, type Object3D, type Texture, type WebGLRenderer } from 'three';
+import { ClampToEdgeWrapping, Data3DTexture, DataTexture, HalfFloatType, LinearFilter, RedFormat, RGBAFormat, Vector3, Vector4, type Box3, type Object3D, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import type { Reply, Word } from '../../worker/bounce.ts';
 import type { Zone } from '../kit.ts';
 import type { PlacedLight } from '../lamps.ts';
 import { LAMP_COUNT, look, skyToward } from '../look.ts';
-import { rays, type Bulb, type Weather } from './field.ts';
-import { between, CELL, half, LEVELS, OPEN, OPEN_RAYS, RAYS, type Baked, type Room } from './mill.ts';
+import { rays, reach, type Bulb, type Weather } from './field.ts';
+import { between, CELL, half, LEVELS, whole, OPEN, OPEN_RAYS, RAYS, type Baked, type Room } from './mill.ts';
 import type { Patches } from './patches.ts';
 
 export const ROOMS = 8; const SIDE = 4, WIDE = CELL * SIDE, TALL = LEVELS * 4;
@@ -26,8 +26,16 @@ export const bounced = {
   /** Which room each lamp hangs in, or −1. */ uLampRoom: { value: Array.from({ length: LAMP_COUNT }, () => -1) },
 };
 
-interface Den { room: Room; key: string; group: Object3D | null; data: Uint16Array | null; y: number; h: number; cell: number; /** The question still out, if there is one. */ ask: number; shown: Mood | null; pending: Mood | null; /** Something in it has changed, and when. */ bad: boolean; at: number; /** Somebody has seen to a lamp: from what light, to what, and how far that is. */ from?: Uint16Array; to?: Uint16Array; over?: number }
+interface Den { room: Room; key: string; group: Object3D | null; data: Uint16Array | null; y: number; h: number; cell: number; /** The question still out, if there is one. */ ask: number; shown: Mood | null; pending: Mood | null; /** Something in it has changed, and when. */ bad: boolean; at: number; /** Whether it is a room or a glass house. */ shut: number; /** Somebody has seen to a lamp: from what light, to what, and how far that is. */ from?: Uint16Array; to?: Uint16Array; over?: number }
 interface Mood { sun: [number, number, number]; light: number; tone: number; sky: number; lamp: number; lamps: string }
+type RGB = [number, number, number];
+/** What color several lights are, taken together, as bright as white. Each counts by how much of the picture it falls on, and hardly by how strong it is: nobody calls a room blue because of one patch by the window. */
+export function cast(lights: readonly (readonly [r: number, g: number, b: number, share: number])[]): RGB | null {
+  let r = 0, g = 0, b = 0, w = 0; for (const [R, G, B, k] of lights) { const l = R * .2126 + G * .7152 + B * .0722; if (l < 1e-6) continue; const s = k * l ** .25, low = l * .02; r += s * Math.log(Math.max(R, low) / l); g += s * Math.log(Math.max(G, low) / l); b += s * Math.log(Math.max(B, low) / l); w += s; }
+  if (!w) return null; r = Math.exp(r / w); g = Math.exp(g / w); b = Math.exp(b / w); const l = r * .2126 + g * .7152 + b * .0722; return [r / l, g / l, b / l];
+}
+/** Where in the picture to ask, from the middle, and how much each counts. People look at what is before them more than at the ceiling. */
+const ASK = [-.8, -.4, 0, .4, .8].flatMap(x => [[x, -.7, .8], [x, -.2, 1], [x, .35, .6]] as const);
 /** Not rooms, whatever they say: more roof than wall. */
 const AIRY = new Set(['shelter', 'crib', 'gus.porch', 'catwalk', 'bus shed']);
 const DIRS = rays(RAYS), WIDEDIRS = rays(OPEN_RAYS), inside = (r: Room, x: number, y: number, z: number, by = 0): boolean => { const c = Math.cos(r.ry), s = Math.sin(r.ry), dx = x - r.x, dz = z - r.z; return Math.abs(dx * c - dz * s) < r.w / 2 + by && Math.abs(dx * s + dz * c) < r.d / 2 + by && y > r.y - .3 - by && y < r.y + r.h + by; };
@@ -51,7 +59,7 @@ export class Bounce {
   private stir(body: string, b: Box3) { const now = performance.now(); for (const d of this.dens.values()) { const r = d.room, w = Math.hypot(r.w, r.d) / 2 + 5; if (r.body === body && b.max.x > r.x - w && b.min.x < r.x + w && b.max.z > r.z - w && b.min.z < r.z + w && b.max.y > r.y - 1 && b.min.y < r.y + r.h * 1.5 + 5) { d.bad = true; d.at = now; } } }
   /** One bank, all of it, out of doors. */
   open(r: Room | null) { if (!this.on || r?.id === this.region?.id) return; if (this.region) this.lose(this.region.id); this.region = r; this.out = null; this.wide = false; if (r) { this.den(r.id, r, null); this.out = this.dens.get(r.id)!; } }
-  private den(key: string, room: Room, group: Object3D | null) { const old = this.dens.get(key); if (old && JSON.stringify(old.room) === JSON.stringify(room)) { old.group = group; return; } this.say({ k: 'room', room }); this.dens.set(key, { room, key, group, data: old?.data ?? null, y: old?.y ?? room.y, h: old?.h ?? room.h, cell: old?.cell ?? -1, ask: 0, shown: null, pending: null, bad: true, at: performance.now() }); if (old) { const i = this.shown.indexOf(old); if (i >= 0) this.shown[i] = this.dens.get(key)!; } }
+  private den(key: string, room: Room, group: Object3D | null) { const old = this.dens.get(key); if (old && JSON.stringify(old.room) === JSON.stringify(room)) { old.group = group; return; } this.say({ k: 'room', room }); this.dens.set(key, { room, key, group, data: old?.data ?? null, y: old?.y ?? room.y, h: old?.h ?? room.h, cell: old?.cell ?? -1, ask: 0, shown: null, pending: null, bad: true, at: performance.now(), shut: old?.shut ?? 0 }); if (old) { const i = this.shown.indexOf(old); if (i >= 0) this.shown[i] = this.dens.get(key)!; } }
   private lose(key: string) { const d = this.dens.get(key); if (!d) return; this.dens.delete(key); this.say({ k: 'forget', id: key }); this.leave(d); }
   private leave(d: Den) { if (d.cell >= 0) for (let i = 0; i < this.cells.length; i++) if (this.cells[i] === d.key) this.cells[i] = null; d.cell = -1; this.shown = this.shown.filter(e => e !== d); }
   private place(d: Den): boolean {
@@ -69,6 +77,7 @@ export class Bounce {
     for (const d of this.dens.values()) if (d.ask === r.ask) { d.ask = 0; if (!r.baked) { d.pending = null; return; } this.take(d, r.baked); return; }
   }
   private take(d: Den, b: Baked) {
+    d.shut = b.shut;
     // A sky takes hours. A lamp takes a moment, and so do walls that were lit by one.
     if (d.data && d.data.length === b.data.length && d.cell >= 0 && d.shown && d.pending && d.shown.lamps !== d.pending.lamps && look.uFade.value < .9) { d.from = d.data.slice(); d.to = b.data; d.over = 0; d.y = b.y; d.h = b.h; d.shown = d.pending; d.pending = null; return; }
     d.to = undefined; d.data = b.data; d.y = b.y; d.h = b.h; d.shown = d.pending; d.pending = null;
@@ -108,8 +117,21 @@ export class Bounce {
   }
   /** Which room somewhere is in, of all there are. */
   private roomOf(x: number, y: number, z: number): Den | null { for (const d of this.dens.values()) { if (d === this.out) continue; let X = x, Y = y, Z = z; const g = d.group; if (g) { const a = x - g.position.x, b = z - g.position.z, c = Math.cos(-g.rotation.y), s = Math.sin(-g.rotation.y); Y -= g.position.y; X = a * c + b * s; Z = -a * s + b * c; } if (inside(d.room, X, Y, Z, .1)) return d; } return null; }
-  /** Whether somebody there is indoors, as far as the light goes. */
-  within(p: Vector3): boolean { for (let j = 0; j < ROOMS; j++) { const t = bounced.uRoomTo.value[j]; if (!t.w) continue; const r = bounced.uRoomAt.value[j], b = bounced.uRoomBy.value[j], dx = p.x - r.x, dz = p.z - r.z; if (Math.abs(dx * r.w - dz * b.w) < b.x && Math.abs(dx * b.w + dz * r.w) < b.z && p.y > r.y - .2 && p.y < r.y + b.y) return true; } return false; }
+  /** Which of the rooms somebody there is in, as far as the light goes, or −1 out of doors. */
+  private slot(p: Vector3): number { for (let j = 0; j < ROOMS; j++) { const t = bounced.uRoomTo.value[j]; if (!t.w) continue; const r = bounced.uRoomAt.value[j], b = bounced.uRoomBy.value[j], dx = p.x - r.x, dz = p.z - r.z; if (Math.abs(dx * r.w - dz * b.w) < b.x && Math.abs(dx * b.w + dz * r.w) < b.z && p.y > r.y - .2 && p.y < r.y + b.y) return this.shown[j] ? j : -1; } return -1; }
+  /** The room a camera is in, and what color the light is on what it sees there: along every ray until that leaves the room, what has bounced and what comes straight from a lamp. Nothing out of doors. */
+  seen(camera: PerspectiveCamera): { hue: RGB | null; shut: number } | null {
+    const e = camera.matrixWorld.elements, p = this.v.set(e[12], e[13], e[14]), j = this.slot(p); if (j < 0) return null; const d = this.shown[j], A = bounced.uRoomAt.value[j], b = bounced.uRoomBy.value[j], t = Math.tan(camera.fov * Math.PI / 360), n = d.room.cells * CELL, out: [number, number, number, number][] = []; if (!d.data) return { hue: null, shut: d.shut };
+    const at = (x: number, z: number): [number, number] => [x * A.w - z * b.w, x * b.w + z * A.w], [ox, oz] = at(p.x - A.x, p.z - A.z), oy = p.y - A.y, lamps = bounced.uLampRoom.value, spot = (v: number, k: number) => Math.max(0, Math.min(k - 1, Math.floor(v * k)));
+    for (const [sx, sy, share] of ASK) {
+      const u = sx * t * camera.aspect, v = sy * t, x = e[0] * u + e[4] * v - e[8], y = e[1] * u + e[5] * v - e[9], z = e[2] * u + e[6] * v - e[10], l = Math.hypot(x, y, z), [dx, dz] = at(x / l, z / l), dy = y / l, far = Math.min(16, dx ? ((dx > 0 ? b.x : -b.x) - ox) / dx : 99, dz ? ((dz > 0 ? b.z : -b.z) - oz) / dz : 99, dy ? ((dy > 0 ? b.y : 0) - oy) / dy : 99);
+      for (const k of [.5, .92]) {
+        const m = Math.max(0, far * k), X = ox + dx * m, Y = oy + dy * m, Z = oz + dz * m, i = spot(X / b.x * .5 + .5, n), q = spot(Y / b.y, LEVELS), r = spot(Z / b.z * .5 + .5, n), part = (c: number) => Math.max(0, whole(d.data![((r * TALL + c * LEVELS + q) * n + i) * 4])), c: [number, number, number, number] = [part(0), part(1), part(2), share];
+        for (let a = 0; a < LAMP_COUNT; a++) { if (lamps[a] !== j) continue; const w = look.uLampAt.value[a], tint = look.uLampTint.value[a], s = .4 * reach((w.x - p.x - x / l * m) ** 2 + (w.y - p.y - dy * m) ** 2 + (w.z - p.z - z / l * m) ** 2, w.w); c[0] += tint.r * s; c[1] += tint.g * s; c[2] += tint.b * s; } out.push(c);
+      }
+    }
+    return { hue: cast(out), shut: d.shut };
+  }
   /** Number a lamp's room for the shader. */
   tag(): void { const L = bounced.uLampRoom.value; for (let i = 0; i < LAMP_COUNT; i++) { const a = look.uLampAt.value[i]; L[i] = -1; if (a.y < -900 || !this.on) continue; for (let j = 0; j < ROOMS; j++) { const t = bounced.uRoomTo.value[j]; if (!t.w) continue; const r = bounced.uRoomAt.value[j], b = bounced.uRoomBy.value[j], dx = a.x - r.x, dz = a.z - r.z, x = dx * r.w - dz * b.w, z = dx * b.w + dz * r.w; if (Math.abs(x) < b.x + .1 && Math.abs(z) < b.z + .1 && a.y > r.y - .3 && a.y < r.y + b.y + .15) { L[i] = j; break; } } } }
 

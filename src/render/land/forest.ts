@@ -24,11 +24,14 @@ const below = (x: number, z: number): number => { const a = 217 - x, b = z - 10,
 /** Front Street stops at an oak that was there first. */
 const LAST = [249.2, -104.5] as const;
 
+/** Whether a small machine can do without this one. It has the same wood as everybody else, or two people who sit side by side see two different towns. Only far back, behind other trees, some of them are missing. */
+const spare = (x: number, z: number, deep: number): boolean => deep > .5 && walked(x, z) > 170 && ((Math.imul(Math.round(x * 8), 73856093) ^ Math.imul(Math.round(z * 8), 19349663)) >>> 8) % 100 < 61;
+
 export function forest(k: Kit, fine = 1): number {
   const roll = dice(771); let n = 0; const { oak, spread, old, laurel, water, magnolia, pine, tall, short, longleaf, young, snag, palm, squat, myrtle, wax, thicket, brush, cedar, flame, gum, pines, mixed, oaks, hammock } = KIND;
   // Nobody grows inside of somebody else.
   const stems = new Map<number, [number, number][]>(), cell = (x: number, z: number) => Math.floor(x / 3) * 4096 + Math.floor(z / 3), alone = (x: number, z: number, room: number) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const [a, b] of stems.get(cell(x + i * 3, z + j * 3)) ?? []) if (Math.hypot(a - x, b - z) < room) return false; const c = cell(x, z); stems.set(c, [...stems.get(c) ?? [], [x, z]]); return true; };
-  const tree = (kind: number, x: number, z: number, size: number, deep: number) => { const h = height(x, z); if (h < 1.05 || !free(x, z) || built(x, z) || !alone(x, z, KINDS[kind].high < 6 ? .9 : 2.2)) return; k.plant(kind, x, h - .12, z, Math.min(KINDS[kind].high * size, below(x, z)), { wide: (roll() < .5 ? -1 : 1) * (.88 + .26 * roll()), tint: roll(), deep }); n++; }, any = <T>(...a: T[]): T => a[Math.min(a.length - 1, Math.floor(roll() * a.length))];
+  const tree = (kind: number, x: number, z: number, size: number, deep: number) => { const h = height(x, z); if (h < 1.05 || !free(x, z) || built(x, z) || !alone(x, z, KINDS[kind].high < 6 ? .9 : 2.2)) return; const how = { wide: (roll() < .5 ? -1 : 1) * (.88 + .26 * roll()), tint: roll(), deep }; if (fine < 1 && spare(x, z, deep)) return; k.plant(kind, x, h - .12, z, Math.min(KINDS[kind].high * size, below(x, z)), how); n++; }, any = <T>(...a: T[]): T => a[Math.min(a.length - 1, Math.floor(roll() * a.length))];
   /** One spot in the wood: how many rows in from the edge, and what sort of wood it is here. */
   const spot = (x: number, z: number, row: number) => {
     const sand = noise(x * .0075 + 3, z * .0075 + 11), size = .84 + .36 * roll();
@@ -38,7 +41,7 @@ export function forest(k: Kit, fine = 1): number {
   };
   k.plant(old, LAST[0], height(...LAST) - .12, LAST[1], KINDS[old].high * .98, { wide: 1.04, tint: .31, deep: 0 }); n++;
   const IN = [2, 7, 13, 21, 31], GAP = [4.4, 6.4, 6.6, 7.2, 8];
-  for (const r of REACHES) for (let row = 0; row < 5; row++) for (let s = r.from + 3 + roll() * 5; s < (row < 2 ? 1290 : 420);) { const [, firm] = shore(r, s), far = Math.max(0, s - 260), x = firm + r.bank * (IN[row] * (1 + far * .0016) + (roll() - .5) * 4); spot(x, r.way * s, row); if (row === 0 && roll() < .05) tree(any(snag, squat, cedar, short), firm - r.bank * (3 + 5 * roll()), r.way * s, .7 + .3 * roll(), 0); s += GAP[row] * (.62 + .76 * roll()) * (1 + far * .0022) / Math.sqrt(fine); }
+  for (const r of REACHES) for (let row = 0; row < 5; row++) for (let s = r.from + 3 + roll() * 5; s < (row < 2 ? 1290 : 420);) { const [, firm] = shore(r, s), far = Math.max(0, s - 260), x = firm + r.bank * (IN[row] * (1 + far * .0016) + (roll() - .5) * 4); spot(x, r.way * s, row); if (row === 0 && roll() < .05) tree(any(snag, squat, cedar, short), firm - r.bank * (3 + 5 * roll()), r.way * s, .7 + .3 * roll(), 0); s += GAP[row] * (.62 + .76 * roll()) * (1 + far * .0022); }
   // Behind the first trees the wood goes on, and nobody has to look at it one tree at a time.
   const stretch = (x: number, z: number, deep: number) => {
     // One at a time after all, where somebody could walk along it.

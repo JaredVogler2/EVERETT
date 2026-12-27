@@ -572,6 +572,8 @@ export function combed(m: Mesh): Mesh {
 const CLEAR = M.glass + 16, SMALL = .05, THIN = .007;
 /** The mark on a corner of something made for arm's length. */
 export const NEAR = 253;
+/** What glows here is lamplight that somebody painted on, for whoever looks in from too far off for the lamps themselves to count. */
+export const LAMPLIT = 64;
 
 /** A direction in two bytes. */
 function octa(d: V3): [number, number] {

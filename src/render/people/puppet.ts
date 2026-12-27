@@ -2,6 +2,7 @@
 // settled first, the pelvis is hung from them, the back rises out of the
 // pelvis, the head finds what it is looking at, and the hands go last because
 // they have the most to say. Nothing is a recording. No three.js here.
+import { joinIn, keep, MUSIC, type Played } from './band.ts';
 import { TURNING } from './feel.ts';
 import { ARM, B, BONES } from './bones.ts';
 import { section } from './measure.ts';
@@ -74,6 +75,7 @@ export class Puppet {
   private H = new Float64Array(10); private Hw = 0;
   readonly look = aim(); /** for a wheel that is not where wheels usually are, and how far it is turned */ wheel: { y: number; z: number; r: number; tilt: number } | null = null; steer = 0;
   readonly mood: Mood = { ease: 0, joy: 0, tired: 0, wary: 0, feel: null, much: 1 };
+  /** What they are playing, if they are, and how many beats into the tune they have got. `pulse`: seconds to a beat, for somebody who keeps a time of their own. */ play: Played | null = null; beats = 0; pulse = 0;
   // ---- small motions of loose things
   private swing = new Float64Array(8); private was = new Float64Array(6); hideHead = false;
 
@@ -171,12 +173,12 @@ export class Puppet {
   // ---- gestures
   /** The time an act goes by. Everyday rounds have a beat of their own, which wanders a little. */
   private get when(): number { return this.pace === 1 ? this.actT : this.lead + this.pace * this.actT + 0.5 * Math.sin(0.37 * this.actT + this.lead); }
-  do(name: string, opt: { hand?: Side; seconds?: number; loop?: boolean; strength?: number }): number {
-    const m = ACTS[name] ?? ACTS.idle; this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; this.easeG[0].w = this.easeG[1].w = 11; this.act = m; this.actName = name; this.actT = 0; this.actK = opt.strength ?? 1; this.firm.fill(0); this.own.fill(0); this.actLoop = opt.loop ?? !!m.loop; this.lead = 0; this.pace = 1; if (this.actLoop && ROUNDS.has(name)) { this.lead = this.mind.whim() * 7.4; this.pace = 0.861 + 0.28 * this.mind.whim(); } const h = opt.hand ?? this.handy(m); this.actHand = h === 'L' ? 0 : 1; const len = m.len + (this.at.on ? 0.15 : 0); this.actLen = opt.seconds ?? len; return m === ACTS.idle ? 0.4 : this.actLen;
+  do(name: string, opt: { hand?: Side; seconds?: number; loop?: boolean; strength?: number; beat?: number }): number {
+    const m = ACTS[name] ?? ACTS.idle; if (opt.beat !== undefined) this.pulse = opt.beat; if (MUSIC.has(name) && !MUSIC.has(this.actName)) this.beats = joinIn(this); this.easeC.cut = this.easeG[0].cut = this.easeG[1].cut = true; this.easeG[0].w = this.easeG[1].w = 11; this.act = m; this.actName = name; this.actT = 0; this.actK = opt.strength ?? 1; this.firm.fill(0); this.own.fill(0); this.actLoop = opt.loop ?? !!m.loop; this.lead = 0; this.pace = 1; if (this.actLoop && ROUNDS.has(name)) { this.lead = this.mind.whim() * 7.4; this.pace = 0.861 + 0.28 * this.mind.whim(); } const h = opt.hand ?? this.handy(m); this.actHand = h === 'L' ? 0 : 1; const len = m.len + (this.at.on ? 0.15 : 0); this.actLen = opt.seconds ?? len; return m === ACTS.idle ? 0.4 : this.actLen;
   }
   /** Talk for a while. Most people's hands join in; some people's hardly do. */
   speak(seconds: number, energy: number, text?: string) {
-    this.mind.speak(seconds, energy, text); const free = this.actName === 'idle' || this.actName.startsWith('i.'), t = this.me.temper, keen = 0.55 * energy + 0.22 * t.warmth - 0.22 * t.caution + 0.35 * this.mind.whim(); if (seconds < 0.9 || !free || this.mode !== 0 || keen < 0.3 || this.held[0] && this.held[1] || this.pose === 'lie' || this.pose === 'drive' || this.pose === 'helm') return; this.at.on = false; this.do('chat', { seconds: seconds + 0.5, strength: clamp(0.2 + 0.55 * energy + 0.12 * t.warmth, 0.25, 1), loop: false });
+    this.mind.speak(seconds, energy, text); const free = this.actName === 'idle' || this.actName.startsWith('i.'), t = this.me.temper, keen = 0.55 * energy + 0.22 * t.warmth - 0.22 * t.caution + 0.35 * this.mind.whim(); if (seconds < 0.9 || !free || this.mode !== 0 || keen < 0.3 || this.held[0] && this.held[1] || this.play || this.pose === 'lie' || this.pose === 'drive' || this.pose === 'helm') return; this.at.on = false; this.do('chat', { seconds: seconds + 0.5, strength: clamp(0.2 + 0.55 * energy + 0.12 * t.warmth, 0.25, 1), loop: false });
   }
   /** Which hand somebody would use. */
   private handy(m: Move): Side {
@@ -233,12 +235,12 @@ export class Puppet {
   update(dt: number): void {
     dt = dt > 0 ? Math.min(dt, 0.25) : 0; this.clock += dt; this.since += dt; this.travel(dt); this.sense?.(); this.mind.tick(dt); const C = this.C, m = this.act;
     // An act that has run its course lets go by itself.
-    this.actT += dt; const inn = m.in ?? 0.4, out = m.out ?? 0.45; this.env = m === ACTS.idle ? 0 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT)); if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
+    this.actT += dt; keep(this, dt); const inn = m.in ?? 0.4, out = m.out ?? 0.45; this.env = m === ACTS.idle ? 0 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT)); if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
     this.lift = 0; C.fill(0); C[LEVEL] = 1; poseBody(this, C, this.L);
     if (this.turnover < 1) this.changeOver(dt); this.Cs.set(C); for (let i = 0; i < 2; i++) this.Lf[i].set(this.L[i]);
-    this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.when, this.env * this.actK); this.easeC.run(C, dt, 7.5);
+    this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.when, this.env * this.actK); this.play?.body(this, C); this.easeC.run(C, dt, 7.5);
     // Hands that want something out of reach take the shoulders with them.
-    this.trunk(); this.wants(dt); this.trunk(); this.hangPelvis(); this.legs(); this.mind.head(dt); this.arms(dt); this.mind.expression(dt); this.loose(dt); this.rig.write(); this.tuck();
+    this.trunk(); this.wants(dt); this.trunk(); this.hangPelvis(); this.legs(); this.mind.head(dt); if (this.play) { this.play.head(this); this.play.lay(this, dt); } this.arms(dt); this.mind.expression(dt); if (this.env > 0) this.act.face?.(this, this.when, this.env * this.actK); this.play?.done(this); this.loose(dt); this.rig.write(); this.play?.digits(this); this.tuck();
   }
 
   private travel(dt: number) {
@@ -296,7 +298,7 @@ export class Puppet {
     const u = glide(0.04, 0.94, this.turnover); for (let i = 0; i < 2; i++) {
       const s = i as 0 | 1, g = this.G[i], h = this.held[i]; poseArm(this, s, g); if (this.turnover < 1) arc(g, this.G0[i], g, u); this.Gs[i].set(g);
       if (h) { this.heldW[i] = Math.min(1, this.heldW[i] + dt / 0.5); carry(this, s, h, G1); arc(g, g, G1, glide(0, 1, this.heldW[i])); } else this.heldW[i] = 0;
-      if (this.Aw[i] > 0) arc(g, g, this.A[i], Math.min(1, this.Aw[i])); this.easeG[i].run(g, dt);
+      if (this.Aw[i] > 0) arc(g, g, this.A[i], Math.min(1, this.Aw[i])); this.easeG[i].run(g, dt); this.play?.arm(this, s, g, dt);
       if (this.goW[i] > 0) { this.settleOn(s, 1, this.go[i].p, 0, G1); arc(g, g, G1, this.goW[i]); }
       // A raised arm takes its shoulder up with it, and a stretched one brings it forward.
       const a = (rig.arms[i].i + 1) * 3, j = i * 3, l = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) || 1, wx = this.S0[j] + g[0], wy = this.S0[j + 1] + g[1], wz = this.S0[j + 2] + g[2], up = DROP * ramp(-0.9, -0.45, g[1] / l) + 0.34 * ramp(-0.35, 0.95, g[1] / l) * ramp(0.4, 0.9, l / this.arm), fo = 0.16 * ramp(0.1, 0.9, g[2] / l) * ramp(0.6, 1, l / this.arm);

@@ -52,7 +52,6 @@ ${given ? `${more.has('uCave') ? 'uniform float uCave;' : ''}
 vec3 sunHere(){ return uSunColor; }
 bool lampHere(int i){ return abs(uLampRoom[i]-airRoom)<=.5; }
 float lampWay(float d2,float r){ return reachOf(d2,r); }
-float openly(float sky){ return mix(mix(.10,1.,sky),mix(.62,1.,sky),airKnown); }
 vec3 seen_(vec3 at,vec3 r,float rough,float open){ float gap=smoothstep(.10,.55,airL[3].x+3.*dot(airL[3].yzw,r)); vec3 low=along_(r), up=airColor(vec3(r.x,max(r.y,-.25),r.z)); vec3 c=mix(mix(low,up,gap),mix(low,page(r),.6),smoothstep(.12,.72,rough))*open; ${/around_\(vec3 at/.test(given) ? 'vec4 real=around_(at,r,rough); c=mix(c,real.rgb*mix(1.,open,.5),real.a*(1.-smoothstep(.55,.86,rough)));' : ''} return c; }
 /** Where most of the light that is not a lamp comes from. */
 vec3 windowAt(){ vec3 d=airL[1].yzw+airL[0].yzw+airL[2].yzw*.5; float l=length(d); return l>1e-6?d/l:vec3(0.,1.,0.); }

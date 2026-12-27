@@ -40,7 +40,7 @@ void main(){
     float a=mix(soft,whole,body)*burns*(1.-.7*hazeAt(vAt,eye).a); vec3 c=mix(w/max(soft,1e-3),fire,body)*live; gl_FragColor=vec4(grade(c,gl_FragCoord.xy)*a,a); return;
   }
   float dice=vMore.y, age=vMore.x*3.3; vec2 q=vOwn.xy+vOwn.zz, e=vEdge.xy, h=vEdge.zw; airAt(vAt,n,step(.75,vSurf.w)); bool in_=airRoom>-.5;
-  float open=mix(mix(.10,1.,vSurf.w),mix(.62,1.,vSurf.w),airKnown);
+  float open=openly(vSurf.w);
   // Old glass was never quite flat.
   vec3 m=normalize(n+(vec3(vnoise(q*2.1+dice*9.),vnoise(q*2.1+dice*9.+5.),vnoise(q*2.1+17.))-.5)*.022+(vec3(vnoise(q*9.+dice*5.),vnoise(q*9.+3.),vnoise(q*9.+11.))-.5)*.006); if(dot(m,V)<.02) m=n;
   float nv=max(dot(m,V),.02), f=.04+.96*pow(1.-nv,5.), F=2.*f/(1.+f);

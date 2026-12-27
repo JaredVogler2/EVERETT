@@ -34,6 +34,8 @@ uniform float uTime, uStill;
 uniform vec3 uWind;
 uniform highp sampler2D uKinds;
 varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
+// The same place as vAt, but never past the edge of what is drawn. A ledge thinner than a pixel would otherwise ask for the light on the far side of the wall behind it.
+centroid varying vec3 vHere;
 #ifdef LEAVES
 ${TURN}
 #endif
@@ -69,7 +71,7 @@ void main(){
   #ifdef USE_INSTANCING
     vPaint.rgb*=aTint.rgb;
   #endif
-  vAt=worldPosition.xyz; vOwn=position; vN=normalize(mat3(modelMatrix)*objectNormal); vSurf=aAux; vEdge=aEdge*32.767; vMore=aMore;
+  vAt=worldPosition.xyz; vHere=vAt; vOwn=position; vN=normalize(mat3(modelMatrix)*objectNormal); vSurf=aAux; vEdge=aEdge*32.767; vMore=aMore;
   int id=int(aAux.x*255.+.5); vSurf.x=float(id);
   #ifdef CAST
     if(id==19) gl_Position=vec4(0.,0.,2.,1.); // the sun goes through a window
@@ -93,6 +95,8 @@ ${LIGHT}
 uniform float uCave;
 uniform float uIndoor, uGlow, uWet, uLift; uniform vec4 uAccent, uOutAt[${OUT_COUNT}]; uniform vec3 uOutBy[${OUT_COUNT}];
 varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
+// The same place as vAt, but never past the edge of what is drawn. A ledge thinner than a pixel would otherwise ask for the light on the far side of the wall behind it.
+centroid varying vec3 vHere;
 /** A room nobody will ever stand in, seen through its window. e is where on the window, h half its size, d the way in: across, up and away from the street. Its walls, its lamp and whatever stands about in it go by the dice. */
 vec3 parlor(vec2 e,vec2 h,vec3 d,vec3 s,float dice,float on,vec3 lampC,vec3 day,vec3 sun){
   vec4 z=fract(dice*vec4(7.13,13.71,29.37,53.91)+vec4(.11,.37,.71,.93)); float left=-h.x-.45-1.7*z.x, right=h.x+.45+1.7*z.y, low=-max(h.y+.55,1.42), top=max(h.y+.30,.92), deep=2.7+1.5*z.z;
@@ -120,7 +124,7 @@ void main(){
   #ifdef DOUBLE_SIDED
     if(!gl_FrontFacing) s.ng=-s.ng;
   #endif
-  s.n=s.ng; s.thin=0.; s.soft=0.; airAt(vAt,s.ng,abs(vMore.w-.502)<.01?2.:step(.75,vSurf.w)); s.sky=vSurf.w*mix(uIndoor,1.,airKnown); s.occ=vPaint.a;
+  s.n=s.ng; s.thin=0.; s.soft=0.; airAt(vHere,s.ng,abs(vMore.w-.502)<.01?2.:step(.75,vSurf.w)); s.sky=vSurf.w*mix(uIndoor,1.,airKnown); s.occ=vPaint.a;
   vec3 tint=pow(vPaint.rgb,vec3(2.2));
   known=smoothstep(.994,.998,dot(normalize(vPaint.rgb+1e-4),vec3(.9536,.2702,.1313)));
   { // Nothing dyed, painted or grown is as pure as a number. The bell cord comes close.
@@ -220,17 +224,18 @@ void main(){
 
   float glow=vSurf.y, on=mix(clamp(uLamps*1.25-.04,0.,1.),1.,uGlow);
   if(glow>.003) for(int i=0;i<${OUT_COUNT};i++){ vec3 q=abs(vAt-uOutAt[i].xyz)-uOutBy[i]; if(max(q.x,max(q.y,q.z))<0.) on*=1.-uOutAt[i].w; }
+  if(airRoom>-.5&&m!=3&&m!=4) glow=abs(vMore.w-.251)<.03?0.:glow*smoothstep(.05,.11,glow); // in a room the lamps have been worked out, and what was painted on for them would count twice
   vec3 soft=vec3(0.), c;
   if(id==3&&vEdge.z>.12&&vEdge.w>.12){ // a window, and whoever lives behind it
-    vec3 X,Y,ex=dFdx(vec3(vEdge.xy,0.)),ey=dFdy(vec3(vEdge.xy,0.)); grainOf(s.ng,px,py,ex.xy,ey.xy,X,Y); vec3 d=vec3(dot(-V,X),dot(-V,Y),dot(V,s.ng)), sd=vec3(dot(uSun,X),dot(uSun,Y),-dot(uSun,s.ng)); float open=mix(mix(.10,1.,s.sky),mix(.62,1.,s.sky),airKnown);
+    vec3 X,Y,ex=dFdx(vec3(vEdge.xy,0.)),ey=dFdy(vec3(vEdge.xy,0.)); grainOf(s.ng,px,py,ex.xy,ey.xy,X,Y); vec3 d=vec3(dot(-V,X),dot(-V,Y),dot(V,s.ng)), sd=vec3(dot(uSun,X),dot(uSun,Y),-dot(uSun,s.ng)); float open=openly(s.sky);
     vec3 in_=parlor(vEdge.xy,vEdge.zw,d,sd,vMore.y,glow>.003?on*smoothstep(0.,.5,glow+.12):0.,vec3(1.,.60,.27)*1.25,page(s.ng)*open,sd.z<-.02?uSunColor*castShade(vAt,s.ng)*.82:vec3(0.));
     // Old glass is never quite flat, and no two panes hang alike.
     vec2 q=vOwn.xy+vOwn.zz; vec3 wave=(vec3(vnoise(q*2.3+dice*9.),vnoise(q*2.3+dice*9.+5.),vnoise(q*2.3+17.))-.5)*.026+(vec3(hash13(floor(vOwn*2.7)),hash13(floor(vOwn*2.7)+3.),hash13(floor(vOwn*2.7)+7.))-.5)*.017;
-    s.albedo=vec3(0.); s.rough=.06; s.metal=0.; s.n=normalize(s.ng+wave); if(dot(s.n,V)<.02) s.n=s.ng; vec3 f=fresnel(vec3(.04),max(dot(s.n,V),0.)); c=lightIt(s,vAt,V,soft)*1.6; float dust=.06+.16*grunge.r*min(age,1.5); c+=in_*(1.-f)*.86*(1.-dust)+page(s.ng)*open*vec3(.42,.38,.31)*dust*.45; soft*=1.6; glow=0.;
+    s.albedo=vec3(0.); s.rough=.06; s.metal=0.; s.n=normalize(s.ng+wave); if(dot(s.n,V)<.02) s.n=s.ng; vec3 f=fresnel(vec3(.04),max(dot(s.n,V),0.)); c=lightIt(s,vHere,V,soft)*1.6; float dust=.06+.16*grunge.r*min(age,1.5); c+=in_*(1.-f)*.86*(1.-dust)+page(s.ng)*open*vec3(.42,.38,.31)*dust*.45; soft*=1.6; glow=0.;
   } else if(m==3){ // glass with nothing much behind it: what is out here, and by night the lamp
     vec3 r=reflect(-V,s.ng); r=normalize(vec3(r.x,abs(r.y)+.004,r.z)+(vnoise3(vOwn*2.1)-.5)*vec3(.02)); float f=.045+.955*pow(1.-max(dot(s.ng,V),0.),5.); vec3 a=airColor(r); vec4 cl=cloudSoft(r); a=mix(a,cl.rgb,cl.a);
-    c=lightIt(s,vAt,V,soft)*.35; soft*=.35; c+=a*f*mix(.18,1.,s.sky);
-  } else c=lightIt(s,vAt,V,soft);
+    c=lightIt(s,vHere,V,soft)*.35; soft*=.35; c+=a*f*mix(.18,1.,s.sky);
+  } else c=lightIt(s,vHere,V,soft);
   if(glow>.003){
     float flick=.96+.04*sin(uTime*2.3+vAt.x*3.1+vAt.z*5.7)*(1.-uStill);
     c+=s.albedo*glow*on*(m==3?1.1:m==4?9.:4.2)*flick*(uDirect>2.5?.12:1.); // a lamp's own light is seen to elsewhere

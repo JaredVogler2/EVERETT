@@ -30,6 +30,8 @@ import { PECK } from '../render/props/rigs.ts';
 
 export interface Crew { stage: Stage; set: TownSet; eye: Eye; actors: Actors; things: Things; hands: Hands | null; captions: Captions; handles: Handles; sound: Sound; pulse: Pulse; curtain: Curtain; motion: () => boolean; turns: boolean; ring: (at: Vector3, strong?: number) => void; plate: Plate; seam: Seam; /** How much of the foot of the picture has words over it, pixels. */ foot?: () => number; /** Whoever is about and has no part in it. */ folk?: () => readonly { fig: Person_ | null; body: Body; tall: number }[] }
 export type V3 = [number, number, number];
+/** A way, taken apart so many meters along it. */
+const parted = (way: V3[], far: number): [V3[], V3[]] => { for (let i = 1, l = 0; i < way.length; i++) { const a = way[i - 1], b = way[i], s = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); if (l + s >= far && s > 0) { const k = (far - l) / s, m: V3 = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; return [[...way.slice(0, i), m], [m, ...way.slice(i)]]; } l += s; } return [way, way.slice(-2)]; };
 export interface Curtain { fade(to: number, s: number): Promise<void>; lids(open: number, s: number): Promise<void>; card(title: string, sub?: string, s?: number, until?: Promise<unknown> | null): Promise<void>; /** Whether it is knitted. */ readonly wool: boolean; soften(hue: V3, k: number): void; knit(hue: V3, s: number): Promise<void> }
 /** Wool for the curtain: yours, and the other one's. */
 export const YARN: V3 = [.52, .036, .012], SPUN: V3 = [.72, .41, .115];
@@ -219,13 +221,17 @@ export class Performer {
       // Nobody talks to somebody without looking at them. If their eyes have something else to do, they finish the sentence on you and go back to it.
       const to = x.to && x.to !== this.you ? `p:${x.to}` : 'me', wheel = a.stance === 'helm' || a.stance === 'drive', late = s > 1.7 ? s * .42 : .1; if (!a.gaze || a.gaze === 'me' || a.gaze === to) { c.actors.gaze(x.who, to); a.fig.heed?.(s); } else c.actors.glance(x.who, to, late, wheel ? 1.3 : s - late + .7);
       c.actors.facing(x.who, this.point(to), s); if (x.to && x.to !== this.you) { c.actors.glance(x.to, `p:${x.who}`, .22, s + .5); c.actors.facing(x.to, p(), s); } if (x.via !== 'far' && x.via !== 'phone' && x.via !== 'radio') c.actors.heard(p(), `p:${x.who}`, x.who, x.to ?? 0, s);
-      const off = c.eye.off(p()), wide = c.stage.camera.fov * Math.PI / 360 * .82; c.captions.from(off < wide * Math.max(1, c.stage.camera.aspect * .8) ? 0 : this.side(p()));
+      const [ax, ay] = this.inPicture(p()); c.captions.from(Math.abs(ax) < .97 && Math.abs(ay) < .97 ? 0 : this.side(p()));
       // Heads turn to people near enough to talk to. A shout from the deck below does not need a face.
-      const turn = () => { const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (c.eye.off(p()) > wide && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7 }); };
+      const turn = () => { const near = p().distanceTo(c.eye.at), steep = Math.abs(c.eye.toward(p()).pitch); if (!this.faced(p()) && near < 14 && (steep < .5 || near < 3) && (!x.via || x.via === 'low') && c.turns) c.eye.attend(p, { rate: 1.7, edge: .2 }); };
       turn(); if (a.fig.walking) for (const at of [.7, 1.4, 2.1, 2.8]) if (at < s) void c.pulse.wait(at, false).then(() => { if (!gone() && c.actors.cast.get(x.who) === a) turn(); });
-    } else { c.captions.from(0); if (mine && x.to) { const t = c.actors.cast.get(x.to); if (t) { if (!t.gaze || t.gaze === 'me') { c.actors.gaze(x.to, 'me'); t.fig.heed?.(s + .5); } else c.actors.glance(x.to, 'me', .15, s + .8); c.actors.facing(x.to, c.eye.at, s); c.actors.heard(c.eye.at, 'me', 0, x.to, s); const p = () => this.point(`p:${x.to}`); if (c.eye.off(p()) > .5) c.eye.attend(p, { rate: 1.9 }); } } }
+    } else { c.captions.from(0); if (mine && x.to) { const t = c.actors.cast.get(x.to); if (t) { if (!t.gaze || t.gaze === 'me') { c.actors.gaze(x.to, 'me'); t.fig.heed?.(s + .5); } else c.actors.glance(x.to, 'me', .15, s + .8); c.actors.facing(x.to, c.eye.at, s); c.actors.heard(c.eye.at, 'me', 0, x.to, s); const p = () => this.point(`p:${x.to}`); if (!this.faced(p())) c.eye.attend(p, { rate: 1.9, edge: .2 }); } } }
     c.sound.hush?.(1, .25); await c.captions.read(c.pulse, s); if (!gone()) await c.pulse.wait(.14); c.sound.hush?.(0, 1.1);
   }
+  /** Where in the picture something is: from the middle, 1 at the right edge and 1 at the top. */
+  private inPicture(p: Vector3): [number, number] { const e = this.c.eye, d = e.toward(p), v = this.c.stage.camera.fov * Math.PI / 360, a = -turnBy(e.yaw, d.yaw); return [a / Math.atan(Math.tan(v) * this.c.stage.camera.aspect), (d.pitch - e.pitch) / v]; }
+  /** Whether you're as good as looking at them already. A phone held upright is narrow, and along the foot of every picture there are words. */
+  private faced(p: Vector3): boolean { const [x, y] = this.inPicture(p); return Math.abs(x) < .64 && y < .62 && y > -.3; }
   private side(p: Vector3): -1 | 1 | 2 { const e = this.c.eye, d = turnBy(e.yaw, e.toward(p).yaw); return Math.abs(d) > 2.4 ? 2 : d > 0 ? -1 : 1; }
   private async hear(x: Of<'hear'>) {
     const c = this.c, at = x.at ? this.xyz(x.at) : undefined, s = x.text ? c.captions.show({ kind: 'hear', text: x.text }) : 0, own = this.rung && x.cue === 'bell'; let span = 0;
@@ -247,7 +253,7 @@ export class Performer {
 
   private async me(x: Of<'me'>) {
     const c = this.c; const legs: Promise<unknown>[] = [];
-    if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) { legs.push(this.walk(x.mark, d > 12 ? 4.4 : 1.8, x.stance, x.look)); if (x.look) { this.lookedAt = x.look; x = { ...x, look: undefined }; } } else if (x.stance) c.eye.pose(x.stance, w); }
+    if (x.mark) { const w = c.set.where(x.mark), d = w.at.distanceTo(c.eye.world()); if (x.stance === 'lie' || (w.pose === 'sit' && d < .4)) { c.eye.settle(w, x.stance ?? 'sit'); } else if (d > .35) { legs.push(this.walk(x.mark, x.gait ? 4.7 : 1.8, x.stance, x.look)); if (x.look) { this.lookedAt = x.look; x = { ...x, look: undefined }; } } else if (x.stance) c.eye.pose(x.stance, w); }
     else if (x.stance) c.eye.pose(x.stance);
     if (x.stance === 'lean' && x.at) c.eye.leanOut(c.set.where(x.at)); else if (x.stance || x.mark) c.eye.leanOut(null);
     if (x.look) { const l = x.look, near = x.mark ? undefined : CLOSE[l]; this.lookedAt = l; c.eye.attend(() => this.sight(l), { force: true, rate: x.mark ? 1.6 : 2.6, hold: !!near }); if (near) c.eye.peer(() => this.sight(l), ...near); legs.push(c.pulse.wait(near ? 2.6 : .7)); }
@@ -262,10 +268,16 @@ export class Performer {
     const c = this.c, w = c.set.where(mark), from = c.eye.world(), f = c.set.ground.floor(from.x, from.z, from.y + .1), end = c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = c.set.ground.past(c.set.ground.way([from.x, f?.y ?? from.y, from.z], [w.at.x, end?.y ?? w.at.y, w.at.z]), this.heads());
     let l = 0; for (let i = 1; i < way.length; i++) l += Math.hypot(way[i][0] - way[i - 1][0], way[i][2] - way[i - 1][2]);
     const frame = c.eye.body === w.body ? w.body : c.set.land, start = c.eye.world(); c.eye.yaw += c.eye.body.deck.ry - frame.deck.ry; c.eye.body = frame; c.eye.feet.set(...inward(frame.deck, start.x, start.y, start.z));
-    const s = clamp(l / speed, .5, 11); this.step_ = speed > 3 ? 'run' : 'walk'; const see = () => { if (look) c.eye.attend(() => this.point(look), { force: true, rate: 2.2, hold: true }); }; if (look) void c.pulse.wait(s * .62, false).then(() => { if (this.step_) see(); }); await c.eye.travel(way.map(p => inward(frame.deck, ...p)), frame, s); this.step_ = null;
+    const see = () => { if (look) c.eye.attend(() => this.point(look), { force: true, rate: 2.2, hold: true }); }, legs = way.map((p): V3 => inward(frame.deck, ...p)); this.step_ = speed > 3 ? 'run' : 'walk';
+    if (l > 14 && speed < 3) await this.skip(legs, l, speed, frame, see); else { const s = clamp(l / speed, .5, 12.5); if (look) void c.pulse.wait(s * .62, false).then(() => { if (this.step_) see(); }); await c.eye.travel(legs, frame, s); } this.step_ = null;
     const n = c.set.where(mark), sit = stance ?? (n.pose === 'sit' ? 'sit' : undefined); if (c.eye.body !== n.body) { c.eye.yaw += c.eye.body.deck.ry - n.body.deck.ry; c.eye.body = n.body; } c.eye.feet.set(...inward(n.body.deck, n.at.x, n.at.y, n.at.z)); if (sit) c.eye.pose(sit, n); if (look) { c.eye.attend(() => this.point(look), { force: true, rate: 2.6 }); await c.pulse.wait(.45); }
   }
   step_: 'run' | 'walk' | null = null;
+  /** Further than anybody wants to watch. You set off, and the next you know you're nearly there. Whoever else was on their way has come as far in the meantime. */
+  private async skip(way: V3[], l: number, speed: number, frame: Body, see: () => void) {
+    const c = this.c, cut = this.cut, [off, rest] = parted(way, 2.7), [, on] = parted(rest, l - 2.7 - 3.3), dark = c.pulse.wait(2.7 / speed - .42, false).then(() => cut === this.cut ? c.curtain.fade(1, .42) : undefined);
+    await c.eye.travel(off, frame, 2.7 / speed); await dark; if (cut !== this.cut) return; c.eye.feet.set(...on[0]); c.eye.yaw = Math.atan2(on[1][0] - on[0][0], on[1][2] - on[0][2]); c.eye.pitch = -.04; c.actors.ahead((l - 6) / speed); see(); void c.curtain.fade(0, .5); await c.eye.travel(on, frame, 3.3 / speed);
+  }
 
   // ---- hands
   holding: Act | null = null;
@@ -314,12 +326,12 @@ export class Performer {
   }
   /** What you watch while your hands are busy. It's hardly ever your hands. */
   private aim(a: Act): { at: () => Vector3; zoom: number; lean?: Handle } | null {
-    const b = this.c.eye.body, at = a.on!, over = (x: number, y: number, z: number) => () => b.world([x, y, z]), here = this.c.eye.at;
+    const c = this.c, b = c.eye.body, at = a.on!, over = (x: number, y: number, z: number) => () => b.world([x, y, z]), here = this.c.eye.at;
     if (a.play === 'steer' && a.with?.oars) return this.place === 'row' ? { at: over(-9, -1.1, 0), zoom: 0 } : { at: over(-15, .9, 1.4), zoom: 0 };
     if (a.play === 'steer') return { at: () => this.point('ferry.ahead'), zoom: 0 };
     if (a.play === 'tune' && a.with?.hands !== 'pim') return { at: () => this.point('hall.pin').clone().lerp(this.point('hall.glass'), .5), zoom: .7, lean: 'hall.pinLean' };
     if (a.play === 'tune') return { at: () => this.point('hall.glass').clone().add(new Vector3(-.3, 0, 0)), zoom: .7 };
-    if (a.play === 'left') return at === 'gus.arm' ? { at: () => new Vector3(here.x - 9, here.y - 2.3, here.z), zoom: 0 } : { at: () => this.point(at).clone().addScaledVector(UPWARD, .06), zoom: .35 };
+    if (a.play === 'left') return at === 'gus.arm' ? { at: () => new Vector3(here.x - 9, here.y - 2.3, here.z), zoom: 0 } : { at: () => this.point(at).clone().lerp(this.point('hall.hands'), c.stage.camera.aspect < 1 ? .35 : .8).addScaledVector(UPWARD, .04), zoom: .2 };
     if (a.play === 'crank') return at in ARMS ? { at: () => this.point(at).clone().lerp(this.point(ARMS[at].see), ARMS[at].far), zoom: 0 } : { at: () => this.point('fair.stand').clone().addScaledVector(UPWARD, -.03), zoom: 0 };
     if (a.play === 'doors') return { at: () => this.point('repair.glass'), zoom: 0 };
     if (a.play === 'lift') { const m = this.c.set.moving.iron; return { at: a.with?.way === 'dead' ? () => m.bar?.body.getWorldPosition(new Vector3()) ?? this.point(at) : a.with?.way === 'bench' ? () => new Vector3(here.x + 1, here.y + .9, here.z) : () => this.point(at), zoom: 0 }; }
@@ -338,7 +350,7 @@ export class Performer {
     if (a.play === 'lift') return Promise.resolve();          // they're on it already
     if (a.play === 'doors') { const o = c.things.get('doorLever'), g = c.things.part('doorLever', 'grip')?.position; return o && g ? h.reach('R', at(o, g.x, g.y, g.z), 'wrap', { seconds: s, on: o, size: .024 }) : null; }
     if (a.play === 'tune') { const o = c.things.get('hammer'); if (!o?.parent || a.with?.hands === 'pim') return null; this.pin(-num(a.with?.off, 14)); return h.reach('R', at(o, -.235, .044, 0), 'wrap', { seconds: s, on: o, size: .014 }); }
-    if (a.play === 'left') { const p = this.point(a.on!), on = this.on(a.on!); return h.reach('L', p.clone().addScaledVector(r, a.on === 'gus.arm' ? 0 : -.14).addScaledVector(UPWARD, .02), 'rest', { seconds: s, on }); }
+    if (a.play === 'left') { const p = this.point(a.on!), on = this.on(a.on!); return h.reach('L', p.clone().addScaledVector(r, a.on === 'gus.arm' ? 0 : -.07).addScaledVector(UPWARD, .02), 'rest', { seconds: s, on }); }
     if (a.play === 'drum') { const p = this.point(a.on!), on = c.eye.body.group; return Promise.all((['L', 'R'] as const).map(k => h.reach(k, p.clone().addScaledVector(r, k === 'R' ? .15 : -.15).addScaledVector(UPWARD, .22), 'wrap', { seconds: s, on }))); }
     return null;
   }

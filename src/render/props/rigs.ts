@@ -87,5 +87,7 @@ export const RIGS: Record<string, Rig> = {
   /** Leave the handset out when somebody has picked it up, and pass the base { hook: 0 }. */
   robot: { parts: [{ piece: 'robotWheel', at: m([ROBOT.axle[0], ROBOT.axle[1], ROBOT.track], [0, 0, 0]), axis: Z, name: 'left' }, { piece: 'robotWheel', at: m([ROBOT.axle[0], ROBOT.axle[1], -ROBOT.track], [0, 0, 0]), axis: Z, name: 'right' }, { piece: 'robotArm', at: m(ROBOT.arm, [0, 0, 0]), axis: Z, name: 'arm' }] },
   ...Object.fromEntries(BIRDS.map((b, i) => [`contestBird${i}`, { parts: [{ piece: 'contestBirdPart', at: m(b.hinge, [0, 0, 0]), axis: b.axis, name: b.name }, { piece: 'birdCrank', at: m(b.crank, [0, 0, 0]), axis: Z, name: 'crank' }] }])),
+  /** One for each hand. They don't belong to the case until somebody plays it. */
+  casePlayed: { parts: [{ piece: 'brush', at: [0, 0, 0], axis: Z, name: 'brushL' }, { piece: 'brush', at: [0, 0, 0], axis: Z, name: 'brushR' }] },
   phoneBase: { parts: [{ piece: 'phone', at: [0, 0.106, 0.076], axis: Z, name: 'handset' }] },
 };

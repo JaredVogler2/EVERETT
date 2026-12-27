@@ -12,7 +12,8 @@ import { curlOn, qaxis, qmul, qput, type Arr } from './rig.ts';
 const RAD = Math.PI / 180, NEAR = .011, HALF = .132, N = Math.ceil(HALF * 2 / NEAR), LAST = .7;
 /** From how open to how shut each way of holding goes: index knuckle and middle, the rest, thumb across and bent. Degrees. */
 type Six = readonly [number, number, number, number, number, number];
-const WAYS: Record<HeldKind, { seat: boolean; from: Six; to: Six }> = {
+export interface Way { seat: boolean; from: Six; to: Six }
+const WAYS: Record<HeldKind, Way> = {
   tool: { seat: true, from: [4, 10, 4, 10, -4, 0], to: [90, 104, 92, 106, 56, 62] }, cup: { seat: true, from: [2, 8, 2, 8, -8, 0], to: [82, 94, 86, 98, 58, 52] },
   /* the thumb comes down on it from the front */ page: { seat: false, from: [-8, 0, -8, 0, 74, -16], to: [36, 34, 38, 36, 20, 16] }, small: { seat: false, from: [14, 22, 20, 28, 28, -16], to: [66, 74, 66, 78, 74, 16] }, pen: { seat: false, from: [20, 28, 24, 32, 30, -14], to: [66, 74, 66, 78, 74, 16] },
   hook: { seat: true, from: [14, 30, 14, 30, -6, 0], to: [72, 102, 74, 104, 30, 40] }, tray: { seat: true, from: [-18, -4, -18, -4, -14, -8], to: [34, 38, 36, 40, 30, 30] }, palm: { seat: true, from: [-18, -4, -18, -4, -14, -8], to: [40, 46, 42, 48, 32, 34] }, box: { seat: false, from: [-6, -2, -6, -2, -8, -4], to: [26, 30, 28, 32, 24, 22] },
@@ -70,8 +71,8 @@ export class Pads {
     for (let n = 0; n < 60 && t < 1; n++) { let near = NEAR; const f1 = a1 + (b1 - a1) * t, f2 = a2 + (b2 - a2) * t; for (const d of ds) { this.bend(d, f1, f2); for (let i = 0; i < d.on.length; i++) { if (!d.pad[i]) continue; this.spot(d, i, S); let x = SHAPE.from(S[0], S[1], S[2], near); if (room) x = Math.min(x, room(S[0], S[1], S[2])); if (x < near) { near = x; seg = d.on[i]; } } } if (near < .0009) return { f1, f2, seg, stuck: !n }; t += Math.max(.0004, near - .0005) / fast; } return { f1: b1, f2: b2, seg: -1 };
   }
   /** Take hold of a thing. `q` and `o`: how it lies in the hand, and where (moved, if it was not against the palm). Six angles, or null if this hand cannot say. */
-  hold(thing: Object3D, kind: HeldKind, q: Arr, o: Arr, usual: Arr, loose = false): Float64Array | null {
-    if (!this.known) return null; const way = WAYS[kind], m = this.m; m.plan(82, 4, -22, S); const set = (dx: number, dy: number, dz: number) => { SHAPE.clear(S0[0], S0[1], S0[2]); thing.traverse(e => { if (!(e instanceof Mesh)) return; const g = e.geometry as BufferGeometry, p = g.getAttribute('position'), ix = g.index, n = ix ? ix.count : p.count; const at = (i: number, v: Vector3) => { v.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(e.matrixWorld); qput(q, 0, v.x, v.y, v.z, T, 0); v.set(T[0] + o[0] + dx, T[1] + o[1] + dy, T[2] + o[2] + dz); }; for (let i = 0; i + 2 < n; i += 3) { at(i, A); at(i + 1, B); at(i + 2, C); SHAPE.add(A, B, C); } }); }; S0.set([S[0], S[1], S[2]]);
+  hold(thing: Object3D, kind: HeldKind, q: Arr, o: Arr, usual: Arr, loose = false, way: Way = WAYS[kind]): Float64Array | null {
+    if (!this.known) return null; const m = this.m; m.plan(82, 4, -22, S); const set = (dx: number, dy: number, dz: number) => { SHAPE.clear(S0[0], S0[1], S0[2]); thing.traverse(e => { if (!(e instanceof Mesh)) return; const g = e.geometry as BufferGeometry, p = g.getAttribute('position'), ix = g.index, n = ix ? ix.count : p.count; const at = (i: number, v: Vector3) => { v.fromBufferAttribute(p, ix ? ix.getX(i) : i).applyMatrix4(e.matrixWorld); qput(q, 0, v.x, v.y, v.z, T, 0); v.set(T[0] + o[0] + dx, T[1] + o[1] + dy, T[2] + o[2] + dz); }; for (let i = 0; i + 2 < n; i += 3) { at(i, A); at(i + 1, B); at(i + 2, C); SHAPE.add(A, B, C); } }); }; S0.set([S[0], S[1], S[2]]);
     if (way.seat) { // hold it off, then bring it in until the palm feels it
       const [ball] = this.digits, soft = this.palm.slice(); this.bend(ball, way.from[4] * RAD, way.from[5] * RAD); for (let i = 0; i < ball.on.length; i++) if (!ball.on[i] && ball.pad[i]) { this.spot(ball, i, S); soft.push(S[0], S[1], S[2]); } /* the ball of the thumb is palm too */ let off = .045, felt = false; const go = (d: number) => set(-m.n[0] * d, -m.n[1] * d, -m.n[2] * d); go(0); const reach = (d: number) => { let near = NEAR; for (let i = 0; i < soft.length; i += 3) near = SHAPE.from(soft[i] + m.n[0] * d, soft[i + 1] + m.n[1] * d, soft[i + 2] + m.n[2] * d, near); return near; };
       for (let n = 0; n < 40 && off > -.03; n++) { const d = reach(off); if (d < .001) { felt = true; break; } off -= Math.max(.0004, d - .0006); } if (felt) for (let i = 0; i < 3; i++) o[i] -= m.n[i] * off; }
@@ -81,5 +82,7 @@ export class Pads {
     const back: number[] = []; for (const [d, i] of [[rest[0], 0], [rest[1], 2]] as const) { this.bend(d, g[i], g[i + 1]); for (let e = 0; e < d.on.length; e++) { this.spot(d, e, S); back.push(S[0], S[1], S[2]); } } const clear = (x: number, y: number, z: number) => { let b = .02; for (let i = 0; i < back.length; i += 3) { const l = Math.hypot(back[i] - x, back[i + 1] - y, back[i + 2] - z); if (l < b) b = l; } return Math.max(0, b - .0042); };
     const r = this.come([thumb], f[4], f[5], t[4], t[5], clear); if (r.seg >= 0 && !(r.stuck && !way.seat)) { g[4] = r.f1; g[5] = r.f2; } return g;
   }
+  /** The same thing, straight after: how much more (or less) each finger by itself has to bend at the root to touch it. Forefinger to little finger. */
+  each(g: Arr, back = .5, on = .5): [number, number, number, number] { return this.digits.slice(1).map((d, n) => { const i = n ? 2 : 0, r = this.come([d], g[i] - back, g[i + 1], g[i] + on, g[i + 1]); return r.seg < 0 || r.stuck ? 0 : r.f1 - g[i]; }) as [number, number, number, number]; }
 }
 const S = new Float64Array(3), S0 = new Float64Array(3), T = new Float64Array(3);
