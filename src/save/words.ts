@@ -3,7 +3,7 @@
 export const WORDS = {
   // Keeping
   blocked: 'This browser is not letting the game keep anything, so the town lasts only while this tab is open.',
-  timedOut: 'Saving took too long. Keep this tab open or take a copy with you.',
+  timedOut: 'Saving took too long, so keep this tab open or take a copy with you.',
   private: 'A private window forgets everything when it closes, so take a copy of the town with you.',
   full: 'There is no room left on this device, so the last safe copy was kept.',
   elsewhere: 'The town is open in another tab, so this one has stopped saving.',
