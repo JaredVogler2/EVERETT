@@ -42,6 +42,35 @@ test('it dies in the middle: whatever was waiting hears about it, once, and noth
   const l = new Link(() => on(new Thread(3))), said: string[] = []; l.ontrouble = e => said.push(e.message);
   await l.ask({ k: 'start', seed: 3 }); await l.ask({ k: 'habit' }); const last = await Promise.allSettled([l.ask({ k: 'digest' }), l.ask({ k: 'save' }), l.ask({ k: 'histories' })]);
   assert.deepEqual(last.map(x => x.status), ['fulfilled', 'rejected', 'rejected']); assert.deepEqual(said, ['it stopped']);
+  assert.equal(l.threaded, false);
+  await assert.rejects(l.ask({ k: 'save' }), /it stopped/);
+  assert.deepEqual(said, ['it stopped'], 'a later autosave does not hang or generate another warning');
+});
+test('closing the page settles outstanding requests and a dead connection cannot answer new questions', async () => {
+  const t = new Thread(0), l = new Link(() => on(t));
+  const job = l.job({ k: 'start', seed: 3 });
+  l.close(); job.stop(); l.close();
+  await assert.rejects(job.answer, /closed/);
+  await assert.rejects(l.ask({ k: 'digest' }), /closed/);
+});
+test('a synchronous post failure during loading retries locally, but a live worker losing an answer never replays a decision', async () => {
+  const t = new Thread(), l = new Link(() => on(t));
+  t.postMessage = () => { throw new Error('unavailable'); };
+  assert.equal(await some(l), await plain);
+  assert.equal(t.up, false);
+  for (const broken of ['send', 'receive']) {
+    const w = new Thread(), link = new Link(() => on(w));
+    const heard: string[] = [];
+    link.ontrouble = e => heard.push(e.message);
+    await link.ask({ k: 'start', seed: 3 });
+    w.postMessage = () => { if (broken === 'send') throw new Error('failed to send'); };
+    const save = link.ask({ k: 'save' });
+    if (broken === 'receive') on(w).onmessageerror?.(new MessageEvent('messageerror'));
+    await assert.rejects(save, /send/);
+    await assert.rejects(link.ask({ k: 'digest' }), /send/);
+    assert.equal(w.up, false);
+    assert.equal(heard.length, 1);
+  }
 });
 /** Four years after an evening that was played, so that there is something to look into, and it takes a while. */
 const later = wander(3, 'nell', (_g, sc) => sc.at(-1) === 'gus3', { most: 300, town: 14 }).game.save();
