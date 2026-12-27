@@ -30,12 +30,13 @@ for (const dir of ['matter', 'people']) {
   }
 }
 const template = await readFile(resolve(root, 'index.html'), 'utf8');
+const notice = await readFile(resolve(root, 'public/NOTICE.txt'), 'utf8');
 const entry = '<script type="module" src="./src/main.ts"></script>';
 if (!template.includes(entry)) throw Error('Cannot locate the game entry point.');
 const safe = text => text.replace(/<(?=\/script|script|!--)/gi, '\\x3c');
 const html = template
   .replace('</head>', () => '<style>' + css.map(f => f.source).join('\n') + '</style></head>')
-  .replace(entry, () => '<script type="application/json" id="everett-assets">' +
+  .replace(entry, () => '<script type="text/plain" id="everett-notice">' + safe(notice) + '</script>\n<script type="application/json" id="everett-assets">' +
     JSON.stringify(files).replaceAll('<', '\\u003c') + '</script>\n<script type="module">' + safe(chunks[0].code) + '</script>');
 await mkdir(dirname(dest), { recursive: true });
 await writeFile(dest, html);

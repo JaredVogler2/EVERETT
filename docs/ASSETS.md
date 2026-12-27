@@ -6,6 +6,9 @@ Everything in the game is either made by code in this repository or listed here.
 | --- | --- | --- | --- | --- |
 | three.js 0.188 | npm `three` | three.js authors | MIT | bundled |
 
+The [third-party notice](../public/NOTICE.txt) travels with the static site
+and inside the single-file edition. It includes the full three.js license.
+
 Sounds are synthesized by `src/audio`. Buildings, boats, aircraft, props, lettering and maps are modeled by `src/render`. All names, places, signs and records are invented.
 
 ## Surfaces
