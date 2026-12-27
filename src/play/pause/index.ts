@@ -25,11 +25,13 @@ const WORDLESS = 'This browser could not draw the town, so it goes on in words.'
 
 export class Edge {
   readonly app: App; readonly towns: Towns; readonly panel: Panel; readonly others: Others; door: Door | null = null;
+  private deferred: (() => boolean) | null;
   /** `idle` is for a town somebody only wants to look at: a test, a picture, a link to one moment. There is no way in then, and nobody's own towns are touched. */
-  constructor(app: App, idle: boolean) {
+  constructor(app: App, idle: boolean, deferred: (() => boolean) | null = null) {
+    this.deferred = deferred;
     this.app = app; this.towns = new Towns(app, idle); this.others = new Others(app); this.others.onchange = () => { this.towns.touch(); void this.call(); };
     this.panel = new Panel(app, {
-      settings: likes(app, { choose: m => this.choose(m), canDraw: () => app.stage !== null && !this.lost, again: () => this.redraw() }),
+      settings: likes(app, { choose: m => this.choose(m), canDraw: () => this.canDraw, again: () => this.redraw() }),
       histories: { ...this.others.section(f => void this.leap(f), () => void this.anew()), aside: () => this.name },
       keepsakes: keepsakes(app), town: saves(app, this.towns, (f, fresh, note) => { void this.enter(f, fresh); this.also(note); }),
     }, () => this.said); this.panel.hold = () => this.gone.open;
@@ -47,8 +49,12 @@ export class Edge {
   /** All of one turn, said out loud or not. On the page it is there at once, and so is whatever was said before somebody came back. */
   private whole(f: Frame) { const name = (p: number) => f.people[p]?.first ?? 'Somebody', you = name(f.view.who); this.said.length = this.from; for (const l of [...linesOf(f.view.beats, name), ...(f.view.pair ? pairOf(f.view.pair) : [])]) if (l.kind !== 'time' && l.kind !== 'card') this.add({ kind: l.kind, text: l.text, ...(l.who ? { who: l.who, mine: l.who === you } : {}), ...(l.via ? { via: l.via } : {}) }); }
   private listen() {
-    const app = this.app, before = app.onframe, c = app.captions;
+    const app = this.app, before = app.onframe;
     app.onframe = (f, a) => { before(f, a); if (f === this.at) return; this.at = f; if (a) this.add({ kind: 'did', text: told(a.say, 'you', a.on) }); else this.said.length = 0; this.from = this.said.length; if (!app.drawn || (!a && !this.fresh)) this.whole(f); this.fresh = false; };
+    this.listenToStage();
+  }
+  private listenToStage() {
+    const c = this.app.captions;
     // On the stage a line counts once somebody has said it.
     if (c) { const note = c.note.bind(c); c.note = s => { note(s); this.add(s); }; }
   }
@@ -67,8 +73,24 @@ export class Edge {
   private async rest(b: Extract<Back, { ok: true }>) { const app = this.app, a = b.prev?.frame.view.acts.find(x => x.id === b.prev!.did); if (!b.prev || app.frame !== b.prev.frame) return; app.setDown(false); if (a && app.drawn) await app.tell(b.frame, a); else await this.enter(b.frame, false); }
 
   // ---- watching and reading
+  private get canDraw() { return !!(this.app.stage || this.deferred) && !this.lost; }
+  /** Starting in words leaves the stage unbuilt. Only the first request to watch can create it. */
+  private watchHere(): boolean {
+    const app = this.app;
+    if (this.deferred) {
+      const light = this.deferred;
+      this.deferred = null;
+      if (!light()) { app.wear(); if (this.panel.open) this.panel.go('settings'); return false; }
+      this.listenToStage();
+    }
+    if (!this.canDraw) return false;
+    lend(null); app.settings.mode = 'stage'; app.wear();
+    return true;
+  }
   private choose(mode: Settings['mode']) {
-    const app = this.app; lend(null); app.settings.mode = mode; this.quiet(); if (mode === 'read') this.words(); else { app.wear(); if (app.frame) void this.stir(app.frame, () => this.panel.open); }
+    this.quiet();
+    if (mode === 'read') { lend(null); this.words(); }
+    else if (this.watchHere() && this.app.frame) void this.stir(this.app.frame, () => this.panel.open);
   }
   /** From here on, the page. It opens at whatever has just happened. */
   private words() { const app = this.app; app.performer?.stop(); app.settings.mode = 'read'; app.wear(); if (this.at) this.whole(this.at); const r = app.reader.root; r.scrollTop = r.scrollHeight; }
@@ -106,7 +128,7 @@ export class Edge {
   private keys() {
     const app = this.app; if (!app.input) {
       // On a machine without a picture there is no head to turn, and so nobody listening to the keyboard.
-      window.addEventListener('keydown', e => { if (app.down || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input,textarea,select,dialog')) return; if (app.reader.key(e)) e.preventDefault(); else if (e.key === 'Escape') { e.preventDefault(); app.ondoor(null); } });
+      window.addEventListener('keydown', e => { if (app.input || app.down || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input,textarea,select,dialog')) return; if (app.reader.key(e)) e.preventDefault(); else if (e.key === 'Escape') { e.preventDefault(); app.ondoor(null); } });
       for (const t of ['pointerdown', 'keydown'] as const) window.addEventListener(t, () => void app.sound.unlock(), { once: true, capture: true });
     }
     new Pad(() => this.gone.open ? this.gone : this.panel.open ? this.panel.box : this.door?.open ? this.door.root : null, () => { if (this.panel.open) this.panel.back(); }, () => { if (this.gone.open || this.door?.open) return; if (this.panel.open) this.panel.carryOn(); else app.ondoor(null); });
@@ -120,11 +142,19 @@ export class Edge {
   /** Once there is something to lose, the browser is asked not to clear it away by itself. Most decide without a word. One puts a question to the player, so there it waits until they ask for it. */
   private settle() { if (ASKS) return; const ask = () => { if (!this.towns.at) return; removeEventListener('pointerup', ask); removeEventListener('keyup', ask); void this.towns.stay(); }; addEventListener('pointerup', ask); addEventListener('keyup', ask); }
   private begun() { playing(true); this.towns.play(true); }
-  private note(given?: string): string | undefined { return [this.app.stage ? '' : WORDLESS, given ?? ''].filter(Boolean).join(' ') || undefined; }
+  private note(given?: string): string | undefined { return [this.canDraw ? '' : WORDLESS, given ?? ''].filter(Boolean).join(' ') || undefined; }
   /** Words instead of pictures, or the other way about. A browser that cannot draw is offered another try. */
-  private other(go: () => unknown): Way {
-    const app = this.app; if (!app.stage) return { text: 'Try drawing it again', go: () => location.reload() };
-    return app.drawn ? { text: 'Read it instead of watching it', go: () => { lend(null); this.words(); app.reader.root.scrollTop = 0; return go(); } } : { text: 'Watch it instead of reading it', go: async () => { lend(null); app.settings.mode = 'stage'; app.wear(); return go(); } };
+  private other(go: () => unknown, returning = false): Way {
+    const app = this.app; if (!this.canDraw) return { text: 'Try drawing it again', go: () => this.redraw() };
+    return app.drawn ? { text: 'Read it instead of watching it', go: () => { lend(null); this.words(); app.reader.root.scrollTop = 0; return go(); } } : { text: 'Watch it instead of reading it', go: async () => {
+      // The saved town may already have been opened as words behind the door.
+      await this.rising;
+      const back = returning && app.frame;
+      if (this.watchHere()) {
+        if (back) await this.stir(back, () => !!this.door?.open);
+      } else this.notice(WORDLESS);
+      return go();
+    } };
   }
 
   /** Somebody new. The evening gets itself ready while they look at the name of it. */
@@ -154,7 +184,7 @@ export class Edge {
     const draw = (said?: string) => {
       const r = auto.reminder, more: Way[] = [{ text: 'The first evening again', go: async () => { if (!(await open()).ok) return; this.begun(); void this.anew(); await door.lift(true); } }], before = list.find(e => e.slot === 'before' && e.good && !(e.id === auto.id && e.turn === auto.turn));
       if (asks) more.push(mystery); if (before) more.push(this.earlier(door, before, draw));
-      this.show(door, { where: placeLine({ ...r, when: '' }), when: [r.when && r.when + '.', r.did].filter(Boolean).join(' '), note: said, first: { text: 'Go on', go }, more, other: this.other(go) });
+      this.show(door, { where: placeLine({ ...r, when: '' }), when: [r.when && r.when + '.', r.did].filter(Boolean).join(' '), note: said, first: { text: 'Go on', go }, more, other: this.other(go, true) });
     };
     draw(there ? 'It is open in another tab. That one will stop if you go on here.' : note); void startOffline();
     // A new version may have been waiting for a moment when nobody is in the middle of anything. This is one.

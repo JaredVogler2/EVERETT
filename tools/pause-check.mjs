@@ -7,6 +7,7 @@
 //   node tools/pause-check.mjs --shots dir     and keeps pictures of what it saw
 // Chromium only. One browser, two people in it at a time, each with a clean profile.
 import { chromium } from 'playwright';
+import { angle, slow } from './gl.mjs';
 import {createServer} from 'node:http';
 import {build} from 'vite';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -32,7 +33,7 @@ const server=createServer((req,res)=>{
   const ext=extname(file), key=file+statSync(file).mtimeMs; if(!packed.has(key))packed.set(key,gzipSync(readFileSync(file),{level:4})); res.writeHead(200,{'content-type':TYPES[ext]??'application/octet-stream','content-encoding':'gzip','cache-control':'no-cache'}).end(packed.get(key));
 });
 await new Promise(done=>server.listen(0,'127.0.0.1',done)); const base=`http://127.0.0.1:${server.address().port}/`;
-const browser=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist','--no-proxy-server']});
+const browser=await chromium.launch({args:[...angle]});
 
 // ---- somebody who plays ----
 /** What runs in the page. Everything goes through the same doors the player's own hands go through, only faster. */
@@ -64,7 +65,7 @@ const person=async(gripes,{size=[360,640],init,...more}={})=>{
   return {ctx,open};
 };
 /** A machine that is busy with something else is slow, and that is not what is being looked at here. */
-const READ='&read', PATIENCE=90_000;
+const READ='&read', PATIENCE=slow||90_000;
 const asked=page=>page.waitForFunction(()=>at.asked(),null,{timeout:2*PATIENCE,polling:50});
 const how=page=>page.evaluate(()=>at.how()), live=(page,until)=>page.evaluate(u=>at.live(u),until), kept=page=>page.evaluate(()=>at.kept());
 const press=(page,name,root='dialog[open], #door, .notice')=>page.locator(root).getByRole('button',{name,exact:typeof name==='string'}).first().click();
@@ -86,6 +87,58 @@ const taken=async(page,go)=>{const [d]=await Promise.all([page.waitForEvent('dow
 const jobs=[]; const check=(name,job)=>{if(name.includes(only))jobs.push({name,job});};
 
 // ---- the first time ----
+check('reading needs no graphics, even if asking to watch later fails',async g=>{
+  const {ctx,open}=await person(g,{init:()=>{
+    const context=HTMLCanvasElement.prototype.getContext;
+    globalThis.tries=0;
+    HTMLCanvasElement.prototype.getContext=function(t,...args){
+      if(t.includes('webgl')){globalThis.tries++;return null;}
+      return context.call(this,t,...args);
+    };
+  }});
+  const page=await open(READ);
+  await begin(page);
+  await page.keyboard.press('6');
+  await page.waitForFunction(()=>everett.frame.view.key==='nell/bell');
+  await kept(page);
+  const was=await how(page);
+  assert.deepEqual(await page.evaluate(()=>[tries,everett.stage,!!everett.shop]),[0,null,false]);
+  await down(page,'settings');
+  await page.getByRole('radio',{name:'Watch it',exact:true}).click();
+  await page.getByRole('button',{name:'Try drawing it again'}).waitFor();
+  assert.match(await text(page,'.down-page'),/This browser could not draw/);
+  assert.deepEqual(await page.evaluate(()=>[tries,everett.stage,everett.settings.mode]),[1,null,'read']);
+  await up(page);
+  assert.deepEqual(await how(page),was);
+  await page.reload();
+  await back(page);
+  assert.deepEqual(await page.evaluate(()=>[tries,everett.stage]),[0,null]);
+  await press(page,'Watch it instead of reading it');
+  await page.waitForFunction(()=>!document.querySelector('#door'));
+  await asked(page);
+  assert.deepEqual(await how(page),was);
+  assert.deepEqual(await page.evaluate(()=>[tries,everett.stage,everett.drawn]),[1,null,false]);
+  await page.locator('.read-acts [data-id=sail]').click();
+  await page.locator('.read-acts .strike').click();
+  await page.waitForFunction(()=>everett.frame.view.key==='kit/breath');
+  await ctx.close();
+});
+check('watching a saved reading opens the very same question',async g=>{
+  const {ctx,open}=await person(g), page=await open(READ);
+  await begin(page);
+  await page.keyboard.press('6');
+  await page.waitForFunction(()=>everett.frame.view.key==='nell/bell');
+  await kept(page); const was=await how(page);
+  await page.reload(); await back(page);
+  assert.equal(await page.evaluate(()=>everett.stage),null);
+  await press(page,'Watch it instead of reading it');
+  await page.waitForFunction(()=>!document.querySelector('#door'));
+  await asked(page);
+  assert.deepEqual(await how(page),was);
+  assert.deepEqual(await page.evaluate(()=>[everett.drawn,everett.input.off]),[true,false]);
+  await pin(page,'sail').waitFor();
+  await ctx.close();
+});
 const door=async page=>{
   await page.waitForSelector('#door .yes'); assert.equal(await text(page,'#door h1'),'EVERETT'); assert.deepEqual(await page.locator('#door button').allInnerTexts(),['Begin the evening','Read it instead of watching it']);
   assert.equal((await text(page,'#door')).replace(/\s+/g,' ').trim(),'EVERETT Begin the evening Read it instead of watching it','nothing else is said'); assert.deepEqual(await page.evaluate(()=>at.small('#door')),[]);
@@ -268,6 +321,6 @@ check('an address that names a moment leaves everybody’s own town alone',async
 
 // ---- two at a time ----
 let bad=0, ran=0; const lane=async()=>{for(let j;(j=jobs.shift());){const t=Date.now(), gripes=[]; ran++; try{const note=await j.job(gripes); assert.deepEqual([...gripes],[]); console.log(`ok    ${j.name}${note?' · '+note:''} (${((Date.now()-t)/1000).toFixed(1)} s)`);}catch(e){bad++; if(shots)for(const [i,p] of (gripes.pages??[]).entries())await p.screenshot({path:join(shots,`failed-${j.name.replace(/\W+/g,'-').slice(0,30)}-${i}.png`),timeout:5000}).catch(()=>{}); console.error(`FAIL  ${j.name}\n${String(e?.stack??e).split('\n').slice(0,14).join('\n')}${gripes.length?'\n'+gripes.slice(0,4).join('\n'):''}`);}}};
-await Promise.all([lane(),lane()]); await browser.close(); server.closeAllConnections(); server.close(); rmSync(scratch,{recursive:true,force:true});
+await Promise.all(Array.from({length: Number(flag('jobs')) || 2},lane)); await browser.close(); server.closeAllConnections(); server.close(); rmSync(scratch,{recursive:true,force:true});
 console.log(`${ran-bad} of ${ran} in ${((Date.now()-began)/1000).toFixed(0)} s, Chromium${only?' (some)':''}. ${away.length?away.length+' requests to other hosts':'No requests to other hosts.'}${dropped?` ${dropped} page loads were dropped and asked for again.`:''}`);
 process.exit(bad||!ran?1:0);

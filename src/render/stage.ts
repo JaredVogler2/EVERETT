@@ -57,7 +57,13 @@ export class Stage {
   private frame = 0; private last = 0; private lit = new Vector3(); private since = [99, 99, 99]; private foci = [0, 1, 2].map(() => new Vector3(0, 9999, 0));
 
   constructor(canvas: HTMLCanvasElement, opt: { preserve?: boolean; /** Somebody to work out the light in rooms. */ mill?: (() => Worker) | null; /** How finely to begin. Nothing larger is ever asked of the graphics card. */ tier?: Tier } = {}) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: opt.preserve ?? false });
+    // A missing context is an ordinary reason to open the story in words.
+    // Use the same alpha buffer Three asks for. Its renderer will get this
+    // same context back from the canvas, with its opaque background intact.
+    const options = { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: opt.preserve ?? false } as const;
+    const context = canvas.getContext('webgl2', { ...options, alpha: true });
+    if (!context) throw new Error('This browser cannot draw the town.');
+    this.renderer = new WebGLRenderer({ canvas, ...options, alpha: false });
     this.renderer.outputColorSpace = LinearSRGBColorSpace;       // film() writes display values itself
     this.renderer.toneMapping = NoToneMapping;
     this.renderer.shadowMap.enabled = true;
