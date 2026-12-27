@@ -147,10 +147,15 @@ export class Diary {
     o.what = this.what.slice(); o.size = this.size; o.free = this.free; o.used = this.used; o.count = this.count; o.pending = this.pending; o.done = this.done; o.deepest = this.deepest;
     return o;
   }
+  /** Visit pending entries only, without changing their order. */
+  each(see: (i: number) => void): void {
+    for (let k = 0; k < this.size; k++) see(this.heap[k]);
+    for (let m = this.month + 1; m < FAR; m++) for (let i = this.far[m]; i; i = this.link[i]) see(i);
+  }
   /** The soonest entry of a kind for somebody that still means something, or 0. */
   find(what: number, who: number, means: (i: number) => boolean): number {
     let best = 0; const see = (i: number): void => { if (this.what[i] === what && this.who[i] === who && means(i) && (!best || this.before(i, best))) best = i; };
-    for (let k = 0; k < this.size; k++) see(this.heap[k]); for (let m = this.month + 1; m < FAR; m++) for (let i = this.far[m]; i; i = this.link[i]) see(i); return best;
+    this.each(see); return best;
   }
   /** Everything still to come, in the order it will happen. */
   list(): Due[] {

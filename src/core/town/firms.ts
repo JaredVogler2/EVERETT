@@ -1,5 +1,5 @@
 // What there is to do in Bellwether, by the hour and by the month.
-import type { Firm, Skill } from '../cast.ts';
+import { FERRY_CHANGE, LAUNCH_CHANGE, type Firm, type Skill } from '../cast.ts';
 import type { SpotId } from '../places.ts';
 import type { Trade } from '../works/types.ts';
 import { AT, FIRM, hm, SKILL, WEEKDAYS_ONLY } from './codes.ts';
@@ -8,6 +8,11 @@ export const MON_SAT = 0b0111111, WEEKEND = 0b1100000, SUN_THU = 0b1001111;
 /** Has to be able to do it, or would like somebody who can. */
 export type Kind = [firm: Firm, role: string, spot: SpotId, start: number, end: number, days: number, dollars: number, skill: Skill | '', must: boolean, count: number];
 const k = (firm: Firm, role: string, spot: SpotId, start: number, end: number, dollars: number, skill: Skill | '' | `!${Skill}`, count: number, days = WEEKDAYS_ONLY): Kind => [firm, role, spot, start, end, days, dollars, skill.replace('!', '') as Skill | '', skill.startsWith('!'), count];
+const RELIEF: readonly Kind[] = [
+  k('crossing', 'pilot', 'wheelhouse', hm(6, 15), FERRY_CHANGE, 2600, '!boat', 1),
+  k('crossing', 'launchman', 'launch', hm(6), LAUNCH_CHANGE, 2350, '!boat', 1),
+  k('buses', 'driver', 'bus', hm(13, 15), hm(20, 30), 1500, '!drive', 2, WEEKEND),
+];
 /** For a town of two thousand. The first of each firm runs it. */
 export const BOOKS: readonly Kind[] = [
   k('parcels', 'depot manager', 'station', hm(7, 30), hm(17), 4200, 'office', 1),
@@ -22,14 +27,15 @@ export const BOOKS: readonly Kind[] = [
   k('county', 'gardener', 'riseMid', hm(7, 30), hm(15, 30), 1820, 'farm', 8), k('county', 'collection driver', 'station', hm(5, 30), hm(13), 2150, '!drive', 11), k('county', 'waterworks hand', 'pump', hm(7, 30), hm(16), 2250, '!machine', 4), k('county', 'cleaner', 'station', hm(18), hm(22), 1420, '', 13), k('county', 'librarian', 'hall', hm(10), hm(18), 2200, '!office', 2),
   k('school', 'principal', 'school', hm(7, 30), hm(16, 30), 3800, '!teach', 1), k('school', 'teacher', 'school', hm(7, 50), hm(15, 30), 2820, '!teach', 24), k('school', 'classroom aide', 'school', hm(8, 10), hm(15, 30), 1650, '', 13), k('school', 'school cook', 'school', hm(7, 30), hm(14, 30), 1780, '!cook', 5), k('school', 'cleaner', 'school', hm(15, 30), hm(19, 30), 1450, '', 5), k('school', 'caretaker', 'school', hm(6, 30), hm(15), 1950, 'build', 1), k('school', 'after-school leader', 'hall', hm(14), hm(19), 1720, '', 5),
   k('crab', 'dock manager', 'fishTables', hm(5), hm(13, 30), 3000, 'trade', 1), k('crab', 'crabber', 'fishTables', hm(4, 30), hm(13), 2150, '!boat', 50), k('crab', 'packer', 'fishTables', hm(5, 30), hm(13, 30), 1750, '', 31), k('crab', 'net mender', 'frontSouth', hm(8), hm(16), 1720, '', 6), k('crab', 'ice driver', 'station', hm(5), hm(12, 30), 2050, '!drive', 4),
-  k('buses', 'bus foreman', 'station', hm(6), hm(14, 30), 2900, 'drive', 1), k('buses', 'driver', 'bus', hm(5, 20), hm(13, 30), 2220, '!drive', 9), k('buses', 'driver', 'bus', hm(13), hm(23, 10), 2320, '!drive', 6), k('buses', 'driver', 'bus', hm(6, 30), hm(20, 30), 1500, '!drive', 4, WEEKEND), k('buses', 'bus mechanic', 'station', hm(8), hm(17), 2650, '!engine', 4), k('buses', 'cleaner', 'station', hm(20), hm(24), 1450, '', 2),
+  k('buses', 'bus foreman', 'station', hm(6), hm(14, 30), 2900, 'drive', 1), k('buses', 'driver', 'bus', hm(5, 20), hm(13, 30), 2220, '!drive', 9), k('buses', 'driver', 'bus', hm(13), hm(23, 10), 2320, '!drive', 6), k('buses', 'driver', 'bus', hm(6, 30), hm(13, 30), 1500, '!drive', 2, WEEKEND), k('buses', 'bus mechanic', 'station', hm(8), hm(17), 2650, '!engine', 4), k('buses', 'cleaner', 'station', hm(20), hm(24), 1450, '', 2),
   k('grocer', 'shop manager', 'station', hm(8), hm(17), 2400, '!trade', 1), k('grocer', 'shop assistant', 'grocer', hm(7), hm(14), 1620, 'trade', 6, MON_SAT), k('grocer', 'shop assistant', 'grocer', hm(13), hm(20), 1620, 'trade', 6, MON_SAT), k('grocer', 'shop assistant', 'station', hm(7), hm(15), 1650, 'trade', 10, MON_SAT), k('grocer', 'shop assistant', 'station', hm(14), hm(22), 1680, 'trade', 10), k('grocer', 'canteen cook', 'station', hm(5, 30), hm(13, 30), 1850, '!cook', 7), k('grocer', 'canteen cook', 'station', hm(13), hm(21), 1850, '!cook', 6), k('grocer', 'delivery driver', 'grocer', hm(9), hm(17), 1900, '!drive', 2),
   k('astley', 'agent', 'frontNorth', hm(9), hm(17), 2350, '!office', 4), k('astley', 'repairs hand', 'frontNorth', hm(8), hm(16, 30), 2050, '!build', 8), k('astley', 'cleaner', 'frontNorth', hm(6), hm(11), 1500, '', 4),
-  k('crossing', 'pilot', 'wheelhouse', hm(7, 50), hm(18, 40), 1700, '!boat', 1, WEEKEND), k('crossing', 'deckhand', 'ferry', hm(6, 15), hm(19, 50), 1860, 'boat', 2), k('crossing', 'deckhand', 'ferry', hm(7, 50), hm(18, 40), 1200, 'boat', 2, WEEKEND), k('crossing', 'ticket clerk', 'landing', hm(6, 15), hm(14), 1850, '', 1), k('crossing', 'ticket clerk', 'landing', hm(13), hm(20), 1850, '', 1), k('crossing', 'pier hand', 'yardPierRoot', hm(8, 30), hm(17, 15), 1800, '', 2),
+  k('crossing', 'pilot', 'wheelhouse', hm(7, 50), hm(18, 40), 1700, '!boat', 1, WEEKEND), k('crossing', 'deckhand', 'ferry', hm(6, 15), FERRY_CHANGE, 1860, '!boat', 1), k('crossing', 'deckhand', 'ferry', hm(7, 50), hm(18, 40), 1200, '!boat', 2, WEEKEND), k('crossing', 'ticket clerk', 'landing', hm(6, 15), hm(14), 1850, '', 1), k('crossing', 'ticket clerk', 'landing', hm(13), hm(20), 1850, '', 1), k('crossing', 'pier hand', 'yardPierRoot', hm(8, 30), hm(17, 15), 1800, '', 2),
   k('kitchen', 'kitchen hand', 'kitchen', hm(8, 30), hm(16), 1680, '', 4), k('kitchen', 'server', 'kitchen', hm(10, 30), hm(15), 1200, '', 2),
   k('scrap', 'yard hand', 'scrap', hm(8, 30), hm(17), 1800, '', 2), k('bait', 'shop assistant', 'bait', hm(14), hm(18, 30), 1350, 'trade', 1, MON_SAT),
   k('repair', 'repairer', 'repair', hm(10), hm(18), 2050, 'electrical', 1), k('club', 'club keeper', 'club', hm(14), hm(21), 1700, '', 1, MON_SAT), k('club', 'coach', 'club', hm(17), hm(20, 30), 1000, '', 1),
   k('hall', 'youth worker', 'hall', hm(14), hm(20), 1800, 'care', 1), k('hall', 'cleaner', 'hall', hm(7), hm(11), 1300, '', 1),
+  ...RELIEF,
 ];
 /** What a principal's job pays, in dollars a month. The works pays its own. */
 export const PAY: Record<string, number> = { pilot: 2900, 'night sorter': 2050, 'airframe mechanic': 3400, electrician: 3550, shopkeeper: 1500, driver: 2220, deckhand: 1860, 'co-owner': 0, 'stores hand': 2650, foreman: 4500, owner: 2300, caretaker: 2100, cook: 1900, 'night nurse': 2980, 'route officer': 2650, 'scrap dealer': 2300, 'night watch': 2650, orderly: 1900, baker: 1950, crabber: 2150, teacher: 2820, landlord: 3500, secretary: 2050, launchman: 2450, repairer: 2050 };

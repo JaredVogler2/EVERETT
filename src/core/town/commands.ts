@@ -14,7 +14,7 @@ import { feel, remember, slot, tie } from './ties.ts';
 import { BOATS, CALL, FROM_YARD, nightsOf, trip, wayOver, WAYS } from './travel.ts';
 import type { TownCommand, TownReply } from './types.ts';
 import { badStart, chilled, heldOn, keeper, PLAN, plan, shows, stands, worn } from './orders.ts';
-import { principal } from '../cast.ts';
+import { FERRY_CHANGE, LAUNCH_CHANGE, principal } from '../cast.ts';
 import { declines, leaveJob, mates, muster, ownerGone, place, spoken, staff, worksNews } from './work.ts';
 import { die, goAway, party } from './life.ts';
 import { clear, paysBack } from './money.ts';
@@ -69,8 +69,10 @@ function carryOut(s: State, c: TownCommand): TownReply {
       if (q) { feel(s, q, c.who, -4, -3, 8); remember(s, q, e, -34, c.who); heldOn(s, q, s.posts.spot[j], c.minutes, e, c.who); worn(s, q, c.who, e, c.minutes); } if (c.first) { remember(s, c.who, e, -30, boss); badStart(s, c.who, e); } return yes(e); }
     case 'absent': { const bad = live(c.who); if (bad) return no(bad); if (!(c.at in SPOTS)) return no('Nobody knows where that is.'); if (!whole(c.until) || c.until <= s.now || c.until > s.now + 60 * DAY) return no('They have to come back some time in the next two months.'); const e = s.tell(KIND.met, [c.who], { spot: AT[c.at], n: c.until, say: 'away' }); addGap(s, c.who, s.now, c.until, ABSENT, AT[c.at], e); return yes(e); }
     case 'hire': {
-      const bad = live(c.who); if (bad) return no(bad); if (!(c.firm in FIRM)) return no('There is no such firm.'); if (!(c.spot in SPOTS)) return no('Nobody knows where that is.'); const age = s.age(c.who); if (age < 14) return no(`${name(c.who)} is ${age}.`); if (!whole(c.start) || !whole(c.end) || c.start < 0 || c.start >= 1440 || c.end <= c.start || c.end - c.start > 960) return no('Nobody works those hours.'); if (!whole(c.wage) || c.wage < 0) return no('That is not a wage.');
+      const bad = live(c.who); if (bad) return no(bad); if (!(c.firm in FIRM)) return no('There is no such firm.'); if (!(c.spot in SPOTS)) return no('Nobody knows where that is.'); const age = s.age(c.who); if (age < 14) return no(`${name(c.who)} is ${age}.`); if (!whole(c.start) || !whole(c.end) || c.start < 0 || c.start >= 1440 || c.end <= c.start || c.end - c.start > (c.firm === 'crossing' || c.spot === 'bus' ? 720 : 960)) return no('Nobody works those hours.'); if (!whole(c.wage) || c.wage < 0) return no('That is not a wage.');
       if (c.firm === 'works' && !s.works.open) return no('The works is shut.'); if (c.firm === 'crossing' && wayOver(s.mask) !== BOATS) return no('There is no ferry to work on.'); const h = P.house[c.who], t = trip(homeSpot(s, h), AT[c.spot], c.start, c.end, H.car[h] > 0, s.mask); if (!t.ok) return no(`${name(c.who)} could not get there and home again. ${['No boat fits those hours.', '', 'Nobody answers the boat that late.', 'There is one bus a day.'][wayOver(s.mask)]}`);
+      const change = c.spot === 'wheelhouse' ? FERRY_CHANGE : c.spot === 'launch' ? LAUNCH_CHANGE : 0;
+      if (c.start < change && c.end > change) return no('That would put two people at the wheel.');
       let d = dayOf(s.now) + 1; while (weekday(d) > 4) d++; const { e, j } = place(s, c.who, FIRM[c.firm], c.role.trim().slice(0, 40) || 'hand', AT[c.spot], c.start, c.end, c.wage, c.apprentice === true, d * DAY); return yes(e, j);
     }
     case 'quit': { const bad = live(c.who); if (bad) return no(bad); if (!P.post[c.who]) return P.coming[c.who] ? yes(declines(s, c.who)) : no(`${name(c.who)} has no job to leave.`); const e = leaveJob(s, c.who, 'quit', []); ownerGone(s, c.who, e); return yes(e); }

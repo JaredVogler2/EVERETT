@@ -13,7 +13,7 @@ import { family, firstName, hopesFor, make, NAMES_BYTES, nameTaken, pronounFor, 
 import { addGap, HELD, replan } from './plan.ts';
 import { needs, steady } from './money.ts';
 import { fits, openHouse, rentOf } from './roof.ts';
-import { BOOKS, DAY_SHIFT, LEARN_SHIFT, NIGHT_SHIFT, PAY, TRADE_ROLE, TRADE_SKILL, TRADE_SPOT, WORKS_TRADE, MON_SAT, SUN_THU } from './firms.ts';
+import { BOOKS, DAY_SHIFT, LEARN_SHIFT, NIGHT_SHIFT, PAY, TRADE_ROLE, TRADE_SKILL, TRADE_SPOT, WORKS_TRADE, MON_SAT, SUN_THU, WEEKEND } from './firms.ts';
 import { State, TIES_EACH } from './state.ts';
 import { both, slot, tie } from './ties.ts';
 import { trip, YARD_SIDE } from './travel.ts';
@@ -171,7 +171,10 @@ export function create(seed: number, target: number): State {
     }
   }
   BOOKS.forEach(([firm, role, spot, start, end, days, dollars, skill, must, count], b) => {
-    const f = FIRM[firm], want = (b === 0 || BOOKS[b - 1][0] !== firm) && count === 1 && ['parcels', 'county', 'school', 'crab', 'buses', 'grocer'].includes(firm) ? 1 : Math.max(count > 0 && count * scale > 0.4 ? 1 : 0, Math.floor(count * scale + roll(1000, seed, JOBS, b, 77) / 1000));
+    // A small town still needs a pilot and a deckhand on each watch. A larger
+    // one cannot put a second pilot at the same wheel.
+    const f = FIRM[firm], scaled = (b === 0 || BOOKS[b - 1][0] !== firm) && count === 1 && ['parcels', 'county', 'school', 'crab', 'buses', 'grocer'].includes(firm) ? 1 : Math.max(count > 0 && count * scale > 0.4 ? 1 : 0, Math.floor(count * scale + roll(1000, seed, JOBS, b, 77) / 1000));
+    const want = spot === 'wheelhouse' || spot === 'launch' ? 1 : spot === 'ferry' || spot === 'bus' && days === WEEKEND ? Math.max(1, scaled) : scaled;
     for (let k = 0; k < want; k++) lists.push({ j: post(f, role, AT[spot], start, end, days, dollars * 100, skill ? SKILL[skill] : -1, must), order: (must ? 1000 : 2000) + roll(900, seed, JOBS, b, k) });
   });
   lists.sort((a, b) => a.order - b.order || a.j - b.j);

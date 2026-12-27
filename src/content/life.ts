@@ -2,7 +2,7 @@
 // the town already knows about them: who they live with, what they do, who is
 // ill, who has been left behind, and what they have heard that is not true.
 import type { Pid } from '../core/cast.ts';
-import { DAY, dayOf, MONTHS, monthOf, WEEKDAYS, weekdayOf } from '../core/clock.ts';
+import { clockText, dateText, DAY, dayOf, MONTHS, monthOf, WEEKDAYS, weekdayOf } from '../core/clock.ts';
 import { pick, roll } from '../core/dice.ts';
 import { SPOTS } from '../core/places.ts';
 import { spoken, strikes } from '../core/rhythm.ts';
@@ -175,6 +175,12 @@ export const life: Script = function* (s) {
       if (new_) s.think(whoIam(v)).think(myQuirk(w, me)); else if (entry === 'stay') s.think('Nowhere to be. It’s the first time since I was twenty-five.');
     }
     for (const x of since(w, me, from)) s.think(x);
+    // Remember the plan when we first meet them, then at breakfast a
+    // week before the visit. The appointment itself is later in the day.
+    const visit = w.town.plate?.(me)?.lookingTogether;
+    if (visit && visit.t > s.t && (new_ || dayOf(from) < dayOf(visit.t) - 7 && dayOf(s.t) >= dayOf(visit.t) - 7)) {
+      s.think(`${dateText(visit.t)}, ${clockText(visit.t)}. ${first(w, visit.with)} and I said we’d look for a place. I’d like two keys to the same door.`);
+    }
     const h = hours(w, me), plan: { slot: Slot; at: number }[] = !h ? [{ slot: 'free', at: 9 * 60 + 40 }, { slot: 'free', at: 15 * 60 }] : h.start < 11 * 60 ? [{ slot: 'work', at: Math.min(h.start + 150, h.end - 30) }, { slot: 'pier', at: h.end + 1 }, { slot: 'after', at: h.back + 6 }] : [{ slot: 'free', at: 9 * 60 + 40 }, { slot: 'work', at: Math.min(h.start + 90, h.end - 30, DAY - 60) }];
     let quiet = true; for (const { slot, at } of plan) {
       if (s.t > midnight(w) + at + 150) continue; s.until(Math.max(s.t, midnight(w) + at));

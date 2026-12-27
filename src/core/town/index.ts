@@ -26,6 +26,7 @@ import { State } from './state.ts';
 import type { Packed } from './state.ts';
 import { playground } from './play.ts';
 import { counter } from './shops.ts';
+import { changeWatches } from './migrate.ts';
 import { lapsed, rumour } from './talk.ts';
 import { Apart } from './apart.ts';
 import { because, decisions, history, led, reel, stood, whose } from './trace.ts';
@@ -47,7 +48,8 @@ function stale(s: State, what: number, who: number, arg: number, rev: number): b
   switch (what) {
     case WAKE.review: case WAKE.ill: case WAKE.well: case WAKE.die: case WAKE.birth: return rev !== P.rBody[who];
     case WAKE.rent: case WAKE.evict: return rev !== s.houses.rRent[who];
-    case WAKE.home: case WAKE.couple: case WAKE.part: return rev !== P.rHeart[who];
+    case WAKE.couple: return rev !== P.rHeart[who] || arg < 0 && (P.partner[who] !== -arg || P.house[who] === P.house[-arg]);
+    case WAKE.home: case WAKE.part: return rev !== P.rHeart[who];
     case WAKE.leave: return rev !== (arg < 3 ? P.rWork[who] : P.rBody[who]);
     case WAKE.hire: return rev !== s.posts.rev[who];
     case WAKE.reopen: return rev !== s.worksRev;
@@ -116,6 +118,7 @@ export class Town implements TownApi {
   /** Lives up to minute `to`, or through `steps` wake-ups, whichever is sooner. True once it has arrived. */
   advance(to: number, steps = Infinity): boolean {
     const s = this.s, D = s.diary; if (!(to >= s.now)) return true; to = Math.floor(to);
+    if (!s.relief && to > s.now && steps > 0) { changeWatches(s); this.look.stamp++; }
     let i = D.next(to); if (i) this.look.stamp++;
     while (i) { if (steps-- <= 0) return false; wake(s, i); i = D.next(to); }
     if (to > s.now) { s.now = to; this.look.stamp++; } return true;

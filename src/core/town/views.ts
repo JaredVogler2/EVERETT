@@ -7,7 +7,7 @@ import { FIRST, LAST } from './names.ts';
 import { BELIEFS_EACH, COUNTED, MEMORIES_EACH, TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
 import { FERRY_MINUTES, FERRY_SEATS, FIRST_OVER, FROM_YARD, LAUNCH, LAUNCH_OVER, LAUNCH_SEATS, wayOver, WAYS, WEEKEND_BOATS } from './travel.ts';
-import { party, WORDS } from './life.ts';
+import { houseHunt, party, WORDS } from './life.ts';
 import type { Application, Belief, Census, Fact, HomeView, JobView, PersonView, Plate, Promised, Sailing, TownEvent, TownEventKind } from './types.ts';
 
 // ---- what happened
@@ -39,7 +39,17 @@ export function person(s: State, p: number): PersonView | undefined {
   const P = s.people, H = s.houses; if (!Number.isInteger(p) || p < 1 || p > P.n || P.fate[p] === NOBODY) return undefined;
   const h = P.house[p], fate = P.fate[p], until = fate === DEAD ? P.gone[p] : s.now, skills: Skill[] = [], ties: PersonView['ties'] = [], memories: PersonView['memories'] = [], temper = [0, 1, 2, 3, 4].map(i => s.temperOf(p, i)) as PersonView['temper'];
   for (let i = 0; i < SKILLS.length; i++) if (P.skills[p] >> i & 1) skills.push(SKILLS[i]);
-  for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) if (P.tTo[i]) ties.push({ to: P.tTo[i], kind: TIES[P.tKind[i]], trust: P.tTrust[i], warmth: P.tWarm[i], strain: P.tStrain[i], met: P.tMet[i] });
+  for (let i = p * TIES_EACH, z = i + TIES_EACH; i < z; i++) if (P.tTo[i]) {
+    // A tie remembers where two people met even after one of them leaves.
+    const q = P.tTo[i], kind = TIES[P.tKind[i]];
+    const tie: PersonView['ties'][number] = { to: q, kind, trust: P.tTrust[i], warmth: P.tWarm[i], strain: P.tStrain[i], met: P.tMet[i] };
+    if (kind === 'housemate' && (!h || h !== P.house[q]) ||
+        kind === 'colleague' && (!P.post[p] || !P.post[q] || s.posts.firm[P.post[p]] !== s.posts.firm[P.post[q]]) ||
+        kind === 'neighbour' && (!h || !P.house[q] || s.spotOf(p) !== s.spotOf(q))) {
+      tie.kind = 'acquaintance'; tie.former = kind;
+    }
+    ties.push(tie);
+  }
   ties.sort((a, b) => b.warmth - a.warmth || a.to - b.to);
   for (let i = p * MEMORIES_EACH, z = i + MEMORIES_EACH; i < z; i++) if (P.mEvent[i]) memories.push({ event: P.mEvent[i], t: s.events.get(P.mEvent[i], 0), tone: P.mTone[i], with: P.mWith[i] });
   memories.sort((a, b) => b.t - a.t || b.event - a.event);
@@ -70,6 +80,7 @@ export function plate(s: State, p: number): Plate | undefined {
   for (let v = 1; v <= V.n; v++) if (!V.state[v] && (V.from[v] === p || V.to[v] === p)) out.promises.push(promised(s, v)!);
   for (let a = A.n; a > 0; a--) if (A.who[a] === p && !A.state[a]) out.applied.unshift(...applications(s, { who: p, since: A.t[a] }).filter(x => x.id === a));
   const j = P.coming[p], d = j ? D.find(WAKE.start, p, i => D.arg[i] === j) : 0; if (d) { const w = job(s, j)!; out.starting = { firm: w.firm, role: w.role, spot: w.spot, start: w.start, end: w.end, wage: w.wage, from: D.time(d) }; }
+  const hunt = houseHunt(s, p, P.partner[p]); if (hunt) out.lookingTogether = { t: hunt, with: P.partner[p] };
   for (const q of m) { const i = D.find(WAKE.leave, q, k => D.arg[k] > 2 && D.rev[k] === P.rBody[q]); if (!i) continue; const t = D.time(i), who = party(s, q); if (!who.includes(p) || who.some(x => P.stay[x] > t) || out.leaving && out.leaving.t <= t) continue; out.leaving = { t, why: WORDS[D.arg[i]] }; }
   // So, unless something has happened since that says otherwise.
   const so = (b: Belief): boolean => { const f = b.fact; for (let k = F.n; k > f; k--) if (F.get(k, 0) === F.get(f, 0) && F.get(k, 1) === F.get(f, 1)) return F.get(k, 2) === b.value; return F.get(f, 2) === b.value; };

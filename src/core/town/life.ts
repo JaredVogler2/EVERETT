@@ -64,7 +64,9 @@ export function review(s: State, p: number): void {
   const mate = P.partner[p]; if (mate) {
     if (P.pron[p] === SHE || P.pron[p] === THEY && P.pron[mate] !== SHE) { let rate = 0; for (const [from, r] of BABIES) if (a >= from) rate = r; let kids = 0; for (const c of s.members(h)) if (P.mother[c] === p) kids++; rate = rate * [115, 108, 52, 20, 8][Math.min(4, kids)] / 100; if (P.house[mate] !== h) rate /= 3; if (s.houses.size[h] > s.homes.rooms[s.houses.home[h]] * 2) rate = 0; if (roll(1000, s.seed, BABY, s.lot(p), y) < rate) s.diary.add(any(s, BABY, p, y, 30, 360), BODY, WAKE.birth, p, mate, P.rBody[p]); }
     if (p < mate && P.house[mate] === h) { const i = slot(s, p, mate), k = slot(s, mate, p), sore = (i >= 0 ? P.tStrain[i] : 20) + (k >= 0 ? P.tStrain[k] : 20), rate = (a < 30 ? 30 : a < 45 ? 21 : a < 60 ? 11 : 4) + (sore >> 1) + (s.houses.short[h] ? 14 : 0) + (P.seek[p] || P.seek[mate] ? 9 : 0); if (roll(1000, s.seed, APART, s.lot(p), y) < rate) s.diary.add(some(s, APART, p, y), HEART, WAKE.part, p, mate, P.rHeart[p]); }
-    if (P.house[mate] !== h && chance(60, 100, s.seed, LOVE, s.lot(p), y, 8)) s.diary.add(some(s, LOVE, p, y, 10, 200), HEART, WAKE.couple, p, -mate, P.rHeart[p]);
+    // An eviction can put two people back under separate roofs. Keep the
+    // Saturday they already picked, whichever of them wrote it down.
+    if (P.house[mate] !== h && !houseHunt(s, p, mate)) lookTogether(s, p, mate, 70);
   } else {
     if (P.pron[p] === SHE && a < 45 && !s.members(h).some(c => P.mother[c] === p) && roll(1000, s.seed, BABY, s.lot(p), y) < (a < 20 ? 6 : a < 40 ? 15 : 3)) s.diary.add(any(s, BABY, p, y, 30, 360), BODY, WAKE.birth, p, 0, P.rBody[p]);
     if (a < 80 && roll(1000, s.seed, LOVE, s.lot(p), y) < (a < 21 ? 120 : a < 25 ? 180 : a < 35 ? 230 : a < 50 ? 110 : a < 65 ? 50 : 22)) { const c = chooseSomebody(s, p, y); if (c) s.diary.add(some(s, LOVE, p, y, 10, 350), HEART, WAKE.couple, p, c, P.rHeart[p]); }
@@ -196,18 +198,52 @@ function sooner(s: State, p: number, q: number): number {
 }
 /** How they came to be on their own, if it is the last thing that happened to them. */
 const single0 = (s: State, p: number): number => { const e = s.people.why[p], k = s.kindOf(e); return k === KIND.parted || k === KIND.died || k === KIND.left ? e : 0; };
+/** Both people have the same appointment. Older diaries can have an entry under either name. */
+export function houseHunt(s: State, p: number, q: number): number {
+  const P = s.people, D = s.diary;
+  if (!q || P.partner[p] !== q || P.partner[q] !== p || P.house[p] === P.house[q]) return 0;
+  const under = (a: number, b: number): number => D.find(WAKE.couple, a, i => D.arg[i] === -b && D.rev[i] === P.rHeart[a]);
+  const a = under(p, q), b = under(q, p);
+  return a && b ? Math.min(D.time(a), D.time(b)) : a || b ? D.time(a || b) : 0;
+}
+export function lookTogether(s: State, p: number, q: number, days: number): void {
+  s.diary.add(s.saturday(s.now + days * DAY, s.lot(p)), HEART, WAKE.couple, p, -q, s.people.rHeart[p]);
+}
 /** The wake-up. A name: they are together. A name with a minus: they would like one front door. */
 export function together(s: State, p: number, arg: number): void {
   const P = s.people, q = Math.abs(arg); if (!alive(s, p) || !alive(s, q)) return;
   if (arg > 0) { if (P.partner[p] || !couldBe(s, p, q)) return; P.partner[p] = q; P.partner[q] = p; P.rHeart[p]++; P.rHeart[q]++; const e = P.pair[p] = P.pair[q] = s.tell(KIND.partnered, [p, q], { spot: homeSpot(s, P.house[p]), why: [...between(s, p, q), sooner(s, p, q), sooner(s, q, p), single0(s, p), single0(s, q)] }); meet(s, p, q, dayOf(s.now), e); both(s, p, q, TIE.partner, 66 + roll(20, s.seed, LOVE, s.lot(p), s.lot(q), 1), 74 + roll(20, s.seed, LOVE, s.lot(p), s.lot(q), 2));
     // Somebody they buried is still theirs, but it is not who they mean now when they say "we".
     for (const [a, b] of [[p, q], [q, p]]) for (let i = a * TIES_EACH, z = i + TIES_EACH; i < z; i++) if (P.tKind[i] === TIE.partner && P.tTo[i] !== b) P.tKind[i] = TIE.friend;
-    remember(s, p, e, 78, q); remember(s, q, e, 76, p); P.why[p] = P.why[q] = e; if (P.want[p] === WANT.company) P.want[p] = WANT.rest; news(s, e, p, 'is with somebody', 4, [p, q]); s.diary.add(s.saturday(s.now + (60 + roll(420, s.seed, LOVE, s.lot(p), s.lot(q), 3)) * DAY, s.lot(p)), HEART, WAKE.couple, p, -q, P.rHeart[p]); return; }
+    remember(s, p, e, 78, q); remember(s, q, e, 76, p); P.why[p] = P.why[q] = e;
+    for (const x of [p, q]) if (P.want[x] === WANT.company) P.want[x] = WANT.rest;
+    news(s, e, p, 'is with somebody', 4, [p, q]);
+    if (P.house[p] !== P.house[q]) lookTogether(s, p, q, 60 + roll(420, s.seed, LOVE, s.lot(p), s.lot(q), 3));
+    return;
+  }
   // Their children come too, and anybody else's who would be left there with nobody grown.
   if (P.partner[p] !== q || P.house[p] === P.house[q]) return; const H = s.houses, B = s.homes, why = [P.pair[p]], mine = (x: number): number[] => { const all = s.members(P.house[x]).filter(c => c !== x), only = !all.some(c => s.age(c) > 17); return [x, ...all.filter(c => s.age(c) < 18 && (only || P.mother[c] === x || P.father[c] === x))]; }, a = mine(p), b = mine(q), n = a.length + b.length;
-  const alone = (x: number, l: number[]): boolean => H.size[P.house[x]] === l.length && !B.kind[H.home[P.house[x]]], ok = (h: number, who: number[]): boolean => fits(B.rooms[H.home[h]], n) && jobsOf(s, who).every(j => trip(homeSpot(s, h), s.posts.spot[j], s.posts.start[j], s.posts.end[j], H.car[h] > 0 || drives(s, who), s.mask).ok);
-  if (alone(p, a) && ok(P.house[p], b) && (!alone(q, b) || B.rooms[H.home[P.house[p]]] >= B.rooms[H.home[P.house[q]]] || !ok(P.house[q], a))) { joinHouse(s, b, P.house[p], why, 'moved in together'); return; } if (alone(q, b) && ok(P.house[q], a)) { joinHouse(s, a, P.house[q], why, 'moved in together'); return; }
-  const pay = steady(s, P.house[p]) / (H.size[P.house[p]] || 1) * a.length + steady(s, P.house[q]) / (H.size[P.house[q]] || 1) * b.length, home = findHome(s, n, jobsOf(s, [p, q]), Math.max(42000, Math.floor(pay * 42 / 100)), s.lot(p), homeSpot(s, P.house[p]), drives(s, [...a, ...b]), false, [...a, ...b]); if (home) setUp(s, [...a, ...b], home, why, 'moved in together'); else { P.want[p] = WANT.move; if (chance(85, 100, s.seed, LOVE, s.lot(p), s.now)) s.diary.add(s.saturday(s.now + 70 * DAY, s.lot(p)), HEART, WAKE.couple, p, -q, P.rHeart[p]); }
+  const who = [...a, ...b], jobs = jobsOf(s, who), car = drives(s, who), young = who.some(c => s.age(c) < 16);
+  const canStay = (x: number, own: number[]): boolean => {
+    const h = P.house[x], home = H.home[h], spot = B.spot[home];
+    if (H.size[h] !== own.length || B.kind[home] || !fits(B.rooms[home], n)) return false;
+    if (young && wayOver(s.mask) === NOTHING && YARD_SIDE[spot]) return false;
+    return jobs.every(j => trip(spot, s.posts.spot[j], s.posts.start[j], s.posts.end[j], car, s.mask).ok);
+  };
+  const here = canStay(p, a), there = canStay(q, b);
+  if (here && (!there || B.rooms[H.home[P.house[p]]] >= B.rooms[H.home[P.house[q]]])) joinHouse(s, b, P.house[p], why, 'moved in together');
+  else if (there) joinHouse(s, a, P.house[q], why, 'moved in together');
+  else {
+    const pay = steady(s, P.house[p]) / H.size[P.house[p]] * a.length + steady(s, P.house[q]) / H.size[P.house[q]] * b.length;
+    const home = findHome(s, n, jobs, Math.max(42000, Math.floor(pay * 42 / 100)), s.lot(p), homeSpot(s, P.house[p]), car, young, who);
+    if (!home) {
+      for (const x of [p, q]) if (P.want[x] === WANT.rest) P.want[x] = WANT.move;
+      if (!houseHunt(s, p, q)) lookTogether(s, p, q, 70);
+      return;
+    }
+    setUp(s, who, home, why, 'moved in together');
+  }
+  for (const x of [p, q]) if (P.want[x] === WANT.move) P.want[x] = WANT.rest;
 }
 /** The wake-up: it is over. One of them goes. */
 export function split(s: State, p: number, q: number, why: number[] = []): number {

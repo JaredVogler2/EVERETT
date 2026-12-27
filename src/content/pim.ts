@@ -1,7 +1,7 @@
 // Pim Roe. She hates talking in front of people and she has to ask a whole town
 // for something. Three days: a letter with an empty box in it, a day spent
 // collecting promises, and ten past six again.
-import type { Pid } from '../core/cast.ts';
+import { FERRY_CHANGE, FERRY_OFF, type Pid } from '../core/cast.ts';
 import { at, clockText } from '../core/clock.ts';
 import { pick } from '../core/dice.ts';
 import { DELL, HOLLIS, JO, KIT, NELL, PIM, TOLLY, went } from '../core/evening.ts';
@@ -37,7 +37,7 @@ const SEVEN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday
 const across = (s: Scene, year: number): Scene => porch(s).set('hangarInside', { year, bays: open(s.world) ? 3 : 0, four: String(g(s.world, 'four') ?? 'busy'), lamps: 'day', ...chalked(s.world, year) });
 export const pim1: Script = function* (s) {
   const w = s.world, story = w.story, ear = g(w, 'tuner') === 'pim', e = story.evening;
-  yield* s.live(at(17, 90)); w.town.tell({ k: 'retire', who: NELL }); w.town.tell({ k: 'hire', who: PIM, firm: 'crossing', role: 'pilot', spot: 'wheelhouse', start: 375, end: 1190, wage: 310_000 });
+  yield* s.live(at(17, 90)); w.town.tell({ k: 'retire', who: NELL }); w.town.tell({ k: 'hire', who: PIM, firm: 'crossing', role: 'pilot', spot: 'wheelhouse', start: FERRY_CHANGE, end: FERRY_OFF, wage: 310_000 });
   yield* s.live(LETTER20 + 17 * 60 + 58); lived(s, PIM); across(s, 20);
   s.moor('ferry', 'west').cut('ferry', PIM, 'ferry.nell', { t: LETTER20 + 18 * 60, look: 'ferry.cord', on: 'ferry', stance: 'helm', title: 'Friday', sub: 'Five winters on', weather: 'rain' });
   s.put(NELL, 'ferry.stool', { stance: 'perch', act: 'fold', gaze: 'ferry.ahead' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' }).thing('flask', 'ferry.chart');

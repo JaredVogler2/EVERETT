@@ -9,7 +9,7 @@ export interface HomeView { id: number; spot: SpotId; name: string; rent: number
 export interface JobView { firm: Firm; role: string; spot: SpotId; start: number; end: number; wage: number; since: number; apprentice: boolean }
 export type TieKind = 'partner' | 'parent' | 'child' | 'sibling' | 'housemate' | 'friend' | 'colleague' | 'neighbour' | 'rival' | 'acquaintance';
 /** How `from` holds `to`. The other side keeps its own account. */
-export interface Tie { to: Pid; kind: TieKind; trust: number; warmth: number; strain: number; met: number }   // each 0..100, met is an absolute minute
+export interface Tie { to: Pid; kind: TieKind; former?: 'housemate' | 'neighbour' | 'colleague'; trust: number; warmth: number; strain: number; met: number }   // each 0..100, met is an absolute minute
 export interface Whereabouts { pid: Pid; spot: SpotId; doing: 'sleeping' | 'home' | 'working' | 'commuting' | 'school' | 'caring' | 'shopping' | 'visiting' | 'out' | 'waiting' | 'away' | 'gone'; since: number; until: number; with: Pid[]; expectedBy: Pid | 0; note?: string }
 export type TownEventKind =
   | 'born' | 'died' | 'arrived' | 'left' | 'moved' | 'evicted' | 'partnered' | 'parted' | 'hired' | 'quit' | 'letgo' | 'retired' | 'applied' | 'accepted' | 'refused' | 'qualified' | 'ill' | 'well'
@@ -103,6 +103,8 @@ export interface Plate {
   ill: Pid[];
   /** The day they mean to leave Bellwether, or somebody they would go with does. Things can still change their mind. */
   leaving?: { t: number; why: string };
+  /** A day two people have picked to look for a shared home. They may not find one. */
+  lookingTogether?: { t: number; with: Pid };
   /** What they have been told in the last sixty days. A story here gets less certain as it travels, never different: `true` is false only when the thing has changed since. */
   heard: { belief: Belief; true: boolean }[];
   /** The last thirty days of anybody they have a tie to, newest first, twelve at most. Not what they were part of themselves, and not who said what to whom. */

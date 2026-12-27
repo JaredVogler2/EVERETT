@@ -8,7 +8,12 @@ import { clock, faults, id, must, never, town, wednesday, weekday, yard } from '
 
 const PRIYA = id('priya'), anybody = (t: Town): number => t.living().find(p => t.person(p)!.age > 20)!, TOWN_SIDE = ['workshopRow', 'frontNorth', 'frontSouth', 'riseFoot', 'riseMid', 'marshRow'];
 /** Grown up, in town, no car, and could start on Monday. */
-const free = (t: Town, k = 0): number => t.living().filter(p => { const v = t.person(p)!; return p > 63 && v.age > 24 && v.age < 50 && !v.car && !v.job && v.home && TOWN_SIDE.includes(v.home.spot); })[k];
+const free = (t: Town, k = 0, before = t): number => t.living().filter(p => {
+  const v = t.person(p)!;
+  if (p <= 63 || v.age <= 24 || v.age >= 50 || v.car || v.job || !v.home || !TOWN_SIDE.includes(v.home.spot)) return false;
+  const was = before === t ? v : before.person(p);
+  return was && !was.car && !was.job && was.home?.id === v.home.id;
+})[k];
 const job = (who: number, start: number, end: number): TownCommand => ({ k: 'hire', who, firm: 'kitchen', role: 'kitchen hand', spot: 'kitchen', start, end, wage: 170000 });
 /** The next so many ordinary weekdays, lived through. */
 function* weekdays(t: Town, n: number): Generator<number> { for (let d = Math.floor(t.now / DAY) + 1; n > 0; d++) { if (weekday(d * DAY) > 4) continue; n--; t.advance(d * DAY + 1439); yield d * DAY; } }
@@ -37,8 +42,12 @@ test('the last seat goes to whoever was on the pier first, and by lot when that 
 });
 
 test('a sailing fewer, and there are jobs you cannot have and jobs you cannot keep', () => {
-  const t = town(7), p = free(t), late = job(p, 630, 1160), some = [1, 2, 3, 4, 5, 6, 7, 8].map(k => free(t, k)); for (const q of some) must(t, job(q, 630, 1160)); t.advance(t.now + 21 * DAY); for (const q of some) assert.equal(t.person(q)!.job?.end, 1160, `${q} has started`);
-  must(t.clone(), late); must(t, { k: 'sailing', at: 1350, running: false, by: PRIYA }); const e = must(t, { k: 'sailing', at: 1180, running: false, by: PRIYA }).event;
+  const t = town(7), some = [1, 2, 3, 4, 5, 6, 7, 8].map(k => free(t, k)); for (const q of some) must(t, job(q, 630, 1160)); t.advance(t.now + 21 * DAY); for (const q of some) assert.equal(t.person(q)!.job?.end, 1160, `${q} has started`);
+  const before = t.clone(); must(t, { k: 'sailing', at: 1350, running: false, by: PRIYA }); const e = must(t, { k: 'sailing', at: 1180, running: false, by: PRIYA }).event;
+  // Some households buy a car the minute the last sailing is cut. Compare
+  // the same applicant on both timetables, still relying on the boat.
+  const p = free(t, 0, before), late = job(p, 630, 1160);
+  assert.ok(p); must(before, late);
   never(t, late, /could not get there and home again\. No boat fits those hours/); assert.equal(t.census().sailings, 5); assert.equal(t.sailings().find(x => x.at === 1180)!.running, false);
   const quits = t.events({ since: t.now, kinds: ['quit'] }).filter(x => x.why.includes(e)); assert.ok(quits.length > 0, 'somebody gives up their job over it'); for (const x of quits) assert.equal(x.note, 'no boat home any more');
   t.advance(t.now + 60 * DAY); const kept = some.filter(q => t.person(q)?.job?.end === 1160); for (const q of kept) assert.ok(t.person(q)!.car || yard(t.person(q)!.home!.spot), `${q} kept it, so they have a car or live over there now`); assert.ok(kept.length < some.length); for (const q of t.living()) { const v = t.person(q)!; if (v.job && v.home && !v.car && yard(v.job.spot) !== yard(v.home.spot) && v.job.end <= 1440) assert.ok(v.job.end <= 1090, `${q} finishes at ${clock(v.job.end)} on the other side`); }

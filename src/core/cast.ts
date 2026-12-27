@@ -44,9 +44,12 @@ export type Firm = 'works' | 'crossing' | 'buses' | 'parcels' | 'bait' | 'grocer
 const who = (id: Pid, key: string, first: string, last: string, pron: Pronoun, age: number, house: number, home: SpotId, skills: Skill[], temper: Principal['temper'], look: Look, work?: Principal['work'], car = false): Principal => ({ id, key, first, last, pron, age, house, home, skills, temper, look, ...(work ? { work } : {}), ...(car ? { car } : {}) });
 const day = (firm: Firm, role: string, spot: SpotId, start: number, end: number) => ({ firm, role, spot, start, end });
 
+/** The noon ferry reaches town at 12:29 and leaves again at 12:35. Bram takes the launch at two. */
+export const FERRY_CHANGE = 12 * 60 + 30, FERRY_OFF = 19 * 60 + 50, LAUNCH_CHANGE = 14 * 60, LAUNCH_OFF = 23 * 60;
+
 export const CAST: readonly Principal[] = [
   who(1, 'nell', 'Nell', 'Tarrant', 'she', 52, 1, 'riseFoot', ['boat', 'engine'], [6, 6, 8, 5, 6],
-    { h: 1.66, build: .58, skin: 0xb98463, hair: 0x8c8680, style: 'bun', top: 'peacoat', topC: 0x27384c, underC: 0xd9cdb2, legs: 'trousers', legsC: 0x3a3b40, feet: 'boots', feetC: 0x2f241d, hat: 'cap', hatC: 0x22303f }, day('crossing', 'pilot', 'wheelhouse', 375, 1190)),
+    { h: 1.66, build: .58, skin: 0xb98463, hair: 0x8c8680, style: 'bun', top: 'peacoat', topC: 0x27384c, underC: 0xd9cdb2, legs: 'trousers', legsC: 0x3a3b40, feet: 'boots', feetC: 0x2f241d, hat: 'cap', hatC: 0x22303f }, day('crossing', 'pilot', 'wheelhouse', FERRY_CHANGE, FERRY_OFF)),
   who(2, 'ari', 'Ari', 'Tarrant', 'he', 19, 1, 'riseFoot', ['electrical'], [4, 5, 6, 3, 9],
     { h: 1.78, build: .28, skin: 0xb07c5b, hair: 0x2a1d17, style: 'curls', top: 'jacket', topC: 0x8a5a2e, underC: 0xd8d2c4, legs: 'jeans', legsC: 0x34465e, feet: 'trainers', feetC: 0xcfc8ba, glasses: true, bag: 'satchel' }, day('parcels', 'night sorter', 'station', 1140, 1620)),
   who(3, 'kit', 'Kit', 'Hallow', 'he', 34, 2, 'wrenRoom', ['airframe', 'machine'], [6, 4, 9, 4, 7],
@@ -74,7 +77,7 @@ export const CAST: readonly Principal[] = [
   who(14, 'hollis', 'Hollis', 'Crane', 'he', 49, 9, 'riseMid', ['airframe', 'inspect'], [3, 8, 4, 8, 3],
     { h: 1.77, build: .82, skin: 0xc68f6d, hair: 0x4c4038, style: 'crop', top: 'shirt', topC: 0x8d9aa0, underC: 0xffffff, legs: 'trousers', legsC: 0x3b3a36, feet: 'boots', feetC: 0x2e2620, beard: 'moustache' }, day('works', 'foreman', 'floor', 450, 1080), true),
   who(15, 'tolly', 'Tolly', 'Beck', 'he', 19, 10, 'frontNorth', ['boat'], [6, 3, 8, 3, 6],
-    { h: 1.72, build: .5, skin: 0xe2b092, hair: 0xb4552d, style: 'curls', top: 'jumper', topC: 0x24464a, legs: 'trousers', legsC: 0x3a3a3c, feet: 'wellies', feetC: 0x2b3a34, hat: 'beanie', hatC: 0x7a2f24 }, day('crossing', 'deckhand', 'ferry', 375, 1190)),
+    { h: 1.72, build: .5, skin: 0xe2b092, hair: 0xb4552d, style: 'curls', top: 'jumper', topC: 0x24464a, legs: 'trousers', legsC: 0x3a3a3c, feet: 'wellies', feetC: 0x2b3a34, hat: 'beanie', hatC: 0x7a2f24 }, day('crossing', 'deckhand', 'ferry', FERRY_CHANGE, FERRY_OFF)),
   who(16, 'mabel', 'Mabel', 'Ostrow', 'she', 58, 11, 'grocer', ['trade'], [6, 5, 7, 6, 5],
     { h: 1.58, build: .7, skin: 0xe1b79b, hair: 0x9b8f86, style: 'curls', top: 'apron', topC: 0xd8cfb6, underC: 0xb06a5c, legs: 'skirt', legsC: 0x515a63, feet: 'shoes', feetC: 0x4a3527 }, day('grocer', 'owner', 'grocer', 420, 1140)),
   who(17, 'finch', 'Finch', 'Alder', 'he', 63, 12, 'hall', ['build', 'music'], [9, 3, 7, 5, 6],
@@ -118,7 +121,7 @@ export const CAST: readonly Principal[] = [
   who(36, 'walt', 'Walt', 'Dray', 'he', 59, 28, 'pump', ['machine', 'farm'], [4, 7, 5, 4, 4],
     { h: 1.76, build: .66, skin: 0xc79273, hair: 0x7f776e, style: 'thin', top: 'coverall', topC: 0x6b6250, underC: 0x7a2f24, legs: 'coverall', legsC: 0x6b6250, feet: 'boots', feetC: 0x33271f, hat: 'cap', hatC: 0x7a2f24 }),
   who(37, 'bram', 'Bram', 'Tull', 'he', 62, 29, 'frontNorth', ['boat', 'engine'], [8, 4, 6, 5, 5],
-    { h: 1.71, build: .62, skin: 0xb27d5e, hair: 0x8d857b, style: 'crop', top: 'raincoat', topC: 0xb9862e, underC: 0x31414f, legs: 'trousers', legsC: 0x31414f, feet: 'wellies', feetC: 0x24302a, beard: 'full', hat: 'cap', hatC: 0x31414f }, day('crossing', 'launchman', 'launch', 600, 1410)),
+    { h: 1.71, build: .62, skin: 0xb27d5e, hair: 0x8d857b, style: 'crop', top: 'raincoat', topC: 0xb9862e, underC: 0x31414f, legs: 'trousers', legsC: 0x31414f, feet: 'wellies', feetC: 0x24302a, beard: 'full', hat: 'cap', hatC: 0x31414f }, day('crossing', 'launchman', 'launch', LAUNCH_CHANGE, LAUNCH_OFF)),
   who(38, 'bix', 'Bix', 'Amara', 'he', 27, 24, 'frontSouth', ['music', 'build'], [6, 4, 7, 4, 7],
     { h: 1.88, build: .54, skin: 0x5a3829, hair: 0x17110f, style: 'locs', top: 'shirt', topC: 0xb9862e, underC: 0xe2d8c3, legs: 'trousers', legsC: 0x37332f, feet: 'shoes', feetC: 0x3f2d20 }, day('repair', 'repairer', 'repair', 600, 1080)),
 ];

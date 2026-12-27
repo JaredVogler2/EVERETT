@@ -67,7 +67,7 @@ export function recruit(s: State, j: number): void {
   // Then somebody new to the town, if there is such a person. A works can be a year without an inspector.
   if (n >= 1 && J.firm[j] !== FIRM.works || n >= 2 && (!J.trade[j] || chance(TRADE_FOUND[TRADES[J.trade[j] - 1]], 100, s.seed, SCARCE, own, key))) { const p = newcomer(s, j); if (p) { take(s, j, p, [J.why[j], ...gone]); return; } }
   if (n === NOTICED) J.why[j] = s.tell(KIND.nobody, [s.chief[J.firm[j]]].filter(b => b && s.here(b)), { spot: J.spot[j], say: `nobody has come about the job: ${s.words.list[J.name[j]]}`, why: [J.why[j], ...gone, J.firm[j] === FIRM.works ? s.worksWhy : 0] });
-  if (n >= 9 && J.firm[j] !== FIRM.works && !(OWNED.has(J.firm[j]) && !s.chief[J.firm[j]])) { J.shut[j] = 1; J.rev[j]++; return; }
+  if (n >= 9 && J.firm[j] !== FIRM.crossing && J.firm[j] !== FIRM.works && !(OWNED.has(J.firm[j]) && !s.chief[J.firm[j]])) { J.shut[j] = 1; J.rev[j]++; return; }
   s.diary.add(morning(s, 16 + roll(18, s.seed, SOON, own, key, 5), own), JOB, WAKE.hire, j, 0, J.rev[j]);
 }
 /** What has somebody looking for work. Not everything that happens to people does. */
@@ -103,11 +103,16 @@ function tradeFor(s: State, p: number, role: string, learner: boolean): number {
 const ONE_WHEEL = 'there is one wheel, and somebody else has it now';
 /** A place for somebody because a scene says so: the one they have, an empty one like it, or one made for them. A boat has one wheel, so whoever had that hands it over. */
 export function place(s: State, p: number, firm: number, role: string, spot: number, start: number, end: number, wage: number, learner: boolean, when: number): { e: number; j: number } {
-  const P = s.people, J = s.posts, name = s.words.id(role), trade = firm === FIRM.works ? tradeFor(s, p, role, learner) : 0, night = trade && start >= hm(12) ? 1 : 0, like = (k: number): boolean => J.firm[k] === firm && (trade ? J.trade[k] === trade : J.name[k] === name);
+  const P = s.people, J = s.posts, name = s.words.id(role), trade = firm === FIRM.works ? tradeFor(s, p, role, learner) : 0, night = trade && start >= hm(12) ? 1 : 0;
+  // An empty morning watch does not entitle a new pilot to the afternoon one.
+  const wheel = spot === AT.wheelhouse || spot === AT.launch;
+  const like = (k: number): boolean => J.firm[k] === firm && (wheel
+    ? J.spot[k] === spot && J.days[k] === WEEKDAYS_ONLY && J.start[k] < end && J.end[k] > start
+    : trade ? J.trade[k] === trade : J.name[k] === name);
   const said = P.coming[p] ? declines(s, p) : 0, set = (k: number): void => { J.start[k] = start; J.end[k] = end; J.moved[k] = J.cut[k] = 0; J.spot[k] = spot; J.wage[k] = wage; }; let j = P.post[p];
   if (j && like(j) && !J.learner[j] === !learner) { set(j); replan(s, P.house[p], tonight(s.now)); return { e: said || s.tell(KIND.hired, [p], { spot, n: wage, say: role, why: [P.got[p]] }), j }; }
   let gap = 1e9, kind = 0; j = 0; for (let k = 1; k <= J.n; k++) { if (!like(k)) continue; kind ||= k; if (J.shut[k] || J.who[k] || !J.learner[k] !== !learner || J.night[k] !== night || J.days[k] !== WEEKDAYS_ONLY) continue; const d = Math.abs(J.start[k] - start) + Math.abs(J.end[k] - end); if (d < gap) { gap = d; j = k; } }
-  let had = 0; if (!j && (spot === AT.wheelhouse || spot === AT.launch)) for (let k = 1; k <= J.n && !j; k++) if (like(k) && !J.shut[k] && J.who[k] && J.days[k] === WEEKDAYS_ONLY && J.start[k] < end && J.end[k] > start) { j = k; had = J.who[k]; }
+  let had = 0; if (!j && wheel) for (let k = 1; k <= J.n && !j; k++) if (like(k) && !J.shut[k] && J.who[k]) { j = k; had = J.who[k]; }
   if (!j) { j = J.add(); J.lot[j] = s.luck(MADE, s.lot(p), dayOf(s.now)); J.firm[j] = firm; J.days[j] = WEEKDAYS_ONLY; J.open[j] = s.now; J.learner[j] = learner ? 1 : 0; J.trade[j] = trade; J.night[j] = night; J.role[j] = trade ? learner ? 0 : 1 : J.role[kind]; J.skill[j] = trade ? TRADE_SKILL[TRADES[trade - 1]] + 1 : J.skill[kind]; }
   J.name[j] = name; set(j); const e = take(s, j, p, [said], when);
   if (had) if (P.coming[had] === j) { P.coming[had] = 0; P.why[had] = s.tell(KIND.letgo, [had], { spot, say: ONE_WHEEL, why: [e] }); if (!P.post[had]) { s.look(had, true); P.want[had] = WANT.work; } } else leaveJob(s, had, 'letgo', [e], ONE_WHEEL);
@@ -390,7 +395,9 @@ export function levels(s: State): void {
 export function quarter(s: State, m: number): void { for (let f = 0; f < FIRMS.length; f++) if (f !== FIRM.works) s.diary.add(morning(s, roll(9, s.seed, TEMPLATE, f, m, 9), f + 1), JOB, WAKE.books, f, m); }
 /** The wake-up: too many hands, or too few. A place with nobody left in it starts again from the jobs it had. */
 export function books(s: State, f: number): void {
-  if (f === FIRM.kitchen && !s.worksOpen && kitchenShut(s)) return;
+  // The boat board opens and closes these posts. A quarterly review must
+  // never copy a pilot's job, especially while the ferry is laid up.
+  if (f === FIRM.crossing || f === FIRM.kitchen && !s.worksOpen && kitchenShut(s)) return;
   const J = s.posts, open: number[] = []; let count = 0; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && !J.shut[j]) { count++; if (!J.who[j]) open.push(j); }
   const want = Math.max(1, Math.round(s.aimed[f] * Math.min(1200, Math.max(400, s.level[f])) / 1000)), over = count - want, slack = Math.max(1, Math.floor(want / 40));
   if (over > slack) { let k = Math.min(over, Math.max(1, Math.floor(want / 25))); for (const j of open) if (k > 0) { J.shut[j] = 1; J.rev[j]++; k--; } if (k > 0) { const l: number[] = []; for (let j = 1; j <= J.n; j++) if (J.firm[j] === f && started(s, j) && J.who[j] !== s.chief[f]) l.push(j); l.sort((a, b) => J.since[b] - J.since[a] || bits(s.seed, FIRST_BACK, s.lot(J.who[a])) - bits(s.seed, FIRST_BACK, s.lot(J.who[b]))); const e = l.length ? s.tell(KIND.policy, s.chief[f] ? [s.chief[f]] : [], { spot: J.spot[l[0]], n: k, say: `fewer hands at the ${NAMES[f]}`, why: [!s.worksOpen && (f === FIRM.kitchen || f === FIRM.scrap) ? s.worksWhy : 0] }) : 0; for (const j of l.slice(0, k)) leaveJob(s, J.who[j], 'letgo', [e], '', false); } }
