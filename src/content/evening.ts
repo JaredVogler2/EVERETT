@@ -169,6 +169,10 @@ function* radio(s: Scene) {
   s.me({ look: 'ferry.radio', act: 'take', at: 'ferry.radio' }).hear('radioIn', undefined, { at: 'ferry.radio' });
   ruthRings(s);
   learn(s, 'busCannotWait');
+  // Only Nell hears this. From Dell's seat there's just a thumb hesitating
+  // over the switch, unless Nell herself lets something slip.
+  s.think(knows(s, 'sock') ? 'Ari’s probably still looking for that sock.'
+    : 'Ari made me swear. “First night at the parcels shed, Ma. Let me get there myself.”');
   const { a } = yield* s.ask('radio', [
     { id: 'ari', say: 'Tell her Ari’s coming for the 6:20', on: 'ferry.radio', how: 'talk', aside: 'You promised him you wouldn’t.' },
     { id: 'off', say: 'Say nothing about Ari', on: 'ferry.radio', how: 'put' },

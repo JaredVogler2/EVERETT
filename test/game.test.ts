@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, quickly } from '../src/core/game.ts';
+import { clockText } from '../src/core/clock.ts';
 import { rig } from '../src/content/rig.ts';
 import { evening, EVENING } from '../src/core/evening.ts';
 import { roll } from '../src/core/dice.ts';
@@ -27,6 +28,41 @@ test('every one of the eight evenings plays to the end and agrees with the rules
     const g = Game.create(rig(), 4); play(g, direct(p, r, d));
     const { record, ...facts } = evening({ pilot: p, runner: r, driver: d } as never); void record;
     assert.deepEqual(g.world.story.evening, facts, `${p} ${r} ${d}`);
+  }
+});
+
+test('Nell remembers what Ari asked in private before deciding whether to say it on the radio', () => {
+  for (const sock of [false, true]) {
+    const g = Game.create(rig(), 3);
+    if (sock) g.act('sock');
+    const view = g.act('radio');
+    assert.equal(view.key, 'nell/radio');
+    const thought = view.beats.find(b => b.b === 'think');
+    assert.ok(thought?.b === 'think');
+    assert.match(thought.text, sock ? /Ari.*sock/ : /Ari.*parcels shed.*Ma.*myself/);
+    assert.ok(!view.beats.some(b => b.b === 'say' && /Ari/.test(b.text)));
+    g.act('off');
+    assert.equal(g.world.story.flags['evening.toldAri'], undefined);
+  }
+});
+
+test('Kit’s first minute in words starts back at the crossing, before the run', () => {
+  for (const pilot of ['wait', 'sail']) {
+    const g = Game.create(rig(), 3);
+    const pick = direct(pilot, 'keep', 'leave');
+    let last = g.view.t;
+    while (g.view.scene === 'nell') { last = g.view.t; g.act(pick(g.view)); }
+    const v = g.view;
+    assert.equal(v.scene, 'kit');
+    const i = v.beats.findIndex(b => b.b === 'cut' && b.who === v.who);
+    const cut = v.beats[i];
+    assert.ok(cut?.b === 'cut');
+    assert.deepEqual(linesOf(v.beats.slice(i), name)[0], { kind: 'time', text: clockText(cut.t) });
+    if (pilot === 'wait') {
+      assert.equal(cut.t, last - 1);
+      assert.equal(v.acts.find(a => a.id === 'run')?.cost, 1);
+      assert.equal(g.act('run').t, last);
+    }
   }
 });
 

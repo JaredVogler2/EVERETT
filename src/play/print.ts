@@ -24,7 +24,11 @@ export function lineOf(b: Beat, name: Namer): Line | null {
     case 'do': return b.text ? { kind: 'see', text: b.text } : null;
     case 'thing': return b.text ? { kind: 'see', text: b.text } : null;
     case 'clock': return { kind: 'time', text: clockText(b.t) };
-    case 'cut': return b.title ? { kind: 'card', text: b.title + (b.sub ? '\n' + b.sub : '') } : null;
+    case 'cut':
+      if (b.title) return { kind: 'card', text: b.title + (b.sub ? '\n' + b.sub : '') };
+      // A fresh point of view can begin before the previous one ended.
+      // Match the clock shown on stage, even if no minute has ticked yet.
+      return b.fresh && b.who && b.place !== 'under' ? { kind: 'time', text: clockText(b.t) } : null;
     case 'card': return { kind: 'card', text: b.title + (b.sub ? '\n' + b.sub : '') };
     default: return null;
   }
