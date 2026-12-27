@@ -24,14 +24,16 @@ Open `http://127.0.0.1:4181`. A mouse, a keyboard or a finger is enough. There i
 
 If a picture is too much for the machine, the door offers the same game in words. In the pause there are settings for sound, motion, text size and picture quality.
 
-The game is still being built. What has been proved so far, and what has not, stands in [the ledger](PROGRESS.md). So far it has only been tried in Chromium, with phones emulated, and not yet on a real one.
+For a desktop copy you can open without a server, run `npm run portable` and open `dist/EVERETT.html`. Before moving that file or changing browsers, choose **Pause → Your town → Take it with you**. On the other side choose **Bring one in**. The [runbook](docs/RUNBOOK.md) covers settings, install paths and offline play.
+
+This is a development build. [The ledger](PROGRESS.md) records the tests, including Chromium and Linux WebKit. Phone views are emulated. Physical iPhone testing and the public release review are still open.
 
 ## For whoever works on it
 
 - **The assignment** · [One launch prompt](START_HERE.md) covers [all 22 implementation briefs](prompts/) and resumes from [the ledger](PROGRESS.md).
 - **How it is made** · [Architecture](docs/ARCHITECTURE.md), [the picture](docs/RENDERER.md), [the look](docs/LOOK.md), [people](docs/PEOPLE.md), [where everything comes from](docs/ASSETS.md).
 - **Play the short study it began as** · With Node 20+ run `node tools/portable.mjs`. Open `dist/EVERETT_First_Crossing.html` in a browser. Alternatively, serve the repository with `python3 -m http.server 4173 --bind 127.0.0.1` and open [the study](http://127.0.0.1:4173/study/). Sound is optional. The circular arrow replays the short experiment. No account, API keys or downloads during play.
-- **Test the rules** · Run `npm test` (about twenty minutes) and `node tools/program.mjs --check`. `node tools/smoke.mjs` plays the built game in a browser, by key and by touch, and `node tools/lives.mjs` plays every life in it. The stricter `--release` check is expected to fail while full-game gates are open. The reader reports local progress. It does not launch a cloud job.
+- **Test the rules** · Run `npm test` and `node tools/program.mjs --check`. The full suite includes decades of simulation. For browser tests first run `npx playwright install chromium webkit`. `node tools/smoke.mjs` plays by key and by touch. `node tools/lives.mjs --eyes` checks the actors and camera. The stricter `--release` check is expected to fail while full-game gates are open.
 
 ## Try the Butterfly Effect in the study
 

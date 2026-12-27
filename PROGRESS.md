@@ -50,6 +50,8 @@ From a clean build the bell is pulled by key and by touch and heard on the other
 ## 01 · One clock for every life
 Status: active
 Evidence: [one clock](evidence/01.md)
+
+27 December · `node tools/evenings.ts`, then `--order`, `--one` and `--why wait,give,leave` on rules 7. The same eight arrivals, missed rides and promises. New world digests. Next compare the staged versions on both screens.
 The same answers give the same world on five clocks, with 28 pauses, and in any storage order, and what is drawn keeps to the same minute. Open: nobody has been asked whether the eight evenings make sense to them.
 
 ## 04 · A town of people with somewhere to be
@@ -82,6 +84,12 @@ Status: active
 Evidence: [WebGL readback and worker recovery](evidence/19.md)
 
 `node tools/atlas-check.mjs --before .cache/original --site .cache/film1 --tier low` on Chromium and software EGL measured 50 → 6 simultaneous decoded scans. Every finished pixel matched. See the report for flags. `node --test test/sheets.test.ts test/link.test.ts test/shop.test.ts` exercises failures and retries. Next measure higher detail, long sessions and real hardware. A capped queue says nothing about phone temperature or speed.
+
+## 20 · Local builds and Side Quests material
+Status: active
+Evidence: [site and file trials](evidence/20.md)
+
+`npm run build`, `node tools/pause-check.mjs --site dist/game --only 'site paths' --jobs 1`, `npm run portable` and `node tools/portable-check.mjs` worked offline in Chromium on the builds identified in the report. [Runbook](docs/RUNBOOK.md) and [copy for owner review](showcase/README.md). Next retest the final package and check the pictures at both editorial sizes. No publication.
 
 ## The visual program
 
