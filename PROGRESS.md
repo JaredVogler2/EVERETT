@@ -56,6 +56,18 @@ Evidence: [one clock](evidence/01.md)
 27 December · `node tools/evenings.ts`, then `--order`, `--one` and `--why wait,give,leave` on rules 7. The same eight arrivals, missed rides and promises. New world digests. Next compare the staged versions on both screens.
 The same answers give the same world on five clocks, with 28 pauses, and in any storage order, and what is drawn keeps to the same minute. Open: nobody has been asked whether the eight evenings make sense to them.
 
+## 02 · A place worth crossing
+Status: active
+Evidence: [the ferry, movement and first six choices](evidence/02.md)
+
+The route from gate to wheelhouse passed, including two paths through the waiting crowd. Four input tests passed. The same 84 button layouts passed in each browser at the original and enlarged type sizes. The [opening inspection](evidence/look/opening/README.md) records both screens, their movement and the ten largest problems. The uncut return walk and physical phones remain open.
+
+## 03 · One evening from three bodies
+Status: active
+Evidence: [the eight routes](evidence/03.md)
+
+WebKit took 141 key presses through the eight text routes and reached eight distinct towns matching the rules. The moving camera also exposed a close pass between Jo and Kit. His waiting spot changed. Recheck both versions of the gift and the held bus with the camera following every step. A cold viewer still needs to watch without sound.
+
 ## 04 · A town of people with somewhere to be
 Status: active
 Evidence: [the town](evidence/04.md)
