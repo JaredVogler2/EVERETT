@@ -6,7 +6,7 @@ import type { Zone } from '../kit.ts';
 import type { PlacedLight } from '../lamps.ts';
 import { LAMP_COUNT, look, skyToward } from '../look.ts';
 import { rays, type Bulb, type Weather } from './field.ts';
-import { CELL, half, LEVELS, OPEN, OPEN_RAYS, RAYS, type Baked, type Room } from './mill.ts';
+import { between, CELL, half, LEVELS, OPEN, OPEN_RAYS, RAYS, type Baked, type Room } from './mill.ts';
 import type { Patches } from './patches.ts';
 
 export const ROOMS = 8; const SIDE = 4, WIDE = CELL * SIDE, TALL = LEVELS * 4;
@@ -26,7 +26,7 @@ export const bounced = {
   /** Which room each lamp hangs in, or −1. */ uLampRoom: { value: Array.from({ length: LAMP_COUNT }, () => -1) },
 };
 
-interface Den { room: Room; key: string; group: Object3D | null; data: Uint16Array | null; y: number; h: number; cell: number; /** The question still out, if there is one. */ ask: number; shown: Mood | null; pending: Mood | null; /** Something in it has changed, and when. */ bad: boolean; at: number }
+interface Den { room: Room; key: string; group: Object3D | null; data: Uint16Array | null; y: number; h: number; cell: number; /** The question still out, if there is one. */ ask: number; shown: Mood | null; pending: Mood | null; /** Something in it has changed, and when. */ bad: boolean; at: number; /** Somebody has seen to a lamp: from what light, to what, and how far that is. */ from?: Uint16Array; to?: Uint16Array; over?: number }
 interface Mood { sun: [number, number, number]; light: number; tone: number; sky: number; lamp: number; lamps: string }
 /** Not rooms, whatever they say: more roof than wall. */
 const AIRY = new Set(['shelter', 'crib', 'gus.porch', 'catwalk', 'bus shed']);
@@ -59,6 +59,7 @@ export class Bounce {
   }
   /** Hand over what has come in. Only the rooms that changed. */
   flush(r: WebGLRenderer, dt: number) {
+    for (const d of this.dens.values()) if (d.to && d.from) { d.over = Math.min(1, d.over! + dt / .4); d.data = d.over < 1 ? between(d.from, d.to, d.over) : d.to; if (d.over >= 1) d.from = d.to = undefined; if (!this.fresh.includes(d)) this.fresh.push(d); }
     const to = this.wide ? 1 : 0, on = bounced.uOpenOn; on.value = to > on.value ? Math.min(to, on.value + (look.uFade.value > .9 ? 1 : dt / 1.6)) : to; if (!this.fresh.length) return; const gl = r.getContext() as WebGL2RenderingContext;
     for (const d of this.fresh.splice(0)) { if (!d.data) continue; if (d === this.out) { outside.image.data = d.data; outside.needsUpdate = true; continue; } if (d.cell < 0) continue; const n = d.room.cells * CELL, x0 = d.cell % SIDE * CELL, z0 = Math.floor(d.cell / SIDE) * CELL, row = n * 4; for (let z = 0; z < n; z++) for (let y = 0; y < TALL; y++) { const from = (z * TALL + y) * row; shelf.set(d.data.subarray(from, from + row), (((z0 + z) * TALL + y) * WIDE + x0) * 4); }
       const own = (r.properties.get(rooms as Texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!own) continue; r.state.activeTexture(gl.TEXTURE0); r.state.bindTexture(gl.TEXTURE_3D, own); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage3D(gl.TEXTURE_3D, 0, x0, 0, z0, n, TALL, n, gl.RGBA, gl.HALF_FLOAT, d.data); }
@@ -68,7 +69,9 @@ export class Bounce {
     for (const d of this.dens.values()) if (d.ask === r.ask) { d.ask = 0; if (!r.baked) { d.pending = null; return; } this.take(d, r.baked); return; }
   }
   private take(d: Den, b: Baked) {
-    d.data = b.data; d.y = b.y; d.h = b.h; d.shown = d.pending; d.pending = null;
+    // A sky takes hours. A lamp takes a moment, and so do walls that were lit by one.
+    if (d.data && d.data.length === b.data.length && d.cell >= 0 && d.shown && d.pending && d.shown.lamps !== d.pending.lamps && look.uFade.value < .9) { d.from = d.data.slice(); d.to = b.data; d.over = 0; d.y = b.y; d.h = b.h; d.shown = d.pending; d.pending = null; return; }
+    d.to = undefined; d.data = b.data; d.y = b.y; d.h = b.h; d.shown = d.pending; d.pending = null;
     if (d === this.out) { if (b.floor) { const f = floor.image.data as unknown as Uint16Array; for (let i = 0; i < f.length; i++) f[i] = half(b.floor[i]); floor.needsUpdate = true; } bounced.uOpenAt.value.set(d.room.x - d.room.w / 2, d.room.z - d.room.d / 2, 1 / d.room.w, 1 / d.room.d); this.wide = true; } if (!this.fresh.includes(d)) this.fresh.push(d);
   }
 

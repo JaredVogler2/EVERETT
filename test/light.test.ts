@@ -2,7 +2,9 @@
 import assert from 'node:assert/strict'; import { test } from 'node:test';
 import { Kit } from '../src/render/kit.ts';
 import { patchesOf } from '../src/render/bounce/patches.ts';
-import { Mill, half } from '../src/render/bounce/mill.ts';
+import { between, Mill, half } from '../src/render/bounce/mill.ts';
+import { PIECES } from '../src/render/pieces/landing/index.ts';
+import { SWITCHED } from '../src/play/layout.ts';
 import { RAYS } from '../src/render/bounce/mill.ts';
 import { reach, type Bulb, type Field, type Weather } from '../src/render/bounce/field.ts';
 
@@ -39,3 +41,14 @@ test('daylight comes in where the window is, and thins out on the way', () => {
 test('the same room twice is the same room', () => { const a = room(true, DAY).baked, b = room(true, DAY).baked; assert.deepEqual(a.data, b.data); });
 
 test('half floats come back as they went', () => { const back = (h: number) => { const s = h & 0x8000 ? -1 : 1, e = h >> 10 & 31, m = h & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : 0; }; for (const v of [0, .001, .02, 1, -1, 3.75, -.33, 900]) assert.ok(Math.abs(back(half(v)) - v) <= Math.abs(v) * .001 + 1e-4, String(v)); });
+
+test('from one light to another there is nothing in between that was in neither', () => {
+  const back = (h: number) => { const s = h & 0x8000 ? -1 : 1, e = h >> 10 & 31, m = h & 1023; return e ? s * 2 ** (e - 15) * (1 + m / 1024) : 0; }, A = [0, .02, 3, .4, -.2, .3, -1], B = [.5, .5, .01, .4, -.9, -.3, 2], a = Uint16Array.from(A, half), b = Uint16Array.from(B, half);
+  assert.deepEqual(between(a, b, 0), a); assert.deepEqual(between(a, b, 1), b); let was = A.map((_, i) => back(a[i]));
+  for (let k = .1; k < .999; k += .1) { const now = [...between(a, b, k)].map(back); now.forEach((v, i) => { const up = B[i] >= A[i]; assert.ok(up ? v >= was[i] - 1e-6 && v <= B[i] + .002 : v <= was[i] + 1e-6 && v >= B[i] - .002, `${A[i]} to ${B[i]}: ${v} at ${k.toFixed(1)}`); }); was = now; }
+});
+
+test('lights out in the attic, and only the lamp over the sink is left', () => {
+  const lamps = PIECES.wrenRoom({ door: false }).lights, out = (names: string[]) => lamps.filter(l => SWITCHED.some(([n, at, by]) => names.includes(n) && l.at.every((v, i) => Math.abs(v - at[i]) < by[i]))).map(l => l.name).sort(), all = lamps.map(l => l.name).sort();
+  assert.deepEqual(all, ['wren.kitchen', 'wren.lamp', 'wren.room', 'wren.sewing']); assert.deepEqual(out(['wrenLamp']), ['wren.lamp']); assert.deepEqual(out(['wrenLamp', 'wrenTable']), ['wren.lamp', 'wren.room', 'wren.sewing']);
+});

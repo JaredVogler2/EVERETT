@@ -13,7 +13,9 @@ export interface Build { stand: number; torso: number }
 const UP = new Vector3(0, 1, 0), HALF = Math.PI / 2;
 interface Turn { at: () => Vector3; k: number; rate: number; hold: boolean; edge: number }
 const seated = (s: Stance, w?: Where): number => s === 'sit' || s === 'drive' || s === 'perch' || s === 'lie' ? w?.h || (s === 'lie' ? .5 : .46) : 0;
-const tall = (s: Stance, seat: number, b: Build): number => s === 'lie' ? seat + .14 : seat ? seat + b.torso : s === 'kneel' ? b.stand * .62 : s === 'crouch' ? b.stand * .5 : b.stand;
+/** In a bed there is a pillow under the head, and you see over the covers. A bench is only as high as it is. */
+const PILLOW = .48;
+const tall = (s: Stance, seat: number, b: Build): number => s === 'lie' ? seat + (seat > PILLOW ? .3 : .14) : seat ? seat + b.torso : s === 'kneel' ? b.stand * .62 : s === 'crouch' ? b.stand * .5 : b.stand;
 const fenced = (s: Stance, w: Where): [number, number, number, number] | null => { const f = w.face - w.body.deck.ry; return s === 'lie' ? [f, 1.75, -.7, 1.3] : s === 'sit' || s === 'drive' || s === 'perch' ? [f, 2.35, -1.1, 1.1] : null; };
 
 /** A picture: from where, which way, how crooked and how wide. */

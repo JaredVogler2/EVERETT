@@ -37,6 +37,8 @@ type Of<K extends Beat['b']> = Extract<Beat, { b: K }>;
 const SETUP = new Set<Beat['b']>(['be', 'thing', 'ride', 'set', 'sky', 'music']);
 /** Beats that put the stage in order and take no time. */
 const sets = (b: Beat): boolean => SETUP.has(b.b) || (b.b === 'do' && !!b.loop && !b.text);
+/** Beds with covers on them, by the room they are in and in the order it wants to know. */
+const BEDS: Record<string, readonly Handle[]> = { wrenRoom: ['wren.bed', 'wren.odie', 'wren.tam'] };
 /** A place is often described before everybody has been put in it, and nobody should come out of the air for that. So whatever only sets the stage and comes before anything happens belongs to the cut as well. Once somebody has had a thought about it, that is only true of people who were not there yet. */
 function already(setup: Beat[], b: Beat[], from: number): Beat[] {
   const there = new Set<number>(), came = new Set<number>(), out: Beat[] = []; let thought = false; for (const s of setup) if (s.b === 'be' && s.mark) there.add(s.who);
@@ -76,7 +78,7 @@ export class Performer {
   /** Where the eyes go when they are told to look at it. */
   sight(h: Handle, out = new Vector3()): Vector3 { return h.startsWith('under.desk') ? this.c.set.deep.desk.glance(h.slice(11), out) : this.point(h, out); }
   /** Somewhere to tie a thread. To a person, it's round the wrist. */
-  knot(h: Handle, out = new Vector3()): Vector3 { if (h.startsWith('under.desk.')) return this.c.set.deep.desk.where(h.slice(11), out, true); this.point(h, out); if (h.startsWith('p:')) out.y -= .62; else if (!h.includes(':') && !h.startsWith('under.') && this.c.set.where(h).stand) out.y -= .3; return out; }
+  knot(h: Handle, out = new Vector3()): Vector3 { if (h.startsWith('under.desk.')) return this.c.set.deep.desk.where(h.slice(11), out, true); this.point(h, out); if (h.startsWith('p:')) out.y -= Math.min(.62, .1 + .25 * out.distanceTo(this.c.eye.at)); else if (!h.includes(':') && !h.startsWith('under.') && this.c.set.where(h).stand) out.y -= .3; return out; }
   /** What a thread could be wound round: somebody's wrist, whichever of them is more in the picture, or the thing itself. */
   wrist(h: Handle): () => Vector3 {
     const p = /^p:(\d+)$/.exec(h), out = new Vector3(), a = this.c.actors, e = this.c.eye; if (!p) return () => this.point(h, out); const pid = Number(p[1]), seen = (n: 'handL' | 'handR') => { const q = a.point(pid, n); return q ? out.copy(q).sub(e.at).normalize().dot(e.ahead) : -2; }, hand = seen('handL') > seen('handR') ? 'handL' : 'handR';
@@ -95,7 +97,7 @@ export class Performer {
   }
   /** Everybody and everything the way a tableau has them, all at once. Whoever is looking stays where they are. */
   async stand_(s: Tableau, t: number, scene: string, gone: () => boolean): Promise<void> {
-    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), Object.entries(s.sets)), c.actors.ready(cast)]); if (gone()) return;
+    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), [...this.covers(s.place, new Map<number, { mark?: Handle; stance?: string; act?: string }>([[s.you.pid, s.you], ...Object.entries(s.cast).map(([pid, p]): [number, typeof p] => [Number(pid), p])])), ...Object.entries(s.sets)]), c.actors.ready(cast)]); if (gone()) return;
     light.uMemory.value = s.sets.memory?.on ? 1 : 0; for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, t, 0, c.eye.at, c.eye.ahead);
     c.actors.only(new Set(cast)); for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p); c.things.clear(new Set(Object.keys(s.things))); for (const [id, x] of Object.entries(s.things)) void c.things.put(id, x.at, x.state);
   }
@@ -404,11 +406,17 @@ export class Performer {
     if (to <= this.t + .001) return; const from = this.t, d = to - from; if (d > 200) { this.t = to; this.limit = to + .85; return; }
     this.limit = to; this.passing = true; const s = clamp(.8 + d * .85, 1.1, 5.4); await this.c.pulse.tween(s, k => { this.t = from + d * (d < 1.6 ? k : smooth(k)); }, true); this.passing = false; this.t = to; this.limit = to + .85; this.c.captions.tick(clockText(to));
   }
+  /** Covers go over whoever is in bed, as far as they reach, and lie flat over nobody. */
+  private covers(place: string, all: Map<number, { mark?: Handle; stance?: string; act?: string }>): [string, Options][] {
+    const beds = BEDS[place]; if (!beds) return []; const lie = [...all].filter(([, p]) => p.stance === 'lie' && !!p.mark && beds.includes(p.mark)), long = beds.map(m => { const who = lie.find(([, p]) => p.mark === m)?.[0], p = who === undefined ? undefined : this.c.actors.people[who]; return p ? height(p).toFixed(2) : '0'; });
+    return [[place, { abed: long.join(','), ...(lie.length && lie.every(([, p]) => p.act === 'sleep') ? { asleep: true } : {}) }]];
+  }
   /** Leaving one pair of eyes for another. */
   private async change(x: Of<'cut'>, setup: Beat[], v: View, gone: () => boolean) {
     const c = this.c, first = !this.started, under = this.place === 'under', into = x.place === 'under', before = { you: this.you, t: this.t, at: c.eye.at.clone(), ahead: c.eye.ahead.clone(), body: c.eye.body, feet: c.eye.feet.clone(), yaw: c.eye.yaw, stance: c.eye.stance };
     // Somebody else, about now, and not far off: there is a way there. Nobody flies back to themselves. They walk there if it is only a step, and otherwise it is a blink.
-    const about = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && !SEALED.has(this.place) && !SEALED.has(x.place), dark = light.uFade.value > .95, near = about && !dark && x.who !== before.you, self = about && x.who === before.you, on = self && !dark && this.goesOn(x, setup), said = setup.filter((s): s is Of<'set'> => s.b === 'set').map((s): [string, Options] => [s.piece, s.opt]); this.started = true;
+    const about = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && !SEALED.has(this.place) && !SEALED.has(x.place), dark = light.uFade.value > .95, near = about && !dark && x.who !== before.you, self = about && x.who === before.you, on = self && !dark && this.goesOn(x, setup), lying = new Map<number, { mark?: Handle; stance?: string; act?: string }>([[x.who, { mark: x.mark, stance: x.stance }]]), said = setup.filter((s): s is Of<'set'> => s.b === 'set').map((s): [string, Options] => [s.piece, s.opt]); this.started = true;
+    for (const s of setup) if (s.b === 'be' && s.mark) lying.set(s.who, { mark: s.mark, stance: s.stance }); else if (s.b === 'do') { const l = lying.get(s.who); if (l) l.act = s.act; } said.unshift(...this.covers(x.place, lying));
     c.captions.clear(); if (!near && !on && !first && !this.washed) await c.curtain.fade(1, self ? .3 : .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
     const here = new Set<number>([x.who]); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
     if (x.fresh) { c.set.forget(); said.unshift(...x.fresh); } c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])])]); if (gone()) return;

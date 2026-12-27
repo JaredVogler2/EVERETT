@@ -18,6 +18,8 @@ interface Kept { room: Room; field: Field | null; stale: boolean; hung: string; 
 export const rung = (l: number): number => 1.1 * (2 ** (l / 1.6) - 1) + .3;
 const f32 = new Float32Array(1), u32 = new Uint32Array(f32.buffer);
 export function half(v: number): number { f32[0] = v; const x = u32[0], s = x >>> 16 & 0x8000, e = (x >>> 23 & 255) - 112; if (e <= 0) return s; if (e >= 31) return s | 0x7bff; return s | e << 10 | x >>> 13 & 0x3ff; }
+/** Some of the way from one light to another. Half floats of one sign lie in order, so nobody has to unpack them. What changes its sign goes by way of nothing. */
+export function between(a: Uint16Array, b: Uint16Array, k: number): Uint16Array { const out = new Uint16Array(a.length); for (let i = 0; i < a.length; i++) { const x = a[i], y = b[i]; out[i] = (x ^ y) & 0x8000 ? k < .5 ? x & 0x8000 | (x & 0x7fff) * (1 - 2 * k) : y & 0x8000 | (y & 0x7fff) * (2 * k - 1) : x + (y - x) * k; } return out; }
 
 export class Mill {
   readonly parts = new Map<string, Part>(); readonly rooms = new Map<string, Kept>(); private grids = new Map<string, Grid>();

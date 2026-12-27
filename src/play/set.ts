@@ -241,10 +241,10 @@ export class TownSet {
     if ((this.lampAge += dt) > .2) {
       this.lampAge = 0; this.lamps.length = 0;
       for (const b of Object.values(this.bodies)) { if (!b.group.visible) continue; for (const p of b.parts.values()) { if (!p.mesh.visible) continue; if (b === this.land) this.lamps.push(...p.lights); else for (const l of p.cut.lights) this.lamps.push(placeLight({ ...l, at: l.at }, b.deck.x, b.deck.y, b.deck.z, b.deck.ry)); } }
-      this.extra(this.lamps);
+      this.extra(this.lamps); const out = (l: PlacedLight) => SWITCHED.some(([lamp, at, by]) => this.resting(lamp) < .5 && Math.abs(l.x - at[0]) < by[0] && Math.abs(l.y - at[1]) < by[1] && Math.abs(l.z - at[2]) < by[2]); this.burning = this.lamps.filter(l => !out(l)); this.stage.post.hush = this.burning.length < this.lamps.length && this.lamps.some(l => Math.hypot(l.x - eye.x, l.z - eye.z) < 9 && Math.abs(l.y - eye.y) < 3 && out(l)) ? 1 : 0;
     }
     chooseLamps(this.lamps, eye, ahead);
-    { const b = this.stage.bounce; b.open(deep || inland ? null : near.yard && full.yard ? YARD : near.landing && full.landing ? TOWN : null); b.update(eye, this.lamps, dt); b.tag(); }
+    { const b = this.stage.bounce; b.open(deep || inland ? null : near.yard && full.yard ? YARD : near.landing && full.landing ? TOWN : null); b.update(eye, this.burning, dt); b.tag(); }
   }
   /** Somebody is standing at Wren's front door, or on the stair outside it. */
   ajar = false; private swung = 0;
@@ -271,6 +271,8 @@ export class TownSet {
   side = '';
   /** How many lamps are out up there, for somebody underneath. */
   lines = 14;
+  /** The lamps a room is bright with: all but those that have been put out. One that somebody only blinks with counts the way it was left. */
+  private burning: PlacedLight[] = [];
   /** Lamps somebody is carrying, or that a script has lit. */
   extra: (out: PlacedLight[]) => void = () => {};
 }

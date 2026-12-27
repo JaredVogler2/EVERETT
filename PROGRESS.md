@@ -76,7 +76,7 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | --- | --- | --- |
 | Directive saved word for word, standing rules in AGENTS.md | done | this file |
 | Repeatable pictures: 45 places, any screen, even steps, flicker map, side by side | done | `tools/look.mjs`, `tools/views.mjs` |
-| "Before" pictures on desktop, phone and phone on its side | done | to be put in `evidence/look/` with the first comparison |
+| "Before" pictures on desktop, phone and phone on its side | done | the first comparisons are in [evidence/look](evidence/look/README.md) |
 | Light that bounces, surfaces from scans, a sky worked out from air, clouds, waves, river mirror, film | in | [how it works](docs/RENDERER.md), `test/light.test.ts`, `test/surfaces.test.ts`, `test/govern.test.ts` |
 | Rain that falls on roofs and drips from eaves, wet ground that mirrors the street, clear glass | in; clear glass in the wheelhouse and the bus | [rain](docs/RENDERER.md), `tools/shot.mjs` with `weather=rain` |
 | People: bodies, faces, skin, hair and clothes worked out from public-domain body data, at three distances | two rounds in; the second brought the player's own hands, mouths that follow the line, feelings, and hands that close on what they hold | [how they are made](docs/PEOPLE.md), `test/people.test.ts`, `test/people-cloth.test.ts`, `test/people-acting.test.ts`, `test/people-touch.test.ts` |
@@ -87,6 +87,9 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | Words that keep off what they point at | in, not yet looked at in every scene | [labels](docs/LOOK.md), `test/labels.test.ts` |
 | Gus's kitchen table, stove and shelves at arm's length | in | `src/render/pieces/crockery.ts` |
 | Docks, boats at work, birds, Marsh Row and Workshop Row | in; nobody is at work on them yet | [what stands in the water](docs/RENDERER.md), `src/render/pieces/water/`, `src/play/traffic.ts`, `node tools/look.mjs out w-landing w-river w-marsh w-shops` |
+| Lanterns on the rail, with glass, soot and flames that carry across the river | in | [glass and flames](docs/RENDERER.md), [before and after](evidence/look/README.md), `src/render/pieces/landing/lanterns.ts` |
+| Trees that are grown, out to a hundred meters on a desktop and eighty on a phone | in | [leaves and trees](docs/RENDERER.md), [before and after](evidence/look/README.md), `src/render/grove.ts`, `test/grove.test.ts` |
+| Wren's room from her pillow, and a lamp that can really be put out | in | [lights out](docs/RENDERER.md), [before and after](evidence/look/README.md), `src/render/pieces/landing/{room,bedding,furniture,keepsakes,laundry}.ts`, `test/light.test.ts` |
 | The other rooms at arm's length | open | |
 | Transitions between lives, cause and chance made visible | open | |
 | Refinement pass 1, 2, 3, each with reviewers, pictures, tests, results | open | |
@@ -101,7 +104,10 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 | First view, in the wheelhouse | 363,000 in 130 | 610,000 in 188 |
 | At the wheel of the bus | 494,000 in 202 | 934,000 in 347 |
 | The bus leaving | | 1,022,000 in 376, over the limit of 350 |
-| The square by day | 398,000 in 163 | 831,000 in 266 |
+| The square by day, with the new trees | 585,000 in 238, close to the limit | 766,000 in 266 |
+| Front Street, looking north | 480,000 in 169 | 550,000 in 176 |
+| Wren's bed, lamp out | 331,000 in 122 | 461,000 in 163 |
+| The lantern rail | 467,000 in 178 | 671,000 in 207 |
 | The working end of the landing, from the river | 269,000 in 114 | 984,000 in 248 |
 | Marsh Row from its road | 63,000 in 56 | 132,000 in 73 |
 | Workshop Row from the lane | 127,000 in 95 | 246,000 in 142 |
@@ -111,7 +117,7 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 
 **What is wrong with the thread scene.** Up to 1.9 million triangles while two years stand in one place, against 1.2 million allowed. Workshop Row and Marsh Row were bare boxes when it was made, so nothing leads there yet.
 
-**What is wrong with the water's edge, from its maker's list and from pictures.** Nobody works on the wharf or lives on the two rows yet. Houses and boats jump from their far version to the near one. The boat's wake hardly shows in the evening. At Workshop Row the flat pictures that stand for far trees are only 20 to 40 meters off, huge and blurred, one of them cut off straight at the side. The verge of the marsh road is a loud yellow. The ground under the houses on Marsh Row is flat mud with straight edges, and the creek doesn't mirror them.
+**What is wrong with the water's edge, from its maker's list and from pictures.** Nobody works on the wharf or lives on the two rows yet. Houses and boats jump from their far version to the near one. The boat's wake hardly shows in the evening. The verge of the marsh road is a loud yellow. The ground under the houses on Marsh Row is flat mud with straight edges, and the creek doesn't mirror them.
 
 **From one life to the next: done.** The camera leaves the one you were, looking back, goes out by whatever is open, over the town and in past the next one's shoulder, and the clock runs along. Nothing solid and nobody is flown through. People come and go on their own feet, and they look at whoever they talk to. How it works is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md); how it is checked is in [evidence/18.md](evidence/18.md). Weak: from the ferry's deck to the bus it is ten seconds, and the first town picture after a flight can still be loading its trees.
 
@@ -125,13 +131,14 @@ The owner asked on 25 December for the whole game to be raised to a console-qual
 6. Close up, hems and sleeve ends are jagged, and the shelves of the stores hold plain colored blocks.
 7. The first thing you see as Kit is a plain green load on a freight car.
 
+**What is still wrong with the new trees, lanterns and Wren's room.** Every tree of a kind is the same one, turned and stretched. On the lowest level crowns past 56 meters are lumpy. The far pictures are up to a quarter lighter than the grown trees they take over from. Moss close up is a hard rag. The vertex shader reads several textures for every corner of a leaf, which an old phone may not like, and none has been tried. In Wren's room the bay's curtains hang like boards, the table and the sewing corner are plain, and it takes about two seconds to build.
+
 **Next action** · In this order:
 
-1. The lanterns on the rail, rebuilt with glass and flames that carry across the river. Then trees that are grown and not cut out of paper, to a hundred meters. Then Wren's room. All three are built and have to be brought together and tested.
-2. Light on faces, and people where you can see them: the list above, checked with the same pictures before and after, on a desktop and a phone.
-3. Ground: lawns and verges with hard edges, pale puddles, the yellow verge of the marsh road.
-4. Then play the whole built game by hand on both sizes, call it the first playable production build, and start the three passes with nine reviewers.
-5. One launch is run by the same person thirteen and a half hours a day, and about 28 couples live in two houses.
+1. Light on faces, and people where you can see them: the list above, checked with the same pictures before and after, on a desktop and a phone.
+2. Ground: lawns and verges with hard edges, pale puddles, the yellow verge of the marsh road.
+3. Then play the whole built game by hand on both sizes, call it the first playable production build, and start the three passes with nine reviewers.
+4. One launch is run by the same person thirteen and a half hours a day, and about 28 couples live in two houses.
 
 ## Commands
 

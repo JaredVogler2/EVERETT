@@ -423,18 +423,18 @@ export const wren: Script = function* (s) {
     s.say(EMMETT, 'Well. Who’s for a walk?', { via: 'far' });
   } else if (now.ferryIn === now.busLeft) s.hear('spoons', 'In the kitchen drawer the last of the spoons are still going.', { at: 'wren.drawer', gain: .6 }).say(WREN, 'The Soonest was late.').say(INES, 'She waited for somebody.');
 
-  const ask = (say: string, still: string): Act[] => [
+  const ask = (say: string, still: string, on: string): Act[] => [
     { id: 'knock', say, on: 'wren.wall', how: 'knock', play: 'knock' },
-    { id: 'still', say: still, on: 'wren.pillow', how: 'hold' },
+    { id: 'still', say: still, on, how: 'wait' },
   ];
   const trashcan = () => s.until(lights).hear('chair', undefined, { at: 'hall', gain: .4 }).say(PIM, 'Ladies and gentlemen. This is a trash can.', { via: 'far' }).hear('clap', 'Down in the street, a lot of people clap for longer than you’d expect.', { at: 'hall', gain: .5 });
   const dark = () => { s.until(lights).say(INES, 'That’s lights, honey.').say(WREN, 'He said.').say(INES, 'I know he did.'); s.thing('lamp', 'wren.lamp', 'off').hear('switch', undefined, { at: 'wren.lamp' }).go(INES, 'wren.table1', { gait: 'walk', stance: 'sit' }); };
 
   if (kitIn && byFerry) {
-    s.until(door).put(KIT, 'wren.outside', { act: 'breathless' }).hear('step', 'Boots on the outside stair.', { at: 'wren.outside', beats: [0, 38, 76, 114] });
+    s.until(door).put(KIT, 'wren.outside', { act: 'breathless' }).me({ look: 'wren.door' }).hear('step', 'Boots on the outside stair.', { at: 'wren.outside', beats: [0, 38, 76, 114] });
     s.hear('knock', `On the door. ${spoken(story.bell)}.`, { at: 'wren.door', beats: story.bell }).say(INES, 'Now who could that be.');
-    const { a, p } = yield* s.ask('knock', ask('Knock back', 'Hide under the covers'), { self: 'knock' }); answer(s, a, p);
-    s.go(INES, 'wren.table1', { stance: 'sit', meanwhile: true }).go(KIT, 'wren.bedside', { stance: 'sit' });
+    const { a, p } = yield* s.ask('knock', ask('Knock back', 'Hide under the covers', 'wren.page'), { self: 'knock' }); answer(s, a, p);
+    s.go(INES, 'wren.table1', { stance: 'sit', meanwhile: true }).go(KIT, 'wren.bedside', { stance: 'sit', gaze: `p:${WREN}` });
     if (a === 'still') s.say(KIT, 'Nobody home. I’ll have to read to this pillow.').say(WREN, 'It’s me.').say(KIT, 'It talks.');
     else s.say(KIT, 'I heard a knock.').say(WREN, 'That was me.').say(KIT, 'It was very professional.');
     hand(s.world, 'heron', WREN, 'He put it on the page to hold their place.');
@@ -453,8 +453,8 @@ export const wren: Script = function* (s) {
     if (kitIn) {
       s.until(now.crossedAt).hear('spoons', 'Much later. Only the teaspoons.', { at: 'wren.drawer', gain: .35 }).think('That’s Bram. Bram’s boat only wakes the little ones.');
       s.until(door).put(KIT, 'wren.outside', {}).hear('step', 'Somebody on the stair with his boots in his hand.', { at: 'wren.outside', beats: [0, 90, 190], gain: .3 });
-      s.go(KIT, 'wren.bedside', { stance: 'sit' }).thing('sketchbook', 'wren.pillow').see('The bed dips. Something thin goes under the edge of your pillow. Paper, folded small. He sits there and doesn’t say anything.');
-      const { a, p } = yield* s.ask('knock', ask('Tap on the wall', 'Keep your eyes shut'), { self: 'still' }); answer(s, a, p);
+      s.go(KIT, 'wren.bedside', { stance: 'sit', gaze: `p:${WREN}` }).me({ look: `p:${KIT}` }).thing('sketchbook', 'wren.pillow').see('The bed dips. Something thin goes under the edge of your pillow. Paper, folded small. He sits there and doesn’t say anything.');
+      const { a, p } = yield* s.ask('knock', ask('Tap on the wall', 'Keep your eyes shut', `p:${KIT}`), { self: 'still' }); answer(s, a, p);
       hand(s.world, 'heron', WREN, 'He stood it on the shelf in the dark.'); hand(s.world, 'sketchbook', WREN, 'He drew it on the launch, on the back of a work order.', 'HOW HE GOES');
       if (a === 'knock') s.rest(1).hear('knock', `On the bed frame, very quietly, he does it back.`, { at: 'wren.bed', beats: strikes(p), gain: .35 }).say(KIT, 'You’re asleep.', { via: 'low' }).say(WREN, 'I know.', { via: 'low' });
       else s.say(KIT, 'He was going to be a flamingo.', { via: 'low' }).see('He says it to the dark, very quietly, all of it, up to the knees.');

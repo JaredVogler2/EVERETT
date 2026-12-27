@@ -31,6 +31,8 @@ Real rooms are lit by light that has bounced. Most games bake that on a big mach
 
 Times on this container (4 processor cores, three other jobs running, no graphics chip): a small room 0.5 s the first time and under 0.1 s when only the light changes; the hangar 2 s and 0.25 s; a whole side of the river 4 to 7 s in the background. The curtain between scenes waits for the room you are going into, at most 6 s the first time and 1.8 s after that.
 
+**Somebody puts a lamp out.** `SWITCHED` in `play/layout.ts` names the lamps that can be put out and the box that everything lit by each of them is in. The bulb goes at once. The walls it lit are baked again without it, and `bounce.ts` goes over from the old light to the new in four tenths of a second, so a room gets dark the way a room does. A lamp that somebody only blinks with counts for the walls the way it was left. In a dark room the eye opens up by nine times at most. Once somebody has put a lamp out there, it is 2.6 (`post.hush`): lights out is meant to be dark.
+
 ## Windows
 
 A pane with a room behind it draws that room in the shader (`parlor` in `paint.ts`): walls, floor, a door, a picture, a table and a lamp, chosen by dice. Daylight and sun come in by the window's real size. After dark its lamp is lit if somebody is home.
