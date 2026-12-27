@@ -98,6 +98,28 @@ test('the fourth plane and its job card only go into a working bay, within the w
     assert.equal(m.index.length, shut.index.length);
   }
 });
+test('only Gus’s lunch puts four bowls on the cloth, within reach and clear of the ledger', () => {
+  const plain = PIECES.kitchen({}), meal = PIECES.kitchen({ soup: true });
+  assert.deepEqual(plain.marks, meal.marks);
+  for (const field of ['position', 'color', 'aux'] as const) {
+    assert.deepEqual(meal[field].subarray(0, plain[field].length), plain[field], 'the room changed with the meal');
+  }
+  const [book, top, middle] = meal.anchors['kitchen.table'], p = meal.position;
+  const seats = Array.from({ length: 4 }, (_, i) => meal.marks['kitchen.seat' + i].at);
+  const places = new Set<number>();
+  for (let i = plain.position.length; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    assert.ok(y >= top - .002 && y <= top + .12, 'on the cloth');
+    assert.ok(Math.abs(z - middle) < .39, 'on the table');
+    assert.ok(Math.abs(x - book) > .213 || Math.abs(z - middle) > .16, 'clear of the open book');
+    const seat = seats.findIndex(([a, , b]) => Math.hypot(x - a, z - b) < .59);
+    assert.notEqual(seat, -1);
+    if (y > top + .064 && y < top + .074) places.add(seat);
+  }
+  assert.equal(places.size, 4);
+  assert.ok(meal.index.length - plain.index.length < 900 * 3);
+});
+
 test('the lining above each bank of hangar windows reaches the underside of the pitched roof', () => {
   const { position: p, index } = PIECES.hangarInside({});
   for (const z of [H.z0 + .22, H.z1 - .22]) {

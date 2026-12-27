@@ -25,6 +25,24 @@ export function lineTo(b: { x: number; y: number }, r: Rect): readonly [number, 
   const inX = Math.min(16, r.w / 2), inY = Math.min(16, r.h / 2); return b.x < r.x || b.x > r.x + r.w ? [b.x, b.y, x, clamp(b.y, r.y + inY, r.y + r.h - inY)] : [b.x, b.y, clamp(b.x, r.x + inX, r.x + r.w - inX), y];
 }
 
+/** Clip the leader from the text to the near edge of the subject.
+ * Stop at the first face in the way, with room for the dot. Sampling
+ * along the line used to miss small faces on long diagonals. */
+export function shorten([x, y, x0, y0]: readonly [number, number, number, number], rx: number, ry: number, faces: readonly Disc[]): [number, number] {
+  const dx = x - x0, dy = y - y0, length2 = dx * dx + dy * dy;
+  if (!length2) return [x0, y0];
+  let end = 1 - 1 / Math.max(1, Math.abs(dx) / rx, Math.abs(dy) / ry);
+  for (const f of faces) {
+    const a = f.x - x0, b = f.y - y0, radius = f.r + 5;
+    const distance2 = a * a + b * b - radius * radius, along = a * dx + b * dy;
+    if (distance2 <= 0) return [x0, y0];
+    if (along <= 0) continue;
+    const discriminant = along * along - length2 * distance2;
+    if (discriminant >= 0) end = Math.min(end, (along - Math.sqrt(discriminant)) / length2);
+  }
+  return [x0 + dx * end, y0 + dy * end];
+}
+
 /** Find a place for each, most important first, and then go round again: the first of them did not know what the last would need. `kept` is taken already, `faces` are never to be covered if that can be helped, and `bodies` only if there is nowhere better. `fresh`: the picture has just come to rest, so this is worth some thought. Whoever goes first may have the only place that would have done for another, so everybody gets to go first once. */
 export function place(blocks: readonly Block[], room: Room, kept: readonly Rect[], faces: readonly Disc[] = [], bodies: readonly Rect[] = [], fresh = false): Spot[] {
   const n = blocks.length; let [best, least] = settle(blocks, blocks.map((_, i) => i), room, kept, faces, bodies, fresh);

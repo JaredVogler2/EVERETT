@@ -3,10 +3,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bits } from '../src/core/dice.ts';
-import { crosses, place, type Block, type Rect } from '../src/play/labels.ts';
+import { crosses, place, shorten, type Block, type Rect } from '../src/play/labels.ts';
 
 const rnd = (...k: number[]) => bits(4711, k[0], k[1] ?? 0, k[2] ?? 0) / 4294967296, hit = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const SCREENS = [[1440, 900], [1280, 720], [390, 844], [360, 740], [320, 568], [844, 390]] as const;
+
+test('a pointer stops at the sleeve or the first face, even on a long diagonal', () => {
+  assert.deepEqual(shorten([180, 140, 100, 140], 12, 8, []), [168, 140]);
+  const rail = [720, 960, 0, 0] as const, child = { x: 93, y: 124, r: 11 };
+  const behind = { x: 300, y: 400, r: 60 };
+  for (const list of [[child, behind], [behind, child]]) {
+    const [x, y] = shorten(rail, 18, 18, list);
+    assert.ok(Math.abs(Math.hypot(x, y) - 139) < .001);
+  }
+  assert.deepEqual(shorten([0, 0, 92, 125], 12, 10, [child]), [92, 125]);
+});
 
 for (const fresh of [false, true]) test(`no label covers its own thing, another label or a pointer, on any screen${fresh ? ', when the picture has come to rest' : ''}`, () => {
   let crossed = 0, lines = 0, far = 0;

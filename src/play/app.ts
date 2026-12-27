@@ -271,12 +271,15 @@ export class App {
     const cam = this.stage!.camera, who = /^p:/.test(a.on);
     if (a.on === 'ferry.cord') this.set.cord.localToWorld(this.v.set(0, -PULL.waist, 0));
     else this.performer.point(a.on, this.v);
-    if (who) this.v.y -= Math.min(.42, .1 + .25 * this.v.distanceTo(this.eye.at));
+    // A seated person's waist can be hidden by the table. End the
+    // pointer by the shoulder, where it stays clear of the place setting.
+    const seated = who && this.actors.cast.get(Number(a.on.slice(2)))?.stance === 'sit';
+    if (who) this.v.y -= seated ? .22 : Math.min(.42, .1 + .25 * this.v.distanceTo(this.eye.at));
     if (a.on === 'ferry.socks') this.v.y -= .026; // the wool, just below the cuff
     const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); let front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (front && this.v.y < -.9 && far < 1.7 && /\.drum$/.test(a.on)) return { x: w / 2, y: h * .74, front: true, side, far, free: true }; // it's in your lap, and nobody looks at their own knees while there are people to look at
     if (front && !who && far > 8) { const x = (this.v.x + 1) / 2 * w, y = (1 - this.v.y) / 2 * h, m = this.behind.has(a.id) ? 26 : 0; if (this.bodies.some(b => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m)) { this.behind.add(a.id); front = false; } else this.behind.delete(a.id); }
-    const k = h / (2 * Math.tan(cam.fov * Math.PI / 360)) / Math.max(.2, far), known = REACH[a.on], [a0, a1] = who ? [.27, .42] : known ?? SMALL, most = Math.min(w, h) * (known ? .6 : .34), t = Math.tan(cam.fov * Math.PI / 360), wide = 1 + (this.v.x * t * cam.aspect) ** 2, high = 1 + (this.v.y * t) ** 2; /* A picture is stretched toward its edges. */ return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far, rx: clamp(a0 * k * wide, 9, most), ry: clamp(a1 * k * high, 9, most), hem: who };
+    const k = h / (2 * Math.tan(cam.fov * Math.PI / 360)) / Math.max(.2, far), known = REACH[a.on], [a0, a1] = seated ? [.205, .145] : who ? [.27, .42] : known ?? SMALL, most = Math.min(w, h) * (known ? .6 : .34), t = Math.tan(cam.fov * Math.PI / 360), wide = 1 + (this.v.x * t * cam.aspect) ** 2, high = 1 + (this.v.y * t) ** 2; /* A picture is stretched toward its edges. */ return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far, rx: clamp(a0 * k * wide, 9, most), ry: clamp(a1 * k * high, 9, most), hem: seated ? 'shoulder' : who };
   }
   /** Leave faces, the clock and the bell pull clear. */
   private bodies: Rect[] = [];

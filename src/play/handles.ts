@@ -2,13 +2,13 @@
 // buttons, so a keyboard, a finger and a screen reader all find them.
 import type { Act } from '../core/scene.ts';
 import { priceOf, priceSaid } from './print.ts';
-import { crosses, lineTo, place, type Disc, type Rect } from './labels.ts';
+import { crosses, lineTo, place, shorten, type Disc, type Rect } from './labels.ts';
 import { clamp } from './pulse.ts';
 import { sign } from './signs.ts';
 
 /** Where a thing is on the screen, and how far it reaches to either side of that. `free` is nothing you could point at, `hem` is a person. */
-export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number; rx?: number; ry?: number; free?: boolean; hem?: boolean }
-interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; quiet: boolean; /** For so many seconds it says what it is all the same. */ told: number; x: number; y: number; vx: number; vy: number; rx: number; ry: number; free: boolean; hem: boolean; /** From the thing to the words: where they are, and where they are going. */ off: [number, number] | null; aim: [number, number] | null; w: number; h: number; mode: 'near' | 'edge'; born: number }
+export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number; rx?: number; ry?: number; free?: boolean; hem?: boolean | 'shoulder' }
+interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; quiet: boolean; /** For so many seconds it says what it is all the same. */ told: number; x: number; y: number; vx: number; vy: number; rx: number; ry: number; free: boolean; hem: boolean | 'shoulder'; /** From the thing to the words: where they are, and where they are going. */ off: [number, number] | null; aim: [number, number] | null; w: number; h: number; mode: 'near' | 'edge'; born: number }
 const GAP = 4;
 // Only the initial directions. A first press turns Nell's head. Once the
 // object is visible the complete act and its cost are offered on the spot.
@@ -96,7 +96,7 @@ export class Handles {
       const s = p.act.on ? find(p.act) : null;
       // Once it is in sight it stays a little longer, so a rocking boat does not make it come and go.
       const was = p.mode, give = was === 'near' ? 16 : 0, ok = s && s.front && s.x > 26 - give && s.x < w - 26 + give && s.y > 30 - give && s.y < h - 40 + give; p.mode = ok ? 'near' : 'edge';
-      if (ok) { p.vx = s.x; p.vy = s.y; p.rx = s.rx ?? 10; p.ry = s.ry ?? 10; p.free = !!s.free; p.hem = !!s.hem; near.push(p); } else if (s) (s.side < 0 ? left : right).push(p); else none.push(p);
+      if (ok) { p.vx = s.x; p.vy = s.y; p.rx = s.rx ?? 10; p.ry = s.ry ?? 10; p.free = !!s.free; p.hem = s.hem ?? false; near.push(p); } else if (s) (s.side < 0 ? left : right).push(p); else none.push(p);
       if (was !== p.mode) {
         p.el.classList.toggle('edge', !ok);
         if (p.quiet) p.el.classList.toggle('open', !ok || this.column);
@@ -174,13 +174,16 @@ export class Handles {
   private calm = 0; private sum = 0;
   private unlead(p: Pin) { if (p.led) { p.led = false; p.el.classList.remove('led'); } }
   /** A thin line from the words to what they are about. It starts at the edge of the words, so it never runs through them. */
-  private lead(p: Pin, hem: boolean, rx: number, ry: number, faces: readonly Disc[]) {
+  private lead(p: Pin, hem: Pin['hem'], rx: number, ry: number, faces: readonly Disc[]) {
     const l = lineTo({ x: p.vx, y: p.vy }, { x: p.x, y: p.y, w: Math.max(p.w, 44), h: Math.max(p.h, 44) }); if (!l) { this.unlead(p); return; } let [x1, y1, x0, y0] = l;
     // Nobody gets a dot in the chest, or in the eye. Theirs ends where they do. So does that of anything large.
     // The sock's reach covers its whole length along the ledge. Its
     // anchor, by contrast, is the cuff. Don't stop up in the window.
     if (!hem && rx > 70 && p.act.on !== 'ferry.socks' && p.act.on !== 'ferry.cord') { rx -= 9; ry -= 9; hem = true; }
-    if (hem) { const k = Math.min(1, 1 / Math.max(1e-6, Math.abs(x0 - x1) / rx, Math.abs(y0 - y1) / ry)); x1 += (x0 - x1) * k; y1 += (y0 - y1) * k; for (const f of faces) for (let i = 0; i <= 12; i++) { const x = x0 + (x1 - x0) * i / 12, y = y0 + (y1 - y0) * i / 12; if (Math.hypot(x - f.x, y - f.y) < f.r) { x1 = x; y1 = y; break; } } }
+    // Keep the text off the whole shoulder, but let the leader reach
+    // the sleeve. The next person can be directly behind an elbow.
+    if (hem === 'shoulder') { rx *= .36; ry *= .44; }
+    if (hem) [x1, y1] = shorten(l, rx, ry, faces);
     const long = Math.hypot(x1 - x0, y1 - y0); if (long < 5) { this.unlead(p); return; } if (!p.led) { p.led = true; p.el.classList.add('led'); }
     p.lead.style.width = `${long.toFixed(1)}px`; p.lead.style.transform = `translate(${(x0 - p.x).toFixed(1)}px,${(y0 - p.y).toFixed(1)}px) rotate(${Math.atan2(y1 - y0, x1 - x0).toFixed(3)}rad)`;
   }
