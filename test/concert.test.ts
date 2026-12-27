@@ -155,6 +155,9 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
     const cam = new PerspectiveCamera(58, aspect, .03, 600), eye = new Eye(cam, set), normal = cam.near;
     eye.settle({ ...stool, body: set.land, stand: true, at: new Vector3(...stool.at) }, 'sit', point('band'));
     cam.updateMatrixWorld();
+    const normalFov = cam.fov;
+    let clock = 0;
+    const step = () => { clock += 1 / 30; eye.update(1 / 30, clock); cam.updateMatrixWorld(); };
     for (const name of ['spit.mike', 'spit.b', 'spit.c', 'spit.o']) {
       const mark = bar.marks[name], [x, y, z] = mark.at;
       for (const side of [-.13, .13]) {
@@ -168,13 +171,12 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
       if (near) eye.peer(at, ...near);
       for (let i = 0; i < seconds * 30; i++) {
         const yaw = eye.yaw;
-        eye.update(1 / 30, i / 30);
+        step();
         // A single turn between the two magnified views swept almost a
         // quarter of the width per step. Turn back through the band first.
         const width = 2 * Math.atan(aspect * Math.tan(cam.fov * Math.PI / 360));
         assert.ok(Math.abs(eye.yaw - yaw) < width / 9, name + ' turns at the wider angle');
       }
-      cam.updateMatrixWorld();
     };
     for (const bank of ['yard', 'town'] as const) {
       turn(bank === 'yard' ? 'west' : 'east', 1); turn(bank + 'Lights', 1.7);
@@ -183,7 +185,7 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
       assert.ok(280 ** 2 / (cam.near * (2 ** 24 - 1)) < .006);
       const aim = point(bank + 'Lights'), still = aim.clone().project(cam);
       for (let i = 0; i < 6; i++) {
-        eye.update(1 / 30, 1.7 + i / 30); cam.updateMatrixWorld();
+        step();
         const p = aim.clone().project(cam);
         assert.ok(Math.abs(p.y - still.y) < .002 && Math.abs(p.x - still.x) < .03);
         for (const lamp of ['lamp1', 'lamp2', 'drum']) {
@@ -203,7 +205,10 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
     }
     for (const release of [() => eye.peer(null), () => eye.drag(.02, .01)]) {
       turn('west', 1); turn('yardLights', 1.7); assert.ok(cam.near > normal);
-      release(); eye.update(1 / 30, 2); assert.equal(cam.near, normal);
+      assert.ok(cam.fov < normalFov);
+      release(); step(); assert.equal(cam.near, normal);
+      for (let i = 0; i < 90; i++) step();
+      assert.ok(Math.abs(cam.fov - normalFov) < .03);
     }
   }
 });
