@@ -21,7 +21,7 @@
 
 /* ---- the door ---- */
 /* The name is where the town is about to put it, and as large, so that the one can take over from the other. */
-#door { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; padding: 15vh max(var(--side), 24px) 0; background: rgba(9, 17, 21, .32); }
+#door { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; padding: max(var(--top), 15vh) max(var(--side), 24px) 0; background: rgba(9, 17, 21, .32); }
 #door::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #0d1a20; transition: opacity 1.8s; }
 #door.lit::before, #door.named::before { opacity: 0; } .reading #door.lit::before { opacity: 1; } #door.named { background: none; }
 #door h1, .card.over .card-title { font-size: min(calc(2.5em + 1.6vw), 15vw); }
@@ -80,7 +80,7 @@
 @container viewport (min-width: 42em) and (min-height: 33em) {
   .down[open] { overflow: hidden; } .down-page { overflow-y: auto; overscroll-behavior: contain; margin: -8px -14px 0; padding: 8px 14px 40px; } .down-list { max-height: 100%; overflow-y: auto; }
 }
-@media (max-height: 480px) { #door { padding-top: 8vh; } #door:not(.known) .door-words { margin-bottom: 7vh; } .down, .down[open] { padding-top: calc(var(--top) + 8px); } .down-head h2 { font-size: 2.2em; } .down-head .yes { margin: .6em 0 .8em; } .down-list .row { min-height: 46px; padding: 10px 0 11px; } .door-wait { bottom: 7vh; } }
+@media (max-height: 480px) { #door { padding-top: max(var(--top), 8vh); } #door:not(.known) .door-words { margin-bottom: 7vh; } .down, .down[open] { padding-top: calc(var(--top) + 8px); } .down-head h2 { font-size: 2.2em; } .down-head .yes { margin: .6em 0 .8em; } .down-list .row { min-height: 46px; padding: 10px 0 11px; } .door-wait { bottom: 7vh; } }
 
 /* ---- how you like it ---- */
 .part { margin-bottom: 2em; } .part > h3 { margin-bottom: .35em; } .part > .act { margin-right: 1.6em; } .part > .small { margin-top: 2px; }

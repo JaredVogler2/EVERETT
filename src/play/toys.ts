@@ -85,7 +85,13 @@ class Tuning implements Toy {
   readonly verb: string; readonly leave = 'Not yet'; readonly dial?: Dial; private b: Bench; private done: Done; private c: number; private want: number; private s = 0; private struck = -9; private touched = false; private over = false; private shake: boolean; private hers: boolean; private slip = 0;
   constructor(a: Act, b: Bench, done: Done) {
     this.b = b; this.done = done; this.c = this.want = -num(a, 'off', 14); this.shake = !!a.with?.shake; this.hers = a.with?.hands === 'pim'; this.verb = this.hers ? 'Say when' : 'There'; const me = this;
-    if (!this.hers) this.dial = { label: 'The tuning pin', min: -30, max: 30, step: 1, get value() { return Math.round(me.want); }, text: () => { const c = Math.abs(this.c); return (c < 1.5 ? 'steady' : c < 4 ? 'wobbling very slowly' : c < 9 ? 'wobbling slowly' : 'wobbling') + (c < 1.5 ? '' : this.c < 0 ? ', flat' : ', sharp'); } };
+    if (!this.hers) this.dial = { label: 'The tuning pin', min: -30, max: 30, step: 1, get value() { return Math.round(me.want); }, text: () => this.now };
+  }
+  /** The ripples in Finch's glass, including when Pim has the hammer. */
+  get now() {
+    const c = Math.abs(this.c);
+    if (c < 1.5) return 'steady';
+    return (c < 4 ? 'wobbling very slowly' : c < 9 ? 'wobbling slowly' : 'wobbling') + (this.c < 0 ? ', flat' : ', sharp');
   }
   get begun() { return this.touched && !this.dial; }
   turn(v: number) { this.touched = true; this.want = clamp(v, -30, 30); }

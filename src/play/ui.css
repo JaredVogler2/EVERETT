@@ -67,6 +67,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .grip-dial input:focus-visible { outline: 2px solid var(--paper); outline-offset: -4px; border-radius: 24px; }
 .r-grip { position: static; transform: none !important; margin: 0 auto; max-width: 100%; } .r-grip:not(.on) { display: none; }
 .r-grip > * { max-width: 100%; }
+/* The reading can go from one word to a whole line. Keep the pin and the
+   button still while a hand is on either of them. */
+.read .r-grip .pitch { width: min(21em, 100%); text-wrap: balance; align-content: center; background: none; box-shadow: none; color: var(--brass); font-style: italic; }
+.r-grip .pitch::first-letter { text-transform: uppercase; }
+@container (max-width: 17em) { .r-grip .pitch { min-height: calc(2.84em + 11px); } }
 .grip-aside { display: block; font-size: .72em; font-style: italic; color: var(--soft); }
 .grip-no { color: var(--soft); min-height: 44px !important; }
 .grip-note { margin: 0; padding: 5px 14px 6px; border-radius: 14px; background: rgba(8, 15, 18, .8); color: var(--soft); font-size: .84em; text-align: center; max-width: 24em; }
@@ -139,13 +144,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .lid-top { top: 0; border-radius: 0 0 50% 50% / 0 0 26% 26%; }
 .lid-low { bottom: 0; border-radius: 50% 50% 0 0 / 26% 26% 0 0; }
 
-.corner { position: absolute; right: calc(var(--side) - 4px); top: calc(var(--top) - 2px); width: 48px; height: 48px; pointer-events: auto !important; display: grid; place-items: center; border-radius: 50%; opacity: .78; z-index: 6; }
+.corner { position: absolute; right: max(calc(var(--side) - 4px), env(safe-area-inset-right)); top: max(calc(var(--top) - 2px), env(safe-area-inset-top)); width: 48px; height: 48px; pointer-events: auto !important; display: grid; place-items: center; border-radius: 50%; opacity: .78; z-index: 6; }
 .corner:hover, .corner:focus-visible { opacity: 1; background: var(--shade); }
 .corner svg { width: 24px; height: 24px; stroke: var(--paper); stroke-width: 2.4; stroke-linecap: round; fill: none; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .8)); }
 
 /* The game as words. */
 /* Reserve a place for pause, even when the reader scrolls back a page. */
-.reading #ui { display: flex; flex-direction: column; background: #101c20; padding-top: calc(var(--top) + 44px); }
+.reading #ui { display: flex; flex-direction: column; background: #101c20; padding-top: calc(var(--top) + 48px); }
 .read { position: relative; flex: 1; min-height: 0; pointer-events: auto !important; overflow-y: auto; padding: 0 var(--side) calc(var(--low) + 26px); scroll-padding-block: 8px calc(var(--low) + 8px); overflow-wrap: anywhere; container-type: inline-size; }
 .read:focus { outline: none; box-shadow: none; }
 .read-page, .read-acts { max-width: 36em; margin: 0 auto; }
@@ -154,6 +159,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .r-cut { font-size: 1.5em; font-weight: 500; margin: 2.2em 0 .6em; padding-top: 1.1em; border-top: 1px solid var(--edge); }
 .r-cut:first-child { border: 0; margin-top: 0; padding-top: 0; }
 .r-card { font-weight: 500; letter-spacing: .08em; margin: 1.4em 0 .8em; } .r-card small { display: block; font-size: .6em; letter-spacing: 0; color: var(--soft); }
+/* A name and a chapter title should leave room to start reading. */
+@container viewport (max-height: 22em) {
+  .r-cut, .r-card { font-size: 1.25em; line-height: 1.25; }
+  .r-cut { margin-bottom: .25em; }
+  .r-card { margin-block: .8em .4em; }
+  .r-cut + .r-card { margin-top: 0; }
+}
 .r-note { padding-left: .8em; border-left: 3px solid var(--brass); }
 .r-think { font-style: italic; } .r-hear { color: #bcd3cc; } .r-hear::before { content: "♪ "; } .r-time { color: var(--soft); font-size: .88em; font-variant-numeric: tabular-nums; }
 .r-did { color: var(--soft); border-left: 3px solid var(--edge); padding-left: .8em; margin: 1.5em 0 1em !important; }

@@ -18,7 +18,14 @@ export class Grip {
     yes.type = no.type = 'button'; yes.dataset.id = a.id + '!'; no.dataset.id = 'back'; if (a.aside) yes.append(el('span', 'grip-aside', a.aside));
     const press = () => { if (!toy) { this.onyes(); return; } this.onpress(); this.down = true; toy.press(performance.now()); if (this.toy !== toy) return; if (toy.begun) { no.hidden = true; yes.classList.add('going'); } yes.classList.remove('hit'); void yes.offsetWidth; yes.classList.add('hit'); };
     if (toy?.dial) { const d = toy.dial, l = el('label', 'grip-dial'), s = this.slide = el('input', ''); s.type = 'range'; s.min = String(d.min); s.max = String(d.max); s.step = String(d.step); s.value = String(d.value); s.setAttribute('aria-label', d.label); s.setAttribute('aria-valuetext', d.text()); s.addEventListener('input', () => { this.onpress(); toy.turn!(Number(s.value)); }); s.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); this.back(); } else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) press(); } }); l.append(s); this.root.append(l); }
-    if (toy?.now !== undefined) { this.now = el('p', 'grip-note', toy.now); this.now.setAttribute('aria-live', 'polite'); this.root.append(this.now); }
+    // On the stage the glass moves. In words, show the same change without
+    // relying on hearing it. The adjustable pin already speaks its own value.
+    if (toy?.now !== undefined && (a.play !== 'tune' || this.root.classList.contains('r-grip'))) {
+      this.now = el('p', 'grip-note', toy.now);
+      if (a.play === 'tune') this.now.classList.add('pitch');
+      if (toy.dial) this.now.setAttribute('aria-hidden', 'true'); else this.now.setAttribute('aria-live', 'polite');
+      this.root.append(this.now);
+    }
     this.root.append(yes, ...(isDoor(a) ? [el('p', 'grip-note', 'Another evening starts here. Yours stays as it was.')] : []), no); this.root.classList.add('on'); this.root.dataset.on = a.on ?? '';
     if (toy) {
       yes.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); yes.focus({ preventScroll: true }); press(); }); yes.addEventListener('keydown', e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) press(); }); yes.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.up(); } }); yes.addEventListener('click', e => { if (e.detail === 0 && !this.down) { press(); this.up(); } });
