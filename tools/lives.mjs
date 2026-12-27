@@ -14,7 +14,8 @@
 // on the face of whoever is talking: how light a gray card would be if they held
 // it to their cheek, from 0 for black to 100 for white. In a film that is seldom
 // under 30. Skin is allowed for, and so is a head that is turned away.
-//   node tools/lives.mjs [--site dir] [--only word,word] [--jobs 2] [--phone] [--eyes] [--shots dir [--tier high] [--size 720x405]]
+//   node tools/lives.mjs [--site dir] [--only word,word] [--jobs 2] [--phone] [--eyes] [--dwell] [--shots dir [--tier high] [--size 720x405]]
+// --dwell spends the same 24 frames at each question as a photo run.
 //   --webkit uses Playwright WebKit. --frames 0,1,9 keeps a subset of the pictures, retaining their original numbers.
 // Without --shots no picture is made, so it says nothing about how any of it looks. For places there is tools/look.mjs.
 import { chromium, webkit } from 'playwright';
@@ -45,7 +46,7 @@ for (const bell of ['sail', 'wait']) for (const token of ['give', 'keep']) for (
 for (const x of ['gus1:1:gus2', 'gus2:1:gus3', 'gus3:1:dell1', 'dell1:1:dell2', 'dell2:3:dell3', 'dell3:1:pim1', 'pim1:1:pim2', 'pim2:2:pim3', 'pim3:3:life', 'wren18:1:nothing']) { const [from, seed, stop] = x.split(':'); PARTS.push({ name: from, from, seed: +seed, stop, told: {} }); }
 
 /** Runs in the page. */
-const live = async ({ told, stop, faces, shots, frames, timeout }) => {
+const live = async ({ told, stop, faces, shots, dwell, frames, timeout }) => {
   const e = everett, P = e.performer, V = e.stage.camera.position.constructor, eye = new V(), bad = new Set(), ways = []; let now = null, near = [9, ''], asks = 0, flights = 0;
   const wrap = (o, k, f) => { const was = o[k]; o[k] = function (...a) { f(...a); return was.apply(this, a); }; };
   wrap(P, 'fly', () => now?.by.push('flown')); wrap(P, 'walk', () => now?.by.push('walked')); wrap(e.curtain, 'fade', to => { if (to) now?.by.push('curtain'); });
@@ -62,8 +63,8 @@ const live = async ({ told, stop, faces, shots, frames, timeout }) => {
   const talk = { lines: 0, met: 0, past: [] }, saying = new Set(), aim = new V(), them = new V(), gazing = (pid, out) => { const a = e.actors.cast.get(pid), p = a?.fig.puppet; if (!p) return null; const Q = p.rig.Q, g = p.mind.g, [x, y, z, w] = [Q[16], Q[17], Q[18], Q[19]], a0 = Math.sin(g[4]) * Math.cos(g[6]), b0 = -Math.sin(g[6]), c0 = Math.cos(g[4]) * Math.cos(g[6]), tx = 2 * (y * c0 - z * b0), ty = 2 * (z * a0 - x * c0), tz = 2 * (x * b0 - y * a0); return out.set(a0 + w * tx + y * tz - z * ty, b0 + w * ty + z * tx - x * tz, c0 + w * tz + x * ty - y * tx).applyQuaternion(a.fig.root.getWorldQuaternion(e.stage.camera.quaternion.clone())); };
   if (faces) { const was = P.speak; P.speak = async function (x, ...a) { const l = x.who !== P.you && !x.via && e.actors.cast.has(x.who) ? { who: x.who, to: x.to ?? P.you, key: e.frame.view.key, text: x.text, n: 0, on: 0, best: 180 } : null; if (l) saying.add(l); const r = await was.call(this, x, ...a); if (l) { saying.delete(l); if (l.n > 12) { talk.lines++; talk.met += l.on / l.n; if (l.best > 14) talk.past.push(`${l.key}: ${l.who} to ${l.to === P.you ? 'you' : l.to}, ${l.best.toFixed(0)} degrees off at best (${l.how}): ${l.text.slice(0, 40)}`); } } return r; }; }
   const meet = () => { for (const l of saying) { const at = e.actors.point(l.who, 'eyes'), to = l.to === P.you ? eye : e.actors.point(l.to, 'eyes'); if (!at || !to || !e.actors.cast.get(l.who)?.fig.root.visible || at.distanceTo(eye) > 12) continue; const d = gazing(l.who, aim); if (!d) continue; const k = Math.acos(Math.max(-1, Math.min(1, d.dot(them.copy(to).sub(at).normalize())))) * 57.3; l.n++; if (k < 14) l.on++; if (k < l.best) { l.best = k; const a = e.actors.cast.get(l.who), f = a.fig, z = new V(0, 0, 1).applyQuaternion(f.root.getWorldQuaternion(e.stage.camera.quaternion.clone())), x = to.x - at.x, y = to.y - at.y, w = to.z - at.z, turn = Math.atan2(x, w) - Math.atan2(z.x, z.z); l.how = `${a.stance}, ${f.puppet.actName}, ${a.mark}, ${Math.hypot(x, w).toFixed(1)} m, ${(Math.atan2(Math.sin(turn), Math.cos(turn)) * 57.3).toFixed(0)} round and ${(Math.atan2(y, Math.hypot(x, w)) * 57.3).toFixed(0)} up from the way they sit or stand, looking at ${a.peek?.on ? a.peek.at + ' for a moment' : a.gaze}`; } } };
-  const look = () => {
-    e.stage.camera.updateMatrixWorld(); eye.setFromMatrixPosition(e.stage.camera.matrixWorld); jumps(); meet(); if (e.stage.dark > .98) return;
+  const look = (talking = true) => {
+    e.stage.camera.updateMatrixWorld(); eye.setFromMatrixPosition(e.stage.camera.matrixWorld); jumps(); if (talking) meet(); if (e.stage.dark > .98) return;
     for (const [pid, a] of e.actors.cast) { if (!a.fig.root.visible || (a.fig.gone ?? 0) > .9) continue; const p = e.actors.point(pid, 'eyes'); if (!p) continue; const d = p.distanceTo(eye); if (d < near[0]) near = [d, `person ${pid} at ${e.frame.view.key}`]; if (d < .24) bad.add(`the camera is in the head of person ${pid} at ${e.frame.view.key}, ${P.t.toFixed(2)}${e.eye.way ? ', flying' : ''}`); }
   };
   // The light on a face, read from the picture itself, as a gray card would show it there.
@@ -83,10 +84,10 @@ const live = async ({ told, stop, faces, shots, frames, timeout }) => {
     while (e.stage.waiting(true)) {
       if (performance.now() - t0 > timeout) throw Error('Still loading at ' + what);
       await new Promise(r => setTimeout(r, 30));
-      e.step(1 / 1000, false);
+      e.step(1 / 1000, false); look(false);
       e.stage.tend(0);
     }
-    for (let i = 0; i < 2; i++) { e.stage.post.cut(); e.step(1 / 1000, true); }
+    for (let i = 0; i < 2; i++) { e.stage.post.cut(); e.step(1 / 1000, true); look(false); }
     const m = pid ? meter(pid) : null;
     if (m) lit_.push({ what, ...m });
     // A manually stepped WebKit canvas can lag the caption by one cut.
@@ -98,7 +99,12 @@ const live = async ({ told, stop, faces, shots, frames, timeout }) => {
   };
   for (let i = 0; i < 200_000; i++) {
     if (!P.playing && !e.busy && e.handles.count > 0) {
-      const v = e.frame.view, key = v.key.replace(/[~#].*/, ''); if (shots) { for (let k = 0; k < 24; k++) e.step(1 / 30, false); await photo(v.key, ''); } if (v.scene === 'under' || v.scene === 'bench' || v.scene === stop) return { asks, ways, near, talk, lit: lit_, bad: [...bad], odd: [...odd].map(x => x.join('')) };
+      const v = e.frame.view, key = v.key.replace(/[~#].*/, '');
+      // Walking to the bus takes more than a metre in the time the
+      // photographer waits. Compare adjacent frames even during the wait.
+      if (shots || dwell) for (let k = 0; k < 24; k++) { e.step(1 / 30, false); look(); }
+      if (shots) await photo(v.key, '');
+      if (v.scene === 'under' || v.scene === 'bench' || v.scene === stop) return { asks, ways, near, talk, lit: lit_, bad: [...bad], odd: [...odd].map(x => x.join('')) };
       if (v.stage.place !== 'under') { for (const [pid, a] of e.actors.cast) if (a.fig.root.getWorldPosition(spot).distanceTo(eye) < 165 && ((a.fig.gone > 0 && !(a.fade > 0)) || !a.fig.root.visible)) bad.add(`person ${pid} cannot be seen at ${v.key}`); if (e.stage.dark > .02) bad.add('it is dark at ' + v.key); const w = e.eye.world(), m = e.set.where(v.stage.you.mark), d = Math.hypot(w.x - m.at.x, w.z - m.at.z); if (d > 2.2) bad.add(`${d.toFixed(1)} m from ${v.stage.you.mark} at ${v.key}`); }
       const want = told[key] ?? await e.link.ask({ k: 'habit' }), act = v.acts.find(a => a.id === want && !a.off) ?? v.acts.find(a => !a.off && !a.meta); if (!act) { bad.add('nothing to do at ' + v.key); return { asks, ways, near, talk, lit: lit_, bad: [...bad], odd: [...odd].map(x => x.join('')) }; } asks++; void e.submit(act, act.play ? { beats: [0, 34, 176], cents: 0 } : undefined);
     } else if (e.eye.way) flights++; else if (i % 5 === 0 && !(faces && saying.size)) e.pulse.hurry(); // talk is hurried along; a flight is flown to the end
@@ -115,7 +121,7 @@ const one = async part => {
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/?hand&tier=${tier}&silent&seed=${part.seed}&from=${part.from}`, { timeout: slow || 120_000 }); await page.waitForFunction(() => globalThis.everett?.frame && everett.drawn !== undefined, null, { timeout: slow || 120_000, polling: 50 });
     if (useKit && shots) await page.evaluate(installProof);
-    const r = await page.evaluate(live, { ...part, faces, shots: !!shots, frames, timeout: slow || 120_000 });
+    const r = await page.evaluate(live, { ...part, faces, shots: !!shots, dwell: process.argv.includes('--dwell'), frames, timeout: slow || 120_000 });
     if (frames && roll.length !== new Set(frames).size) throw Error('Not all requested pictures were found');
     const bad = [...r.bad, ...gripes]; asked += r.asks; lines += r.talk.lines; met += r.talk.met; past += r.talk.past.length; lights.push(...r.lit); for (const w of r.ways) { const k = w.from === w.to ? 'the same person' : 'somebody else', b = w.by[0] ?? 'at once'; ((how[k] ??= {})[b] ??= 0); how[k][b]++; } if (bad.length) failed++;
     console.log(`${bad.length ? 'FAIL ' : 'ok   '} ${part.name.padEnd(24)} ${String(r.asks).padStart(3)} answers, nobody's eyes nearer than ${r.near[0].toFixed(2)} m (${r.near[1]}), ${((Date.now() - t0) / 1000).toFixed(0)} s${bad.slice(0, 8).map(b => '\n        ' + b).join('')}${r.odd.slice(0, 30).map(b => '\n      ? ' + b).join('')}${r.talk.past.map(b => '\n      > ' + b).join('')}`); strange += r.odd.length;
