@@ -1,0 +1,102 @@
+chromium 151.0.7922.34 /workspace/EVERETT/.cache/access/integrated
+large build d1941193c71c8513
+large crossed under/drift 89303817846b46ba bell [ 0, 34, 176 ]
+large copy saved
+large fork b
+large returned to original and undid removal
+large dial gus1/tuner
+large dial gus3/note
+large life {
+  key: 'under~2/drift',
+  here: 'a',
+  n: 53,
+  acts: [ 'dell', 'thea', 'beside', 'wren18', 'shelf', 'keep.quiet' ]
+}
+large last duet [ 0, 62, 124 ] pitch in cents [ 0, -1 ] ending 8fc06d02272999b3
+large reopened the completed life 8fc06d02272999b3
+large recovered 89303817846b46ba 65 actions 426.3s
+keyboard build d1941193c71c8513
+keyboard crossed under/drift 89303817846b46ba bell [ 0, 34, 176 ]
+keyboard copy saved
+keyboard fork b
+keyboard returned to original and undid removal
+keyboard dial gus1/tuner
+keyboard dial gus3/note
+keyboard life {
+  key: 'under~2/drift',
+  here: 'a',
+  n: 53,
+  acts: [ 'dell', 'thea', 'beside', 'wren18', 'shelf', 'keep.quiet' ]
+}
+keyboard last duet [ 0, 62, 124 ] pitch in cents [ 0, 0 ] ending e8373dba0127cf48
+keyboard reopened the completed life e8373dba0127cf48
+keyboard recovered 89303817846b46ba 65 actions 356.9s
+touch build d1941193c71c8513
+touch crossed under/drift 89303817846b46ba bell [ 0, 34, 176 ]
+touch copy saved
+touch fork b
+touch returned to original and undid removal
+touch dial gus1/tuner
+touch dial gus3/note
+touch life {
+  key: 'under~2/drift',
+  here: 'a',
+  n: 53,
+  acts: [ 'dell', 'thea', 'beside', 'wren18', 'shelf', 'keep.quiet' ]
+}
+touch last duet [ 0, 62, 124 ] pitch in cents [ 0, 2 ] ending 8e06bd29e30c6263
+touch reopened the completed life 8e06bd29e30c6263
+touch recovered 89303817846b46ba 65 actions 204.0s
+rest build d1941193c71c8513
+rest a 40 s pause within the bell kept [0, 32, 63]
+webkit 26.5 /workspace/EVERETT/.cache/access/integrated
+large build d1941193c71c8513
+large crossed under/drift 89303817846b46ba bell [ 0, 34, 176 ]
+large copy saved
+large fork b
+large returned to original and undid removal
+large dial gus1/tuner
+large dial gus3/note
+large life {
+  key: 'under~2/drift',
+  here: 'a',
+  n: 53,
+  acts: [ 'dell', 'thea', 'beside', 'wren18', 'shelf', 'keep.quiet' ]
+}
+large last duet [ 0, 62, 124 ] pitch in cents [ 0, 2 ] ending 8e06bd29e30c6263
+large reopened the completed life 8e06bd29e30c6263
+large recovered 89303817846b46ba 65 actions 159.0s
+keyboard build d1941193c71c8513
+keyboard crossed under/drift 89303817846b46ba bell [ 0, 34, 176 ]
+keyboard copy saved
+keyboard fork b
+keyboard returned to original and undid removal
+keyboard dial gus1/tuner
+keyboard dial gus3/note
+keyboard life {
+  key: 'under~2/drift',
+  here: 'a',
+  n: 53,
+  acts: [ 'dell', 'thea', 'beside', 'wren18', 'shelf', 'keep.quiet' ]
+}
+keyboard last duet [ 0, 62, 124 ] pitch in cents [ 0, 2 ] ending 8e06bd29e30c6263
+keyboard reopened the completed life 8e06bd29e30c6263
+keyboard recovered 89303817846b46ba 65 actions 154.3s
+touch build d1941193c71c8513
+touch crossed under/drift 89303817846b46ba bell [ 0, 34, 176 ]
+touch copy saved
+touch fork b
+touch returned to original and undid removal
+touch dial gus1/tuner
+touch dial gus3/note
+touch life {
+  key: 'under~2/drift',
+  here: 'a',
+  n: 53,
+  acts: [ 'dell', 'thea', 'beside', 'wren18', 'shelf', 'keep.quiet' ]
+}
+touch last duet [ 0, 62, 124 ] pitch in cents [ 0, 0 ] ending e8373dba0127cf48
+touch reopened the completed life e8373dba0127cf48
+touch recovered 89303817846b46ba 65 actions 125.5s
+rest build d1941193c71c8513
+rest a 40 s pause within the bell kept [0, 32, 63]
