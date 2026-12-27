@@ -8,8 +8,8 @@ import { Concert } from '../src/play/concert.ts';
 import { Eye } from '../src/play/eye.ts';
 import { CLOSE } from '../src/play/layout.ts';
 import { BERTH } from '../src/play/ride.ts';
-import { M } from '../src/render/kit.ts';
-import { listeners } from '../src/render/pieces/concert.ts';
+import { Kit, M, type Bed } from '../src/render/kit.ts';
+import { lifted, listener, listeners, shoal } from '../src/render/pieces/concert.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { spit } from '../src/render/pieces/rise/river.ts';
 import { Theatre } from './theatre.ts';
@@ -72,7 +72,10 @@ test('there is room between the families and a single distant light only on the 
     const together = listeners(bank, n, false);
     assert.ok(together.every(p => p.z > -48));
     assert.deepEqual(crowd.slice(0, n - 1), together.slice(0, n - 1));
-    assert.ok(crowd.filter(p => p.light).length > 45);
+    const lights = crowd.filter(p => p.light).length;
+    assert.ok(lights > 45);
+    // A lathe built at foreground precision triples the cost at this distance.
+    assert.ok((listener().index.length * n + lifted().index.length * lights) / 3 < 15_000);
     for (const [i, p] of crowd.entries()) {
       assert.ok(crowd.slice(0, i).every(q => Math.hypot(p.x - q.x, p.z - q.z) > .47), 'no shared places');
       const floor = ground.floor(p.x, p.z, p.y);
@@ -125,6 +128,20 @@ test('the whole rail, including the one outlier, fits in each shot from the stoo
       turn('band', 1);
     }
   }
+});
+
+test('the depth chart has shallow water at the drum and stays intact for other crossings', async () => {
+  const chart = { x0: -20, z0: 7, size: 3, w: 20, h: 16, data: new Uint8Array(20 * 16) };
+  const bar = shoal(chart), height = (x: number, z: number) => bar.data[(z - 7) / 3 * 20 + (x + 20) / 3] * 3.4 / 255 - 2.6;
+  assert.ok(Math.abs(height(7, 31) - .44) < .02);
+  assert.ok(height(7, 31) > height(10, 31) && height(10, 31) > height(13, 31));
+  assert.ok(height(7, 7) < -2 && height(-20, 31) < -2);
+  assert.ok(chart.data.every(x => !x));
+  const uploads: Bed[] = [], set = new Theatre({ farShore: () => ({ ...new Kit(1).build(), bed: chart }) }).set;
+  set.stage.water.bed = b => { uploads.push(b); };
+  await set.need('river'); await set.change('concert', show); await set.change('concert', { swing: 'yard' });
+  set.forget();
+  assert.deepEqual(uploads, [chart, bar, chart]);
 });
 
 test('the recorded tide moves the boat, never reverses and clears between stories', () => {

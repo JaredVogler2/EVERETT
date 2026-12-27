@@ -11,6 +11,7 @@ import { standing } from '../render/leaves.ts';
 import { paintMaterial, toGeometry } from '../render/paint.ts';
 import type { Room } from '../render/bounce/mill.ts';
 import type { Options } from '../render/pieces/index.ts';
+import { shoal } from '../render/pieces/concert.ts';
 import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
 import { deck, Ground, type Deck, type Frame } from './ground.ts';
@@ -92,7 +93,7 @@ export class TownSet {
     const id = idOf(e), opt = this.options(e), at = this.seat.get(id) ?? e.at, key = JSON.stringify([opt, at ?? 0]); if (this.standing.get(id) === key) return Promise.resolve(); const c = this.coming.get(id); if (c?.key === key) return c.job;
     const job = (async () => {
       const cut = await this.shop.cut(e.piece, opt, false, this.stage.bounce.on); if (this.coming.get(id)?.key !== key) return; this.coming.delete(id); if (!cut) return; const body = this.body(e.area), old = body.parts.get(id); if (old) { body.group.remove(old.mesh); old.mesh.geometry.dispose(); for (const c of old.mesh.children) (c as Mesh).geometry?.dispose(); this.stage.water.hide = this.stage.water.hide.filter(m => m !== old.mesh); }
-      if (cut.bed) this.stage.water.bed(cut.bed); const mesh = standing(cut, this.paint), [x, y, z] = at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = id; mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; if (!cut.index.length) mesh.visible = false; else { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); } body.group.add(mesh);
+      if (cut.bed) this.chart(cut.bed); const mesh = standing(cut, this.paint), [x, y, z] = at ?? [0, 0, 0], ry = e.ry ?? 0; mesh.name = id; mesh.castShadow = !e.noShade; mesh.receiveShadow = true; mesh.position.set(x, y, z); mesh.rotation.y = ry; if (!cut.index.length) mesh.visible = false; else { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); } body.group.add(mesh);
       if (body === this.land) { mesh.matrixAutoUpdate = false; mesh.updateMatrix(); } if (e.inside) { this.stage.water.hide.push(mesh); mesh.userData.close = true; } else if (e.inland) this.stage.water.hide.push(mesh);
       const ball = cut.index.length ? mesh.geometry.boundingSphere! : null; body.parts.set(id, { entry: e, cut, mesh, lights: cut.lights.map(l => placeLight(l, x, y, z, ry)), mid: ball ? ball.center.clone().applyAxisAngle(new Vector3(0, 1, 0), ry).add(new Vector3(x, y, z)) : new Vector3(x, y, z), size: ball?.radius ?? 0 }); this.standing.set(id, key); body.stale = true; this.lampAge = 99;
       if (e.sham) delete cut.flat; if (cut.flat) { mesh.updateMatrix(); this.stage.bounce.part(id, body.id, body === this.land ? null : body.group, cut.flat, cut.zones, (mesh.geometry.boundingBox ?? new Box3()).clone().applyMatrix4(mesh.matrix), x, y, z, ry); delete cut.flat; }
@@ -152,12 +153,17 @@ export class TownSet {
 
   /** Another story. Whatever the last one said about the scenery was about another day. */
   forget() { this.clearConcert(); this.wish.clear(); this.lanterns = 7; this.now = { ...this.now, way: '', low: false }; }
-  private clearConcert() { if (this.concert.active) { this.concert.forget(); this.stage.water.level = 0; } }
+  private chart(bed = this.land.parts.get('farShore')?.cut.bed) { if (bed) this.stage.water.bed(this.concert.active ? shoal(bed) : bed); }
+  private clearConcert() { if (this.concert.active) { this.concert.forget(); this.stage.water.level = 0; this.chart(); } }
   /** What a script says about the scenery: a padlock, a year, a number of lanterns. Anything already standing is built again. */
   private snap = false;
   change(piece: string, opt: Options): Promise<void> { if (!this.say(piece, opt)) return Promise.resolve(); return this.catchUp(); }
   private say(piece: string, opt: Options): boolean {
-    if (piece === 'concert') { this.concert.say(opt, this.snap); return false; }
+    if (piece === 'concert') {
+      const was = this.concert.active; this.concert.say(opt, this.snap);
+      if (this.concert.active !== was) this.chart();
+      return false;
+    }
     if (piece === 'under') { this.lines = Number(opt.lines ?? this.lines); return false; }
     if (piece === 'floor.clock') { this.fast = Number(opt.fast) || 0; return false; } if (piece === 'bar') { void this.moving.iron.say(opt, this.snap); return false; } if (piece === 'town') { this.now = { ...this.now, year: Number(opt.year ?? this.now.year), way: String(opt.way ?? this.now.way) }; return this.put(aged(this.now.year, this.now.way)); }
     if (piece === 'spit') { this.now = { ...this.now, low: !!opt.height }; } if (piece === 'lanternRail') this.lanterns = Number(opt.lit ?? opt.lanterns ?? this.lanterns); if (piece === 'home') this.seat.set('home', homeAt(String(opt.bank ?? 'riseMid'))); if (piece === 'room') this.room = String(opt.kind ?? ''); if (piece === 'hall') this.side = String(opt.side ?? '');

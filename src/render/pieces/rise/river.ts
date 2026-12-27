@@ -5,6 +5,7 @@ import { Kit, M, weld, type Mesh, type Paint, type V2, type V3 } from '../../kit
 import { GREEN, bush, loblolly, tuft as grass } from '../grow.ts';
 import { LAWN, clamp as held, ease, grassC, patchy, shade, thin, wornTo } from '../../land/spread.ts';
 import { P } from '../palette.ts';
+import { NORTH, profile, SOUTH } from '../concert.ts';
 import { edges } from '../water/edges.ts';
 import { bench, dip, HALF, hash, lerp, lit, rod, TAU, tint } from './bits.ts';
 import { PROPS } from '../../props/index.ts';
@@ -37,7 +38,7 @@ export function rowboat(opt?: Opt): Mesh {
 }
 
 // ---- the spit
-const S = LAND.spit, NORTH = 11, SOUTH = 49;
+const S = LAND.spit;
 // The sand holds water where they have trampled it. The boxes, the plank
 // of shoes and the bucket also shut out some of the sky. Keep this in the
 // ground itself so the river can cover it without a second layer of paint.
@@ -61,7 +62,7 @@ function sandGrid(n: number, close: boolean) {
 }
 /** Forty yards of sand, twice a month. `height` 1 is one of those times. */
 export function spit(opt?: Opt): Mesh {
-  const k = bench(4820), dry = num(opt, 'height', 0) >= 0.5, top = dry ? 0.44 : -0.3, wide = (v: number) => 8.3 * Math.sin(Math.PI * Math.min(1, Math.max(0, 0.05 + v * 0.9))) ** 0.55 * (1 + 0.1 * Math.sin(v * 9)), mid = (v: number) => S.x + 1.1 * Math.sin(v * 4.2) - 0.9 * v, sand = (u: number, v: number) => top - 0.66 * Math.abs(u) ** 1.9 - 0.12 * Math.abs(v - 0.5) ** 2 * 4;
+  const k = bench(4820), dry = num(opt, 'height', 0) >= .5, top = dry ? .44 : -.3, { wide, mid, sand } = profile(top);
   const nz = 26, nx = 12, wet = 0x85765b, pale = 0xb9a883, SAND: Paint = { c: pale, m: M.ground, v: 3, vary: 0 }, rows: V3[][] = []; for (let i = 0; i <= nz; i++) { const v = i / nz, z = lerp(NORTH, SOUTH, v), w = wide(v), m = mid(v); rows.push(Array.from({ length: nx + 1 }, (_, j): V3 => { const u = (j / nx - 0.5) * 2; return [m + u * w * (1 + 0.05 * Math.sin(i * 2.3 + j)), sand(u, v), z + 0.4 * Math.sin(u * 2.1 + v * 7) * (i % nz ? 1 : 0)]; })); }
   const close = dry && !!opt?.concert, across = sandGrid(nx, close), along = sandGrid(nz, close);
   k.paint(SAND).net(across.length - 1, along.length - 1, (i, j) => {

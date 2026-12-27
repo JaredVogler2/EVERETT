@@ -2,7 +2,31 @@
 // between families, the slope of shoulders and the lights above their heads.
 import { bits } from '../../core/dice.ts';
 import { LAND } from '../../core/places.ts';
-import { Kit, M } from '../kit.ts';
+import { Kit, M, type Bed } from '../kit.ts';
+
+export const NORTH = 11, SOUTH = 49;
+/** The same sand profile for the visible island and the depth underneath
+ * the water. Other crossings have a clear channel here. */
+export function profile(top = .44) {
+  const wide = (v: number) => 8.3 * Math.sin(Math.PI * Math.min(1, Math.max(0, .05 + v * .9))) ** .55 * (1 + .1 * Math.sin(v * 9));
+  const mid = (v: number) => LAND.spit.x + 1.1 * Math.sin(v * 4.2) - .9 * v;
+  const sand = (u: number, v: number) => top - .66 * Math.abs(u) ** 1.9 - .12 * Math.abs(v - .5) ** 2 * 4;
+  return { wide, mid, sand };
+}
+
+/** Bed texels use the range −2.6 to +.8 m in land/chart.ts. Work on a
+ * copy so we can lift the temporary island out again at the next cut. */
+export function shoal(chart: Bed): Bed {
+  const { x0, z0, w, h, size } = chart, data = chart.data.slice(), { wide, mid, sand } = profile();
+  for (let j = Math.max(0, Math.ceil((NORTH - z0) / size)); j < h && z0 + j * size <= SOUTH; j++) {
+    const v = (z0 + j * size - NORTH) / (SOUTH - NORTH), reach = wide(v), x = mid(v);
+    for (let i = Math.max(0, Math.ceil((x - 2 * reach - x0) / size)); i < w && x0 + i * size < x + 2 * reach; i++) {
+      const at = j * w + i, y = sand((x0 + i * size - x) / reach, v);
+      data[at] = Math.max(data[at], Math.round((y + 2.6) / 3.4 * 255));
+    }
+  }
+  return { ...chart, data };
+}
 
 export type Bank = 'yard' | 'town';
 export interface Listener {
@@ -50,10 +74,12 @@ export function listeners(bank: Bank, count: number, apart: boolean): Listener[]
 /** Ink-dark trousers, shirt, collar and a head turned towards June. */
 export function listener() {
   const k = new Kit(2111);
+  // Five or more sides asks Kit to round this like a foreground prop.
+  // At two hundred metres keep just the four silhouette extremes.
   k.paint({ c: 0x302932, m: M.cloth });
   for (const x of [-.1, .1]) k.tube([[x * 1.25, 0, 0], [x, .86, 0]], t => .07 + .04 * t, 4, false);
-  k.paint({ c: 0xb2aca4, m: M.cloth }).lathe([[.19, .76], [.23, 1.36], [.08, 1.47]], 5, 0, 0, 0, { caps: false });
-  k.paint({ c: 0xac7c61, m: M.skin }).lathe([[.078, 1.44], [.13, 1.6], [.07, 1.73]], 5, 0, 0, .035);
+  k.paint({ c: 0xb2aca4, m: M.cloth }).lathe([[.19, .76], [.23, 1.36], [.08, 1.47]], 4, 0, 0, 0, { caps: false });
+  k.paint({ c: 0xac7c61, m: M.skin }).lathe([[.078, 1.44], [.13, 1.6], [.07, 1.73]], 4, 0, 0, .035);
   return k.build();
 }
 
@@ -61,6 +87,6 @@ export function listener() {
 export function lifted() {
   const k = new Kit(2112);
   k.paint({ c: 0xac7c61, m: M.skin }).tube([[0, 0, 0], [.08, .24, .23], [0, .58, .34]], .059, 4, false);
-  k.paint({ c: 0xffbd6f, m: M.lamp, glow: .93 }).lathe([[.125, .28], [.15, .44], [.115, .58]], 5, 0, 0, .34);
+  k.paint({ c: 0xffbd6f, m: M.lamp, glow: .93 }).lathe([[.14, .27], [.165, .44], [.13, .58]], 4, 0, 0, .34);
   return k.build();
 }
