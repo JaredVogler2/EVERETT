@@ -2,6 +2,7 @@
 // Everything here is the real game and the real keeper. Only the disk is not one.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import type { GameDoc } from '../src/core/game.ts';
 import { Host } from '../src/play/host.ts';
 import { CHANGED, EARLIER, Vault, validateGame, type KeepAsk, type Keeps, type Label } from '../src/play/pause/vault.ts';
@@ -44,6 +45,43 @@ test('a file is looked at before anything changes, and opens as the same town', 
   assert.ok(offer.ok); assert.deepEqual([offer.id, offer.turn], ['town-a', 7]); assert.equal(await two.ask({ k: 'digest' }), here, 'looking at a file changed the town');
   const r = await ask(two, { do: 'take' }); assert.ok(r.ok); assert.equal(await two.ask({ k: 'digest' }), was); assert.ok(!(await ask(two, { do: 'take' })).ok);
   for (const [bad, why] of [[new Blob(['a holiday photo, more or less, and some more of it']), WORDS.foreign], [new Blob([]), WORDS.empty], [out.file.slice(0, out.file.size - 60), WORDS.short]] as const) { const no = await ask(two, { do: 'bring', file: bad }); assert.ok(!no.ok); assert.equal(no.why, why); }
+});
+
+test('a rules 6 export keeps the old crossing, forks on rules 8 and opens in a fresh drawer', async () => {
+  // Produced by the old Game and Keeper, not a current-world fixture with
+  // its number changed. See test/save/gus6.md for the exact export.
+  const old = new Blob([new Uint8Array(await readFile(new URL('./save/gus6.everett', import.meta.url)))]);
+  const first = await tab(new Drawer()), offer = await ask(first, { do: 'bring', file: old });
+  assert.ok(offer.ok);
+  assert.deepEqual([offer.note, offer.turn], [CHANGED, 16]);
+  const r = await ask(first, { do: 'take' });
+  assert.ok(r.ok);
+  assert.deepEqual([r.frame.view.key, r.frame.length, r.short], ['gus2/round', 16, undefined]);
+  const saved = await first.ask({ k: 'save' }), original = r.frame.here;
+  assert.equal(saved.doc.rules, '8');
+  // Just replaying the 16 answers under the new rules reaches the same
+  // question but a different checkpoint. Inspect the one we actually kept.
+  assert.equal(saved.shelves[original].world.t, 414365);
+  assert.equal(saved.shelves[original].sum, '9d33f541c2a4c0ee');
+  const before = await first.ask({ k: 'digest' });
+  const fork = await first.ask({ k: 'fork', at: 16, name: 'One more shift' });
+  assert.notEqual(fork.here, original);
+  const next = await first.ask({ k: 'act', a: 'crew' });
+  assert.equal(next.view.key, 'gus2/names');
+  const after = await first.ask({ k: 'digest' });
+  assert.notEqual(after, before);
+  const out = await ask(first, { do: 'file', as: { ...LABEL, turn: 17, reminder: r.reminder } });
+  assert.ok(out.ok);
+  const fresh = await tab(new Drawer()), second = await ask(fresh, { do: 'bring', file: out.file });
+  assert.ok(second.ok);
+  assert.equal(second.note, undefined);
+  const open = await ask(fresh, { do: 'take' });
+  assert.ok(open.ok);
+  assert.deepEqual([open.frame.here, open.frame.length, open.frame.view.key], [fork.here, 17, next.view.key]);
+  assert.equal(await fresh.ask({ k: 'digest' }), after);
+  const back = await fresh.ask({ k: 'visit', id: original });
+  assert.equal(back.view.key, r.frame.view.key);
+  assert.equal(await fresh.ask({ k: 'digest' }), before);
 });
 
 test('a town from before the scenes changed goes on from the last answer that still fits', async () => {
