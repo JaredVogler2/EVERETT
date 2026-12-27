@@ -4,6 +4,10 @@ Branch `everett/production-playtest`, from main `b1b7978`. The study in `study/`
 
 ## Continuation · 27 December 2026
 
+The owner approved saving work on this separate branch. The production site and main stay untouched. The newest town rules are **11**. A shift can start before a worker is well enough even to walk to the ferry. The same decision now governs the walk, the seat on the boat and the report. See [the town review](evidence/town-revision.md), [camera review](evidence/lens.md), [acting review](evidence/acting.md), [rendering review](evidence/renderer-review.md) and [cold play](evidence/stranger.md). Historic results below keep the rules that produced them.
+
+### Starting brief
+
 1. Reproduce the crossing from the portable study, clean build and production inputs. Compare every line and question against the previous face measurements. Start with the first weak view after Nell rings.
 2. Follow a resident through the timetable and household changes. Keep old saves, measured outcomes and the replay fixtures honest. Recheck the choices, inheritance, habits, alternate histories and the twelve afternoons.
 3. Inspect the sandbar, cabin, mess and close-up work at desktop and phone sizes. Retake matching frames after each repair. Check cold load, worker failures, memory, offline play, accessible controls and the cost of the busiest views.
@@ -32,11 +36,11 @@ Baseline on this branch, Node 24.22.3, Chromium in software, four CPU cores avai
 2. *The town is decoration.* Falsified if two histories that differ by one early act never lead an uncast resident to do something different within ten years, across at least 20 seeds, or if outcomes collapse into one shape regardless of play. Tested in 04, 07 and 18. Measured again on 26 December on the present rules (`node tools/reach.ts`, [output](evidence/00-reach.txt)): in each of towns 1 to 20, each of the three decisions reaches residents nobody cast. It does not do so whatever else is answered. Of 240 pairs 13 reach nobody within ten years, 11 of them at the bell. In town 12 the bell matters to two strangers in one pair of four and to none in the others.
 3. *It will not run where people are.* A river that mirrors a town is expensive. Falsified if draw calls or triangles in the busiest view exceed the budgets in [docs/LOOK.md](docs/LOOK.md) (raised with the visual program from 220 calls and 450k triangles to 350 and 1.2 M on a desktop, 250 and 600k on a phone), if the core takes over 5 s for 30 years, or if real devices miss 22 ms p95. The first two can be tested here. The last cannot, because this machine has no GPU, and will be reported as unverified rather than estimated. Tested in 04 and 19.
 
-**Next action** · See the sections below. The 22 phases are playable in part. Seven have a page of proof with what is still open in each, and none is passed. The visual program runs alongside them from now on.
+**Next action** · Complete the new rules run and compare the two shop histories, the meeting at the table and the return to the pier. Repeat the browser checks against the resulting build.
 
 ## Where the phases stand
 
-Built, tested and written up, with open points: first contact (00), one clock (01), the town (04), beliefs and the ride (05, 06), the works and its economy (07), trying to break it (18). Built and tested, with the proof still to be written up: the first evening from three bodies and a child's bed (03), both banks (02), Gus, Dell, Pim and anybody (08, 09, 10), the space between lives and its habits (11), meeting yourself (12), the table where "what would it have taken" is worked out by replay (13), twelve afternoons in other people's lives (14), saves and settings (15). Still to do: measurements (19), the showcase package (20), the audit (21).
+Each brief has an evidence entry below. “Active” means the entry still has work to prove, including some checks made obsolete by later changes. Release remains on hold pending the final runs, outside players and actual device work.
 
 **The afternoons and the table, state of 26 December.** All twelve afternoons have been played from first to last line, by touch at 390×844 and by mouse at 1000×625. 4,555 routes through them come to 163 different outcomes; two routes count as the same when they leave the same flags behind. Which three plans protect different people, where being quick hurts everybody and where getting ready first helps everybody is in [docs/AFTERNOONS.md](docs/AFTERNOONS.md). At the table, eight people have put in their own questions ([docs/TABLE.md](docs/TABLE.md)), and an answer can be kept. Weakest, by their maker's own account: the bus afternoon is mostly two seated talks, the hangar afternoon still puts its plan on a card, and one afternoon has 1,120 routes for four outcomes. Not checked: any of its sound, a real phone, and anybody but its maker playing.
 
@@ -103,10 +107,45 @@ Status: active
 Evidence: [three crossings](evidence/10.md)
 Three distinct year 34 crossings, three new residents. Additional seeds and a save at the fifth handoff remain to check against the new town rules.
 
+## 11 · Learn without knowing
+Status: active
+Evidence: [habits across lives](evidence/11.md)
+The habits run passed 23 checks. Repeat the long routes after the timetable change and test whether the change reads without a label.
+
+## 12 · Meet someone you used to be
+Status: active
+Evidence: [the other side of the cord](evidence/12.md)
+Thirteen overlap checks and a focused replay passed. Check the silence left for Wren in motion at both sizes.
+
+## 13 · The Butterfly Effect · Ask the past a question
+Status: active
+Evidence: [the house on the Rise](evidence/13.md)
+32,544 study questions and three sets of oracle comparisons. Replayed the same house at four sizes. Repeat the long comparison under the new rules and check the cost on the shop floor.
+
+## 14 · Aftershocks · Give the player a reason to return
+Status: active
+Evidence: [leave the tail alone](evidence/14.md)
+Across twelve afternoons, 4,555 routes produce 163 sets of flags, 61 distinguishable from a different scene. Recheck the callbacks and listen to Kit at the game.
+
+## 15 · Save a town, keep a promise
+Status: active
+Evidence: [close and come back](evidence/15.md)
+Real old exports reopened under rules 11. Two engines reached the new third comparison on an offline return. Repeat the hostile file, competing tabs and cache checks on the candidate.
+
+## 16 · The last ten percent of acting
+Status: active
+Evidence: [six shots and acting reviews](evidence/16.md)
+Paired takes and separate camera, performance and environment criticism. The ten-second transition, hand contact, the final pairs and hardware interruptions still need review.
+
+## 17 · A thumb, a keyboard and a quiet room
+Status: active
+Evidence: [a complete life, reversal and return](evidence/17.md)
+Keyboard, muted touch and enlarged text with reduced motion exercised in Chromium and WebKit. Repeat after the new controls and confirm with a real screen reader and phone.
+
 ## 18 · Try to break your favorite result
 Status: active
 Evidence: [trying to break it](evidence/18.md)
-The earlier rules have a hundred towns for thirty years and 21 planted faults on record. A new full run is under way for rules 8. Keep the results separate. The table of selfish people on more than two towns and a single acceptance run are still open.
+The earlier rules have a hundred towns for thirty years and 21 planted faults on record. Rules 8, 9 and 11 have separate runs. Only results on the current rules count toward acceptance. The table of selfish people on more than two towns and a single acceptance run are still open.
 
 ## 19 · Loading and recovery
 Status: active
@@ -119,6 +158,11 @@ Status: active
 Evidence: [site and file trials](evidence/20.md)
 
 `npm run build`, `node tools/pause-check.mjs --site dist/game --only 'site paths' --jobs 1`, `npm run portable` and `node tools/portable-check.mjs` worked offline in Chromium on the builds identified in the report. [Runbook](docs/RUNBOOK.md) and [copy for owner review](showcase/README.md). Next retest the final package and check the pictures at both editorial sizes. No publication.
+
+## 21 · A stranger on the pier
+Status: active
+Evidence: [first independent player route](evidence/stranger.md)
+The reviewer found an unreported overnight cost. A new selectable comparison and protection now cover it. Repeat the audit against the final build, review the scores and run the release check. No deployment.
 
 ## The visual program
 
@@ -197,7 +241,7 @@ The same run before the change, with a light meter at every face: 264 faces talk
 
 **What is still wrong with the new trees, lanterns and Wren's room.** Every tree of a kind is the same one, turned and stretched. On the lowest level crowns past 56 meters are lumpy. The far pictures are up to a quarter lighter than the grown trees they take over from. Moss close up is a hard rag. The vertex shader reads several textures for every corner of a leaf, which an old phone may not like, and none has been tried. In Wren's room the bay's curtains hang like boards, the table and the sewing corner are plain, and it takes about two seconds to build.
 
-**Next action** · In this order:
+### Original visual queue, 26 December
 
 1. The run over all lines again, on this build, and its numbers next to the old ones.
 2. The people with lamps on both banks while the band plays, and the tide coming up over the sandbar.
