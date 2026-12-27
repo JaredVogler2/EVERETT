@@ -42,7 +42,8 @@ export class Eye {
   /** One of your own feet has come down, at so many metres a second. */
   onstep: (at: Vector3, speed: number) => void = () => {}; private trod = 0;
 
-  constructor(camera: PerspectiveCamera, set: TownSet) { this.camera = camera; this.set = set; this.body = set.land; }
+  private readonly normalNear: number;
+  constructor(camera: PerspectiveCamera, set: TownSet) { this.camera = camera; this.normalNear = camera.near; this.set = set; this.body = set.land; }
 
   // ---- arriving in a body
   settle(w: Where, stance: Stance, look?: Vector3) {
@@ -88,9 +89,9 @@ export class Eye {
   /** How far off centre a point is, in radians, and whether it is in the picture. */
   off(p: Vector3): number { const d = this.toward(p); return Math.hypot(turnBy(this.yaw, d.yaw), d.pitch - this.pitch); }
   focus(k: number) { this.zoomTo = k; }
-  private near: { at: () => Vector3; across: number; up: number } | null = null; private closer = 0; private nearer = 1;
+  private near: { at: () => Vector3; across: number; up: number; clip?: number } | null = null; private closer = 0; private nearer = 1;
   /** Look closely at something: so much of what is round it, meters across and up, and hardly anything else, until you look somewhere else. */
-  peer(at: (() => Vector3) | null, across = .5, up = .5) { this.near = at ? { at, across, up } : null; }
+  peer(at: (() => Vector3) | null, across = .5, up = .5, clip?: number) { this.near = at ? { at, across, up, clip } : null; }
 
   // ---- moving
   leanOut(w: Where | null) { this.leanTo = w ? { at: new Vector3(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)), body: w.body } : null; }
@@ -181,7 +182,13 @@ export class Eye {
   }
   private lens() { const cam = this.camera, a = cam.aspect, g = this.plain() * (1 - this.zoom * .3), n = this.near; if (n) this.nearer = Math.max(n.up, n.across / a) / 2 / Math.max(.2, n.at().distanceTo(this.at)); this.closer += ((n && !this.flying ? 1 : 0) - this.closer) * (this.still ? 1 : ease(2.4, this.dt));
     // Nobody's eyes are better than five times as good as they were.
-    const t = Math.tan(g * Math.PI / 360), f = this.closer < .002 ? g : Math.atan(t * Math.pow(clamp(this.nearer / t, .2, 1), smooth(this.closer))) * 360 / Math.PI; if (Math.abs(cam.fov - f) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } this.make(); }
+    const t = Math.tan(g * Math.PI / 360), f = this.closer < .002 ? g : Math.atan(t * Math.pow(clamp(this.nearer / t, .2, 1), smooth(this.closer))) * 360 / Math.PI;
+    // Only after turning out over open water. Restore room for hands
+    // immediately on looking away, even while the zoom is easing out.
+    const clip = n?.clip && this.closer > .7 && !this.flying && !this.hold ? n.clip : this.normalNear;
+    if (Math.abs(cam.fov - f) > .02 || cam.near !== clip) { cam.fov = f; cam.near = clip; cam.updateProjectionMatrix(); }
+    this.make();
+  }
   /** Whatever is being looked at goes to the middle of what is left of the picture. */
   private make() {
     const o = this.over, a = this.aside, k = this.still ? 1 : ease(3.4, this.dt), cam = this.camera, dx = (a.x - o.x) * k, dy = (a.y - o.y) * k; if (Math.abs(dx) + Math.abs(dy) < .02 && (o.x || o.y || !cam.view?.enabled)) return; o.x += dx; o.y += dy; if (!a.x && !a.y && Math.abs(o.x) + Math.abs(o.y) < .6) { o.x = o.y = 0; cam.clearViewOffset(); return; }

@@ -152,7 +152,7 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
   const bar = spit({ height: 1, concert: true }), set = new Theatre({}).set;
   const stool = bar.marks['spit.drummer'], point = (name: string) => new Vector3(...bar.anchors['spit.' + name]);
   for (const aspect of [1440 / 900, 390 / 844, 844 / 390]) {
-    const cam = new PerspectiveCamera(58, aspect, .03, 600), eye = new Eye(cam, set);
+    const cam = new PerspectiveCamera(58, aspect, .03, 600), eye = new Eye(cam, set), normal = cam.near;
     eye.settle({ ...stool, body: set.land, stand: true, at: new Vector3(...stool.at) }, 'sit', point('band'));
     cam.updateMatrixWorld();
     for (const name of ['spit.mike', 'spit.b', 'spit.c', 'spit.o']) {
@@ -178,6 +178,19 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
     };
     for (const bank of ['yard', 'town'] as const) {
       turn(bank === 'yard' ? 'west' : 'east', 1); turn(bank + 'Lights', 1.7);
+      // The two layers of lettering on the hangar are 18 mm apart. Keep
+      // at least three depth steps between them even as Dell breathes.
+      assert.ok(280 ** 2 / (cam.near * (2 ** 24 - 1)) < .006);
+      const aim = point(bank + 'Lights'), still = aim.clone().project(cam);
+      for (let i = 0; i < 6; i++) {
+        eye.update(1 / 30, 1.7 + i / 30); cam.updateMatrixWorld();
+        const p = aim.clone().project(cam);
+        assert.ok(Math.abs(p.y - still.y) < .002 && Math.abs(p.x - still.x) < .03);
+        for (const lamp of ['lamp1', 'lamp2', 'drum']) {
+          const q = point(lamp).project(cam);
+          assert.ok(Math.abs(q.x) > 1 || Math.abs(q.y) > 1 || q.z >= -1, 'no foreground object cut by the long shot');
+        }
+      }
       let left = 1, right = -1;
       for (const { x, y, z } of listeners(bank, show[bank], true)) {
         const p = new Vector3(x, y + 2.1, z).project(cam);
@@ -186,6 +199,11 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
       }
       assert.ok(right - left > 1, 'the lights fill at least half the width');
       turn('band', 1);
+      assert.equal(cam.near, normal);
+    }
+    for (const release of [() => eye.peer(null), () => eye.drag(.02, .01)]) {
+      turn('west', 1); turn('yardLights', 1.7); assert.ok(cam.near > normal);
+      release(); eye.update(1 / 30, 2); assert.equal(cam.near, normal);
     }
   }
 });

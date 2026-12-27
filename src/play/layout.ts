@@ -155,7 +155,13 @@ export const REACH: Record<string, readonly [number, number]> = {
 };
 
 /** Worth looking at closely. So much of what is round it, across and up, fills the picture while you do, meters. */
-export const CLOSE: Record<string, readonly [number, number]> = { 'bus.mirror': [.58, .34], 'bus.wing': [.36, .40], 'bus.strip': [.36, .36], 'spit.yardLights': [132, 58], 'spit.townLights': [120, 54] };
+// At 280 m, with the usual 6 cm near plane, the 24-bit depth step is
+// almost 8 cm. The sign, its letters and the wall fight for the same pixel.
+// Looking across the Cut there is room to move that plane out to a metre.
+export const CLOSE: Record<string, readonly [across: number, up: number, clip?: number]> = {
+  'bus.mirror': [.58, .34], 'bus.wing': [.36, .40], 'bus.strip': [.36, .36],
+  'spit.yardLights': [132, 58, 1.1], 'spit.townLights': [120, 54, 1.1],
+};
 
 export const POINTS: Record<string, V3> = {
   /* Along the bottom of the board, where the raffle was. */ 'floor.raffle': [-301.45, 3.0, .36],
