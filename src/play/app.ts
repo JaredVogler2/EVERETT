@@ -61,9 +61,18 @@ export class App {
   rush = 1; onframe: (f: Frame, act: Act | null) => void = () => {}; frames = 0;
   /** Things that open over the top of the town. Each one says what it is for, and `pause` is what the corner button and Escape open. */
   readonly doors: Partial<Record<'pause' | NonNullable<Act['meta']>, (a: Act | null) => void>> = {};
-  ondoor(a: Act | null) { this.loose.stop(); const d = this.doors[a?.meta ?? 'pause']; if (d) d(a); else if (a?.meta === 'fork') void this.again(a); }
+  ondoor(a: Act | null) { this.loose.stop(); const d = this.doors[a?.meta ?? 'pause']; if (d) d(a); }
   /** Back to one answer, in a history of its own. The one you came from stays as it was. */
-  async again(a: Act) { const at = String(a.with?.at ?? ''); if (!at || this.busy) return; this.busy = true; try { await this.leap(await this.link.ask({ k: 'fork', at })); } catch (e) { this.busy = false; console.error(e); } }
+  private async again(at: string) {
+    if (this.busy) return;
+    this.busy = true; this.loose.stop(); this.reader.wait(true);
+    try { await this.leap(await this.link.ask({ k: 'fork', at })); }
+    catch (e) {
+      this.busy = false;
+      if (this.drawn) this.back(); else this.reader.offerAgain();
+      console.error(e);
+    } finally { this.reader.wait(false); }
+  }
   private shut = false; private stale = false;
   /** Put the game down. Nothing moves and nothing is heard until it is picked up again. */
   setDown(on: boolean) { if (this.shut === on) return; this.shut = on; this.stale = true; this.ui.inert = on; document.documentElement.classList.toggle('held', on); this.rest(); }
@@ -96,7 +105,14 @@ export class App {
     s.post.soles.source = () => this.actors.cast.values();
     if (this.parts.hands) { this.hands = this.parts.hands(); this.hands.camera = s.camera; s.me = this.hands.root; s.water.hide.push(this.hands.root); s.scene.add(this.hands.root); this.things.hands = this.hands; } this.things.later = s => this.pulse.wait(s, false);
     this.actors.eyes = () => this.eye.at; this.actors.me = () => ({ body: this.eye.body, feet: this.eye.feet, yaw: this.eye.yaw }); this.ambience = new Ambience(this.sound); this.actors.onstep = (at, v) => { const d = at.distanceTo(this.eye.at); if (d < 26) this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .7 }); }; this.eye.onstep = (at, v) => this.sound.play(v > 2.7 ? 'stepRun' : 'step', { at: [at.x, at.y, at.z], gain: .5 });
-    this.performer = new Performer({ stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, hands: this.hands, captions: this.captions, handles: this.handles, sound: this.sound, pulse: this.pulse, curtain: this.curtain, motion: () => !this.still, turns: this.settings.turn, ring: (at, k) => this.ripple(at, k), plate: this.plate, seam: this.seam, foot: () => this.rewind && !this.rewind.on && this.rewind.spool.on ? this.rewind.spool.tall : 0, folk: () => this.crowd?.here ?? [] });
+    this.performer = new Performer({ stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, hands: this.hands, captions: this.captions, handles: this.handles, sound: this.sound, pulse: this.pulse, curtain: this.curtain, motion: () => !this.still, turns: this.settings.turn, ring: (at, k) => this.ripple(at, k), plate: this.plate, seam: this.seam, foot: () => {
+      const r = this.rewind;
+      if (!r?.spool.on) return 0;
+      // In portrait the record sits above the subject. On a wide screen
+      // it's beside it, and the controls first cover the near foreground.
+      if (r.on) return Math.max(0, r.spool.comparisonHeight - (s.camera.aspect < .96 ? 0 : this.canvas.clientHeight * .17));
+      return r.spool.tall;
+    }, folk: () => this.crowd?.here ?? [] });
     this.crowd = new Crowd({ stage: s, set: this.set, eye: this.eye, actors: this.actors, performer: this.performer, make, sculpt: this.parts.figure ? o => shop.person(o) : null, ask: (spots, t, most) => { this.loose.stop(); return this.link.ask({ k: 'crowd', spots, t, most }); }, who: (pid, k) => this.known(pid, k), frame: () => this.frame?.desk ? null : this.frame, still: () => this.still });
     this.rewind = new Rewind({ ui: this.ui, stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, crowd: this.crowd, performer: this.performer, sound: this.sound, pulse: this.pulse, curtain: this.curtain, captions: this.captions, handles: this.handles, plate: this.plate, make, sculpt: this.parts.figure ? o => shop.person(o) : null, who: (pid, k) => this.known(pid, k), still: () => this.still, act: a => { if (!this.busy) void this.submit(a); } }); this.set.extra = out => { this.things.lamps(out); if (this.rewind.on) this.rewind.loft.lamps(out); }; s.scene.add(this.loose.hang().mesh);
     this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.sight(a.on!), { rate: 2 }); };
@@ -126,7 +142,11 @@ export class App {
     if (fresh) await this.performer.play(f.view, this.people); else { await this.performer.open(f.view, this.people); await this.crowd.ready(); void this.curtain.fade(0, 1); } if (this.frame === f) this.offer(f.view);
   }
   /** Do one thing and see what comes of it. */
-  submit(a: Act, p?: unknown): Promise<void> { const w = Math.round((this.pulse.now - this.asked) * 10); return this.turn(this.frame?.desk ? { k: 'desk', a: a.id } : { k: isDoor(a) ? 'enter' : 'act', a: a.id, p, w }, a); }
+  submit(a: Act, p?: unknown): Promise<void> {
+    if (isDoor(a) && typeof a.with?.at === 'string') return this.again(a.with.at);
+    const w = Math.round((this.pulse.now - this.asked) * 10);
+    return this.turn(this.frame?.desk ? { k: 'desk', a: a.id } : { k: isDoor(a) ? 'enter' : 'act', a: a.id, p, w }, a);
+  }
   /** Sit down at the table on the bed of the river, with this on it already. Or take hold of something loose, where it is. */
   sit(a: Act | null, open?: Seat): Promise<void> { return this.turn({ k: 'desk', open }, a); }
   private async turn(r: Extract<Request, { k: 'act' | 'enter' | 'desk' }>, a: Act | null): Promise<void> {
@@ -180,7 +200,7 @@ export class App {
     this.chose = performance.now();
     if (this.busy || this.performer.playing) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; }
     if (!seen && a.on && !(this.frame?.desk && this.performer.place === 'under') && !(a.on === 'me' && this.frame?.desk)) { const on = a.on; this.handles.turning(1.1); this.eye.attend(() => this.performer.point(on), { force: true, rate: 3.4 }); return; }
-    if (a.play || a.weigh) void this.hold(a); else { if (a.on && !a.on.startsWith('me.') && !this.frame?.desk) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
+    if (a.play || a.weigh || isDoor(a)) void this.hold(a); else { if (a.on && !a.on.startsWith('me.') && !this.frame?.desk) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
   }
   /** You have hold of it now. Go through with it, or let go. */
   private async hold(a: Act) {

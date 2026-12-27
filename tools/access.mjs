@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // One life through the ordinary controls. DOM and worker reads check what happened.
-// node tools/access.mjs [--site dist/game] [--only keyboard|touch|large|focus|edges|rest] [--browser webkit] [--shots dir] [--video]
+// node tools/access.mjs [--site dist/game] [--only keyboard|touch|large|focus|edges|rest|radio] [--browser webkit] [--shots dir] [--video]
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,7 +12,7 @@ import { SCREENS } from './views.mjs';
 const flag = name => process.argv.includes('--' + name) ? process.argv[process.argv.indexOf('--' + name) + 1] : '';
 const shots = flag('shots'), engine = flag('browser') || 'chromium';
 const screens = Object.values(SCREENS), sizes = [...screens.map(({w,h}) => [w,h]), [768,600]];
-const routes = { keyboard: SCREENS.desk, touch: SCREENS.phone, large: SCREENS.tiny, focus: {...SCREENS.tiny, touch:false, dpr:1}, edges: SCREENS.phone, rest: SCREENS.desk };
+const routes = { keyboard: SCREENS.desk, touch: SCREENS.phone, large: SCREENS.tiny, focus: {...SCREENS.tiny, touch:false, dpr:1}, edges: SCREENS.phone, rest: SCREENS.desk, radio: SCREENS.phone };
 const run = flag('only') ? flag('only').split(',') : Object.keys(routes);
 assert.ok(run.every(r => Object.hasOwn(routes, r)));
 assert.ok(['chromium', 'webkit'].includes(engine));
@@ -22,7 +22,7 @@ const server = await preview({ build: { outDir: site }, logLevel: 'error', previ
 const origin = 'http://127.0.0.1:' + server.httpServer.address().port + '/';
 let browser;
 try {
-  browser = engine === 'webkit' ? await webkit.launch({executablePath: webkit.executablePath()}) :
+  browser = engine === 'webkit' ? await webkit.launch({executablePath: process.env.WEBKIT_EXECUTABLE || webkit.executablePath()}) :
     await chromium.launch({args: angle});
   console.log(engine, browser.version(), site);
   let saved;
@@ -187,6 +187,22 @@ async function play(route) {
     assert.ok(await focused('.read'));
     assert.equal(await p.evaluate(() => everett.settings.sound), 0);
     if (large) assert.ok(await p.evaluate(() => everett.still && everett.settings.text === 2));
+    if (route === 'radio') {
+      await answer('quay dell radio');
+      assert.match(await q('.r-think').last().textContent(), /Ari.*parcels shed.*Ma/);
+      await look('promise', '.read-page');
+      await answer('off wait late deck ring');
+      assert.equal((await state()).key, 'kit/run');
+      const h = q('.r-cut').last();
+      assert.equal(await h.textContent(), 'Kit');
+      assert.equal(await h.evaluate(e => e.nextElementSibling?.textContent), '6:13 pm');
+      await look('crossing', '.read-page');
+      await act('run');
+      assert.equal(await q('.r-time').last().textContent(), '6:14 pm');
+      assert.deepEqual(problems, []);
+      console.log(route, 'Ari’s request, Kit at 6:13, the pier at 6:14');
+      return;
+    }
     if (rest) {
       // Freeze the browser's clock between key presses. Leave the pause menu
       // up for forty seconds between pulls 320 and 310 milliseconds apart.
@@ -339,6 +355,25 @@ async function play(route) {
     await answer('sail wait run keep leave open go still');
     const start = await state(), original = await digest();
     assert.equal(start.key, 'under/drift');
+    await press(choice('cord'));
+    const note = q('.r-grip .grip-note');
+    assert.equal(await note.textContent(), 'Another evening starts here. Yours stays as it was.');
+    assert.equal(await q('.r-grip .grip-yes').getAttribute('aria-describedby'), await note.getAttribute('id'));
+    assert.equal(await digest(), original);
+    await look('fork-warning', '.read-acts');
+    if (touch) await press(q('.r-grip .grip-no')); else await key('Escape');
+    assert.ok(await focused('.r-act[data-id=cord]'));
+    assert.deepEqual(await state(), start);
+    assert.equal(await digest(), original);
+    await act('cord');
+    assert.equal((await state()).key, 'nell/bell');
+    assert.notEqual((await state()).here, start.here);
+    await pause('histories');
+    await press(button('Go there: The first one'));
+    await p.waitForFunction(() => everett.frame.here === 'a');
+    await ready();
+    assert.equal(await digest(), original);
+    console.log(route, 'cancelled and confirmed the cord, original history intact');
     const [bell] = await savedBeats('nell/bell');
     console.log(route, 'crossed', start.key, original, 'bell', bell);
     assert.deepEqual(bell, [0, 34, 176]);

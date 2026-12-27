@@ -5,7 +5,7 @@ import type { Act } from '../core/scene.ts';
 import type { Toy } from './toys.ts';
 
 /** A way out into an evening of its own. It takes the same two steps as anything else that can't be taken back, although this can. */
-export const isDoor = (a: Act): boolean => a.meta === 'fork' && !!a.with?.door;
+export const isDoor = (a: Act): boolean => a.meta === 'fork';
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 export class Grip {
   readonly root: HTMLElement; toy: Toy | null = null; act: Act | null = null; private yes: HTMLButtonElement | null = null; private slide: HTMLInputElement | null = null; private now: HTMLElement | null = null; private said = ''; private down = false;
@@ -26,7 +26,14 @@ export class Grip {
       if (toy.dial) this.now.setAttribute('aria-hidden', 'true'); else this.now.setAttribute('aria-live', 'polite');
       this.root.append(this.now);
     }
-    this.root.append(yes, ...(isDoor(a) ? [el('p', 'grip-note', 'Another evening starts here. Yours stays as it was.')] : []), no); this.root.classList.add('on'); this.root.dataset.on = a.on ?? '';
+    this.root.append(yes);
+    if (isDoor(a)) {
+      const note = el('p', 'grip-note', 'Another evening starts here. Yours stays as it was.');
+      note.id = this.root.classList.contains('r-grip') ? 'read-fork-note' : 'stage-fork-note';
+      yes.setAttribute('aria-describedby', note.id);
+      this.root.append(note);
+    }
+    this.root.append(no); this.root.classList.add('on'); this.root.dataset.on = a.on ?? '';
     if (toy) {
       yes.addEventListener('pointerdown', e => { if (e.button) return; e.preventDefault(); yes.focus({ preventScroll: true }); press(); }); yes.addEventListener('keydown', e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) press(); }); yes.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); this.up(); } }); yes.addEventListener('click', e => { if (e.detail === 0 && !this.down) { press(); this.up(); } });
     } else yes.addEventListener('click', () => this.onyes());

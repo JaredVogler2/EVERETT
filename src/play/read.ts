@@ -69,7 +69,7 @@ export class Reader {
     if (a.aside) b.append(el('span', 'r-aside', a.aside)); if (a.off) { b.append(el('span', 'r-aside', a.off)); b.setAttribute('aria-disabled', 'true'); }
     b.addEventListener('click', () => { if (!this.acts.classList.contains('busy')) this.choose(a); }); this.acts.append(b);
   }
-  choose(a: Act) { if (a.off) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; } if (a.play || a.weigh) { this.take(a); return; } void this.onact(a); }
+  choose(a: Act) { if (a.off) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; } if (a.play || a.weigh || isDoor(a)) { this.take(a); return; } void this.onact(a); }
   key(e: KeyboardEvent): boolean {
     if (e.key === 'Escape' && this.grip.open && !this.grip.toy?.begun) { this.grip.back(); return true; }
     if (e.repeat && e.key === 'Enter' && e.target instanceof HTMLButtonElement) return true;
@@ -85,6 +85,7 @@ export class Reader {
     this.grip.root.scrollIntoView({ block: 'nearest' });
   }
   wait(on: boolean) { this.acts.classList.toggle('busy', on); }
+  offerAgain() { if (this.frame) this.offer(this.frame.view.acts); }
   pause(on: boolean, ms: number) { this.last = ms; this.grip.pause(on, ms); }
   tick(ms: number) { const dt = Math.min(.1, (ms - this.last) / 1000); this.last = ms; if (this.open && this.grip.toy) { this.grip.toy.tick(ms, dt); this.grip.update(); } }
 }

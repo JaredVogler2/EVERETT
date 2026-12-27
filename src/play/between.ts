@@ -40,7 +40,7 @@ export class Between {
   /** After the eyes have been put where they are going to be. */
   update(dt: number) {
     // The table stays in what is left of the picture, whatever shape that is.
-    const { eye, stage, set, plate } = this.p.c, box = plate.box, w = stage.renderer.domElement.clientWidth || 1, h = stage.renderer.domElement.clientHeight || 1, wide = box ? box.w < w * .6 : true; eye.aside.x = box && wide ? (box.x + box.w) / 2 : 0; eye.aside.y = box && !wide ? (box.y + box.h) / 2 : -(this.p.c.foot?.() ?? 0) / 2;
+    const { eye, stage, set, plate } = this.p.c, box = plate.box, w = stage.renderer.domElement.clientWidth || 1, h = stage.renderer.domElement.clientHeight || 1, wide = box ? box.w < w * .6 : true; eye.aside.x = box && wide ? (box.x + box.w) / 2 : 0; eye.aside.y = ((box && !wide ? box.y + box.h : 0) - (this.p.c.foot?.() ?? 0)) / 2;
     if (this.here) { const r = this.table.room; r.x = box && wide ? 1 - (box.x + box.w) / w : 1; r.y = box && !wide ? 1 - (box.y + box.h) / h : 1; const to = set.where('under.desk'), d = to.body.deck, q = inward(d, to.at.x, to.at.y, to.at.z), k = this.p.c.motion() ? ease(2.6, dt) : 1; eye.feet.x += (q[0] - eye.feet.x) * k; eye.feet.y += (q[1] - eye.feet.y) * k; eye.feet.z += (q[2] - eye.feet.z) * k; }
     this.thread.update(dt, this.p.c.stage.camera, this.p.c.stage.renderer.domElement.clientHeight); }
 

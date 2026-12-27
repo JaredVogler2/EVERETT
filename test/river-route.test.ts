@@ -39,6 +39,20 @@ test('without the afternoon at the shelf, go straight on to the shift that was c
   assert.equal(reopened.digest('a'), original);
 });
 
+test('the bell cord leads to an actual answer in this history', () => {
+  const g = Game.create(rig(), 3);
+  toRiver(g);
+  const at = g.view.acts.find(a => a.id === 'cord')!.with!.at;
+  assert.equal(at, 'nell/bell');
+  const before = g.digest(), old = g.here;
+  quickly(g.fork(g.find(String(at))));
+  assert.notEqual(g.here, old);
+  assert.equal(g.view.key, at);
+  assert.equal(g.digest(old), before);
+  const here = Game.create(rig(), 3, 'under');
+  assert.ok(!here.view.acts.some(a => a.id === 'cord'));
+});
+
 test('pages can change, but a missing item cannot take one from a later visit', () => {
   const old: Cmd[] = [
     { k: 'under/drift', a: 'keep.quiet' },
