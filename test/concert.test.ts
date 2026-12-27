@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DataTexture, DataUtils, Group, HalfFloatType, InstancedMesh, LinearFilter, PerspectiveCamera, Ray, ShaderMaterial, Vector3 } from 'three';
-import { LINUS, PIM } from '../src/core/evening.ts';
+import { DELL, LINUS, PIM } from '../src/core/evening.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import { Ground, deck } from '../src/play/ground.ts';
 import { Concert } from '../src/play/concert.ts';
@@ -29,7 +29,15 @@ test('the audience answers Dell in order and survives a save at the wet decision
   g.act('pim');
   assert.equal(g.view.stage.cast[PIM].mark, 'row.oars'); assert.equal(g.view.stage.sets.concert.row, true);
   g.act('sit'); assert.equal(g.view.t, cue.start);
+  const watching = (mark: string) => Object.values(g.view.stage.cast).find(p => p.mark === mark)?.gaze;
+  const june = Object.keys(g.view.stage.cast).find(p => g.view.stage.cast[Number(p)].mark === 'spit.mike');
+  assert.ok(june);
+  assert.equal(watching('spit.c'), 'p:' + june);
+  assert.equal(watching('spit.mike'), 'p:' + DELL);
+  assert.equal(watching('spit.b'), 'spit.drum');
+  assert.equal(watching('spit.o'), 'spit.west');
   g.act('call', strikes);
+  for (const mark of ['spit.c', 'spit.b', 'spit.o']) assert.equal(watching(mark), 'p:' + DELL);
   const echo = g.view.beats.filter(b => b.b === 'hear' && b.cue === 'clap');
   assert.deepEqual(echo.map(b => b.b === 'hear' && [b.at, b.beats]), [['spit.west', strikes.beats], ['spit.east', strikes.beats]]);
   g.act('play', strikes);
@@ -184,6 +192,11 @@ test('all four faces and then the whole rail fit in the shots from the stool', (
         const head = new Vector3(x + side, y + (mark.pose === 'sit' ? 1.26 : 1.64), z).project(cam);
         assert.ok(Math.abs(head.x) < .97 && Math.abs(head.y) < .85, name + ' has both cheeks in frame');
       }
+    }
+    for (const [name, dx] of [['spit.c', -.28], ['spit.o', .365]] as const) {
+      const [x,y,z] = bar.marks[name].at;
+      const outer = new Vector3(x + dx, y + 1.08, z + .16).project(cam);
+      assert.ok(Math.abs(outer.x) < .99, `${name} should fit to the elbow or rim at ${aspect}, got ${outer.x}`);
     }
     const turn = (name: string, seconds: number) => {
       const near = CLOSE['spit.' + name], at = () => point(name);

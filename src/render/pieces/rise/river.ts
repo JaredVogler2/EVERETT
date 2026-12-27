@@ -44,7 +44,9 @@ const S = LAND.spit;
 const MIKE: V2 = [5.57, 30.34], REED: V2 = [6.44, 30.41], BRUSHES: V2 = [4.87, 30.06], TUBA: V2 = [7.13, 30.06];
 const CHAIR: V2 = [2.3, 31.9], TIN: V2 = [8.95, 32.55];
 const COIL: V2 = [5.29, 31.47], SHOES: V2 = [6.14, 29.42];
-const STOOL = 33.71, SLANT = .34, LIFT = .082;
+// Give the bell of Osric's tuba and Cass's elbow room at the sides of a
+// portrait frame. The crate follows the stool so the sticks still reach.
+const STOOL = 34.12, SLANT = .34, LIFT = .082;
 
 /** Where to come back for the band. Blue and bone for the feet, like the
  * pole they take soundings with. The lower line will go under first. */
@@ -198,7 +200,8 @@ export function spit(opt?: Opt): Mesh {
     // A light for each side of the drum, as high as a chest and not a finger higher: two boxes for the one, a keg and a box for the other.
     box(4.9, 32.36, 0.3, 0.38, 0.46, 0.34, 0x7f7462); box(4.9, 32.355, -0.08, 0.33, 0.46, 0.3, 0x8d8068, 0.46); k.solid(0.38, 0.36, 4.9, 32.36, ground(4.9, 32.36), 0.92);
     k.at(7.1, ground(7.1, 32.36), 32.36, 0.4, k => { k.paint({ c: 0x6f5e45, m: M.wood, vary: 0.1 }).lathe([[0.185, 0], [0.222, 0.13], [0.234, 0.26], [0.222, 0.39], [0.185, 0.52], [0.176, 0.505], [0.001, 0.505]], 14, 0, 0, 0, { caps: false }); k.paint(P.iron); for (const [q, r] of [[0.05, 0.203], [0.17, 0.231], [0.35, 0.231], [0.47, 0.203]] as const) k.lathe([[r, q - 0.014], [r + 0.002, q + 0.014]], 14, 0, 0, 0, { caps: false }); }); box(7.1, 32.36, -0.3, 0.34, 0.4, 0.3, 0x807560, 0.52); k.solid(0.44, 0.44, 7.1, 32.36, ground(7.1, 32.36), 0.92);
-    k.anchor('spit.band', S.x, 1.08, 30.38);
+    // The flare of the bell extends a little farther than Cass's elbow.
+    k.anchor('spit.band', S.x + .04, 1.08, 30.38);
     // The rail itself, for the verse. The nearer marks below are where
     // the two echoes come from and stay far enough apart to hear in stereo.
     k.anchor('spit.yardLights', -229, 3.8, -8).anchor('spit.townLights', 205, 3.8, 12);

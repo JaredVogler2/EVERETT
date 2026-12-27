@@ -174,13 +174,41 @@ export const ACTS: Record<string, Move> = {
   'i.ear': act(1.8, { in: 0.46, out: 0.5, stretch: 0, body(p, C, _t, k) { C[TILT] -= 0.10 * sg(p.h) * k; add(p, SQUINT, 0.25 * k); }, arms(p, t) { const s = p.h, x = Math.sin(TAU * 4 * t) * 4; onFace(p, s, p.looks.skW + 6, -20 + x, 2, v); put(p, s, p.env, v, 0, 'tip', -0.35, 0.72, -0.5, 0.85, 0.2, 0.1, 0.8, -0.4, 0.4, 'press'); p.firm[s] = 0; } }),
   // ---- a band, by the beat
   tuba: act(8, { loop: true, in: 0.5, out: 0.7, twoHands: true, stretch: 0, body(p, C, _t, k) { oompah(p, C, k); } }),
-  tubaRest: act(6, { loop: true, in: 0.6, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) { C[SIDE] += k * 0.03 * Math.sin(t * 0.7 + 1); C[TWIST] += k * 0.05 * p.mind.drift(11); const I = p.play; if (I) { const n = Math.floor(t / 1.7), f = Math.floor(luck(p.seed + 51, n) * 5), x = hump(0, 0.4, t - n * 1.7); for (let i = 0; i < 4; i++) I.press[1][i] = k * (-0.05 - (i === f ? 0.16 * x : 0)); } } }),
+  tubaRest: act(6, { loop: true, in: 0.6, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) {
+    // Brace against the weight of the brass, with one shoulder high.
+    C[SIDE] += k * (.042 + .024 * Math.sin(t * .7 + 1));
+    C[TWIST] += k * (-.046 + .05 * p.mind.drift(11));
+    C[TILT] -= k * (.045 + .023 * p.mind.breath);
+    const I = p.play; if (I) { const n = Math.floor(t / 1.7), f = Math.floor(luck(p.seed + 51, n) * 5), x = hump(0, 0.4, t - n * 1.7); for (let i = 0; i < 4; i++) I.press[1][i] = k * (-0.05 - (i === f ? 0.16 * x : 0)); } } }),
   clarinet: act(8, { loop: true, in: 0.5, out: 0.7, twoHands: true, stretch: 0, body(p, C, _t, k) { reed(p, C, k); } }),
-  clarinetRest: act(6, { loop: true, in: 0.6, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) { C[SIDE] += k * 0.02 * Math.sin(t * 0.6); const I = p.play; if (I) { const n = Math.floor(t / 1.3), x = hump(0, 0.35, t - n * 1.3), f = Math.floor(luck(p.seed + 53, n) * 9); for (let i = 0; i < 3; i++) { I.press[0][i] = -0.17 * k * (f === i ? x : 0); I.press[1][i] = -0.17 * k * (f === i + 3 ? x : 0); } } } }),
+  clarinetRest: act(6, { loop: true, in: 0.6, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) {
+    // Settle over one heel. Watch the count come off the sticks.
+    const w = .75 + .25 * Math.sin(t * .63);
+    C[X] -= .027 * p.u * w * k;
+    C[ROLL] -= .052 * w * k;
+    C[SIDE] += .078 * w * k;
+    C[BEND] += (.083 - .016 * p.mind.breath) * k;
+    C[TWIST] += (.095 + .028 * p.mind.drift(6)) * k;
+    const I = p.play; if (I) { const n = Math.floor(t / 1.3), x = hump(0, 0.35, t - n * 1.3), f = Math.floor(luck(p.seed + 53, n) * 9); for (let i = 0; i < 3; i++) { I.press[0][i] = -0.17 * k * (f === i ? x : 0); I.press[1][i] = -0.17 * k * (f === i + 3 ? x : 0); } } } }),
   brushes: act(8, { loop: true, in: 0.45, out: 0.6, twoHands: true, look: 0.12, stretch: 0, body(p, C, _t, k) { sweepAndTap(p, C, k); } }),
-  brushesRest: act(6, { loop: true, in: 0.6, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) { C[SIDE] += k * 0.02 * Math.sin(t * 0.8 + 2); const I = p.play; if (I) { const n = Math.floor(t / 2.3), x = luck(p.seed + 57, n) < 0.5 ? hump(0.1, 0.42, t - n * 2.3) : 0; I.tips[1][2] += 0.03 * x * k; I.tips[1][4] -= 0.25 * x * k; } } }),
+  brushesRest: act(6, { loop: true, in: 0.6, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) {
+    // Lean towards the lid without lifting it off either knee.
+    C[BEND] += k * (.092 + .02 * p.mind.breath);
+    C[SIDE] += k * (-.032 + .024 * Math.sin(t * .8 + 2));
+    C[TILT] += .05 * k;
+    const I = p.play; if (I) { const n = Math.floor(t / 2.3), x = luck(p.seed + 57, n) < 0.5 ? hump(0.1, 0.42, t - n * 2.3) : 0; I.tips[1][2] += 0.03 * x * k; I.tips[1][4] -= 0.25 * x * k; } } }),
   sing: act(8, { loop: true, in: 0.5, out: 0.7, twoHands: true, stretch: 0, body(p, C, _t, k) { song(p, C, k); }, arms(p) { songArms(p); }, face(p, _t, k) { songFace(p, k); } }),
-  singRest: act(6, { loop: true, in: 0.7, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) { C[X] += k * 0.012 * p.u * Math.sin(t * 0.5); C[TILT] += 0.04 * k * Math.sin(t * 0.4 + 1); add(p, SMILE, 0.2 * k); }, arms(p) { hip(p, p.o, p.env); } }),
+  singRest: act(6, { loop: true, in: 0.7, out: 0.7, twoHands: true, stretch: 0, body(p, C, t, k) {
+    // The hand is on the raised hip. The ribcage turns the other way.
+    const over = sg(p.o) * (.72 + .28 * Math.sin(t * .65)) * k;
+    C[X] += .042 * p.u * over;
+    C[ROLL] += .073 * over;
+    C[SIDE] -= .12 * over;
+    C[TWIST] += .145 * over;
+    C[BEND] += (.035 - .02 * p.mind.breath) * k;
+    C[TILT] += (.105 * over + .04 * k * Math.sin(t * .4 + 1));
+    add(p, BROW, .14 * k); add(p, SMILE, .14 * k);
+  }, arms(p) { hip(p, p.o, p.env); } }),
   pianoLeft: act(8, { loop: true, in: 0.55, out: 0.6, hit: 0.6, stretch: 0, look: 0.45, body(p, C, _t, k) { const b = p.beats; C[SIDE] += k * (0.05 * Math.sin(TAU * b / 8) + 0.04); C[BEND] += k * (0.07 + 0.03 * Math.cos(TAU * b / 2)); C[TILT] += 0.06 * k * Math.sin(TAU * b / 8 + 0.8); C[NOD] += 0.05 * k * Math.cos(TAU * b); add(p, SMILE, 0.2 * k); toeTap(p, 1, mod(b, 1), k); }, arms(p) { leftHand(p); } }),
 };
 // Other names the scenes use for much the same thing.

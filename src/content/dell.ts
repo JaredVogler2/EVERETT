@@ -308,6 +308,9 @@ export const dell3: Script = function* (s) {
     else s.me({ mark: 'spit.middle', look: 'spit.east' }).say(DELL, 'If you clap on the pier, they hear it late at the yard.').me({ look: 'spit.west' }).say(DELL, 'If you clap at the yard, they hear it late on the pier.').say(JUNE, 'And here?').say(DELL, 'Here it’s now.');
   }
   s.until(dry + 25).me({ mark: 'spit.drummer', stance: 'sit', look: 'spit.band' }).see('There’s no plug. There’s no amplifier. There’s five of you, some sand, and a river with people down both sides of it.').say(JUNE, 'They’ll never hear us.', { to: DELL }).say(DELL, 'They don’t have to. They only have to hear *me*.');
+  // June needs Dell to answer. Cass waits for a sign from her, Bix
+  // follows the sticks, and Osric is listening out across the water.
+  s.looks(CASS, `p:${JUNE}`).looks(BIX, 'spit.drum').looks(OSRIC, 'spit.west').rest(.86, .55);
   let held = false;
   const callAct: Act = { id: 'call', say: 'Two quick, and wait for it', on: 'spit.drum', how: 'drum', play: 'drum', with: { kit: kitName, echo: 142 } };
   let one = yield* s.ask('call', [callAct, ...inclined(s, 'quiet', { id: 'wait', say: 'Let the quiet go on a bit longer', on: 'spit.east', how: 'wait', cost: 14 })], { self: 'call' });
@@ -316,7 +319,9 @@ export const dell3: Script = function* (s) {
     one = yield* s.ask('call', [callAct], { self: 'call' });
   }
   const called = strikes(one.p, TAPS); s.hear('drum', undefined, { at: 'spit.drum', beats: called, gain: 1.2 }).me({ look: 'spit.west' }).rest(1.4).hear('clap', 'From the yard, a second and a half late, four hundred hands. Then from the landing, on top of it, exactly.', { at: 'spit.west', beats: called, gain: .8 }).hear('clap', undefined, { at: 'spit.east', beats: called, gain: .8 }).me({ look: 'spit.east' });
-  s.rest(2).say(OSRIC, 'So that’s what the wait’s for.').say(DELL, 'That isn’t a wait. That’s it coming back.');
+  s.looks(BIX, 'spit.east').looks(CASS, 'spit.west').rest(1.3);
+  s.looks(OSRIC, `p:${DELL}`).rest(.7).say(OSRIC, 'So that’s what the wait’s for.').say(DELL, 'That isn’t a wait. That’s it coming back.');
+  s.looks(CASS, `p:${DELL}`).looks(BIX, `p:${DELL}`);
   const reply = inclined(s, 'answer', { id: 'back', say: 'Answer them', on: 'spit.drum', how: 'answer', cost: 9 });
   if (reply.length && (yield* s.ask('reply', [...reply, { id: 'on', say: 'Nod to June', on: `p:${JUNE}`, how: 'signal' }], { self: 'on' })).a === 'back') {
     held = true; used(s, 'answer', true, 9); s.hear('drum', undefined, { at: 'spit.drum', beats: called, gain: 1.2 }).rest(1.4).hear('clap', 'It comes back. So you do it again, and it comes back again.', { at: 'spit.west', beats: called, gain: .8 }).hear('clap', undefined, { at: 'spit.east', beats: called, gain: .8 }).rest(1);
