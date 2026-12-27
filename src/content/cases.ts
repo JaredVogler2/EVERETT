@@ -104,12 +104,18 @@ const desk: Finder = (w, me) => {
 /** The other end of somebody running. */
 const stop: Finder = (w, me) => {
   const v = person(w, me), boat = v.job?.firm === 'crossing' && /pilot|launch/.test(v.job.role); if (!boat && !(v.job?.firm === 'buses' && v.job.role === 'driver')) return; const x = runner(w, w.t, [me]); if (!x) return; const r = person(w, x), h = how(r), pax = near(w, me, t => t.to !== x)[0]?.to;
-  return { id: 'stop', who: x, weight: 50, when: WORK, say: 'Look in the mirror', on: boat ? 'ferry.port' : 'bus.mirror', *play(s) {
-    if (boat) s.moor('ferry', 'west').cut('ferry', me, 'ferry.nell', { look: 'ferry.port', on: 'ferry', stance: 'helm' }).put(x, 'pier.kit', { act: 'breathless' }); else s.moor('bus', 'road').cut('bus', me, 'bus.driver', { look: 'bus.mirror', stance: 'drive', on: 'bus' }).put(x, 'shelter.c', { act: 'breathless' });
-    if (pax) s.put(pax, boat ? 'ferry.wing' : 'bus.seat1', { stance: 'sit', gaze: `p:${me}` }); s.hear('stepRun', undefined, { beats: [0, 30, 60, 90, 120, 150] }).think(`Time. And there’s somebody running with one arm in a coat.`);
-    const { a } = yield* s.ask('stop', [weigh('wait', 'Wait', boat ? 'ferry.cord' : 'bus.doors', 'leave', `${cap(say(12 + roll(18, w.seed, 'aboard', me, today(w))))} people are looking at the back of my head.`), weigh('go', boat ? 'Ring' : 'Go', boat ? 'ferry.cord' : 'bus.doors', boat ? 'pull' : 'put', 'They’ve all got somebody waiting too.')], { self: temper(w, me).patience > 5 ? 'wait' : 'go', touches: ['ferry', 'home'] });
-    if (a === 'wait') { if (pax) s.say(pax, 'Come *on*.', { via: 'far' }); s.rest(1.6).put(x, boat ? 'ferry.gang' : 'bus.step', { act: 'breathless', gaze: `p:${me}` }).say(x, 'Thank you. Thank you. I’ve got the—hang on.', { to: me }).rest(1).say(x, 'I haven’t got any money.').say(me, 'Sit down.'); meet(s, x); both(s, x, me, 14, 14, 0); recall(s, x, me, 65, 'They waited for me.'); if (pax) feel(s, pax, me, -2, 0, 4); w.town.tell({ k: 'late', who: me, minutes: 3, why: `waited for ${r.first}` }); return x; }
-    s.hear(boat ? 'bell' : 'doorBus', undefined, { at: boat ? 'ferry.bell' : 'bus.door' }).rest(1.4).think(`${h.S} ${does(r, 'stops', 'stop')} running. People stop so politely.`); feel(s, x, me, -8, -6, 12); w.town.tell({ k: 'evidence', crossing: 'left behind', n: 1, by: me }); return x;
+  const launch = boat && v.job?.spot === 'launch', handle = launch ? 'launch.line' : boat ? 'ferry.cord' : 'bus.doors';
+  return { id: 'stop', who: x, weight: 50, when: WORK, say: launch ? 'Look back at the pier' : 'Look in the mirror', on: launch ? 'launch.aft' : boat ? 'ferry.port' : 'bus.mirror', *play(s) {
+    if (launch) s.moor('launch', 'west').cut('launch', me, 'launch.helm', { look: 'pier.kit', on: 'launch', stance: 'sit' }).put(x, 'pier.kit', { act: 'breathless' });
+    else if (boat) s.moor('ferry', 'west').cut('ferry', me, 'ferry.nell', { look: 'ferry.port', on: 'ferry', stance: 'helm' }).put(x, 'pier.kit', { act: 'breathless' }); else s.moor('bus', 'road').cut('bus', me, 'bus.driver', { look: 'bus.mirror', stance: 'drive', on: 'bus' }).put(x, 'shelter.c', { act: 'breathless' });
+    if (pax) s.put(pax, launch ? 'launch.seat2' : boat ? 'ferry.wing' : 'bus.seat1', { stance: 'sit', gaze: `p:${me}` }); s.hear('stepRun', undefined, { beats: [0, 30, 60, 90, 120, 150] }).think(`Time. And there’s somebody running with one arm in a coat.`);
+    const pressure = launch ? (pax ? 'I can hear a shoe tapping on the fuel tank.' : 'The tide’s carrying the bow away from the pier.') : `${cap(say(12 + roll(18, w.seed, 'aboard', me, today(w))))} people are looking at the back of my head.`;
+    const { a } = yield* s.ask('stop', [
+      weigh('wait', 'Wait', handle, 'leave', pressure),
+      weigh('go', launch ? 'Cast off' : boat ? 'Ring' : 'Go', handle, boat ? 'pull' : 'put', launch && !pax ? 'I’ll miss the tide.' : 'They’ve all got somebody waiting too.'),
+    ], { self: temper(w, me).patience > 5 ? 'wait' : 'go', touches: ['ferry', 'home'] });
+    if (a === 'wait') { if (pax) s.say(pax, 'Come *on*.', { via: 'far' }); s.rest(1.6).put(x, launch ? 'launch.step' : boat ? 'ferry.gang' : 'bus.step', { act: 'breathless', gaze: `p:${me}` }).say(x, 'Thank you. Thank you. I’ve got the—hang on.', { to: me }).rest(1).say(x, 'I haven’t got any money.').say(me, 'Sit down.'); meet(s, x); both(s, x, me, 14, 14, 0); recall(s, x, me, 65, 'They waited for me.'); if (pax) feel(s, pax, me, -2, 0, 4); w.town.tell({ k: 'late', who: me, minutes: 3, why: `waited for ${r.first}` }); return x; }
+    s.hear(launch ? 'rope' : boat ? 'bell' : 'doorBus', undefined, { at: launch ? 'launch.line' : boat ? 'ferry.bell' : 'bus.door' }).rest(1.4).think(`${h.S} ${does(r, 'stops', 'stop')} running. People stop so politely.`); feel(s, x, me, -8, -6, 12); w.town.tell({ k: 'evidence', crossing: 'left behind', n: 1, by: me }); return x;
   } };
 };
 const rivet: Finder = (w, me) => {
