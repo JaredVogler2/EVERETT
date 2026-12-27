@@ -110,7 +110,9 @@ class Tuning implements Toy {
     if (c < 1.5) return 'steady';
     return (c < 4 ? 'wobbling very slowly' : c < 9 ? 'wobbling slowly' : 'wobbling') + (this.c < 0 ? ', flat' : ', sharp');
   }
-  get begun() { return this.touched && !this.dial; }
+  // Turning the pin leaves the choice open, whoever is holding the hammer.
+  // "Say when" or the end of Pim's tune is what leaves a note in the log.
+  get begun() { return this.over; }
   turn(v: number) { this.touched = true; this.want = clamp(v, -30, 30); }
   press() { if (this.over || !this.touched && !this.hers) { this.touched = true; this.struck = -9; return; } this.end(); }
   private end() {
@@ -124,7 +126,7 @@ class Tuning implements Toy {
     if (this.over) return; this.s += dt; const s = this.s;
     if (this.hers) {
       // She goes past it twice. Everybody does. Left alone, she gets there.
-      const way = [[0, -14], [2.4, -14], [5, 9], [6.2, 9], [9, -6], [10.4, -6], [13.6, 1.4], [15.5, 0], [18.4, 0]]; let i = 0; while (i < way.length - 2 && s >= way[i + 1][0]) i++; const [a, b] = [way[i], way[i + 1]]; this.want = a[1] + (b[1] - a[1]) * smooth(clamp((s - a[0]) / (b[0] - a[0]), 0, 1)); this.c = this.want; this.touched ||= s > 2.4; if (s > 18.4) { this.end(); return; }
+      const way = [[0, -14], [2.4, -14], [5, 9], [6.2, 9], [9, -6], [10.4, -6], [13.6, 1.4], [15.5, 0], [18.4, 0]]; let i = 0; while (i < way.length - 2 && s >= way[i + 1][0]) i++; const [a, b] = [way[i], way[i + 1]]; this.want = a[1] + (b[1] - a[1]) * smooth(clamp((s - a[0]) / (b[0] - a[0]), 0, 1)); this.c = this.want; if (s > 18.4) { this.end(); return; }
     } else {
       // A pin sticks, and then it lets go all at once.
       const goal = this.want + (this.shake ? Math.sin(s * 1.9) * 1.5 + Math.sin(s * 5.3 + 1) * 1.1 + Math.sin(s * .43) * 1.6 : 0), d = goal - this.c; if (this.slip > 0) { this.slip -= dt; this.c += d * ease(14, dt); } else if (Math.abs(d) > (this.shake ? .5 : .8)) { this.slip = .16; if (Math.abs(d) > 1.6) this.b.play('peg', { gain: .22, force: .2, seed: Math.round(s * 10) }); }

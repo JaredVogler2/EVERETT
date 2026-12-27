@@ -28,7 +28,11 @@ test('Pim can tune the piano without a timed response, with the same visible fee
   const t = toyFor({ id: 'pim', say: 'Give Pim the hammer', play: 'tune', with: {hands: 'pim'} }, silent, p => { result = p; })!;
   const seen = new Set<string>();
   assert.equal(t.dial, undefined);
-  for (let i = 0; i < 190; i++) { t.tick(i * 100, .1); seen.add(t.now!); }
+  for (let i = 0; i < 190; i++) {
+    t.tick(i * 100, .1);
+    seen.add(t.now!);
+    if (!result) assert.equal(t.begun, false, 'Not yet must work while the pin is moving');
+  }
   assert.ok(seen.has('wobbling, flat') && seen.has('wobbling slowly, sharp'));
   assert.equal(t.now, 'steady');
   assert.deepEqual(result, {cents: 0});
