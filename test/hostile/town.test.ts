@@ -45,8 +45,10 @@ test('money that is lent leaves one purse and arrives in another, to the cent, a
 
 test('whoever is first on the pier gets on, the exact minute is in time, the next one is not, and lots are drawn fairly', () => {
   let boats = 0, full = 0, exact = 0, after = 0, drawn = 0; const won = new Map<string, [number, number, number]>();
-  // Seven towns, six of them with a pier that is too full some mornings. One town by itself has some twenty people who draw often, and one fair lottery in a hundred among twenty people looks crooked.
-  for (const [seed, years] of [[3, 3], [4, 3], [9, 3], [10, 3], [11, 3], [18, 3], [25, 3]]) {
+  // Use the entire interval containing the original seven towns. Changes
+  // to school and shift attendance cut the frequent draws in those to 75.
+  const years = 3;
+  for (let seed = 1; seed <= 25; seed++) {
     const t = Town.create(seed); for (let d = START / DAY; d < START / DAY + years * 365; d++) {
       t.advance(d * DAY + 300); const s = state(t), day = new Day(s, d), R = day.rec, on = new Map<number, [number, number][]>(), left = new Map<number, [number, number, number][]>();
       for (let i = 0; i < day.n; i++) { const o = i * WIDE, p = R[o + T_WHO]; for (const [run, ready] of [[T_RUN1, T_READY1], [T_RUN2, T_READY2]]) { const r = R[o + run] - 1; if (r >= 0) on.set(r, [...(on.get(r) ?? []), [p, R[o + ready]]]); } const m = R[o + T_MISSED] - 1; if (m >= 0) left.set(m, [...(left.get(m) ?? []), [p, R[o + (day.byId[m]?.hop === R[o + T_HOP1] - 1 ? T_READY1 : T_READY2)], R[o + T_WHY]]]); }
@@ -66,7 +68,7 @@ test('whoever is first on the pier gets on, the exact minute is in time, the nex
 test('nobody knows a thing before somebody who knew it had said it to them, followed one wake-up at a time', () => {
   // Between two wake-ups nothing happens, so whoever passes something on has to have had it already when this one began, or to have been there.
   let told = 0, saw = 0, moments = 0; const wrong: string[] = [];
-  for (const seed of [3, 11, 21]) {
+  for (let seed = 1; seed <= 21; seed++) {
     const t = Town.create(seed, { residents: 240 }), P = state(t).people as unknown as { n: number; bFact: Int32Array; bRoot: Int32Array; bFrom: Int32Array; bAt: Int32Array }, W = 12, copy = (): { fact: Int32Array; root: Int32Array; at: Int32Array; n: number } => { const p = state(t).people as unknown as typeof P, m = (p.n + 1) * W; return { fact: p.bFact.slice(0, m), root: p.bRoot.slice(0, m), at: p.bAt.slice(0, m), n: p.n }; }; let was = copy();
     for (const end = START + 3 * YEAR; !t.advance(end, 1) || t.now < end;) {
       const p = state(t).people as unknown as typeof P; moments++; let moved = false; const learnt: [number, number, number, number][] = [];
@@ -76,7 +78,7 @@ test('nobody knows a thing before somebody who knew it had said it to them, foll
       if (moved) was = copy();
     }
   }
-  console.log(`# ${moments} moments in three small towns: ${told} things told and ${saw} seen, ${wrong.length} of them out of nowhere`); assert.ok(told > 2000); assert.deepEqual(wrong.slice(0, 5), []);
+  console.log(`# ${moments} moments in 21 small towns: ${told} things told and ${saw} seen, ${wrong.length} of them out of nowhere`); assert.ok(told > 2000); assert.deepEqual(wrong.slice(0, 5), []);
 });
 
 const ODD = [0, 1, -1, 2 ** 31 - 1, 2 ** 31, -(2 ** 31), 2 ** 53, 1e308, NaN, Infinity, -Infinity, 0.5, '5', null, undefined, {}, []] as number[];
