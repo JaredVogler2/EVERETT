@@ -12,6 +12,7 @@
 //   node tools/smoke.mjs --browser webkit --jobs 1     one part at a time, in Playwright WebKit
 // This checks interaction and state, not frame rate or physical device compatibility.
 import { chromium, webkit } from 'playwright';
+import { angle } from './gl.mjs';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -40,7 +41,7 @@ await new Promise(done => server.listen(0, '127.0.0.1', done)); const port = ser
 // No name but this machine's can be looked up, so a request that gets past the check below still arrives nowhere.
 const browser = engine === 'webkit'
   ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE || undefined })
-  : await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
+  : await chromium.launch({ args: [...angle, '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 

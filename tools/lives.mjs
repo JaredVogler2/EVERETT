@@ -17,6 +17,7 @@
 //   node tools/lives.mjs [--site dir] [--only word,word] [--jobs 2] [--phone] [--eyes] [--shots dir [--tier high] [--size 720x405]]
 // Without --shots no picture is made, so it says nothing about how any of it looks. For places there is tools/look.mjs.
 import { chromium } from 'playwright';
+import { angle, slow } from './gl.mjs';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,7 @@ let site = flag('site') && resolve(flag('site')); if (!site) { const { build } =
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const server = createServer((q, r) => { const f = join(site, decodeURIComponent(new URL(q.url, 'http://x').pathname).slice(1) || 'index.html'); if (!f.startsWith(site) || !existsSync(f) || !statSync(f).isFile()) return void r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f)); });
 await new Promise(d => server.listen(0, '127.0.0.1', d));
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server'] });
+const browser = await chromium.launch({ args: [...angle] });
 
 /** The first evening all eight ways, and then one scene after another, each as far as the next. The towns are ones where the scene has the most in it. */
 const PARTS = [];
@@ -85,7 +86,7 @@ const live = async ({ told, stop, faces, shots }) => {
 const only = flag('only'), T0 = Date.now(), phone = process.argv.includes('--phone'), todo = PARTS.filter(p => !only || only.split(',').some(w => p.name.includes(w))); const lights = []; let failed = 0, asked = 0, strange = 0, lines = 0, met = 0, past = 0; const how = {}, shots = flag('shots') && resolve(flag('shots')), size = (flag('size') || '1120x630').split('x').map(Number), faces = process.argv.includes('--eyes') || !!shots, tier = flag('tier') || (!shots ? 'low' : phone ? 'medium' : 'high'); if (shots) mkdirSync(shots, { recursive: true });
 const one = async part => {
   const t0 = Date.now(), page = await (await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : shots ? { width: size[0], height: size[1] } : { width: 640, height: 360 }, deviceScaleFactor: shots ? 1 : .5, hasTouch: phone, isMobile: phone })).newPage(), gripes = []; page.on('pageerror', e => gripes.push('the page complains: ' + e.message)); page.on('console', m => m.type() === 'error' && gripes.push('the page complains: ' + m.text()));
-  const name = part.name.replace(/ /g, '-'), roll = []; if (shots) await page.exposeFunction('photograph', async (what, text) => { const f = join(shots, `${name}-${String(roll.length).padStart(3, '0')}.jpg`); await page.screenshot({ path: f, quality: 90, type: 'jpeg', timeout: 180_000 }); roll.push([f, `${what}  ${text.slice(0, 46)}`]); });
+  const name = part.name.replace(/ /g, '-'), roll = []; if (shots) await page.exposeFunction('photograph', async (what, text) => { const f = join(shots, `${name}-${String(roll.length).padStart(3, '0')}.jpg`); await page.screenshot({ path: f, quality: 90, type: 'jpeg', timeout: slow || 180_000 }); roll.push([f, `${what}  ${text.slice(0, 46)}`]); });
   try {
     await page.goto(`http://127.0.0.1:${server.address().port}/?hand&tier=${tier}&silent&seed=${part.seed}&from=${part.from}`); await page.waitForFunction(() => globalThis.everett?.frame && everett.drawn !== undefined, null, { timeout: 120_000, polling: 50 });
     const r = await page.evaluate(live, { ...part, faces, shots: !!shots }), bad = [...r.bad, ...gripes]; asked += r.asks; lines += r.talk.lines; met += r.talk.met; past += r.talk.past.length; lights.push(...r.lit); for (const w of r.ways) { const k = w.from === w.to ? 'the same person' : 'somebody else', b = w.by[0] ?? 'at once'; ((how[k] ??= {})[b] ??= 0); how[k][b]++; } if (bad.length) failed++;
