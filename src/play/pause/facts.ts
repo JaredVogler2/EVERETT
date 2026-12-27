@@ -47,7 +47,7 @@ export function* aboutOf(g: Game, id: string, name: Namer): Generator<Work, Abou
   // `visit` moves us there. We only want to look, so we come straight back, and before looking anywhere else, so that this life stays warm.
   const look = function* (x: string): Generator<Work, { v: View; w: World }, void> { const v = yield* g.visit(x), w = g.world; g.here = here; return { v, w }; };
   const { v, w } = yield* look(id), who = v.who ? name(w, v.who) : { first: '', pron: 'they' as const }, out: About = { id, first: who.first, pron: who.pron, t: v.t }; if (!b.from) return out;
-  if (b.length <= b.from.at) return { ...out, waiting: true, grew: { first: who.first, t: v.t } };
+  if (b.waiting) return { ...out, waiting: true, grew: { first: who.first, t: v.t } };
   const door = b.opens && !b.from.at ? yield* doorOf(g, id, name) : undefined; if (door) return { ...out, change: door };
   const first = w.decisions.find(d => g.find(d.key, id) >= b.from!.at); if (first) out.grew = { first: name(w, first.who).first, t: first.t };
   const its = new Map((yield* look(b.from.id)).w.decisions.map(d => [d.key, d])), d = w.decisions.find(x => { const o = its.get(x.key); return o && o.chosen !== x.chosen; });

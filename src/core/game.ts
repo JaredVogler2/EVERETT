@@ -187,7 +187,25 @@ export class Game {
   /** What this person would do here if nobody were playing them. */
   suggest(): string { return this.run.ask!.self; }
   get log(): readonly Cmd[] { return this.branches.get(this.here)!.log; }
-  list(): { id: string; name: string; from?: { id: string; at: number }; /** The scene it opens with, when that is not the first. */ opens?: string; length: number }[] { return [...this.branches.values()].map(b => ({ id: b.id, name: b.name, ...(b.from ? { from: { ...b.from } } : {}), ...(b.start ? { opens: b.start.scene } : {}), length: b.log.length })); }
+  /** A fork can have exactly as many answers as its parent and still be a
+   * different history. Other people can change their minds between prompts. */
+  private waiting(b: Branch): boolean {
+    if (!b.from || b.log.length !== b.from.at) return false;
+    const parent = this.branches.get(b.from.id);
+    if (!parent || parent.log.length < b.log.length) return false;
+    if (JSON.stringify(b.fixed) !== JSON.stringify(parent.fixed) || JSON.stringify(b.start) !== JSON.stringify(parent.start)) return false;
+    return b.log.every((c, i) => {
+      const was = parent.log[i];
+      return c.k === was.k && c.a === was.a && c.s === was.s && c.w === was.w && JSON.stringify(c.p) === JSON.stringify(was.p);
+    });
+  }
+  list(): { id: string; name: string; from?: { id: string; at: number }; opens?: string; length: number; waiting?: true }[] {
+    return [...this.branches.values()].map(b => ({
+      id: b.id, name: b.name, ...(b.from ? { from: { ...b.from } } : {}),
+      ...(b.start ? { opens: b.start.scene } : {}), length: b.log.length,
+      ...(this.waiting(b) ? { waiting: true as const } : {}),
+    }));
+  }
   digest(id = this.here): string { return finish(this.wake(id)).world.digest(); }
 
   private answer(run: Run, a: string, p?: unknown, w?: number): Reply {
@@ -246,7 +264,14 @@ export class Game {
   *visit(id: string): Generator<Work, View, void> { if (!this.branches.has(id)) throw new RangeError('No such history'); const r = yield* this.wake(id); this.here = id; return r.view; }
   rename(id: string, name: string) { const b = this.branches.get(id); if (b) b.name = [...String(name)].slice(0, 60).join(''); }
   /** A history somebody else grew out of cannot be thrown away. */
-  drop(id: string): boolean { if (id === this.here || [...this.branches.values()].some(b => b.from?.id === id)) return false; this.stops.delete(id); this.runs.delete(id); return this.branches.delete(id); }
+  drop(id: string, onlyIfWaiting = false): boolean {
+    const branch = this.branches.get(id);
+    if (!branch || id === this.here || [...this.branches.values()].some(b => b.from?.id === id)) return false;
+    // The player could have answered or named this history since opening the menu.
+    if (onlyIfWaiting && (branch.name || !this.waiting(branch))) return false;
+    this.stops.delete(id); this.runs.delete(id);
+    return this.branches.delete(id);
+  }
 
   /** Where a decision, or the answer to one exact question, sits in the log, for going back to it. */
   find(key: string, id = this.here): number { if (!this.branches.has(id)) throw new RangeError('No such history'); const k = this.decisions(id).find(d => d.key === key)?.ask ?? key; return this.branches.get(id)!.log.findIndex(c => c.k === k); }

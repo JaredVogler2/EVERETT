@@ -22,7 +22,7 @@ settleTown(seed => Town.create(seed), p => Town.unpack(p));
 
 /** Enough to draw somebody and to say their name. */
 export interface Known { first: string; last: string; age: number; pron: Pronoun }
-export interface History { id: string; name: string; from?: { id: string; at: number }; length: number; here: boolean }
+export interface History { id: string; name: string; from?: { id: string; at: number }; length: number; here: boolean; waiting?: true }
 export interface Frame { view: View; people: Record<Pid, Known>; here: string; length: number; /** The evening's date, for saves. */ year: number; /** At the table under the river. Nothing done here is in anybody's history. */ desk?: true; /** Something has come of it by now, so there is something to ask down there. */ asks?: true; /** Goes up when something found out at the table is there to be kept. */ noted?: number; /** With a red thread in your hand: every year of it. */ loom?: Pages; /** What the town's own record says its buildings look like, at each minute something here is set in. */ walls?: Record<number, Walls> }
 /** What to sit down to: the table, with something on it, or a place with a loose thread on it, now or so many years after the first evening. */
 export interface Seat extends Laid { place?: string; ahead?: number }
@@ -36,7 +36,7 @@ export type Request =
   | { k: 'fork'; at: number | string; name?: string; from?: string }
   /** Go through a door: the same place and minute in a history of its own, with this as the first thing done in it. */
   | { k: 'enter'; a: string; p?: unknown; w?: number }
-  | { k: 'visit'; id: string } | { k: 'rename'; id: string; name: string } | { k: 'drop'; id: string }
+  | { k: 'visit'; id: string } | { k: 'rename'; id: string; name: string } | { k: 'drop'; id: string; onlyIfWaiting?: boolean }
   | { k: 'histories' } | { k: 'save' } | { k: 'digest' }
   /** Sit down at the table, with these things on it already, or answer it. Getting up gives back the game's own frame. */
   | { k: 'desk'; a?: string; open?: Seat }
@@ -100,7 +100,7 @@ export class Host {
       case 'visit': await this.slice(this.g.visit(r.id), id, step); this.peek = null; return this.frame();
       case 'desk': return this.sit(r, id, step);
       case 'rename': this.g.rename(r.id, r.name); return this.histories();
-      case 'drop': this.g.drop(r.id); return this.histories();
+      case 'drop': this.g.drop(r.id, r.onlyIfWaiting); return this.histories();
       case 'histories': return this.histories();
       case 'save': return { doc: this.g.save(), shelves: this.g.shelves() };
       case 'digest': return this.g.digest();

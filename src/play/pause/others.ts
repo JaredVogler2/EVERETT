@@ -23,7 +23,13 @@ export class Others {
   get many(): boolean { return this.list.length - this.gone.size > 1; }
 
   /** Go and be somewhere else. If nothing was ever done in the one being left, it was only a door held open, and it closes. */
-  async visit(go: () => Promise<Frame>): Promise<Frame> { const was = (await this.app.link.ask({ k: 'histories' })).find(h => h.here), to = await go(); if (was?.from && !was.name && was.length <= was.from.at && to.here !== was.id) await this.app.link.ask({ k: 'drop', id: was.id }).catch(() => {}); return to; }
+  async visit(go: () => Promise<Frame>): Promise<Frame> {
+    const was = (await this.app.link.ask({ k: 'histories' })).find(h => h.here), to = await go();
+    if (was?.from && !was.name && was.waiting && to.here !== was.id) {
+      await this.app.link.ask({ k: 'drop', id: was.id, onlyIfWaiting: true }).catch(() => {});
+    }
+    return to;
+  }
   /** What was let go of really goes when the page is left. Until then it can be put back. */
   private async sweep() { const ids = [...this.gone]; this.gone.clear(); for (const id of ids) await this.app.link.ask({ k: 'drop', id }); if (ids.length) this.onchange(); }
 
