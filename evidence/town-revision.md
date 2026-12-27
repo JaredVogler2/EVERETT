@@ -1,0 +1,147 @@
+# Taking turns on the Cut · rules 7
+
+Independent game design and simulation review, 27 December 2026. I compared the original town at `b1b7978` with rules 7 at `4c13e06`. The revised town and works source fingerprint is `0679764289d7`. Every comparison and limitation below refers to that version. These are synthetic runs under Node 24 on a shared Linux host. They say nothing about the frame rate on a phone.
+
+## Who brings the boat back
+
+The old roster made the same person responsible for almost every waking hour of a boat. It also left the launch without a morning crew for the trip remembered at seven minutes past seven. The first register of town 7 had nine residents working shifts longer than twelve hours. Bram Tull was on from 10 am until 11.30 pm. By year ten it was Philippa Birdsall's turn.
+
+The weekday ferry comes in at 12.29 pm and goes back at 12.35. The relief waits on the landing. Nell and Tolly take over at 12.30, with the morning crew free to go home. The launch changes hands at two. Bram still has the last trip of the evening. The weekend bus drivers split their day too.
+
+| Crew | First watch | Second watch |
+| --- | --- | --- |
+| Weekday ferry pilot and deckhand | 06:15–12:30 | 12:30–19:50 |
+| Weekday launch | 06:00–14:00 | 14:00–23:00 |
+| Weekend ferry | 07:50–18:40 | |
+| Weekend buses | 06:30–13:30 | 13:15–20:30 |
+
+An empty morning job can no longer be filled by someone taking the afternoon job. A quarterly payroll review cannot quietly bring the ferry back after a bridge has replaced it. A substitute comes from the other crew, has to be free of travel and care duties, able to walk down, and able to get ten hours between watches. The inspector says when they are standing in. In a forced absence on Monday night, the pilot who finished at eleven could no longer be called back for the first ferry on Tuesday. The answer was the same after reopening the save and asking two months later.
+
+The payroll and the landings give different answers. In 361 monthly snapshots of town 7, 3,234 of 3,249 posts had somebody in the job, seven had somebody waiting to start and eight were vacant. No post went unstaffed on two consecutive checks. I then sampled one weekday and one weekend day per month for 30 years. Ten minutes inside the start and end of 2,880 watches, the same regular was there 2,840 times, a relief hand 36 times and nobody four times. No check found two people at the wheel. The sample covers 720 days in thirty years.
+
+The four gaps were all on the late launch. I checked both ends of the 10.10 pm and 10.30 pm sailings on those dates. Eight scheduled legs still account for 34 passenger trips despite having no pilot on record.
+
+| Month and day number | Why the register was empty | Riders each way | Trained job seeker tested in a separate copy |
+| --- | --- | --- | --- |
+| 14 · 710 | Tove Brightwell had accepted but had yet to start. The weekend pilot post had no incumbent. | 1, 0 | Rosamund Wilcox, 864 |
+| 85 · 2869 | Kerensa Doucet was due to start. Quill Zelaya was already standing in for Nell, who was sick. | 0, 7 | Olena Elmahdi, 1650 |
+| 158 · 5088 | Kerensa had a broken wrist. Quill would have only eight hours and fifty minutes before Saturday duty. | 0, 12 | Jovan Peralta, 3193 |
+| 255 · 8041 | Kerensa was ill in bed from 8.39 am. Esi Garrity was free, but the relief list had been made at 3.59 am. | 2, 12 | Henrike Melancon, 176 |
+
+For each row I copied the town at `day * DAY - 1`, the previous night. The named job seeker had the boat skill, no job pending, no care duty, no journey or illness in the way and passed the hiring and walking checks. In the copy I issued a `hire` for the crossing's `launchman` post, at the existing wage and hours. Each worked 2 pm to 11 pm and the departure times and passenger counts were unchanged that day. That order replaces the permanent or incoming pilot and requires advance knowledge of the gap. It cannot count as a day of voluntary relief in the original town. Rechecking the unaltered town after thirty years gave `530eeb7e8a61a80f`.
+
+**Remaining limit.** The public timetable still governs the journeys of passengers. A vacancy or absence with no assigned substitute leaves an empty wheel in the daily record. It does not cancel a crossing, change the fare income or award overtime. A later call to the reserve or a voluntary substitute from outside the crossing would need its own dated decision.
+
+## Whose Saturday it is
+
+The earlier count of 28 couples in year ten of town 7 counted both ends of a relationship. There were 14 pairs living apart. The oldest had been together for 238 days. All 14 had time set aside to look for a place. One pair had two appointments. Three more entries concerned people already living together. Other seeds produced as many as three visits for a single pair. An unsuccessful search could also run out of retries.
+
+The first appointment still follows a courtship of roughly two to sixteen months. Both partners now show the same plan. A birthday cannot book a second one. A failed search keeps a Saturday ten weeks later, and leaving or parting cancels it. The household has to fit, jobs have to be reachable, and children cannot be cut off from school. Making the same vacant home affordable in one copy and unaffordable in the other sends one pair to a new front door and the other back to the diary. Counting every couple in two houses as a failure would have erased that distinction.
+
+There is a date worth looking up in the ordinary town without any player orders. Two years into seed 7, Nell Tarrant, 54, and Bram Tull, 64, have agreed to go house hunting on Saturday, November 10 at 9.22 am. They are one of twelve couples keeping separate addresses that October. All twelve have dates. Another 510 pairs share an address.
+
+When you first play either person, they can think of the other over breakfast. The date and name come from their diary. “I’d like two keys to the same door.” An early version checked the time down to the minute and missed the reminder because breakfast came before the appointment hour. The test now follows a returning resident through three mornings. The thought appears only at breakfast on the Saturday a week before the visit. Hiding this thought in a second pass leaves the question, available actions and world digest unchanged.
+
+Remembering somebody is different from still working with them. The old year-ten register included 1,140 outdated neighbour labels, 598 colleague labels and 141 housemate labels among 22,654 directed ties. The new register presents 1,918 of 22,256 connections as former relationships and retains trust, warmth, strain and the last meeting. No stale current label remained in the year-ten or year-thirty sample. The change of label itself does not alter a friendship score.
+
+| Town 7 | Rules 6, year 10 | Rules 7, year 10 | Rules 6, year 30 | Rules 7, year 30 |
+| --- | ---: | ---: | ---: | ---: |
+| Residents | 2,177 | 2,163 | 2,075 | 2,033 |
+| Pairs living apart | 14 | 12 | 11 | 8 |
+| Pairs without an appointment | 0 | 0 | 0 | 0 |
+
+Changing the available jobs changes who gets hired, who moves and who meets whom. Different outcomes after a decade cannot be attributed to the appointment change alone.
+
+The [older thirty-year census](04-town-7.txt) gives a useful comparison. The revised town has 4,706 distinct residents over its lifetime, 1,143 people working in year thirty, 154 looking for work, six sailings and an open works. The ledger balances to the cent. There are 2,586 entries pending in the diary and the town reports 10,067,210 bytes for tables, logs and diary.
+
+| Town 7 over thirty years | Rules 6 | Rules 7 |
+| --- | ---: | ---: |
+| Births | 789 | 763 |
+| Deaths | 580 | 592 |
+| Arrival events | 1,060 | 1,086 |
+| Departure events | 1,239 | 1,264 |
+| House moves | 1,919 | 2,057 |
+| Hires | 4,495 | 4,539 |
+| New partnerships | 633 | 658 |
+| Partings | 279 | 295 |
+
+One arrival or departure can include a whole family. To estimate net migration in people, subtract births and add deaths to the change in population. On that basis the earlier town lost 265 people to migration and the revised one lost 269. The other 38 of the 42 fewer residents in year thirty came from fewer births and more deaths.
+
+As a cross-check I compared the first four thirty-year runs with [the earlier register](18-towns.txt). Town 1 fell from 1,876 to 1,793 residents and ended with a closed works and four sailings. Town 2 went from 1,963 to 1,951, town 3 from 1,931 to 1,941 and town 4 from 1,974 to 1,958. The works was open in those three. All four passed the town invariants. Four samples are too few to infer a general decline.
+
+I picked 30 people at even intervals through town 7's register in year two. I compared their complete routines on Thursday, and four times on that Thursday and one 364 days earlier. Twenty-eight people got a different job. Every answer about the two days stayed the same after another 200 days.
+
+## How news reaches the other bank
+
+The [earlier account of how a rumor travels](05.md) overstated the guarantee of a meeting. I checked seed 7 under rules 7 against the independent run of `watch` in `test/hostile/laws.ts`. It reached the same year-thirty digest, `530eeb7e8a61a80f`, with 51,978 events and no failures of its asserted rules. The proximity counts below are observations. A clean run does not certify that people met.
+
+The checker compares each resident's retained beliefs with the previous day's snapshot across all 10,950 days, counting repeat reports of the same fact separately. On days 0, 23, 46 and so on through 345 of each 365-day year, it also looks up people's whereabouts. That gives 480 sampled days. Beliefs forgotten or overwritten before the next snapshot may be absent.
+
+- **Secondhand reports.** For 3,285 sampled reports with a named source, the checker asked where both people were at the recorded minute. They shared a named spot 2,123 times. They occupied different spots 1,162 times, including 739 across the water. At least one person was sleeping 1,363 times and away six times. These categories overlap. A shared district does not establish a conversation. A call could cross the water and a message could wait until morning. The town records neither a medium nor a later reading time, so it cannot establish that either happened.
+- **Direct reports.** For beliefs with source zero, a known event location and a resident absent from the event's participant list, the checker looked one minute before the event. Sixty of 134 reports placed the resident at that spot and 74 elsewhere. Fourteen involved a sleeping resident. The one-minute offset leaves room for an arrival. Also, `news` in `src/core/town/talk.ts` includes eligible household members among the people given direct knowledge. The inspector now says “no teller recorded” for these entries.
+- **A meeting the player can see.** The rumor scene in `src/content/cases.ts` seats the questioner at the shelter. That scene asserts a physical encounter. The resident's earlier line “I had it from” identifies the source, leaving the earlier conversation's location open. The explicit `tell` command logs the speaker's home district via `spotOf`. That field cannot verify who was present at the shelter. The 30-year sample runs without authored scenes or player orders, so it does not count or validate those encounters.
+
+Reproduce the sample with `node tools/hostile.ts --only towns --seeds 7 --years 30 --jobs 1 --journal .cache/town-7-audit.jsonl`. The journal entry's `counts` includes the whereabouts checks. The script calls a matching spot “told face to face” and a direct record “saw”. Both labels need the qualifications above.
+
+This issue also appears across the first eight runs. Of 23,233 sampled secondhand reports, 8,330 involved people in different places and 9,481 involved at least one sleeper. A rule that discarded every such message would change relationships as well as the stories people hear. A future fix needs to distinguish a meeting, a remote report waiting to be read and a household notification. It must preserve what earlier saves actually recorded.
+
+I measured the cost of checking locations separately, with two copies of town 7 at the end of year one. Both advanced through 365 days, stopping at noon each day, then to 10 am on the anniversary. On the shared host, the control took 2.00 CPU seconds. Asking the single-resident inspector about 32 people at each noon took 4.74 CPU seconds total. Both copies had digest `19c98592b6fa7f43`. This is one timing sample. It suggests sharing a day's reconstructed schedule across all queries.
+
+## Older towns
+
+The saved day's original roster remains available by date. The first advance changes the contracts once and advertises missing posts. A new hand has to apply. The former crew keeps its old hours in the part of the diary already lived. A closed crossing stays closed. Old duplicate visits are reduced to the first one and any pair whose visit was lost gets a new Saturday.
+
+I loaded packed towns made with `b1b7978` at seed 7, both on the first morning and ten years later. Original checksums survived unpacking, copying and repacking. I checked a previous Wednesday against the original and compared an advance in small slices with a save and reload after 120 of 180 days. Both continuations agreed and the household invariant checks passed.
+
+In the ten-year save, the appointment register fell from 18 entries to 14. After 180 days the early and weekend ferry jobs were both empty. The morning pilot had left for a job up the line and the weekend pilot had quit because of the baby. One replacement had begun by day 190 and the other had accepted. Both were working by day 200 and still employed a year after the change.
+
+| Starting age | Original town digest | Digest after 180 more days |
+| --- | --- | --- |
+| First morning | `345cafb298b2a5d5` | `65be0eddc0957df6` |
+| Ten years | `e47844c49ad9199d` | `b44b9a38f6c8dff2` |
+
+I also played the original game from Nell on seed 7, taking the suggested action 66 times to reach `dell2/count`. The new game accepted the saved checkpoint under its original checksum `39c6cbe7f0f5f472`. A fresh save and reload at that point gave the same result as continuing directly. After 25 more answers the two copies were both at `pim2/round#2`, digest `ff4e485fff98c933`. Without a checkpoint, replaying the original answers still reached `dell2/count` in this run, but the underlying town differed because it had lived the whole time under the new rules.
+
+## What changed down the road
+
+The old examples could no longer be assumed to hold under a different roster. I kept the swings in town 14, selected nine new comparisons from simulated histories and checked each cause against the other town. The longest thread ran to 24 rows. Of 110 adjacent links, 108 shared a word connecting the two lines. These are regression examples. A player's own comparisons come from their history.
+
+In town 13, Nell waits, Kit gives Jo the token and Ruth leaves at 6.20. Teo catches his train. His brother Ivo comes to live near him. Years later Ivo and Astley put a new roof on 31 Marsh Row. Nirmala Juarez takes the house. Sven Kowalczyk takes 13 Reed Lane instead and later gets a job at the works as a machinist. When another machinist is needed, nobody comes forward. The harbor watch's skiff engine is late. Notice is given. Rafael Tavares eventually boards the low windows.
+
+The comparison twenty years on has 17 rows. Twelve follow recorded causes all the way back to Ruth's decision. All twelve occurred only on that side. The other five show the opening and groups of workers who lost their jobs. If Ruth holds the bus, the sign still says ASTLEY ESTATES, but 61 people work there. Ari is an electrician. Ivo never came. That outcome depends on the town and the other answers given that evening.
+
+| Town | Year | Decision changed | Difference visible at the same address | Events on the recorded path |
+| --- | ---: | --- | --- | ---: |
+| 13 | 20 | Ruth holds | Boarded works or open works | 12 |
+| 1 | 20 | Kit keeps | Works on offer or boarded | 17 |
+| 2 | 25 | Nell sails | Mishra Hair or Duplessis Flowers | 11 |
+| 14 | 30 | Nell sails | Swings or rough grass | 4 |
+| 1 | 16 | Ruth holds | Union kitchen in use or empty | 14 |
+| 2 | 30 | Ruth holds | A second bench at the square for Alma Vo or just the one for Wanda Kaczmarek | 10 |
+| 1 | 30 | Kit keeps | Bonheur Books open or Otieno Books for rent | 13 |
+| 1 | 25 | Ruth holds | A ramp at the front of house 11 or none | 11 |
+| 1 | 30 | Ruth holds | House 9 lived in or boarded | 14 |
+| 3 | 16 | Ruth holds | House 12 empty or lived in | 14 and 7 on the other side |
+
+The written comparison used to pick the first plaque at the square. That would have described Wanda's bench twice and left Alma out. It also named the occupants at house 11 without mentioning the ramp. The revised comparison checks the additions on each side. An absent plaque can now be distinguished from a square without any benches. A second check found that the text described the empty kitchen as being for rent. In the year sixteen example the kitchen is simply empty. In the year thirty example the shop on Front Street really is on offer.
+
+## Repeating the checks
+
+The four test files below passed all 25 cases in one serial run with Node 24.22.3. Their combined 1,210 seconds of wall time included heavy contention from other work.
+
+```
+node tools/census.ts --seed 7 --years 2 --watches --pairs
+node tools/census.ts --seed 7 --years 2 --who 1 --sample 30 --on thu
+node tools/census.ts --seed 7 --years 10 --pairs
+node tools/census.ts --seed 7 --years 30
+node tools/census.ts --seed 7 --years 30 --watches --pairs
+node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap test/looking-together.test.ts test/town/watches.test.ts test/town/orders.test.ts test/town/boats.test.ts
+```
+
+To inspect other histories, `node tools/twice.ts --look 13 --years 20` compares all eight evenings in town 13 at the same age. For the saved examples and the text drawn from them, use the rules 7 revision containing this report. The first eight Loom tests passed in 3,349 seconds, including all ten threads, the plaque, the ramp, reopening a branch and interrupting a comparison. The ninth test covering the empty kitchen was added after that run began. Its result and the two other files below were still pending at this checkpoint.
+
+```
+node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap test/loom.test.ts
+node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap test/came-seen.test.ts
+node --test --test-isolation=none --test-concurrency=1 --test-reporter=tap test/unravel.test.ts
+```

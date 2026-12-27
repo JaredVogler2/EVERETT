@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { annal, shared } from '../src/content/annals.ts';
-import { alone, flip, GATE, TWICE } from '../src/content/came.ts';
-import { ago, apart, asFar, Loom, loose, made, skeinOf, SPOTS, stamp, unlike, type Loose, type Skein, type Stitch } from '../src/content/loom.ts';
+import { alone, flip, GATE, madeSo, TWICE } from '../src/content/came.ts';
+import { ago, apart, asFar, Loom, loose, made, skeinOf, SPOTS, stamp, told, unlike, type Loose, type Skein, type Stitch } from '../src/content/loom.ts';
 import { DAY, START, YEAR } from '../src/core/clock.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import type { View, Work } from '../src/core/scene.ts';
@@ -48,6 +48,28 @@ test('ten threads: every line is in the record, each because of the next, and al
     on.forEach((s, j) => { if (j) { n++; if (!s.up) { none++; } assert.equal(!!s.up, !!on[j - 1].down); } });
   }
   assert.ok(none / n < .12, `${none} of ${n} have nothing in common`); console.log(`# ten threads, the longest ${longest} rows; ${n - none} of ${n} neighbours share a word`); console.log(`# they end in: ${[...ends].join(' / ')}`);
+});
+
+function comparison(i: number): string[] {
+  const x = TWICE[i], { mine, other } = both(i), p = mine.place!(x.place, mine.now)!;
+  const thread = skeinOf(mine, x.place, madeSo(p, x), x.key, mine.now);
+  assert.ok(thread);
+  return told(mine, other, thread, x.other).slice(0, 2).map(row => row.text);
+}
+
+test('an empty union kitchen and a shop offered for rent are described differently', () => {
+  const [empty, open] = comparison(4);
+  assert.match(empty, /^It’s empty\./);
+  assert.equal(open, 'The union kitchen is open.');
+  assert.match(comparison(6)[0], /^It’s for rent\./);
+});
+
+test('the second plaque at the square and a ramp at the front door are visible in the comparison', () => {
+  // Wanda's bench is present in both histories. Only Alma's is new.
+  assert.deepEqual(comparison(5), ['There’s no bench for Alma Vo.', 'There’s a bench with Alma Vo’s name on it.']);
+  const [without, withRamp] = comparison(7);
+  assert.match(without, /There’s no ramp at the front\.$/);
+  assert.match(withRamp, /There’s a ramp at the front\.$/);
 });
 
 test('the works in one town, twenty years on: pull it, do the other thing, and leave it as it was', () => {

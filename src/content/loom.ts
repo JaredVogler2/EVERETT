@@ -196,7 +196,7 @@ function* folk(mine: TownApi, other: TownApi, extra: readonly Pid[]): Generator<
 /** The same spot in both, then one thing somebody has there that they have not here, one the other way about, and what it took. All of it looked up. */
 export function told(mine: TownApi, other: TownApi, k: Skein, to: string): Row[] {
   const t = k.t, a = mine.place?.(k.place, t), b = other.place?.(k.place, t), out: Row[] = [], is = (town: TownApi, p: Pid) => p ? town.stood?.(p, t) : undefined, gain: [number, string][] = [], loss: [number, string][] = [], same: string[] = [];
-  const [was, now] = [k.option, to].map(o => DEED[`${k.key} ${o}`] ?? 'As it was'); if (a) out.push({ k: 'changed', head: now, text: stands(other, b ?? null, a, t) }, { k: 'changed', head: was, text: stands(mine, a, a, t) });
+  const [was, now] = [k.option, to].map(o => DEED[`${k.key} ${o}`] ?? 'As it was'); if (a) out.push({ k: 'changed', head: now, text: stands(other, b ?? null, a, t) }, { k: 'changed', head: was, text: stands(mine, a, b ?? null, t) });
   for (const x of folk(mine, other, [...new Set(k.pages.filter(y => y.on).flatMap(y => y.who))].filter(p => p > 63).slice(0, 14))) {
     const u = is(mine, x.p), v = is(other, x.q); if (!v && !u) continue; const here = u?.is ?? 'not yet', there = v?.is ?? 'not yet', age = (mine.person(x.p) ?? other.person(x.q))!.age, job = (s: typeof u): string => s?.work ? s.work.role : '';
     const put = (l: [number, string][], v: number, s: string): void => { l.push([v - (x.p > 40 ? 15 : 0), s]); }; if (here === 'died' && there === 'here') put(gain, 60, `${x.name} is alive.`); else if (here === 'here' && there === 'died') put(loss, 60, `${x.name} is dead.`);
@@ -207,18 +207,36 @@ export function told(mine: TownApi, other: TownApi, k: Skein, to: string): Row[]
   if (same.length) out.push({ k: 'same', text: same[0] }); const cost = TOOK[`${k.key} ${to}`]; if (cost) out.push({ k: 'took', text: cost }); return out;
 }
 const an = (s: string): string => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${s}`;
-/** One sentence about a place as it stands. */
-function stands(town: TownApi, p: PlaceView | null, as: PlaceView, t: number): string {
+/** Say what somebody could see from the street in this particular history. */
+function stands(town: TownApi, p: PlaceView | null, other: PlaceView | null, t: number): string {
   const n = p?.people ?? 0, y = p ? Math.floor((t - p.since) / YEAR) : 0, been = p?.since && y > 0 ? ` It has been for ${years(y)}.` : '';
-  if (!p) return 'Nothing was ever built there.'; if (as.kind === 'works') return p.use === 'used' ? `${cap(say(n))} ${n === 1 ? 'person works' : 'people work'} there.` : p.use === 'boarded' ? `It’s boarded up.${been}` : `It’s shut.${been}`;
+  if (!p) return 'Nothing was ever built there.'; if (p.kind === 'works') return p.use === 'used' ? `${cap(say(n))} ${n === 1 ? 'person works' : 'people work'} there.` : p.use === 'boarded' ? `It’s boarded up.${been}` : `It’s shut.${been}`;
   if (PLAY.test(p.id)) { const s = p.added.find(a => a.what === 'swings'); return p.use === 'used' && s ? `There are ${say(s.n ?? 2)} swings, and ${years(Math.max(1, s.years))} of feet under them.` : 'It’s rough grass.'; }
-  if (p.kind === 'home') return p.use !== 'used' ? p.use === 'boarded' ? `It’s boarded up.${been}` : 'It’s empty.' : `${p.who.length ? named(town, p.who.slice(0, 2), t) : 'Somebody'} live${p.who.length > 1 ? '' : 's'} there.`;
-  const bench = p.added.find(a => a.what === 'bench'), had = as.added.find(a => a.what === 'bench'); if (bench || had) return bench ? `There’s a bench with ${bench.name}’s name on it.` : 'There’s no bench.';
-  return p.use !== 'used' ? p.use === 'boarded' ? `It’s boarded up.${been}` : `It’s for rent.${been}` : p.trade ? `It sells ${p.trade}.` : p.sign?.text ? `It says ${p.sign.text} over the door.` : 'It’s open.';
+  if (p.use === 'never') return 'Nothing was ever built there.';
+  if (p.use === 'building') return 'They’re building it.';
+  if (p.use === 'gone') return 'It’s gone.';
+  if (p.kind === 'home') {
+    const occupants = p.use !== 'used' ? p.use === 'boarded' ? `It’s boarded up.${been}` : 'It’s empty.' : `${p.who.length ? named(town, p.who.slice(0, 2), t) : 'Somebody'} live${p.who.length > 1 ? '' : 's'} there.`;
+    const ramp = p.added.some(a => a.what === 'ramp');
+    if (ramp === !!other?.added.some(a => a.what === 'ramp')) return occupants;
+    return occupants + (ramp ? ' There’s a ramp at the front.' : ' There’s no ramp at the front.');
+  }
+  // Several benches may share a stop. A plaque common to both towns
+  // tells us nothing about the one that was put up later.
+  const here = p.added.filter(a => a.what === 'bench'), there = other?.added.filter(a => a.what === 'bench') ?? [];
+  const put = here.find(a => !there.some(b => b.name === a.name)), gone = there.find(b => !here.some(a => a.name === b.name));
+  if (put) return put.name ? `There’s a bench with ${put.name}’s name on it.` : 'There’s a bench.';
+  if (gone && !here.length) return 'There’s no bench.';
+  if (gone?.name) return `There’s no bench for ${gone.name}.`;
+  if (p.use === 'boarded') return `It’s boarded up.${been}`;
+  if (p.use === 'offered') return `It’s for rent.${been}`;
+  if (p.use === 'empty') return `It’s empty.${been}`;
+  if (p.id === 'kitchen') return 'The union kitchen is open.';
+  return p.trade ? `It sells ${p.trade}.` : p.sign?.text ? `It says ${p.sign.text} over the door.` : 'It’s open.';
 }
 /** What else is not the same, when this is. */
 function elsewhere(mine: TownApi, other: TownApi, t: number, not: string, was: string, now: string): Row[] {
-  const l = SPOTS.filter(x => x !== not).map(x => ({ x, v: unlike(mine.place?.(x, t), other.place?.(x, t)) })).filter(x => x.v >= 25).sort((a, b) => b.v - a.v).slice(0, 2); return l.flatMap(({ x }): Row[] => { const a = mine.place!(x, t)!, b = other.place?.(x, t) ?? null; return [{ k: 'changed', head: now, text: `${cap(a.name)}. ${stands(other, b, a, t)}` }, { k: 'changed', head: was, text: stands(mine, a, a, t) }]; });
+  const l = SPOTS.filter(x => x !== not).map(x => ({ x, v: unlike(mine.place?.(x, t), other.place?.(x, t)) })).filter(x => x.v >= 25).sort((a, b) => b.v - a.v).slice(0, 2); return l.flatMap(({ x }): Row[] => { const a = mine.place!(x, t)!, b = other.place?.(x, t) ?? null; return [{ k: 'changed', head: now, text: `${cap(a.name)}. ${stands(other, b, a, t)}` }, { k: 'changed', head: was, text: stands(mine, a, b, t) }]; });
 }
 
 // ---- sitting there with it

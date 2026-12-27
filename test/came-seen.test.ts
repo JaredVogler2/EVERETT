@@ -14,15 +14,15 @@ import { rig } from './wander.ts';
 const seen = (p: PlaceView): string => [p.use, p.sign?.text ?? '-', ...p.added.filter(a => a.what === 'ramp' || a.what === 'swings' || a.what === 'bench' && a.name).map(a => a.name ?? a.what)].join(', ');
 const SEEN: readonly (readonly [string, string])[] = [
   ['boarded, ASTLEY ESTATES', 'used, ASTLEY ESTATES'],
-  ['used, BELLWETHER AIR WORKS COOPERATIVE', 'used, NORTHWATER AIR'],
-  ['used, PETROSYAN HAIR', 'used, BOHANNON SHOES'],
+  ['offered, ASTLEY ESTATES', 'boarded, ASTLEY ESTATES'],
+  ['used, MISHRA HAIR', 'used, DUPLESSIS FLOWERS'],
   ['used, NOBODY OVER TWELVE. THIS MEANS YOU, swings', 'never, -'],
-  ['used, NOBODY OVER TWELVE. THIS MEANS YOU, swings', 'never, -'],
-  ['used, -, Gus Marrow', 'used, -'],
-  ['used, MATSUDA PAINT & PAPER', 'used, DURAND HAIR'],
-  ['used, -, ramp', 'boarded, -'],
+  ['used, UNION KITCHEN', 'empty, UNION KITCHEN'],
+  ['used, -, Wanda Kaczmarek, Alma Vo', 'used, -, Wanda Kaczmarek'],
+  ['used, BONHEUR BOOKS', 'offered, OTIENO BOOKS'],
+  ['used, -, ramp', 'used, -'],
   ['used, -', 'boarded, -'],
-  ['used, -', 'boarded, -'],
+  ['empty, -', 'used, -'],
 ];
 const towns = new Map<string, Town>(), finish = <T>(g: Generator<unknown, T, void>): T => { for (;;) { const r = g.next(); if (r.done) return r.value; } };
 const live = (seed: number, c: EveningChoices, year: number): Town => { const k = `${seed} ${c.pilot} ${c.runner} ${c.driver} ${year}`; let t = towns.get(k); if (!t) towns.set(k, t = finish(alone(rig().town(seed), c, START + year * YEAR)) as Town); return t; };
