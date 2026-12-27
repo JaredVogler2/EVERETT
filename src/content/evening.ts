@@ -155,7 +155,11 @@ function quay(s: Scene, clear: number) {
 }
 function tapping(s: Scene) {
   s.me({ look: `p:${DELL}` }).looks(DELL, `p:${NELL}`);
-  hole(s); countingIn(s);
+  hole(s);
+  // He breaks off to answer her. He will pick the beat up again when
+  // his eyes go back to the clock across the Cut.
+  s.does(DELL, 'idle');
+  countingIn(s);
   s.looks(DELL, 'landing.clock').does(DELL, 'drum', { at: 'ferry.dellRail', loop: true });
   learn(s, 'six');
 }

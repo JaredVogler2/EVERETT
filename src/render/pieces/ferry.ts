@@ -122,7 +122,20 @@ export function ferryHouse(): Mesh {
   for (const [x, z] of [[-4.7, 0.62], [-4.95, 1.75]] as const) { k.paint(P.cream).tube([[x, R + 0.05, z], [x, R + 0.85, z], [x + 0.08, R + 1.02, z], [x + 0.28, R + 1.08, z]], 0.13, 10, false); k.paint(P.oxblood).push().move(x + 0.3, R + 1.08, z).turn(Math.PI / 2).torus(0.15, 0.035, 0, 0, 0, 12, 6).pop(); }
   // Lifebelts, hung where you'd want one.
   for (const [x, z, y] of [[-5.2, -hz - 0.1, D + 0.46], [2.9, hz + 0.1, D + 0.46]] as const) { k.push().move(x, y, z).paint(P.white).torus(0.27, 0.075, 0, 0, 0, 20, 8); k.paint({ c: 0xb4452b, m: 5 }); for (let i = 0; i < 4; i++) k.push().roll(i * Math.PI / 2 + 0.4).move(0.27, 0, 0).box(0.17, 0.15, 0.165, 0, -0.075, 0).pop(); k.pop(); }
-  // A locker in the lee of the wheelhouse, close enough to put your hands on her window ledge.
+  // The teak grab rail just below the aft glass. The old tapping point
+  // was above the sill, with only air under a drummer's fingertips.
+  const railX = .20, railY = R + 1.145, railZ = -.38;
+  k.ground(R, .5, .75).openSky(.82).paint({ ...P.timber, c: 0x9a6941, vary: .035 });
+  k.soft(.15, .045, .68, railX, railY - .045, railZ, .011);
+  k.anchor('ferry.dellRail', railX, railY, railZ);
+  for (const end of [-1, 1]) {
+    const z = railZ + end * .28;
+    k.paint(P.oxblood).soft(.018, .18, .067, .442, railY - .22, z, .005);
+    k.paint(P.iron).beam([.44, railY - .06, z], [.15, railY - .06, z], .032)
+      .beam([.44, railY - .20, z], [.21, railY - .06, z], .024);
+    k.paint(P.brass).cyl(.009, .003, railX, railY, z, 10);
+  }
+  // The life jacket locker faces the rail, in the lee of the wheelhouse.
   k.ground(R, 0.5, 0.75).paint(P.white).soft(0.42, 0.46, 1.3, -0.5, R + 0.07, -0.24, 0.015); k.paint(P.oxblood).soft(0.47, 0.045, 1.36, -0.5, R + 0.53, -0.24, 0.012); k.paint({ ...P.oxblood, vary: 0 }).push().move(-0.712, R + 0.29, -0.24).turn(-Math.PI / 2).letters('LIFE JACKETS', 0.08, 0, 0, 0, { weight: 0.014 }).pop(); k.paint(P.brass).box(0.012, 0.05, 0.05, -0.735, R + 0.48, -0.24);
   k.solid(0.42, 1.3, -0.5, -0.24, R, 0.45);
   // Mast with a working lamp and a long thin pennant, stepped on the wheelhouse roof.
@@ -151,7 +164,7 @@ export function ferryHouse(): Mesh {
   k.mark('ferry.rail1', -6.9, R + 0.07, -1.5, -half - 0.4, 'lean').mark('ferry.rail2', 4.9, R + 0.07, 1.4, half, 'lean').mark('ferry.rail3', 4.9, R + 0.07, -1.0, half, 'lean').mark('ferry.gang', -0.6, D + 0.05, -2.75, 0);
   // Along the rail on both sides of the gangway, for whoever has to be first off.
   [0.2, -1.4, 0.9, -2.1, 1.6, -2.8].forEach((x, i) => k.mark('ferry.gate' + i, x, D + 0.05, -2.68, Math.PI - Math.sign(x + 0.6) * 0.5));
-  k.anchor('ferry.dellRail', 0.44, R + 1.1, -0.36).anchor('ferry.line', -0.9, D + 0.95, -3.0).anchor('ferry.mooring', -8.2, 1.9, -1.5).anchor('ferry.mast', 1.05, R + 4.05, 0).anchor('ferry.deck', bx, R + 1, bz + 0.6).anchor('ferry.tuba', B[3] + 0.02, R + 0.07, bz + 0.62);
+  k.anchor('ferry.line', -0.9, D + 0.95, -3.0).anchor('ferry.mooring', -8.2, 1.9, -1.5).anchor('ferry.mast', 1.05, R + 4.05, 0).anchor('ferry.deck', bx, R + 1, bz + 0.6).anchor('ferry.tuba', B[3] + 0.02, R + 0.07, bz + 0.62);
   void W;
   return k.build();
 }

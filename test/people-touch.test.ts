@@ -3,8 +3,10 @@
 // palm, how far apart, and how deep in.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BoxGeometry, Group, Mesh, Object3D, Triangle, Vector3 } from 'three';
+import { BoxGeometry, Group, Mesh, Object3D, Ray, Triangle, Vector3 } from 'three';
 import { principal } from '../src/core/cast.ts';
+import { DELL } from '../src/core/evening.ts';
+import { ferryHouse } from '../src/render/pieces/ferry.ts';
 import { ACTS } from '../src/render/people/acts.ts';
 import { ARM, armAt, B, KNUCKLE, knuckleAt } from '../src/render/people/bones.ts';
 import { makeFigure, type Doing, type Person, type Side } from '../src/render/people/index.ts';
@@ -65,4 +67,38 @@ test('a hand sent to a place arrives there with a wrist somebody could have', ()
 
 test('a hop is a hop', () => {
   for (const [id, both] of [[7, true], [13, true], [6, true], [14, false]] as [number, boolean][]) { const f = somebody(id), low = [9, 9]; f.act('hop', { loop: true }); let air = 0, top = 0, was = false, hops = 0; const feet = [B.footL, B.footR], rest = feet.map(b => f.puppet.rig.P[b * 3 + 1]); for (let i = 0; i < 60 * 8; i++) { f.update(1 / 60); const up = feet.map((b, k) => { const y = f.puppet.rig.P[b * 3 + 1] - rest[k]; low[k] = Math.min(low[k], y); return y; }), off = Math.min(...up); if (i > 30 && off > .02) { air++; if (!was) hops++; } was = off > .02; if (both) top = Math.max(top, off); else top = Math.max(top, off); } assert.ok(hops >= 3, `${name(id)} left the floor ${hops} times in eight seconds`); assert.ok(top > .04 * f.height / 1.3 && top < .2, `${name(id)} got ${mm(top)} off it`); assert.ok(Math.min(...low) > -.02, `${name(id)} went through it by ${mm(-Math.min(...low))}`); assert.ok(air / 480 > .08 && air / 480 < .6); f.dispose(); }
+});
+
+test('both of Dell’s hands strike the real grab rail and lift off again', () => {
+  const m = ferryHouse(), at = new Vector3(...m.anchors['ferry.dellRail']), seat = m.marks['ferry.dell'];
+  const c = principal(DELL)!, f = makeFigure({ look: c.look, age: c.age, seed: Math.imul(c.id, 2654435761) >>> 0 });
+  f.place(new Vector3(...seat.at), seat.face, 'sit', seat.h);
+  f.act('drum', { loop: true, at });
+  const skin = new Skin(f), p = new Vector3(), a = new Vector3(), tri = new Triangle(), ray = new Ray();
+  const hands = (['L', 'R'] as const).map(s => ({
+    tips: skin.of([...bones(s).index, ...bones(s).others]), low: new Vector3(), high: -Infinity,
+  }));
+  for (let i = 0; i < 145; i++) {
+    f.update(1 / 60); f.root.updateMatrixWorld(true);
+    if (i < 45) continue;
+    for (const h of hands) {
+      let min = Infinity;
+      for (const v of h.tips) {
+        skin.at(v, p); min = Math.min(min, p.y);
+        if (p.y < h.low.y || !h.low.y) h.low.copy(p);
+      }
+      h.high = Math.max(h.high, min);
+    }
+  }
+  for (const { low, high } of hands) {
+    assert.ok(high - low.y > .045, 'the fingers lift between strikes');
+    ray.origin.copy(low); ray.origin.y += .1; ray.direction.set(0, -1, 0);
+    let top = -Infinity;
+    for (let i = 0; i < m.index.length; i += 3) {
+      tri.a.fromArray(m.position, 3 * m.index[i]); tri.b.fromArray(m.position, 3 * m.index[i + 1]); tri.c.fromArray(m.position, 3 * m.index[i + 2]);
+      if (ray.intersectTriangle(tri.a, tri.b, tri.c, false, a)) top = Math.max(top, a.y);
+    }
+    assert.ok(Math.abs(top - low.y) < .005, 'fingertip within 5 mm of wood, measured on the model');
+  }
+  f.dispose();
 });
