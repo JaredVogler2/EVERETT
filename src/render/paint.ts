@@ -97,6 +97,14 @@ uniform float uIndoor, uGlow, uWet, uLift; uniform vec4 uAccent, uOutAt[${OUT_CO
 varying vec4 vPaint; varying vec3 vAt, vOwn, vN; varying vec4 vSurf, vEdge, vMore; varying vec2 vGrain;
 // The same place as vAt, but never past the edge of what is drawn. A ledge thinner than a pixel would otherwise ask for the light on the far side of the wall behind it.
 centroid varying vec3 vHere;
+// A jump in both coordinates can send a whole quad to the coarsest
+// mip under anisotropic filtering, even with textureGrad. Keep the
+// even and odd samples separate so only the invisible one ever jumps.
+void groundSamples(float w,out vec2 ta,out vec2 tb,out float shift){
+  float even=floor((w+1.)*.5)*2., odd=floor(w*.5)*2.+1.;
+  shift=smoothstep(.25,.75,abs(w-even));
+  ta=sin(vec2(3.,7.)*even)*3.7; tb=sin(vec2(3.,7.)*odd)*3.7;
+}
 /** A room nobody will ever stand in, seen through its window. e is where on the window, h half its size, d the way in: across, up and away from the street. Its walls, its lamp and whatever stands about in it go by the dice. */
 vec3 parlor(vec2 e,vec2 h,vec3 d,vec3 s,float dice,float on,vec3 lampC,vec3 day,vec3 sun){
   vec4 z=fract(dice*vec4(7.13,13.71,29.37,53.91)+vec4(.11,.37,.71,.93)); float left=-h.x-.45-1.7*z.x, right=h.x+.45+1.7*z.y, low=-max(h.y+.55,1.42), top=max(h.y+.30,.92), deep=2.7+1.5*z.z;
@@ -140,7 +148,7 @@ void main(){
   // The top of it.
   vec4 A,B; vec2 r0=k0.yz,ta=vec2(0.),tb=ta; vec3 grunge; float shift=0.;
   if(k0.w>1.5){ // the ground never shows the same yard twice
-    float w=vnoise(vAt.xz*.21)*5.+vnoise(vAt.xz*.9)*1.4,i=floor(w); shift=smoothstep(.25,.75,fract(w)); ta=sin(vec2(3.,7.)*i)*3.7; tb=sin(vec2(3.,7.)*(i+1.))*3.7;
+    groundSamples(vnoise(vAt.xz*.21)*5.+vnoise(vAt.xz*.9)*1.4,ta,tb,shift);
   }
   if(land){ // Whatever lies on top gets thin before it stops: clump by clump, tuft by tuft, crumb by crumb. Neither the part it belongs to nor its dice have a say in that, so there is no seam where two of them meet.
     vec2 q=g*.29; vec4 k=mix(textureGrad(uMatA,vec3(q+ta*.37,36.),gx*.29,gy*.29),textureGrad(uMatA,vec3(q+tb*.37,36.),gx*.29,gy*.29),shift); grunge=k.rgb;
