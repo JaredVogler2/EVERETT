@@ -42,3 +42,12 @@ test('a late press after the quiet period cannot reopen a rhythm between frames'
     assert.deepEqual(play(ms, [0, 250, 2000]), [0, 25]);
   }
 });
+
+test('the ninth borrowed beat closes the instrument even when no frame landed on it', () => {
+  const lead = [0, 10, 20, 30, 40, 50, 60, 70, 80];
+  for (const ms of clocks) {
+    const prefix = [0, 26, 36, 46, 56, 66, 76, 86];
+    assert.deepEqual(play(ms, [0, 940], 'drum', lead), [...prefix, 94]);
+    assert.deepEqual(play(ms, [0, 987], 'drum', lead), [...prefix, 96]);
+  }
+});

@@ -47,6 +47,9 @@ export class Strike {
     const at = Math.round((ms - this.first) / 10);
     if (at < this.gap) return;
     this.follow(at - this.gap);
+    // The ninth strike ends the rhythm immediately. If it already fell,
+    // even a hand within the gap is too late to replace it.
+    if (this.beats.length === 8) this.follow((ms - this.first) / 10);
     if (this.finished(ms)) return;
     this.hit(ms, 'hand');
     this.free = true;
