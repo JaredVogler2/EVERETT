@@ -39,7 +39,7 @@ test('remember the light, the wall or the knock at the door that actually taught
     assert.match(from, detail);
     g.act('keep.answer'); g.act('keep.listen');
     const h = g.world.story.habits.find(h => h.id === 'answer')!;
-    assert.equal(h.learned.from, from);
+    assert.equal(from, 'Answer a knock. ' + h.learned.from);
     h.learned.from = 'Somebody knocked, and you knocked back.';
     assert.match(record(g.world, 'answer'), detail, 'the old entry can still be read');
     g.act('wren18');

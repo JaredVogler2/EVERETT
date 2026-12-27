@@ -5,6 +5,7 @@ import { Game, quickly, type Cmd } from '../src/core/game.ts';
 import type { Ask } from '../src/core/scene.ts';
 import { rig } from '../src/content/rig.ts';
 import { retrace } from '../src/content/under.ts';
+import { told } from '../src/play/pause/say.ts';
 
 function toRiver(g: Game, answers: Record<string, string> = {}) {
   for (let n = 0; g.view.scene !== 'under'; n++) {
@@ -12,6 +13,25 @@ function toRiver(g: Game, answers: Record<string, string> = {}) {
     g.act(answers[g.view.key.split('#')[0]] ?? g.suggest());
   }
 }
+
+test('taking the boots is not listening for footsteps, even after reopening the town', () => {
+  const g = Game.create(rig(), 3);
+  g.act('quay');
+  toRiver(g);
+  assert.ok(g.view.beats.some(b => b.b === 'see' && /Two pockets.*habit/.test(b.text)));
+  const take = g.view.acts.find(a => a.id === 'keep.listen')!;
+  assert.match(take.aside!, /^Listen for somebody running\. You leaned out/);
+  assert.equal(told(take.say, 'you', take.on), 'You took the boots.');
+  g.act(take.id);
+  const saved = quickly(Game.open(rig(), JSON.parse(JSON.stringify(g.save()))));
+  assert.equal(saved.world.story.habits.find(h => h.id === 'listen')?.tried, 0);
+  const put = saved.view.acts.find(a => a.id === 'let.listen')!;
+  assert.equal(told(put.say, 'you', put.on), 'You put down the boots.');
+  assert.match(put.aside!, /You haven’t tried it since\.$/);
+  saved.act(put.id);
+  assert.deepEqual(saved.world.story.active, []);
+  assert.equal(saved.view.acts.find(a => a.id === take.id)?.aside, take.aside);
+});
 
 test('without the afternoon at the shelf, go straight on to the shift that was chosen', () => {
   const g = Game.create(rig(), 3);

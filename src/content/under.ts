@@ -73,6 +73,9 @@ export const under: Script = function* (s) {
     s.see('Down through the floor, and the bait shop under it, and the boards of the pier, and in. The hull of the Soonest goes over you like a slow cloud. Every lamp along the pier lets a long line of light down through the water, and the lines sway.');
     s.hear('undertow', `The bell again, from underneath. ${spoken(bell)}.`, { at: 'under.cord', beats: bell, gain: .7 });
   } else s.see('The underside of the river. Lines of light, and the hull going over.');
+  if (fresh && !story.habits.length && offered(w).length) {
+    s.see('Two pockets. Each can carry a habit into the next life. Anything you put down will be here when you come back.');
+  }
   let page = 0;
   for (;;) {
     const threads = THREADS.filter(t => t.open(w)), put = (x: string | ((w: World) => string)): string => typeof x === 'string' ? x : x(w), acts: Act[] = threads.map(t => ({ id: t.id, say: put(t.say), on: t.on, how: 'listen', ...(t.aside ? { aside: put(t.aside) } : {}) }));
@@ -80,8 +83,13 @@ export const under: Script = function* (s) {
     if (flag(w, 'w18.done')) acts.push({ id: 'chair', say: story.flags['w18.fair'] ? 'A folding chair' : 'An empty folding chair', on: 'under.chair', how: 'look', meta: 'bench' });
     if ((!other || story.seen.includes('beside')) && (visit <= 1 || flag(w, 'w18.done'))) acts.push({ id: 'cord', say: 'The bell cord', aside: 'Ten past six, again', on: 'under.cord', how: 'pull', meta: 'fork', with: { at: other ? 'beside/now' : 'nell/bell' } });
     if (other && story.seen.includes('beside')) acts.push({ id: 'other', say: 'The other evening', aside: 'The one where you kept your seat', on: 'under.beside', how: 'listen', meta: 'histories' });
-    for (const { kind, from } of offered(w)) acts.push({ id: 'keep.' + kind.id, say: kind.say, aside: from, on: 'under.' + kind.sign, how: 'take', habit: kind.id, ...(full(w) ? { off: 'You’ve only got two pockets.' } : {}) });
-    for (const h of HABITS) if (holds(w, h.id)) acts.push({ id: 'let.' + h.id, say: `Stop: ${h.say.charAt(0).toLowerCase()}${h.say.slice(1)}`, aside: record(w, h.id), on: 'me.pocket', how: 'put', habit: h.id });
+    for (const { kind, from } of offered(w)) acts.push({
+      id: 'keep.' + kind.id, say: 'Take the ' + kind.object, aside: kind.say + '. ' + from, on: 'under.' + kind.sign,
+      how: 'take', habit: kind.id, ...(full(w) ? { off: 'Both pockets are full. Put something down first.' } : {}),
+    });
+    for (const h of HABITS) if (holds(w, h.id)) acts.push({
+      id: 'let.' + h.id, say: 'Put down the ' + h.object, aside: h.say + '. ' + record(w, h.id), on: 'me.pocket', how: 'put', habit: h.id,
+    });
     if (!threads.length) acts.push({ id: 'rest', say: 'Just float', on: 'under.hull', how: 'wait', cost: 1 });
     const { a } = yield* s.ask('drift', acts, { self: threads[0]?.id ?? 'rest' });
     if (a === 'shelf') {
