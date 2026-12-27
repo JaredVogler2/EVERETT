@@ -6,7 +6,7 @@
 //   node tools/pause-check.mjs --site dir      a build that is already there, so none is made
 //   node tools/pause-check.mjs --shots dir     and keeps pictures of what it saw
 // Chromium only. One browser, two people in it at a time, each with a clean profile.
-import {createRequire} from 'node:module';
+import { chromium } from 'playwright';
 import {createServer} from 'node:http';
 import {build} from 'vite';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
@@ -16,8 +16,7 @@ import {extname, join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {precache} from './precache.mjs';
-const require=createRequire('/opt/node22/lib/node_modules/');
-let chromium; try { ({chromium}=require('playwright')); } catch { ({chromium}=createRequire(import.meta.url)('playwright')); }
+
 const flag=k=>process.argv.includes('--'+k)?process.argv[process.argv.indexOf('--'+k)+1]??'':'';
 const only=flag('only'), shots=flag('shots'), repo=fileURLToPath(new URL('..',import.meta.url)), scratch=mkdtempSync(join(tmpdir(),'everett-pause-')), began=Date.now(); if(shots)mkdirSync(shots,{recursive:true});
 

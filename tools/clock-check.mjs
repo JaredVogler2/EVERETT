@@ -7,7 +7,7 @@
 // everything said has to have been said in the same order.
 //   node tools/clock-check.mjs [--site dir] [--draw] [--keep file.json] [--clocks 60,10,ragged]
 // Without --draw no picture is made, which changes nothing about the clock.
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,7 +15,7 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
-let chromium; try { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+
 const flag = k => process.argv.includes('--' + k) ? process.argv[process.argv.indexOf('--' + k) + 1] ?? '' : '', repo = fileURLToPath(new URL('..', import.meta.url)), scratch = mkdtempSync(join(tmpdir(), 'everett-clock-'));
 let site = flag('site') && resolve(flag('site')); if (!site) { const { build } = await import('vite'); site = join(scratch, 'site'); await build({ root: repo, logLevel: 'error', build: { outDir: site, emptyOutDir: true } }); }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' };

@@ -9,7 +9,7 @@
 //   node tools/listen.mjs --out /tmp/x --secs 30
 import {deflateSync} from 'node:zlib';
 import {mkdirSync,writeFileSync} from 'node:fs';
-import {createRequire} from 'node:module';
+import { chromium } from 'playwright';
 import {dirname,resolve} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import * as M from '../src/audio/measure.ts';
@@ -74,7 +74,7 @@ export function wav(chans,rate){
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 /** A page with the bench on it, and somewhere for it to put what it makes. */
 export async function workshop({flags=[]}={}){
-  const {createServer}=await import('vite'),require=createRequire('/opt/node22/lib/node_modules/');let chromium;try{({chromium}=require('playwright'));}catch{({chromium}=createRequire(import.meta.url)('playwright'));}
+  const {createServer}=await import('vite');
   const kept=new Map(),keep={name:'keep',configureServer(s){s.middlewares.use('/__keep',(req,res)=>{const name=new URL(req.url,'http://x').searchParams.get('name'),parts=[];req.on('data',d=>parts.push(d));req.on('end',()=>{const b=Buffer.concat(parts),f=new Float32Array(b.buffer.slice(b.byteOffset,b.byteOffset+b.length)),n=f.length/2;kept.set(name,[f.slice(0,n),f.slice(n)]);res.end('ok');});});}};
   const server=await createServer({root,configFile:root+'/vite.config.ts',logLevel:'silent',server:{port:0,host:'127.0.0.1',hmr:false},plugins:[keep]});await server.listen();
   const base='http://127.0.0.1:'+server.httpServer.address().port,browser=await chromium.launch({args:flags}),gripes=[];

@@ -5,7 +5,7 @@
 //     --query a=b     anything more for the address
 //   node tools/look.mjs --pair before after sheet-folder     the two side by side, with how much changed
 // The clock is moved by hand in even steps, so a slow machine takes the same picture as a fast one. It says nothing about speed.
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ const args = process.argv.slice(2), flag = (k, d) => { const i = args.indexOf('-
 if (args[0] === '--pair') { pair(args[1], args[2], args[3]); process.exit(0); }
 const plain = args.filter((a, i) => !a.startsWith('--') && !(i && args[i - 1].startsWith('--'))), [out = 'look', ...names] = plain, ids = !names.length || names[0] === 'all' ? Object.keys(VIEWS) : names.flatMap(n => VIEWS[n] ? [n] : Object.keys(VIEWS).filter(k => k.startsWith(n)));
 const url = flag('url', 'http://127.0.0.1:4181/'), tier = flag('tier', 'high'), jobs = Number(flag('jobs', '2')), run = Number(flag('run', '0')), fps = Number(flag('fps', '30')), screens = flag('screen', 'desk').split(','), more = flag('query', '');
-mkdirSync(out, { recursive: true }); let chromium; try { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+mkdirSync(out, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), todo = ids.flatMap(id => screens.map(s => [id, s])), t0 = Date.now(), notes = [];
 
 /** Runs in the page. Even steps, with a turn of the real world between them so that whatever is loading can arrive. */

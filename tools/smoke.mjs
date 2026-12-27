@@ -9,8 +9,9 @@
 //   node tools/smoke.mjs --shots dir     and keeps a picture of the end of every part
 //   node tools/smoke.mjs --long          the long one: also all twelve afternoons and three of Gus's days, every answer pressed. Nobody has timed it yet
 // The rules have a long one of their own: node tools/hostile.ts --seeds 1-100 --years 30.
-// Chromium only, on whatever this machine has for a graphics card. It says nothing about speed.
-import { createRequire } from 'node:module';
+//   node tools/smoke.mjs --browser webkit --jobs 1     one part at a time, in Playwright WebKit
+// This checks interaction and state, not frame rate or physical device compatibility.
+import { chromium, webkit } from 'playwright';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -19,8 +20,10 @@ import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 
-let chromium; try { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+
 const has = k => process.argv.includes('--' + k), flag = k => has(k) ? process.argv[process.argv.indexOf('--' + k) + 1] ?? '' : '';
+const engine = flag('browser') || 'chromium', jobs = Number(flag('jobs') || 2);
+if (!['chromium', 'webkit'].includes(engine) || !Number.isSafeInteger(jobs) || jobs < 1) throw Error('Choose chromium or webkit and a positive number of jobs.');
 const only = flag('only'), shots = flag('shots'), long = has('long'), repo = fileURLToPath(new URL('..', import.meta.url)), scratch = mkdtempSync(join(tmpdir(), 'everett-smoke-')), began = Date.now(), PATIENCE = 120_000;
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -35,7 +38,9 @@ const server = createServer((req, res) => {
 });
 await new Promise(done => server.listen(0, '127.0.0.1', done)); const port = server.address().port, base = `http://127.0.0.1:${port}/`;
 // No name but this machine's can be looked up, so a request that gets past the check below still arrives nowhere.
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
+const browser = engine === 'webkit'
+  ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE || undefined })
+  : await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] });
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -160,6 +165,6 @@ let failed = 0; const lane = async () => { for (let j; (j = parts.shift());) {
   catch (e) { failed++; console.log(`FAIL  ${j.name} (${((Date.now() - t) / 1000).toFixed(0)} s)\n      ${[String(e.message), ...mine.flatMap(v => v.gripes)].join('\n').split('\n').slice(0, 8).join('\n      ')}`); if (shots) for (const v of mine) await v.page?.screenshot({ path: join(shots, 'failed-' + j.name.replace(/\W+/g, '-') + '.png') }).catch(() => {}); }
   finally { for (const v of mine) { if (shots) await v.page?.screenshot({ path: join(shots, j.name.replace(/\W+/g, '-') + '.png') }).catch(() => {}); await v.ctx.close(); } }
 } };
-const count = parts.length; await Promise.all([lane(), lane()]); await browser.close(); server.closeAllConnections(); server.close(); rmSync(scratch, { recursive: true, force: true });
-console.log(`${count - failed} of ${count} in ${((Date.now() - began) / 1000).toFixed(0)} s. ${asked.files.size} files served, ${asked.missing.length} asked for that are not there${asked.missing.length ? ': ' + [...new Set(asked.missing)].slice(0, 5).join(' ') : ''}. Chromium, ${cpus().length} × ${cpus()[0].model.trim()}, no graphics card.`);
+const count = parts.length; await Promise.all(Array.from({ length: Math.min(jobs, count) }, lane)); await browser.close(); server.closeAllConnections(); server.close(); rmSync(scratch, { recursive: true, force: true });
+console.log(`${count - failed} of ${count} in ${((Date.now() - began) / 1000).toFixed(0)} s. ${asked.files.size} files served, ${asked.missing.length} asked for that are not there${asked.missing.length ? ': ' + [...new Set(asked.missing)].slice(0, 5).join(' ') : ''}. ${engine} ${browser.version()}, ${cpus().length} × ${cpus()[0].model.trim()}.`);
 process.exit(failed || !count || asked.missing.length ? 1 : 0);

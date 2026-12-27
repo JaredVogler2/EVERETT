@@ -3,11 +3,10 @@
 //   node tools/shot.mjs out.png "piece=ferry&t=1088&from=20,8,20&to=0,2,0" [--w 1200 --h 750 --jobs 2]
 // Several shots at once: node tools/shot.mjs --list shots.json   [{ "out": "...", "q": "..." }]
 // Many looks at one thing, which is a good deal quicker: --looks looks.json   { "q": "piece=…", "looks": [{ "out": "...", "from": [x,y,z], "to": [x,y,z], "fov": 45, "t": 1088 }] }
-import {createRequire} from 'node:module';
+import { chromium } from 'playwright';
 import {createServer} from 'vite';
 import {readFileSync} from 'node:fs';
-const require=createRequire('/opt/node22/lib/node_modules/');
-let chromium; try { ({chromium}=require('playwright')); } catch { ({chromium}=createRequire(import.meta.url)('playwright')); }
+
 const args=process.argv.slice(2), flag=(k,d)=>{const i=args.indexOf('--'+k);return i<0?d:args[i+1];};
 const w=Number(flag('w',1200)), h=Number(flag('h',750)), dpr=Number(flag('dpr',1));
 const looks=flag('looks')?JSON.parse(readFileSync(flag('looks'),'utf8')):null, shots=looks?[{q:looks.q,looks:looks.looks}]:flag('list')?JSON.parse(readFileSync(flag('list'),'utf8')):[{out:args[0],q:args[1]}];

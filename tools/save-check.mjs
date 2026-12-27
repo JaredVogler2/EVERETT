@@ -3,14 +3,13 @@
 //   node tools/save-check.mjs                 everything, about a minute
 //   node tools/save-check.mjs --only quota    the checks whose name holds that word
 // Chromium only. It drives save.html through the dev server, so it needs no build.
-import {createRequire} from 'node:module';
+import { chromium } from 'playwright';
 import {createServer} from 'vite';
 import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import assert from 'node:assert/strict';
-const require=createRequire('/opt/node22/lib/node_modules/');
-let chromium; try { ({chromium}=require('playwright')); } catch { ({chromium}=createRequire(import.meta.url)('playwright')); }
+
 const only=process.argv.includes('--only')?process.argv[process.argv.indexOf('--only')+1]:'';
 const scratch=mkdtempSync(join(tmpdir(),'everett-save-'));
 const server=await createServer({logLevel:'silent',server:{port:0,host:'127.0.0.1',hmr:false,allowedHosts:['plain.test']}});

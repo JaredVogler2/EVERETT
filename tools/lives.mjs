@@ -16,7 +16,7 @@
 // under 30. Skin is allowed for, and so is a head that is turned away.
 //   node tools/lives.mjs [--site dir] [--only word,word] [--jobs 2] [--phone] [--eyes] [--shots dir [--tier high] [--size 720x405]]
 // Without --shots no picture is made, so it says nothing about how any of it looks. For places there is tools/look.mjs.
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -24,7 +24,7 @@ import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-let chromium; try { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+
 const flag = k => process.argv.includes('--' + k) ? process.argv[process.argv.indexOf('--' + k) + 1] ?? '' : '', repo = fileURLToPath(new URL('..', import.meta.url)), scratch = mkdtempSync(join(tmpdir(), 'everett-lives-'));
 let site = flag('site') && resolve(flag('site')); if (!site) { const { build } = await import('vite'); site = join(scratch, 'site'); await build({ root: repo, logLevel: 'error', build: { outDir: site, emptyOutDir: true } }); }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' };

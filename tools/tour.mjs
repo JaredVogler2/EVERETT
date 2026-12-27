@@ -2,13 +2,13 @@
 // do if nobody were playing them, and pastes what it saw onto one sheet.
 //   node tools/tour.mjs out.png --from gus1 [--asks 12] [--do 2:yes,5:left] [--size 640x360] [--url …] [--mid] [--query tier=high]
 // --mid also takes a picture halfway through each run of beats. --pre 'flags as JSON' is not possible here: use tools/tell.ts for that.
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-let chromium; try { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+
 const [, , out = 'tour.png', ...rest] = process.argv, flag = (k, d) => { const i = rest.indexOf('--' + k); return i < 0 ? d : rest[i + 1] ?? ''; }, has = k => rest.includes('--' + k);
 const [w, h] = flag('size', '640x360').split('x').map(Number), url = flag('url', 'http://127.0.0.1:4180/'), most = Number(flag('asks', '12')), want = new Map((flag('do', '') || '').split(',').filter(Boolean).map(x => x.split(':'))), dir = flag('keep', '') || mkdtempSync(join(tmpdir(), 'tour-'));
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: w, height: h }, reducedMotion: has('still') ? 'reduce' : 'no-preference' });

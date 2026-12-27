@@ -2,10 +2,10 @@
 //   node tools/play.mjs out "shot:open wait:4 shot:a pick:quay idle shot:lean" --size 1280x720 [--touch] [--url …] [--query tier=high]
 // Steps: shot:name  wait:seconds  idle (until something is asked)  pick:id (turn, take hold, do it)  hold:id  yes  no  strike:0,30,170 (ms apart)
 //        drag:dx,dy  key:Name  walk:keys,seconds  tap:x,y  text (print the captions so far)  where (print the camera)
-import { createRequire } from 'node:module';
+import { chromium } from 'playwright';
 import { mkdirSync } from 'node:fs';
 
-let chromium; try { ({ chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright')); } catch { ({ chromium } = createRequire(import.meta.url)('playwright')); }
+
 const [, , out = '.', steps = 'shot:open', ...rest] = process.argv, flag = k => { const i = rest.indexOf('--' + k); return i < 0 ? undefined : rest[i + 1] ?? ''; }, has = k => rest.includes('--' + k);
 const [w, h] = (flag('size') ?? '1280x720').split('x').map(Number), url = flag('url') ?? 'http://127.0.0.1:4180/', query = flag('query') ?? 'tier=high';
 mkdirSync(out, { recursive: true });

@@ -2,11 +2,10 @@
 // Capture the rehearsal room (people.html) in Chromium with software GL.
 //   node tools/people-shot.mjs out.png '{"cam":{"from":[0,1.5,2],"to":[0,1.4,0]},"figs":[{"id":4}]}' [--w 960 --h 600]
 // Several at once, in one page: node tools/people-shot.mjs --list shots.json   [{ "out": "a.png", "s": {...}, "w": 960, "h": 600 }]
-import {createRequire} from 'node:module';
+import { chromium } from 'playwright';
 import {createServer} from 'vite';
 import {readFileSync, writeFileSync} from 'node:fs';
-const require=createRequire('/opt/node22/lib/node_modules/');
-let chromium; try { ({chromium}=require('playwright')); } catch { ({chromium}=createRequire(import.meta.url)('playwright')); }
+
 const args=process.argv.slice(2), flag=(k,d)=>{const i=args.indexOf('--'+k);return i<0?d:args[i+1];};
 const w=Number(flag('w',960)), h=Number(flag('h',600));
 const shots=flag('list')?JSON.parse(readFileSync(flag('list'),'utf8')):[{out:args[0],s:JSON.parse(args[1])}];

@@ -5,7 +5,7 @@
 // A tiny site stands in for the game. It is built with the game's own vite.config.ts and carries the
 // real worker, the real src/save/offline.ts and a list written by the real tools/precache.mjs.
 // When dist/game has been built, a copy of it is tried as well. Chromium only.
-import {createRequire} from 'node:module';
+import { chromium } from 'playwright';
 import {createServer} from 'node:http';
 import {build} from 'vite';
 import {execFileSync} from 'node:child_process';
@@ -16,8 +16,7 @@ import {tmpdir} from 'node:os';
 import {dirname, extname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
-const require=createRequire('/opt/node22/lib/node_modules/');
-let chromium; try { ({chromium}=require('playwright')); } catch { ({chromium}=createRequire(import.meta.url)('playwright')); }
+
 const only=process.argv.includes('--only')?process.argv[process.argv.indexOf('--only')+1]:'';
 const repo=fileURLToPath(new URL('..',import.meta.url)), scratch=mkdtempSync(join(tmpdir(),'everett-offline-')), began=Date.now(); let bad=0, ran=0;
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
