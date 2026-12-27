@@ -288,7 +288,7 @@ function* theSpinner(s: Scene) {
 
 function* theNoonBoat(s: Scene, slept: Pid, late: boolean) {
   const w = s.world, name = s.name(slept);
-  s.moor('ferry', 'west').cut('ferry', GUS, 'ferry.beside', { t: SATURDAY + 12 * 60 + 5, look: 'ferry.ahead', on: 'ferry', weather: 'haze' }).put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'ferry.ahead' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' });
+  s.moor('ferry', 'west').cut('ferry', GUS, 'ferry.stoolSide', { t: SATURDAY + 12 * 60 + 5, look: 'ferry.ahead', on: 'ferry', weather: 'haze' }).put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'ferry.ahead' }).put(TOLLY, 'ferry.tolly', { act: 'coil', at: 'ferry.line' });
   s.ride('ferry', s.t + 1, s.t + 10, 'west').hear('bell', undefined, { at: 'ferry.bell', beats: w.story.bell.length ? w.story.bell : TAPS });
   s.say(NELL, 'You’re not meant to be up here.', { to: GUS }).say(GUS, 'I’m deaf. What?').say(NELL, 'I said mind the socks.');
   s.see('One sock, on the ledge by the wheel. Nobody’s moved it.').me({ mark: 'ferry.stool', stance: 'perch', look: `p:${NELL}` }).say(GUS, 'How did he get on?').say(NELL, w.story.evening?.ari ? 'He got there. He’s asleep with his boots on the pillow.' : 'He missed the bus. By about a leg.');

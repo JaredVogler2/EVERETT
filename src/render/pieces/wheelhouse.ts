@@ -195,12 +195,21 @@ export function wheelhouse(): Mesh {
   // What her eyes and hands go to.
   k.anchor('ferry.cord', FERRY.cord[0], FERRY.cord[1], FERRY.cord[2]).anchor('ferry.bell', cx, by + .2, cz).anchor('ferry.radio', x1 - .42, y + 1.1, 1.08).anchor('ferry.chart', 2.4, y + .98, 1.22).anchor('ferry.port', 1.92, y + 1.02, -hz - .75).anchor('ferry.wheel', x1 - .72, y + .98, 0).anchor('ferry.ahead', x1 + 8, y + 1.2, 0).anchor('ferry.first', -14, y + .72, -2.3).anchor('ferry.door', 1.92, y + 1.4, -hz);
   k.mark('ferry.nell', FERRY.eye[0], y + .02, FERRY.eye[2], HALF).mark('ferry.nellAft', FERRY.eye[0], y + .02, FERRY.eye[2], -HALF - .2).mark('ferry.beside', 1.55, y + .02, -.75, HALF);
+  k.mark('ferry.stoolSide', 3.22, y + .02, -.66, 0);
   // Where she stands to do each of the things there are to do in here.
   k.mark('ferry.sill', 1.92, y + .02, -1.24, -HALF - .5).mark('ferry.shelf', 1.12, y + .02, -.04, -HALF).mark('ferry.chartSide', 2.35, y + .02, .6, 0).mark('ferry.radioSide', 3.27, y + .02, .96, HALF);
   k.floor(long - .12, W.w - .12, mid, y + .02, 0);
   k.solid(long, .1, mid, hz, y, 2.2).solid(.1, W.w, x1, 0, y, 2.2).solid(.1, W.w, x0, 0, y, 2.2).solid(1.9, .1, x1 - .95, -hz, y, 2.2).solid(.95, .1, x0 + .47, -hz, y, 2.2).solid(.5, 2.9, x1 - .3, 0, y, 1).solid(1.25, .58, 2.35, 1.2, y, 1).solid(.5, .75, x1 - .75, 0, y, 1.4);
   k.zone('wheelhouse', long, 2.3, W.w, mid, y, 0, .45, 'wood');
   k.light(2.0, y + H - .2, 0, { r: 3.4, p: .5 });
+  // Splayed inside corner fillets. The edges are let into both walls and
+  // the ends run behind the skirting and trim. Leave the window post bare.
+  for (const x of [x0, x1]) for (const z of [-hz, hz]) {
+    k.push().move(x, y, z).turn(Math.atan2(Math.sign(mid - x), -Math.sign(z)));
+    k.openSky(.38).paint(SEA).soft(.108, sill - .08, .024, 0, .084, .077, .006);
+    k.openSky(.5).paint(CREAM).soft(.108, TOP - head - .02, .024, 0, head + .018, .077, .006);
+    k.pop();
+  }
   return k.build();
 }
 

@@ -169,6 +169,16 @@ export class Eye {
   }
   /** Tall screens see more up and down so that they still see enough to the side. */
   private plain(): number { return clamp(Math.max(this.fov, 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / this.camera.aspect) * 180 / Math.PI), 40, 80); }
+  /** Give a foreground object some room in a narrow frame. Rotate only
+   * the direction of the shot. Leave the mark, pitch and zoom alone. */
+  include(from: Vector3, aim: Vector3, subject: Vector3, limit: number): Vector3 {
+    const yaw = (p: Vector3) => Math.atan2(p.x - from.x, p.z - from.z);
+    const apart = turnBy(yaw(aim), yaw(subject));
+    const room = Math.atan(.71 * this.camera.aspect * Math.tan(this.plain() * Math.PI / 360));
+    if (Math.abs(apart) <= room) return aim;
+    const by = Math.sign(apart) * Math.min(limit, Math.abs(apart) - room);
+    return aim.sub(from).applyAxisAngle(UP, by).add(from);
+  }
   private lens() { const cam = this.camera, a = cam.aspect, g = this.plain() * (1 - this.zoom * .3), n = this.near; if (n) this.nearer = Math.max(n.up, n.across / a) / 2 / Math.max(.2, n.at().distanceTo(this.at)); this.closer += ((n && !this.flying ? 1 : 0) - this.closer) * (this.still ? 1 : ease(2.4, this.dt));
     // Nobody's eyes are better than five times as good as they were.
     const t = Math.tan(g * Math.PI / 360), f = this.closer < .002 ? g : Math.atan(t * Math.pow(clamp(this.nearer / t, .2, 1), smooth(this.closer))) * 360 / Math.PI; if (Math.abs(cam.fov - f) > .02) { cam.fov = f; cam.updateProjectionMatrix(); } this.make(); }

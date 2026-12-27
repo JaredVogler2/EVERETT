@@ -179,7 +179,7 @@ export class Handles {
     // Nobody gets a dot in the chest, or in the eye. Theirs ends where they do. So does that of anything large.
     // The sock's reach covers its whole length along the ledge. Its
     // anchor, by contrast, is the cuff. Don't stop up in the window.
-    if (!hem && rx > 70 && p.act.on !== 'ferry.socks') { rx -= 9; ry -= 9; hem = true; }
+    if (!hem && rx > 70 && p.act.on !== 'ferry.socks' && p.act.on !== 'ferry.cord') { rx -= 9; ry -= 9; hem = true; }
     if (hem) { const k = Math.min(1, 1 / Math.max(1e-6, Math.abs(x0 - x1) / rx, Math.abs(y0 - y1) / ry)); x1 += (x0 - x1) * k; y1 += (y0 - y1) * k; for (const f of faces) for (let i = 0; i <= 12; i++) { const x = x0 + (x1 - x0) * i / 12, y = y0 + (y1 - y0) * i / 12; if (Math.hypot(x - f.x, y - f.y) < f.r) { x1 = x; y1 = y; break; } } }
     const long = Math.hypot(x1 - x0, y1 - y0); if (long < 5) { this.unlead(p); return; } if (!p.led) { p.led = true; p.el.classList.add('led'); }
     p.lead.style.width = `${long.toFixed(1)}px`; p.lead.style.transform = `translate(${(x0 - p.x).toFixed(1)}px,${(y0 - p.y).toFixed(1)}px) rotate(${Math.atan2(y1 - y0, x1 - x0).toFixed(3)}rad)`;

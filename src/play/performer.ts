@@ -2,6 +2,7 @@
 // ever says what; how long, from which side and with which hand is up to here.
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { clockText, DAY, yearOf } from '../core/clock.ts';
+import { NELL } from '../core/evening.ts';
 import type { Act, Beat, Gesture, Handle, Pair, Stance, Tableau, View, Weather } from '../core/scene.ts';
 import { setLight } from '../render/look.ts';
 import type { Stage } from '../render/stage.ts';
@@ -78,7 +79,16 @@ export class Performer {
     const w = this.c.set.where(h); out.copy(w.at); if (w.stand) out.y += w.pose === 'sit' ? w.h + .6 : 1.35; return out;
   }
   /** Where the eyes go when they are told to look at it. */
-  sight(h: Handle, out = new Vector3()): Vector3 { return h.startsWith('under.desk') ? this.c.set.deep.desk.glance(h.slice(11), out) : this.point(h, out); }
+  sight(h: Handle, out = new Vector3()): Vector3 { return h.startsWith('under.desk') ? this.c.set.deep.desk.glance(h.slice(11), out) : this.framed(h, out); }
+  private framed(h: Handle, out = new Vector3()): Vector3 {
+    const aim = this.point(h, out);
+    // The grip on the left, Dell at the rail on the right. Any further
+    // than fourteen degrees and we start losing the boy on a tall phone.
+    if (h === 'ferry.first' && this.you === NELL) {
+      return this.c.eye.include(this.point('ferry.nell'), aim, this.point('ferry.cord'), .245);
+    }
+    return aim;
+  }
   /** Somewhere to tie a thread. To a person, it's round the wrist. */
   knot(h: Handle, out = new Vector3()): Vector3 { if (h.startsWith('under.desk.')) return this.c.set.deep.desk.where(h.slice(11), out, true); this.point(h, out); if (h.startsWith('p:')) out.y -= Math.min(.62, .1 + .25 * out.distanceTo(this.c.eye.at)); else if (!h.includes(':') && !h.startsWith('under.') && this.c.set.where(h).stand) out.y -= .3; return out; }
   /** What a thread could be wound round: somebody's wrist, whichever of them is more in the picture, or the thing itself. */
@@ -94,7 +104,7 @@ export class Performer {
   async open(v: View, people: Record<number, Person>) {
     this.stop(); const mine = ++this.cut, c = this.c, s = v.stage; c.actors.people = { ...c.actors.people, ...people }; this.started = true; this.enter(s.you.pid, s.place, v.scene); this.t = v.t; this.limit = v.t + .85; this.weather = s.weather; this.signs(v);
     await this.stand_(s, v.t, v.scene, () => mine !== this.cut); if (mine !== this.cut) return; void c.set.soon(s.place); this.limit = v.t + .85; if (v.scene === 'bench') { if (s.place === 'under') c.set.deep.desk.open = true; for (const [k, o] of Object.entries(s.sets)) this.between.set(k, o); if (s.note) c.plate.show(s.note); }
-    const w = c.set.where(s.you.mark), deep = s.place === 'under' && v.scene !== 'bench'; c.eye.settle(w, s.you.stance === 'stand' && w.pose === 'sit' ? 'sit' : s.you.stance, deep ? c.set.deep.where('under.ahead') : s.you.look ? this.point(s.you.look) : undefined); if (s.you.look && !deep) c.eye.attend(() => this.point(s.you.look!), { force: true });
+    const w = c.set.where(s.you.mark), deep = s.place === 'under' && v.scene !== 'bench'; c.eye.settle(w, s.you.stance === 'stand' && w.pose === 'sit' ? 'sit' : s.you.stance, deep ? c.set.deep.where('under.ahead') : s.you.look ? this.framed(s.you.look) : undefined); if (s.you.look && !deep) c.eye.attend(() => this.framed(s.you.look!), { force: true });
     this.lastMark = s.you.mark; c.sound.theme((s.music?.theme ?? null) as never, { voices: s.music?.voices }); this.last = v;
   }
   /** Everybody and everything the way a tableau has them, all at once. Whoever is looking stays where they are. */
@@ -467,10 +477,10 @@ export class Performer {
       this.t = Math.max(this.t, x.t); this.limit = x.t + .85; for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') await this.beat(s, gone); if (gone()) return; await this.walk(x.mark, 1.9, x.stance, x.look);
     } else {
       this.t = x.t; this.limit = x.t + .85; c.actors.only(here); for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') await this.beat(s, gone);
-      const w = c.set.where(x.mark); c.eye.settle(w, x.stance ?? 'stand', into ? c.set.deep.where('under.ahead') : x.look ? this.point(x.look) : undefined);
+      const w = c.set.where(x.mark); c.eye.settle(w, x.stance ?? 'stand', into ? c.set.deep.where('under.ahead') : x.look ? this.framed(x.look) : undefined);
     }
     if (gone()) return; c.actors.only(here); c.actors.you = x.who; const me = c.actors.cast.get(x.who); if (me) c.actors.out(x.who); c.things.reseat();
-    this.t = Math.max(this.t, x.t); this.limit = x.t + .85; this.lastMark = x.mark; if (x.look && !into) c.eye.attend(() => this.point(x.look!), { force: true, hold: false }); void c.set.soon(x.place);
+    this.t = Math.max(this.t, x.t); this.limit = x.t + .85; this.lastMark = x.mark; if (x.look && !into) c.eye.attend(() => this.framed(x.look!), { force: true, hold: false }); void c.set.soon(x.place);
     if (into) { if (first) this.setWash(DEEP, 1); void c.curtain.fade(0, .01); await this.arrive(gone); return; }
     if (x.title && !first) { await c.curtain.fade(1, .9); this.clearWash(); await c.curtain.card(x.title, x.sub, 3); } else if (x.title) await c.curtain.card(x.title, x.sub, 0); else if (under && this.washed) await this.tint(WARM, 0, 1.9); else { this.clearWash(); if (!near && !on) await c.curtain.fade(0, self ? .45 : .9); } if (!gone()) c.captions.tick(clockText(x.t));
   }

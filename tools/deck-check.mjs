@@ -4,12 +4,15 @@
 import { chromium, webkit } from 'playwright';
 import { strict as assert } from 'node:assert';
 import { parseArgs } from 'node:util';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { angle, slow } from './gl.mjs';
 import { VIEWS } from './views.mjs';
 import { TOOLS } from './frames.mjs';
 
 const {values} = parseArgs({ options: {
   webkit:{type:'boolean'}, url:{type:'string',default:'http://127.0.0.1:4181/'},
+  angles:{type:'string'},
 } });
 const url = new URL(values.url), wait = slow || 240000;
 const browser = values.webkit ? await webkit.launch({ executablePath: webkit.executablePath() }) : await chromium.launch({ args: angle });
@@ -60,12 +63,24 @@ try {
     assert.equal(result.xy.length, 6);
     if (width === 390) {
       assert.equal(result.tray, false);
-      assert.ok(result.ways.includes('cord'));
+      for (const id of ['cord', 'dell', 'sock']) {
+        assert.ok(!result.ways.includes(id), id + ' should be in view on arrival');
+        const x = Number(result.xy.find(s => s.startsWith(id + ' ')).split(' ')[5]);
+        assert.ok(x > 30 && x < width - 30, id + ' at ' + x + ' should have a margin');
+      }
     }
   }
   const cord = p.locator('.handles button[data-id=cord]');
   const before = await p.evaluate(() => everett.frame.view.t);
   assert.ok(Number.isFinite(before));
+  // Labels follow what they name and may occupy yesterday's empty sky.
+  // Start each gesture where a player can actually touch the glass.
+  const glass = x => p.evaluate(x => {
+    for (let y = 90; y < innerHeight - 140; y += 16) {
+      if (document.elementFromPoint(x,y) === everett.canvas) return y;
+    }
+    throw new Error('No clear glass at ' + x);
+  }, x);
   // Dragging, a still press on empty glass, and R. Even with automatic
   // turning disabled the deliberate action should face the authored mark.
   for (const mode of ['full', 'still']) {
@@ -73,9 +88,10 @@ try {
       const e = window.everett;
       e.settings.motion = mode; e.settings.turn = false; e.wear();
     }, mode);
-    await p.mouse.move(100,150);
+    const y = await glass(100);
+    await p.mouse.move(100,y);
     await p.mouse.down();
-    await p.mouse.move(289,122,{steps:6});
+    await p.mouse.move(289,y-28,{steps:6});
     await p.mouse.up();
     const where = async seconds => p.evaluate(async seconds => {
       await looks.pass(seconds);
@@ -85,7 +101,7 @@ try {
     const away = await where(.2);
     assert.ok(away.angle > .2, 'A real drag must turn the head');
     if (mode === 'full') {
-      await p.mouse.move(184,101);
+      await p.mouse.move(184,await glass(184));
       await p.mouse.down(); await p.waitForTimeout(710); await p.mouse.up();
     } else await p.keyboard.press('r');
     const back = await where(mode === 'full' ? 1.75 : .04);
@@ -99,6 +115,32 @@ try {
     e.settings.motion = 'auto'; e.settings.turn = true; e.wear();
     await looks.pass(.25);
   });
+  if (values.angles) {
+    await mkdir(values.angles, {recursive:true});
+    const start = await p.evaluate(() => everett.eye.yaw);
+    for (const angle of [0, 12, 14, 16, 0]) {
+      const layout = await p.evaluate(async ({start,angle}) => {
+        const e = window.everett;
+        e.eye.drag(start + angle * Math.PI / 180 - e.eye.yaw, 0);
+        e.handles.refit();
+        await looks.pass(.6);
+        return window.check();
+      }, {start,angle});
+      console.log('Sightlines', angle, JSON.stringify(layout));
+      // No scene drawn here. These are placement studies on a blank canvas.
+      await p.screenshot({ path:join(values.angles, angle+'.png'), scale:'css' });
+    }
+  }
+  // Actually look away. The first touch on a bearing must not spend
+  // three minutes or choose for us. Only the second one takes the cord.
+  const y = await glass(285);
+  await p.mouse.move(285,y);
+  await p.mouse.down();
+  await p.mouse.move(110,y,{steps:6});
+  await p.mouse.up();
+  const lost = await p.evaluate(async () => { await looks.pass(.65); return window.check(); });
+  console.log('Looking away', JSON.stringify(lost));
+  assert.ok(lost.ways.includes('cord'));
   await cord.tap();
   const seen = await p.evaluate(async () => {
     await looks.pass(2.1);
