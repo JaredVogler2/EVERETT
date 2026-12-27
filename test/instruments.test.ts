@@ -51,3 +51,32 @@ test('putting the game down, even twice, adds no time to a rhythm', () => {
     assert.deepEqual(play('steer', step, [0, 1400, 3100], true), play('steer', step, [0, 1400, 3100]));
   }
 });
+
+test('the doors count active time, whether held down or tapped twice', () => {
+  for (const step of steps) for (const tap of [false, true]) for (const length of [300, 1299, 1300, 2700, 3900, 4200, 6600, Infinity]) {
+    const done: unknown[] = [], said = ['now', 'one', 'two', 'three', 'four', 'five'];
+    let shown = 0;
+    const toy = toyFor({ id:'doors', say:'Hold the doors', play:'doors', with:{ most:5, said } },
+      { ...silent, show(what, value) { if (what === 'minute') shown = value; } }, p => done.push(p))!;
+    toy.press(100);
+    if (tap) {
+      toy.let!(180); // the first tap keeps them open
+      toy.pause!(true, 210);
+      toy.pause!(false, 40210);
+    }
+    const start = tap ? 40100 : 100;
+    let open = true;
+    for (let t = (tap ? 110 : 0) + step; t <= 20_000; t += step) {
+      if (open && t >= length) {
+        if (tap) toy.press(start + length);
+        else toy.let!(start + length);
+        open = false;
+      }
+      toy.tick(start + t, Math.min(.1, step / 1000));
+    }
+    const minute = Math.min(5, Math.floor(length / 1300));
+    assert.deepEqual(done, [{ held:minute }], `${length} ms, ${tap ? 'tap' : 'hold'}, ${step} ms per step`);
+    assert.equal(shown, minute);
+    assert.equal(toy.now, said[minute]);
+  }
+});

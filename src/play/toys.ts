@@ -212,17 +212,25 @@ class Lifting implements Toy {
 
 // ---- the handle off a bus door
 /** As long as you've got hold of it, they're open, and a minute goes by about as slowly as it does with somebody running. A tap takes hold of it too, and then the next tap lets go. */
-class Doors implements Toy {
-  readonly leave = 'Not yet'; begun = false; private b: Bench; private done: Done; private most: number; private said: readonly string[]; private s = 0; private at = 0; private a = 0; private from = 0; private latched = false; private shut = false; private over = false;
-  constructor(a: Act, b: Bench, done: Done) { this.b = b; this.done = done; this.most = num(a, 'most', 5); this.said = Array.isArray(a.with?.said) ? a.with.said as string[] : []; }
+class Doors extends Timed implements Toy {
+  readonly leave = 'Not yet'; begun = false; private b: Bench; private done: Done; private most: number; private said: readonly string[]; private minute = 0; private a = 0; private from = 0; private latched = false; private shut = false; private over = false;
+  constructor(a: Act, b: Bench, done: Done) { super(); this.b = b; this.done = done; this.most = num(a, 'most', 5); this.said = Array.isArray(a.with?.said) ? a.with.said as string[] : []; }
   get verb() { return this.begun ? 'Let go' : 'Hold it'; }
-  get now() { return this.said[this.at]; }
-  press(ms: number) { if (this.shut) return; if (this.latched) { this.close(); return; } if (this.begun) return; this.begun = true; this.from = ms; this.b.play('airbrake', { gain: .3, force: .3 }); }
-  let(ms: number) { if (!this.begun || this.shut || this.latched) return; if (ms - this.from < 300) this.latched = true; else this.close(); }
-  private close() { this.shut = true; this.b.play('doorBus', { gain: .8 }); }
-  tick(_ms: number, dt: number) {
-    if (this.over) return; dt = Math.min(dt, .1); const open = this.begun && !this.shut; this.a += ((open ? 1 : 0) - this.a) * ease(open ? 9 : 15, dt); if (this.begun) this.b.show('lever', this.a); if (this.shut) { if (this.a < .06) { this.over = true; this.b.show('lever', 0); this.done({ held: this.at }); } return; }
-    if (!open) return; this.s += dt; const m = Math.min(this.most, Math.floor(this.s / 1.3)); if (m !== this.at) { this.at = m; this.b.show('minute', m); this.b.play('tick', { gain: .5, seed: m }); this.b.ring(.5); } if (this.s > this.most * 1.3 + 1) this.close();
+  get now() { return this.said[this.minute]; }
+  press(ms: number) { if (this.shut) return; if (this.latched) { this.advance(ms, true); return; } if (this.begun) return; this.begun = true; this.from = this.at(ms); this.b.play('airbrake', { gain: .3, force: .3 }); }
+  let(ms: number) { if (!this.begun || this.shut || this.latched) return; if (this.at(ms) - this.from < 300) this.latched = true; else this.advance(ms, true); }
+  /** A release between frames counts up to the instant the hand lets go. */
+  private advance(ms: number, release: boolean) {
+    const held = this.at(ms) - this.from, m = Math.min(this.most, Math.floor(held / 1300));
+    if (m !== this.minute) { this.minute = m; this.b.show('minute', m); this.b.play('tick', { gain: .5, seed: m }); this.b.ring(.5); }
+    if (release || held > this.most * 1300 + 1000) { this.shut = true; this.b.play('doorBus', { gain: .8 }); }
+  }
+  tick(ms: number, dt: number) {
+    if (this.over || !this.begun) return;
+    if (!this.shut) this.advance(ms, false);
+    this.a += ((this.shut ? 0 : 1) - this.a) * ease(this.shut ? 15 : 9, Math.min(dt, .1));
+    this.b.show('lever', this.a);
+    if (this.shut && this.a < .06) { this.over = true; this.b.show('lever', 0); this.done({ held: this.minute }); }
   }
 }
 
