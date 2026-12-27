@@ -61,9 +61,10 @@ export function person(s: State, p: number): PersonView | undefined {
   };
 }
 export function living(s: State): number[] { const P = s.people, out: number[] = []; for (let p = 1; p <= P.n; p++) if (P.fate[p] === HERE) out.push(p); return out; }
+const VIA = [undefined, 'room', 'phone', 'notice'] as const;
 export function beliefs(s: State, p: number): Belief[] {
   const P = s.people, out: Belief[] = []; if (!Number.isInteger(p) || p < 1 || p > P.n) return out;
-  for (let i = p * BELIEFS_EACH, z = i + BELIEFS_EACH; i < z; i++) if (P.bFact[i]) out.push({ fact: P.bFact[i], value: P.bValue[i], sure: P.bSure[i], from: P.bFrom[i], root: P.bRoot[i], t: P.bAt[i] });
+  for (let i = p * BELIEFS_EACH, z = i + BELIEFS_EACH; i < z; i++) if (P.bFact[i]) out.push({ fact: P.bFact[i], value: P.bValue[i], sure: P.bSure[i], from: P.bFrom[i], root: P.bRoot[i], t: P.bAt[i], ...(P.bVia[i] ? { via: VIA[P.bVia[i]] } : {}) });
   return out.sort((a, b) => b.t - a.t || b.fact - a.fact);
 }
 export function fact(s: State, f: number): Fact | undefined { const F = s.facts; if (!Number.isInteger(f) || f < 1 || f > F.n) return undefined; return { id: f, subject: F.get(f, 0), what: s.words.list[F.get(f, 1)], value: F.get(f, 2), root: F.get(f, 3), t: F.get(f, 4), weight: F.get(f, 5) }; }

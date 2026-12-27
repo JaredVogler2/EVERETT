@@ -47,6 +47,8 @@ export class People extends Table {
   rBody = new Int32Array(this.cap); rWork = new Int32Array(this.cap); rHeart = new Int32Array(this.cap);
   tTo = new Int32Array(this.cap * TIES_EACH); tKind = new Uint8Array(this.cap * TIES_EACH); tTrust = new Uint8Array(this.cap * TIES_EACH); tWarm = new Uint8Array(this.cap * TIES_EACH); tStrain = new Uint8Array(this.cap * TIES_EACH); tMet = new Int32Array(this.cap * TIES_EACH);
   bFact = new Int32Array(this.cap * BELIEFS_EACH); bValue = new Int32Array(this.cap * BELIEFS_EACH); bSure = new Uint8Array(this.cap * BELIEFS_EACH); bFrom = new Int32Array(this.cap * BELIEFS_EACH); bRoot = new Int32Array(this.cap * BELIEFS_EACH); bEyes = new Int32Array(this.cap * BELIEFS_EACH); bAt = new Int32Array(this.cap * BELIEFS_EACH);
+  /** No medium recorded, in the room, on the phone, or named on a notice. */
+  bVia = new Uint8Array(this.cap * BELIEFS_EACH);
   mEvent = new Int32Array(this.cap * MEMORIES_EACH); mTone = new Int8Array(this.cap * MEMORIES_EACH); mWith = new Int32Array(this.cap * MEMORIES_EACH);
   /** Nothing but a scene kills them or takes them out of Bellwether before this minute. */
   stay = new Int32Array(this.cap);

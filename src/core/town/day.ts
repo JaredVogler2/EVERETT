@@ -635,10 +635,35 @@ export class Looker {
   }
   /** One person at one minute, without asking after everybody else: what they are doing, and 256 times where. */
   one(p: number, t: number): number {
-    const all = this.snaps.find(x => x.t === t && (x.stamp === this.stamp || x.stamp === -1)); if (all) return all.act[p] | all.spot[p] << 8; const size = this.s.people.n + 1; if (!this.spare || this.spare.act.length < size) this.spare = { t: 0, stamp: 0, spot: new Uint8Array(size + 200), act: new Uint8Array(size + 200), since: new Int32Array(size + 200), until: new Int32Array(size + 200), who: new Int32Array(size + 200), say: new Int32Array(size + 200) };
-    if (!this.s.people.row[p]) return DO.gone; this.place(p, t, this.spare); return this.spare.act[p] | this.spare.spot[p] << 8;
+    if (!this.s.people.row[p]) return DO.gone;
+    const at = this.placeOne(p, t);
+    return at.act[p] | at.spot[p] << 8;
+  }
+  private placeOne(p: number, t: number): Snap {
+    const all = this.snaps.find(x => x.t === t && (x.stamp === this.stamp || x.stamp === -1));
+    if (all) return all;
+    const size = this.s.people.n + 1; if (!this.spare || this.spare.act.length < size) this.spare = { t: 0, stamp: 0, spot: new Uint8Array(size + 200), act: new Uint8Array(size + 200), since: new Int32Array(size + 200), until: new Int32Array(size + 200), who: new Int32Array(size + 200), say: new Int32Array(size + 200) };
+    this.place(p, t, this.spare);
+    return this.spare;
   }
   private spare: Snap | null = null;
+  /** Private addresses have a number above the town's public rooms. */
+  static readonly HOUSE = 512;
+  /** Which room could somebody have a conversation in? A district can
+   * contain hundreds of kitchens. Use the address of the person being
+   * visited. Two people in transit need not even be on the same bus. */
+  conversation(p: number, t: number): number {
+    if (!this.s.people.row[p]) return 0;
+    const here = this.placeOne(p, t), act = here.act[p], spot = here.spot[p];
+    if (act === DO.away || act === DO.gone || act === DO.sleeping || act === DO.commuting) return 0;
+    const s = this.s, D = s.days;
+    if (act === DO.home || act === DO.visiting || act === DO.caring) {
+      const host = act === DO.home ? p : here.who[p] || p, r = rowAt(s, host, t);
+      const home = r && D.get(r, R_HOME);
+      return home ? home * Looker.HOUSE + spot + 1 : 0;
+    }
+    return spot + 1;
+  }
   /** Whether somebody was in town at a minute, and not dead or gone. */
   there(p: number, t: number): boolean { const r = rowAt(this.s, p, t); return r > 0 && this.s.days.get(r, R_HOME) > 0; }
   view(o: Snap, p: number, t: number, most = 8): Whereabouts {

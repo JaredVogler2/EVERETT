@@ -23,7 +23,7 @@ export type TownEventKind =
 /** Something that happened. `why` lists earlier event ids that directly caused it. */
 export interface TownEvent { id: number; t: number; kind: TownEventKind; who: Pid[]; spot?: SpotId; n?: number; note?: string; why: number[] }
 export interface Memory { event: number; t: number; tone: number; with: Pid }      // tone -100..100
-export interface Belief { fact: number; value: number; sure: number; from: Pid | 0; root: number; t: number }   // from 0 means they saw it; root is the event the account goes back to
+export interface Belief { fact: number; value: number; sure: number; from: Pid | 0; root: number; t: number; /** How this account was obtained. Older memories have no receipt. */ via?: 'room' | 'phone' | 'notice' }
 export interface PersonView {
   id: Pid; first: string; last: string; pron: Pronoun; age: number; born: number; died?: number; left?: number;
   home: HomeView | null; household: Pid[]; job: JobView | null; skills: Skill[]; temper: [number, number, number, number, number]; car: boolean;
