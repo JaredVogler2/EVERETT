@@ -28,7 +28,13 @@ export function saves(app: App, towns: Towns, goTo: (f: Frame, fresh: boolean, n
     /** What was pressed turns into a question in the same place, and back again. */
     const ask = (b: HTMLElement, what: HTMLElement) => { const shut = (): boolean => { panel.within(null); if (what.isConnected) what.replaceWith(b); b.focus(); return true; }; b.replaceWith(what); panel.within(shut); return shut; };
     /** Something that cannot be taken back by looking away is asked twice. */
-    const twice = (b: HTMLElement, say: string[], yes: string, no: string, go: () => unknown) => { const q = el('div', 'twice'), ps = say.filter(Boolean).map((s, i) => el('p', i ? 'small' : '', s)), y = button('act', yes, async () => { await go(); if (q.isConnected) shut(); else panel.within(null); }), shut = ask(b, q); q.append(...ps, y, button('act', no, shut)); y.setAttribute('aria-describedby', ps.map(id).join(' ')); y.focus(); };
+    const twice = (b: HTMLElement, say: string[], yes: string, no: string, go: () => unknown) => {
+      const q = el('div', 'twice'), ps = say.filter(Boolean).map((s, i) => el('p', i ? 'small' : '', s)), shut = ask(b, q);
+      // A second Enter in the same place must never erase a copy or start over.
+      const stay = button('act', no, shut), y = button('act', yes, async () => { await go(); if (q.isConnected) shut(); else panel.within(null); });
+      q.append(...ps, stay, y); const about = ps.map(id).join(' '); for (const answer of [stay, y]) answer.setAttribute('aria-describedby', about);
+      stay.focus();
+    };
 
     const row = (e: Entry): HTMLElement => {
       const li = el('li'), name = copyName(e.slot), does = el('div', 'does'); li.append(el('h3', '', name), el('p', 'small', e.good ? `${placeLine(e.reminder)} Put away ${ago(e.savedAt, Date.now())}.${e.held ? ' ' + WORDS.held : ''}` : e.why ?? ''));

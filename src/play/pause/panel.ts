@@ -53,7 +53,7 @@ export class Panel {
 
   // ---- in and out
   go(place: Place) {
-    this.leave?.(); this.at = place; this.box.dataset.at = place; const s = this.sections[place], h = el('h2', '', s.name); h.tabIndex = -1; this.page.setAttribute('aria-labelledby', id(h)); this.page.replaceChildren(button('back', 'Back', () => this.back()), h); for (const b of this.list.querySelectorAll<HTMLElement>('.row')) if (b.dataset.go === place) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+    this.leave?.(); this.escape = null; this.at = place; this.box.dataset.at = place; const s = this.sections[place], h = el('h2', '', s.name); h.tabIndex = -1; this.page.setAttribute('aria-labelledby', id(h)); this.page.replaceChildren(button('back', 'Back', () => this.back()), h); for (const b of this.list.querySelectorAll<HTMLElement>('.row')) if (b.dataset.go === place) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
     this.leave = s.fill(this.page, this); this.steps.to(this.straight ? 1 : 2); this.page.scrollTop = this.box.scrollTop = 0; h.focus({ preventScroll: true });
   }
   private first() { const was = this.at; this.leave?.(); this.leave = undefined; this.escape = null; this.at = null; this.box.dataset.at = ''; this.page.replaceChildren(); this.refresh(); this.steps.to(1); const b = this.list.querySelector<HTMLElement>(`[data-go="${was}"]`); b?.removeAttribute('aria-current'); b?.focus(); }
@@ -67,10 +67,10 @@ export class Panel {
   private shut() { if (this.open) this.box.close(); }
   private closed() {
     this.leave?.(); this.leave = undefined; this.escape = null; this.at = null; this.page.replaceChildren(); this.steps.to(0); const then = this.after; this.after = null; if (!this.hold()) this.app.setDown(false);
-    const was = this.from; this.from = null; if (then) then(); else if (was instanceof HTMLElement && was !== document.body && was.isConnected) was.focus({ preventScroll: true }); else if (!this.app.drawn) this.app.reader.root.focus({ preventScroll: true });
+    const was = this.from; this.from = null; if (then) then(); else if (was instanceof HTMLElement && was !== document.body && was.getClientRects().length) was.focus({ preventScroll: true }); else if (!this.app.drawn) this.app.reader.root.focus({ preventScroll: true });
   }
   /** Keep whatever is being touched where it is while the page around it changes size. */
   steady(e: HTMLElement, change: () => void) { const at = e.getBoundingClientRect().top; change(); const by = e.getBoundingClientRect().top - at; for (const s of [this.page, this.box]) if (s.scrollHeight > s.clientHeight + 1) { s.scrollTop += by; break; } }
   /** After something on the page has gone, the nearest thing that is left takes the focus. */
-  settle(near: HTMLElement | null) { if (document.activeElement && document.activeElement !== document.body && this.box.contains(document.activeElement)) return; const to = near?.isConnected ? near : reach(this.page)[0]; to?.focus({ preventScroll: true }); }
+  settle(near: HTMLElement | null) { if (document.activeElement && document.activeElement !== document.body && this.box.contains(document.activeElement)) return; const to = near?.isConnected ? near : reach(this.page)[0]; to?.focus(); }
 }
