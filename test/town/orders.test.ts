@@ -12,6 +12,21 @@ const cash = (t: Town, p: number): number => { const s = tables(t); return (s.ho
 /** Somebody in town with nothing on, by how many come before them. */
 const idle = (t: Town, k = 0): number => t.living().filter(p => { const v = t.person(p)!; return p > 63 && v.age > 22 && v.age < 50 && !v.job && !t.plate(p)!.starting && v.want.kind === 'work' && v.home && !['gate', 'station'].includes(v.home.spot); })[k];
 
+test('decision keys round trip separately from the words of an option', () => {
+  const t = town(7), rule = /Nobody knows what was decided/;
+  for (const key of ['kit/blocked seat', 'kit/seat ', 'kit/seat\t']) {
+    never(t, { k: 'chose', who: KIT, key, option: 'wait for the next boat' }, rule);
+  }
+  const key = 'kit/seat-2', option = 'wait for the next boat';
+  never(t, { k: 'chose', who: KIT, key: [key] as never, option }, /Nothing was said/);
+  never(t, { k: 'chose', who: KIT, key, option: 1 as never }, /Nothing was said/);
+  const { event } = must(t, { k: 'chose', who: KIT, key, option });
+  const at = t.chosen().find(x => x.event === event);
+  assert.equal(at?.key, key); assert.equal(at?.option, option);
+  const next = must(t, { k: 'feel', who: KIT, about: JO, trust: 1, because: [key] });
+  assert.equal(t.because(next.event, { to: key }).spine.at(-1)?.id, event);
+});
+
 test('every kind of order can be given, is in the journal, and is turned down in words when it makes no sense', () => {
   const t = town(7), all = t.money().all; t.advance(START + 60 * DAY + 600); const p = idle(t), gone = idle(t, 1), dead = idle(t, 2); must(t, { k: 'leave', who: gone }); must(t, { k: 'die', who: dead, spot: 'landing' });
   const ok = (c: TownCommand, kind: string, note?: RegExp): number => { const r = must(t, c), e = t.event(r.event)!; assert.equal(e.kind, kind); assert.equal(e.t, t.now); if (note) assert.match(e.note ?? '', note); assert.ok(Math.abs(t.money().all - all) < .01, `${c.k} made or lost money`); return r.id; };

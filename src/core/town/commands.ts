@@ -95,7 +95,13 @@ function carryOut(s: State, c: TownCommand): TownReply {
     case 'lets': { if (!whole(c.until)) return no('That is already past.'); const r = s.works.lets(s.now, c.until); if (!r.ok) return no(r.why); const by = s.chief[FIRM.works]; return yes(s.tell(KIND.works, by && s.here(by) ? [by] : [], { spot: AT.office, n: dayOf(c.until), say: 'the bank will wait for its money' })); }
     case 'keeps': { const bad = live(c.who); if (bad) return no(bad); if (!whole(c.until) || c.until <= s.now) return no('That is already past.'); const j = P.post[c.who]; if (!j) return no(`${name(c.who)} has no work to keep.`); s.posts.given[j] = Math.max(s.posts.given[j], Math.min(c.until, 2147483647)); return yes(s.posts.why[j], j); }
     case 'stay': { const bad = live(c.who); if (bad) return no(bad); if (!whole(c.until) || c.until <= s.now) return no('That is already past.'); P.stay[c.who] = Math.min(c.until, 2147483647); return yes(s.tell(KIND.met, [c.who], { spot: homeSpot(s, P.house[c.who]), n: P.stay[c.who], say: 'means to stay' })); }
-    case 'chose': { const bad = live(c.who); if (bad) return no(bad); if (!/^[a-z0-9]+\/[a-z0-9 -]+$/i.test(c.key ?? '') || !c.option?.trim() || c.key.length + c.option.length > 60) return no('Nobody knows what was decided.'); const R = s.roots; if (R[0] >= R.length - 1) return no('That is as much as anybody can keep in mind.'); const e = s.tell(KIND.chose, [c.who], { spot: s.spotOf(c.who), say: `${c.key} ${c.option.trim()}` }); R[++R[0]] = e; return yes(e); }
+    case 'chose': {
+      const bad = live(c.who); if (bad) return no(bad);
+      // The first space in the record separates the key from its answer.
+      if (!/^[a-z0-9]+\/[a-z0-9-]+$/i.test(c.key ?? '') || !c.option?.trim() || c.key.length + c.option.length > 60) return no('Nobody knows what was decided.');
+      const R = s.roots; if (R[0] >= R.length - 1) return no('That is as much as anybody can keep in mind.');
+      const e = s.tell(KIND.chose, [c.who], { spot: s.spotOf(c.who), say: `${c.key} ${c.option.trim()}` }); R[++R[0]] = e; return yes(e);
+    }
     case 'held': { const bad = live(c.by); if (bad) return no(bad); if (!whole(c.minutes) || c.minutes < 0 || c.minutes > 30 || !c.minutes && c.what !== 'bus') return no('Nothing stands that long.'); if (wayOver(s.mask) !== BOATS) return no('No ferry runs any more.'); if (!whole(c.at) || c.at < s.now % DAY - 60) return no('That one went a while ago.'); const e = stands(s, c.by, c.what === 'bus', c.at, c.minutes); return e ? yes(e) : no('Nothing goes at that time.'); }
     case 'comes': {
       const bad = live(c.to); if (bad) return no(bad); if (!whole(c.on) || c.on <= s.now) return no('That is already past.'); const kind = c.as === 'family' ? PLAN.family : c.as === 'child' ? PLAN.child : c.as === 'sweetheart' ? PLAN.sweetheart : 0; if (!kind || !c.note?.trim()) return no('Nobody said who was coming.');

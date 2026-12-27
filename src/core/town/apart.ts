@@ -19,12 +19,20 @@ import { HOMES, LOT, LOTS } from './lots.ts';
 import { R_FROM, R_HOME, R_HOMEPREV, R_PID, rowAt } from './plan.ts';
 import { TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
+import { F_EVENT } from './talk.ts';
 import type { ApartAbout, ApartShares, ApartStep, Parted } from './types.ts';
 import { event } from './views.ts';
 
 const set = (...k: (keyof typeof KIND)[]): Set<number> => new Set(k.map(x => KIND[x]));
 /** Kinds whose number is only the number of a form or of a promise. */
-const COUNTED = set('applied', 'accepted', 'refused', 'promised', 'kept', 'broken', 'told');
+const COUNTED = set('applied', 'accepted', 'refused', 'promised', 'kept', 'broken');
+/** A teller and a listener can refer to a fact by its row in their own
+ * register. Its source is the first cause of the report. Other notices
+ * carry actual numbers, including headcounts and intended travel dates. */
+function refersToFact(s: State, e: number, h: number, n: number): boolean {
+  return (h >>> 16 & 255) === 2 && (h >>> 24) > 0 && n > 0 && n <= s.facts.n &&
+    s.causes.get(s.events.get(e, 5), 0) === s.facts.get(n, F_EVENT);
+}
 /** Kinds whose number is a front door, or, with a minus, somewhere in the street. */
 const DOORS = set('moved', 'arrived', 'built', 'mended', 'started', 'shut', 'nobody', 'played');
 /** What leaves a front door behind it, and what is about a place on the books. */
@@ -38,6 +46,17 @@ const SAYS: readonly ApartAbout['by'][] = ['record', 'instead', 'opening', 'home
 const FAR = 1e9, STEP = 16, EXTRA = [0, 0, 0, 0, 0, 1, 2, 3, 7, 9];
 const key = (of: number, v: number): number => v * 16 + of, yard = (spot: number): boolean => LOTS.some(l => l && l.kind === 'works' && l.spot === spot) || spot === (AT.office as number) || spot === (AT.gate as number);
 
+/** The common prefix must compare the people on each line, even before
+ * the first different word. A count of witnesses cannot identify them. */
+function sameLine(a: State, b: State, e: number): boolean {
+  const A = a.events, B = b.events, header = A.get(e, 1), num = A.get(e, 2);
+  if (A.get(e, 0) !== B.get(e, 0) || header !== B.get(e, 1) || num !== B.get(e, 2) || a.words.list[A.get(e, 3)] !== b.words.list[B.get(e, 3)]) return false;
+  if (num > 0 && DOORS.has(header & 255) && a.door(num) !== b.door(num)) return false;
+  const i = A.get(e, 4), j = B.get(e, 4), count = header >>> 16 & 255;
+  for (let k = 0; k < count; k++) if (a.lot(a.cast.get(i + k, 0)) !== b.lot(b.cast.get(j + k, 0))) return false;
+  return true;
+}
+
 export class Apart {
   /** How many events the two have word for word before the first that is in only one, and the minute of that one. */
   readonly same: number; readonly t: number;
@@ -48,7 +67,7 @@ export class Apart {
 
   constructor(a: State, b: State) {
     this.s = [a, b]; const A = a.events, B = b.events; let n = 0;
-    while (n < A.n && n < B.n && A.get(n + 1, 0) === B.get(n + 1, 0) && A.get(n + 1, 1) === B.get(n + 1, 1) && A.get(n + 1, 2) === B.get(n + 1, 2) && a.words.list[A.get(n + 1, 3)] === b.words.list[B.get(n + 1, 3)]) n++;
+    while (n < A.n && n < B.n && sameLine(a, b, n + 1)) n++;
     const make = <T>(f: (s: State) => T): [T, T] => [f(a), f(b)]; this.same = n; this.works = Uint8Array.from(SPOT_IDS, (_, i) => yard(i) ? 1 : 0); this.names = make(s => new Int32Array(s.words.list.length)); this.twin = make(s => new Int32Array(s.events.n + 1)); this.cost = make(s => new Float64Array(s.events.n + 1).fill(FAR)); this.via = make(s => new Int32Array(s.events.n + 1)); this.how = make(s => new Uint8Array(s.events.n + 1)); this.about = make(s => new Float64Array(s.events.n + 1));
     // The same thing at the same minute to the same people is the same event, whatever number it has.
     const seen = new Map<number, number>(); for (let e = n + 1; e <= A.n; e++) { let m = this.mark(0, e); while (seen.has(m)) m++; seen.set(m, e); }
@@ -61,7 +80,8 @@ export class Apart {
   /** What there is to tell one event from the next, and nothing that is only the number of a row. */
   private mark(w: number, e: number): number {
     const s = this.s[w], E = s.events, h = E.get(e, 1), k = h & 255, say = E.get(e, 3), N = this.names[w], num = E.get(e, 2); let a = 0x2545f491, b = 0x1b873593; const add = (v: number): void => { a = Math.imul(a ^ v, 0x9e3779b1); a ^= a >>> 15; b = Math.imul(b + v | 0, 0x85ebca6b); b ^= b >>> 13; };
-    if (say && !N[say]) N[say] = word(s.words.list[say]) | 1; add(E.get(e, 0)); add(k | (h >> 8 & 255) << 8); add(COUNTED.has(k) ? 0 : DOORS.has(k) && num > 0 ? s.door(num) : num); add(say ? N[say] : 0);
+    const serial = COUNTED.has(k) || k === KIND.told && refersToFact(s, e, h, num);
+    if (say && !N[say]) N[say] = word(s.words.list[say]) | 1; add(E.get(e, 0)); add(k | (h >> 8 & 255) << 8); add(serial ? 0 : DOORS.has(k) && num > 0 ? s.door(num) : num); add(say ? N[say] : 0);
     for (let i = E.get(e, 4), z = i + (h >>> 16 & 255); i < z; i++) add(s.lot(s.cast.get(i, 0))); return (a >>> 0) * 1048576 + (b >>> 12);
   }
   only(w: 0 | 1, e: number): boolean { return e > this.same && e <= this.s[w].events.n && !this.twin[w][e]; }

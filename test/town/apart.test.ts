@@ -5,11 +5,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { came } from '../../src/content/came.ts';
 import { parting, type Parting } from '../../src/core/apart.ts';
-import { START, YEAR } from '../../src/core/clock.ts';
+import { DAY, START, YEAR } from '../../src/core/clock.ts';
 import { evening, EVENING, type EveningChoices } from '../../src/core/evening.ts';
 import { quickly } from '../../src/core/game.ts';
 import { Town } from '../../src/core/town/index.ts';
-import type { ApartStep, TownEvent } from '../../src/core/town/types.ts';
+import type { ApartStep, TownCommand, TownEvent } from '../../src/core/town/types.ts';
 import { rig, wander } from '../wander.ts';
 
 type Side = 'here' | 'there';
@@ -18,6 +18,58 @@ const after = (seed: number, c: EveningChoices, years: number): Town => { const 
 /** Everything that is in only one of them. */
 const only = (two: Parting, t: Town, side: Side): TownEvent[] => t.events({ limit: 1e9 }).filter(e => e.id > two.same && two.only(e.id, side));
 const PAIRS: [seed: number, other: Partial<EveningChoices>][] = [[3, { runner: 'keep' }], [8, { pilot: 'sail' }], [4, { driver: 'hold' }]];
+
+test('a changed witness ends the common record even when every word and minute is the same', () => {
+  const a = Town.create(7, { residents: 240 }), b = a.clone();
+  const give = (t: Town, witness: number) => {
+    const r = t.tell({ k: 'fact', subject: 1, what: 'found a spare key', value: 1, seenBy: [witness] });
+    assert.ok(r.ok); return r.event;
+  };
+  const same = give(a, 2); assert.equal(give(b, 2), same);
+  const left = give(a, 2), right = give(b, 3);
+  assert.deepEqual(a.event(left)!.who, [1, 2]);
+  assert.deepEqual(b.event(right)!.who, [1, 3]);
+  const later = give(a, 4); assert.equal(give(b, 4), later);
+  for (const diff of [parting(a, b), parting(b, a)]) {
+    assert.equal(diff.same, same);
+    assert.ok(diff.only(left, 'here')); assert.ok(diff.only(right, 'there'));
+    assert.ok(!diff.only(later, 'here')); assert.ok(!diff.only(later, 'there'));
+    assert.deepEqual([diff.shares().here, diff.shares().there], [1, 1]);
+  }
+});
+
+test('a different count or promised date is news even when the words agree', () => {
+  const fresh = Town.create(7, { residents: 240 });
+  const orders: ((n: number) => TownCommand)[] = [
+    n => ({ k: 'evidence', by: 1, crossing: 'counted', n }),
+    n => ({ k: 'goes', who: 1, on: fresh.now + n * DAY, note: 'visiting relatives' }),
+    n => ({ k: 'comes', as: 'family', to: 1, on: fresh.now + n * DAY, note: 'coming to visit' }),
+  ];
+  for (const order of orders) {
+    const a = fresh.clone(), b = fresh.clone(), left = a.tell(order(9)), right = b.tell(order(12));
+    assert.ok(left.ok && right.ok);
+    const l = a.event(left.event)!, r = b.event(right.event)!;
+    assert.equal(l.note, r.note); assert.notEqual(l.n, r.n);
+    const diff = parting(a, b);
+    assert.ok(diff.only(l.id, 'here'), l.note); assert.ok(diff.only(r.id, 'there'), r.note);
+  }
+});
+
+test('the same report can have different numbers in the two registers', () => {
+  const a = Town.create(7, { residents: 240 }), b = a.clone();
+  const fact = (t: Town, what: string) => {
+    const r = t.tell({ k: 'fact', subject: 1, what, seenBy: [1], value: 1 });
+    assert.ok(r.ok); return r.id!;
+  };
+  const receipt = (t: Town) => {
+    const r = t.tell({ k: 'tell', from: 1, to: 3, fact: fact(t, 'the door is open') });
+    assert.ok(r.ok); return t.event(r.event)!;
+  };
+  fact(a, 'an unrelated matter');
+  const l = receipt(a), r = receipt(b), diff = parting(a, b);
+  assert.notEqual(l.n, r.n);
+  assert.ok(!diff.only(l.id, 'here')); assert.ok(!diff.only(r.id, 'there'));
+});
 
 test('a town beside itself has nothing to say', () => {
   const t = after(3, ONE, 2), two = parting(t, t.clone()), s = two.shares(); assert.equal(two.same, t.stats().events); assert.equal(two.t, t.now); assert.deepEqual([s.here, s.there, s.record, s.chained, s.compared, s.neither], [0, 0, 0, 0, 0, 0]); assert.deepEqual(s.years, []);
