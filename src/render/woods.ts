@@ -93,6 +93,6 @@ export class Woods {
     own.uWoodA.value = this.a.texture as never; own.uWoodB.value = this.b.texture as never; quad.geometry.dispose(); mat.dispose(); t.dispose();
   }
   /** The graphics card was taken away and has come back empty. */
-  again() { this.a = this.b = null; if (this.img) this.draw(); }
+  again(r = this.r) { this.r = r; this.a = this.b = null; if (this.img) this.draw(); }
   dispose() { this.over = true; this.a?.dispose(); this.b?.dispose(); this.img?.close(); }
 }

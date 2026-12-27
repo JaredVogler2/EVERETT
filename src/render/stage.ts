@@ -29,7 +29,8 @@ const WIDE = [0, 66, 290], DEEP = [140, 340, 900], BIAS = [[-.00007, .018], [-.0
 /** How many dots to draw for each of the page's own. A small screen is held close and has few of them, so it can have them finer for the same money. */
 export const fineness = (tier: Tier, ratio: number, w: number, h: number): number => Math.min(ratio, TIERS[tier].dpr + (tier !== 'high' && w * h < 420_000 ? .5 : 0));
 export class Stage {
-  readonly renderer: WebGLRenderer;
+  renderer: WebGLRenderer;
+  private readonly preserve: boolean;
   readonly scene = new Scene();
   readonly camera = new PerspectiveCamera(52, 1, 0.06, 1800);
   readonly suns = [0, 1, 2].map(() => new DirectionalLight(0xffffff, 1));
@@ -57,27 +58,44 @@ export class Stage {
   private frame = 0; private last = 0; private lit = new Vector3(); private since = [99, 99, 99]; private foci = [0, 1, 2].map(() => new Vector3(0, 9999, 0));
 
   constructor(canvas: HTMLCanvasElement, opt: { preserve?: boolean; /** Somebody to work out the light in rooms. */ mill?: (() => Worker) | null; /** How finely to begin. Nothing larger is ever asked of the graphics card. */ tier?: Tier } = {}) {
-    // A missing context is an ordinary reason to open the story in words.
-    // Use the same alpha buffer Three asks for. Its renderer will get this
-    // same context back from the canvas, with its opaque background intact.
-    const options = { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: opt.preserve ?? false } as const;
-    const context = canvas.getContext('webgl2', { ...options, alpha: true });
-    if (!context) throw new Error('This browser cannot draw the town.');
-    this.renderer = new WebGLRenderer({ canvas, ...options, alpha: false });
-    this.renderer.outputColorSpace = LinearSRGBColorSpace;       // film() writes display values itself
-    this.renderer.toneMapping = NoToneMapping;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
-    this.renderer.autoClear = false; this.renderer.info.autoReset = false; // one count for the whole picture, mirror and shadows and all
+    this.preserve = opt.preserve ?? false;
+    this.renderer = this.connect(canvas);
     this.matter = new Matter(this.renderer); this.woods = new Woods(this.renderer); this.post = new Post(this.renderer); this.bounce = new Bounce(opt.mill ?? null);
     this.scene.add(this.sky, this.water.mesh, this.rain.mesh);
     this.suns.forEach((s, i) => { this.scene.add(s, s.target); s.castShadow = true; s.shadow.autoUpdate = false; [s.shadow.bias, s.shadow.normalBias] = BIAS[i]; });
     this.camera.layers.enable(PEOPLE); this.camera.layers.enable(DETAIL); this.water.cam.layers.enable(PEOPLE);
     this.setTier(opt.tier ?? 'high');
+    canvas.addEventListener('webglcontextlost', this.lost);
     canvas.addEventListener('webglcontextrestored', this.restored);
   }
-  private readonly restored = () => this.again();
+  private connect(canvas: HTMLCanvasElement) {
+    // A missing context is an ordinary reason to open the story in words.
+    // Use the same alpha buffer Three asks for. Its renderer will get this
+    // same context back from the canvas, with its opaque background intact.
+    const options = { antialias: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: this.preserve } as const;
+    const context = canvas.getContext('webgl2', { ...options, alpha: true });
+    if (!context) throw new Error('This browser cannot draw the town.');
+    const r = new WebGLRenderer({ canvas, ...options, alpha: false });
+    r.outputColorSpace = LinearSRGBColorSpace;       // film() writes display values itself
+    r.toneMapping = NoToneMapping;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = PCFShadowMap;
+    r.shadowMap.autoUpdate = false;
+    r.autoClear = false; r.info.autoReset = false; // one count for the whole picture, mirror and shadows and all
+    return r;
+  }
+  /** Three keeps disposal callbacks on each uploaded target. Release
+   * those while the old context is lost, before a later tier change can
+   * ask the new context to delete the old framebuffers. */
+  private readonly lost = (event: Event) => {
+    event.preventDefault();
+    this.renderer.dispose();
+  };
+  private readonly restored = () => {
+    this.renderer = this.connect(this.renderer.domElement);
+    this.again();
+    this.resize();
+  };
   /** Three has reconnected to the device. Textures backed by local arrays
    * upload again on demand, but pictures made on the GPU have no such copy. */
   again() {
@@ -86,8 +104,24 @@ export class Stage {
     for (const sun of this.suns) sun.shadow.map = null;
     for (const g of this.glasses) g.again();
     this.water.again(); this.clouds.again(); this.rain.again();
-    this.around.cut(); this.post.cut();
-    this.matter.again(); this.woods.again();
+    this.around.cut(); this.post.cut(this.renderer);
+    this.matter.again(this.renderer); this.woods.again(this.renderer);
+  }
+  private finishing = false;
+  /** Draw a held picture once. After a device reset or a change of
+   * detail the surface scans arrive in small batches. Upload those
+   * without running the simulation, then replace the provisional frame. */
+  held(stale: boolean) {
+    if (stale) {
+      this.render(0);
+      this.finishing = this.matter.waiting > 0 || this.woods.waiting > 0;
+    } else if (this.finishing) {
+      this.matter.tend(2);
+      this.woods.tend();
+      if (this.matter.waiting || this.woods.waiting) return;
+      this.finishing = false;
+      this.render(0);
+    }
   }
   /** How far the curtain is down. */
   get dark(): number { return look.uFade.value; }
@@ -172,6 +206,7 @@ export class Stage {
   turn(): Glass | null { let next: Glass | null = null, most = 1 - 1e-6; for (const g of this.glasses) { const w = g.wants(this.camera, TIERS[this.tier].silver[1]); if (w > most) { most = w; next = g; } } return next; }
   lookInto(g: Glass) { const t = TIERS[this.tier]; g.draw(this.renderer, this.scene, this.camera, t.silver, t.msaa, [this.me, this.rain.mesh], this.water.mirrored); }
   dispose() {
+    this.renderer.domElement.removeEventListener('webglcontextlost', this.lost);
     this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
     for (const g of this.glasses) g.dispose();
     for (const s of this.suns) s.shadow.dispose();

@@ -134,7 +134,7 @@ export class Post {
   }
   private pass(m: ShaderMaterial, to: WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
   /** The eye starts again somewhere else, and is used to it already. */
-  cut() { this.first = true; }
+  cut(r = this.r) { this.r = r; this.first = true; }
   /** What the last picture came to, for whoever has to know before the next one. */
   get seen(): Seen { return { hush: this.first ? this.hush : this.mats.out.uniforms.uHush.value as number, shut: this.first ? this.shut : this.mats.out.uniforms.uShut.value as number, eye: this.eyes[0].texture, wide: this.mats.out.uniforms.uWide.value as Texture ?? this.glow[3].texture, cave: this.first ? this.cave : this.mats.out.uniforms.uCave.value as number, cut: this.first }; }
   /** 1 when the eye is in a room. It opens a good deal further in there than it ever does in the street. */

@@ -118,7 +118,7 @@ export class App {
     this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.sight(a.on!), { rate: 2 }); };
     this.input = new Input(this.canvas, { look: (x, y) => { if (this.grip.drag(-x / 2.2)) return; this.eye.drag(x, y); this.handles.turning(.24); this.hint.classList.remove('on'); this.looked = true; }, tap: (x, y) => this.tap(x, y), key: (k, e) => this.key(k, e), recenter: () => this.recenter(), first: () => void this.sound.unlock(), pick: d => this.cycle(d), choose: () => { if (this.performer.playing) { this.hurry(); return; } const b = document.activeElement; if (b instanceof HTMLButtonElement) b.click(); else this.handles.focusFirst(); }, back: () => this.back() });
     this.input.off = this.shut || document.hidden; void s.dress(); this.auto = !tier && this.settings.tier === 'auto'; let fitted: ReturnType<typeof setTimeout> | undefined; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; if (this.seam.on) { clearTimeout(fitted); fitted = setTimeout(() => this.performer.refit(), 260); } }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
-    this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; });
+    this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; this.stale = true; });
     return true;
   }
   /** What a finger, a pointer or the keyboard is resting on. */
@@ -308,7 +308,11 @@ export class App {
     requestAnimationFrame(t => this.tick(t)); if (this.byHand) return;
     const raw = this.last ? now - this.last : 16;
     if (this.drawn && this.last && !this.shut && !this.paused && this.pace && !this.pace.due(raw)) return;
-    this.last = now; if (this.paused && this.drawn) return; if (this.shut) { if (this.stale && this.drawn) { this.stale = false; this.stage!.render(); } return; }
+    this.last = now; if (this.paused && this.drawn) return;
+    if (this.shut) {
+      if (this.drawn) { this.stage!.held(this.stale); this.stale = false; }
+      return;
+    }
     if (this.drawn) this.govern(raw); this.step(Math.min(this.rush > 1 ? .4 : .1, raw / 1000));
   }
   /** One step of so many seconds, and a picture of it if wanted. */
@@ -320,7 +324,8 @@ export class App {
     if (this.view && this.hands) this.hands.root.visible = false;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? Math.max(this.seam.tall, this.rewind.spool.tall) + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box, this.bodies); this.captions.update(fast); this.hold2(w, h);
     this.hear(); follow(this.sound.beat ?? null, dt); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; { const y = this.eye.feet.y; this.stage!.footing = this.eye.body === this.set.bodies.land && y > 2.02 && y < 2.5 ? LAND.bankTop : null; }
-    if (draw) { this.set.rollFreight(); this.stage!.render(); }
+    // Still mode freezes shader time, but uploads and lamp fades must finish.
+    if (draw) { this.set.rollFreight(); this.stage!.render(this.still ? dt : undefined); }
     this.frames++;
   }
   /** Where the ears are, and what goes on making a noise round there. */

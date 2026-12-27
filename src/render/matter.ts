@@ -108,6 +108,6 @@ export class Matter {
     if (!this.dirty) this.stale = 0;
   }
   /** The graphics card was taken away and has come back empty. */
-  again() { const s = this.size; this.size = 0; this.a = this.b = null; this.resize(s, this.sharp); }
+  again(r = this.r) { this.r = r; const s = this.size; this.size = 0; this.a = this.b = null; this.resize(s, this.sharp); }
   dispose() { this.over = true; this.todo.close(); this.sheets.clear(); this.a?.dispose(); this.b?.dispose(); this.quad.geometry.dispose(); this.quad.material.dispose(); }
 }

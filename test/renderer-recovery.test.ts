@@ -166,3 +166,20 @@ test('rain releases the previous instance arrays once per change in count', () =
   assert.deepEqual(retired, [1820, 6080, 12400]);
   rain.dispose();
 });
+
+test('behind pause the last scan replaces the provisional view once and the clock stays still', () => {
+  const pictures: (number | undefined)[] = [];
+  const matter = { waiting: 5, tend(n: number) { this.waiting = Math.max(0, this.waiting - n); } };
+  const woods = { waiting: 4, tend() { this.waiting = Math.max(0, this.waiting - 1); } };
+  const s = Object.assign(Object.create(Stage.prototype) as Stage, {
+    matter, woods, render(dt?: number) { pictures.push(dt); },
+  });
+  s.held(true);
+  for (let i = 0; i < 3; i++) s.held(false);
+  assert.deepEqual(pictures, [0], 'leaves the first picture up while either atlas is incomplete');
+  for (let i = 0; i < 120; i++) s.held(false);
+  assert.equal(matter.waiting + woods.waiting, 0);
+  assert.deepEqual(pictures, [0, 0], 'no more render work once the device has recovered');
+  s.held(true); s.held(false);
+  assert.deepEqual(pictures, [0, 0, 0], 'one redraw for a later resize');
+});
