@@ -328,7 +328,7 @@ export const dell3: Script = function* (s) {
     s.hear('clap', 'Then the landing sends you one you never gave them.', { at: 'spit.east', beats: [0, 24, 48, 100, 170], gain: .8 }).rest(.8).hear('drum', undefined, { at: 'spit.drum', beats: [0, 24, 48, 100, 170], gain: 1.1 }).say(JUNE, 'We did come out here with a *song*.', { to: DELL });
   }
   const two = yield* s.ask('song', [{ id: 'play', say: 'Play', on: 'spit.drum', how: 'drum', play: 'drum', with: { kit: kitName, call: song, echo: 142 } }], { self: 'play' });
-  w.story.arg.song = strikes(two.p, song); s.music('band', theaPlays ? 5 : 4).hear('drum', undefined, { at: 'spit.drum', beats: w.story.arg.song as number[] }).rest(1.2); playing(s, theaPlays).rest(8);
+  w.story.arg.song = strikes(two.p, song); s.music('band', theaPlays ? 5 : 4).hear('drum', undefined, { at: 'spit.drum', beats: w.story.arg.song as number[] }).me({ look: 'spit.band' }).rest(.5); playing(s, theaPlays).rest(8);
   if (d(w, 'middle')) s.say(BIX, 'There was a middle bit, once.', { to: JUNE }).say(JUNE, 'Don’t.');
   // Turn at the usual angle of view. Pick out the lights only when they
   // come into the picture. Keep the length of the verse on each bank.

@@ -45,7 +45,7 @@ test('the audience answers Dell in order and survives a save at the wet decision
   g.act('play', strikes);
   assert.deepEqual(g.view.beats.flatMap(b => b.b === 'set' && b.piece === 'concert' ? [b.opt.swing] : []), ['yard', 'both', 'quiet']);
   assert.deepEqual(g.view.beats.flatMap(b => b.b === 'me' && b.look?.startsWith('spit.') ? [b.look] : []),
-    ['spit.west', 'spit.yardLights', 'spit.band', 'spit.east', 'spit.townLights', 'spit.band']);
+    ['spit.band', 'spit.west', 'spit.yardLights', 'spit.band', 'spit.east', 'spit.townLights', 'spit.band']);
   assert.equal(g.view.t, cue.back); assert.equal(g.view.stage.sets.concert.held, false);
   const restored = quickly(Game.open(rig(), g.save()));
   assert.deepEqual(restored.view.stage, g.view.stage); assert.equal(restored.digest(), g.digest());

@@ -553,7 +553,7 @@ function* nellsNight(s: Scene): Part {
 }
 function hill(s: Scene) {
   const w = s.world, house = g(w, 'house') ?? 'let'; s.cut('rise', PIM, 'gus.gate', { look: 'gus.door', weather: 'haze' }).set('gusHouse', { year: 34, after: String(house) });
-  if (house === 'keep' && here(w, THEA)) s.put(THEA, 'gus.porch', { act: 'drum', at: 'gus.arm', gaze: `p:${PIM}` }).see('Thea Marrow’s seventy-eight, and she’s in the chair, and her left hand’s going on the arm of it.').say(THEA, 'It’s mostly waiting.', { to: PIM });
+  if (house === 'keep' && here(w, THEA)) s.me({ look: 'gus.chair' }).put(THEA, 'gus.chair', { stance: 'sit', act: 'tap', at: 'gus.arm', gaze: `p:${PIM}` }).see('Thea Marrow’s seventy-eight, and she’s in the chair, and her left hand’s going on the arm of it.').say(THEA, 'It’s mostly waiting.', { to: PIM });
   else if (house === 'sell') s.see('Somebody’s painted it blue. There’s a bicycle on the porch and a dog that takes its job seriously.').hear('step', 'The third step’s a C sharp.', { at: 'gus.step', beats: [0] });
   else s.hear('drum', 'Somebody’s kids have got hold of the drum. There’s a hole in the middle of it, where you wait.', { at: 'gus.door', beats: (w.story.arg.song as number[] | undefined) ?? [0, 34, 52, 104, 138] }).see('The porch has got eleven pairs of shoes on it.');
 }

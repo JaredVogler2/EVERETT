@@ -13,6 +13,7 @@ import { Performer, type Crew } from '../src/play/performer.ts';
 import { Pulse } from '../src/play/pulse.ts';
 import { ferryHouse } from '../src/render/pieces/ferry.ts';
 import { spit } from '../src/render/pieces/rise/river.ts';
+import { gusHouse } from '../src/render/pieces/rise/gus.ts';
 import { ACTS } from '../src/render/people/acts.ts';
 import { mouth } from '../src/render/people/band.ts';
 import { ARM, armAt, B, KNUCKLE, knuckleAt } from '../src/render/people/bones.ts';
@@ -33,6 +34,28 @@ class Skin {
   of(b: readonly number[]): number[] { return this.used.filter(i => { let w = 0; for (let e = 0; e < 4; e++) if (b.includes(this.si[i * 4 + e])) w += this.sw[i * 4 + e]; return w >= 128; }); }
   at(i: number, o: Vector3): Vector3 { const M = this.f.mesh.skeleton.boneMatrices!, x = this.p[i * 3], y = this.p[i * 3 + 1], z = this.p[i * 3 + 2]; o.set(0, 0, 0); for (let e = 0; e < 4; e++) { const w = this.sw[i * 4 + e] / 255; if (!w) continue; const m = this.si[i * 4 + e] * 16; o.x += w * (M[m] * x + M[m + 4] * y + M[m + 8] * z + M[m + 12]); o.y += w * (M[m + 1] * x + M[m + 5] * y + M[m + 9] * z + M[m + 13]); o.z += w * (M[m + 2] * x + M[m + 6] * y + M[m + 10] * z + M[m + 14]); } return o.applyMatrix4(this.f.root.matrixWorld); }
 }
+test('Pim finds Thea keeping time with her left hand on Gus’s chair', () => {
+  const house = gusHouse({ year: 34, after: 'keep' }), chair = house.marks['gus.chair'];
+  const arm = new Vector3(...house.anchors['gus.arm']), c = principal(castId('thea'))!;
+  const f = makeFigure({ look: c.look, age: 78, seed: Math.imul(c.id, 2654435761) >>> 0, pron: c.pron });
+  f.place(new Vector3(...chair.at), chair.face, chair.pose, chair.h);
+  f.gaze(new Vector3(...house.marks['gus.gate'].at).add(new Vector3(0, 1.6, 0)));
+  f.act('tap', { loop: true, at: arm });
+  const skin = new Skin(f), left = skin.of(Object.values(bones('L')).flat()), v = new Vector3();
+  let nearest = Infinity, close = 0;
+  for (let i = 0; i < 180; i++) {
+    f.update(1 / 30); f.root.updateMatrixWorld(true);
+    if (i < 30) continue;
+    let gap = Infinity;
+    for (const index of left) gap = Math.min(gap, skin.at(index, v).distanceTo(arm));
+    nearest = Math.min(nearest, gap);
+    if (gap < .035) close++;
+  }
+  f.dispose();
+  assert.ok(nearest < .008, `nearest approach was ${nearest} m`);
+  assert.ok(close >= 115 && close < 150, `the hand should rest, then lift. ${close} close frames`);
+});
+
 /** A thing in the world, to be measured against. Below nothing is inside it. */
 class Hull {
   private t: { t: Triangle; m: Vector3; r: number }[] = [];
