@@ -3,6 +3,7 @@ import test from 'node:test';
 import { dayOf, START, YEAR, yearOf } from '../src/core/clock.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import { FIXTURE, Town } from '../src/core/town/index.ts';
+import { packWorld } from '../src/core/world.ts';
 import { rig } from '../src/content/rig.ts';
 import { runner } from '../src/content/runner.ts';
 import { straight } from './histories.ts';
@@ -11,7 +12,7 @@ import { town } from './town/kit.ts';
 test('after the first shift, Gus still comes to the works on Saturday morning', () => {
   const first = straight(['wait', 'keep', 'hold', 'freight', 'freight', 'stay'], 3);
   // The shift in year eighteen is a possibility. The town hasn't run yet.
-  assert.equal(first.world.townBuilt, false);
+  assert.equal(packWorld(first.world).town, null);
   const g = quickly(Game.open({ ...rig(), town: seed => Town.create(seed, { residents: FIXTURE }) }, first.save()));
   g.act('gus');
   const l = g.world.story.lives.at(-1)!;

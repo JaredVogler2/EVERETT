@@ -2,8 +2,9 @@
 // carried by whoever comes next. It buys a look nobody else would think to
 // take, and that look is paid for out of the same small allowance as the rest.
 import type { World } from '../core/world.ts';
+import { evening, KIT, went } from '../core/evening.ts';
 import type { Act, Scene } from '../core/scene.ts';
-import { minutesOf, say } from './tell.ts';
+import { minutesOf, numbers, say } from './tell.ts';
 
 export interface HabitKind {
   id: string;
@@ -15,11 +16,19 @@ export interface HabitKind {
   sign: string;
 }
 const did = (w: World, ...keys: string[]) => w.story.trace.find(t => keys.some(k => `${t.key.split('#')[0]}:${t.a}` === k)), MOST = 2;
+// The same question at Wren's bed can be answered three different ways.
+const AT_THE_DOOR = 'Somebody knocked, and you knocked back.';
+function replyAtBed(w: World): string {
+  const c = w.story.choices;
+  const e = w.story.evening ?? evening({ pilot: c.pilot ?? 'sail', runner: c.runner ?? 'keep', driver: c.driver ?? 'leave', ...(c.seat ? { seat: c.seat } : {}) }, numbers(w));
+  if (!went(e, KIT)) return 'A light blinked across the water. You answered with the lamp.';
+  return e.ride === 'ferry' ? AT_THE_DOOR : 'You tapped on the wall. He answered on the bed frame.';
+}
 export const HABITS: readonly HabitKind[] = [
   { id: 'listen', say: 'Listen for somebody running', sign: 'boots', from: w => did(w, 'nell/look:quay') ? 'You leaned out, and there were two people behind a train.' : did(w, 'beside/now:pier') ? 'You looked back, and there were two people behind a train.' : null },
   { id: 'ask', say: 'Ask who else is waiting', sign: 'timetable', from: w => did(w, 'nell/look:dell') ? 'You asked him what he was tapping for.' : did(w, 'ruth/gate:mirror') ? 'You asked him who the other half was for.' : null },
   { id: 'quiet', say: 'Let the quiet go on a bit longer', sign: 'glass', from: w => did(w, 'ruth/why:quiet') ? 'Nobody asked, and you didn’t say.' : did(w, 'wren18/lesson:wait') ? 'You let her find out.' : did(w, 'kit/breath:wait') ? 'You stood there and just breathed.' : did(w, 'beside/over:quiet') ? 'You sat behind her the whole way over, and neither of you said anything.' : null },
-  { id: 'answer', say: 'Answer a knock', sign: 'knocker', from: w => did(w, 'wren/knock:knock') ? 'Somebody knocked, and you knocked back.' : did(w, 'wren18/crate:knock') ? 'There was only a spring in there, and you knocked back.' : did(w, 'wren/seven:knock') ? 'Somebody was playing on the other side, and you did it back with a lamp.' : null },
+  { id: 'answer', say: 'Answer a knock', sign: 'knocker', from: w => did(w, 'wren/knock:knock') ? replyAtBed(w) : did(w, 'wren18/crate:knock') ? 'There was only a spring in there, and you knocked back.' : did(w, 'wren/seven:knock') ? 'Somebody was playing on the other side, and you did it back with a lamp.' : null },
   { id: 'tally', say: 'Count who gets left', sign: 'pencil', from: w => did(w, 'nell/look:chart') ? 'There was a second list, down the margin, in pencil.' : did(w, 'beside/over:count') ? 'You asked her what the pencil was for.' : null },
   { id: 'hands', say: 'Find the one job only one person can do', sign: 'ring', from: w => did(w, 'wren18/before:rings') ? 'You asked about the pencil rings.' : null },
 ];
@@ -55,6 +64,10 @@ export function used(s: Scene, id: string, there: boolean, cost = 0): void {
 const times = (n: number): string => n === 1 ? 'once' : n === 2 ? 'twice' : `${say(n)} times`, spent = (m: number): string => m <= 90 ? minutesOf(m) : m < 1440 ? `about ${m < 105 ? 'an hour and a half' : `${say(Math.round(m / 60))} hours`}` : 'days';
 /** What it has come to so far, for anybody who wants to look at it before they put it down. */
 export function record(w: World, id: string): string {
-  const h = w.story.habits.find(x => x.id === id); if (!h) return ''; if (!h.tried) return `${h.learned.from} It hasn’t come up since.`; const t = times(h.tried), f = h.found ?? 0;
-  return `${h.learned.from} ${t.charAt(0).toUpperCase()}${t.slice(1)} since.${h.cost ? ` It’s cost ${spent(h.cost)}.` : ''} ${!f ? 'Nobody was there.' : f === h.tried ? 'There was always something.' : `There was something ${times(f)}.`}`;
+  const h = w.story.habits.find(x => x.id === id); if (!h) return '';
+  // Older saves used the line about the door for all three encounters.
+  const from = id === 'answer' && h.learned.from === AT_THE_DOOR && did(w, 'wren/knock:knock') ? replyAtBed(w) : h.learned.from;
+  if (!h.tried) return `${from} You haven’t tried it since.`;
+  const t = times(h.tried), f = h.found ?? 0;
+  return `${from} ${t.charAt(0).toUpperCase()}${t.slice(1)} since.${h.cost ? ` It’s cost ${spent(h.cost)}.` : ''} ${!f ? 'Nothing came of it.' : f === h.tried ? 'There was always something.' : `There was something ${times(f)}.`}`;
 }

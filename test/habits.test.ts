@@ -30,6 +30,24 @@ const both = (scene: string, habit: string, wants: string[], until: string, seed
 const said = (x: { text: string }, words_: string): boolean => x.text.includes(words_);
 
 const TAUGHT: [habit: string, act: string][] = [['listen', 'nell/look:quay'], ['ask', 'nell/look:dell'], ['ask', 'ruth/gate:mirror'], ['quiet', 'ruth/why:quiet'], ['quiet', 'kit/breath:wait'], ['answer', 'wren/knock:knock'], ['tally', 'nell/look:chart']];
+test('remember the light, the wall or the knock at the door that actually taught you', () => {
+  for (const pilot of ['wait', 'sail']) for (const token of ['keep', 'give']) {
+    const g = Game.create(rig(), 3);
+    live(g, ['nell/look:quay', 'nell/bell:' + pilot, 'kit/token:' + token, 'wren/knock:knock'], 'under');
+    const detail = token === 'give' ? /answered with the lamp/ : pilot === 'sail' ? /tapped on the wall.*answered on the bed frame/ : /knocked back/;
+    const from = usable(g.view).find(a => a.id === 'keep.answer')!.aside!;
+    assert.match(from, detail);
+    g.act('keep.answer'); g.act('keep.listen');
+    const h = g.world.story.habits.find(h => h.id === 'answer')!;
+    assert.equal(h.learned.from, from);
+    h.learned.from = 'Somebody knocked, and you knocked back.';
+    assert.match(record(g.world, 'answer'), detail, 'the old entry can still be read');
+    g.act('wren18');
+    const shift = live(g, [], 'under');
+    assert.ok([...shift.offered].some(x => x.endsWith(':feet')));
+    assert.match(record(g.world, 'listen'), /You haven’t tried it since/);
+  }
+});
 test('each one is learned by doing something, once, and only by doing it', () => {
   for (const [habit, act] of TAUGHT) {
     const g = Game.create(rig(), 3), l = live(g, ['ruth/gate:hold', act].slice(act === 'ruth/gate:mirror' ? 1 : 0), 'under'); assert.ok(l.log.includes(act), `${act} can be done`);
@@ -48,7 +66,7 @@ test('listening finds the boy a long way down the sand, and costs the last song'
 });
 test('and there are times when there is nobody to hear', () => {
   for (const [scene, act, until] of [['gus1', 'gus1/nell:feet', 'gus2'], ['gus3', 'gus3/sit:feet', 'under'], ['dell1', 'dell1/porch:feet', 'dell2'], ['pim1', 'pim1/ten:feet', 'pim2']] as const) {
-    const r = both(scene, 'listen', [act], until), h = r.minded.world.story.habits[0]; assert.ok(r.with.log.includes(act), act); assert.ok(h.tried > 0 && h.cost > 0, `${act} costs something`); assert.equal(h.found ?? 0, 0, `${act}: nobody is there`); assert.match(record(r.minded.world, 'listen'), /Nobody was there\.$/);
+    const r = both(scene, 'listen', [act], until), h = r.minded.world.story.habits[0]; assert.ok(r.with.log.includes(act), act); assert.ok(h.tried > 0 && h.cost > 0, `${act} costs something`); assert.equal(h.found ?? 0, 0, `${act}: nobody is there`); assert.match(record(r.minded.world, 'listen'), /Nothing came of it\.$/);
   }
 });
 test('listening to the engine saves it, and the meeting loses its best argument', () => {
@@ -85,7 +103,7 @@ test('nobody has to learn anything', () => {
 test('only two can be carried, one can be put down, and what was put down is still there', () => {
   const g = Game.create(rig(), 3); live(g, ['nell/look:quay', 'nell/look:dell', 'ruth/why:quiet', 'wren/knock:knock', 'kit/breath:wait'], 'under'); const keeps = () => usable(g.view).filter(a => a.id.startsWith('keep.')).map(a => a.id);
   assert.ok(keeps().length >= 3, String(keeps())); const [one, two, three] = keeps(); g.act(one); g.act(two); assert.deepEqual(keeps(), [], 'two pockets'); assert.ok(g.view.acts.find(a => a.id === three)!.off);
-  const put = 'let.' + one.slice(5), a = usable(g.view).find(x => x.id === put)!; assert.match(a.aside!, /It hasn’t come up since\.$/, 'and it says where it came from'); g.act(put); assert.ok(!holds(g.world, one.slice(5))); assert.ok(keeps().includes(one) && keeps().includes(three)); g.act(three); assert.deepEqual(g.world.story.active, [two.slice(5), three.slice(5)]);
+  const put = 'let.' + one.slice(5), a = usable(g.view).find(x => x.id === put)!; assert.match(a.aside!, /You haven’t tried it since\.$/, 'and it says where it came from'); g.act(put); assert.ok(!holds(g.world, one.slice(5))); assert.ok(keeps().includes(one) && keeps().includes(three)); g.act(three); assert.deepEqual(g.world.story.active, [two.slice(5), three.slice(5)]);
 });
 test('it belongs to the history that learned it', () => {
   const g = Game.create(rig(), 3); live(g, ['nell/look:quay'], 'under'); const here = g.log.length; g.act('keep.listen'); live(g, ['gus1/early:feet'], 'gus2'); const a = g.digest('a'); assert.ok(g.world.story.habits[0].tried > 0);
