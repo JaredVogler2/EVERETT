@@ -69,7 +69,7 @@ const HADNT: Record<string, [codes: string[], words: string, so?: (w: World) => 
 };
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1), listed = (l: string[], by = 'and') => l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${by} ${l[l.length - 1]}`;
 const bare = (id: string) => id.replace('!', ''), ask = (id: string) => question(bare(id))!, shift = (q: Question) => q.touches.includes('floor');
-/** Worth a line in the reckoning. The rest are other ways of saying the same thing. */
+/** For the one thing that stayed the same, prefer a promise the player met in the story. */
 const loud = (q: Question) => !q.quiet || q.id === 'band' || q.id === 'sound';
 
 // ---- the table
@@ -264,7 +264,7 @@ const WAYS = ['', 'One thing done differently', 'Two things done differently', '
 /** The search says how deep it has got. Here that is said the way it would be said out loud. */
 function* through<T>(g: Generator<Work, T, void>, say = ''): Part<T> { for (;;) { const r = g.next(); if (r.done) return r.value; yield { ...r.value, say: say || WAYS[Number(r.value.say)] || 'Looking' }; } }
 /** Anything nobody had thought to put on the table gets a place there once it has turned up. */
-const note = (t: Table, f: Finding) => { for (const id of [...f.lost, ...f.gained]) if (id[0] !== '!' && loud(ask(id))) t.turned.add(id); };
+const note = (t: Table, f: Finding) => { for (const id of [...f.lost, ...f.gained]) if (id[0] !== '!') t.turned.add(id); };
 const find: Room = function* (s, t) {
   void s; t.draft = {}; const v = yield* through(smallest(t.game, goals(t), { want: wished(t), keep: t.keep, fixed: closed(t), halt: t.halt, runs: t.made.filter(d => !closed(t)(d)).length > 8 ? t.runs : Infinity }, undefined, t.id)); if (v.why === 'none') keep(t, t.guess === 0 ? 'idea' : 'no', `${t.guess === 0 ? 'You had it' : 'No'}. ${proof(t, v)}`); else if (v.why === 'found' && t.slip) keep(t, 'yes', `Yes. ${ifOnly(t, v.finding!)}`); t.verdict = v; t.tie = 0; t.other = undefined; t.found = v.finding; if (!v.finding) return none; note(t, v.finding); return watch(0);
 };
@@ -320,7 +320,9 @@ function steps(t: Table, f: Finding): Step[] {
   return [
     ...choices.sort((x, y) => x.t - y.t),
     ...wants.map(id => of(id)).sort((x, y) => Number(held(x)) - Number(held(y))),
-    ...[...f.gained, ...f.lost].filter(id => id[0] !== '!' && !wants.includes(id) && loud(ask(id))).map(id => of(id, true)),
+    // The tie-breaker counts these too. Being late can be the same on
+    // both sides while finishing the job that night is different.
+    ...[...f.gained, ...f.lost].filter(id => id[0] !== '!' && !wants.includes(id)).map(id => of(id, true)),
   ];
 }
 const watch = (i: number): Room => function* (s, t) {
@@ -362,7 +364,7 @@ const after: Room = function* (s, t) {
   ];
   let extra: Row[] = [], how = false, shook = false; const ties = ways(t).length - 1;
   for (;;) {
-    s.note(extra.length ? extra : rows); const lost = f.lost.filter(id => id[0] !== '!' && loud(ask(id)) && !wants.includes(id)).slice(0, 3);
+    s.note(extra.length ? extra : rows); const lost = f.lost.filter(id => id[0] !== '!' && !wants.includes(id)).slice(0, 3);
     const { a } = yield* s.ask('after', [
       { id: 'in', say: t.other ? 'Go and live in that one' : 'Walk into this one', aside: 'The one you’re in stays as it was.', on: 'under.desk.river', how: 'walk', weigh: true,
         ...(broken.length ? { off: release.length ? 'Take the token back first.' : 'That breaks a promise on the slip.' } : {}) },

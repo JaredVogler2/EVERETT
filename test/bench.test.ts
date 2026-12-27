@@ -50,7 +50,8 @@ test('what the table finds is what the search finds, and it says what it cost', 
   for (const g of SOME) for (const q of OUTCOMES.filter(q => q.settled(g.world) && !q.met(g.world))) {
     const d = sit(g, { at: q.id }), v = quickly(smallest(g, OUTCOMES, { want: [q.id] })); say(d, 'find'); if (!v.finding) { none++; assert.match(d.view.key, /^bench\/none/); assert.ok(rows(d.view).some(r => r.k === 'proof')); continue; }
     const f = v.finding; for (let i = 0; i < f.changes.length; i++) { assert.ok(d.view.pair, `${q.id} ${i}`); assert.equal(d.view.pair!.k, 'changed'); assert.notEqual(d.view.pair!.was, d.view.pair!.now); if (i + 1 < f.changes.length) say(d, 'on'); }
-    say(d, 'on'); assert.equal(d.view.pair!.k, 'gain'); assert.equal(d.view.pair!.now, outcome(q, f.imagined.world)); const e = skip(d), lost = f.lost.filter(id => question(id)!.quiet !== true || id === 'band' || id === 'sound');
+    say(d, 'on'); assert.equal(d.view.pair!.k, 'gain'); assert.equal(d.view.pair!.now, outcome(q, f.imagined.world)); const e = skip(d), lost = f.lost;
+    for (const id of lost) assert.ok(rows(e).some(r => r.k === 'loss' && r.text === outcome(question(id)!, f.imagined.world)), `${q.id} hid ${id}`);
     assert.equal(rows(e).filter(r => r.k === 'changed').length, f.changes.length); if (lost.length) { dear++; assert.equal(rows(e).filter(r => r.k === 'loss').length, lost.length); } else { free++; assert.ok(rows(e).some(r => r.k === 'loss' && /^Nothing/.test(r.text))); }
     assert.equal(can(e).includes('tie'), v.ties.length > 0); const proof = say(d, 'how'); assert.match(rows(proof)[0].text, /histories/); assert.equal(rows(proof).length, 1 + (v.layers.length - 1) + (v.ties.length ? 1 : 0) + (f.changes.length > 1 ? 1 : 0) + 1);
   }

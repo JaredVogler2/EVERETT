@@ -29,6 +29,19 @@ function end(d: Desk) {
 }
 const wait = () => straight(['wait', 'keep', 'hold', 'freight', 'freight', 'stay'], 3);
 
+test('running to the fair can cost a finished job even though the plane was late either way', () => {
+  const g = straight(['wait', 'give', 'leave', 'workshop', 'show', 'stay'], 3);
+  assert.ok(!question('show')!.met(g.world));
+  assert.ok(question('showReady')!.met(g.world));
+  const d = sit(g);
+  pick(d, 'child', 'find');
+  const rows = end(d);
+  assert.ok(rows.some(r => r.k === 'gain' && r.text === question('child')!.yes));
+  assert.ok(rows.some(r => r.k === 'loss' && r.text === question('showReady')!.no));
+  assert.ok(!rows.some(r => r.k === 'loss' && /^Nothing/.test(r.text)));
+  assert.ok(free(d).includes('not.showReady'), 'can ask for the yellow one to be finished as well');
+});
+
 test('a resident of a later year can be named but cannot intervene in the shift', () => {
   let resident = 0;
   const g = Game.create(rig(), 2, 'wren18', w => {

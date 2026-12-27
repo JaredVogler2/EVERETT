@@ -19,7 +19,7 @@ export interface Question extends Goal {
   yes: string; no: string;
   /** What to say instead when the plain no isn't quite what happened. */
   but?: (w: World) => string | undefined;
-  /** Kept out of the reckoning unless somebody pins it. */
+  /** Kept off the opening table until somebody pins it or a comparison changes it. */
   quiet?: boolean;
   thread: (w: World) => Link[];
 }
