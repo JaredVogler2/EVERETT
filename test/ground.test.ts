@@ -30,7 +30,20 @@ test('every place with a name has a floor under it, and stands clear of the furn
   assert.deepEqual(bad, []);
 });
 test('a missed ferry can be walked: gate, pier, gangway, deck, steps, wheelhouse', () => {
-  const { g, where } = town(), legs: [string, string, number, number][] = [['crossing.kit', 'pier.head', 40, 75], ['pier.head', 'ferry.gang', 1, 9], ['ferry.gang', 'ferry.steps', 6, 40], ['ferry.steps', 'ferry.nell', 2, 9], ['ferry.nell', 'crossing.jo', 50, 110]];
+  // Jo needs room to pass Kit, including the first step off her mark.
+  // With 67 cm between the foot paths their eyes came within 21 cm.
+  const quay = town();
+  for (const [from, wait, to] of [['pier.launchJo', 'pier.launchKit', 'launch.seat1'], ['pier.jo', 'pier.kit', 'ferry.next']]) {
+    const [x, , z] = quay.where(wait), path = quay.g.way(quay.where(from), quay.where(to));
+    assert.ok(path.length >= 2);
+    for (let i = 1; i < path.length; i++) {
+      const [a, , b] = path[i - 1], u = path[i][0] - a, v = path[i][2] - b;
+      const at = Math.min(1, Math.max(0, ((x - a) * u + (z - b) * v) / (u * u + v * v || 1)));
+      const gap = Math.hypot(x - a - at * u, z - b - at * v);
+      assert.ok(gap > .85, `Jo passes ${wait} by only ${gap.toFixed(2)} m on her way to ${to}`);
+    }
+  }
+  const { g, where } = quay, legs: [string, string, number, number][] = [['crossing.kit', 'pier.head', 40, 75], ['pier.head', 'ferry.gang', 1, 9], ['ferry.gang', 'ferry.steps', 6, 40], ['ferry.steps', 'ferry.nell', 2, 9], ['ferry.nell', 'crossing.jo', 50, 110]];
   for (const [a, b, least, most] of legs) { const way = g.way(where(a), where(b)), end = walk(g, way), to = where(b), l = length(way); assert.ok(Math.hypot(end[0] - to[0], end[2] - to[2]) < .5 && Math.abs(end[1] - to[1]) < .5, `${a} to ${b} ends at ${end.map(n => n.toFixed(1))}, wanted ${to.map(n => n.toFixed(1))}`); assert.ok(l >= least && l <= most, `${a} to ${b} is ${l.toFixed(1)} m`); }
 });
 test('a route never goes through a wall, over a rail or up a wall', () => {
