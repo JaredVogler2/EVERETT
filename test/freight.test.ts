@@ -51,9 +51,14 @@ test('inspection marks roll with the wheel even if the car changes slots', () =>
   car.z += .42 * Math.PI / 2;
   gear.update([other, car], [off, on], p);
   gear.wheels.getMatrixAt(0, after);
-  const to = mark.applyMatrix4(after);
+  const to = mark.clone().applyMatrix4(after);
   assert.ok(to.distanceTo(new Vector3(centre.x, centre.y, centre.z + .42 * (Math.PI / 2 - 1))) < .00001,
     'a quarter turn carries the bottom of the wheel to the back');
+  car.z -= .42 * Math.PI;
+  gear.update([car], [on], p);
+  gear.wheels.getMatrixAt(0, after);
+  assert.ok(mark.applyMatrix4(after).distanceTo(new Vector3(centre.x, centre.y, centre.z - .42 * (Math.PI / 2 - 1))) < .00001,
+    'backing across the same rail carries it through the bottom and up the other side');
   gear.update([car], [on], new Vector3(-150, 3, 0));
   assert.equal(gear.wheels.visible, false);
   assert.equal(gear.trucks.visible, false);

@@ -1,0 +1,129 @@
+{
+  "version": "8e3ad5690bb6cc23",
+  "browser": "26.5",
+  "scene": "kit",
+  "seed": 1,
+  "key": "kit/breath",
+  "time": 412930,
+  "place": "yardPier",
+  "at": [
+    -253,
+    3.738975695396141,
+    -0.55
+  ],
+  "tier": "medium",
+  "buffer": [
+    1440,
+    900
+  ],
+  "viewport": [
+    1440,
+    900,
+    1
+  ],
+  "ui": true,
+  "fps": 30,
+  "sequence": [
+    {
+      "gl": 0,
+      "lost": false,
+      "calls": 188,
+      "triangles": 546768,
+      "textures": 60,
+      "shapes": 73,
+      "time": 35.90100000000058,
+      "gaze": [
+        0.8788749445560378,
+        -0.1000427084002673
+      ],
+      "pair": {
+        "stats": [
+          {
+            "on": false,
+            "calls": 92,
+            "triangles": 246161,
+            "ms": 60662
+          },
+          {
+            "on": true,
+            "calls": 94,
+            "triangles": 254921,
+            "ms": 50679
+          },
+          {
+            "on": true,
+            "calls": 94,
+            "triangles": 254921,
+            "ms": 69197
+          },
+          {
+            "on": false,
+            "calls": 92,
+            "triangles": 246161,
+            "ms": 57988
+          }
+        ],
+        "gear": {
+          "darker": 67811,
+          "brighter": 173288,
+          "most": 321,
+          "bounds": [
+            0,
+            0,
+            1439,
+            899
+          ]
+        },
+        "control": {
+          "darker": 0,
+          "brighter": 0,
+          "most": 0,
+          "bounds": [
+            1440,
+            900,
+            0,
+            0
+          ]
+        },
+        "second": {
+          "darker": 0,
+          "brighter": 0,
+          "most": 0,
+          "bounds": [
+            1440,
+            900,
+            0,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "gl": 0,
+      "lost": false,
+      "calls": 154,
+      "triangles": 388213,
+      "textures": 61,
+      "shapes": 73,
+      "time": 35.93433333333391,
+      "gaze": [
+        0.8788749445560378,
+        -0.1000427084002673
+      ]
+    },
+    {
+      "gl": 0,
+      "lost": false,
+      "calls": 177,
+      "triangles": 493849,
+      "textures": 61,
+      "shapes": 73,
+      "time": 35.96766666666724,
+      "gaze": [
+        0.8788749445560378,
+        -0.1000427084002673
+      ]
+    }
+  ],
+  "errors": []
+}
