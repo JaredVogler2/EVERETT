@@ -15,7 +15,7 @@ import { SPOTS } from '../core/places.ts';
 import { how } from './folk.ts';
 import { inclined, used } from './habits.ts';
 import { runner, somebody } from './runner.ts';
-import { chalked, learn, many, roots, say, told, who } from './tell.ts';
+import { chalked, learn, many, roots, say, told, who, workingBays } from './tell.ts';
 
 const PRIYA = who('priya'), HARLAN = who('harlan'), NESSA = who('nessa'), LOTTIE = who('lottie'), CORVIN = who('corvin'), FINCH = who('finch'), TAM = who('tam'), WREN = who('wren'), EMELINE = who('emeline'), WALT = who('walt'), THEA = who('thea'), JUNE = who('june');
 export const LETTER20 = at(20, 64), MEETING = at(24, 101), AGAIN = at(34, 287);
@@ -34,7 +34,7 @@ const SEVEN = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday
 
 // ================================================================ The box in the letter
 /** The works from over here, and Gus's house up the hill. A story starts with nothing but what it says itself. */
-const across = (s: Scene, year: number): Scene => porch(s).set('hangarInside', { year, bays: open(s.world) ? 3 : 0, four: String(g(s.world, 'four') ?? 'busy'), lamps: 'day', ...chalked(s.world, year) });
+const across = (s: Scene, year: number): Scene => porch(s).set('hangarInside', { year, bays: workingBays(s.world, open(s.world) ? 3 : 0), four: String(g(s.world, 'four') ?? 'busy'), lamps: 'day', ...chalked(s.world, year) });
 export const pim1: Script = function* (s) {
   const w = s.world, story = w.story, ear = g(w, 'tuner') === 'pim', e = story.evening;
   yield* s.live(at(17, 90)); w.town.tell({ k: 'retire', who: NELL }); w.town.tell({ k: 'hire', who: PIM, firm: 'crossing', role: 'pilot', spot: 'wheelhouse', start: FERRY_CHANGE, end: FERRY_OFF, wage: 310_000 });
@@ -260,8 +260,8 @@ function* lottie(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Par
   }
 }
 function* yard(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part {
-  const w = s.world, running = open(w), skins = trade(w) === 'airframe' && here(w, DELL);
-  s.moor('ferry', 'west').set('hangarInside', { year: 24, bays: running ? 3 : 0, four: String(g(w, 'four') ?? 'busy'), lamps: 'day', ...chalked(w, 24) }).cut('works', PIM, 'bay4.inside', { look: 'bay4.craft', weather: 'fair' });
+  const w = s.world, running = open(w), bays = workingBays(w, running ? 3 : 0), skins = trade(w) === 'airframe' && here(w, DELL);
+  s.moor('ferry', 'west').set('hangarInside', { year: 24, bays, four: String(g(w, 'four') ?? 'busy'), lamps: 'day', ...chalked(w, 24) }).cut('works', PIM, 'bay4.inside', { look: 'bay4.craft', weather: 'fair' });
   if (plan === 'knock') {
     s.put(DELL, 'bay4.work0', { act: skins ? 'hammer' : 'fold', at: 'bay4.craft', gaze: skins ? null : `p:${PIM}` });
     if (skins) { s.see('Dell Quarles has got his ear against the side of a float. He knocks on it, twice, and waits.').say(PIM, 'Can you skin a boat?', { to: DELL }).say(DELL, 'What’s it for?').say(PIM, 'Getting people.').say(DELL, 'I’ve got scrap for two. I’ve got scrap for *three*, if you don’t mind the color.'); terms.add('built');
@@ -278,7 +278,7 @@ function* yard(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Part 
       } else { terms.add('bought'); s.say(PIM, 'I’ll have to buy one in.').say(DELL, 'I’ll do you a Saturday, though. I’m up anyway.'); agree(s, yes, DELL); }
     } else { terms.add('bought'); s.out(DELL).see('There’s a float on a stand with a sheet over it. There’s nobody left who can put a skin on it.'); }
   } else if (plan === 'bridge') {
-    if (!running) { s.put(JO, 'bay4.work0', { act: 'watch', gaze: 'bay4.craft' }).say(JO, 'There hasn’t been a plane in here for years. Put a bridge up. Put two up.', { to: PIM }); if (here(w, JO)) agree(s, yes, JO); return; }
+    if (!running) { s.put(JO, 'bay4.work0', { act: 'watch', gaze: 'bay4.craft' }).say(JO, bays ? 'They’ve got a whole river for their planes. I’d like to walk across it once.' : 'Look at all those empty bays. Put a bridge up. Put two up.', { to: PIM }); if (here(w, JO)) agree(s, yes, JO); return; }
     const boss = here(w, HOLLIS) ? HOLLIS : KIT; s.put(boss, 'bay4.work0', { act: 'fold', gaze: `p:${PIM}` }).say(boss, 'Where do I land a plane?', { to: PIM }).say(PIM, 'South of it.').say(boss, 'South of it’s mud.').rest(.8);
     const { a } = yield* s.ask('works', [
       { id: 'opens', say: '“It’ll open. Somebody’ll stand there and open it.”', on: `p:${boss}`, how: 'give', weigh: true, aside: 'Every day, for ever. And there’d have to be a bell.' },

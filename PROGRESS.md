@@ -88,10 +88,25 @@ Status: active
 Evidence: [the works](evidence/07.md)
 Two matched histories, and receipts that add up to the cent. Open: nobody has checked whether a player sees from the floor which order matters.
 
+## 08 · The keeper
+Status: active
+Evidence: [the keys in the morning](evidence/08.md)
+Three routes through Gus's death to Thea and Dell. Open questions include substitute successors and how clearly the costs can be seen.
+
+## 09 · The hand
+Status: active
+Evidence: [Linus at the concert](evidence/09.md)
+Replayed one conversation twice with the same other answers. Linus attends and applauds on one path. The return to the floor needs a matched picture.
+
+## 10 · The builder
+Status: active
+Evidence: [three crossings](evidence/10.md)
+Three distinct year 34 crossings, three new residents. Additional seeds and a save at the fifth handoff remain to check against the new town rules.
+
 ## 18 · Try to break your favorite result
 Status: active
 Evidence: [trying to break it](evidence/18.md)
-A hundred towns for thirty years, every law kept. All 21 planted faults are noticed. Open: the table of selfish people on more than two towns, the long browser run, the acceptance run in one piece, and any browser but Chromium.
+The earlier rules have a hundred towns for thirty years and 21 planted faults on record. A new full run is under way for rules 8. Keep the results separate. The table of selfish people on more than two towns and a single acceptance run are still open.
 
 ## 19 · Loading and recovery
 Status: active

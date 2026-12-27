@@ -12,7 +12,7 @@ import { how } from './folk.ts';
 import { inclined, used } from './habits.ts';
 import { march } from './march.ts';
 import { somebody } from './runner.ts';
-import { chalked, learn, numbers, roots, say, settle, told, who } from './tell.ts';
+import { chalked, learn, numbers, roots, say, settle, told, who, workingBays } from './tell.ts';
 
 const FINCH = who('finch'), THEA = who('thea'), FERRIS = who('ferris'), MAGS = who('mags'), CORVIN = who('corvin'), HOB = who('hob'), TOLLY = who('tolly'), LORETTA = who('loretta');
 export const SATURDAY = at(0, 287), PAYDAY = at(1, 320), SUNDAY = at(4, 123);
@@ -401,7 +401,7 @@ export const gus2: Script = function* (s) {
   const w = s.world, story = w.story, done = new Set<string>(), names = new Set<Pid>(); let thea = false, month = false, last = false, counted = false;
   if (get(w, 'ride') === 'promise') yield* march(s);
   yield* s.live(PAYDAY + 7 * 60 + 50); lived(s, GUS);
-  s.moor('ferry', 'west').set('hangarInside', { year: 1, bays: 3, four: 'idle', ...chalked(w, 1) }).set('floor.clock', { fast: get(w, 'clock') ? 4 : 0 });
+  s.moor('ferry', 'west').set('hangarInside', { year: 1, bays: workingBays(w), four: 'idle', ...chalked(w, 1) }).set('floor.clock', { fast: get(w, 'clock') ? 4 : 0 });
   s.cut('works', GUS, 'office.gus', { t: PAYDAY + 8 * 60, look: 'office.envelopes', title: 'Payday', sub: get(w, 'march') ? 'Eight months go by' : SKIP.one, weather: 'rain' });
   s.put(LINUS, 'office.linus', { stance: 'sit', act: 'write', at: 'office.envelopes', gaze: null }).thing('envelopes', 'office.envelopes', 19);
   s.see('Linus is laying out the pay envelopes, square to the edge of the desk. Nineteen of them. The last two are flat. One says MARROW and one says VANE.');
@@ -628,7 +628,7 @@ function* hard(s: Scene, way: Way): Part {
 export const gus3: Script = function* (s) {
   const w = s.world, story = w.story, way = get(w, 'bay') as Way, open = way === 'crew' || way === 'house' || way === 'night', learned = get(w, 'tuner') === 'pim';
   yield* s.live(SUNDAY + 9 * 60); lived(s, GUS); w.town.tell({ k: 'retire', who: GUS });
-  s.moor('ferry', 'east').set('gusHouse', { year: 4 }).set('hangarInside', { year: 4, bays: 3, four: open ? 'busy' : 'shut', ...chalked(w, 4) });
+  s.moor('ferry', 'east').set('gusHouse', { year: 4 }).set('hangarInside', { year: 4, bays: workingBays(w), four: open ? 'busy' : 'shut', ...chalked(w, 4) });
   s.cut('gusHouse', GUS, 'gus.table', { t: SUNDAY + 9 * 60 + 10, look: 'gus.tape', title: 'Sunday', sub: SKIP.two, weather: 'fair' });
   s.thing('tape', 'gus.tape').thing('labels', 'gus.kettle', 'on').see('A roll of masking tape and a pen. You’ve been going around since six. The kettle says THEA. The good lamp says FINCH, IF HE’LL HAVE IT. The cat has a piece on its collar that says NOT MINE.');
   const rower = w.town.person(Number(get(w, 'rower') ?? 0)); if (rower) s.thing('postcard', 'gus.window').think(`There’s a postcard in the window from ${rower.first} ${rower.last}. THE MAIL CAME. IT CAME IN THE MAIL.`);

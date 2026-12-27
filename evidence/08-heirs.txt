@@ -1,0 +1,74 @@
+
+Town 1, crew
+  Y0 Saturday, October 15 7:24 am gus1/lock Gus / open partners 3 / boats 7 / key — / 0 choices
+  Y1 Friday, November 17 8:00 am gus2/round Gus / open partners 2 / boats 7 / key — / 17 choices
+  Y4 Sunday, May 4 9:10 am gus3/key Gus / open cooperative 2 / boats 6 / key Gus / 29 choices
+  Y4 Sunday, May 4 6:40 pm under/drift — / open cooperative 2 / boats 6 / key Dell / 41 choices
+    Available dell thea wren18 shelf
+  Y4 Monday, May 5 10:12 am thea/tags Thea / open cooperative 2 / boats 6 / key Dell / 42 choices
+    Gus → Dell  / voucher yours / Gus made or settled promised Bay Four is his to learn in, broken Bay Four is his to learn in
+    First sight gus.gate offers lamp cat tin photo porch
+  Y4 Monday, May 5 11:05 am under~2/drift — / open cooperative 2 / boats 6 / key Dell / 47 choices
+  Y4 Sunday, May 4 5:54 pm dell1/round Dell / open cooperative 2 / boats 6 / key Dell / 48 choices
+    Gus → Dell  / voucher yours / Gus made or settled promised Bay Four is his to learn in, broken Bay Four is his to learn in
+  Y9 Saturday, June 9 12:00 pm dell2/count Dell / open cooperative 2 / boats 4 / key Dell / 59 choices
+    Control, same first 64 answers. Tin, share. Linus stayed apart. No clap. 830dfbc902594c71
+  Y15 Saturday, July 22 7:59 pm dell3/off Dell / open cooperative 4 / boats 5 / key Dell / 67 choices
+    Agreement share answer thank forgiven true
+  Y15 Saturday, July 22 9:44 pm under~3/drift — / open cooperative 4 / boats 5 / key Dell / 72 choices
+    Same answers after the fork. Thanks, share. Linus clapped. 59c208467e259b90
+  Y20 Saturday, March 6 6:04 pm pim1/ten Pim / open cooperative 4 / boats 6 / key Dell / 73 choices
+  Y24 Friday, April 12 8:06 am pim2/drift Pim / open cooperative 4 / boats 6 / key Dell / 79 choices
+  Y34 Friday, October 15 5:08 pm pim3/walk Pim / open cooperative 4 / call 0 / key Dell / 93 choices
+  Y34 Friday, October 15 6:14 pm life/row Ivo / open cooperative 4 / call 0 / key Dell / 97 choices
+    Vote call supporters 3 12 31 7 17 4 2998 cover 7 Linus clapped true
+  Guided answers (including matches with defaults) gus1/ride=voucher gus1/hands=dell gus1/words=yours gus2/bay=crew gus2/tell=go gus3/key=dell under/drift=thea under/drift=dell dell2/round=chest dell2/round=band dell2/round=six dell2/linus=thank dell2/deal=share under/drift=pim pim1/plan=knock pim3/whose=them
+  End of test life/row 2d2fc461d3c7423a
+
+Town 1, shut
+  Y0 Saturday, October 15 7:24 am gus1/lock Gus / open partners 3 / boats 7 / key — / 0 choices
+  Y1 Friday, November 17 8:00 am gus2/round Gus / open partners 2 / boats 7 / key — / 17 choices
+  Y4 Sunday, May 4 9:10 am gus3/key Gus / open linus 2 / boats 6 / key Gus / 30 choices
+  Y4 Sunday, May 4 6:40 pm under/drift — / open linus 2 / boats 6 / key Linus / 42 choices
+    Available dell thea wren18 shelf
+  Y4 Monday, May 5 10:12 am thea/tags Thea / open linus 2 / boats 6 / key Linus / 43 choices
+    Gus → Linus  / voucher no / Gus made or settled promised to pay back $329, promised to pay back $313, broken to pay back $329, broken to pay back $313
+    First sight gus.gate offers lamp cat tin photo porch
+  Y4 Monday, May 5 11:05 am under~2/drift — / open linus 2 / boats 6 / key Linus / 48 choices
+  Y4 Sunday, May 4 5:54 pm dell1/round Dell / open linus 2 / boats 6 / key Linus / 49 choices
+    Gus → Linus  / voucher no / Gus made or settled promised to pay back $329, promised to pay back $313, broken to pay back $329, broken to pay back $313
+  Y9 Saturday, June 9 12:00 pm dell2/count Dell / open linus 2 / boats 4 / key Linus / 58 choices
+  Y15 Saturday, July 22 7:59 pm dell3/off Dell / closed nobody 0 / boats 4 / key Linus / 66 choices
+    Agreement share answer tin forgiven false
+  Y15 Saturday, July 22 9:44 pm under~3/drift — / closed nobody 0 / boats 4 / key Linus / 71 choices
+  Y20 Saturday, March 6 6:04 pm pim1/ten Pim / closed nobody 0 / boats 4 / key Linus / 72 choices
+  Y24 Friday, April 12 8:06 am pim2/drift Pim / open outside 2 / boats 4 / key Linus / 78 choices
+  Y34 Friday, October 15 5:08 pm pim3/walk Pim / closed nobody 0 / bridge 0 / key Linus / 92 choices
+  Y34 Friday, October 15 6:10 pm life/ride Baptiste / closed nobody 0 / bridge 0 / key Linus / 96 choices
+    Vote bridge supporters 3 14 31 17 cover 4 Linus clapped false
+  Guided answers (including matches with defaults) gus1/ride=none gus1/hands=me gus1/words=no gus2/bay=shut gus2/tell=go gus3/key=linus under/drift=thea under/drift=dell dell2/round=chest dell2/round=band dell2/round=six dell2/linus=tin dell2/deal=share under/drift=pim pim1/plan=bridge pim3/whose=them
+  End of test life/ride dba7ff1240486438
+
+Town 1, sell
+  Y0 Saturday, October 15 7:24 am gus1/lock Gus / open partners 3 / boats 7 / key — / 0 choices
+  Y1 Thursday, March 16 5:40 pm gus2/late Gus / open partners 2 / boats 7 / key — / 16 choices
+  Y4 Sunday, May 4 9:10 am gus3/key Gus / open astley 2 / boats 6 / key Gus / 30 choices
+  Y4 Sunday, May 4 6:40 pm under/drift — / open astley 2 / boats 6 / key Jo / 42 choices
+    Available dell thea wren18 shelf
+  Y4 Monday, May 5 10:12 am thea/tags Thea / open astley 2 / boats 6 / key Jo / 43 choices
+    Gus → Jo  / promise find / Gus made or settled promised nobody gets left on the wrong side again, promised to give him a try when Bay Four opens, promised a way home that night, kept a way home that night, kept nobody gets left on the wrong side again, promised to pay back $209, broken to give him a try when Bay Four opens, promised to pay back $193, broken to pay back $209, broken to pay back $193
+    First sight gus.gate offers lamp cat tin photo porch
+  Y4 Monday, May 5 11:05 am under~2/drift — / open astley 2 / boats 6 / key Jo / 48 choices
+  Y4 Sunday, May 4 5:54 pm dell1/round Dell / open astley 2 / boats 6 / key Jo / 49 choices
+    Gus → Jo  / promise find / Gus made or settled promised nobody gets left on the wrong side again, promised to give him a try when Bay Four opens, promised a way home that night, kept a way home that night, kept nobody gets left on the wrong side again, promised to pay back $209, broken to give him a try when Bay Four opens, promised to pay back $193, broken to pay back $209, broken to pay back $193
+  Y9 Saturday, June 9 12:00 pm dell2/count Dell / closed nobody 0 / boats 4 / key Jo / 58 choices
+  Y15 Saturday, July 22 7:59 pm dell3/off Dell / closed nobody 0 / boats 4 / key Jo / 66 choices
+    Agreement share answer nothing forgiven false
+  Y15 Saturday, July 22 9:44 pm under~3/drift — / closed nobody 0 / boats 4 / key Jo / 71 choices
+  Y20 Saturday, March 6 6:04 pm pim1/ten Pim / open outside 2 / boats 4 / key Jo / 72 choices
+  Y24 Friday, April 12 8:06 am pim2/drift Pim / closed nobody 0 / boats 3 / key Jo / 78 choices
+  Y34 Friday, October 15 5:08 pm pim3/walk Pim / closed nobody 0 / boats 5 / key Jo / 91 choices
+  Y34 Friday, October 15 6:10 pm life/ride Halima / closed nobody 0 / boats 5 / key Jo / 95 choices
+    Vote boats supporters 3 31 17 cover 3 Linus clapped false
+  Guided answers (including matches with defaults) gus1/ride=promise gus1/hands=stay gus1/words=find gus2/bay=sell gus2/tell=board gus3/key=jo under/drift=thea under/drift=dell dell2/round=chest dell2/round=band dell2/round=six dell2/linus=nothing dell2/deal=share under/drift=pim pim1/plan=keep pim3/whose=them
+  End of test life/ride d068d24301f25e94
