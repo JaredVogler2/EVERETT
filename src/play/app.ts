@@ -181,7 +181,7 @@ export class App {
   private back() { if (!this.held || this.grip.toy?.begun) return; const id = this.held.id; this.performer.release(); this.held = null; this.gripOff(); if (this.frame) { this.handles.show(this.frame.view.acts); this.ui.querySelector<HTMLButtonElement>(`.pin[data-id="${id}"]`)?.focus({ preventScroll: true }); } }
   private cycle(d: 1 | -1) { const b = [...this.ui.querySelectorAll<HTMLButtonElement>('.pin, .grip button')]; if (!b.length) return; const i = b.indexOf(document.activeElement as HTMLButtonElement); b[(i + d + b.length) % b.length]?.focus({ preventScroll: true }); }
   private key(k: string, e: KeyboardEvent): boolean {
-    if (!this.drawn) return /^[1-9]$/.test(k) ? this.reader.key(Number(k)) : k === 'Escape' ? (this.ondoor(null), true) : false;
+    if (!this.drawn) return this.reader.key(e) || (k === 'Escape' ? (this.ondoor(null), true) : false);
     if (k === 'Escape') { if (this.held) this.back(); else this.ondoor(null); return true; } if (this.rewind.key(k)) return true;
     if (/^[1-9]$/.test(k) && !this.held) return this.handles.key(Number(k));
     if ((k === ' ' || k === 'Enter') && this.performer.playing) { this.hurry(); return true; }

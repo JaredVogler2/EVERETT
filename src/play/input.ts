@@ -19,7 +19,13 @@ export class Input {
     }, o);
     const up = (e: PointerEvent) => { const p = this.down.get(e.pointerId); this.down.delete(e.pointerId); if (this.down.size < 2 && !this.keys.size) this.forward = this.side = 0; if (p && !p.far && e.type === 'pointerup' && performance.now() - p.t < 600) wants.tap(e.clientX, e.clientY); };
     el.addEventListener('pointerup', up, o); el.addEventListener('pointercancel', up, o);
-    window.addEventListener('keydown', e => { if (this.off || e.metaKey || e.ctrlKey || e.altKey) return; const typing = (e.target as HTMLElement | null)?.closest?.('input,textarea,select,dialog'); if (typing) return; if (wants.key(e.key, e)) { e.preventDefault(); return; } const k = e.key.toLowerCase(); if (MOVES.has(k)) { this.keys.add(k); e.preventDefault(); } this.quick = e.shiftKey; }, o);
+    window.addEventListener('keydown', e => {
+      if (this.off || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey) return;
+      const typing = (e.target as HTMLElement | null)?.closest?.('input,textarea,select,dialog'); if (typing) return;
+      if (wants.key(e.key, e)) { e.preventDefault(); return; }
+      if (el.hidden) return; // In words, arrow keys scroll the story.
+      const k = e.key.toLowerCase(); if (MOVES.has(k)) { this.keys.add(k); e.preventDefault(); } this.quick = e.shiftKey;
+    }, o);
     window.addEventListener('keyup', e => { this.keys.delete(e.key.toLowerCase()); this.quick = e.shiftKey; }, o); window.addEventListener('blur', () => { this.keys.clear(); this.down.clear(); this.forward = this.side = 0; }, o);
   }
   /** Dragging moves the world under your finger, by what a finger's width covers. */

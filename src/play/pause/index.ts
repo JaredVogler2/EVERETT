@@ -106,7 +106,7 @@ export class Edge {
   private keys() {
     const app = this.app; if (!app.input) {
       // On a machine without a picture there is no head to turn, and so nobody listening to the keyboard.
-      window.addEventListener('keydown', e => { if (app.down || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input,textarea,select,dialog')) return; if (e.key === 'Escape') { e.preventDefault(); app.ondoor(null); } else if (/^[1-9]$/.test(e.key) && app.reader.key(Number(e.key))) e.preventDefault(); });
+      window.addEventListener('keydown', e => { if (app.down || e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || (e.target as HTMLElement | null)?.closest?.('input,textarea,select,dialog')) return; if (app.reader.key(e)) e.preventDefault(); else if (e.key === 'Escape') { e.preventDefault(); app.ondoor(null); } });
       for (const t of ['pointerdown', 'keydown'] as const) window.addEventListener(t, () => void app.sound.unlock(), { once: true, capture: true });
     }
     new Pad(() => this.gone.open ? this.gone : this.panel.open ? this.panel.box : this.door?.open ? this.door.root : null, () => { if (this.panel.open) this.panel.back(); }, () => { if (this.gone.open || this.door?.open) return; if (this.panel.open) this.panel.carryOn(); else app.ondoor(null); });
