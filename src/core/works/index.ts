@@ -637,10 +637,11 @@ export class Works {
   }
   /** They have voted. More for it than against, and it goes. */
   vote(t: number, yes: number, against: number, by: Pid): Reply {
-    const s = this.s; if (!s.offer) return no('Nobody has made an offer.'); s.offer = 0; s.asked = dayOf(t); const goes = yes > against; this.say({ t, kind: 'voted', cents: yes, note: String(against), why: goes ? 'sold' : 'kept' }); if (!goes) return { ok: true };
-    this.sold = true; const r = this.set(t, { owner: 'outside' }, by); this.sold = false; return r;
+    const s = this.s, price = s.offer; if (!price) return no('Nobody has made an offer.'); s.offer = 0; s.asked = dayOf(t); const goes = yes > against; this.say({ t, kind: 'voted', cents: yes, note: String(against), why: goes ? 'sold' : 'kept' }); if (!goes) return { ok: true };
+    // The sale is for the offer they voted on. A month can close between
+    // the offer and the ballot and materially change the trailing earnings.
+    return this.changePolicy(t, { owner: 'outside' }, by, false, price);
   }
-  private sold = false;
   /** What a person decided stands for half a year before the owners touch it. */
   private free(key: string, day: number): boolean { return (this.s.stand[key] ?? 0) <= day; }
   private giveUp(t: number, cuts: readonly Cut[], w: number): void {
@@ -722,6 +723,9 @@ export class Works {
 
   /** Changes how the works is run, from the last day it was worked. Refused when there is no money for it, or when somebody who has to agree does not. */
   set(t: number, change: Partial<WorksPolicy>, by: number, asked = false): Reply {
+    return this.changePolicy(t, change, by, asked);
+  }
+  private changePolicy(t: number, change: Partial<WorksPolicy>, by: number, asked: boolean, accepted?: number): Reply {
     const s = this.s, p = { ...s.policy, ...change }, day = dayOf(t);
     for (const k of Object.keys(p) as (keyof WorksPolicy)[]) if (p[k] === undefined) { if (k === 'first') delete p.first; else Object.assign(p, { [k]: s.policy[k] }); }
     if (!Number.isInteger(p.bays) || p.bays < 0 || p.bays > 4) return no('There are four bays.');
@@ -735,13 +739,13 @@ export class Works {
     if (s.notice && !taking) return no('It is closing. Somebody would have to take it on.');
     // Somebody who has come and asked for it does not say no to his own offer. He has a year in mind for the building, too.
     const his = taking && asked && p.owner === 'astley';
-    if (taking && !his) { const why = this.unwilling(day, p.owner); if (why) return no(why); }
+    if (taking && !his && accepted === undefined) { const why = this.unwilling(day, p.owner); if (why) return no(why); }
     // Head office comes with a plan. Every bay lit, all night, for as long as it pays.
     if (taking && p.owner === 'outside') { p.bays = change.bays ?? 4; p.night = change.night ?? true; p.ride = change.ride ?? 'none'; }
     const o = OWNERS[p.owner], fit = Math.max(0, p.bays - s.policy.bays) * FIT_OUT, theirs = taking && o.backing > 0;
     if (p.training > o.most.training) { if (taking) p.training = o.most.training; else return no(p.owner === 'outside' ? 'Head office will pay for one learner.' : 'There is nobody free to teach that many.'); }
     if (fit && !theirs && s.cash - this.accrued(day) < fit) return no(`There is no money to fit out another bay. It takes ${dollars(FIT_OUT)}.`);
-    if (taking) this.handOver(t, day, p.owner, by);
+    if (taking) this.handOver(t, day, p.owner, by, accepted);
     if (his) s.wants = day + 5 * 364 + between(0, 2 * 364, s.seed, 'wants', day);
     if (fit) { if (theirs) this.takeIn('capital', fit); this.bill('upkeep', fit, day + 14, 0); }
     const said: Partial<WorksPolicy> = {};
@@ -753,7 +757,7 @@ export class Works {
   }
   /** Why the other side of the table says no. Empty when they say yes. */
   private unwilling(day: number, to: Owner): string {
-    const s = this.s, year = this.recent(12), has = s.policy.owner; if (this.sold) return '';
+    const s = this.s, year = this.recent(12), has = s.policy.owner;
     // First whoever has it now. Nobody sells a thing that is paying, and nobody argues once notice is given.
     if (!s.notice && to !== has) {
       if (has === 'cooperative' && this.runway(day * DAY) >= OWNERS.cooperative.tight) return 'They put it to a show of hands, and kept it.';
@@ -772,7 +776,7 @@ export class Works {
     return '';
   }
   /** The keys change hands. Debts stay with the building unless the new owner clears them. */
-  private handOver(t: number, day: number, to: Owner, by: Pid): void {
+  private handOver(t: number, day: number, to: Owner, by: Pid, accepted?: number): void {
     const s = this.s, rich = to === 'astley' || to === 'outside', had = OWNERS[s.policy.owner];
     // Whoever put money in takes out what the works can do without.
     if (had.backing && s.policy.owner !== to) { const c = s.cash - this.accrued(day) - 4 * this.burn(); if (c > 0) { this.payOut('owners', c); this.say({ t, kind: 'paid', cents: c, note: 'owners', to: s.policy.owner }); } }
@@ -783,7 +787,8 @@ export class Works {
       if (to === 'outside') { if (s.bank) { this.payOut('repaid', s.bank); s.bank = 0; } for (const l of s.lent) { this.payOut('returned', l.cents); this.say({ t, kind: 'paid', pid: l.pid, cents: l.cents, note: 'loan' }); } s.lent = []; }
     }
     // What the old owners are paid never touches the works' money. `cents` is for the town to hand over.
-    this.say({ t, kind: 'sold', pid: by, note: to, cents: rich ? Math.max(0, cut(this.recent(12).result, 2, 1)) + 2800000 - s.wear * 1800 : 0 });
+    const cents = accepted ?? (rich ? Math.max(0, cut(this.recent(12).result, 2, 1)) + 2800000 - s.wear * 1800 : 0);
+    this.say({ t, kind: 'sold', pid: by, note: to, cents });
     s.notice = 0; s.poor = 0; s.sunk = 0; s.held = 0; s.back = 0; s.offer = 0; s.wants = 0; s.began = day;
   }
   /** Opening a shut works. It needs a building, a machine, money, and old wages settled. */

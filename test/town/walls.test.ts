@@ -7,7 +7,7 @@ import type { Town } from '../../src/core/town/index.ts';
 import { COLORS, FEATURES, USES } from '../../src/core/town/lots.ts';
 import { LOUDER } from '../../src/core/town/trace.ts';
 import type { PlaceView, TownEvent } from '../../src/core/town/types.ts';
-import { id, must, never, small, tables, town, towns, wednesday } from './kit.ts';
+import { id, must, never, SALE_TOWN, small, tables, town, towns, wednesday } from './kit.ts';
 
 const KEYS = (l: string): string[] => l.split(' ');
 const PLACES = KEYS('works bayFour office kitchen scrap slip gate yardPier pier ferry launch bridge hall square shelter bait fish grocer repair club hats bread lane school pump lamp green station clinic front rise marsh depot yard playSquare playRise playMarsh playDepot rail track');
@@ -119,5 +119,11 @@ test('one building, from the first page to the last and back a year at a time', 
   const loud = (l: TownEvent[]) => l.filter(e => e.kind === 'closed' || e.kind === 'opened').length; assert.equal(loud(few.pages), loud(all.pages), 'what mattered most is never what is left out'); assert.ok([...words].some(w => /is late for/.test(w)) && [...words].some(w => /away unfinished/.test(w)));
   const back = t.reel('works', { step: YEAR }); assert.equal(back.length, 21); back.forEach((f, i) => { if (i) { assert.equal(f.t, back[i - 1].t - YEAR); } assert.equal(f.place.use, t.place('works', f.t)!.use); assert.equal(f.place.worn, t.place('works', f.t)!.worn); assert.ok(f.pages.length <= 4 && f.pages.every(e => e.t <= f.t && e.t > f.t - YEAR)); }); assert.equal(back.reduce((n, f) => n + f.pages.length + f.more, 0), all.pages.length + all.left - t.history('works', { until: START, most: 2000 })!.pages.length);
   // The words it goes by when it has to choose are words the works still uses.
-  const left = new Set(LOUDER.map(x => x[0])); for (let seed = 1; seed <= 20 && left.size; seed++) for (const e of town(seed, 20).events({ kinds: ['works'], limit: 1e6 })) for (const w of left) if (e.note?.includes(w)) left.delete(w); assert.deepEqual([...left], [], 'nobody says these any more');
+  const left = new Set(LOUDER.map(x => x[0]));
+  for (const seed of [SALE_TOWN, ...Array.from({ length: 20 }, (_, i) => i + 1)]) {
+    for (const e of town(seed, 20).events({ kinds: ['works'], limit: 1e6 }))
+      for (const w of left) if (e.note?.includes(w)) left.delete(w);
+    if (!left.size) break;
+  }
+  assert.deepEqual([...left], [], 'nobody says these any more');
 });

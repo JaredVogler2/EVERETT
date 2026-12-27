@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { DAY, dayOf, minuteOf, START, YEAR } from '../../src/core/clock.ts';
 import type { Town } from '../../src/core/town/index.ts';
 import type { TownEvent } from '../../src/core/town/types.ts';
-import { faults, tables, town, towns, weekday } from './kit.ts';
+import { faults, SALE_TOWN, tables, town, towns, weekday } from './kit.ts';
 
 const y = (e: TownEvent): string => ((e.t - START) / YEAR).toFixed(1), said = (t: Town, re: RegExp, kinds: TownEvent['kind'][] = ['works']): TownEvent[] => t.events({ kinds, limit: 1e6 }).filter(e => re.test(e.note ?? '')).sort((a, b) => a.t - b.t || a.id - b.id);
 /** The same town, stopped the minute before something. */
@@ -29,7 +29,8 @@ test('some of the pay stays in the till: everybody who works there is owed it, a
 
 test('a number on a piece of paper, two or three weeks of talk, and a show of hands', () => {
   const say: string[] = [], years = 12, went = (x: Town, way: boolean): boolean => said(x, /^the hands voted/).some(e => { const m = /voted, (\d+) for .* (\d+) against/.exec(e.note!)!; return +m[1] > +m[2] === way; }); let sold = 0;
-  for (const seed of new Set([...towns(1, years, x => went(x, true)), ...towns(2, years, x => went(x, false))])) {
+  assert.ok(went(town(SALE_TOWN, years), true), 'a majority agreed to sell');
+  for (const seed of new Set([SALE_TOWN, ...towns(2, years, x => went(x, false))])) {
     const t = town(seed, years), votes = said(t, /^the hands voted/); assert.ok(votes.length);
     for (const e of votes) {
       const offer = said(t, /has made an offer for the works$/).filter(x => x.t < e.t).at(-1)!, [, yes, no] = /voted, (\d+) for selling the works and (\d+) against/.exec(e.note!)!.map(Number), days = (e.t - offer.t) / DAY; assert.ok(days > 10 && days < 26, `${days} days`); assert.ok(e.why.includes(offer.id)); assert.ok(weekday(e.t) < 5 && minuteOf(e.t) >= 18 * 60 && minuteOf(e.t) < 19 * 60, 'after the whistle'); assert.equal(e.spot, 'floor'); assert.ok(offer.t - said(t, /own the works now$|and the hands own it$/, ['works', 'opened']).filter(x => x.t < e.t).at(-1)!.t > 1.9 * YEAR, 'nobody asks in the first two years');
@@ -37,6 +38,9 @@ test('a number on a piece of paper, two or three weeks of talk, and a show of ha
       const purse = (x: Town): number => { const s = tables(x), h = new Set(crew.map(p => (s.people.house as ArrayLike<number>)[p])); return [...h].reduce((n, i) => n + (s.houses.cash as ArrayLike<number>)[i], 0); }, had = purse(was), all = was.money().all; was.advance(e.t); assert.equal(was.works.policy.owner, goes ? 'outside' : 'cooperative'); for (const p of e.who) assert.ok(was.person(p)!.memories.some(m => m.event === e.id || m.tone !== 0), 'they will remember which way it went');
       if (goes) {
         was.advance(e.t + 8 * DAY); assert.ok(purse(was) - had > e.n! * .5, `the money is shared out: ${purse(was) - had} of ${e.n}`); assert.ok(Math.abs(was.money().all - all) < .01, 'and none of it is new');
+        const paid = said(was, /^for the works$/, ['gave']).filter(x => x.t >= e.t);
+        assert.equal(e.n, offer.n);
+        assert.deepEqual(paid.map(x => x.n), [offer.n], 'one payment at the price the workers voted on');
         // Whose it is now leads back through that evening.
         const owner = was.place!('works')!.owner; assert.equal(owner.kind, 'outside'); assert.ok(was.because!(owner.event, { most: 60 })!.spine.some(x => x.id === e.id || x.why.includes(e.id)), 'sold because they voted for it');
       }

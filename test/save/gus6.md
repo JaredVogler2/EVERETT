@@ -57,9 +57,18 @@ in the archive command, change the seed from 7 to 22 and use the test label
 bytes. Its original checkpoint checksum is `d2d8d75f69e4ffe3`. The old town
 reached `ac20aa2c6cb91df0` and the old world reached `506b3b8d8aab9a25`.
 
-In both cases the expected checkpoint in the test comes from unpacking
-the saved world in the **old** code at `1632dac` and calling
-`world.digest('9')`. Only the rules label changes in this calculation.
-The old town already counted its passengers that morning. On resuming,
-the next count takes account of pupils absent from school. The checkpoint
-and any journeys already queued keep their original order.
+## The third file
+
+`gus9.everett` comes from `856869f` with seed 132 and build label
+`rules-9-856869f`. The export is 265,880 bytes. The sixteen answers lead to
+checkpoint `287cdcd74f2cfb3e`. The old town reached `f5f97a6525f67438`
+and the world reached `ab28f6b910c5b019`.
+
+The expected checksums in the test come from opening all three files with
+`keeper.importFile` at `856869f`, unpacking `doc.shelves.a.world` with
+`unpackWorld` from `src/core/world.ts`, and calling `world.digest('10')`.
+Check `world.digest(doc.stamp.rules)` against the original saved checksum
+first. Only the rules label changes in that calculation. The checkpoint
+keeps the passengers already counted that morning and the journeys already
+queued. Future trips count pupils absent from school. If the workers vote
+to sell in the future, the buyer pays the offer they voted on.

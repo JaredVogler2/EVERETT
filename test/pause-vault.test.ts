@@ -47,8 +47,12 @@ test('a file is looked at before anything changes, and opens as the same town', 
   for (const [bad, why] of [[new Blob(['a holiday photo, more or less, and some more of it']), WORDS.foreign], [new Blob([]), WORDS.empty], [out.file.slice(0, out.file.size - 60), WORDS.short]] as const) { const no = await ask(two, { do: 'bring', file: bad }); assert.ok(!no.ok); assert.equal(no.why, why); }
 });
 
-for (const [version, seed, sum] of [[6, 7, '6dab9c47074d5e54'], [8, 22, '771edba9467cb305']] as const)
-test(`a rules ${version} export keeps the old crossing, forks on rules 9 and opens in a fresh drawer`, async () => {
+for (const [version, seed, sum] of [
+  [6, 7, '9f609449bb4f4724'],
+  [8, 22, '05f143d56112b766'],
+  [9, 132, '01cea3a4e1466277'],
+] as const)
+test(`a rules ${version} export keeps the old crossing, forks on rules 10 and opens in a fresh drawer`, async () => {
   // Produced by the old Game and Keeper, not a current-world fixture with
   // its number changed. See test/save/gus6.md for the exact export.
   const old = new Blob([new Uint8Array(await readFile(new URL(`./save/gus${version}.everett`, import.meta.url)))]);
@@ -59,10 +63,10 @@ test(`a rules ${version} export keeps the old crossing, forks on rules 9 and ope
   assert.ok(r.ok);
   assert.deepEqual([r.frame.view.key, r.frame.length, r.short], ['gus2/round', 16, undefined]);
   const saved = await first.ask({ k: 'save' }), original = r.frame.here;
-  assert.equal(saved.doc.rules, '9');
+  assert.equal(saved.doc.rules, '10');
   assert.equal(saved.doc.seed, seed);
-  // Just replaying the 16 answers under the new rules reaches the same
-  // question but a different checkpoint. Inspect the one we actually kept.
+  // Replay can reach the same question with a different past. Inspect
+  // the checkpoint we actually kept, including the old town and people.
   assert.equal(saved.shelves[original].world.t, 414365);
   assert.equal(saved.shelves[original].sum, sum);
   const before = await first.ask({ k: 'digest' });

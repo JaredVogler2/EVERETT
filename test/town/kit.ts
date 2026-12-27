@@ -6,6 +6,9 @@ import { SPOTS } from '../../src/core/places.ts';
 import { FIXTURE, Town } from '../../src/core/town/index.ts';
 import type { TownCommand } from '../../src/core/town/types.ts';
 
+// The first majority sale in the first twelve years of towns 1–132
+// under rules 9. Vote and sale are left to the simulation in every test.
+export const SALE_TOWN = 132;
 const made = new Map<string, Town>();
 /** A copy of a town at a certain age, lived through once however many tests want it. */
 export function town(seed: number, years = 0, residents?: number): Town {
