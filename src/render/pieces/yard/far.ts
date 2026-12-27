@@ -5,13 +5,13 @@ import { LAND } from '../../../core/places.ts';
 import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
 import { Q, hash, mix, panel, plate, tint } from './bits.ts';
-import { POLES, slipAt } from './ground.ts';
+import { OUT, POLES, slipAt } from './ground.ts';
 import { DOOR, H, HOLES, LOOKOUT, MONITOR, RIDGE, ROOFLIGHTS, SIGNS, UP, Y, num, shutUp, slopeAt, word, type Hole, type Sign } from './plan.ts';
 
 const { PI } = Math, GX = LAND.gate, SHORE = LAND.westShore, K = LAND.kitchen, EAVE = 4.72, PEAK = 6.45, MID = (K.z0 + K.z1) / 2;
 /** The one that matters: Linus's end of the long window, seen through the east wall. */
 const OFFICE_PANE: Hole = HOLES.east.find(h => h.a === -1.0)!;
-const GRASS = tint(P.grassy, 0x7f7c50, 0.4), REED = tint(P.reed, 0x6f6a44, 0.55), WORN = tint(P.pier, 0x4b4238, 0.45);
+const GRASS: Paint = { c: 0x767350, m: M.ground, v: 5 }, REED = tint(P.reed, 0x6f6a44, 0.55), WORN = tint(P.pier, 0x4b4238, 0.45);
 const DUSK: Paint = { c: 0x6d4b30, m: M.glass, vary: 0.02 }, DARK: Paint = { c: 0x4b4f55, m: M.glass, vary: 0.03 };
 
 /** Same quad facing a chosen way. `s` runs left to right as you look at it from outside. */
@@ -39,14 +39,14 @@ export function yardLamp(): Mesh {
 }
 
 function land(k: Kit) {
-  for (const [x0, z0, x1, z1, c] of [[-330, -60, -272, -34, GRASS], [-272, -60, -247, -34, GRASS], [-330, 14, -292, 45, GRASS], [-292, 25, -258, 45, GRASS], [-272, -34, -247, -11, Q.slab], [-272, -11, -247, 14, Q.slabPale], [-292, 8, -272, 25, Q.slab], [-272, 14, -247, 40, Q.slab], [-247, -60, SHORE, -27.8, GRASS], [-247, 2.9, SHORE, 21, Q.ballast], [-247, 21, SHORE, 45, GRASS], [-247, -16.2, SHORE, -2.9, Q.ballast]] as const) { k.paint({ ...c, vary: 0.05 }); flat(k, x0, z0, x1, z1, Y); }
+  for (const [x0, z0, x1, z1, c] of [[-330, -60, -272, -34, GRASS], [-272, -60, -247, -34, GRASS], [-330, 14, -292, 45, GRASS], [-292, 25, -258, 45, GRASS], [-272, -34, -247, -11, OUT.slab], [-272, -11, -247, 14, OUT.pale], [-292, 8, -272, 25, OUT.slab], [-272, 14, -247, 40, OUT.slab], [-247, -60, SHORE, -27.8, GRASS], [-247, 2.9, SHORE, 21, OUT.ballast], [-247, 21, SHORE, 45, GRASS], [-247, -16.2, SHORE, -2.9, OUT.ballast]] as const) { k.paint({ ...c, vary: 0.05 }); flat(k, x0, z0, x1, z1, Y); }
   k.paint(P.iron); for (const s of [-0.72, 0.72]) k.box(0.07, 0.12, 105, LAND.track + s, Y, -7.5, { bottom: true });
   // Timber where boats come alongside, mud where they do not.
   const wall = (z0: number, z1: number) => { const n = Math.round((z1 - z0) / 2.6); for (let i = 0; i < n; i++) { const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n, h = 0.45 + hash(i, 4) * 0.2; k.paint({ ...P.slime, vary: 0.12 }); east(k, SHORE, a, b, -0.6, h); k.paint({ ...P.pile, vary: 0.14 }); east(k, SHORE, a, b, h, Y); k.paint(P.pile).box(0.26, 2.6, 0.26, SHORE + 0.24, Y - 2.3, (a + b) / 2, { bottom: true }); } k.paint(P.timber).box(0.34, 0.24, z1 - z0, SHORE - 0.1, Y - 0.08, (z0 + z1) / 2); }; wall(-16.2, -2.75); wall(2.75, 21);
   for (const [z0, z1] of [[-60, -27.8], [21, 45]] as const) { const n = Math.round((z1 - z0) / 4), at = (z: number, t: number): V3 => [SHORE - 1.4 + t * 4.4 + (t > 0.2 ? Math.sin(z * 0.7) * 0.5 + (hash(z, 6) - 0.5) * 0.9 : 0), t < 0.05 ? Y - 0.02 : Y - 0.12 - 2.5 * t * t - 0.35 * t, z]; for (let i = 0; i < n; i++) for (const [a, b, c] of [[0, 0.35, GRASS], [0.35, 0.72, P.mud], [0.72, 1.05, P.slime]] as const) { const p = z0 + (z1 - z0) * i / n, q = z0 + (z1 - z0) * (i + 1) / n; k.paint({ ...c, vary: 0.13 }).quad(at(q, a), at(q, b), at(p, b), at(p, a)); }
     k.paint({ ...REED, wind: 0.3 }); for (let i = 0; i < n * 5; i++) { const z = z0 + k.rand() * (z1 - z0), p = at(z, 0.55 + k.rand() * 0.4), h = 1 + k.rand() * 0.6; k.tri([p[0], p[1] - 0.1, z + 0.16], [p[0], p[1] - 0.1, z - 0.16], [p[0] + 0.1, p[1] + h, z + (k.rand() - 0.5) * 0.5]); } }
   // The slip.
-  const { z, w } = LAND.slipway, c0 = -242.6, c1 = -229.4; k.paint({ ...Q.slab, c: 0x7b7568 }); flat(k, -247, z - w / 2, c0, z + w / 2, Y); for (const [a, b, c] of [[0, 0.45, WORN], [0.45, 0.72, P.slime], [0.72, 1, P.slime]] as const) { const x0 = c0 + (c1 - c0) * a, x1 = c0 + (c1 - c0) * b; k.paint({ ...c, vary: 0.05 }).quad([x0, slipAt(x0), z + w / 2], [x1, slipAt(x1), z + w / 2], [x1, slipAt(x1), z - w / 2], [x0, slipAt(x0), z - w / 2]); }
+  const { z, w } = LAND.slipway, c0 = -242.6, c1 = -229.4; k.paint({ ...OUT.slab, c: 0x7b7568 }); flat(k, -247, z - w / 2, c0, z + w / 2, Y); for (const [a, b, c] of [[0, 0.45, WORN], [0.45, 0.72, P.slime], [0.72, 1, P.slime]] as const) { const x0 = c0 + (c1 - c0) * a, x1 = c0 + (c1 - c0) * b; k.paint({ ...c, vary: 0.05 }).quad([x0, slipAt(x0), z + w / 2], [x1, slipAt(x1), z + w / 2], [x1, slipAt(x1), z - w / 2], [x0, slipAt(x0), z - w / 2]); }
   for (const s of [-1, 1]) { k.paint(P.concrete).beam([-247, Y + 0.02, z + s * (w / 2 + 0.14)], [c0, Y + 0.02, z + s * (w / 2 + 0.14)], 0.3, 0.24).beam([c0, Y + 0.02, z + s * (w / 2 + 0.14)], [c1, slipAt(c1) + 0.05, z + s * (w / 2 + 0.14)], 0.3, 0.24); k.paint(P.iron).beam([c0, Y + 0.04, z + s * 1.25], [c1, slipAt(c1) + 0.05, z + s * 1.25], 0.08, 0.05); }
 }
 
@@ -101,7 +101,7 @@ function name(k: Kit, sign: Sign, kept: number) {
 function doors(k: Kit) { const n = 4, w = (DOOR.z1 - DOOR.z0) / n; for (let i = 0; i < n; i++) { const a = DOOR.z0 + w * i, b = a + w; k.paint(tint(P.teal, 0x23383a, 0.55 + hash(i, 5) * 0.2)); east(k, H.x1 + 0.12, a, b, Y, DOOR.top); k.paint(P.white); for (const y of [Y + 0.05, Y + 2.05, DOOR.top - 1.55, DOOR.top - 0.2]) east(k, H.x1 + 0.14, a, b, y, y + 0.16); for (const z of [a, b - 0.15]) east(k, H.x1 + 0.14, z, z + 0.15, Y, DOOR.top); } }
 /** What shows through the doors. Floor, dark, and the far windows with the sky in them. */
 function inside(k: Kit, lit: number) {
-  k.openSky(0.4); k.paint({ ...Q.slab, c: 0x77716a }); flat(k, H.x0 + 0.3, -33.8, H.x1, -4, Y + 0.02); k.openSky(0.2); k.paint({ c: 0x4a4038, m: M.wood, vary: 0.04 }); east(k, H.x0 + 0.3, -33.8, -4, Y, H.eave); k.paint(Q.dado); east(k, H.x0 + 0.34, -33.8, -4, Y, 3.3);
+  k.openSky(0.4); k.paint({ ...OUT.slab, c: 0x77716a }); flat(k, H.x0 + 0.3, -33.8, H.x1, -4, Y + 0.02); k.openSky(0.2); k.paint({ c: 0x4a4038, m: M.wood, vary: 0.04 }); east(k, H.x0 + 0.3, -33.8, -4, Y, H.eave); k.paint(Q.dado); east(k, H.x0 + 0.34, -33.8, -4, Y, 3.3);
   k.openSky(1); for (const h of HOLES.west) if ((h.kind === 'low' || h.kind === 'high') && h.a < -5) for (let i = 0; i < 2; i++) { const w = (h.b - h.a) / 2; k.paint({ c: hash(h.a, i, h.y0) < 0.12 ? 0x8a7552 : 0xb4c0c4, m: M.paint, vary: 0.04 }); east(k, H.x0 + 0.36, h.a + w * i + 0.05, h.a + w * (i + 1) - 0.05, h.y0, h.y1); }
   k.openSky(0.3); k.paint(Q.steelRed); for (const x of [-300, -288, -276]) { k.box(0.24, H.eave - Y - 0.5, 0.24, x, Y, -33.6, { bottom: true, top: true }); k.box(0.16, 0.2, 30, x, 8.4, -19); } k.box(38, 0.24, 0.2, -291, 8.1, -21);
   // The one that is nearly ready.

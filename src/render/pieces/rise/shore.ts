@@ -1,22 +1,31 @@
 // Everything the town doesn't own. Marsh that is sea twice a day, a railway on a
 // bank, two chimneys that belong to somebody else, and air.
-import { bed, dry, height, railAt, ROAD, trestle } from '../../land/chart.ts';
+import { BANK, bed, dry, height, railAt, ROAD, shoulder, trestle } from '../../land/chart.ts';
 import { forest } from '../../land/forest.ts';
 import { grass } from '../../land/grass.ts';
 import { lay } from '../../land/lay.ts';
 import { nursery } from '../../land/nursery.ts';
 import { Kit, M, weld, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { scrub } from '../grow.ts';
+import { LAWN, TARMAC, ease, grassC, patchy, shade, thin, wornTo } from '../../land/spread.ts';
 import { P } from '../palette.ts';
 import { afar, stick, walkFar } from '../water/bits.ts';
 import { rank } from '../water/dock.ts';
 import { bench, HALF, hash, lerp, TAU, tint } from './bits.ts';
 
+// ---- the road to Marsh Row, and on past it to the station
+/** Nobody has mended it in years, and the bank it stands on is as wide as it needs to be and no wider. */
+function marshRoad(k: Kit): void {
+  const at: { x: number; z: number; y: number }[] = []; ROAD.forEach(([x, z], i) => { const y = i < 6 ? 2.2 : dry(x, z) + .12; if (!i) { at.push({ x, z, y }); return; } const p = at[at.length - 1], n = Math.max(1, Math.round(Math.hypot(x - p.x, z - p.z) / (i < 6 ? 4 : 26))), { x: a, z: b, y: c } = p; for (let j = 1; j <= n; j++) at.push({ x: lerp(a, x, j / n), z: lerp(b, z, j / n), y: lerp(c, y, j / n) }); });
+  const last = at.length - 1, side = at.map((_, i) => { const a = at[Math.max(0, i - 1)], b = at[Math.min(last, i + 1)], l = Math.hypot(b.x - a.x, b.z - a.z); return [-(b.z - a.z) / l, (b.x - a.x) / l] as const; });
+  const run = (paint: Paint, offs: readonly number[], put: (x: number, z: number, o: number, y: number) => { y: number; bare: number; c: number }): void => { const id = k.paint(paint).wears.id; k.net(last, offs.length - 1, (r, c) => { const p = at[r], [u, v] = side[r], o = offs[c], w = Math.abs(o) > 2.5 && Math.abs(o) < 4 ? o + Math.sign(o) * .5 * (patchy(r * 1.7 + (o > 0 ? 40 : 0), 3, 1) - .5) : o, x = p.x + u * w, z = p.z + v * w, s = put(x, z, Math.abs(o), p.y); return { p: [x, s.y, z], n: [0, 1, 0], u: x, v: -z, worn: wornTo(id, s.bare), c: s.c }; }); };
+  run(TARMAC, [-2.95, -2.5, -1.5, 0, 1.5, 2.5, 2.95], (x, z, o, y) => ({ y: y + .03 - .012 * o * o * .6, bare: Math.min(1, Math.max(ease(1.7, 2.95, o) * (.45 + 1.1 * patchy(x, z, 1.8)), .5 * ease(.55, .8, patchy(x, z, 2.7)), o > 2.9 ? 1 : 0)), c: shade(TARMAC.c, 0x6d675f, patchy(x, z, 6)) }));
+  for (const s of [-1, 1]) run(LAWN, (s < 0 ? BANK.map(o => -o).reverse() : BANK), (x, z, o, y) => { const h = shoulder(x, z, o, y), bare = Math.max(thin(x, z), 1 - ease(2.6, 4.6 + 1.7 * patchy(x, z, 1.5), o), 1 - ease(.9, 1.6, h)); return { y: h + .03 * (1 - bare), bare, c: grassC(x, z, bare) }; });
+}
 // ---- what people left out here
 function things(k: Kit) {
   const RUST = tint(P.iron9, 0x7d5f4c), PLANK: Paint = { c: 0x7c7263, m: M.wood, vary: 0.08 };
-  // The road down to Marsh Row, and on past it to the station.
-  k.paint(tint(P.road, 0x5d5752)); const road: V3[] = ROAD.map(([x, z], i): V3 => [x, i < 6 ? 2.2 : dry(x, z) + .12, z]); for (let i = 0; i + 1 < road.length; i++) { const [a, b] = [road[i], road[i + 1]], l = Math.hypot(b[0] - a[0], b[2] - a[2]), ox = -(b[2] - a[2]) / l * 2.9, oz = (b[0] - a[0]) / l * 2.9; k.quad([a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz], [b[0] - ox, b[1], b[2] - oz], [a[0] - ox, a[1], a[2] - oz]); }
+  marshRoad(k);
   // A duck blind, with its walk. Nobody admits to it.
   walkFar(k, [203.4, 1.05, -165.8], [246, 1.05, -166.6], { w: .85, foot: (x, z) => height(x, z) - .4, gone: [4, 5], every: 3.4 }); k.at(201, 0, -166, .12, k => {
     k.paint(PLANK).box(3.6, .12, 2.5, 0, .98, 0); for (const x of [-1.6, 1.6]) for (const z of [-1.1, 1.1]) stick(k, x, z, height(201, -166) - .5, 1, .08); k.paint({ c: 0x6b6148, m: M.wood, v: 2, vary: .08 }).box(3.5, 1.25, .06, 0, 1.1, -1.2, { bottom: true }).box(.06, 1.25, 2.4, -1.72, 1.1, 0, { bottom: true }).box(.06, 1.25, 1.5, 1.72, 1.1, -.45, { bottom: true }).box(3.5, .8, .06, 0, 1.1, 1.2, { bottom: true }); k.quad([-1.95, 2.3, .35], [1.95, 2.3, .35], [1.95, 2.62, -1.4], [-1.95, 2.62, -1.4]).quad([-1.95, 2.28, -1.4], [1.95, 2.28, -1.4], [1.95, 2.26, .35], [-1.95, 2.26, .35]);
@@ -44,7 +53,7 @@ function things(k: Kit) {
       if (wet) {
         // Legs in the creek, two that lean and two that don't, and a cap across them.
         const x = railAt(z); k.paint(tint(P.timber, 0x584c40)).box(3.6, .32, .32, x, 1.44, z).box(.30, .36, 4.1, x - .75, 1.70, z + s * 2).box(.30, .36, 4.1, x + .75, 1.70, z + s * 2); for (const o of [-1.5, -.6, .6, 1.5]) k.tube([[x + o * (Math.abs(o) > 1 ? 1.35 : 1), -2.6, z], [x + o, 1.5, z]], .15, 5, false); k.beam([x - 1.8, -.2, z + .12], [x + 1.6, 1.3, z + .12], .16, .07).beam([x + 1.8, -.2, z - .12], [x - 1.6, 1.3, z - .12], .16, .07);
-      } else k.paint({ c: 0x857c70, m: M.ground, v: 8, vary: .06 }), flat(z, e, -1.9, 1.9, 2.0);
+      } else { const id = k.paint({ c: 0x857c70, m: M.ground, v: 8, vary: 0 }).wears.id, os = s > 0 ? [-2.7, -1.7, 1.7, 2.7] : [-2.7, -1.7, 1.7, 2.7]; k.net(s > 0 ? 3 : 3, 1, (r, c) => { const t = (c === 0) === (s > 0) ? z : e, o = os[r]; return { p: [railAt(t) + o, Math.abs(o) > 2 ? Math.max(-.6, Math.min(1.93, height(railAt(t) + o, t) - .04)) : 2, t], n: [0, 1, 0], u: o, v: -t, worn: wornTo(id, Math.abs(o) > 2 ? 1 : .12) }; }); }
       if (d < 130) for (const r of [-.7525, .7525]) { k.paint(tint(P.steel, 0x8a7d72)); flat(z, e, r - .035, r + .035, 2.12); k.paint(tint(P.iron, 0x5a4a40)); for (const o of [-1, 1]) { const y = s * o > 0 ? [2.0, 2.12] : [2.12, 2.0]; flat(z, e, r + o * .035, r + o * .0351, y[0], y[1]); } }
       if (d < 130 || wet) { k.paint({ ...P.pile, vary: .2 }); for (let i = 0; i < long / .76; i++) { const t = z + s * (.3 + i * .76), x = railAt(t); k.quad([x - 1.3, 2.045, t + .12], [x + 1.3, 2.045, t + .12], [x + 1.3, 2.045, t - .12], [x - 1.3, 2.045, t - .12]); if (wet) k.quad([x + 1.3, 2.045, t + .12], [x + 1.3, 1.88, t + .12], [x + 1.3, 1.88, t - .12], [x + 1.3, 2.045, t - .12]); } }
     }

@@ -261,10 +261,10 @@ export class Kit {
   private face(a: number, b: number, c: number) { this.idx[this.ni++] = a; this.idx[this.ni++] = b; this.idx[this.ni++] = c; }
 
   /** A net of corners, `rows` by `cols` meshes of it, for whatever has to say for itself where its pattern lies: bark round a limb, or a leaf that isn't flat. Counter-clockwise from the front when u goes right and v goes up. */
-  net(rows: number, cols: number, at: (r: number, c: number) => { p: V3; n: V3; u: number; v: number; dim?: number; /** Of the paint's own. */ wind?: number; /** 0 a whole leaf, 1 none of it left: for the ragged end of something. */ thin?: number }): this {
-    const leaf = this.cur.m === M.leaf && this.cur.v >= 4; this.shade(); this.grow((rows + 1) * (cols + 1), leaf ? 0 : rows * cols * 6); const s = this.nv, w = cols + 1, w0 = this.cur.wind;
-    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) { const q = at(r, c); this.cur.wind = min1(w0 * (q.wind ?? 1)); const i = this.vert(q.p, q.n, q.u, q.v, q.dim ?? 1); if (q.thin) this.mor[i * 4 + 3] = Math.round(q.thin * 255); } this.cur.wind = w0;
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = s + r * w + c; if (leaf) this.grown.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); else { this.face(a, a + 1, a + w + 1); this.face(a, a + w + 1, a + w); } }
+  net(rows: number, cols: number, at: (r: number, c: number) => { p: V3; n: V3; u: number; v: number; dim?: number; /** Of the paint's own. */ wind?: number; /** 0 a whole leaf, 1 none of it left: for the ragged end of something. */ thin?: number; /** Here, instead of everywhere: how worn, how damp and what color, for ground (land/spread.ts). */ worn?: number; damp?: number; c?: number; /** No mesh is laid that touches this corner. */ out?: boolean }): this {
+    const leaf = this.cur.m === M.leaf && this.cur.v >= 4; this.shade(); this.grow((rows + 1) * (cols + 1), leaf ? 0 : rows * cols * 6); const s = this.nv, w = cols + 1, w0 = this.cur.wind, gaps = new Set<number>();
+    for (let r = 0; r <= rows; r++) for (let c = 0; c <= cols; c++) { const q = at(r, c); this.cur.wind = min1(w0 * (q.wind ?? 1)); const i = this.vert(q.p, q.n, q.u, q.v, q.dim ?? 1); if (q.thin) this.mor[i * 4 + 3] = Math.round(q.thin * 255); if (q.worn !== undefined) this.mor[i * 4] = Math.round(q.worn * 255); if (q.damp !== undefined) this.mor[i * 4 + 2] = Math.round(q.damp * 255); if (q.c !== undefined) for (let j = 0; j < 3; j++) this.col[i * 4 + j] = q.c >> 16 - 8 * j & 255; if (q.out) gaps.add(i); } this.cur.wind = w0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const a = s + r * w + c; if (gaps.size && (gaps.has(a) || gaps.has(a + 1) || gaps.has(a + w) || gaps.has(a + w + 1))) continue; if (leaf) this.grown.push(a, a + 1, a + w + 1, a, a + w + 1, a + w); else { this.face(a, a + 1, a + w + 1); this.face(a, a + w + 1, a + w); } }
     return this;
   }
   /**

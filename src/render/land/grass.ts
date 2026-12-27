@@ -14,7 +14,7 @@ export function grass(k: Kit, fine = 1): number {
     for (let x = x0; x < x1; x += step) {
       const px = x + roll() * step, pz = r.way * (s + roll() * step), h = height(px, pz); if (h < .04 || h > 1.25) continue; const far = away(px, pz), t = tall(px, pz, h) * (1 - .6 * clamp((far - 190) / 120)); if (t < .2) continue;
       // Black rush higher up, where the tide only comes on a full moon: gray, stiff, and sharp enough to remember.
-      const rush = h > .62, g = noise(px * .031, pz * .031 + 4), high = t * (.84 + .36 * roll()), w = step * (1.9 + .8 * roll()), tile = w / (high * 1.05), u = roll(), near = far < 90, cols = near ? 3 : 2;
+      const rush = h > .62, g = noise(px * .031, pz * .031 + 4), high = t * (.84 + .36 * roll()), w = step * (1.6 + .7 * roll()), tile = w / (high * 1.05), u = roll(), near = far < 90, cols = near ? 3 : 2;
       // Where the ground falls to the water it grows in a line along the edge, and everywhere else any way it likes.
       const gx = height(px + 1, pz) - height(px - 1, pz), gz = height(px, pz + 1) - height(px, pz - 1), fall = Math.hypot(gx, gz), yaw = fall > .12 ? Math.atan2(gx, gz) + (roll() - .5) * .7 : roll() * Math.PI, c = Math.cos(yaw), q = Math.sin(yaw);
       k.paint(rush ? { ...GREEN.cord, c: mix(0x7d7759, 0x6a6b4d, g), vary: .05, wind: .16 } : { ...GREEN.cord, c: mix(mix(0xa79c62, 0x8d9156, g), 0x7c8a4e, clamp((t - .75) * 1.1)), vary: .05, wind: .30 });

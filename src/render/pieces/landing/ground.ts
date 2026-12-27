@@ -1,15 +1,28 @@
 // The town side of the Cut, from the weed on the quay to the kerb of Front
 // Street. Laid by one generation and mended by four.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
+import { LAWN, SANDY, STRAW, TARMAC, JOINT, clamp, ease, grassC, heap, off, patchy, shade, slab, spread, thin, threads, trail } from '../../land/spread.ts';
 import { P } from '../palette.ts';
-import { bleed, bulb, face, finish, gooseneck, HALF, note, SOFT, TAU, tint, weed } from './bits.ts';
+import { SOIL } from '../../surfaces.ts';
+import { bulb, face, finish, gooseneck, HALF, note, TAU, tint } from './bits.ts';
 import { flat, ramp, SITE } from './plan.ts';
 import { GREEN, bush } from '../grow.ts';
 
 const S = SITE, Y = S.y, UP = S.up, N = S.notch.z;
 export const QUAY: Paint = { c: 0x8d877c, m: M.ground, vary: 0.1 }, WALL: Paint = { c: 0x7d766b, m: M.stone, vary: 0.13 }, DAMP: Paint = { c: 0x54574a, m: M.stone, vary: 0.14 }, WEED: Paint = { c: 0x36402b, m: M.stone, vary: 0.2 };
-const PAVER: Paint = { c: 0x7f6656, m: M.brick, vary: 0.1 }, SLAB: Paint = { c: 0x958d80, m: M.ground, vary: 0.09 }, TAR: Paint = { c: 0x756f67, m: M.ground, vary: 0.05 }, JOINT: Paint = { c: 0x3a342d, m: M.ground, vary: 0 };
-export const PATCH: Paint = { c: 0x57504c, m: M.ground, vary: 0.05 }, SHELL: Paint = { c: 0xb0a488, m: M.ground, vary: 0.08 }, GRASS: Paint = { c: 0x626a47, m: M.ground, vary: 0.045 };
+const PAVER: Paint = { c: 0x7f6656, m: M.ground, v: 13, vary: 0.1 }, SLAB: Paint = { c: 0x958d80, m: M.ground, vary: 0.09 }, TAR: Paint = { c: 0x5f5a55, m: M.ground, v: 1, vary: 0 };
+/** Dead cordgrass in a line, at the height the river last thought of. */
+export const WRACK: Paint = { c: 0x6f6147, m: M.ground, v: 9 };
+export const PATCH: Paint = { c: 0x57504c, m: M.ground, v: 1, vary: 0.05 }, SHELL: Paint = { c: 0xb0a488, m: M.ground, v: 7, vary: 0 }, GRASS = LAWN;
+
+/** Where people walk, instead of where they were meant to. The door of the hall has had shell put down for it, and so has its front. */
+const DOOR: readonly V2[] = [[221.35, 14.3], [222.1, 18], [223.2, 22], [223.9, 25.2]], FRONT: readonly V2[] = [[217.7, 24.2], [224, 23.95], [233, 24.1], [244.6, 23.9]], TRODDEN: readonly (readonly [readonly V2[], number])[] = [[DOOR, 1.05], [FRONT, 1.1], [[[217.55, 14.6], [217.7, 30], [217.6, 41], [219.4, 47], [218.9, 60]], 0.45], [[[245, 16.3], [241.2, 18.9], [237.6, 23]], 0.2], [[[218, 41.2], [223.5, 41], [231, 44.5], [234, 47]], 0.35]], LOT = { x0: 230.2, x1: 245.2, z0: 45.6, z1: 57 };
+/** How much of the grass south of the square is gone: under feet, along whatever is hard, and here and there for no reason anybody knows. */
+export function bareAt(x: number, z: number): number {
+  const q = patchy(x + 40, z - 9, 0.9), hem = Math.min(x - S.quay, x < 227 ? z - 14.6 : Math.min(z - 15.62, x - 227 + Math.max(0, z - 15.6)), S.street - x, z < 26 ? 25.1 - z : z > 39 ? Math.max(z - 40.05, 0) : 220.02 - x, 60 - z), near = (d: number, w: number) => 1 - ease(w, w + 0.35 + 0.8 * q, d); let b = thin(x, z); b = Math.max(b, 1 - ease(-0.05, 0.2 + 0.6 * q, hem), near(Math.max(LOT.x0 - x, LOT.z0 - z, z - LOT.z1), 0)); for (const [line, half] of TRODDEN) b = Math.max(b, near(off(x, z, line), half)); return b;
+}
+/** Sand on the stones: what the grass lets go of, what comes up from the shore, and what nobody sweeps out of a corner. */
+const sandy = (x: number, z: number): number => { const n = patchy(x, z, 1.9), near = (d: number, w: number) => 1 - ease(0, w, d), lawn = Math.max(z > 14.6 ? near(Math.abs(x - S.quay), 1.5) : 0, x < 227 ? near(Math.abs(z - 14.6), 1.6) : near(Math.abs(z - 15.6), 0.9), 0.9 * near(Math.hypot(x - 221.4, z - 14.4), 3.4)), north = Math.max(near(Math.abs(z - S.north), 2.2), x > 224 ? near(Math.abs(z + 17.2), 1.1) : 0), oak = near(Math.hypot(x - S.oak.x, z - S.oak.z) - 2.6, 1.4); return clamp(Math.max(lawn, north, oak) * (0.34 + 0.8 * n) + 0.3 * ease(0.6, 0.85, n)); };
 
 /** Slabs in rows, laid by hand and settled since. `skip` leaves room for whatever is there already. */
 function pave(k: Kit, x0: number, z0: number, x1: number, z1: number, y: number, w: number, d: number, paint: Paint, skip: (x: number, z: number) => boolean = () => false, sink = 0.006, joint = 0.014) {
@@ -17,7 +30,7 @@ function pave(k: Kit, x0: number, z0: number, x1: number, z1: number, y: number,
   for (let i = 0; i < rows; i++) for (let z = z0 - k.rand() * d * 0.6; z < z1;) {
     const e = z + d * (0.7 + k.rand() * 0.65), a = Math.max(z, z0) + joint / 2, b = Math.min(e, z1) - joint / 2, l = x0 + i * sx + joint / 2, r = l + sx - joint; z = e;
     if (b - a < 0.06 || skip((l + r) / 2, (a + b) / 2)) continue;
-    k.paint(paint).quad([l, j(), b], [r, j(), b], [r, j(), a], [l, j(), a]);
+    slab(k.paint(paint), l, a, r, b, j, sandy);
   }
 }
 /** Flat thing lying on the ground. */
@@ -81,11 +94,11 @@ function quayWall(k: Kit) {
 /** The square proper: brick where it has lasted, whatever was going where it has not. */
 function square(k: Kit) {
   const st = S.steps;
-  k.paint(JOINT); lay(k, S.wall + 0.4, S.north, st.x + 0.02, st.end, Y - 0.028); lay(k, S.wall + 0.4, st.z0, st.x + 0.02, -N, Y - 0.028); lay(k, S.wall + 0.4, N, st.x + 0.02, 60, Y - 0.028); lay(k, st.x + 0.02, S.north, 216.06, -N, Y - 0.028); lay(k, st.x + 0.02, N, 216.06, 25.2, Y - 0.028); lay(k, 216.06, S.north, 227, 25.2, Y - 0.028);
+  k.paint(JOINT); lay(k, S.wall + 0.4, S.north, st.x + 0.02, st.end, Y - 0.0135); lay(k, S.wall + 0.4, st.z0, st.x + 0.02, -N, Y - 0.0135); lay(k, S.wall + 0.4, N, st.x + 0.02, 60, Y - 0.0135); lay(k, st.x + 0.02, S.north, 216.06, -N, Y - 0.0135); lay(k, st.x + 0.02, N, 216.06, 25.2, Y - 0.0135); lay(k, 216.06, S.north, 227, 25.2, Y - 0.0135);
   // Lower stones where the pier comes ashore.
   k.paint(DAMP); lay(k, S.wall, -N, 216.1, N, 1.74); k.quad([216.08, 1.7, N], [216.08, 1.7, -N], [216.08, Y - 0.01, -N], [216.08, Y - 0.01, N]).quad([S.wall, 1.7, -N], [216.1, 1.7, -N], [216.1, Y, -N], [S.wall, Y, -N]).quad([216.1, 1.7, N], [S.wall, 1.7, N], [S.wall, Y, N], [216.1, Y, N]);
   // Quay stones, big and old, from before there was a square.
-  k.paint(JOINT); lay(k, S.wall + 0.66, S.north, S.quay, st.end - 0.4, Y - 0.03); lay(k, st.x + 0.44, st.end - 0.4, S.quay, st.z0 + 0.1, Y - 0.03); lay(k, S.wall + 0.66, st.z0 + 0.1, S.quay, -N - 0.3, Y - 0.03); lay(k, 216.2, -N - 0.3, S.quay, N + 0.3, Y - 0.03); lay(k, S.wall + 0.66, N + 0.3, S.quay, 60, Y - 0.03);
+  k.paint(JOINT); lay(k, S.wall + 0.66, S.north, S.quay, st.end - 0.4, Y - 0.0155); lay(k, st.x + 0.44, st.end - 0.4, S.quay, st.z0 + 0.1, Y - 0.0155); lay(k, S.wall + 0.66, st.z0 + 0.1, S.quay, -N - 0.3, Y - 0.0155); lay(k, 216.2, -N - 0.3, S.quay, N + 0.3, Y - 0.0155); lay(k, S.wall + 0.66, N + 0.3, S.quay, 60, Y - 0.0155);
   pave(k, S.wall + 0.67, S.north, S.quay, 25, Y, 0.86, 1.15, QUAY, (x, z) => (x < st.x + 0.45 && z > st.end - 0.4 && z < st.z0 + 0.1) || (x < 216.2 && Math.abs(z) < N + 0.3));
   for (const s of [-1, 1]) { k.paint(QUAY); lay(k, S.wall + 0.67, s > 0 ? N : -N - 0.4, 216.06, s > 0 ? N + 0.4 : -N, Y + 0.004); }
   for (let z = -N - 0.3; z < N + 0.28;) { const e = Math.min(N + 0.3, z + 0.7 + k.rand() * 0.6); k.paint(tint(QUAY, k.rand() > 0.7 ? 0x9b9384 : 0x8d877c)); lay(k, 216.1, z + 0.008, 216.35, e - 0.008, Y); z = e; }
@@ -93,8 +106,8 @@ function square(k: Kit) {
     const w = x1 - x0, d = z1 - z0;
     if (w > 3.1 || d > 3.1 || (w * d > 6.5 && k.rand() > 0.25)) { const t = 0.38 + k.rand() * 0.24; if (w > d) { const m = x0 + w * t; bay(x0, z0, m, z1); bay(m, z0, x1, z1); } else { const m = z0 + d * t; bay(x0, z0, x1, m); bay(x0, m, x1, z1); } return; }
     const r = k.rand(), g = 0.009, j = () => Y + (k.rand() - 0.5) * 0.012;
-    k.paint(r < 0.76 ? tint(PAVER, r < 0.2 ? 0x74625a : r < 0.45 ? 0x8a6f5c : 0x7e6455) : r < 0.92 ? SLAB : tint(TAR, 0x6d655f));
-    k.quad([x0 + g, j(), z1 - g], [x1 - g, j(), z1 - g], [x1 - g, j(), z0 + g], [x0 + g, j(), z0 + g]);
+    k.paint(r < 0.86 ? tint(PAVER, r < 0.2 ? 0x7b6459 : r < 0.45 ? 0x87695a : 0x7e6455) : r < 0.95 ? SLAB : tint(SLAB, 0x837b70));
+    slab(k, x0 + g, z0 + g, x1 - g, z1 - g, j, sandy);
   };
   bay(S.quay, -13.5, 227, 14.6); bay(S.quay, S.north, 224, -13.5); bay(224, -17.0, 227.2, -13.5);
   // Stone crossing from the pier to the shelter: somebody's idea of keeping shoes dry.
@@ -141,12 +154,13 @@ function compass(k: Kit) {
 
 function lanes(k: Kit) {
   const I = S.island, A = S.laneN, B = S.laneS, X = S.street;
-  k.paint(JOINT); lay(k, 227, -17.4, X, 60, Y - 0.028);
-  for (const [z0, z1] of [[A.z0, A.z1], [B.z0, B.z1]]) for (let x = 227; x < X;) { const e = Math.min(X, x + 2.6 + k.rand() * 2.4), m = z0 + (z1 - z0) * (0.45 + k.rand() * 0.1); for (const [a, b] of [[z0, m], [m, z1]]) { k.paint(k.rand() > 0.8 ? tint(TAR, 0x69635c) : TAR); lay(k, x, a, e, b, Y); } x = e; }
+  k.paint(JOINT); lay(k, 227, -17.4, X, 60, Y - 0.0135);
+  const gutter = (x: number, z: number) => { const d = Math.min(...[A.z0, A.z1, B.z0, B.z1].map(v => Math.abs(z - v))); return clamp((1 - ease(0, 0.75, d)) * (0.25 + 0.95 * patchy(x, z, 1.6)) + 0.8 * (1 - ease(227, 228.6, x)) * patchy(x, z, 1.1)); };
+  for (const { z0, z1 } of [A, B]) spread(k, TAR, threads(227, X, 2.6, [227], [0, 0.9]), threads(z0, z1, 1.9, [z0, z1], [0, 0.55]), (x, z) => ({ y: Y, bare: gutter(x, z), c: shade(shade(TAR.c, TARMAC.c, ease(241, 245, x)), 0x6d675f, 0.6 * patchy(x, z, 5)) }));
   // The nose of the island is round and the road is not.
   k.paint(TAR); { const r = (I.z1 - I.z0) / 2, p = (i: number): V3 => { const a = -HALF - i / 8 * Math.PI; return [I.x0 + r + Math.cos(a) * r, Y, I.z0 + r + Math.sin(a) * r]; }; for (let i = 0; i < 8; i++) k.tri([227, Y, i < 4 ? I.z0 : I.z1], p(i + 1), p(i)); }
   // Cuts in the tar, each from a different quarrel with the drains.
-  for (const [x0, z0, x1, z1] of [[238.2, 9.1, 239.4, 13.2], [231.7, -6.6, 235.6, -5.7], [241.8, -4.8, 243.4, -1.3], [241.0, 10.2, 243.6, 11.3]]) { k.paint(PATCH); lay(k, x0, z0, x1, z1, Y + 0.013); }
+  for (const [x0, z0, x1, z1] of [[238.2, 9.1, 239.4, 13.2], [231.7, -6.6, 235.6, -5.7], [241.8, -4.8, 243.4, -1.3], [241.0, 10.2, 243.6, 11.3]]) heap(k, PATCH, (x0 + x1) / 2, (z0 + z1) / 2, (x1 - x0) * 0.6, (z1 - z0) * 0.6, { y: () => Y, edge: 0.88, rim: () => 0.5, mid: 0.12, seed: x0 });
   // Kerbs. One was hit in the first week and has leaned ever since.
   const kerb = (a: V2, b: V2) => { const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz), n = Math.max(1, Math.round(l / 0.95)); k.at(a[0], Y - 0.05, a[1], Math.atan2(-dz, dx), k => { for (let i = 0; i < n; i++) { const w = l / n, x = i * w, h = 0.155 + (k.rand() - 0.5) * 0.012, o = (k.rand() - 0.5) * 0.02; k.paint(tint(WALL, 0x9a9386, { vary: 0.1 })); k.quad([x + 0.008, 0, o], [x + w - 0.008, 0, o], [x + w - 0.008, h - 0.025, o], [x + 0.008, h - 0.025, o]).quad([x + 0.008, h - 0.025, o], [x + w - 0.008, h - 0.025, o], [x + w - 0.008, h, o - 0.03], [x + 0.008, h, o - 0.03], true).quad([x + 0.008, h, o - 0.03], [x + w - 0.008, h, o - 0.03], [x + w - 0.008, h, -0.2], [x + 0.008, h, -0.2], true); } }); };
   // Shelter island, round at the river end so the bus can swing.
@@ -154,13 +168,15 @@ function lanes(k: Kit) {
   kerb([X, I.z0], [cx, I.z0]); for (let i = 0; i < 8; i++) kerb(arc[i], arc[i + 1]); kerb([cx, I.z1], [X, I.z1]);
   kerb([X, B.z1 + 0.0], [227, B.z1]); kerb([227, A.z0], [X, A.z0]); kerb([227, B.z1], [227, 15.6]); kerb([227, -8.6], [227, A.z0]);
   // Pavements, set a hand higher than the road.
-  k.paint(JOINT); lay(k, cx, I.z0 + 0.18, X, I.z1 - 0.18, UP - 0.028); for (let i = 0; i < 8; i++) k.tri([cx, UP - 0.028, cz], [cx + (arc[i + 1][0] - cx) * 0.95, UP - 0.028, cz + (arc[i + 1][1] - cz) * 0.95], [cx + (arc[i][0] - cx) * 0.95, UP - 0.028, cz + (arc[i][1] - cz) * 0.95]);
+  k.paint(JOINT); lay(k, cx, I.z0 + 0.18, X, I.z1 - 0.18, UP - 0.0135); for (let i = 0; i < 8; i++) k.tri([cx, UP - 0.0105, cz], [cx + (arc[i + 1][0] - cx) * 0.95, UP - 0.0105, cz + (arc[i + 1][1] - cz) * 0.95], [cx + (arc[i][0] - cx) * 0.95, UP - 0.0105, cz + (arc[i][1] - cz) * 0.95]);
   pave(k, cx, I.z0 + 0.2, X, I.z1 - 0.2, UP, 0.92, 0.78, SLAB);
   for (const [q0, q1, n] of [[0, 1.3, 3], [1.3, 2.7, 6], [2.7, r - 0.17, 10]]) for (let i = 0; i < n; i++) { const g = 0.008, y = UP + (k.rand() - 0.5) * 0.01, a = HALF + i / n * Math.PI + g / Math.max(0.4, q1), b = HALF + (i + 1) / n * Math.PI - g / Math.max(0.4, q1), m = (a + b) / 2, p = (t: number, q: number): V3 => [cx + Math.cos(t) * q, y, cz - Math.sin(t) * q]; k.paint(k.rand() > 0.85 ? tint(SLAB, 0x8a7a68) : SLAB); if (q0) k.quad(p(a, q0 + g), p(a, q1 - g), p(m, q1 - g), p(m, q0 + g)).quad(p(m, q0 + g), p(m, q1 - g), p(b, q1 - g), p(b, q0 + g)); else k.tri([cx, y, cz], p(a, q1 - g), p(b, q1 - g)).fan([0, 1, 2, 3, 4].map(s => p(a + (b - a) * s / 4, q1 - g))); }
-  k.paint(JOINT); lay(k, 227.2, B.z1 + 0.18, X, 15.6, UP - 0.028); pave(k, 227.2, B.z1 + 0.2, X, 15.6, UP, 0.95, 1.08, SLAB); k.paint(P.timber).box(X - 227.2, 0.13, 0.05, (X + 227.2) / 2, Y - 0.02, 15.62, { bottom: true });
+  k.paint(JOINT); lay(k, 227.2, B.z1 + 0.18, X, 15.6, UP - 0.0135); pave(k, 227.2, B.z1 + 0.2, X, 15.6, UP, 0.95, 1.08, SLAB); k.paint(P.timber).box(X - 227.2, 0.13, 0.05, (X + 227.2) / 2, Y - 0.02, 15.62, { bottom: true });
   // North of the lane: brick round the oak, then the bait shop's front.
-  k.paint(JOINT); lay(k, 227, -18.2, X, A.z0 - 0.2, UP - 0.128); pave(k, 227.02, -17.2, 227.2, A.z0 - 0.4, Y, 0.18, 0.8, QUAY); pave(k, 230.85, -18.05, 234.9, -17.2, Y, 1.0, 0.85, tint(SLAB, 0x847c70)); const beds = (x: number, z: number) => Math.hypot(x - S.oak.x, z - S.oak.z) < 2.75;
-  for (let x = 227.2; x < X - 0.5;) { const e = Math.min(X, x + 1.7 + k.rand() * 1.1); for (let z = -17.2; z < A.z0 - 0.4;) { const f = Math.min(A.z0 - 0.2, z + 1.5 + k.rand() * 1.2); if (beds((x + e) / 2, (z + f) / 2)) { k.paint({ ...P.dirt, c: 0x6b5a48 }); lay(k, x, z, e, f, Y - 0.012); } else { const lift = 0.05 * Math.max(0, 1 - (Math.hypot((x + e) / 2 - S.oak.x, (z + f) / 2 - S.oak.z) - 2.2) / 2.4), j = () => Y + (k.rand() - 0.3) * (0.012 + lift); k.paint(k.rand() > 0.86 ? SLAB : tint(PAVER, k.rand() > 0.5 ? 0x806757 : 0x765f54)).quad([x + 0.01, j(), f - 0.01], [e - 0.01, j(), f - 0.01], [e - 0.01, j(), z + 0.01], [x + 0.01, j(), z + 0.01]); } z = f; } x = e; }
+  k.paint(JOINT); lay(k, 227, -18.2, X, A.z0 - 0.2, UP - 0.1135); pave(k, 227.02, -17.2, 227.2, A.z0 - 0.4, Y, 0.18, 0.8, QUAY); pave(k, 230.85, -18.05, 234.9, -17.2, Y, 1.0, 0.85, tint(SLAB, 0x847c70)); const beds = (x: number, z: number) => Math.hypot(x - S.oak.x, z - S.oak.z) < 2.75;
+  for (let x = 227.2; x < X - 0.5;) { const e = Math.min(X, x + 1.7 + k.rand() * 1.1); for (let z = -17.2; z < A.z0 - 0.4;) { const f = Math.min(A.z0 - 0.2, z + 1.5 + k.rand() * 1.2); if (!beds((x + e) / 2, (z + f) / 2)) { const lift = 0.05 * Math.max(0, 1 - (Math.hypot((x + e) / 2 - S.oak.x, (z + f) / 2 - S.oak.z) - 2.2) / 2.4), j = () => Y + (k.rand() - 0.3) * (0.012 + lift); slab(k.paint(k.rand() > 0.86 ? SLAB : tint(PAVER, k.rand() > 0.5 ? 0x806757 : 0x765f54)), x + 0.01, z + 0.01, e - 0.01, f - 0.01, j, sandy); } z = f; } x = e; }
+  // Its bed: sand, and on the sand what it has dropped since the last time anybody raked.
+  const o = S.oak, mound = (x: number, z: number) => Y - 0.01 + 0.05 * (1 - ease(0.4, 2.6, Math.hypot(x - o.x, z - o.z))); spread(k, SANDY, threads(o.x - 4.6, o.x + 4.6, 1.6), threads(o.z - 4.4, A.z0 - 0.4, 1.5), (x, z) => ({ y: mound(x, z), dim: 0.94 })); heap(k, STRAW, o.x - 0.2, o.z + 0.1, 2.5, 2.4, { y: mound, mid: 0.12, seed: 4 });
 }
 
 /** Iron, stone and timber stumps along the river edge. No two came from the same place. */
@@ -210,21 +226,17 @@ function lampPost(k: Kit, x: number, y: number, z: number, turn: number, name: s
 }
 
 
-/** Drift of the ground: 0 worn through, 1 thick with grass. */
-export const drift = (x: number, z: number) => 0.5 + 0.27 * Math.sin(x * 0.61 + z * 0.33) + 0.23 * Math.sin(z * 0.87 - x * 0.42 + 2);
-export const path = (x: number, z: number) => z > 14 && z < 60 && (Math.abs(x - (221.2 + (Math.min(z, 25) - 14) * 0.26 - Math.max(0, z - 25) * 0.12)) < 1.35 || (z > 22.6 && z < 25.2) || (x < 218.8 && z < 41) || (x > 230 && z > 45.5 && z < 57));
-/** Soft ground on a loose grid. Corners are shared, so nothing gapes and nothing looks laid. */
-function turf(k: Kit, x0: number, z0: number, x1: number, z1: number, nx: number, nz: number, paint: (x: number, z: number) => Paint, lump = 0.02, lift = 0) {
-  const g = Array.from({ length: nx + 1 }, (_, i) => Array.from({ length: nz + 1 }, (_, j): V3 => { const rim = i === 0 || j === 0 || i === nx || j === nz, q = rim ? 0 : 0.34; return [x0 + (x1 - x0) * (i + (k.rand() - 0.5) * q * 2) / nx, Y + (rim ? j === 0 ? lift : 0 : (k.rand() - 0.3) * lump), z0 + (z1 - z0) * (j + (k.rand() - 0.5) * q * 2) / nz]; }));
-  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const [a, b, c, d] = [g[i][j + 1], g[i + 1][j + 1], g[i + 1][j], g[i][j]]; k.paint({ ...paint((a[0] + c[0]) / 2, (a[2] + c[2]) / 2), wind: SOFT }).quad(a, b, c, d); }
-}
-const lawn = (x: number, z: number): Paint => { if (path(x, z)) return tint(SHELL, drift(x, z) > 0.5 ? 0xa89c82 : 0x9c9078, { vary: 0.03 }); const d = drift(x, z); return d < 0.24 ? tint(P.dirt, 0x7f7452, { vary: 0.03 }) : tint(GRASS, d < 0.5 ? 0x6f7049 : d < 0.76 ? 0x676d48 : 0x5d6744); };
+/** The door's path runs on a slant, and so do the threads beside it. */
+const slant = (x: number, z: number) => { const d = x - 223.9, w = d < 0 ? clamp((4.5 + d) / 2.7) : clamp((3.05 - d) / 1.25); return z < 25 ? x - 0.24 * (25.2 - Math.max(14.3, z)) * w : x; };
+/** It lies a finger higher than what goes past it, and lower where it has been walked away. Where children play it has been filled up again. */
+export const lawnY = (x: number, z: number, worn: number) => { const bare = worn * ease(0.72, 1.05, Math.hypot((x - 239.4) / 5.4, (z - 21.2) / 3.4));  const up = x > 226.3 && z < 17.3 ? (UP - Y - 0.012) * ease(226.7, 227.05, x) * (1 - ease(15.6, 17.2, z)) : 0; return Y - 0.004 + up + 0.036 * (1 - bare) + 0.012 * (patchy(x, z, 1.7) - 0.5) * (1 - bare); };
 function softGround(k: Kit) {
-  turf(k, 217.2, 14.6, 227, 25.1, 7, 7, lawn); turf(k, 227, 15.6, 245, 25.1, 12, 6, lawn, 0.02, UP - Y - 0.012); k.paint({ ...tint(GRASS, 0x676d48), wind: SOFT }); const heel: V3[] = [[227, Y + 0.012, 17.18], [226.2, Y + 0.012, 16.35], [226.25, Y + 0.012, 15.25], [227, Y + 0.012, 14.75]]; for (let i = 0; i < 3; i++) k.tri([227, UP - 0.012, 15.6], heel[i + 1], heel[i]); turf(k, 217.2, 25.1, 220.02, 40.05, 2, 9, lawn); turf(k, 217.2, 40.05, 245, 60, 16, 12, lawn);
-  // The alley behind the bait shop: shell, cinders, and whatever fell off a cart.
-  const alley = (x: number, z: number): Paint => z < S.north + 1.87 && x > 226 ? tint(GRASS, drift(x, z) < 0.6 ? 0x727545 : 0x687041) : Math.abs(z + 29.6) < 1.3 || (x > 236.4 && x < 239.6) ? tint(SHELL, 0x8f8471, { vary: 0.03 }) : drift(x + 9, z) > 0.62 ? tint(GRASS, 0x737350) : tint(P.dirt, drift(x, z) > 0.5 ? 0x7f755b : 0x7a6f56, { vary: 0.03 });
-  turf(k, 224, S.north, 245, -26.9, 11, 3, alley); turf(k, 234.9, -26.9, 245, -17.2, 5, 5, alley); shoreGround(k);
-  pave(k, S.wall + 0.67, 25, S.quay, 60, Y, 1.27, 1.7, QUAY);
+  const inHall = (x: number, z: number) => x > 220.03 && z > 25.11 && z < 40.04, zs = threads(14.6, 60, 3, [14.6, 15.6, 17.2, 23, 25.1, 40.05, 45.4, 57.4], [0, 0.5]);
+  spread(k, GRASS, threads(S.quay, S.street, 3, [S.quay, 220.02, 222.85, 224.95, 227, 229.9, S.street], [0, 0.5]), zs, (x0, z) => { const x = slant(x0, z), bare = bareAt(x, z); return { x, y: lawnY(x, z, bare), bare, c: grassC(x, z, bare), out: inHall(x0, z) || (x0 > 227.01 && z < 15.59) }; });
+  // Shell, where shell was paid for. Most of it has gone into the ground or into somebody's shoes.
+  const low = () => Y - 0.004, tone = (x: number, z: number) => shade(0x9c9179, 0xb3a88e, patchy(x, z, 2)); trail(k, SHELL, DOOR, 0.98, { y: low, mid: 0.2, c: tone, seed: 2 }); trail(k, SHELL, FRONT, 0.95, { y: (x, z) => lawnY(x, z, 1), mid: 0.28, c: tone, seed: 3, lift: 0.009 });
+  spread(k, SHELL, threads(LOT.x0 - 0.3, S.street, 2.8, [LOT.x0 - 0.3], [0, 0.6, 1.4]), threads(LOT.z0 - 0.3, LOT.z1 + 0.3, 2.6, [LOT.z0 - 0.3, LOT.z1 + 0.3], [0, 0.6, 1.4]), (x, z) => { const hem = Math.min(x - LOT.x0 + 0.3, z - LOT.z0 + 0.3, LOT.z1 + 0.3 - z), run = Math.min(Math.abs(z - 50.4), Math.abs(z - 52.1)), bare = Math.max(1 - ease(0, 1.5, hem) * (0.55 + 0.6 * patchy(x, z, 1.3)), 0.75 * (1 - ease(0.2, 0.9, run)), 0.5 * ease(243.6, 245, x), 0.7 * ease(0.52, 0.8, patchy(x, z, 2.6))); return { y: Y + 0.006 - 0.012 * (1 - ease(0, 0.5, hem)), bare, c: tone(x, z) }; });
+  shoreGround(k); pave(k, S.wall + 0.67, 25, S.quay, 60, Y, 1.27, 1.7, QUAY);
 }
 
 
@@ -236,7 +248,7 @@ function buoyPlanter(k: Kit) {
     k.push().move(0, 0.09, 0).ground(UP, 0.4, 0.7).worn(0.62).paint({ c: 0x4d6a58, m: M.metal, vary: 0.02 }).lathe([[0.02, 0], [0.20, 0.014], [0.36, 0.055], [0.47, 0.115], [0.55, 0.20], [0.60, 0.31], [0.622, 0.42]], 26, 0, 0, 0, { caps: false }).paint({ c: 0x7a5442, m: M.metal }).lathe([[0.622, 0.42], [0.650, 0.425], [0.652, 0.440], [0.632, 0.446], [0.632, 0.50], [0.618, 0.512], [0.602, 0.500], [0.598, 0.40]], 26, 0, 0, 0, { caps: false }).noGround();
     // The seam the yard welded, the lug it hung by, and its number, for anybody looking for it.
     k.paint({ c: 0x44594c, m: M.metal }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; k.ball(0.013, 0.013, 0.013, Math.cos(a) * 0.641, 0.468, Math.sin(a) * 0.641, 6, 4); } k.paint(P.cream).push().move(0, 0.285, 0.590).pitch(0.42).letters('7', 0.2, 0, -0.1, 0.006, { weight: 0.035 }).pop();
-    k.worn(0.08).paint({ ...P.dirt, c: 0x3a2a1e }).lathe([[0.60, 0.44], [0.40, 0.462], [0.001, 0.470]], 22, 0, 0, 0, { caps: false });
+    k.worn(0.08).paint({ ...P.dirt, c: 0x4a3a2c, v: 0 }).lathe([[0.60, 0.44], [0.40, 0.462], [0.001, 0.470]], 22, 0, 0, 0, { caps: false });
     bush(k, -0.18, 0.45, 0.08, { r: 0.30, h: 0.40, seed: 71, leaf: { ...GREEN.shrub, c: 0x4d6b38 }, size: 0.19, stems: false, n: 34, bloom: 0xc05468, much: 46 }); bush(k, 0.27, 0.45, 0.20, { r: 0.21, h: 0.26, seed: 72, leaf: { ...GREEN.shrub, c: 0x6d7f58 }, size: 0.13, stems: false, n: 26 }); bush(k, 0.20, 0.45, -0.24, { r: 0.25, h: 0.30, seed: 73, leaf: { ...GREEN.shrub, c: 0x55703a }, size: 0.16, stems: false, n: 28, bloom: 0xd0912f, much: 50 });
     // Something that has found its own way over the side, and down.
     for (let i = 0; i < 15; i++) { const a = 0.55 + 0.80 * k.rand(), down = i / 15, q = 0.645 + 0.03 * k.rand(), l = 0.13 + 0.05 * k.rand(), c = Math.cos(a), s = Math.sin(a), d: V3 = [c * 0.35 + s * (k.rand() - 0.5) * 0.9, -0.80, s * 0.35 - c * (k.rand() - 0.5) * 0.9]; k.paint({ ...GREEN.shrub, c: i % 3 ? 0x5f7a45 : 0x738a4e, wind: 0.3 }).spray([c * q, 0.53 - 0.30 * down, s * q], d, [-s, 0, c], l, l * 0.9, { out: [c, 0.35, s], dim: 0.70, tip: 1, rows: 1, flip: i % 2 > 0 }); } k.worn().pop();
@@ -246,12 +258,21 @@ function buoyPlanter(k: Kit) {
 
 /** The shore's own shape: mud, shell, then a bank. */
 export const top = (x: number, z: number) => { const s = 219 + (z + 60) * -0.09 + 1.2 * Math.sin(z * 0.45), t = Math.max(0, Math.min(1, (x - (s - 12)) / 14)); return -1.7 + 3.8 * (t * t * (3 - 2 * t)) + (t > 0.98 ? 0 : (Math.sin(x * 1.7 + z * 2.3) * 0.05)); };
+/** Shore, alley and the bait shop's back, all one piece: grass as far as the grass gets, then the sand it stood in, then mud. */
+/** The bank bends, and what is laid on it bends with it. */
+export const along = (x: number, z: number) => x + (1.2 + (z + 60) * -0.09 + 1.2 * Math.sin(z * 0.45)) * (1 - ease(216, 224, x));
 function shoreGround(k: Kit) {
-  const n = S.north, xs = [203, 206, 208.5, 211, 213.5, 216, 218.6, 221, 224, 228, 232, 236.5, 241, 245], zs = [-60, -57, -54, -51, -48, -45, -42, -39, -36, n];
-  const g = xs.map((x, i) => zs.map((z, j): V3 => { const rim = i === 0 || j === 0 || i === xs.length - 1 || j === zs.length - 1, a = rim ? x : x + (k.rand() - 0.5) * 1.5, b = rim ? z : z + (k.rand() - 0.5) * 1.7; return [a, top(a, b), b]; }));
-  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) { const [a, b, c, d] = [g[i][j + 1], g[i + 1][j + 1], g[i + 1][j], g[i][j]], x = (a[0] + c[0]) / 2, z = (a[2] + c[2]) / 2, h = (a[1] + b[1] + c[1] + d[1]) / 4, q = drift(x, z); k.paint({ ...(h < 0.25 ? tint(P.mud, q > 0.5 ? 0x5a5044 : 0x524a40, { vary: 0.03 }) : h < 1.5 ? tint(SHELL, q > 0.5 ? 0x9c8f73 : 0x8d8269, { vary: 0.03 }) : Math.abs(z + 40) < 2.4 || q < 0.3 ? tint(P.dirt, 0x7f7454, { vary: 0.03 }) : tint(GRASS, q < 0.6 ? 0x727545 : 0x687041)), wind: SOFT }).quad(a, b, c, d); }
+  const n = S.north, xs = [203, 206.4, 208.8, 210.4, 211.9, 213.3, 214.7, 216.1, 217.6, 219.4, 221.6, ...threads(224, 245, 3.6, [224, 234.9, 245], [0, 0.6])], zs = threads(-60, -17.2, 3.6, [n, -29.6, -26.9, -17.2], [0, 0.6]), out = (x: number, z: number) => (z > n + 0.01 && x < 223.99) || (z > -26.89 && x < 234.89);
+  // Carts come through from the street, and turn down behind the shop.
+  const cart: readonly V2[] = [[245, -30.2], [238.2, -29.8], [230, -29.6], [224.2, -30.1]], back: readonly V2[] = [[238.1, -29.6], [238, -17.3]], landed: readonly V2[] = [[244, -40], [232, -40.4], [221, -39.4], [215, -40]], q = (x: number, z: number) => patchy(x + 12, z, 1.1);
+  const y = (x: number, z: number) => z > n ? Y - 0.005 : Math.min(Y - 0.005, top(x, z)) + 0.05 * (patchy(x, z, 2.2) - 0.5) * ease(0, 1.5, n - z), worn = (x: number, z: number) => { const h = y(x, z), near = (d: number, w: number) => 1 - ease(w, w + 0.4 + q(x, z), d); return Math.max(near(z + 60, 0.1), 0.85 * ease(0.45, 0.75, patchy(x, z, 3.1)), 1 - ease(1.45, 1.95, h), near(off(x, z, cart), 1.1), near(off(x, z, back), 1.0), near(off(x, z, landed), 0.9), x > 224 && z > n - 0.3 ? near(Math.min(x - 224, 245 - x, z > -27 ? x - 234.9 : 99, x < 234.9 ? -26.9 - z : -17.2 - z), -0.1) : near(Math.abs(z - n), -0.1)); };
+  spread(k, GRASS, xs, zs, (x0, z) => { const x = along(x0, z), bare = worn(x, z), h = y(x, z); return { x, y: h + 0.03 * (1 - bare), bare, c: grassC(x, z, bare), out: out(x0, z) || h < 1.05 }; });
+  spread(k, { c: SOIL, m: M.ground, v: 12 }, xs, zs, (x0, z) => { const x = along(x0, z), h = y(x, z); return { x, y: h - 0.004, bare: 1 - ease(0.25, 1.05 + 0.4 * (q(x, z) - 0.5), h), damp: 0.35 * (1 - ease(0.1, 0.9, h)), out: out(x0, z) || h > 1.95 }; });
+  const at = (x: number, z: number) => y(x, z) + 0.002, tone = (x: number, z: number) => shade(0x8f8571, 0xa99e85, patchy(x, z, 2)); trail(k, SHELL, cart, 1.05, { y: at, mid: 0.34, c: tone, seed: 5 }); trail(k, SHELL, back, 0.95, { y: at, mid: 0.42, c: tone, seed: 6 });
+  // What the last high tide could not take back with it.
+  trail(k, WRACK, [-59.5, -54, -49, -44.5, -39, -34, n + 0.2].map((z): V2 => { let x = 206; while (x < 232 && top(x, z) < 0.62 + 0.12 * Math.sin(z)) x += 0.25; return [x, z]; }), 0.36, { y, mid: 0.3, lift: 0.016, rim: () => 1, seed: 7 });
   // End of the quay, stepped back into the bank, and what the last joint is bedded on.
-  k.paint({ c: 0x2e2a24, m: M.stone, vary: 0 }); lay(k, 214.3, n - 0.3, 224.2, n + 0.25, Y - 0.03);
+  k.paint({ c: 0x2e2a24, m: M.stone, vary: 0 }); lay(k, 214.3, n - 0.3, 224.2, n + 0.25, Y - 0.0155);
   k.paint(WALL).quad([222, 1.0, n], [213.95, -2.3, n], [213.95, Y, n], [222, Y, n]);
 }
 
@@ -284,7 +305,7 @@ export function landingGround(): Mesh {
   // Last of the quay stones, cut to fit round the steps and the pier.
   for (const [a, z0, b, z1] of [[214.68, S.steps.z0 + 0.01, 215.505, -16.045], [215.52, -21.855, 215.96, -21.215], [215.98, -21.855, 216.35, -20.77], [215.98, -20.755, 216.35, -19.7], [215.98, -19.685, 216.35, -18.93], [215.98, -18.915, 216.35, -17.83], [215.98, -17.815, 216.35, -16.68], [215.52, -3.63, 216.35, -3.13]] as const) k.paint(QUAY), lay(k, a, z0, b, z1, Y - 0.003);
   // Cinders behind the ice house, where the shop's wall stands back.
-  k.paint({ ...tint(P.dirt, 0x7c725a), wind: SOFT }); for (let i = 0; i < 3; i++) lay(k, 230.7 + i * 1.4, -26.9, 232.1 + i * 1.4, -25.95, Y);
+  k.paint(SANDY); lay(k, 230.7, -26.9, 234.9, -25.95, Y - 0.005);
   floors(k); people(k);
-  return bleed(finish(k));
+  return finish(k);
 }

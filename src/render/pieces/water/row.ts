@@ -1,10 +1,11 @@
 // Marsh Row. One bus stop, five kitchens, four of them speaking. The sea comes
 // in under the floors twice a day and goes out again without being asked.
-import { height } from '../../land/chart.ts';
+import { beside, height } from '../../land/chart.ts';
 import { M, type Kit, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { playground } from '../added.ts';
 import { GREEN, potted, tuft, verge } from '../grow.ts';
 import { keptAt, living, TIN as TINS, type Kept } from '../kept.ts';
+import { clamp, ease, patchy, shade, trail, wornTo } from '../../land/spread.ts';
 import { P } from '../palette.ts';
 import { HALF, bench, card, gooseneck, hash, lapped, lerp, pitch, railing, rod, steps, tint, type Hole } from '../rise/bits.ts';
 import { aerial, meter } from '../rise/facade.ts';
@@ -25,6 +26,8 @@ const HOUSES: readonly Cot[] = [
   { x: 267, z: 230, ry: -HALF, f: 2.95, w: 7.6, d: 6.2, eave: 2.65, ridge: 4.35, along: 'x', wall: tint(P.mustard, 0xc7a860), roof: ROOF, trim: WHITE, door: tint(P.river, 0x35564f), at: .42, wins: { s: [[.16, .72, 'lit'], [.72, .72, 'lit'], [.9, .72, 'dark']], e: [[.3, .72, 'lit'], [.7, .72, 'dark']], w: [[.5, .72, 'lit']], n: [[.25, .72, 'dark'], [.7, .72, 'lit']] }, stack: [2.3, -.8], under: 'pier', porch: { a: -3.8, b: 3.8, d: 2.2, lo: 2.2, hi: 2.72, gap: [-1.2, -.02] } },
 ];
 /** The ground under a house, in the house's own words. */
+/** Shell from the road down to somebody's steps, over whatever the bank does on the way. */
+const trodden = (k: Kit, line: readonly V2[], half: number, seed: number): void => trail(k, SHELL, line, half, { y: beside, lift: .04, mid: .15, step: 1, seed, c: (x, z) => shade(0x9c9179, 0xb3a88e, patchy(x, z, 2)) });
 const earth = (c: Cot) => { const s = Math.sin(c.ry), q = Math.cos(c.ry); return (x: number, z: number): number => height(c.x + z * s + x * q, c.z - x * s + z * q) - c.f; };
 
 /** The part of it that anybody can see from the ferry. */
@@ -57,8 +60,10 @@ const place = (k: Kit, c: Cot, told: Kept | null, build: (k: Kit) => void) => k.
 // ---- the road and what waits beside it
 const PAD = { x0: 246.7, z0: 216.8, z1: 226.4, y: 2.13 }, edge = (z: number) => 250.45 + (z - PAD.z0) * .135;
 /** Where the bus stops, if there is somebody. Held up by planks, or it would be in the creek by now. */
+/** Shell on sand, trodden through where people wait and gone altogether by the road. */
+function pad(k: Kit, nx: number, nz: number): void { const { x0, z0, z1, y } = PAD, id = k.paint({ ...SHELL, vary: 0 }).wears.id; k.net(nx, nz, (r, c) => { const z = lerp(z0, z1, c / nz), t = r / nx, x = lerp(x0, edge(z) + .35, t), hem = Math.min(z - z0, z1 - z), q = patchy(x, z, 1.1); return { p: [x, y + .04 * t, z], n: [0, 1, 0], u: x, v: -z, worn: wornTo(id, clamp(Math.max(1 - ease(0, .3 + 1.1 * q, hem), ease(.5, .95, t) * (.6 + .6 * q), .8 * ease(.5, .8, patchy(x, z, 1.9))))), c: shade(0x9c917c, SHELL.c, q) }; }); }
 function stop(k: Kit): void {
-  const { x0, z0, z1, y } = PAD, m = (z0 + z1) / 2; k.paint(SHELL); for (const [p, q] of [[z0, m], [m, z1]]) k.quad([x0, y, q], [edge(q) + .3, y + .04, q], [edge(p) + .3, y + .04, p], [x0, y, p]);
+  const { x0, z0, z1, y } = PAD, m = (z0 + z1) / 2; pad(k, 6, 5);
   k.paint(tint(SOAKED, 0x5f5446)); for (let j = 0; j < 9; j++) { const h0 = y - .28 * (j + 1), h1 = y - .28 * j - .02; k.quad([x0, h0, z0], [x0, h0, z1], [x0, h1, z1], [x0, h1, z0]); if (j < 7) k.quad([x0, h0, z1], [edge(z1), h0, z1], [edge(z1), h1, z1], [x0, h1, z1]).quad([edge(z0), h0, z0], [x0, h0, z0], [x0, h1, z0], [edge(z0), h1, z0]); }
   for (let z = z0; z < z1 + .1; z += 1.6) pile(k, x0 - .1, z, -1.2, y + .34, .11); k.paint(SILVER); for (const e of [z0, z1]) for (const x of [248.4, 250]) k.box(.16, 2, .16, x, y - 1.75, e + (e === z0 ? -.08 : .08), { bottom: true }); k.beam([x0 - .02, y + .2, z0 - .1], [x0 - .02, y + .2, z1 + .1], .16, .2);
   k.floor(4.4, z1 - z0, 248.9, y, m); k.solid(.2, z1 - z0, x0, m, y, .5);
@@ -106,9 +111,9 @@ export function marshRow(opt: Opt = {}): Mesh {
   const k = bench(4760), at = (i: number) => keptAt(opt, `marshRow.${i}`), road = keptAt(opt, 'marsh'), old = Number(opt.year ?? 0);
   HOUSES.forEach((c, i) => place(k, c, at(i), k => cottage(k, c, i))); living(k, road, SHELL.c, stop); const P_ = poles(k); piers(k, false);
   // Emmett's front steps come down on the firm. So does the way to them.
-  place(k, HOUSES[0], at(0), k => { const g = earth(HOUSES[0]); flight(k, -1.02, 5.2, -g(-1.02, 7.2) + .02, 1.15, WHITE); }); shells(k, [[243.4, 1.02, 197.0], [245.2, 1.4, 197.4], [247.4, 1.84, 198.4], [249.9, 2.215, 199.8]], 1.5, 3);
+  place(k, HOUSES[0], at(0), k => { const g = earth(HOUSES[0]); flight(k, -1.02, 5.2, -g(-1.02, 7.2) + .02, 1.15, WHITE); }); trodden(k, [[243.2, 196.9], [245.2, 197.4], [247.4, 198.4], [249.8, 199.7]], .85, 3);
   for (const [i, x, z, r] of [[1, 0, 5.0, .38], [2, -.35, 5.5, .5], [3, 0, 4.6, .42]] as const) place(k, HOUSES[i], at(i), k => flight(k, x, z, r, 1.1, HOUSES[i].trim));
-  place(k, HOUSES[4], at(4), k => { const g = earth(HOUSES[4]); flight(k, -.61, 5.3, -g(-.61, 6.4) + .02, 1.3, WHITE); }); shells(k, [[260.0, 1.93, 229.4], [258.9, 2.04, 229.0], [257.7, 2.2, 228.4]], 1.9, 4);
+  place(k, HOUSES[4], at(4), k => { const g = earth(HOUSES[4]); flight(k, -.61, 5.3, -g(-.61, 6.4) + .02, 1.3, WHITE); }); trodden(k, [[260.4, 229.5], [258.9, 229.0], [257.6, 228.4]], 1.05, 4);
   // Lines from the road to whoever pays for it.
   k.paint({ c: 0x23211f, m: M.paint, v: 3 }); const tap = P_[4], from: V3 = [tap[0], tap[1] + 7.2, tap[2]]; k.sag(from, [235.0, 2.85 + 3.3, 217.5], .6, .012, 8, 3).sag(from, [240.8, 2.95 + 3.1, 229.8], .6, .012, 8, 3).sag([P_[3][0], P_[3][1] + 7.2, P_[3][2]], [239.4, 2.95 + 3.0, 194.2], .7, .012, 8, 3).sag([P_[5][0], P_[5][1] + 7.2, P_[5][2]], [263.6, 2.95 + 2.9, 233.4], .4, .012, 6, 3);
   // Mags has a kitchen on the side of the kitchen, and a pipe out of the roof of that.
@@ -125,7 +130,7 @@ export function marshFar(opt: Opt = {}): Mesh {
     k.paint(c.under === 'pier' ? tint(P.brick, 0x84594a) : tint(SILVER, 0x6d6354)); for (const x of [-hw + .2, 0, hw - .2]) for (const z of [-hd + .25, hd - .15, front - .14]) stick(k, x, z, g(x, z) - .4, -.2, c.under === 'pier' ? .26 : .15); k.paint(UNDER).quad([-hw, -.24, -hd], [hw, -.24, -hd], [hw, -.24, front], [-hw, -.24, front]); k.paint(DECK).quad([p.a, 0, front], [far, 0, front], [far, 0, hd], [p.a, 0, hd]).paint(tint(SILVER, 0x7d7363)).quad([p.a, -.22, front], [far, -.22, front], [far, 0, front], [p.a, 0, front]);
     pitch(k, c.roof, [p.a - .28, p.lo, front + .32], [p.b + .28, p.lo, front + .32], [p.b + .28, p.hi, hd - .04], [p.a - .28, p.hi, hd - .04], { sheet: 2.6, under: HAINT, edge: c.trim, thick: .09 }); k.paint(c.trim); for (let q = 0; q < 4; q++) stick(k, lerp(p.a + .08, p.b - .08, q / 3), front - .1, 0, p.lo, .07); if (p.screen) { k.paint({ c: 0x33383a, m: M.cloth }); card(k, p.a + .1, .78, p.b - .1, p.lo - .1, front - .16); k.paint(c.wall); card(k, p.a, 0, p.gap[0], .78, front - .14); card(k, p.gap[1], 0, p.b, .78, front - .14); } else if (p.rail !== null) for (const [a, b] of [[p.a, p.gap[0]], [p.gap[1], far]]) k.sheet([a, .8, front - .1], [b, .8, front - .1], [b, .9, front - .1], [a, .9, front - .1]);
     if (c.stack) { k.paint(P.brick); k.box(.56, c.ridge + .7 - c.eave, .5, c.stack[0], c.eave, c.stack[1], { bottom: true }); } if (i === 1) { k.paint(c.wall).box(2.3, 2.1, 3, 4.45, -.24, -.7, { top: true, bottom: true }); pitch(k, c.roof, [3.28, 1.86, .95], [5.8, 1.86, .95], [5.8, 2.4, -2.35], [3.28, 2.4, -2.35], { sheet: 2.6, edge: c.trim }); } }));
-  k.home = null; living(k, road, SHELL.c, k => { k.paint(SHELL).quad([PAD.x0, Y, PAD.z1], [252, Y + .04, PAD.z1], [250.7, Y + .04, PAD.z0], [PAD.x0, Y, PAD.z0]); k.paint(SOAKED).quad([PAD.x0, -.3, PAD.z0], [PAD.x0, -.3, PAD.z1], [PAD.x0, Y + .2, PAD.z1], [PAD.x0, Y + .2, PAD.z0]); });
+  k.home = null; living(k, road, SHELL.c, k => { pad(k, 2, 3); k.paint(SOAKED).quad([PAD.x0, -.3, PAD.z0], [PAD.x0, -.3, PAD.z1], [PAD.x0, Y + .2, PAD.z1], [PAD.x0, Y + .2, PAD.z0]); });
   for (const [a, b, o] of WAYS) walkFar(k, a, b, { foot: height, ...o });
   for (const [x, y, z, w, d, roof, seed] of HEADS) k.at(x, 0, z, 0, k => { k.paint(SILVER).box(w, .24, d, 0, y - .24, 0); for (const b of [-d / 2 - .35, 0, d / 2 + .35]) stick(k, -w / 2 - .35, b, height(x - w / 2, z + b) - .8, y + .9 + .3 * hash(b, seed), .15); for (const a of [-w / 2 + .15, w / 2 - .15]) for (const b of [-d / 2 + .15, d / 2 - .15]) stick(k, a, b, height(x + a, z + b) - .8, y + (roof ? 2.3 : a < 0 ? 1 : .25), .13); for (const b of [-d / 2 - .35, 0, d / 2 + .35]) stick(k, -w / 2 - .35, b, height(x - w / 2, z + b) - .8, y + 1, .15); if (roof) pitchRoof(k, -w / 2 - .4, w / 2 + .4, -d / 2 - .4, d / 2 + .4, y + 2.3, y + 3.3); else k.paint({ c: 0x4a5650, m: M.paint, v: 2 }).box(1.9, 1.0, .66, .3, y, -1.3).box(.66, .9, 1.2, .9, y, 1.5); k.paint(tint(SILVER, 0x8d8371)).box(5.4, .5, 1.9, -.4, -.1, d / 2 + 1.9); k.paint({ c: roof ? 0x6f8a7c : 0xb9b39d, m: M.wood, v: 1 }).skin([[-2.2, .72, .42], [0, .8, .42], [1.4, .55, .5], [2.4, .05, .64]].map(([u, q, s]): V3[] => [[u - .6, s, d / 2 + 3.75 - q], [u - .6, -.1, d / 2 + 3.75 - q * .7], [u - .6, -.1, d / 2 + 3.75 + q * .7], [u - .6, s, d / 2 + 3.75 + q]].reverse() as V3[]), { closed: true, caps: true }); });
   k.paint({ c: 0x7a6d5d, m: M.wood, v: 2 }); for (const [x, z] of POLES) { const y = height(x, z); stick(k, x, z, y - .5, y + 8.1, .13); k.box(.1, .11, 1.7, x, y + 7.55, z); } return k.build();

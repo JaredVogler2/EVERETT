@@ -17,12 +17,12 @@
     {"name": "asphalt", "from": "polyhaven:asphalt_02", "tile": 3.0, "hue": 0.5, "flat": 0.6},
     {"name": "floor", "from": "polyhaven:garage_floor", "tile": 1.9, "hue": 0.35, "flat": 0.5},
     {"name": "cast", "from": "polyhaven:brushed_concrete", "tile": 2.5, "hue": 0.5, "flat": 0.5},
-    {"name": "shell", "from": "ambientcg:Gravel023", "tile": 1.0, "hue": 0.8, "flat": 0.6},
+    {"name": "shell", "from": "polyhaven:shell_floor_01", "tile": 3.0, "hue": 0.5, "flat": 0.5},
     {"name": "gravel", "from": "ambientcg:Gravel040", "tile": 1.6, "hue": 0.8, "flat": 0.6},
-    {"name": "soil", "from": "ambientcg:Ground103", "tile": 2.2, "hue": 0.8, "flat": 0.5},
+    {"name": "soil", "from": "polyhaven:forrest_sand_01", "tile": 2.0, "hue": 0.35, "flat": 0.95, "even": 26},
     {"name": "mud", "from": "polyhaven:brown_mud_03", "tile": 1.3, "hue": 0.7, "flat": 0.5},
-    {"name": "lawn", "from": "ambientcg:Grass004", "tile": 1.4, "hue": 0.8, "flat": 0.6},
-    {"name": "litter", "from": "polyhaven:forest_leaves_03", "tile": 2.3, "hue": 1, "flat": 0.5},
+    {"name": "lawn", "from": "polyhaven:sparse_grass", "tile": 2.0, "hue": 0.55, "flat": 0.6},
+    {"name": "litter", "from": "polyhaven:forest_leaves_04", "tile": 1.5, "hue": 0.5, "flat": 0.8, "even": 12},
     {"name": "sand", "from": "polyhaven:coast_sand_01", "tile": 4.0, "hue": 0.8, "flat": 0.6},
     {"name": "stucco", "from": "ambientcg:PaintedPlaster017", "tile": [3.2, 1.6], "hue": 0.2, "flat": 0.7, "mask": "polyhaven:white_rough_plaster:dark"},
     {"name": "plaster", "from": "ambientcg:Plaster001", "tile": 2.0, "hue": 0.2, "flat": 0.7},
@@ -37,6 +37,7 @@
     {"name": "bark", "from": "ambientcg:Bark012", "tile": 1.1, "hue": 0.8, "flat": 0.6},
     {"name": "palm", "from": "polyhaven:palm_tree_bark", "tile": [1.0, 2.0], "hue": 0.8, "flat": 0.6},
     {"name": "pine", "from": "polyhaven:pine_bark", "tile": 1.6, "hue": 0.8, "flat": 0.6},
-    {"name": "grunge", "from": "ambientcg:SurfaceImperfections003", "tile": 3.4, "kind": "three", "parts": ["ambientcg:SurfaceImperfections003", "ambientcg:SurfaceImperfections015", "ambientcg:Scratches005"]}
+    {"name": "grunge", "from": "ambientcg:SurfaceImperfections003", "tile": 3.4, "kind": "three", "parts": ["ambientcg:SurfaceImperfections003", "ambientcg:SurfaceImperfections015", "ambientcg:Scratches005"]},
+    {"name": "walk", "from": "polyhaven:granular_concrete", "tile": 2.4, "hue": 0.4, "flat": 0.6, "quality": 70}
   ]
 }

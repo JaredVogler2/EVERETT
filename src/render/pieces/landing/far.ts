@@ -4,8 +4,9 @@ import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
 import { playgroundFar } from '../added.ts';
 import { coat, keptAt, left, type Kept } from '../kept.ts';
 import { P } from '../palette.ts';
-import { bleed, finish, HALF, SOFT, tint } from './bits.ts';
-import { DAMP, drift, GRASS, lay, PATCH, path, QUAY, SHELL, top, WALL, WEED } from './ground.ts';
+import { finish, HALF, tint } from './bits.ts';
+import { along, bareAt, DAMP, lay, PATCH, QUAY, top, WALL, WEED } from './ground.ts';
+import { ease, grassC, LAWN, SANDY, spread, thin } from '../../land/spread.ts';
 import { BAIT as B, BLINDS, HALL as H, RIVEREND, SITE as S, type Use } from './plan.ts';
 import { oak, palmFar } from './trees.ts';
 
@@ -22,16 +23,15 @@ export function landingFar(opt: { wren?: boolean; use?: Use; lanterns?: number; 
   land(k); pier(k); rail(k, Math.max(0, Math.min(16, opt.lanterns ?? 9))); furniture(k); bait(k, opt.wren !== false && !left(keptAt(opt, 'wren')), keptAt(opt, 'wren')); club(k, hall); southLot(k); if (play?.a?.length && play.u !== 'never' && play.u !== 'gone') playgroundFar(k, 238.6, Y, 20.6, play); if (opt.stage) sails(k);
   const { x, z } = S.oak; oak(k, x, Y, z, p => p[2] > -4.9 || p[0] > 1.6, true); for (const [i, h, a, b] of [[0, 7.6, -2.3, 0.7], [1, 5.2, -1.0, 0.9]] as const) palmFar(k, S.palms[i].x, Y, S.palms[i].z, h, [a, b]);
   // Only ever seen from out on the river or over it, never with a shadow, and once more upside down in the water.
-  return bleed(finish(k, undefined, [{ room: [[180, -9, -70], [260, 40, 70]], eyes: [[[-260, -30, -330], [72, 30, 330]]] }]));
+  return finish(k, undefined, [{ room: [[180, -9, -70], [260, 40, 70]], eyes: [[[-260, -30, -330], [72, 30, 330]]] }]);
 }
 
 function land(k: Kit) {
   const x = S.wall, n: number = S.north; let z = n;
   while (z < 60) { const e = Math.min(60, z + 2.6 + k.rand() * 2.2), a = 0.15 + k.rand() * 0.25; k.paint(WALL); west(k, x, z, e, 1.1, 1.78); west(k, x, z, e, a, 1.1); k.paint(tint(WALL, 0x968f82)); west(k, x - 0.05, z, e, 1.78, Y); k.paint(DAMP); west(k, x, z, e, a - 0.32, a); k.paint(WEED); west(k, x, z, e, -1.6, a - 0.32); z = e; }
   k.paint(QUAY); lay(k, x, n, S.quay, 60, Y); k.paint({ c: 0x7a5a52, m: M.ground, vary: 0.05 }); lay(k, S.quay, n, 227, 13.4, Y); lay(k, 227, n, 245, S.laneN.z0, Y); k.paint(PATCH); lay(k, 227, S.laneN.z0, 245, S.laneN.z1, Y); lay(k, 227, S.laneS.z0, 245, S.laneS.z1, Y); k.paint(tint(QUAY, 0x9a8f84)).box(16, 0.1, 8.4, 235, Y, 3.7);
-  for (let i = 0; i < 7; i++) for (let j = 0; j < 9; j++) { const a = S.quay + i * 3.97, b = 13.4 + j * 5.18, m = a + 2, q = b + 2.6; k.paint({ ...(path(m, q) || drift(m, q) < 0.4 ? SHELL : GRASS), wind: SOFT }); lay(k, a, b, a + 3.97, b + 5.18, Y); }
-  const xs = [203, 208, 211, 214, 217, 221, 227, 235, 245], zs = [-60, -55, -50, -45, -41, -37, n], p = (i: number, j: number): V3 => [xs[i], top(xs[i], zs[j]), zs[j]];
-  for (let i = 0; i + 1 < xs.length; i++) for (let j = 0; j + 1 < zs.length; j++) { const h = (p(i, j)[1] + p(i + 1, j + 1)[1]) / 2; k.paint({ ...(h < 0.25 ? tint(P.mud, 0x564c42) : h < 1.5 ? tint(SHELL, 0x95896e) : GRASS), wind: SOFT }).quad(p(i, j + 1), p(i + 1, j + 1), p(i + 1, j), p(i, j)); }
+  spread(k, LAWN, [S.quay, 221, 224, 228, 233, 239, 245], [13.4, 17, 21, 25, 31, 38, 44, 51, 60], (x, z) => { const bare = bareAt(x, z); return { y: Y, bare, c: grassC(x, z, bare) }; });
+  const xs = [203, 208, 211, 213, 214.7, 216.1, 217.6, 221, 227, 235, 245], zs = [-60, -55, -50, -45, -41, -37, n]; for (const v of [5, 12]) spread(k, { ...(v === 5 ? LAWN : SANDY), v }, xs, zs, (x0, z) => { const x = along(x0, z), h = top(x, z), bare = v === 5 ? Math.max(thin(x, z), 1 - ease(1.45, 1.95, h)) : 1 - ease(0.25, 1.05, h); return { x, y: h - (v === 5 ? 0 : 0.01), bare, c: v === 5 ? grassC(x, z, bare) : undefined, out: v === 5 ? h < 1.05 : h > 1.95 }; });
   for (let i = 0; i < 26; i++) { const a = 208 + k.rand() * 8, b = -59 + k.rand() * 25, h = top(a, b); if (h < -0.4 || Math.abs(b + 40) < 2.6) continue; k.paint(tint(P.reed, i % 3 ? 0x6a6340 : 0x59613c, { wind: 0.3 })).tri([a, h, b - 0.12], [a, h, b + 0.1], [a, h + 0.8 + k.rand() * 0.5, b + 0.25]).tri([a, h, b + 0.2], [a, h, b + 0.42], [a, h + 0.7 + k.rand() * 0.5, b + 0.1]); }
 }
 

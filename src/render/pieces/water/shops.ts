@@ -1,6 +1,7 @@
 // Workshop Row: four roofs at the top of a cart track, none of them the same
 // age. Doors to the north, because the light is better and the lane is there.
 import { height } from '../../land/chart.ts';
+import { LAWN, SANDY, ease, grassC, heap, patchy, shade, spread, thin, threads, trail } from '../../land/spread.ts';
 import type { Kit, Mesh, Paint, V2, V3 } from '../../kit.ts';
 import { M } from '../../kit.ts';
 import { scrub } from '../grow.ts';
@@ -74,12 +75,24 @@ function motor(k: Kit, close: boolean): void { const b = MOTOR, L = b.x1 - b.x0,
   gabled(k, REDTIN, b.x0, b.x1, b.z0, b.z1, E, R, 'z', { over: .3, rake: .28, sheet: .92, odd: OLDTIN, odds: .2, barge: SILVER, lift: 0 }); void D; void close; k.pop();
 }
 
-/** Cinders, spilt oil and thirty years of carts turning round. */
-function apron(k: Kit): void {
-  const south = (x: number) => { const t = Math.min(1, (x - 252.4) / 39.6); const s = clamp((x - 283) / 7.5, 0, 1), ragged = .3 * Math.sin(x * 1.9) + .2 * Math.sin(x * 4.3 + 1) + .12 * Math.sin(x * 8.9); return lerp(46.45 + 3.6 * t + (3.1 - .75 * t) * .78, 46.5 + ragged, s * s * (3 - 2 * s)); }, rows = 48, cols = 7; k.paint(tint(P.dirt, 0x746655, { vary: 0 })).net(rows, cols, (r, c) => { const x = 269.4 + 44 * r / rows, a = south(x), u = c / cols, end = r === 0 || r === rows ? 1 : 0, z = lerp(a, 55.6 + .5 * Math.sin(x * .9), u) + (c === cols ? .34 * Math.sin(x * 1.7) + .16 * Math.sin(x * 5.1) : 0), n = Math.sin(x * .83 + z * 1.31) * Math.sin(x * .37 - z * .71); const g = Math.max(2.12, turf(x, z)), up = Math.max(0, 1 - Math.max(0, Math.abs(x - 275.4) - 1.6) / 1.6) * Math.min(1, Math.max(0, (z - 51.9) / 2.3)); return { p: [x, Math.max(g + (end || !c && x > 292.5 ? -.06 : .05 + .018 * n + .03 * clamp((x - 281) / 3, 0, 1) * clamp((295 - x) / 2, 0, 1)), lerp(g, FORGE.y - .01, up)), z], n: [0, 1, 0], u: z * .8, v: x * .8, dim: .9 + .14 * n - (u > .7 ? .08 : 0) }; });
+/** How much of the lane up from Front Street is gone at a spot: all of it where two wheels have been, less of it in between, and nothing past its edges, which it loses on the way. */
+const trod = (x: number, z: number): number => { const t = (x - 252.4) / 39.6, a = Math.abs(z - 46.45 - 3.6 * t), w = 3.1 - .75 * t, q = patchy(x, z, 1.2); return 1 - ease(w - .9 + .7 * q, w + .3 + .9 * q, a) - .8 * (1 - ease(.25, .95, a)) * ease(.3, .62, q) * ease(256, 262, x) * (1 - ease(283, 289, x)); };
+/** It lies on an older one that rise/south.ts still draws, and has to cover it. */
+function lane(k: Kit): void {
+  const across = [-4.2, -3.4, -2.5, -1.2, -.4, .4, 1.2, 2.5, 3.4, 4.2]; spread(k, LAWN, threads(252.95, 292.2, 2.4), across, (x, o) => { const z = 46.45 + 3.6 * (x - 252.4) / 39.6 + o, a = Math.abs(o), bare = Math.max(thin(x, z), trod(x, z)); return { x, z, y: Math.max(2.12, turf(x, z) + .045 * (1 - ease(3.45, 4.2, a))) + .013 + .02 * (1 - bare) * (a < 3 ? 1 : 0), bare, c: grassC(x, z, bare), dim: (1 - .16 * Math.max(0, 1 - Math.abs(a - 1.2) / .4)) * (.88 + .24 * patchy(x, z, 2.7)) }; });
 }
-/** A little of the sky, where the ground is lower than it means to be. */
-function pool(k: Kit, x: number, z: number, rx: number, rz: number, seed: number): void { const n = 15, ring = (s: number, dy: number) => Array.from({ length: n }, (_, i): V3 => { const a = -i / n * 6.2832, r = s * (.72 + .3 * hash(i, seed) + .2 * Math.sin(a * 3 + seed)), X = x + Math.cos(a) * rx * r, Z = z + Math.sin(a) * rz * r; return [X, turf(X, Z) + .078 + dy, Z]; }); k.worn(.4, 1).paint(tint(P.dirt, 0x50463b, { vary: 0 })).fan(ring(1.2, 0)); k.paint({ c: 0x2f2b27, m: M.ground, v: 4, vary: 0 }).fan(ring(.86, .006)); k.worn(); }
+/** Where carts have turned round for thirty years, and what grows up to the edge of it. */
+function apron(k: Kit): void {
+  const from = (x: number) => { const t = Math.min(1, (x - 252.4) / 39.6), s = clamp((x - 283) / 7.5, 0, 1); return lerp(46.45 + 3.6 * t + (3.1 - .75 * t) * .78, 46.5, s * s * (3 - 2 * s)); }, to = (x: number) => 55.7 + .4 * Math.sin(x * .9), deep = 9;
+  const top = (x: number, z: number) => { const n = Math.sin(x * .83 + z * 1.31) * Math.sin(x * .37 - z * .71), up = Math.max(0, 1 - Math.max(0, Math.abs(x - 275.4) - 1.6) / 1.6) * Math.min(1, Math.max(0, (z - 51.9) / 2.3)), g = Math.max(2.12, turf(x, z)), hem = ease(0, 1.1, Math.min(x - 269.4, 313.4 - x, x > 292.5 ? z - from(x) + .9 : 9)); return lerp(g, Math.max(g + .06 + .012 * n + .03 * clamp((x - 281) / 3, 0, 1) * clamp((295 - x) / 2, 0, 1), lerp(g, FORGE.y - .01, up)), hem) + .012; };
+  // Grass, all of it, and most of it gone. Wheels keep to the middle, doors have a way of their own, and along the walls nobody treads.
+  spread(k, LAWN, threads(269.4, 313.4, 2.4, [269.4, 313.4], [0, .9]), threads(0, deep, 1.6, [0, deep], [0, .5]), (x, v) => { const t = v / deep, z = lerp(from(x) - .9, to(x), t), q = patchy(x, z, 1.2), end = Math.min(x - 269.4, 313.4 - x), out = Math.min(z - from(x) + .9, to(x) - z + .35), bare = Math.max(thin(x, z), x < 292 ? trod(x, z) : 0, ease(.1, 1.5 + 1.2 * q, out) * ease(0, 3, end + 1.5 * q), 1 - ease(0, .5, to(x) - z)); return { x, z, y: top(x, z) + .02 * (1 - bare), bare, c: grassC(x, z, bare), dim: .9 + .2 * (patchy(x, z, 2.7) - .5) }; });
+  for (const s of [-1, 1]) trail(k, SANDY, [[269.8, 49.6], [276, 50.4], [284, 50.1], [292, 49.6], [300, 49.9], [306, 50.6]].map(([x, z]): V2 => [x, z + s * .72]), .3, { y: top, dim: .8, damp: .4, lift: .01, seed: 4 + s, step: 2.4 });
+  // Under the truck, and in front of the door that sees to engines.
+  for (const [x, z, a, b, i] of [[307.6, 51.1, 1.5, .9, 3], [306.9, 54.3, 1.1, .7, 5], [309.9, 50.7, .6, .5, 7]] as const) heap(k, SANDY, x, z, a, b, { y: top, c: (u, w) => shade(0x3b332a, SANDY.c, Math.hypot((u - x) / a, (w - z) / b) * 1.2), damp: .55, lift: .014, seed: i });
+  // A little of the sky, where the ground is lower than it means to be.
+  for (const [x, z, a, b, i] of [[276.4, 52.4, 1.5, .8, 1], [283.6, 51.3, 1.9, .7, 2], [294.6, 50.6, 1.2, .9, 3], [299.6, 51.6, 1.6, .7, 4], [303.2, 48.8, 1.1, .7, 5]] as const) heap(k, SANDY, x, z, a * 1.25, b * 1.35, { y: top, c: (u, w) => shade(0x4d4335, SANDY.c, Math.hypot((u - x) / a, (w - z) / b)), damp: .84, lift: .01, seed: i });
+}
 
 /** Boards that were a fence, and are still mostly standing about in a line. */
 function boards(k: Kit, a: V2, b: V2, seed: number): void {
@@ -102,7 +115,7 @@ function truck(k: Kit, year: number): void {
 
 /** Everything of it that has a roof on, and what stands up behind. */
 export function workshopRow(opt: Opt = {}): Mesh {
-  const k = bench(5180), year = Number(opt.year ?? 0), at = (i: number) => keptAt(opt, `workshopRow.${i}`); apron(k); inhabited(k, at(0), TIN, k => forge(k, false)); inhabited(k, at(1), BRICK, k => joiner(k, year, false)); inhabited(k, at(2), SEA, k => tall(k, false)); inhabited(k, at(3), BLOCK, k => motor(k, false)); k.home = null;
+  const k = bench(5180), year = Number(opt.year ?? 0), at = (i: number) => keptAt(opt, `workshopRow.${i}`); lane(k); apron(k); inhabited(k, at(0), TIN, k => forge(k, false)); inhabited(k, at(1), BRICK, k => joiner(k, year, false)); inhabited(k, at(2), SEA, k => tall(k, false)); inhabited(k, at(3), BLOCK, k => motor(k, false)); k.home = null;
   for (const b of [FORGE, BENCH, TALL, MOTOR]) k.solid(b.x1 - b.x0, b.z1 - b.z0, (b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, b.y - 1, 6);
   // Where the wood dries: a roof, four posts, and planks nobody may touch until the spring.
   { const y = (x: number, z: number) => turf(x, z), lid = (x: number, z: number) => 5.75 + (x - 282.6) * .12 + (z - 43.5) * .24; k.paint(tint(SILVER, 0x756a5a)); for (const x of [282.6, 285.6, 288.6]) { stick(k, x, 43.5, y(x, 43.5) - .3, lid(x, 43.5), .09); stick(k, x, 45.4, y(x, 45.4) - .3, lid(x, 45.4), .09); for (const h of [.35, 1.15, 1.95]) k.beam([x, y(x, 44.4) + h, 43.4], [x, y(x, 44.4) + h, 45.5], .08, .1); } pitch(k, OLDTIN, [289.4, lid(289.4, 43) + .05, 43.0], [281.8, lid(281.8, 43) + .05, 43.0], [281.8, lid(281.8, 46) + .05, 46], [289.4, lid(289.4, 46) + .05, 46], { sheet: 1, odd: TIN, odds: .3, under: UNDER, edge: SILVER, lift: 0 }); const C = [0xb08a58, 0x9c7a50, 0xc2a070, 0x8d7455]; for (const [j, h] of [.45, 1.25, 2.05].entries()) for (let i = 0; i < 5; i++) for (let l = 0; l < 2; l++) { k.paint(tint(P.timber, C[(i + j + l) % 4])); const x0 = 281.7 + hash(i, j) * .6, x1 = 289.2 - hash(j, i + 4) * .9, yy = hillAt(282.6, 44.4) + h + l * .06 + .1; k.beam([x0, yy + (x0 - 282.6) * .13, 43.7 + i * .38], [x1, yy + (x1 - 282.6) * .13, 43.7 + i * .38], .3, .045); } k.solid(7, 2.2, 285.6, 44.4, 3, 2.4); }
@@ -113,7 +126,7 @@ export function workshopRow(opt: Opt = {}): Mesh {
 /** What is lying about in front of it. */
 export function workshopYards(opt: Opt = {}): Mesh {
   const k = bench(5181), year = Number(opt.year ?? 0), Y = (x: number, z: number) => Math.max(2.12, turf(x, z)) + .05, on = (x: number, z: number, ry: number, f: (k: Kit) => void) => k.at(x, Y(x, z), z, ry, f);
-  for (const [x, z, a, b, s] of [[276.4, 53.0, 1.2, .5, 1], [283.6, 52.2, 1.5, .42, 2], [294.6, 51.6, .9, .7, 3], [299.6, 52.6, 1.3, .5, 4], [306.6, 48.6, .8, .5, 5]] as const) pool(k, x, z, a, b, s);
+
   on(308.3, 51.0, Math.PI + .22, k => truck(k, year));
   // Nobody mows behind it.
   for (const [x, z, s, n] of [[277, 63.4, 1.5, 3], [286.5, 65.2, 1.8, 4], [294.6, 63.6, 1.3, 3], [301.5, 64.4, 1.9, 4], [309.4, 64.6, 1.5, 3], [315.4, 54, 1.7, 3]] as const) scrub(k, x, turf(x, z), z, s, n, Math.round(x));
