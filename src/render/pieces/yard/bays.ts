@@ -7,7 +7,7 @@ import { Q, bench, boatEngine, book, broom, bucket, calendar, chair, coil, crate
 import { hallFills, working } from './frame.ts';
 import { NEAR_EYES, hallShade, settle } from './light.ts';
 import { radial } from './plane.ts';
-import { CATWALK, CRAFT, CRAFT_TURN, H, Y, flag } from './plan.ts';
+import { CATWALK, CRAFT, CRAFT_TURN, H, Y, flag, yearOf } from './plan.ts';
 
 const N = H.z0 + 0.22, W = H.x0 + 0.22, { PI } = Math;
 /** Forty kilos of other people's news, tied at the neck. */
@@ -22,7 +22,7 @@ export function hangarBays(o?: Options): Mesh {
   const k = new Kit(1931), on = [0, 1, 2, 3].map(b => working(o, b)), bare = !on[1] && !on[2] && !on[3];
   k.ground(Y, 0.8, 0.6);
   for (const [i, c] of [CRAFT.bay1, CRAFT.bay2, CRAFT.bay3].entries()) { k.at(c[0], Y, c[2], CRAFT_TURN, dolly); k.anchor(`bay${i + 1}.craft`, c[0], c[1], c[2]); }
-  one(k, on[1], flag(o, 'hoist', true)); two(k, on[2]); three(k, on[3]);
+  one(k, on[1], flag(o, 'hoist', true), yearOf(o) === 18); two(k, on[2]); three(k, on[3]);
   if (bare) for (const [x, z] of [[-303, -9], [-279, -31], [-291, -31]] as const) k.at(x, Y, z, 0.3, k => { k.paint(Q.sheet).soft(1.5, 0.9, 0.9, 0, 0, 0, 0.2); k.solid(1.5, 0.9, 0, 0, 0, 0.9); });
   return settle(k.build(), { fills: hallFills(o), dim: hallShade, eyes: NEAR_EYES, floor: Y });
 }
@@ -34,7 +34,7 @@ export function dolly(k: Kit, gauge = 1.43) {
 }
 
 /** Woodwork. The oldest bay, and the only one that smells of anything nice. */
-function one(k: Kit, busy: boolean, hoist: boolean) {
+function one(k: Kit, busy: boolean, hoist: boolean, fitted: boolean) {
   const [cx, , cz] = CRAFT.bay1;
   const run = (z: number, w: number, build: (k: Kit) => void) => k.at(W + 0.39, Y, z, PI / 2, k => { bench(k, w, 0.78, { drawers: true }); scars(k, w, 0.78, 0.92, 9); build(k); });
   // Ribs start here as a bundle of sticks.
@@ -68,10 +68,12 @@ function one(k: Kit, busy: boolean, hoist: boolean) {
   k.at(-301.45, Y, -17.15, PI / 2, k => { stage2(k, 1.15, 0.62); k.push().move(0.42, STAND, -0.18); tin(k, 0.05, 0.09, P.mustard, true); k.pop(); k.mark('bay1.work0', -0.1, STAND, -0.04, PI); });
   k.mark('bay1.work1', W + 1.17, Y, -11.9, -PI / 2);
   // The hoist. Four hundred kilos of engine on a chain older than either partner.
-  const hx = cx, hz = -8.75; k.at(hx, Y, hz, 0, k => {
+  // On the day of the fair the engine is in the plane. The gantry
+  // has rolled east, clear of the dolly's path down the aisle.
+  const hx = fitted ? cx + 4.45 : cx, hz = -8.75; k.at(hx, Y, hz, 0, k => {
     const steel: Paint = { ...P.mustard, m: 2, vary: 0.07 }; k.paint(steel); for (const x of [-2.05, 2.05]) { k.beam([x, 0.17, -0.95], [x, 0.17, 0.95], 0.12, 0.12); for (const s of [-1, 1]) { k.beam([x, 0.2, s * 0.85], [x, 3.55, s * 0.08], 0.09, 0.09); k.push().move(x, 0.08, s * 0.86).turn(0.3 + s).pitch(PI / 2).paint(P.rubber).cyl(0.085, 0.05, 0, -0.025, 0, 9).pop(); k.paint(steel); } k.beam([x, 1.3, -0.6], [x, 1.3, 0.6], 0.06, 0.06); k.beam([x, 2.85, 0], [x * 0.68, 3.5, 0], 0.07, 0.07); k.solid(0.2, 1.95, x, 0, 0, 3); }
     k.beam([-2.35, 3.62, 0], [2.35, 3.62, 0], 0.14, 0.2); k.paint(P.black); for (let i = 0; i < 9; i++) k.beam([-2.2 + i * 0.52, 3.53, 0.0725], [-2.02 + i * 0.52, 3.71, 0.0725], 0.004, 0.09); k.paint(P.iron).box(0.26, 0.2, 0.3, 0, 3.42, 0).push().move(0, 3.2, 0).pitch(PI / 2).cyl(0.13, 0.12, 0, -0.06, 0, 12).pop();
-    k.paint(P.steel); for (const x of [-0.1, 0.1]) k.sag([x, 3.2, 0.08], [x * 1.2, 1.35, 0.1], -0.05, 0.012, 4, 4); if (hoist) { rod(k, [0, 3.1, 0], [0, 2.42, 0], 0.016, 5); k.beam([-0.26, 2.4, 0], [0.26, 2.4, 0], 0.05, 0.06); for (const s of [-1, 1]) rod(k, [s * 0.24, 2.38, 0], [s * 0.2, 1.92, 0.12], 0.01, 4); k.push().move(0, 1.62, -0.05).turn(CRAFT_TURN); radial(k); k.pop(); k.push().move(0.52, 1.75, 0.1); tag(k, undefined, 1.5); k.pop(); k.solid(1.15, 0.9, 0, 0.1, 0, 2.0); k.paint(Q.galv).lathe([[0.3, 0], [0.34, 0.07], [0.32, 0.07], [0.29, 0.015]], 14, 0.02, 0, 0.1); k.paint(P.black).cyl(0.29, 0.002, 0.02, 0.02, 0.1, 14); } else { rod(k, [0, 3.1, 0], [0, 2.0, 0], 0.016, 5); k.push().move(0, 1.93, 0).torus(0.06, 0.016, 0, 0, 0, 9, 4, 4.6).pop(); }
+    k.paint(P.steel); for (const x of [-0.1, 0.1]) k.sag([x, 3.2, 0.08], [x * 1.2, 1.35, 0.1], -0.05, 0.012, 4, 4); if (hoist && !fitted) { rod(k, [0, 3.1, 0], [0, 2.42, 0], 0.016, 5); k.beam([-0.26, 2.4, 0], [0.26, 2.4, 0], 0.05, 0.06); for (const s of [-1, 1]) rod(k, [s * 0.24, 2.38, 0], [s * 0.2, 1.92, 0.12], 0.01, 4); k.push().move(0, 1.62, -0.05).turn(CRAFT_TURN); radial(k); k.pop(); k.push().move(0.52, 1.75, 0.1); tag(k, undefined, 1.5); k.pop(); k.solid(1.15, 0.9, 0, 0.1, 0, 2.0); k.paint(Q.galv).lathe([[0.3, 0], [0.34, 0.07], [0.32, 0.07], [0.29, 0.015]], 14, 0.02, 0, 0.1); k.paint(P.black).cyl(0.29, 0.002, 0.02, 0.02, 0.1, 14); } else { rod(k, [0, 3.1, 0], [0, 2.0, 0], 0.016, 5); k.push().move(0, 1.93, 0).torus(0.06, 0.016, 0, 0, 0, 9, 4, 4.6).pop(); }
     k.anchor('floor.hoist', 0, 1.62, 0); });
   k.mark('bay1.work2', hx + 1.12, Y, hz + 0.15, -PI / 2);
   k.at(-299.0, Y, -9.7, -1.2, k => { rollcab(k, { ...Q.wine, c: 0x5e423a }); k.push().move(-0.15, 0.89, 0); rag(k); k.move(0.32, 0, 0.05); mug(k, P.white); k.pop(); k.solid(0.7, 0.5, 0, 0, 0, 0.9); });

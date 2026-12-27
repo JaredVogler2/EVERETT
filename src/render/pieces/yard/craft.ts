@@ -29,7 +29,9 @@ const BOOKS: [year: number, one: Job, two: Job, three: Job][] = [
   [1, ['survey', 0.36], ['duster', 0.93], ['mail', 0.6]],
   [4, ['mail', 0.3], ['survey', 0.88], ['duster', 0.72]],
   [9, ['duster', 0.5], ['mail', 0.93], ['survey', 0.33]],
-  [18, ['duster', 0.41], ['mail', 0.37], ['survey', 0.2]],
+  // Wren has one afternoon for pins, fittings and Hollis's signature.
+  // Both engines are installed. The open cowls close on sign-off.
+  [18, ['duster', 0.94], ['mail', 0.93], ['survey', 0.2]],
   [24, ['survey', 0.46], ['duster', 0.94], ['mail', 0.31]],
 ];
 const job = (year: number, bay: 1 | 2 | 3): Job => { let b = BOOKS[0]; for (const q of BOOKS) if (q[0] <= year) b = q; return b[bay] as Job; };
@@ -37,7 +39,7 @@ const job = (year: number, bay: 1 | 2 | 3): Job => { let b = BOOKS[0]; for (cons
 /** An aeroplane with its nose to the aisle, on its dolly if it has floats to put on one. */
 function parked(bay: 1 | 2 | 3 | 4, o: Options, dolly = true): Mesh[] {
   const [x, y, z] = CRAFT[`bay${bay}`], at: V3 = [x, dolly ? y : Y, z], name = (s: string) => `bay${bay}.` + s.replace(/^craft\./, ''), s = Number(o.stage);
-  return [stand(floatplane(o), at, CRAFT_TURN, name), ...(s >= 0.8 ? [stand(floatplaneProp({ dull: s < 0.96, turn: 0.3 * bay }), [x, at[1] + 2, z + 3.2], CRAFT_TURN, () => `bay${bay}.blade`)] : [])];
+  return [stand(floatplane(o), at, CRAFT_TURN, name), ...(s >= 0.8 ? [stand(floatplaneProp({ dull: s < 0.96, turn: 0.3 * bay, hold: o.hold }), [x, at[1] + 2, z + 3.2], CRAFT_TURN, id => `bay${bay}.` + (id === 'prop.hold' ? 'hold' : 'blade'))] : [])];
 }
 /** Chocks, and nothing between them. */
 function gone(bay: 1 | 2 | 3 | 4): Mesh { const k = new Kit(70 + bay), [x, , z] = CRAFT[`bay${bay}`]; k.ground(Y, 0.8, 0.6); for (const s of [-1, 1]) k.at(x + s * 0.5 + 0.2, Y, z + 0.6 + s * 0.2, s * 0.5, k => slab2(k.paint(P.mustard), [[-0.12, 0], [0.12, 0], [-0.1, 0.13]], -0.1, 0.2)); k.paint(P.rope).sag([x - 0.3, Y + 0.1, z + 0.4], [x + 0.7, Y + 0.1, z + 0.8], 0.09, 0.006, 5, 3); return k.build(); }
@@ -50,7 +52,11 @@ function outside(n: 1 | 2 | 3, o: Options): Mesh | null {
   return settle(weld([k.build(), stand(floatplane(o), [x, y + 0.26, z], ry, s => `bay${n}.` + s.replace(/^craft\./, '')), stand(floatplaneProp({ turn: 0.9 }), [x + 3.2 * Math.cos(ry), y + 2.26, z - 3.2 * Math.sin(ry)], ry, () => `bay${n}.blade`)]), { floor: Y, panes: [], base: 1, fills: yardFills(1), glow: 0.8 });
 }
 const bay = (n: 1 | 2 | 3) => (o?: Options): Mesh => {
-  const [kind, stage] = job(yearOf(o, 0), n), there = num(o, 'bays', 3, 0, 4) >= n, out = there && flag(o, 'out', false), plane: Options = { kind, stage: out || flag(o, 'done', false) ? 1 : num(o, 'stage', stage, 0, 1) }; if (there && !out) return lit(o, parked(n, plane));
+  const year = yearOf(o, 0), [kind, stage] = job(year, n), there = num(o, 'bays', 3, 0, 4) >= n;
+  const out = there && flag(o, 'out', false), ready = out || flag(o, 'done', false);
+  const progress = ready ? 1 : num(o, 'stage', stage, 0, 1);
+  const plane: Options = { kind, stage: progress, hold: year === 18 && n < 3 && progress >= .8 && progress < .965 };
+  if (there && !out) return lit(o, parked(n, plane));
   const bare = lit(o, [gone(n)]), away = out && o?.lamps !== 'low' ? outside(n, plane) : null; return away ? weld([bare, away]) : bare; // by the time the lamps go down it has flown
 };
 /** Bay One. In eighteen years it has mostly been yellow. */

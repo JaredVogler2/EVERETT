@@ -96,8 +96,15 @@ export class Between {
     const p = this.p, c = p.c, e = c.eye, q = v.pair!; this.shown = { v, pair: q }; e.steady = true; p.t = p.limit = q.t; e.leave(); await this.drawn(gone); if (gone()) return; const yaw = e.yaw, pitch = e.pitch;
     c.stage.render(); c.seam.hold(c.stage.renderer.domElement); await p.stand_(q.stage, q.t, 'bench', gone); if (gone()) return; e.leave(); e.yaw = yaw; e.pitch = pitch; p.t = p.limit = q.t; await this.drawn(gone); if (!gone()) await c.seam.show(q);
   }
-  /** Long enough for everybody to have taken up their places and been drawn there. */
-  private async drawn(gone: () => boolean) { for (let i = 0; i < 4 && !gone(); i++) await new Promise(r => requestAnimationFrame(r)); if (!gone()) await this.p.c.pulse.wait(.28, false); }
+  /** A normal cut lets the next street arrive while the eye settles. A
+   * frozen picture cannot fill in missing houses later. Finish the same
+   * scenery on both sides, including when a rotation retakes the first. */
+  private async drawn(gone: () => boolean) {
+    const p = this.p;
+    await p.c.set.soon(p.place);
+    for (let i = 0; i < 4 && !gone(); i++) await new Promise(r => requestAnimationFrame(r));
+    if (!gone()) await p.c.pulse.wait(.28, false);
+  }
   /** The window has changed shape, so the picture of what happened has to be taken again. */
   async again(gone: () => boolean): Promise<void> {
     const s = this.shown, p = this.p, c = p.c, e = c.eye; if (!s || !c.seam.on) return; const w = c.set.where(s.v.stage.you.mark), look = s.v.stage.you.look; await p.stand_(s.v.stage, s.pair.t, 'bench', gone); if (gone()) return; e.settle(w, s.v.stage.you.stance, look ? p.point(look) : undefined); const yaw = e.yaw, pitch = e.pitch; await this.drawn(gone); if (gone() || !c.seam.on) return;

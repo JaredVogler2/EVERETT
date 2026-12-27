@@ -214,6 +214,26 @@ function extras(k: Kit, kind: Craft, s: number, main: number, done: boolean) {
   void plate; void mark2; void strip; void tint;
 }
 
+/** A canvas warning sock over the lower blade until Hollis clears it.
+ * Double tape at the mouth, white stencil on the flat face, stitched tip. */
+function hold(k: Kit, turn: number) {
+  k.push().pitch(turn);
+  const ring = (y: number, w: number, depth: number): V3[] => [
+    [depth, y, w - .018], [depth, y, -w + .018], [depth * .5, y, -w],
+    [-depth * .6, y, -w], [-depth, y, -w + .017], [-depth, y, w - .018],
+    [-depth * .45, y, w], [depth * .5, y, w],
+  ];
+  const red: Paint = { ...P.canvas, c: 0xcd3522, vary: .035 };
+  const tape: Paint = { ...P.canvas, c: 0xffecbc, vary: .01 };
+  k.paint(red).skin([ring(-1.33, .079, .013), ring(-1.26, .095, .037),
+    ring(-1.17, .113, .069), ring(-1.1, .117, .079), ring(-.62, .141, .079),
+    ring(-.57, .143, .079), ring(-.46, .14, .079)], { caps: true, flat: true,
+      paint: r => r === 2 || r === 4 ? tape : red });
+  k.paint(tape).push().move(.081, -.86, 0).turn(Math.PI / 2).roll(Math.PI / 2);
+  k.letters('HOLD', .114, 0, 0, .002, { weight: .018, track: .18 });
+  k.pop().anchor('prop.hold', .082, -.86, 0).pop();
+}
+
 /** Two blades of laminated ash with brass along the edges that meet the spray. Axis along X, origin at the hub. */
 export function floatplaneProp(o?: Options): Mesh {
   const k = new Kit(77), R = 1.27, tone = num(o, 'dull', 0, 0, 1), turn = num(o, 'turn', 0), laid = [0x5f3c25, 0x75502f, 0x5f3c25];
@@ -221,6 +241,7 @@ export function floatplaneProp(o?: Options): Mesh {
     const S: [number, number, number, number][] = [[0.0, 0.17, 0.15, 0.9], [0.16, 0.16, 0.12, 0.88], [0.36, 0.2, 0.075, 0.72], [0.66, 0.205, 0.05, 0.5], [0.95, 0.17, 0.035, 0.36], [1.15, 0.12, 0.024, 0.28], [R, 0.045, 0.014, 0.24]], rings = S.map(q => at(...q));
     hull(k, rings, (r, i) => r >= 4 && i === 0 || r === 5 && i <= 1 ? { ...P.brass, c: mix(P.brass.c, 0x6a5a3a, tone) } : { c: mix(laid[i % 3], 0x4b3a2c, tone * 0.5), m: 1, vary: 0.05 }); dip(k.paint(P.brass)).fan([...rings[6]].reverse()); k.fan(rings[6]); k.pop(); }
   k.push().roll(-Math.PI / 2); k.paint(P.steel).cyl(0.11, 0.028, 0, 0.055, 0, 12).cyl(0.11, 0.02, 0, -0.085, 0, 12); k.paint(P.brass); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.cyl(0.014, 0.018, Math.cos(a) * 0.075, 0.083, Math.sin(a) * 0.075, 6); } k.paint(P.alloy).lathe([[0.055, 0.08], [0.05, 0.13], [0.02, 0.18]], 10); k.pop();
-  k.anchor('prop.hub', 0, 0, 0).anchor('prop.tip', 0, R, 0);
+  if (flag(o, 'hold', false)) hold(k, turn);
+  k.anchor('prop.hub', 0, 0, 0).anchor('prop.tip', 0, R * Math.cos(turn), R * Math.sin(turn));
   return k.build();
 }
