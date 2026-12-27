@@ -113,7 +113,13 @@ class Tuning implements Toy {
   get begun() { return this.touched && !this.dial; }
   turn(v: number) { this.touched = true; this.want = clamp(v, -30, 30); }
   press() { if (this.over || !this.touched && !this.hers) { this.touched = true; this.struck = -9; return; } this.end(); }
-  private end() { this.over = true; this.b.show('glass', 0, 0); this.done({ cents: Math.round(this.c) }); }
+  private end() {
+    this.over = true; this.b.show('glass', 0, 0);
+    // On Gus's last Sunday an older log used zero to recall Saturday's note.
+    // A measured zero means that she brought this one exactly into tune.
+    const cents = Math.round(this.c) || 0;
+    this.done(this.shake ? { cents, measured: true } : { cents });
+  }
   tick(_ms: number, dt: number) {
     if (this.over) return; this.s += dt; const s = this.s;
     if (this.hers) {

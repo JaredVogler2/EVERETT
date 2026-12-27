@@ -728,7 +728,12 @@ function* theNote(s: Scene, learned: boolean): Part {
       if (get(w, 'hammer') !== 'pim') { s.thing('hammer', 'me', 'tag').say(GUS, 'Give me that back a second.').hear('page', undefined, { at: 'me.hands' }).think('That tape’s got the wrong name on it.'); put(s, 'hammer', 'pim'); hand(w, 'tuningHammer', PIM, 'Gus took the tape off it and put another bit on.'); }
       s.say(FINCH, 'I didn’t say anything.', { via: 'low' }).say(GUS, 'I might just listen, at six.', { to: FINCH }).say(FINCH, 'I’ll leave you the holes.'); return;
     }
-    const c = Math.round(typeof (p as { cents?: unknown })?.cents === 'number' ? (p as { cents: number }).cents : -6), at = Math.max(-30, Math.min(30, c)) || off; put(s, 'cents', at);
+    // Earlier saves used zero to keep Saturday's pitch. A measured zero
+    // means the strings are now in tune, even if they were flat then.
+    const pin = p as { cents?: unknown; measured?: boolean } | undefined;
+    const c = Math.round(typeof pin?.cents === 'number' ? pin.cents : -6);
+    const at = pin?.measured === true && c === 0 ? 0 : Math.max(-30, Math.min(30, c)) || off;
+    put(s, 'cents', at);
     s.thing('glass', 'hall.glass', at > -3 && at < 3 ? 'still' : 'ripple').hear('pianoNote', at > -3 && at < 3 ? 'One note. It stands up straight.' : 'One note. It’s nearly standing up.', { at: 'hall.piano' }).say(FINCH, 'That’s it.', { to: GUS }).say(GUS, at > -3 && at < 3 ? 'That’s it.' : 'It isn’t.').say(FINCH, at > -3 && at < 3 ? 'I’ll have to take your word for it.' : 'No. But it’s nearer than I am.');
   }
   s.say(FINCH, 'Six o’clock?', { to: GUS }).say(GUS, 'I might just listen.').say(FINCH, 'I’ll leave you the holes.');
