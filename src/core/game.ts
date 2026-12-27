@@ -47,10 +47,10 @@ class Run {
   private tail: Beat[] = [];
   constructor(rig: Rig, stop: Stop, log: Cmd[], stops: Stop[]) { this.rig = rig; this.world = stop.world.clone(); this.log = log; this.used = stop.at; this.stops = stops; this.world.story.next = stop.scene; }
 
-  private begin(): Ask | Work | null {
+  private begin(pending: Stop[] = this.stops): Ask | Work | null {
     const id = this.world.story.next, script = this.rig.scenes[id]; if (!script) throw new Error('No scene called ' + id);
     const tag = tagOf(this.world, id);
-    if (!this.stops.some(s => s.tag === tag)) this.stops.push({ at: this.used, scene: id, tag, world: this.world.clone() });
+    if (!this.stops.some(s => s.tag === tag) && (pending === this.stops || !pending.some(s => s.tag === tag))) pending.push({ at: this.used, scene: id, tag, world: this.world.clone() });
     this.world.story.next = ''; this.world.story.seen.push(id);
     this.scene = new Scene(id, this.world, this.world.story.seen.filter(x => x === id).length); this.scene.steer = this.steer; this.going = script(this.scene);
     return this.take(this.going.next());
@@ -68,17 +68,27 @@ class Run {
   }
   /** Go on until something is asked that the log has no answer for. Yields while the town is catching up. */
   *go(reply?: Reply): Generator<Work, View, void> {
-    let now: Ask | Work | null;
-    if (reply) { this.log.push({ k: this.ask!.key, a: reply.a, ...(reply.p === undefined ? {} : { p: reply.p }), ...(reply.w ? { w: reply.w } : {}) }); this.used++; now = this.take(this.going.next(reply)); }
-    else now = this.begin();
+    // Only the next question commits the answer. A save taken while the
+    // town catches up must still describe the last question the player saw.
+    const pending: Stop[] = [];
+    let now: Ask | Work | null, answer: Cmd | undefined;
+    if (reply) {
+      answer = { k: this.ask!.key, a: reply.a, ...(reply.p === undefined ? {} : { p: reply.p }), ...(reply.w ? { w: reply.w } : {}) };
+      this.used++;
+      now = this.take(this.going.next(reply));
+    } else now = this.begin(pending);
     for (;;) {
-      while (now === null) now = this.begin();
+      while (now === null) now = this.begin(pending);
       if (now.k === 'work') { yield now; now = this.take(this.going.next()); continue; }
       if (this.used < this.log.length) {
         const c: Cmd = this.log[this.used]; if (c.k !== now.key) throw new Error(`This history says ${c.k} where the scene asks ${now.key}`);
         this.used++; this.scene.beats = []; this.tail = []; now = this.take(this.going.next({ a: c.a, p: c.p, w: c.w, s: c.s })); continue;
       }
-      this.ask = now; this.view = this.show(now); return this.view;
+      this.ask = now;
+      this.view = this.show(now);
+      if (answer) this.log.push(answer);
+      this.stops.push(...pending);
+      return this.view;
     }
   }
   /** Run headless with a hand on the tiller, scene by scene, until `stop` says so. */
@@ -136,14 +146,40 @@ export class Game {
   }
   static create(rig: Rig, seed: number, scene?: string, prime?: (w: World) => void): Game { return finish(Game.start(rig, seed, scene, prime)); }
 
+  private *replay(b: Omit<Branch, 'id'>, stops: Stop[]): Generator<Work, Run, void> {
+    const run = new Run(this.rig, stops[stops.length - 1], b.log, stops);
+    if (b.fixed) run.world.changes = { ...b.fixed };
+    yield* run.go();
+    return run;
+  }
+  private remember(id: string, run: Run): void {
+    this.runs.set(id, run);
+    // One other life can stay warm. The rest can be told again.
+    for (const k of [...this.runs.keys()]) if (this.runs.size > 2 && k !== id && k !== this.here) this.runs.delete(k);
+  }
   private *wake(id: string): Generator<Work, Run, void> {
     const live = this.runs.get(id); if (live) return live;
     const b = this.branches.get(id), stops = this.stops.get(id); if (!b || !stops) throw new RangeError('No such history');
-    const run = new Run(this.rig, stops[stops.length - 1], b.log, stops); if (b.fixed) run.world.changes = { ...b.fixed };
-    yield* run.go(); this.runs.set(id, run);
-    // One other life can stay warm. The rest can be told again.
-    for (const k of [...this.runs.keys()]) if (this.runs.size > 2 && k !== id && k !== this.here) this.runs.delete(k);
+    const run = yield* this.replay(b, stops);
+    this.remember(id, run);
     return run;
+  }
+  /** Until a new history can be played, nothing in it belongs to the book.
+   * A cancelled replay cannot leave a ghost branch or spend an identifier. */
+  private *add(b: Omit<Branch, 'id'>, stops: Stop[], first?: Reply): Generator<Work, string, void> {
+    if (this.busy) throw new RangeError('One thing at a time');
+    this.busy = true;
+    try {
+      const run = yield* this.replay(b, stops);
+      if (first) yield* run.go(this.answer(run, first.a, first.p, first.w));
+      const id = this.fresh();
+      this.branches.set(id, { id, ...b });
+      this.stops.set(id, stops);
+      this.remember(id, run);
+      this.here = id;
+      if (first) this.thin();
+      return id;
+    } finally { this.busy = false; }
   }
   private get run(): Run { return this.runs.get(this.here) ?? finish(this.wake(this.here)); }
   get view(): View { return this.run.view; }
@@ -154,15 +190,29 @@ export class Game {
   list(): { id: string; name: string; from?: { id: string; at: number }; /** The scene it opens with, when that is not the first. */ opens?: string; length: number }[] { return [...this.branches.values()].map(b => ({ id: b.id, name: b.name, ...(b.from ? { from: { ...b.from } } : {}), ...(b.start ? { opens: b.start.scene } : {}), length: b.log.length })); }
   digest(id = this.here): string { return finish(this.wake(id)).world.digest(); }
 
-  *step(a: string, p?: unknown, w?: number): Generator<Work, View, void> {
-    const run = this.run, act = run.view.acts.find(x => x.id === a);
+  private answer(run: Run, a: string, p?: unknown, w?: number): Reply {
+    const act = run.view.acts.find(x => x.id === a);
     if (!act) throw new RangeError(`There is no "${a}" here`); if (act.off) throw new RangeError(act.off); if (act.meta) throw new RangeError(`"${a}" is not something that happens in Bellwether`);
-    if (this.busy) throw new RangeError('One thing at a time'); const put = carried(p);
+    const put = carried(p);
     const waited = Number.isFinite(w) ? Math.max(0, Math.min(36000, Math.round(w!))) : 0;
-    // An answer counts once it has been lived through. Until then it can be taken back, and nothing else can be said.
-    const had = run.log.length; let done = false; this.busy = true;
-    try { const v = yield* run.go({ a, ...(put === undefined ? {} : { p: put }), ...(waited ? { w: waited } : {}) }); done = true; this.thin(); return v; }
-    finally { this.busy = false; if (!done) { run.log.length = had; for (const [id, r] of [...this.runs]) if (r === run) this.runs.delete(id); } }
+    return { a, ...(put === undefined ? {} : { p: put }), ...(waited ? { w: waited } : {}) };
+  }
+
+  *step(a: string, p?: unknown, w?: number): Generator<Work, View, void> {
+    if (this.busy) throw new RangeError('One thing at a time');
+    const run = this.run, reply = this.answer(run, a, p, w);
+    let done = false;
+    this.busy = true;
+    try {
+      const v = yield* run.go(reply);
+      done = true;
+      this.thin();
+      return v;
+    } finally {
+      this.busy = false;
+      // The generator and its world have advanced, even if the log has not.
+      if (!done) for (const [id, r] of this.runs) if (r === run) this.runs.delete(id);
+    }
   }
   act(a: string, p?: unknown, w?: number): View { return finish(this.step(a, p, w)); }
 
@@ -170,9 +220,11 @@ export class Game {
   *fork(at: number, name = '', from = this.here): Generator<Work, string, void> {
     const b = this.branches.get(from); if (!b) throw new RangeError('No such history');
     if (!Number.isInteger(at) || at < 0 || at > b.log.length) throw new RangeError('That moment is not in this history');
-    const id = this.fresh(), stops = this.stops.get(from)!.filter(s => s.at <= at);
-    this.branches.set(id, { id, name, from: { id: from, at }, log: b.log.slice(0, at).map(copyAnswer), ...(b.fixed ? { fixed: { ...b.fixed } } : {}), ...opens(b) }); this.stops.set(id, stops.slice());
-    yield* this.wake(id); this.here = id; return id;
+    const stops = this.stops.get(from)!.filter(s => s.at <= at);
+    return yield* this.add({
+      name, from: { id: from, at }, log: b.log.slice(0, at).map(copyAnswer),
+      ...(b.fixed ? { fixed: { ...b.fixed } } : {}), ...opens(b),
+    }, stops);
   }
   /**
    * Somebody who is only looking on gets up. The same evening begins again from
@@ -185,10 +237,10 @@ export class Game {
     const from = this.here, was = this.run, act = was.view.acts.find(x => x.id === a), scene = act?.meta === 'fork' ? String(act.with?.door ?? '') : '', make = this.rig.doors?.[scene];
     if (!act || !make) throw new RangeError(`"${a}" is not a way into anywhere`); if (act.off) throw new RangeError(act.off);
     const stops = this.stops.get(from)!, stop = stops[stops.length - 1], start: Opening = { scene, arg: structuredClone(make(was.world)) }, root = [...this.branches.values()].find(b => !b.start);
-    const id = this.fresh(), log = this.branches.get(from)!.log.slice(stop.at).map(c => ({ ...copyAnswer(c), k: scene + c.k.slice(c.k.indexOf('/')) }));
-    this.branches.set(id, { id, name: '', from: { id: from, at: 0 }, log, start }); this.stops.set(id, [dawn(root ? this.stops.get(root.id)![0].world : newWorld(this.seed, this.rig.town), start)]);
-    try { yield* this.wake(id); this.here = id; return yield* this.step(a, p, w); }
-    catch (e) { this.here = from; this.branches.delete(id); this.stops.delete(id); this.runs.delete(id); throw e; }
+    const log = this.branches.get(from)!.log.slice(stop.at).map(c => ({ ...copyAnswer(c), k: scene + c.k.slice(c.k.indexOf('/')) }));
+    const first = dawn(root ? this.stops.get(root.id)![0].world : newWorld(this.seed, this.rig.town), start);
+    yield* this.add({ name: '', from: { id: from, at: 0 }, log, start }, [first], { a, p, w });
+    return this.view;
   }
   private fresh(): string { for (;;) { let n = this.count++, s = ''; do { s = String.fromCharCode(97 + (n % 26)) + s; n = Math.floor(n / 26) - 1; } while (n >= 0); if (!this.branches.has(s)) return s; } }
   *visit(id: string): Generator<Work, View, void> { if (!this.branches.has(id)) throw new RangeError('No such history'); const r = yield* this.wake(id); this.here = id; return r.view; }
@@ -231,11 +283,16 @@ export class Game {
   /** Go and live there. The history it grew from is left alone. */
   *adopt(x: Imagined, name = ''): Generator<Work, string, void> {
     const from = this.branches.get(x.from); if (!from) throw new RangeError('No such history'); if (x.bent) throw new RangeError('That evening was only tried on, a minute out. It cannot be walked into.'); let at = 0; while (at < x.log.length && at < from.log.length && x.log[at].k === from.log[at].k && x.log[at].a === from.log[at].a) at++;
-    const id = this.fresh(); this.branches.set(id, { id, name, from: { id: x.from, at }, log: x.log.map(copyAnswer), ...opens(from) });
     // What was fixed in advance while imagining is, from here on, simply what happened.
-    this.stops.set(id, x.stops.filter(s => s.at <= at).map(s => { if (!Object.keys(s.world.changes).length) return s; const world = s.world.clone(); world.changes = {}; return { ...s, world }; }));
-    const minds = x.world.decisions.filter(d => d.by === 'self' && d.key in x.changes && !x.log.some(c => c.k === d.ask)); if (minds.length) this.branches.get(id)!.fixed = Object.fromEntries(minds.map(d => [d.key, x.changes[d.key]]));
-    yield* this.wake(id); this.here = id; return id;
+    const stops = x.stops.filter(s => s.at <= at).map(s => {
+      if (!Object.keys(s.world.changes).length) return s;
+      const world = s.world.clone(); world.changes = {}; return { ...s, world };
+    });
+    const minds = x.world.decisions.filter(d => d.by === 'self' && d.key in x.changes && !x.log.some(c => c.k === d.ask));
+    return yield* this.add({
+      name, from: { id: x.from, at }, log: x.log.map(copyAnswer), ...opens(from),
+      ...(minds.length ? { fixed: Object.fromEntries(minds.map(d => [d.key, x.changes[d.key]])) } : {}),
+    }, stops);
   }
 
   /** Old towns are heavy. Keep the recent ones and the first, and rebuild the rest if anyone asks. */
