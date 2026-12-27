@@ -83,7 +83,17 @@ const down=async(page,place)=>{await page.evaluate(()=>everett.ondoor(null)); aw
 const up=async page=>{while(await page.evaluate(()=>document.querySelector('dialog.down').open)){await page.keyboard.press('Escape'); await page.waitForTimeout(30);} await page.waitForFunction(()=>!everett.down&&history.state===null);};
 /** The same game with something done to it first, in the worker that keeps the towns. The page cannot reach in there. */
 const tampered=(path,code)=>{const to=join(scratch,path); cpSync(site,to,{recursive:true}); const files=readdirSync(join(to,'assets')).filter(f=>/^host-.*\.js$/.test(f)); assert.ok(files.length); for(const f of files){const p=join(to,'assets',f); writeFileSync(p,code+'\n'+readFileSync(p,'utf8'));} roots.set(`/${path}/`,to); return path+'/';};
-const picture=async(page,name)=>{if(shots)await page.screenshot({path:join(shots,name+'.png')});};
+const picture=async(page,name)=>{
+  if(!shots)return;
+  // On a busy renderer a wall-clock delay can end before the first opaque
+  // frame of the dialog. Capture the menu once the browser has painted it.
+  await page.waitForFunction(()=>{
+    const d=document.querySelector('dialog.down[open]');
+    return !d||getComputedStyle(d).opacity==='1';
+  });
+  await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
+  await page.screenshot({path:join(shots,name+'.png')});
+};
 /** A file somebody takes away, as the browser would put it down. */
 const taken=async(page,go)=>{const [d]=await Promise.all([page.waitForEvent('download'),go()]); const to=join(scratch,`${Date.now()}-${Math.random().toString(36).slice(2)}`); await d.saveAs(to); return {name:d.suggestedFilename(),bytes:readFileSync(to)};};
 
