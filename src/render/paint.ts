@@ -60,6 +60,10 @@ void main(){
     worldPosition.xyz+=uWind*(a*.055+.05)*loose*loose*gust*3.2;
     worldPosition.y-=abs(a)*.02*loose;
   }
+  #ifdef CLEAR
+    // The light round a flame is never smaller to the eye than the moon is, however far off it hangs.
+    if(aAux.z>.02&&aAux.y<.45) worldPosition.xyz+=normalize(mat3(modelMatrix)*objectNormal)*max(0.,distance(worldPosition.xyz,cameraPosition)*.0042-.07);
+  #endif
   gl_Position=projectionMatrix*(viewMatrix*worldPosition);
   vPaint=aColor;
   #ifdef USE_INSTANCING

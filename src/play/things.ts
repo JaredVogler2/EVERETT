@@ -5,7 +5,7 @@ import type { Look } from '../core/cast.ts';
 import type { Handle } from '../core/scene.ts';
 import type { Options } from '../render/pieces/index.ts';
 import type { OwnHands } from '../render/people/types.ts';
-import { toGeometry } from '../render/paint.ts';
+import { standing } from '../render/leaves.ts';
 import { heronCamTurn, heronKeyTurn, heronPose, PECK, RIGS } from '../render/props/rigs.ts';
 import { staged } from '../render/props/staged.ts';
 import type { PlacedLight } from '../render/lamps.ts';
@@ -67,7 +67,7 @@ export class Things {
     if (t.key !== key) {
       const [cut, ...limbs] = await Promise.all([this.shop.cut(want.piece, opt, true), ...(rig?.parts ?? []).map(p => this.shop.cut(p.piece, state === undefined ? {} : { state }, true))]); if (t.at !== at || t.state !== state) return; t.key = key; t.obj.clear(); t.parts.clear(); t.joints = []; t.page = !!want.opt.down && !want.opt.turn;
       if (cut) {
-        const by = t.kind.by, mesh = (g: typeof cut, held?: Box3) => { const m = new Mesh(toGeometry(g), this.paint); if (held) m.geometry.boundingBox = held; m.castShadow = m.receiveShadow = true; return m; }; t.obj.add(mesh(cut, by && new Box3(new Vector3(...by[0]), new Vector3(...by[1])))); for (const [k, v] of Object.entries(cut.anchors)) { const o = new Object3D(); o.position.set(...v); t.obj.add(o); t.parts.set(k, o); }
+        const by = t.kind.by, mesh = (g: typeof cut, held?: Box3) => { const m = standing(g, this.paint); if (held) m.traverse(o => { if (o instanceof Mesh) o.geometry.boundingBox = held; }); m.castShadow = m.receiveShadow = true; return m; }; t.obj.add(mesh(cut, by && new Box3(new Vector3(...by[0]), new Vector3(...by[1])))); for (const [k, v] of Object.entries(cut.anchors)) { const o = new Object3D(); o.position.set(...v); t.obj.add(o); t.parts.set(k, o); }
         // Laid down, everything has moved by as much as the place you'd hold it.
         const g = want.opt.down ? cut.anchors.grip ?? [0, 0, 0] : [0, 0, 0]; limbs.forEach((l, i) => { const p = rig!.parts[i]; if (!l) return; const o = new Object3D(); o.position.set(p.at[0] + g[0], p.at[1] + g[1], p.at[2] + g[2]); o.add(mesh(l, by && new Box3())); t.obj.add(o); t.joints.push({ name: p.name, axis: p.axis as [number, number, number], obj: o }); });
       }

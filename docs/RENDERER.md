@@ -35,7 +35,14 @@ Times on this container (4 processor cores, three other jobs running, no graphic
 
 A pane with a room behind it draws that room in the shader (`parlor` in `paint.ts`): walls, floor, a door, a picture, a table and a lamp, chosen by dice. Daylight and sun come in by the window's real size. After dark its lamp is lit if somebody is home.
 
-Where there is a real view behind it, a window is clear glass instead (`clear.ts`, paint kind `M.glass` 1): it reflects the side you are on, it is not quite flat, salt dries in its corners, and rain runs down it. The sun goes through it. So far that is the wheelhouse and the whole bus.
+Where there is a real view behind it, a window is clear glass instead (`clear.ts`, paint kind `M.glass` 1): it reflects the side you are on, it is not quite flat, salt dries in its corners, and rain runs down it. The sun goes through it. So far that is the wheelhouse, the whole bus, Wren's bay window and the lanterns.
+
+Two more kinds of glass share that material. Both are `M.glass` 1, told apart by their paint's `wind`:
+
+- **Stained or sooty glass** (`wind` 1/255). `glow` says how much of what is behind it the color covers, and may change from ring to ring of a lathe. It is lit from both sides, so a lantern's globe lights up brown at the shoulder, where the soot is.
+- **A flame, and the halo round it** (`wind` over .02). A flame has `glow` 1 and its `uv.y` runs from its foot to its tip. A halo is a ball round it with a `glow` of .07 to .2. Both are gone by day and flicker unless the player asked for stillness.
+
+A flame is smaller than a pixel from across the river. So what it has no room for goes into its halo as you move away, and a halo never gets smaller to the eye than the moon. Haze takes its share. That is why the lanterns on the rail are a row of warm points from a ferry in mid-stream, with a line in the water under each.
 
 ## Looking glasses
 

@@ -31,6 +31,14 @@ vec3 drops(vec2 p,float dice){
 void main(){
   /*first*/
   vec3 eye=cameraPosition,V=normalize(eye-vAt),n=normalize(vN); if(dot(n,V)<0.) n=-n;
+  float burns=clamp(uLamps*1.25-.04,0.,1.);
+  if(vSurf.z>.02){ // A flame, or the light that hangs round one. By day there is nothing there at all.
+    float f=dot(n,V), t=vGrain.y, body=smoothstep(.45,.85,vSurf.y), s=uTime*(1.-uStill), d=vMore.y*41., live=1.+.07*sin(s*9.1+d)+.05*sin(s*23.7+d*1.7)+.05*sin(s*3.3+d*.6);
+    vec3 own=pow(vPaint.rgb,vec3(2.2)), fire=mix(vec3(.05,.12,.6)*.6,mix(own*6.,vec3(1.,.74,.36)*15.,smoothstep(.35,.95,f)),smoothstep(.04,.36,t));
+    float off=length(eye-vAt); // from far off a flame is smaller than a point of the picture, and is seen all the same: what it has no room for goes into the light round it
+    vec3 w=own*vSurf.y*mix(2.6,46.,smoothstep(2.5,26.,off))*mix(f*f*f,pow(f,6.),smoothstep(8.,26.,off)); float soft=clamp(light_(w)*uExposure*.5,0.,mix(.55,.97,smoothstep(3.,20.,off))), whole=smoothstep(.08,.6,f)*smoothstep(0.,.20,t)*(1.-.45*smoothstep(.75,1.,t));
+    float a=mix(soft,whole,body)*burns*(1.-.7*hazeAt(vAt,eye).a); vec3 c=mix(w/max(soft,1e-3),fire,body)*live; gl_FragColor=vec4(grade(c,gl_FragCoord.xy)*a,a); return;
+  }
   float dice=vMore.y, age=vMore.x*3.3; vec2 q=vOwn.xy+vOwn.zz, e=vEdge.xy, h=vEdge.zw; airAt(vAt,n,step(.75,vSurf.w)); bool in_=airRoom>-.5;
   float open=mix(mix(.10,1.,vSurf.w),mix(.62,1.,vSurf.w),airKnown);
   // Old glass was never quite flat.
@@ -50,6 +58,9 @@ void main(){
     vec2 p=h.x>.01?e:q; vec3 b=drops(p,dice)*smoothstep(9.,5.,length(eye-vAt)); if(b.z>.02){ // a drop is a lens: the sky is at the bottom of it
       vec3 up=page(vec3(0.,1.,0.))*.9, dn=page(vec3(0.,-1.,0.))*.35; vec3 w=mix(up,dn,smoothstep(-.7,.6,b.y+.25*b.x))*(.55+.45*b.z); a=mix(a,.82,b.z); c=mix(c,w*.82,b.z); film*=1.-b.z; } }
   c+=day*vec3(.80,.77,.70)*film*(1.-a); a=clamp(a+film*(1.-a),0.,1.);
+  if(vSurf.z>.002){ // Glass with something in it: a color, or a winter's soot. How much, is written where a lamp would have its light.
+    float own=vSurf.y*(1.-a); vec3 k=pow(vPaint.rgb,vec3(2.2)), thru=(page(n)+page(-n))*open*.55+vec3(1.,.66,.30)*burns*(.35+.9*max(dot(n,V),0.)); if(lit) thru+=uSunColor*shade*(.18+1.5*pow(max(dot(-V,uSun),0.),4.));
+    c+=k*thru*own; a+=own; }
   c+=sharp; a=clamp(a+light_(sharp)*uExposure*.5,0.,1.);
   vec4 z=hazeAt(vAt,eye); if(in_) z.a*=1.-uCave; c=c*(1.-z.a)+z.rgb*z.a*a;
   gl_FragColor=vec4(grade(c/max(a,1e-3),gl_FragCoord.xy)*a,a);
@@ -59,7 +70,7 @@ let shown: ShaderMaterial | null = null, cast: ShaderMaterial | null = null;
 /** Every window in town that shows what is behind it. */
 export function clearMaterial(): ShaderMaterial {
   return shown ??= new ShaderMaterial({
-    vertexShader: VERT, fragmentShader: FRAG.replaceAll('LAMPS', '8'), lights: true, side: DoubleSide, transparent: true, depthWrite: false,
+    vertexShader: VERT, defines: { CLEAR: 1 }, fragmentShader: FRAG.replaceAll('LAMPS', '8'), lights: true, side: DoubleSide, transparent: true, depthWrite: false,
     // The picture's fourth number belongs to what is behind the glass, and stays as it is.
     blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
     uniforms: { ...UniformsUtils.clone(UniformsLib.lights), ...look, ...matter, ...bounced, ...around, uIndoor: { value: 1 } },
