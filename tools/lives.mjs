@@ -15,8 +15,9 @@
 // it to their cheek, from 0 for black to 100 for white. In a film that is seldom
 // under 30. Skin is allowed for, and so is a head that is turned away.
 //   node tools/lives.mjs [--site dir] [--only word,word] [--jobs 2] [--phone] [--eyes] [--shots dir [--tier high] [--size 720x405]]
+//   --webkit uses Playwright WebKit. --frames 0,1,9 keeps a subset of the pictures, retaining their original numbers.
 // Without --shots no picture is made, so it says nothing about how any of it looks. For places there is tools/look.mjs.
-import { chromium } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import { angle, slow } from './gl.mjs';
 import { createServer } from 'node:http';
 import { execFileSync } from 'node:child_process';
@@ -24,6 +25,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from 'node:os';
 import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { installProof } from './webkit-frame.mjs';
 
 
 const flag = k => process.argv.includes('--' + k) ? process.argv[process.argv.indexOf('--' + k) + 1] ?? '' : '', repo = fileURLToPath(new URL('..', import.meta.url)), scratch = mkdtempSync(join(tmpdir(), 'everett-lives-'));
@@ -31,7 +33,11 @@ let site = flag('site') && resolve(flag('site')); if (!site) { const { build } =
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const server = createServer((q, r) => { const f = join(site, decodeURIComponent(new URL(q.url, 'http://x').pathname).slice(1) || 'index.html'); if (!f.startsWith(site) || !existsSync(f) || !statSync(f).isFile()) return void r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f)); });
 await new Promise(d => server.listen(0, '127.0.0.1', d));
-const browser = await chromium.launch({ args: [...angle] });
+const useKit = process.argv.includes('--webkit'), browser = useKit
+  ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE })
+  : await chromium.launch({ args: angle });
+const frames = flag('frames') ? flag('frames').split(',').map(Number) : null;
+if (frames && (!flag('shots') || !frames.every(n => Number.isSafeInteger(n) && n >= 0))) throw Error('Use --frames with --shots and a comma-separated list of picture numbers.');
 
 /** The first evening all eight ways, and then one scene after another, each as far as the next. The towns are ones where the scene has the most in it. */
 const PARTS = [];
@@ -39,7 +45,7 @@ for (const bell of ['sail', 'wait']) for (const token of ['give', 'keep']) for (
 for (const x of ['gus1:1:gus2', 'gus2:1:gus3', 'gus3:1:dell1', 'dell1:1:dell2', 'dell2:3:dell3', 'dell3:1:pim1', 'pim1:1:pim2', 'pim2:2:pim3', 'pim3:3:life', 'wren18:1:nothing']) { const [from, seed, stop] = x.split(':'); PARTS.push({ name: from, from, seed: +seed, stop, told: {} }); }
 
 /** Runs in the page. */
-const live = async ({ told, stop, faces, shots }) => {
+const live = async ({ told, stop, faces, shots, frames, timeout }) => {
   const e = everett, P = e.performer, V = e.stage.camera.position.constructor, eye = new V(), bad = new Set(), ways = []; let now = null, near = [9, ''], asks = 0, flights = 0;
   const wrap = (o, k, f) => { const was = o[k]; o[k] = function (...a) { f(...a); return was.apply(this, a); }; };
   wrap(P, 'fly', () => now?.by.push('flown')); wrap(P, 'walk', () => now?.by.push('walked')); wrap(e.curtain, 'fade', to => { if (to) now?.by.push('curtain'); });
@@ -69,8 +75,27 @@ const live = async ({ told, stop, faces, shots }) => {
     const s = e.actors.people[pid]?.look.skin ?? 0xb08060, skin = .2126 * lin((s >> 16) / 255) + .7152 * lin((s >> 8 & 255) / 255) + .0722 * lin((s & 255) / 255); return { d, off, card: light(Math.min(1, sum / many / skin * .18)), all: light(mean / c) };
   };
   // Nobody plays with the clock standing still. By the time a line is half said the light in the room has been worked out and the eye has got used to it.
-  const settled = async () => { const t0 = performance.now(); e.stage.post.cut(); e.step(1 / 1000, true); while (e.stage.waiting(true) && performance.now() - t0 < 30_000) { await new Promise(r => setTimeout(r, 30)); e.step(1 / 1000, false); e.stage.tend(0); } for (let i = 0; i < 2; i++) { e.stage.post.cut(); e.step(1 / 1000, true); } };
-  const photo = async (what, text, pid) => { await settled(); const m = pid ? meter(pid) : null; if (m) lit_.push({ what, ...m }); await globalThis.photograph(what + (m ? m.card === undefined ? ' [turned away or out of the picture]' : ` [${m.card.toFixed(0)} in ${m.all.toFixed(0)}, ${m.d.toFixed(1)} m]` : ''), text); };
+  let frame = 0;
+  const photo = async (what, text, pid) => {
+    const index = frame++;
+    if (frames && !frames.includes(index)) return;
+    const t0 = performance.now();
+    while (e.stage.waiting(true)) {
+      if (performance.now() - t0 > timeout) throw Error('Still loading at ' + what);
+      await new Promise(r => setTimeout(r, 30));
+      e.step(1 / 1000, false);
+      e.stage.tend(0);
+    }
+    for (let i = 0; i < 2; i++) { e.stage.post.cut(); e.step(1 / 1000, true); }
+    const m = pid ? meter(pid) : null;
+    if (m) lit_.push({ what, ...m });
+    // A manually stepped WebKit canvas can lag the caption by one cut.
+    const gl = e.stage.renderer.getContext();
+    if (globalThis.freezeFrame) await globalThis.freezeFrame(gl.canvas, gl);
+    if (gl.isContextLost()) throw Error('Lost WebGL at ' + what);
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await globalThis.photograph(index, what + (m ? m.card === undefined ? ' [turned away or out of the picture]' : ` [${m.card.toFixed(0)} in ${m.all.toFixed(0)}, ${m.d.toFixed(1)} m]` : ''), text);
+  };
   for (let i = 0; i < 200_000; i++) {
     if (!P.playing && !e.busy && e.handles.count > 0) {
       const v = e.frame.view, key = v.key.replace(/[~#].*/, ''); if (shots) { for (let k = 0; k < 24; k++) e.step(1 / 30, false); await photo(v.key, ''); } if (v.scene === 'under' || v.scene === 'bench' || v.scene === stop) return { asks, ways, near, talk, lit: lit_, bad: [...bad], odd: [...odd].map(x => x.join('')) };
@@ -86,17 +111,20 @@ const live = async ({ told, stop, faces, shots }) => {
 const only = flag('only'), T0 = Date.now(), phone = process.argv.includes('--phone'), todo = PARTS.filter(p => !only || only.split(',').some(w => p.name.includes(w))); const lights = []; let failed = 0, asked = 0, strange = 0, lines = 0, met = 0, past = 0; const how = {}, shots = flag('shots') && resolve(flag('shots')), size = (flag('size') || '1120x630').split('x').map(Number), faces = process.argv.includes('--eyes') || !!shots, tier = flag('tier') || (!shots ? 'low' : phone ? 'medium' : 'high'); if (shots) mkdirSync(shots, { recursive: true });
 const one = async part => {
   const t0 = Date.now(), page = await (await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : shots ? { width: size[0], height: size[1] } : { width: 640, height: 360 }, deviceScaleFactor: shots ? 1 : .5, hasTouch: phone, isMobile: phone })).newPage(), gripes = []; page.on('pageerror', e => gripes.push('the page complains: ' + e.message)); page.on('console', m => m.type() === 'error' && gripes.push('the page complains: ' + m.text()));
-  const name = part.name.replace(/ /g, '-'), roll = []; if (shots) await page.exposeFunction('photograph', async (what, text) => { const f = join(shots, `${name}-${String(roll.length).padStart(3, '0')}.jpg`); await page.screenshot({ path: f, quality: 90, type: 'jpeg', timeout: slow || 180_000 }); roll.push([f, `${what}  ${text.slice(0, 46)}`]); });
+  const name = part.name.replace(/ /g, '-'), roll = []; if (shots) await page.exposeFunction('photograph', async (index, what, text) => { const f = join(shots, `${name}-${String(index).padStart(3, '0')}.jpg`); await page.screenshot({ path: f, quality: 90, type: 'jpeg', timeout: slow || 180_000 }); console.log('saved', name, index, what); roll.push([f, `${what}  ${text.slice(0, 46)}`]); });
   try {
-    await page.goto(`http://127.0.0.1:${server.address().port}/?hand&tier=${tier}&silent&seed=${part.seed}&from=${part.from}`); await page.waitForFunction(() => globalThis.everett?.frame && everett.drawn !== undefined, null, { timeout: 120_000, polling: 50 });
-    const r = await page.evaluate(live, { ...part, faces, shots: !!shots }), bad = [...r.bad, ...gripes]; asked += r.asks; lines += r.talk.lines; met += r.talk.met; past += r.talk.past.length; lights.push(...r.lit); for (const w of r.ways) { const k = w.from === w.to ? 'the same person' : 'somebody else', b = w.by[0] ?? 'at once'; ((how[k] ??= {})[b] ??= 0); how[k][b]++; } if (bad.length) failed++;
+    await page.goto(`http://127.0.0.1:${server.address().port}/?hand&tier=${tier}&silent&seed=${part.seed}&from=${part.from}`, { timeout: slow || 120_000 }); await page.waitForFunction(() => globalThis.everett?.frame && everett.drawn !== undefined, null, { timeout: slow || 120_000, polling: 50 });
+    if (useKit && shots) await page.evaluate(installProof);
+    const r = await page.evaluate(live, { ...part, faces, shots: !!shots, frames, timeout: slow || 120_000 });
+    if (frames && roll.length !== new Set(frames).size) throw Error('Not all requested pictures were found');
+    const bad = [...r.bad, ...gripes]; asked += r.asks; lines += r.talk.lines; met += r.talk.met; past += r.talk.past.length; lights.push(...r.lit); for (const w of r.ways) { const k = w.from === w.to ? 'the same person' : 'somebody else', b = w.by[0] ?? 'at once'; ((how[k] ??= {})[b] ??= 0); how[k][b]++; } if (bad.length) failed++;
     console.log(`${bad.length ? 'FAIL ' : 'ok   '} ${part.name.padEnd(24)} ${String(r.asks).padStart(3)} answers, nobody's eyes nearer than ${r.near[0].toFixed(2)} m (${r.near[1]}), ${((Date.now() - t0) / 1000).toFixed(0)} s${bad.slice(0, 8).map(b => '\n        ' + b).join('')}${r.odd.slice(0, 30).map(b => '\n      ? ' + b).join('')}${r.talk.past.map(b => '\n      > ' + b).join('')}`); strange += r.odd.length;
   } catch (e) { failed++; console.log(`FAIL  ${part.name}: ${e.message.split('\n').slice(0, 3).join('\n        ')}\n        ${gripes.slice(0, 4).join('\n        ')}`); } finally { await page.context().close(); }
-  for (let i = 0, n = phone ? 21 : 16; i < roll.length; i += n) execFileSync('montage', [...roll.slice(i, i + n).flatMap(([f, t]) => ['-label', t.replace(/[%\\@]/g, ''), f]), '-tile', phone ? '7x' : '4x', '-geometry', phone ? '280x+4+4' : '520x+4+4', '-pointsize', '13', join(shots, `sheet-${name}-${i / n + 1}.jpg`)]);
+  for (let i = 0, n = phone ? 21 : 16; i < roll.length; i += n) execFileSync('montage', [...roll.slice(i, i + n).flatMap(([f, t]) => ['-label', t.replace(/[%\\@]/g, ''), f]), '-tile', phone ? '7x' : '4x', '-geometry', phone ? '280x+4+4' : '520x+4+4', '-font', 'DejaVu-Sans', '-pointsize', '13', join(shots, `sheet-${name}-${i / n + 1}.jpg`)]);
 };
 const line = [...todo]; await Promise.all(Array.from({ length: Number(flag('jobs')) || 2 }, async () => { while (line.length) await one(line.shift()); }));
 await browser.close(); server.closeAllConnections(); server.close(); rmSync(scratch, { recursive: true, force: true });
 for (const [k, v] of Object.entries(how)) console.log(`       to ${k}: ${Object.entries(v).map(([w, n]) => `${n} ${w}`).join(', ')}`);
 if (faces) console.log(`       ${lines} lines, eyes on whoever they were said to for ${(met / Math.max(1, lines) * 100).toFixed(0)} % of the time, ${past} said past them`);
 if (lights.length) { const seen = lights.filter(l => l.card !== undefined).sort((a, b) => a.card - b.card), at = k => seen[Math.min(seen.length - 1, Math.floor(seen.length * k))]?.card.toFixed(0), dark = seen.filter(l => l.card < 30), far = lights.filter(l => l.d > 4); console.log(`       light on ${seen.length} faces that were talking to you: half of them over ${at(.5)}, nine in ten over ${at(.1)}, ${dark.length} under 30. ${far.length} of ${lights.length} talked from more than 4 m away, ${lights.length - seen.length} with the head turned away or out of the picture.${dark.slice(0, 24).map(l => `\n      * ${l.what}: ${l.card.toFixed(0)}, where the whole picture is ${l.all.toFixed(0)}, ${l.d.toFixed(1)} m off`).join('')}`); writeFileSync(join(shots, 'faces.json'), JSON.stringify(lights)); }
-console.log(`${failed ? failed + ' of ' + todo.length + ' failed' : 'all ' + todo.length + ' well'}, ${asked} answers, ${strange} odd things about where people are, ${((Date.now() - T0) / 1000).toFixed(0)} s. Chromium, ${shots ? 'pictures in ' + shots : 'nothing drawn'}.`); process.exit(failed ? 1 : 0);
+console.log(`${failed ? failed + ' of ' + todo.length + ' failed' : 'all ' + todo.length + ' well'}, ${asked} answers, ${strange} odd things about where people are, ${((Date.now() - T0) / 1000).toFixed(0)} s. ${useKit ? 'WebKit' : 'Chromium'}, ${shots ? 'pictures in ' + shots : 'nothing drawn'}.`); process.exit(failed ? 1 : 0);
