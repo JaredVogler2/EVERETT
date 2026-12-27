@@ -13,7 +13,7 @@ import {build} from 'vite';
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import {tmpdir} from 'node:os';
-import {extname, join, resolve} from 'node:path';
+import {extname, join, resolve, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {precache} from './precache.mjs';
@@ -26,14 +26,17 @@ let site=flag('site')&&resolve(flag('site'));
 if(!site){site=join(scratch,'site'); await build({root:repo,logLevel:'error',build:{outDir:site,emptyOutDir:true}}); await precache(site);}
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json'}, packed=new Map();
 /** Each check that needs a different game to be served gets a directory of its own, so that nobody else notices. */
-const roots=new Map([['/',site]]), away=[]; let dropped=0;
+const roots=new Map([['/',site],['/everett/',site]]), away=[]; let dropped=0;
 const server=createServer((req,res)=>{
-  const path=decodeURIComponent(new URL(req.url,'http://x').pathname), at=[...roots.keys()].filter(p=>path.startsWith(p)).sort((a,b)=>b.length-a.length)[0], file=join(roots.get(at),path.slice(at.length)||'index.html');
-  if(!file.startsWith(roots.get(at))||!existsSync(file)||!statSync(file).isFile()){res.writeHead(404).end('nothing here');return;}
+  const url=new URL(req.url,'http://x');
+  if(url.pathname==='/everett'){res.writeHead(308,{location:'/everett/'+url.search}).end();return;}
+  let path; try{path=decodeURIComponent(url.pathname);}catch{res.writeHead(400).end();return;}
+  const at=[...roots.keys()].filter(p=>path.startsWith(p)).sort((a,b)=>b.length-a.length)[0], file=at&&join(roots.get(at),path.slice(at.length)||'index.html');
+  if(!file||!file.startsWith(roots.get(at)+sep)||!existsSync(file)||!statSync(file).isFile()){res.writeHead(404).end('nothing here');return;}
   const ext=extname(file), key=file+statSync(file).mtimeMs; if(!packed.has(key))packed.set(key,gzipSync(readFileSync(file),{level:4})); res.writeHead(200,{'content-type':TYPES[ext]??'application/octet-stream','content-encoding':'gzip','cache-control':'no-cache'}).end(packed.get(key));
 });
 await new Promise(done=>server.listen(0,'127.0.0.1',done)); const base=`http://127.0.0.1:${server.address().port}/`;
-const browser=await chromium.launch({args:[...angle]});
+const browser=await chromium.launch({args:[...angle,'--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
 
 // ---- somebody who plays ----
 /** What runs in the page. Everything goes through the same doors the player's own hands go through, only faster. */
@@ -250,6 +253,78 @@ check('a new town, and the one before it is still there',async g=>{
   const second=await how(page); assert.notEqual(second.digest,first.digest); await page.reload(); await back(page); assert.ok((await page.locator('#door button').allInnerTexts()).some(t=>/^The town before this one\s+[A-Z].+October 14, 6:\d\d pm\.$/s.test(t))); await press(page,/^The town before this one/); await page.waitForFunction(()=>!document.querySelector('#door')); await asked(page); assert.deepEqual(await how(page),first);
   // And there and back again, as often as somebody likes.
   await kept(page); await down(page,'town'); await page.getByRole('button',{name:'Go there: The town before this one'}).click(); await page.waitForFunction(d=>everett.frame.length===d,second.length); assert.deepEqual(await how(page),second); await kept(page); const list=await kept(page); assert.deepEqual(list.map(e=>[e.slot,e.good]).sort(),[['auto',true],['before',true]]); await ctx.close();
+});
+check('site paths keep their own town, work offline and exchange a real save', async g=>{
+  const {ctx,open}=await person(g,{acceptDownloads:true});
+  const seen=new Set(), foreign=[];
+  ctx.on('request',r=>{
+    if(!/^https?:/.test(r.url()))return;
+    if(!r.url().startsWith(base))foreign.push(r.url());
+    seen.add(new URL(r.url()).pathname);
+  });
+  const ready=async(page,path)=>{
+    const version=await page.evaluate(async ({scope,limit})=>{
+      const end=performance.now()+limit;
+      let active;
+      while(!active){
+        const r=await navigator.serviceWorker.getRegistration(scope);
+        if(r?.scope===scope && r.active?.state==='activated')active=r.active;
+        else if(performance.now()>=end)throw Error('No active worker under '+scope);
+        else await new Promise(r=>setTimeout(r,200));
+      }
+      const c=new MessageChannel();
+      return new Promise(resolve=>{
+        c.port1.onmessage=e=>resolve(e.data);
+        active.postMessage('everett check',[c.port2]);
+      });
+    },{scope:base+path,limit:3*PATIENCE});
+    assert.ok(version);
+    assert.equal(version,await page.locator('meta[name=everett]').getAttribute('content'));
+    assert.ok([...seen].some(p=>p.startsWith('/'+path+'assets/host-')),path+'game worker');
+    return version;
+  };
+  const root=await open(READ);
+  await begin(root);
+  await root.keyboard.press('6');
+  await root.waitForFunction(()=>everett.frame.view.key==='nell/bell');
+  await kept(root);
+  const before=await how(root), version=await ready(root,'');
+  await down(root,'town');
+  const save=await taken(root,()=>press(root,/^Take it with you/));
+  await root.close();
+
+  const sub=await open(READ,'everett');
+  assert.equal(new URL(sub.url()).pathname,'/everett/');
+  assert.ok(new URL(sub.url()).searchParams.has('read'));
+  await begin(sub);
+  assert.equal((await how(sub)).length,0,'a new game under its own prefix');
+  assert.equal(await ready(sub,'everett/'),version);
+  await live(sub,2); await kept(sub); const other=await how(sub);
+  await down(sub,'settings'); await sub.goBack();
+  await sub.waitForFunction(()=>document.querySelector('dialog.down[open]')?.dataset.at==='');
+  await sub.goBack(); await asked(sub);
+  assert.deepEqual(await how(sub),other);
+  await down(sub,'town');
+  await sub.locator('input[type=file]').setInputFiles({name:save.name,mimeType:'application/octet-stream',buffer:save.bytes});
+  await sub.locator('.twice').getByRole('button',{name:'Go there'}).click();
+  await sub.waitForFunction(n=>everett.frame.length===n,before.length);
+  await asked(sub); assert.deepEqual(await how(sub),before);
+  await sub.locator('.read-acts [data-id=sail]').click();
+  await sub.locator('.read-acts .strike').click();
+  await sub.waitForFunction(()=>everett.frame.view.key==='kit/breath');
+  await kept(sub); const after=await how(sub);
+  await ctx.setOffline(true);
+  await sub.reload(); await goOn(sub);
+  assert.deepEqual(await how(sub),after);
+  await sub.goto(base+'everett/?seed=1&read&silent&from=nell');
+  await asked(sub); assert.equal((await how(sub)).key,'nell/look');
+  await sub.goto(base+'everett/?read&silent'); await goOn(sub);
+  assert.deepEqual(await how(sub),after,'a deep link did not overwrite the town');
+  await sub.goto(base+'?read&silent'); await goOn(sub);
+  assert.deepEqual(await how(sub),before,'root save is still independent');
+  assert.deepEqual(foreign,[]);
+  await ctx.close();
+  return `${version} · ${save.bytes.length} bytes · ${before.key} to ${after.key}`;
 });
 check('take the town away in a file and bring it in somewhere else',async g=>{
   const one=await person(g,{acceptDownloads:true}), a=await one.open(READ); await begin(a); await live(a,'gus1/lock'); await a.evaluate(async()=>{await everett.leap(await everett.link.ask({k:'fork',at:4,from:'a'}));}); await live(a,6); const was=await how(a), all=await a.evaluate(()=>everett.link.ask({k:'histories'})); await down(a,'town'); const file=await taken(a,()=>press(a,/^Take it with you/)); assert.match(file.name,/^everett-[a-z]+-\d{4}-\d\d-\d\d\.everett$/); await a.waitForFunction(()=>/It is called everett-/.test(document.querySelector('.told').textContent)); await one.ctx.close();
