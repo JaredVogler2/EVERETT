@@ -247,9 +247,7 @@ export class TownSet {
       this.gear = new RunningGear(this.paint);
       this.stage.scene.add(this.gear.trucks, this.gear.wheels);
     }
-    if (this.gear && (detailed || this.gear.wheels.visible)) {
-      this.gear.update(detailed ? this.carList : [], this.cars, eye);
-    }
+    if (this.gear && !detailed) this.gear.wheels.visible = this.gear.trucks.visible = false;
     this.land.group.visible = !deep; this.air.visible = !deep && !inland; this.stage.deep = deep; if (deep) { if (!this.deep.group.visible) this.deep.enter(this.bodies.under.group.position, this.lines); this.deep.still = this.still; this.deep.update(dt, time, eye); } else if (this.deep.group.visible) this.deep.leave();
     // Both banks in outline from the middle of the river, only the near one in full, and no rooms nobody could see into.
     const near = this.near = { yard: NEARBY.yard!(eye.x), landing: NEARBY.landing!(eye.x), rise: NEARBY.rise!(eye.x) }, full = { yard: this.ready('yard'), landing: this.ready('landing'), rise: this.ready('rise') };
@@ -286,6 +284,12 @@ export class TownSet {
       const [lamp, at, by] = SWITCHED[i], left = 1 - this.resting(lamp), now = this.lit[lamp], to = now === undefined ? left : left + (1 - now - left) * (this.still ? .45 : 1), e = Math.min(1, dt * (this.still ? 5 : 26));
       this.out[i] += (to - this.out[i]) * (dt ? e : 1); if (Math.abs(to - this.out[i]) < .004) this.out[i] = to; look.uOutAt.value[i].set(at[0], at[1], at[2], this.out[i]); look.uOutBy.value[i].set(by[0], by[1], by[2]);
     }
+  }
+  /** The eye can turn after the cars move. Cull against this draw's camera. */
+  rollFreight() {
+    if (!this.gear || this.stage.tier === 'low' || this.trainSpeed <= 0) return;
+    const c = this.stage.camera;
+    this.gear.update(this.carList, this.cars, c.position, c);
   }
   /** The nearest car of the freight, while it is going by. */
   train(from: Vector3): V3 | null { let best: V3 | null = null, d = 320; if (this.trainSpeed > .3) for (const c of this.carList) { const l = Math.hypot(from.x + 249.5, from.z - c.z); if (l < d) { d = l; best = [-249.5, 3.3, c.z]; } } return best; }

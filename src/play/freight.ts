@@ -1,7 +1,7 @@
 // The wheel centres are part of the cars. The pressed rims, inspection
 // marks and coil springs only need to be resolved close to the crossing.
 // One batch turns with the axles. The other stays on the truck frames.
-import { InstancedBufferAttribute, InstancedMesh, Matrix4, type ShaderMaterial, type Vector3 } from 'three';
+import { Box3, Frustum, InstancedBufferAttribute, InstancedMesh, Matrix4, type Camera, type ShaderMaterial, type Vector3 } from 'three';
 import { LAND } from '../core/places.ts';
 import { Kit, M, type V3 } from '../render/kit.ts';
 import { toGeometry } from '../render/paint.ts';
@@ -71,6 +71,8 @@ function batch(k: Kit, paint: ShaderMaterial, n: number) {
 interface Car { kind: CarKind; n: number; z: number }
 
 export class RunningGear {
+  private view = new Frustum();
+  private bounds = new Box3();
   readonly wheels: InstancedMesh;
   readonly trucks: InstancedMesh;
   private m = new Matrix4();
@@ -78,8 +80,9 @@ export class RunningGear {
     this.wheels = batch(rims(), paint, CARS * 4);
     this.trucks = batch(suspension(), paint, CARS * 2);
   }
-  update(cars: readonly Car[], bodies: readonly { visible: boolean }[], eye: Vector3) {
+  update(cars: readonly Car[], bodies: readonly { visible: boolean }[], eye: Vector3, camera?: Camera) {
     const m = this.m, dx = eye.x - LAND.track, dy = eye.y - LAND.bankTop;
+    if (camera) this.view.setFromProjectionMatrix(m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     let trucks = 0, wheels = 0;
     for (let i = 0; i < cars.length; i++) {
       if (!bodies[i].visible) continue;
@@ -87,6 +90,13 @@ export class RunningGear {
       for (let j = -1; j <= 1; j += 2) {
         const at = car.z + j * half, dz = at - eye.z;
         if (dx * dx + dy * dy + dz * dz > 21 * 21) continue;
+        if (camera) {
+          // The car can fill the picture while both trucks are out of
+          // sight. Include the journal covers and a full turn of each rim.
+          this.bounds.min.set(LAND.track - 1.16, LAND.bankTop, at - 1.28);
+          this.bounds.max.set(LAND.track + 1.16, LAND.bankTop + .9, at + 1.28);
+          if (!this.view.intersectsBox(this.bounds)) continue;
+        }
         m.makeRotationY(-Math.PI / 2).setPosition(LAND.track, LAND.bankTop + .02, at);
         this.trucks.setMatrixAt(trucks++, m);
         for (let side = -1; side <= 1; side += 2) {

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Capture player views from several chapters on the same stage. Like a save
-// restore, this keeps the WebGL context and reopens a question. No borrowed
-// cameras, synthetic actors or edits to the game state. Use look.mjs instead
-// for a fresh page per shot, external views, cost breakdowns and flicker maps.
+// restore, this keeps the WebGL context and reopens a question. No synthetic
+// actors or edits to the game state. External views require --inspect and are
+// identified in the JSON. Use look.mjs for cost breakdowns and flicker maps.
 //   npm run preview
 //   node tools/album.mjs out first-look yard-pier hangar-floor --screen story,phone --tier high --run 3
 import { chromium, webkit } from 'playwright';
@@ -15,6 +15,7 @@ import { SCREENS, VIEWS } from './views.mjs';
 import { installProof } from './webkit-frame.mjs';
 
 const { values, positionals: [out, ...names] } = parseArgs({ allowPositionals: true, options: {
+  inspect: { type: 'boolean' },
   url: { type: 'string', default: 'http://127.0.0.1:4181/' },
   tier: { type: 'string', default: 'high' }, screen: { type: 'string', default: 'story' },
   run: { type: 'string', default: '1' }, fps: { type: 'string', default: '30' },
@@ -28,7 +29,7 @@ const url = new URL(values.url), screens = values.screen.split(',');
 for (const screen of screens) if (!Object.hasOwn(sizes, screen)) throw new Error('Unknown screen ' + screen);
 for (const key of names) {
   const v = VIEWS[key];
-  if (!v?.q || v.view) throw new Error('Expected a player view, got ' + key);
+  if (!v?.q || v.view && !values.inspect) throw new Error('Expected a player view, got ' + key);
   for (const k of new URLSearchParams(v.q).keys()) if (!['from', 'until', 'seed'].includes(k)) throw new Error('Use tools/look.mjs for ' + k);
 }
 const wait = slow || 240000, began = Date.now(), log = (...a) => console.log(((Date.now() - began) / 1000).toFixed(1), ...a);
@@ -81,6 +82,17 @@ try {
             else { e.eye.yaw -= view.turn[0] * Math.PI / 180; e.eye.pitch += view.turn[1] * Math.PI / 180; }
             await l.pass(2.4);
           }
+          if (view.view) {
+            // Match look.mjs. Load near details for the borrowed camera as
+            // well. A fresh page follows a borrowed view so no override,
+            // lens or point of interest leaks into a player capture.
+            const set = e.set, was = set.update;
+            e.view = view.view;
+            set.update = function (dt, t, time, eye, ...more) {
+              return was.call(this, dt, t, time, eye.clone().set(...view.view.at), ...more);
+            };
+            await l.pass(.2);
+          }
           if (view.run) await l.pass(view.run);
           const started = performance.now();
           while ((s.waiting() || s.dark > .002 || e.shop.owing) && performance.now() - started < wait) {
@@ -92,10 +104,12 @@ try {
           document.getElementById('ui').style.visibility = bare || view.bare ? 'hidden' : 'visible';
           s.post.cut();
           const gl = s.renderer.getContext();
-          return { key: e.frame.view.key, time: e.frame.view.t, place: e.performer.place, at: e.eye.at.toArray(), tier: s.tier,
+          return { key: e.frame.view.key, time: e.frame.view.t, place: e.performer.place, at: view.view?.at ?? e.eye.at.toArray(), tier: s.tier,
+            camera: view.view ?? 'player',
             buffer: [gl.drawingBufferWidth, gl.drawingBufferHeight], viewport: [innerWidth, innerHeight, devicePixelRatio], ui: !(bare || view.bare) };
         }, { view, until, wait, bare: values.bare });
         log('settled', key, screen, JSON.stringify(info));
+        if (view.view) fresh = true;
         const name = key + '.' + screen, sequence = [];
         for (let i = 0; i < shots; i++) {
           const observed = await p.evaluate(async ({ i, fps }) => {
@@ -120,11 +134,12 @@ try {
             const paired = await p.evaluate(gear => {
               const s = everett.stage, p = s.post, r = s.renderer, gl = r.getContext();
               const detail = gear && everett.set.gear;
-              if (gear && !detail?.wheels.visible) throw Error('No rolling wheels in this shot');
+              if (gear && !detail) throw Error('No train near this shot');
+              const visible = !!detail?.wheels.visible;
               const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
               const pairs = [], stats = [];
               for (const on of [false, true, true, false]) {
-                if (gear) detail.wheels.visible = detail.trucks.visible = on;
+                if (gear) detail.wheels.visible = detail.trucks.visible = on && visible;
                 else p.soles.enabled = on;
                 p.cut();
                 const calls = r.info.render.calls, tris = r.info.render.triangles, began = performance.now();
@@ -141,7 +156,7 @@ try {
                 stats.push({ on, calls: r.info.render.calls - calls, triangles: r.info.render.triangles - tris, ms });
                 pairs.push(a);
               }
-              if (gear) detail.wheels.visible = detail.trucks.visible = true;
+              if (gear) detail.wheels.visible = detail.trucks.visible = visible;
               else p.soles.enabled = true;
               const images = pairs.slice(0, 2).map(data => {
                 const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;

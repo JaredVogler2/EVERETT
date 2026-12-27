@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Matrix4, ShaderMaterial, Vector3 } from 'three';
+import { Matrix4, PerspectiveCamera, ShaderMaterial, Vector3 } from 'three';
 import { LAND } from '../src/core/places.ts';
 import { RunningGear } from '../src/play/freight.ts';
 import { yardPier } from '../src/render/pieces/pier.ts';
@@ -13,6 +13,27 @@ test('Kit can watch the train without losing sight of Jo on a narrow screen', ()
   assert.ok(Math.abs(direction - bearing) + Math.atan(.1 / Math.hypot(jx - x, jz - z)) < half);
   assert.ok(Math.hypot(jx - x, jz - z) > 1.5);
   assert.ok(jx <= LAND.track - 2.45, 'Jo stays back from the side of the train');
+});
+
+test('looking at the boxcar door and turning away does not draw the wheels', () => {
+  const gear = new RunningGear(new ShaderMaterial()), cam = new PerspectiveCamera(70, 390 / 844, .1, 60);
+  const car = { kind: 'boxcar' as const, z: 0, n: 8 };
+  cam.position.set(LAND.track - 3.5, LAND.bankTop + 1.6, 0);
+  const look = (x: number, z: number) => {
+    cam.lookAt(x, LAND.bankTop + .5, z);
+    cam.updateMatrixWorld();
+    gear.update([car], [{ visible: true }], cam.position, cam);
+    assert.equal(gear.wheels.count, 2 * gear.trucks.count);
+    assert.equal(gear.wheels.visible, gear.trucks.count > 0);
+    return gear.trucks.count;
+  };
+  assert.equal(look(LAND.track, 0), 0);
+  assert.equal(look(LAND.track, 4.5), 1);
+  assert.equal(look(LAND.track, -4.5), 1);
+  assert.equal(look(LAND.track - 8, 0), 0);
+  cam.aspect = 16 / 9;
+  cam.updateProjectionMatrix();
+  assert.equal(look(LAND.track, 0), 2);
 });
 
 test('inspection marks roll with the wheel even if the car changes slots', () => {

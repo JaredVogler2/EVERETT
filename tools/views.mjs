@@ -68,6 +68,7 @@ export const VIEWS = {
   'x-craft': { say: 'an aircraft up close', q: at('wren18', 'before'), view: { at: [-294.5, 3.8, -7.5], to: [-303, 3.4, -14], fov: 48 }, bare: true },
   'x-bus': { say: 'the bus at the stop', q: at('ruth', 'gate'), view: { at: [224, 3.3, 15], to: [233, 3.3, 9.5], fov: 45 }, bare: true },
   'x-shore': { say: 'where the water meets the bank', q: at('gus3', 'day'), view: { at: [211.5, 2.4, -12], to: [203, .1, -24], fov: 50 }, bare: true },
+  'x-bend': { say: 'the far bend looking upstream from the sand', q: at('gus3', 'day'), view: { at: [6, 1.73, 33.71], to: [-160, 2, -940], fov: 32 }, bare: true },
   // What the years have done, by the town's own record. In town 6 the works has been shut for a while by then.
   'y-shut': { say: 'the gate of a works that has shut, year 15', q: at('dell2', 'linus', '&seed=6'), view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
   'y-works': { say: 'the works from over the tracks, year 15', q: at('dell2', 'linus'), view: { at: [-234, 5.2, 3], to: [-274, 6.4, -13], fov: 56 }, bare: true },
