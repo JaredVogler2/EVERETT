@@ -30,7 +30,7 @@ const MUTANTS: [name: string, ...edits: Edit[]][] = [
   ['a decision is forgotten when more was looked at first', [GAME, 'then && can(then.a)', 'then && false']],
   ['a second change is made on top of the first history, not the one it led to', [GAME, 'const id = o.id ?? this.here', 'if (o.after) o = { ...o, after: undefined }; const id = o.id ?? this.here']],
   ['somebody nobody is playing cannot be made to change their mind', [SCENE, 'changed = this.world.changes[key];', 'changed = undefined as string | undefined;']],
-  ['what somebody put to it is dropped', [GAME, '{ a: c.a, p: c.p, w: c.w };   // left', '{ a: c.a, w: c.w };   // left']],
+  ['what somebody put to it is dropped', [GAME, 'p: c.p === undefined ? undefined : structuredClone(c.p), w: c.w', 'w: c.w']],
 ];
 /** The first thing the oracle has to say about it, from the real scenes and from the made-up ones. */
 const noticed = (e: Engine): { scenes: string | null; stories: string | null } => {
