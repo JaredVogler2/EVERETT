@@ -10,7 +10,9 @@ export const TOOLS = () => {
       const s = e().stage, r = s.renderer, was = r.renderBufferDirect, by = new Map(), m = s.means; if (!m?.suns) return {}; s.since.fill(99); s.foci.forEach(f => f.set(0, 9999, 0)); s.frame = -1; s.glasses.forEach(g => { g.since = 99; });
       r.renderBufferDirect = function (c, ...a) { const t = r.info.render.triangles, k = r.info.render.calls; was.call(r, c, ...a); const o = by.get(c) ?? [0, 0]; by.set(c, [o[0] + r.info.render.triangles - t, o[1] + r.info.render.calls - k]); };
       const turns = new Map(), N = 48; try { s.render(); for (const g of s.glasses) if (!by.has(g.cam) && g.wants(s.camera, 1)) s.lookInto(g); for (let i = 0; i < N * 2; i++) { const g = s.turn(); if (g) { g.since = 0; if (i >= N) turns.set(g.cam, (turns.get(g.cam) ?? 0) + 1); } } } finally { r.renderBufferDirect = was; } const every = c => c === s.water.cam ? Math.max(1, m.mirrorEvery) : s.glasses.some(g => g.cam === c) ? N / (turns.get(c) ?? 1) : Math.max(1, m.suns[s.suns.findIndex(q => q.shadow.camera === c)] ?? 1);
-      let mean = 0, calls = 0, worst = 0; for (const [c, [t, k]] of by) { mean += t / every(c); calls += k / every(c); worst += t; } return { mean: Math.round(mean / 1000), often: Math.round(calls), worst: Math.round(worst / 1000), eye: Math.round((by.get(s.camera)?.[0] ?? 0) / 1000) };
+      let mean = 0, calls = 0, worst = 0; for (const [c, [t, k]] of by) { mean += t / every(c); calls += k / every(c); worst += t; }
+      const [eyeTriangles, eyeCalls] = by.get(s.camera) ?? [0, 0];
+      return { mean: Math.round(mean / 1000), often: Math.round(calls), worst: Math.round(worst / 1000), eye: Math.round(eyeTriangles / 1000), eyeTriangles, eyeCalls };
     },
     draw() { e().step(1 / 1000, true); const i = e().stage.renderer.info; return { tris: Math.round(i.render.triangles / 1000), calls: i.render.calls, textures: i.memory.textures, shapes: i.memory.geometries, key: e().frame.view.key, place: e().performer.place }; },
     /** The same view for so many steps. Whatever goes up and down again from one to the next is a flicker; whatever moves on is not. */
