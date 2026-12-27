@@ -19,7 +19,7 @@ import { HOMES, LOT, LOTS } from './lots.ts';
 import { R_FROM, R_HOME, R_HOMEPREV, R_PID, rowAt } from './plan.ts';
 import { TIES_EACH } from './state.ts';
 import type { State } from './state.ts';
-import { F_EVENT } from './talk.ts';
+import { F_AT, F_EVENT, F_VALUE, F_WHAT, F_WHO } from './talk.ts';
 import type { ApartAbout, ApartShares, ApartStep, Parted } from './types.ts';
 import { event } from './views.ts';
 
@@ -32,6 +32,26 @@ const COUNTED = set('applied', 'accepted', 'refused', 'promised', 'kept', 'broke
 function refersToFact(s: State, e: number, h: number, n: number): boolean {
   return (h >>> 16 & 255) === 2 && (h >>> 24) > 0 && n > 0 && n <= s.facts.n &&
     s.causes.get(s.events.get(e, 5), 0) === s.facts.get(n, F_EVENT);
+}
+/** An observation and each report of it follow the fact, even when another
+ * history filed it under a different number. Keep the underlying value apart
+ * from anybody's recollection of it. Many other 'told' lines have no fact. */
+function reports(s: State, keys: Map<string, number>): Map<number, number> {
+  const out = new Map<number, number>(), F = s.facts, E = s.events;
+  const identify = (f: number): number => {
+    const key = JSON.stringify([s.lot(F.get(f, F_WHO)), s.words.list[F.get(f, F_WHAT)], F.get(f, F_VALUE), F.get(f, F_AT)]);
+    const known = keys.get(key); if (known) return known;
+    const next = keys.size + 1; keys.set(key, next); return next;
+  };
+  for (let f = 1; f <= F.n; f++) {
+    const e = F.get(f, F_EVENT);
+    if (e && (E.get(e, 1) & 255) === KIND.told) out.set(e, identify(f));
+  }
+  for (let e = 1; e <= E.n; e++) {
+    const h = E.get(e, 1); if ((h & 255) !== KIND.told) continue;
+    const f = E.get(e, 2); if (refersToFact(s, e, h, f)) out.set(e, identify(f));
+  }
+  return out;
 }
 /** Kinds whose number is a front door, or, with a minus, somewhere in the street. */
 const DOORS = set('moved', 'arrived', 'built', 'mended', 'started', 'shut', 'nobody', 'played');
@@ -67,21 +87,22 @@ export class Apart {
 
   constructor(a: State, b: State) {
     this.s = [a, b]; const A = a.events, B = b.events; let n = 0;
-    while (n < A.n && n < B.n && sameLine(a, b, n + 1)) n++;
+    const keys = new Map<string, number>(), here = reports(a, keys), there = reports(b, keys);
+    while (n < A.n && n < B.n && sameLine(a, b, n + 1) && here.get(n + 1) === there.get(n + 1)) n++;
     const make = <T>(f: (s: State) => T): [T, T] => [f(a), f(b)]; this.same = n; this.works = Uint8Array.from(SPOT_IDS, (_, i) => yard(i) ? 1 : 0); this.names = make(s => new Int32Array(s.words.list.length)); this.twin = make(s => new Int32Array(s.events.n + 1)); this.cost = make(s => new Float64Array(s.events.n + 1).fill(FAR)); this.via = make(s => new Int32Array(s.events.n + 1)); this.how = make(s => new Uint8Array(s.events.n + 1)); this.about = make(s => new Float64Array(s.events.n + 1));
     // The same thing at the same minute to the same people is the same event, whatever number it has.
-    const seen = new Map<number, number>(); for (let e = n + 1; e <= A.n; e++) { let m = this.mark(0, e); while (seen.has(m)) m++; seen.set(m, e); }
-    const mine = new Set<number>(); for (let e = n + 1; e <= B.n; e++) { let m = this.mark(1, e); while (mine.has(m)) m++; mine.add(m); const o = seen.get(m); if (o) { this.twin[0][o] = e; this.twin[1][e] = o; } }
+    const seen = new Map<number, number>(); for (let e = n + 1; e <= A.n; e++) { let m = this.mark(0, e, here.get(e)); while (seen.has(m)) m++; seen.set(m, e); }
+    const mine = new Set<number>(); for (let e = n + 1; e <= B.n; e++) { let m = this.mark(1, e, there.get(e)); while (mine.has(m)) m++; mine.add(m); const o = seen.get(m); if (o) { this.twin[0][o] = e; this.twin[1][e] = o; } }
     for (let i = n + 1, k = n + 1; i <= A.n || k <= B.n;) { if (i <= A.n && (k > B.n || A.get(i, 0) <= B.get(k, 0))) { if (!this.twin[0][i]) this.one.push(i * 2); i++; } else { if (!this.twin[1][k]) this.one.push(k * 2 + 1); k++; } }
     this.t = this.one.length ? this.time(this.one[0]) : Math.min(a.now, b.now); for (const w of [0, 1]) { const P = this.s[w].people; for (let p = 1; p <= P.n; p++) this.lots[w].set(this.s[w].lot(p), p); } this.walk();
   }
   private time(c: number): number { return this.s[c & 1].events.get(c >> 1, 0); }
   private kind(c: number): number { return this.s[c & 1].events.get(c >> 1, 1) & 255; }
   /** What there is to tell one event from the next, and nothing that is only the number of a row. */
-  private mark(w: number, e: number): number {
+  private mark(w: number, e: number, fact = 0): number {
     const s = this.s[w], E = s.events, h = E.get(e, 1), k = h & 255, say = E.get(e, 3), N = this.names[w], num = E.get(e, 2); let a = 0x2545f491, b = 0x1b873593; const add = (v: number): void => { a = Math.imul(a ^ v, 0x9e3779b1); a ^= a >>> 15; b = Math.imul(b + v | 0, 0x85ebca6b); b ^= b >>> 13; };
-    const serial = COUNTED.has(k) || k === KIND.told && refersToFact(s, e, h, num);
-    if (say && !N[say]) N[say] = word(s.words.list[say]) | 1; add(E.get(e, 0)); add(k | (h >> 8 & 255) << 8); add(serial ? 0 : DOORS.has(k) && num > 0 ? s.door(num) : num); add(say ? N[say] : 0);
+    const serial = COUNTED.has(k) || fact !== 0;
+    if (say && !N[say]) N[say] = word(s.words.list[say]) | 1; add(E.get(e, 0)); add(k | (h >> 8 & 255) << 8); add(serial ? 0 : DOORS.has(k) && num > 0 ? s.door(num) : num); add(say ? N[say] : 0); add(fact);
     for (let i = E.get(e, 4), z = i + (h >>> 16 & 255); i < z; i++) add(s.lot(s.cast.get(i, 0))); return (a >>> 0) * 1048576 + (b >>> 12);
   }
   only(w: 0 | 1, e: number): boolean { return e > this.same && e <= this.s[w].events.n && !this.twin[w][e]; }
