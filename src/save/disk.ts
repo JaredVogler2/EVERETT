@@ -71,12 +71,16 @@ function lay(db: IDBDatabase, from: number): void {
   }
 }
 
-async function transact<T>(db: IDBDatabase, stores: string[], mode: 'readonly' | 'readwrite', job: (tx: IDBTransaction) => Promise<T>): Promise<T> {
+async function transact<T>(db: IDBDatabase, stores: string[], mode: 'readonly' | 'readwrite', job: (tx: IDBTransaction) => Promise<T>, timeout: number): Promise<T> {
   const tx = db.transaction(stores, mode, { durability: 'strict' });
   const ended = new Promise<void>((yes, no) => { tx.oncomplete = () => yes(); tx.onabort = () => no(tx.error ?? new DOMException('Dropped.', 'AbortError')); });
   ended.catch(() => {});
   // Reading is over when the last answer is in. After a lost value Chromium drops the whole transaction, but by then there is nothing in it to lose.
-  try { const out = await job(tx); if (mode === 'readwrite') await ended; return out; } catch (e) { try { tx.abort(); } catch { /* it is already over */ } throw tx.error ?? e; }
+  const run = async () => { const out = await job(tx); if (mode === 'readwrite') await ended; return out; };
+  // Closing a connection alone lets its queued transactions finish. On a
+  // timeout cancel this one while we still have it, before reporting failure.
+  try { return await hurry(run(), timeout); }
+  catch (e) { const cause = tx.error ?? e; try { tx.abort(); } catch { /* it is already over */ } throw cause; }
 }
 /** Whoever claimed the pen last may write. In an empty database nobody has, so we do. */
 async function hold(tx: IDBTransaction, pen: string): Promise<void> {
@@ -126,7 +130,7 @@ export class Disk implements Store {
     for (let first = true; ; first = false) {
       const db = await this.connect();
       if (mode === 'readwrite' && db.version > LAYOUT) throw new Newer();
-      try { return await hurry(transact(db, stores, mode, job), this.patience * 4); } catch (e) {
+      try { return await transact(db, stores, mode, job, this.patience * 4); } catch (e) {
         if (e instanceof Elsewhere || e instanceof Gone || nameOf(e) === 'QuotaExceededError') throw e;
         // The door was closed on us, or something behind it broke. Nothing was written. Knock once more.
         this.leave(db);

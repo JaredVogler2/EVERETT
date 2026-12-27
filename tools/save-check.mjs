@@ -127,6 +127,34 @@ await check('storage blocked, refused or silent: the game goes on and does not p
   }
   return seen.join(', ');
 });
+await check('a timed-out pen claim cannot take effect later',async()=>{
+  const ctx=await clean(), page=await enter(ctx);
+  const result=await page.evaluate(async()=>{
+    const {Disk}=await import('/src/save/disk.ts');
+    const disk=new Disk('delayed',1000,()=>{});
+    await disk.claim('first');
+    const db=await new Promise((yes,no)=>{
+      const r=indexedDB.open('delayed');
+      r.onsuccess=()=>yes(r.result); r.onerror=()=>no(r.error);
+    });
+    // Keep a real readwrite transaction ahead of the next claim. A connection
+    // can close with a write still queued, so read the pen from this other one.
+    const tx=db.transaction('meta','readwrite'), store=tx.objectStore('meta');
+    let waiting=true, error='';
+    const hold=()=>{store.get('pen').onsuccess=()=>{if(waiting)hold();};};
+    hold();
+    try { await disk.claim('late'); } catch(e) { error=e.name; } finally { waiting=false; }
+    const get=()=>new Promise((yes,no)=>{
+      const r=db.transaction('meta').objectStore('meta').get('pen');
+      r.onsuccess=()=>yes(r.result); r.onerror=()=>no(r.error);
+    });
+    const before=await get(); await disk.claim('fresh'); const after=await get();
+    db.close(); disk.close();
+    return [error,before,after];
+  });
+  assert.deepEqual(result,['TimeoutError','first','fresh']);
+  await ctx.close();
+});
 await check('quota: checkpoints go first, then it says so, and the last good save stays',async()=>{
   const ctx=await clean(), page=await enter(ctx), cdp=await ctx.newCDPSession(page); await cdp.send('Storage.overrideQuotaForOrigin',{origin:base,quotaSize:1_500_000});
   const r=await page.evaluate(async()=>{

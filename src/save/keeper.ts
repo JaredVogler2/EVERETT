@@ -165,7 +165,7 @@ export function createKeeper(opt: KeeperOptions = {}): Required<Keeper> {
       if (e instanceof Elsewhere) { told(); return { ok: false, trouble: 'elsewhere', why: WORDS.elsewhere }; }
       if (e instanceof Refusal) await tidyUp();                                 // the copy that did not read back
       held.set(slot, { f, cargo }); trouble = troubleOf(e);
-      return { ok: false, trouble, why: why(e), held: true };
+      return { ok: false, trouble, why: nameOf(e) === 'TimeoutError' ? WORDS.timedOut : why(e), held: true };
     }
     held.delete(slot); trouble = 'none';
     if (held.size) await store.ledger().then(l => { for (const name of [...held.keys()]) if (passed(l, name)) held.delete(name); }).catch(() => {});

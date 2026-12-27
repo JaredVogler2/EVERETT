@@ -152,6 +152,19 @@ test('a disk too full to write a word can still be read', async () => {
   const k = on(store); assert.equal((await loaded(k)).doc.turn, 1); assert.equal(k.trouble, 'full');
 });
 
+test('a slow write is identified and the next answer can be kept', async () => {
+  const store = new Drawer(), k = on(store), write = store.write;
+  assert.ok((await k.save(doc(1))).ok);
+  store.write = async () => { throw new DOMException('No answer.', 'TimeoutError'); };
+  const failed = await k.save(doc(2));
+  assert.deepEqual(failed, { ok: false, trouble: 'blocked', why: WORDS.timedOut, held: true });
+  assert.match(no(failed)!, /took too long/);
+  assert.equal((await loaded(k)).doc.turn, 2);
+  store.write = write;
+  assert.ok((await k.save(doc(3))).ok);
+  assert.equal((await loaded(on(store))).doc.turn, 3);
+});
+
 test('no storage at all: the game goes on, and says so every time', async () => {
   const store = new Drawer(); store.broken = true; const k = on(store);
   assert.equal(await k.open(), 'blocked'); assert.deepEqual(await k.list(), []); assert.equal(no(await k.load('auto')), WORDS.blocked);
