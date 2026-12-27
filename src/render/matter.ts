@@ -32,6 +32,7 @@ export const matter = { uMatA: { value: gray() }, uMatB: { value: gray() }, uKin
 export const leafy = { uFine: { value: 0 } };
 
 const N = 512, G = 8;
+const NEUTRAL = new Float32Array([.5, .5, .5, .5]);
 /** Somewhere to fetch a file of the game's own from. The all-in-one page fills this with what it carries inside it. */
 export const carried: Record<string, string> = {};
 export const fileAt = (path: string): string => carried[path] ?? path;
@@ -51,7 +52,6 @@ export class Matter {
         uniform sampler2D uSheet; uniform int uWhat; uniform vec2 uPix; uniform float uMean; varying vec2 vUv;
         vec4 at(vec2 t,vec2 cell){ return texture2D(uSheet,(vec2(t.x,1.-t.y)*${N}.+${G}.+cell*${N + 2 * G}.)/${2 * (N + 2 * G)}.); }
         void main(){
-          if(uWhat==0){ gl_FragColor=vec4(.5); return; }
           if(uWhat==1){ gl_FragColor=vec4(at(vUv,vec2(0.)).rgb,at(vUv,vec2(1.)).g); return; }
           const float e=1./${N}.; vec2 h=vec2(1.,0.);
           vec2 s=vec2(at(vUv+vec2(e,0.),h).g-at(vUv-vec2(e,0.),h).g,at(vUv+vec2(0.,e),h).g-at(vUv-vec2(0.,e),h).g)*uPix;
@@ -66,7 +66,17 @@ export class Matter {
     this.sharp = Math.min(sharp, this.r.capabilities.getMaxAnisotropy()); if (size === this.size) { for (const t of [this.a, this.b]) if (t && t.texture.anisotropy !== this.sharp) { t.texture.anisotropy = this.sharp; t.texture.needsUpdate = false; } return; }
     this.a?.dispose(); this.b?.dispose(); this.size = size;
     const make = () => { const t = new WebGLArrayRenderTarget(size, size, LAYERS.length, { depthBuffer: false, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: false, anisotropy: this.sharp }); return t; };
-    this.a = make(); this.b = make(); const u = this.quad.material.uniforms; u.uWhat.value = 0; for (let i = 0; i < LAYERS.length; i++) for (const t of [this.a, this.b]) this.draw(t, i); this.mips();
+    this.a = make(); this.b = make();
+    // An empty scan has the same value in all four channels. A buffer
+    // clear avoids drawing a full-screen shader for every empty layer on
+    // the first visit, a tier change and a restored graphics context.
+    const r = this.r, gl = r.getContext() as WebGL2RenderingContext;
+    const was = r.getRenderTarget(), face = r.getActiveCubeFace(), level = r.getActiveMipmapLevel();
+    for (const target of [this.a, this.b]) for (let i = 0; i < LAYERS.length; i++) {
+      r.setRenderTarget(target, i);
+      gl.clearBufferfv(gl.COLOR, 0, NEUTRAL);
+    }
+    r.setRenderTarget(was, face, level); this.mips();
     matter.uMatA.value = this.a.texture; matter.uMatB.value = this.b.texture;
     for (const [name, b] of this.sheets) this.todo.add(name, b);
   }
