@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { DirectionalLight, PerspectiveCamera, Scene, WebGL3DRenderTarget, WebGLCoordinateSystem, WebGLRenderTarget, type Color, type RenderTarget, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { Around, around, pool } from '../src/render/around.ts';
+import { Clouds } from '../src/render/cloud.ts';
+import { look, none } from '../src/render/look.ts';
+import { Glass } from '../src/render/mirror.ts';
+import { Post } from '../src/render/post.ts';
+import { Rain } from '../src/render/rain.ts';
+import { Stage, TIERS } from '../src/render/stage.ts';
+import { Water } from '../src/render/water.ts';
+
+// Real targets, cameras and uniforms. Record which draws were requested,
+// without trying to infer GPU timing or pixel contents from Node.
+function fixture() {
+  const scene = new Scene(), camera = new PerspectiveCamera(), water = new Water(8);
+  camera.position.set(0, 2, 3); camera.lookAt(0, 0, 0); camera.updateMatrixWorld();
+  const g = new Glass([[-.4, -.3], [.4, -.3], [.4, .3], [-.4, .3]]);
+  scene.add(water.mesh, g.mesh);
+  const calls: { to: RenderTarget | null; side: number; source: Scene }[] = [];
+  let to: RenderTarget | null = null, side = 0;
+  const renderer = {
+    shadowMap: {}, info: { reset() {} }, coordinateSystem: WebGLCoordinateSystem,
+    getRenderTarget: () => to,
+    setRenderTarget(t: RenderTarget | null, k = 0) { to = t; side = k; },
+    render(source: Scene) { calls.push({ to, side, source }); },
+    setClearColor() {}, getClearColor: (c: Color) => c, getClearAlpha: () => 1, clear() {},
+    properties: { get: () => ({}) }, getContext: () => ({}),
+  } as unknown as WebGLRenderer;
+  const reloaded: string[] = [];
+  const stage: Stage = Object.assign(Object.create(Stage.prototype), {
+    scene, camera, water, renderer, glasses: [g], post: new Post(renderer),
+    suns: [new DirectionalLight(), new DirectionalLight(), new DirectionalLight()],
+    since: [0, 0, 0], frame: 0, last: 0, clouds: new Clouds(), around: new Around(), rain: new Rain(),
+    matter: { again() { reloaded.push('materials'); }, resize() {} },
+    woods: { again() { reloaded.push('trees'); } }, resize() {},
+  });
+  stage.setTier('medium');
+  return { stage, water, scene, g, camera, renderer, calls, reloaded };
+}
+
+test('low quality retires the wet street, river reflection, distant shadow and bus mirror', () => {
+  const { stage, water, renderer, scene, camera, g, calls } = fixture();
+  const u = (water.mesh.material as ShaderMaterial).uniforms, glass = (g.mesh.material as ShaderMaterial).uniforms;
+  const off = () => {
+    assert.equal(water.mirrored.value, 0); assert.equal(u.uMirror.value, none);
+    assert.equal(pool.uPoolAt.value.y, 0); assert.equal(pool.uPool.value, none);
+  };
+  off();
+  water.reflect(renderer, scene, camera, 1);
+  assert.equal(water.mirrored.value, 1); assert.equal(pool.uPoolAt.value.y, 1);
+  assert.equal(u.uMirror.value, calls[0].to!.texture); assert.equal(pool.uPool.value, u.uMirror.value);
+  stage.lookInto(g);
+  assert.equal(glass.uLive.value, 1);
+  const far = stage.suns[2].shadow.map = new WebGLRenderTarget(8, 8);
+  const dropped: string[] = [];
+  far.addEventListener('dispose', () => dropped.push('sun'));
+  calls[0].to!.addEventListener('dispose', () => dropped.push('water'));
+  calls[1].to!.addEventListener('dispose', () => dropped.push('mirror'));
+  stage.setTier('low');
+  assert.deepEqual(dropped.sort(), ['mirror', 'sun', 'water']);
+  assert.equal(stage.suns[2].shadow.map, null);
+  assert.equal(glass.uLive.value, 0); assert.equal(glass.uShown.value, null);
+  off(); water.reflect(renderer, scene, camera, 1); off();
+  assert.equal(calls.length, 2);
+  stage.setTier('medium'); off();
+  water.reflect(renderer, scene, camera);
+  assert.equal(water.mirrored.value, 1); assert.equal(pool.uPoolAt.value.y, 0);
+  water.reflect(renderer, scene, camera, 3); off();
+  water.reflect(renderer, scene, camera, 1);
+  stage.setTier('high'); off();
+  water.dispose(); g.dispose();
+});
+
+test('a restore at the same instant rebuilds generated maps and discards a partial room reflection', () => {
+  const { stage, water, scene, camera, g, renderer, calls, reloaded } = fixture();
+  const { clouds, rain, post } = stage;
+  const glass = (g.mesh.material as ShaderMaterial).uniforms;
+  const room = (all: boolean) => stage.around.tick(renderer, scene, camera, [], water.mirrored, 1 / 30, all);
+  const roofs = () => rain.tick(renderer, scene, camera, [], false, 1 / 30, 0, 320);
+  const volume = () => calls.filter(c => c.to instanceof WebGL3DRenderTarget).map(c => c.side);
+  const layers = Array.from({ length: 64 }, (_, i) => i);
+  const oldRain = look.uRain.value, oldTime = look.uTime.value, oldStill = look.uStill.value;
+  look.uRain.value = 1; look.uTime.value = 12; look.uStill.value = 1;
+  try {
+    clouds.tend(renderer, 64);
+    assert.deepEqual(volume(), layers); assert.equal(clouds.waiting, false);
+    water.reflect(renderer, scene, camera, 1); stage.lookInto(g);
+    room(true); assert.equal(around.uAroundAt.value.w, 1);
+    camera.position.x += 10; room(false); room(false);
+    post.develop(camera, 1 / 30); assert.equal(post.seen.cut, false);
+    calls.length = 0; roofs(); roofs(); assert.equal(calls.length, 1);
+    calls.length = 0; water.tick(renderer); water.tick(renderer); assert.equal(calls.length, 2);
+    stage.again();
+    assert.deepEqual(reloaded, ['materials', 'trees']);
+    assert.equal(glass.uLive.value, 0); assert.equal(water.mirrored.value, 0); assert.equal(pool.uPoolAt.value.y, 0);
+    assert.equal(post.seen.cut, true); assert.equal(around.uAroundAt.value.w, 0);
+    assert.equal(clouds.waiting, true); assert.equal(look.uClouds.value, none);
+    calls.length = 0; clouds.tend(renderer, 64);
+    assert.deepEqual(volume(), layers); assert.equal(clouds.waiting, false);
+    calls.length = 0; room(true);
+    assert.deepEqual(calls.filter(c => c.source === scene).map(c => c.side), [0, 1, 2, 3, 4, 5]);
+    assert.equal(around.uAroundAt.value.w, 1);
+    calls.length = 0; roofs(); assert.equal(calls.length, 1);
+    calls.length = 0; water.tick(renderer); water.tick(renderer); assert.equal(calls.length, 2);
+  } finally {
+    look.uRain.value = oldRain; look.uTime.value = oldTime; look.uStill.value = oldStill;
+    stage.around.cut(); look.uClouds.value = none;
+    clouds.dispose(); stage.around.dispose(); rain.dispose(); water.dispose(); g.dispose(); post.dispose();
+  }
+});
+
+test('a tier change keeps the last sky until the final tile and shows it just once', () => {
+  const { stage, renderer, calls } = fixture(), { clouds } = stage;
+  const was = look.uClouds.value;
+  try {
+    clouds.tend(renderer, 64);
+    const sky = calls.at(-1)!.to!;
+    assert.equal(look.uClouds.value, sky.texture);
+    assert.equal(sky.width, TIERS.medium.cloud[0]);
+    assert.equal(calls.filter(c => c.to === sky).length, 1);
+    let retired = 0;
+    sky.addEventListener('dispose', () => retired++);
+    stage.setTier('low');
+    assert.equal(clouds.waiting, true);
+    calls.length = 0; clouds.tend(renderer, 63);
+    assert.equal(retired, 0);
+    assert.equal(sky.width, TIERS.medium.cloud[0]);
+    assert.equal(look.uClouds.value, sky.texture);
+    assert.equal(calls.some(c => c.to === sky), false);
+    clouds.tend(renderer, 1);
+    assert.equal(clouds.waiting, false);
+    assert.equal(retired, 1);
+    assert.equal(sky.width, TIERS.low.cloud[0]);
+    assert.equal(calls.filter(c => c.to === sky).length, 1);
+  } finally {
+    look.uClouds.value = was;
+    clouds.dispose();
+  }
+});
+
+test('lighting still advances under a fixed shader clock', () => {
+  const { stage } = fixture(), intervals: number[] = [], exposure: number[] = [];
+  const oldTime = look.uTime.value;
+  try {
+    stage.deep = true; look.uTime.value = 12;
+    stage.tend = (dt = 0) => { intervals.push(dt); };
+    stage.post.develop = (_camera, dt) => { exposure.push(dt); };
+    stage.render(1 / 60); stage.render(1 / 30); stage.render(); stage.render(2);
+    assert.deepEqual(intervals, [1 / 60, 1 / 30, 0, .25]);
+    assert.deepEqual(exposure, intervals);
+    assert.equal(look.uTime.value, 12);
+  } finally { look.uTime.value = oldTime; }
+});
+
+test('rain releases the previous instance arrays once per change in count', () => {
+  const rain = new Rain(), g = rain.mesh.geometry, retired: number[] = [];
+  g.addEventListener('dispose', () => retired.push(g.getAttribute('aDice').count));
+  for (const level of ['low', 'low', 'medium', 'high', 'low'] as const) {
+    rain.resize(...TIERS[level].rain);
+    assert.equal(g.getAttribute('aDice').count, g.instanceCount);
+    assert.equal(g.getAttribute('aKind').count, g.instanceCount);
+  }
+  assert.deepEqual(retired, [1820, 6080, 12400]);
+  rain.dispose();
+});

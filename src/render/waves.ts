@@ -28,6 +28,8 @@ export class Waves {
       fragmentShader: `uniform vec4 uW[${N}]; uniform float uM; varying vec2 vUv; void main(){ vec2 s=vec2(0.); float h=0.; for(int i=0;i<${N};i++){ vec4 w=uW[i]; float f=dot(w.xy,vUv)+w.w, c=cos(f); s-=w.xy*(w.z*(sin(f)*(1.+.45*c))); h+=w.z*uM*c; } gl_FragColor=vec4(s,h,dot(s,s)); }` });
     this.quad = new Mesh(new PlaneGeometry(2, 2), this.mat); this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
+  /** A restored graphics context needs both wave maps even at a fixed clock. */
+  again() { this.last = -1; }
   /** Move it all on to a moment. The same moment always gives the same river. */
   draw(r: WebGLRenderer, t: number) {
     if (t === this.last) return; this.last = t; const was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false;

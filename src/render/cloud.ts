@@ -5,7 +5,7 @@
 // go back too.
 import { HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NoBlending, OrthographicCamera, PlaneGeometry, RepeatWrapping, RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, WebGL3DRenderTarget, WebGLRenderTarget, ClampToEdgeWrapping, type WebGLRenderer } from 'three';
 import { bits } from '../core/dice.ts';
-import { hour, look, type Weather } from './look.ts';
+import { hour, look, none, type Weather } from './look.ts';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', SIDE = 64, COLUMNS = 16, ROWS = 4;
 /** Billows, and three sizes of cells to eat away at them. Repeats every way. */
@@ -71,13 +71,26 @@ export class Clouds {
     this.march = mat(MARCH, { uNoise: { value: null }, uTo: { value: new Vector3() }, uGo: { value: new Vector2() }, uSeed: { value: new Vector2() }, uCover: { value: .4 }, uLow: { value: 1000 }, uTall: { value: 1300 }, uHeavy: { value: 0 }, uHigh: { value: .5 }, uBars: { value: 0 }, uSteps: { value: 34 } });
     this.clean = mat(CLEAN, { uA: { value: null } }); this.mixer = mat(MIX, { uA: { value: null }, uB: { value: null }, uK: { value: 0 } }); this.quad = new Mesh(new PlaneGeometry(2, 2), this.march); this.quad.frustumCulled = false; this.scene.add(this.quad);
   }
-  resize(w: number, h: number, steps: number) { this.march.uniforms.uSteps.value = steps; if (w === this.w && h === this.h) return; this.w = w; this.h = h; for (const t of [...this.three, this.spare, this.shown]) t.setSize(w, h); this.key = ''; }
+  resize(w: number, h: number, steps: number) {
+    this.march.uniforms.uSteps.value = steps;
+    if (w === this.w && h === this.h) return;
+    this.w = w; this.h = h;
+    // Keep showing the last complete sky while the new tier draws its tiles.
+    for (const t of [...this.three, this.spare]) t.setSize(w, h);
+    this.key = ''; this.whole = false;
+  }
   private pass(r: WebGLRenderer, m: ShaderMaterial, to: WebGLRenderTarget | WebGL3DRenderTarget, layer = 0) { this.quad.material = m; r.setRenderTarget(to, layer); r.render(this.scene, this.cam); }
   private brew(r: WebGLRenderer) {
-    const n = this.noise = new WebGL3DRenderTarget(SIDE, SIDE, SIDE, { format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, wrapR: RepeatWrapping, depthBuffer: false, generateMipmaps: false }), m = new ShaderMaterial({ vertexShader: VERT, fragmentShader: NOISE, uniforms: { uZ: { value: 0 } }, depthTest: false, depthWrite: false, blending: NoBlending });
+    const n = this.noise = new WebGL3DRenderTarget(SIDE, SIDE, SIDE, { format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, depthBuffer: false, generateMipmaps: false }), m = new ShaderMaterial({ vertexShader: VERT, fragmentShader: NOISE, uniforms: { uZ: { value: 0 } }, depthTest: false, depthWrite: false, blending: NoBlending });
     n.texture.wrapR = RepeatWrapping; for (let z = 0; z < SIDE; z++) { m.uniforms.uZ.value = (z + .5) / SIDE; this.pass(r, m, n, z); }
     const gl = r.getContext() as WebGL2RenderingContext, x = (r.properties.get(n.texture) as { __webglTexture?: WebGLTexture }).__webglTexture, st = r.state as unknown as { bindTexture(t: number, x: WebGLTexture | null): void; unbindTexture(): void }; if (x) { st.bindTexture(gl.TEXTURE_3D, x); gl.generateMipmap(gl.TEXTURE_3D); st.unbindTexture(); }
     m.dispose(); this.march.uniforms.uNoise.value = n.texture;
+  }
+  /** The volume and both panoramas were made entirely on the lost device. */
+  again() {
+    this.noise = null; this.march.uniforms.uNoise.value = null;
+    this.key = ''; this.whole = false; this.piece = 0; this.began = 0;
+    look.uClouds.value = none;
   }
   /** Still drawing the first whole sky for this hour. */
   get waiting(): boolean { return !this.whole; }
@@ -93,7 +106,15 @@ export class Clouds {
     while (left-- > 0) {
       // Outward from the sun, so what gets looked at first is there first.
       const i = this.piece++, x = i % COLUMNS, y = Math.floor(i / COLUMNS); c.scissorTest = true; c.scissor.set(x * W, y * H, W, H); this.pass(r, this.march, c); c.scissorTest = false;
-      if (this.piece >= n) { this.piece = 0; this.clean.uniforms.uA.value = c.texture; this.pass(r, this.clean, this.spare); [c, this.spare] = [this.spare, c]; if (!this.whole) { this.three = [c, a, b]; this.whole = true; this.k = 1; this.show(r, c, c, 1); this.began = 0; } else { this.three = [b, c, a]; this.k = 0; } this.aim(); break; }
+      if (this.piece >= n) {
+        this.piece = 0; this.clean.uniforms.uA.value = c.texture;
+        this.pass(r, this.clean, this.spare); [c, this.spare] = [this.spare, c];
+        if (!this.whole) {
+          this.three = [c, a, b]; this.whole = true; this.k = 1; this.began = 0;
+          this.shown.setSize(this.w, this.h);
+        } else { this.three = [b, c, a]; this.k = 0; }
+        this.aim(); break;
+      }
     }
     if (this.whole) { this.k = Math.min(1, this.k + 1 / n); const [p, q] = this.began++ < n ? [this.three[0], this.three[0]] : [this.three[0], this.three[1]]; this.show(r, p, q, this.k); }
     r.setRenderTarget(was); r.autoClear = auto;

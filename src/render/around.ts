@@ -29,9 +29,14 @@ export class Around {
   /** They want taking again, now if possible. */
   get due(): boolean { return this.size > 0 && this.at.y > 9000; }
   /** Everything is somewhere else all at once. */
-  cut() { this.at.y = 9999; this.age = 99; }
+  cut() {
+    // Restart at the first side. A partial cube could contain pictures
+    // from the last room or an empty side after a lost context.
+    this.at.y = 9999; this.age = 99; this.side = -1; this.fresh = 0; this.room = -2;
+    around.uAroundAt.value.w = 0; around.uAround.value = nothing.texture;
+  }
   resize(size: number) {
-    if (size === this.size) return; this.size = size; this.raw?.dispose(); this.shown?.dispose(); this.raw = this.shown = null; this.eyes = null; around.uAroundAt.value.w = 0; this.side = -1; this.at.y = 9999; if (!size) return;
+    if (size === this.size) return; this.size = size; this.cut(); this.raw?.dispose(); this.shown?.dispose(); this.raw = this.shown = null; this.eyes = null; if (!size) return;
     const make = (mips: boolean) => { const t = new WebGLCubeRenderTarget(size, { type: HalfFloatType, generateMipmaps: mips, minFilter: mips ? LinearMipmapLinearFilter : LinearFilter, magFilter: LinearFilter, depthBuffer: !mips }); return t; }; this.raw = make(false); this.shown = make(true); this.eyes = new CubeCamera(.12, 420, this.raw);
   }
   /** Which of the rooms the eye is in, or −1. */

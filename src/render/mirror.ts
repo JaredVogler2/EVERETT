@@ -41,6 +41,13 @@ export class Glass {
     });
     this.mesh = new Mesh(g, this.mat); this.mesh.castShadow = false; this.mesh.position.z = o.lift ?? 0; this.mat.visible = !this.spare; this.cam.matrixAutoUpdate = this.cam.matrixWorldAutoUpdate = false; this.cam.layers.enable(PEOPLE); this.cam.layers.enable(DETAIL);
   }
+  /** A mirror may stay out of sight for an entire life after a tier change. */
+  clear() { this.target?.dispose(); this.again(); }
+  again() {
+    this.target = null;
+    this.mat.uniforms.uShown.value = null; this.mat.uniforms.uLive.value = 0;
+    this.mat.visible = !this.spare; this.since = 99;
+  }
   /** How long it has been waiting to be drawn again, measured in turns of its own: 1 and over is due, 0 is that nobody can see into it. */
   wants(eye: PerspectiveCamera, every: number): number {
     const g = this.mesh, { x: w, y: h } = this.half; for (let p: Object3D | null = g; p; p = p.parent) if (!p.visible) return 0;
@@ -61,5 +68,5 @@ export class Glass {
     r.setRenderTarget(this.target); r.setClearColor(0x000000, 1); r.clear(); r.render(scene, c); r.setRenderTarget(old);
     river.value = mirrored; look.uDirect.value = direct; g.visible = true; hush.forEach((o, i) => { if (o) o.visible = was[i]; }); r.shadowMap.needsUpdate = due; this.mat.uniforms.uLive.value = 1; this.mat.visible = true;
   }
-  dispose() { this.target?.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
+  dispose() { this.clear(); this.mat.dispose(); this.mesh.geometry.dispose(); }
 }

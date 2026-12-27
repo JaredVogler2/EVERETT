@@ -75,7 +75,19 @@ export class Stage {
     this.suns.forEach((s, i) => { this.scene.add(s, s.target); s.castShadow = true; s.shadow.autoUpdate = false; [s.shadow.bias, s.shadow.normalBias] = BIAS[i]; });
     this.camera.layers.enable(PEOPLE); this.camera.layers.enable(DETAIL); this.water.cam.layers.enable(PEOPLE);
     this.setTier(opt.tier ?? 'high');
-    canvas.addEventListener('webglcontextrestored', () => { this.matter.again(); this.woods.again(); });
+    canvas.addEventListener('webglcontextrestored', this.restored);
+  }
+  private readonly restored = () => this.again();
+  /** Three has reconnected to the device. Textures backed by local arrays
+   * upload again on demand, but pictures made on the GPU have no such copy. */
+  again() {
+    this.frame = 0; this.known = 0; this.brewing = false;
+    this.since.fill(99);
+    for (const sun of this.suns) sun.shadow.map = null;
+    for (const g of this.glasses) g.again();
+    this.water.again(); this.clouds.again(); this.rain.again();
+    this.around.cut(); this.post.cut();
+    this.matter.again(); this.woods.again();
   }
   /** How far the curtain is down. */
   get dark(): number { return look.uFade.value; }
@@ -85,9 +97,18 @@ export class Stage {
   waiting(all = true): boolean { return this.matter.waiting > 0 || this.brewing || !this.deep && (this.woods.waiting > 0 || this.clouds.waiting || (all ? this.bounce.settling : this.bounce.waiting)); }
 
   setTier(tier: Tier) {
+    if (this.tier !== tier) for (const g of this.glasses) g.clear();
     this.tier = tier;
     const t = TIERS[tier]; arm.long = t.arm; [groves.reach, groves.most] = t.grove;
-    this.suns.forEach((s, i) => { const size = t.shadow[i] ?? 0; s.visible = s.castShadow = size > 0; if (size && s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); s.shadow.map?.dispose(); s.shadow.map = null; } this.since[i] = 99; });
+    this.suns.forEach((s, i) => {
+      const size = t.shadow[i] ?? 0;
+      s.visible = s.castShadow = size > 0;
+      if (!size || s.shadow.mapSize.x !== size) {
+        if (size) s.shadow.mapSize.set(size, size);
+        s.shadow.map?.dispose(); s.shadow.map = null;
+      }
+      this.since[i] = 99;
+    });
     this.renderer.shadowMap.enabled = t.shadow.length > 0;
     this.water.enabled = t.mirror > 0;
     if (t.mirror) this.water.resize(t.mirror);
@@ -132,8 +153,10 @@ export class Stage {
     // Shaders take a while to be made ready the first time. Have it done where nobody is waiting.
     if (dark && !this.brewing && this.scene.children.length !== this.known) { this.known = this.scene.children.length; this.brewing = true; void r.compileAsync(this.scene, this.camera).catch(() => {}).then(() => { this.brewing = false; }); }
   }
-  render() {
-    const t = TIERS[this.tier], r = this.renderer, now = look.uTime.value, dt = this.dt = Math.max(0, Math.min(.25, now - this.last)); this.last = now; r.info.reset(); this.tend(dt); this.frame++;
+  /** Reduced motion can stop the shader clock. Light and exposure still
+   * need elapsed time. Tools that drive the clock directly may omit it. */
+  render(elapsed?: number) {
+    const t = TIERS[this.tier], r = this.renderer, now = look.uTime.value, dt = this.dt = Math.max(0, Math.min(.25, elapsed ?? now - this.last)); this.last = now; r.info.reset(); this.tend(dt); this.frame++;
     // The curtain is down. Nobody can see, so nothing is drawn.
     if (look.uFade.value > .999 && !this.around.due) { if (look.uWool.value.x > .5) { this.post.curtain(); return; } r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.clear(); return; }
     if (!this.deep) { this.aimSun(); this.water.tick(r); this.around.tick(r, this.scene, this.camera, [this.me], this.water.mirrored, dt, look.uFade.value > .9); }
@@ -148,5 +171,10 @@ export class Stage {
   /** Whose turn it is to be drawn again. Nobody looks into two at once, so there is never more than one in a frame. */
   turn(): Glass | null { let next: Glass | null = null, most = 1 - 1e-6; for (const g of this.glasses) { const w = g.wants(this.camera, TIERS[this.tier].silver[1]); if (w > most) { most = w; next = g; } } return next; }
   lookInto(g: Glass) { const t = TIERS[this.tier]; g.draw(this.renderer, this.scene, this.camera, t.silver, t.msaa, [this.me, this.rain.mesh], this.water.mirrored); }
-  dispose() { this.bounce.close(); this.meter.dispose(); this.around.dispose(); this.clouds.dispose(); this.water.dispose(); this.matter.dispose(); this.woods.dispose(); this.rain.dispose(); this.post.dispose(); this.renderer.dispose(); }
+  dispose() {
+    this.renderer.domElement.removeEventListener('webglcontextrestored', this.restored);
+    for (const g of this.glasses) g.dispose();
+    for (const s of this.suns) s.shadow.dispose();
+    this.bounce.close(); this.meter.dispose(); this.around.dispose(); this.clouds.dispose(); this.water.dispose(); this.matter.dispose(); this.woods.dispose(); this.rain.dispose(); this.post.dispose(); this.renderer.dispose();
+  }
 }

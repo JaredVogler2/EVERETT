@@ -93,10 +93,16 @@ export class Rain {
     if (this.many[0] !== falls || this.many[1] !== jumps || this.many[2] !== drips) {
       this.many = [falls, jumps, drips]; const n = falls + jumps + drips, dice = new Float32Array(n * 4), kind = new Float32Array(n); let s = 90210; const next = () => { s = Math.imul(s ^ (s >>> 15), 2246822507); s = Math.imul(s ^ (s >>> 13), 3266489909); s ^= s >>> 16; s = (s + 0x9e3779b9) | 0; return (s >>> 0) / 4294967296; };
       for (let i = 0; i < n; i++) { for (let j = 0; j < 4; j++) dice[i * 4 + j] = next(); kind[i] = i < falls ? FALLS : i < falls + jumps ? JUMPS : DRIPS; }
-      const g = this.mesh.geometry; g.setAttribute('aDice', new InstancedBufferAttribute(dice, 4)); g.setAttribute('aKind', new InstancedBufferAttribute(kind, 1)); g.instanceCount = n;
+      // Release the old instance buffers and their cached maximum count
+      // before installing a larger or smaller set in the same geometry.
+      const g = this.mesh.geometry;
+      if (g.hasAttribute('aDice')) g.dispose();
+      g.setAttribute('aDice', new InstancedBufferAttribute(dice, 4)); g.setAttribute('aKind', new InstancedBufferAttribute(kind, 1)); g.instanceCount = n;
     }
     if (this.top.width !== sharp) { this.top.setSize(sharp, sharp); this.since = 99; }
   }
+  /** The first rain after a context loss needs a new picture of the roofs. */
+  again() { this.since = 99; this.was.set(1e6, 0, 0); }
   /**
    * `riding`: whoever is looking is being carried by something with a roof, and
    * the roof goes with them. `out` is whatever must not be taken for a roof.

@@ -21,7 +21,13 @@ export class Water {
   readonly cam = new PerspectiveCamera(); /** Whether there is a mirror to look in at all. */ get mirrored() { return this.mat.uniforms.uHasMirror as { value: number }; }
   private mat: ShaderMaterial;
   private m = new Matrix4(); private plane = new Plane();
-  enabled = true;
+  private reflectTown = true;
+  get enabled() { return this.reflectTown; }
+  set enabled(on: boolean) {
+    if (on === this.reflectTown) return;
+    this.reflectTown = on;
+    if (!on) { this.clearMirror(); this.target.dispose(); }
+  }
   /** Level of the river, metres. Moves with the tide. */
   level = 0;
   hide: Object3D[] = [];
@@ -34,7 +40,7 @@ export class Water {
       // It is laid over whatever is under it, and nothing of the river is ever in a corner's shade.
       transparent: true, depthWrite: true, blending: CustomBlending, blendSrc: OneFactor, blendDst: OneMinusSrcAlphaFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor,
       uniforms: {
-        ...UniformsUtils.clone(UniformsLib.lights), ...look, uMirror: { value: this.target.texture }, uMirrorMat: { value: new Matrix4() }, uHasMirror: { value: 1 },
+        ...UniformsUtils.clone(UniformsLib.lights), ...look, uMirror: { value: none }, uMirrorMat: { value: new Matrix4() }, uHasMirror: { value: 0 },
         uWakeAt: { value: [new Vector4(0, 9999, 0, 0), new Vector4(0, 9999, 0, 0)] }, uWakeLen: { value: [10, 5] },
         uBed: { value: null as DataTexture | null }, uBedAt: { value: new Vector4(0, 0, 0, 0) }, uWaveA: { value: this.waves.maps[0].texture }, uWaveB: { value: this.waves.maps[1].texture },
         uLampAt: look.uLampAt, uLampTint: look.uLampTint,
@@ -123,7 +129,20 @@ export class Water {
     t.needsUpdate = true;
     (u.uBedAt.value as Vector4).set(b.x0 - b.size / 2, b.z0 - b.size / 2, 1 / (b.w * b.size), 1 / (b.h * b.size));
   }
-  resize(size: number) { this.target.setSize(size, size); }
+  /** The street borrows the river's reflection. Neither can use a picture
+   * taken before a resize, a lost context or a switch to sky alone. */
+  private clearMirror() {
+    this.mirrored.value = 0;
+    this.mat.uniforms.uMirror.value = none;
+    pool.uPoolAt.value.y = 0;
+    pool.uPool.value = none;
+  }
+  again() { this.clearMirror(); this.waves.again(); }
+  resize(size: number) {
+    if (this.target.width === size) return;
+    this.clearMirror();
+    this.target.setSize(size, size);
+  }
   setWake(slot: 0 | 1, w: Wake | null) {
     const v = (this.mat.uniforms.uWakeAt.value as Vector4[])[slot];
     if (w) { v.set(w.x, w.z, w.heading, w.speed); (this.mat.uniforms.uWakeLen.value as number[])[slot] = w.length; } else v.set(0, 9999, 0, 0);
@@ -133,10 +152,10 @@ export class Water {
   tick(renderer: WebGLRenderer) { this.waves.draw(renderer, look.uTime.value * (1 - look.uStill.value * .85)); }
   /** Draw the mirrored town. Call before the main pass. `flood` is how high water stands in the street, if it does: then the glass is held there, and the river makes do with it. */
   reflect(renderer: WebGLRenderer, scene: Scene, camera: PerspectiveCamera, flood: number | null = null) {
-    const at = flood ?? this.level; pool.uPoolAt.value.set(at, 0, 0, 0);
+    const at = flood ?? this.level;
     this.mesh.position.y = this.level;
-    this.mat.uniforms.uHasMirror.value = this.enabled ? 1 : 0;
-    if (!this.enabled || camera.position.y < at) return;
+    this.clearMirror();
+    if (!this.enabled || camera.position.y <= at) return;
     const c = this.cam;
     // Reflect the camera about y = level by composing a flip into its matrix.
     const flip = this.m.set(1, 0, 0, 0, 0, -1, 0, 2 * at, 0, 0, 1, 0, 0, 0, 0, 1);
@@ -157,11 +176,13 @@ export class Water {
     this.mesh.visible = false; for (const o of this.hide) o.visible = false;
     const sky = scene.getObjectByName('sky'), skySeen = sky?.visible ?? false; if (sky) sky.visible = false;
     const old = renderer.getRenderTarget();
-    pool.uPool.value = none; renderer.setRenderTarget(this.target); renderer.setClearColor(0x000000, 0); renderer.clear();
+    renderer.setRenderTarget(this.target); renderer.setClearColor(0x000000, 0); renderer.clear();
     renderer.render(scene, c);
-    renderer.setRenderTarget(old); pool.uPool.value = this.target.texture; pool.uPoolMat.value.copy(this.mat.uniforms.uMirrorMat.value as Matrix4); pool.uPoolAt.value.y = flood === null ? 0 : 1;
+    renderer.setRenderTarget(old);
+    this.mat.uniforms.uMirror.value = this.target.texture; this.mirrored.value = 1;
+    pool.uPool.value = this.target.texture; pool.uPoolMat.value.copy(this.mat.uniforms.uMirrorMat.value as Matrix4); pool.uPoolAt.value.set(at, flood === null ? 0 : 1, 0, 0);
     this.mesh.visible = seen; this.hide.forEach((o, i) => { o.visible = states[i]; }); if (sky) sky.visible = skySeen;
   }
-  dispose() { this.waves.dispose(); this.target.dispose(); (this.mat.uniforms.uBed.value as DataTexture | null)?.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
+  dispose() { this.clearMirror(); this.waves.dispose(); this.target.dispose(); (this.mat.uniforms.uBed.value as DataTexture | null)?.dispose(); this.mat.dispose(); this.mesh.geometry.dispose(); }
 }
 const MIRROR_BIAS = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
