@@ -45,6 +45,8 @@ Built, tested and written up, with open points: first contact (00), one clock (0
 ## 00 · First contact
 Status: active
 Evidence: [first contact](evidence/00.md)
+27 December · The new [frontispiece and slow-start tests](evidence/look/cover/README.md) passed on Chromium and WebKit at five sizes including a 200% text case. The first click now owns the opening even if a second control is already queued. The first player test is still outstanding.
+
 From a clean build the bell is pulled by key and by touch and heard on the other side. Nothing is asked of another machine, and there are no errors. Open: nobody who does not know the code has played it.
 
 ## 01 · One clock for every life

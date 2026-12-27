@@ -22,14 +22,20 @@
 /* ---- the door ---- */
 /* The name is where the town is about to put it, and as large, so that the one can take over from the other. */
 #door { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; overflow: hidden auto; overscroll-behavior: contain; padding: max(var(--top), 15vh) max(var(--side), 24px) 0; background: rgba(9, 17, 21, .32); }
-#door::before { content: ""; position: fixed; inset: 0; z-index: -1; background: #0d1a20; transition: opacity 1.8s; }
+/* The crossing, seen from the marsh. On a tall screen keep the post on one
+   side and the tower on the other. Both ends of the sky bleed into the ink. */
+#door::before { content: ""; position: fixed; inset: 0; z-index: -1; transition: opacity 1.8s;
+  background: #081923 url("./crossing.webp") center / max(100%, min(200vh, 290vw)) auto no-repeat; }
+#door h1 { text-shadow: 0 2px 14px rgba(0, 12, 16, .86), 0 1px 3px rgba(0, 0, 0, .5); }
+.contrast #door::before { background: #000; }
 #door.lit::before, #door.named::before { opacity: 0; } .reading #door.lit::before { opacity: 1; } #door.named { background: none; }
 #door h1, .card.over .card-title { font-size: min(calc(2.5em + 1.6vw), 15vw); }
 #door h1 { flex: none; margin: 0 -.14em 0 0; font-weight: 400; letter-spacing: .14em; line-height: 1.42; text-align: center; transition: text-shadow 1.6s; } #door.lit h1, #door.named h1 { text-shadow: 0 2px 30px rgba(0, 0, 0, .55), 0 0 3px rgba(0, 0, 0, .4); }
 #door noscript { margin: auto; text-align: center; }
 .door-words { position: relative; width: 100%; max-width: 30em; margin: auto auto 0; padding: 2em 0 calc(var(--low) + 10px); transition: opacity .35s; }
 /* The dark goes with the words, so that they can be read wherever they are moved to. */
-.known .door-words::before { content: ""; position: absolute; z-index: -1; inset: -5em -100vw 0; background: linear-gradient(transparent, rgba(9, 17, 21, .8) 7em, rgba(9, 17, 21, .93)); }
+.known .door-words::before, .door-words:has(.door-note, .door-more)::before { content: ""; position: absolute; z-index: -1; inset: -5em -100vw -13vh; background: linear-gradient(transparent, rgba(9, 17, 21, .88) 7em, rgba(9, 17, 21, .93)); }
+#door.known .door-words::before { bottom: 0; }
 #door:not(.known) .door-words { display: flex; flex-direction: column; align-items: center; gap: 10px; margin-bottom: 12vh; text-align: center; }
 #door:not(.known) .yes { font-size: 1.2em; min-height: 58px; padding-inline: 32px; border-radius: 30px; }
 #door:not(.known) .door-note { max-width: 24em; margin-bottom: 1em; }
@@ -39,7 +45,21 @@
 .known .yes { margin: 1.2em 0 1.5em; }
 .known .door-more { border-bottom: 1px solid var(--rule); }
 .door-words > .act { margin-top: .5em; color: var(--quiet); }
-.door-wait { position: absolute; left: 0; right: 0; bottom: 13vh; text-align: center; color: var(--quiet); }
+#door:not(.known) .door-words > .act { text-align: center; text-shadow: 0 1px 4px #041016; }
+.door-wait { position: fixed; left: 0; right: 0; bottom: max(var(--low), 12vh); text-align: center; color: var(--paper); pointer-events: none; }
+.door-wait:not(:empty) { padding: .75em 0; background: linear-gradient(transparent, #03121c99 34% 66%, transparent); }
+/* Keep the ferry between the name and the two controls even in landscape.
+   At large print sizes, or with a save notice, let the page scroll. */
+@media (max-height: 480px) and (min-aspect-ratio: 7/5) {
+  @container (min-width: 30em) {
+    #door:not(.known) .door-words:not(:has(.door-note, .door-more)) { flex-direction: row; gap: 1.42em; justify-content: center; padding-top: .6em; }
+    .door-words > .act { margin-top: 0; }
+  }
+}
+@container viewport (max-width: 17em) and (max-height: 21em) {
+  #door:not(.known)::before { background-size: max(100%, min(150vh, 192vw)) auto; background-position: center calc(34vh - min(37.5vh, 48vw)); }
+  #door:not(.known) .door-words { margin-bottom: 3vh; padding-top: .7em; gap: 6px; }
+}
 #door.going .door-words { opacity: 0; pointer-events: none; }
 #door.lifting { opacity: 0; transition: opacity .6s; pointer-events: none; } #door.named { pointer-events: none; }
 /* While something is in front of it, nothing in the town asks for anything. */

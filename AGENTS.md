@@ -26,3 +26,7 @@ The owner's [visual excellence directive](directors-book/visual-excellence.md) a
 - **Effects earn their cost.** Benchmark each one, on and off. Whatever makes a scene slower without making it better comes out again.
 - **Assets are local and free to pass on.** Public domain or as permissive, with the source, author, license and what was done to it in `docs/ASSETS.md`. No paid runtime dependency, key, remote service or hosted asset.
 - **Others judge it.** Independent reviewers with different jobs, each with evidence, encouraged to disagree. At least three separate refinement passes after the first complete playable build, each with new pictures, tests and written results. Then assume you have grown used to the flaws, and look again. A score without evidence is worth nothing.
+
+### Repeating a visual pass
+
+Keep the original and the revision on separate static builds. Record the build version from the page, seed, question, camera, tier, dimensions, pixel ratio and actual browser. Keep an unaltered capture and report missing or stalled frames. In the WPE test browser an isolated WebGL draw can appear one cut behind the page. Check `node tools/webkit-frame-check.mjs --webkit` before trusting paused captures from that browser. A frame taken with this helper is a readback of the last draw with native controls. Check live playback separately. Re-run `node tools/door-check.mjs` and its `--webkit` variant after changing the frontispiece, navigation or startup. Check the site and the one-file build offline again after adding an asset.

@@ -5,6 +5,7 @@ Everything in the game is either made by code in this repository or listed here.
 | What | Source | Author | License | What was done to it |
 | --- | --- | --- | --- | --- |
 | three.js 0.188 | npm `three` | three.js authors | MIT | bundled |
+| [The crossing](../src/play/pause/crossing.webp), frontispiece | [Canvas drawing](../tools/cover.mjs), based on the Soonest in `src/render/pieces/ferry.ts` | Original work for EVERETT | Original game artwork, no third-party material | A seeded print of the cut, one local WebP. Rebuild with `node tools/cover.mjs` and the pinned Chromium. The site serves it separately and the portable edition carries it in its CSS. |
 
 The [third-party notice](../public/NOTICE.txt) travels with the static site
 and inside the single-file edition. It includes the full three.js license.

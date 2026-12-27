@@ -26,11 +26,13 @@ export class Door {
   constructor(app: App) {
     this.app = app; const r = this.root = document.querySelector<HTMLElement>('#door') ?? el('main'); r.id = 'door'; this.wait.setAttribute('role', 'status');
     r.replaceChildren(r.querySelector('h1') ?? el('h1', '', 'EVERETT'), this.words, this.wait); if (!r.isConnected) document.body.append(r); document.documentElement.classList.add('door'); app.setDown(true);
+    this.slowly();
     for (const t of ['pointerdown', 'keydown'] as const) window.addEventListener(t, () => { this.untouched = false; }, { once: true, capture: true });
     // There is one thing to do here, so the two keys everybody tries do it.
     window.addEventListener('keydown', e => { if (!this.open || e.repeat || (e.key !== 'Enter' && e.key !== ' ') || (e.target !== document.body && e.target !== document.documentElement)) return; const b = this.words.querySelector<HTMLElement>('.yes'); if (b) { e.preventDefault(); b.click(); } });
   }
   show(w: Welcome) {
+    this.soon();
     const of: HTMLElement[] = []; if (w.where) of.push(el('p', 'door-where', w.where)); if (w.when) of.push(el('p', 'door-when', w.when)); if (w.note) of.push(el('p', 'door-note', w.note)); of.push(this.way(w.first, 'yes'));
     if (w.more.length) { const d = el('div', 'door-more'); for (const m of w.more) d.append(this.way(m, 'row')); of.push(d); } if (w.other) of.push(this.way(w.other, 'act'));
     const had = this.words.contains(document.activeElement); this.root.classList.toggle('known', !!w.where); this.words.replaceChildren(...of); if (w.where || had) this.words.querySelector<HTMLElement>('.yes')?.focus();
@@ -38,11 +40,18 @@ export class Door {
   /** One more way in, that nobody could know of until the town was there. Whoever has their finger on another one keeps it. */
   add(w: Way) { this.words.querySelector('.door-more')?.firstElementChild?.after(this.way(w, 'row')); }
   private way(w: Way, cls: string): HTMLButtonElement {
-    const b = button(cls, '', async () => { this.root.classList.add('going'); this.slowly(); try { await w.go(); } finally { this.soon(); this.root.classList.remove('going'); } });
+    const b = button(cls, '', async () => {
+      // A slow opening leaves time to reach the invisible second button
+      // with Tab or a controller. Only one way in can own the town.
+      if (!this.open || this.root.classList.contains('going')) return;
+      this.root.classList.add('going'); this.words.inert = true; this.slowly();
+      try { await w.go(); }
+      finally { this.soon(); this.words.inert = false; this.root.classList.remove('going'); }
+    });
     b.append(el('span', '', w.text)); if (w.aside) b.append(el('span', 'aside', w.aside)); return b;
   }
   /** Only said when there is something to wait for. */
-  private slowly() { clearTimeout(this.late); this.late = setTimeout(() => { this.wait.textContent = 'Nearly there.'; }, 2500); }
+  private slowly() { clearTimeout(this.late); this.late = setTimeout(() => { this.wait.textContent = 'Opening Bellwether…'; }, 1800); }
   private soon() { clearTimeout(this.late); this.wait.textContent = ''; }
   /** The place they left has come up behind the words. */
   lit() { this.root.classList.add('lit'); }

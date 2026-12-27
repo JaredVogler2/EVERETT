@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 
 const file = resolve(process.argv[2] || 'dist/EVERETT.html');
 const html = await readFile(file, 'utf8');
+assert.ok(html.includes((await readFile('src/play/pause/crossing.webp')).toString('base64')), 'the crossing travels with the game');
 assert.ok(html.includes(await readFile('node_modules/three/LICENSE', 'utf8')), 'three.js license travels with the game');
 const packed = JSON.parse(html.match(/id="everett-assets">([^<]+)<\/script>/)?.[1] ?? '{}');
 const assets = (await readdir('public', { recursive: true })).filter(p => /\.(bin|webp)$/.test(p));
