@@ -22,11 +22,35 @@ export class Plan {
     const [head, wait] = await Promise.all([this.cut('hours'), this.cut('waitLine')]); if (head) { head.position.set(0, .146, -.034); this.root.add(head); }
     for (const [r, job] of RING.entries()) { const strip = new Group(), look = new Group(), line = wait ? new Mesh(wait.geometry, this.paint) : null; for (const o of [strip, look, line]) if (o) { o.position.y = -r * drop; this.root.add(o); } this.rows.push({ strip, look, wait: line, key: '' }); if (DUE[job]) { const f = await this.cut('dueFlag', { at: DUE[job] }); if (f) { f.position.set(along(job === 'freight' ? SHIFT.freightDue : SHIFT.showDue), -r * drop + .012, .004); this.root.add(f); } } }
   }
+  /** The strips are new meshes. The painted board and shared wait line stay. */
+  private swap(group: Group, next: Mesh | null) {
+    for (const old of group.children) if (old instanceof Mesh) old.geometry.dispose();
+    group.clear();
+    if (next) group.add(next);
+  }
+  private revision = 0;
   /** What the script says is on the board, or what somebody is only thinking of putting there. */
   async show(state: string): Promise<void> {
-    if (state === this.shown) return; this.shown = state; let n: number[]; try { n = JSON.parse(state) as number[]; } catch { return; } if (!Array.isArray(n) || n.length < 12) return; await (this.ready ??= this.lay()); if (this.shown !== state) return;
+    if (state === this.shown) return; let n: number[]; try { n = JSON.parse(state) as number[]; } catch { return; } if (!Array.isArray(n) || n.length < 12) return;
+    this.shown = state; const mine = ++this.revision;
+    await (this.ready ??= this.lay()); if (this.revision !== mine) return;
     const want = RING.map((_, i): Bar => [n[i * 4], n[i * 4 + 1], n[i * 4 + 2], n[i * 4 + 3]]);
-    await Promise.all(want.map(async (b, i) => { const row = this.rows[i], long = Math.round(b[1] - Math.max(0, b[0])), check = Math.round(b[3] - Math.max(0, b[2])), key = `${long}/${check}`; if (!row || row.key === key) return; row.key = key; const [s, l] = await Promise.all([this.cut('jobStrip', { job: RING[i], long }), this.cut('jobStrip', { job: RING[i], long: check, look: 1 })]); row.strip.clear(); row.look.clear(); if (s) row.strip.add(s); if (l) row.look.add(l); })); if (this.shown !== state) return;
+    // A finger can move back to the old plan while the shop is still
+    // working. Change all the rows together and remember only installed cuts.
+    const changes = await Promise.all(want.map(async (b, i) => {
+      const row = this.rows[i], long = Math.round(b[1] - Math.max(0, b[0])), check = Math.round(b[3] - Math.max(0, b[2])), key = `${long}/${check}`;
+      if (!row || row.key === key) return;
+      const [strip, look] = await Promise.all([this.cut('jobStrip', { job: RING[i], long }), this.cut('jobStrip', { job: RING[i], long: check, look: 1 })]);
+      return { row, key, strip, look };
+    }));
+    if (this.revision !== mine) {
+      for (const change of changes) { change?.strip?.geometry.dispose(); change?.look?.geometry.dispose(); }
+      return;
+    }
+    for (const change of changes) if (change) {
+      const { row, key, strip, look } = change;
+      this.swap(row.strip, strip); this.swap(row.look, look); row.key = key;
+    }
     this.from = this.now(); this.to = want; if (!this.from.length) this.from = want.map(b => [...b]); this.k = 0;
   }
   /** What somebody has got hold of and not said yet. Nothing puts it back the way it was. */
