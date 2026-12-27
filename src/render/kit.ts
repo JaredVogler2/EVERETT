@@ -6,6 +6,7 @@
 // origin with the ground (or deck) at y = 0.
 
 import type { Patches } from './bounce/patches.ts';
+import type { Nursery } from './land/nursery.ts';
 import { kindOf, M, type Mat } from './surfaces.ts';
 export { M, type Mat };
 
@@ -70,6 +71,8 @@ export interface Mesh {
   bed?: Bed;
   /** Trees that stand too far off to be built, eight numbers to a tree (land/kinds.ts). */
   trees?: Float32Array;
+  /** Every kind of tree taken down as a list of limbs and sprays, for the ones that stand near enough (land/nursery.ts). Only the land brings it. */
+  nursery?: Nursery;
   /** The same thing boiled down to flat parts, for working out what light comes back off it. Only when asked for. */
   flat?: Patches;
   /** Named points in the piece's own space. */
@@ -196,6 +199,7 @@ export class Kit {
   private step(p: V3): V3 { const m = this.m; return [m[0] * p[0] + m[1] * p[1] + m[2] * p[2], m[4] * p[0] + m[5] * p[1] + m[6] * p[2], m[8] * p[0] + m[9] * p[1] + m[10] * p[2]]; }
 
   /** How much bigger than written things come out just now. */
+  /** What the next thing will wear, and how much bigger than it says it will be, for whoever writes things down instead of building them. */ get wears(): { c: number; id: number; big: number } { return { c: this.cur.c, id: this.cur.m + 16 * this.cur.v, big: this.girth() }; }
   private girth() { const m = this.m; return Math.cbrt(Math.abs(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]))); }
   /** Enough sides for something this big round to look round. Small things keep what they were given. */
   private round(seg: number, r: number, k = 1) { const m = this.cur.m; r *= this.girth(); return r < .035 || m === M.leaf || m === M.ground ? seg : Math.max(seg, Math.min(44, Math.round((6 + 31 * Math.sqrt(r)) * k))); }

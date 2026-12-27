@@ -45,8 +45,8 @@ class Sheet:
         J, I = np.nonzero(on); jj = J + j0; kk = ii[I] % S if self.wrap else ii[I]
         self.a[jj, kk] = 1; self.h[jj, kk] = h[J, I] + self.level; self.c[jj, kk] = c[J, I]; self.g[jj, kk] = g[J, I]
 
-    def leaf(self, x, y, a, L, W, tone, bend=0., fold=.35, tip=1.6, base=1.15, rough=.42, rib=.18, tilt=0., spots=0., teeth=0.):
-        """One leaf: from (x, y), towards angle a (0 is up), L long and W wide."""
+    def leaf(self, x, y, a, L, W, tone, bend=0., fold=.35, tip=1.6, base=1.15, rough=.42, rib=.18, tilt=0., spots=0., teeth=0., lie=None):
+        """One leaf: from (x, y), towards angle a (0 is up), L long and W wide. `lie` is how far its tip and its right side are up, and then every height is in sheets and not in guesses."""
         o = self.at([x, y]); e = self.at([x + np.sin(a) * L, y + np.cos(a) * L]); (x, y), k = o, float(np.hypot(*(e - o))) / L; a = np.arctan2(*(e - o)); L *= k; W *= k
         tone = np.asarray(tone, 'f4'); d = np.array([np.sin(a), np.cos(a)]); q = np.array([d[1], -d[0]]); m = L * 1.08 + W; sq = np.cos(tilt)
 
@@ -58,8 +58,9 @@ class Sheet:
             h = .55 * (1 - np.abs(v)) * fold + .25 * (1 - v * v) + .10 * mid + .05 * side - .25 * t * t
             shade = 1 + .10 * np.where(v > 0, 1, -1) * fold + .05 * side + .08 * (t - .5); col = tone[None, None, :] * shade[..., None]; col = col * (1 + rib * mid[..., None] * np.array([1.25, 1.05, .75], 'f4'))
             if spots: s = np.sin(X * 911 + tone[0] * 40) * np.sin(Y * 877 + tone[1] * 71) > 1 - spots; col = np.where(s[..., None], col * np.array([1.5, 1.05, .7], 'f4'), col)
+            if lie: h = h * W * .5 + (t - .5) * L * lie[0] + v * half * lie[1]; return on, h, col * (1 + .30 * lie[1] * v - .16 * lie[0])[..., None], np.full(on.shape, rough, 'f4') + .1 * mid
             return on, h * .5, col, np.full(on.shape, rough, 'f4') + .1 * mid
-        self._put(x - m, y - m, x + m, y + m, f); self.level += .004
+        self._put(x - m, y - m, x + m, y + m, f); self.level += .00002 if lie else .004
 
     def line(self, pts, w0, w1, tone, high=.3, rough=.7, tone1=None, lit=.16):
         """A stem, a needle, a blade: a line that gets thinner."""
@@ -151,42 +152,53 @@ def oak():
     return s
 
 
+def bunches(r, n, gap, rim=.40, at=(.5, .56), wide=(.46, .42)):
+    """Where the leaves have crowded together: (across, up, how big, how near), as many as there is room for in a patch with a torn edge."""
+    ph = r.random(4) * 6.283; out = []
+    for _ in range(3000):
+        a, u = r.random() * 6.283, np.sqrt(r.random()); edge = 1 - rim * (.5 + .26 * np.sin(2 * a + ph[0]) + .22 * np.sin(3 * a + ph[1]) + .16 * np.sin(5 * a + ph[2])); x, y = at[0] + np.cos(a) * u * edge * wide[0], at[1] + np.sin(a) * u * edge * wide[1]
+        if all(np.hypot(x - c[0], y - c[1]) > gap * (.82 + .5 * r.random()) for c in out): out.append((x, y, gap * (.46 + .30 * r.random()), r.random()))
+        if len(out) >= n: break
+    return out
+
+
+def twigs(r, s, foot, ends, thick, tone):
+    """Wood from the foot to every one of them, leaving what is there already wherever that is shortest."""
+    P, up, way = [np.array(foot, 'f8')], [-1], [0.]
+    for e in sorted((np.array(c[:2]) for c in ends), key=lambda e: np.hypot(*(e - P[0]))):
+        d = np.hypot(*(np.array(P) - e).T); j = int(np.argmin(d + .35 * np.array(way))); a = P[j]; was = a - P[up[j]] if up[j] >= 0 else np.array([0., .05]); was = was / (np.hypot(*was) + 1e-6); L = d[j]; m = a + (e - a) * .5 + was * L * .22 + r.normal(0, .05, 2) * L; steps = max(2, int(L / .045))
+        for i in range(1, steps + 1): t = i / steps; P.append(a * (1 - t) ** 2 + m * 2 * t * (1 - t) + e * t * t + r.normal(0, .0022, 2)); up.append(j); way.append(way[j] + L / steps); j = len(P) - 1
+    load = np.zeros(len(P)); kids = np.zeros(len(P), int)
+    for i in range(1, len(P)): kids[up[i]] += 1
+    for i in range(len(P) - 1, 0, -1): load[i] = max(load[i], 1); load[up[i]] += load[i] if kids[up[i]] > 1 else 0; load[up[i]] = max(load[up[i]], load[i])
+    for i in range(1, len(P)): s.line([P[up[i]], P[i]], thick * load[up[i]] ** .55, thick * load[i] ** .55, tone, .004, .8)
+
+
 def bough():
-    """Live oak from across a street: the same leaves, a whole bough of them on one card."""
-    s = Sheet(19); r = s.r
+    """Live oak from across a street: leaves in bunches, bunches on a limb, and sky wherever they haven't met. Every bunch is round, and dark where it goes under the next."""
+    s = Sheet(19); r = s.r; twig = BROWN * .8
     for back in (True, False):
-        P, up, kids, load = branch(r, 1000, step=.0185, holes=.36, rim=.44, arms=((-.85, .36), (-.30, .34), (.25, .40), (.90, .36)) if back else ((-.60, .34), (.02, .46), (.58, .32))); lay = []; dark = .62 if back else 1.
-        for i in range(1, len(P)):
-            if load[i] > 20: continue
-            d = P[i] - P[up[i]]; a = np.arctan2(d[0], d[1])
-            if not kids[i]:
-                for q in (-.8, .0, .85): lay.append((P[i], a + q + r.normal(0, .26), .027 + .011 * r.random()))
-            else: lay.append((P[i] - d * r.random() * .4, a + (1 if i % 2 else -1) * (.7 + r.random() * .6), .024 + .012 * r.random()))
-        order = list(r.permutation(len(lay))); half = int(len(order) * .42)
-        def put(q, a, L, tone, rough): s.leaf(q[0], q[1], a, L, L * (.44 + .12 * r.random()), tone * dark, r.normal(0, .14), rough=rough, tip=4.0, base=1.6, tilt=r.random() ** .7 * 1.1)
-        for i in order[:half]: put(*lay[i], green(r, .10) * .74, .5)
-        for i in range(1, len(P)): s.line([P[up[i]], P[i]], .0012 * load[up[i]] ** .34, .0012 * load[i] ** .34, BROWN * .90 * dark, .35, .8)
-        for i in order[half:]: put(*lay[i], green(r, .12) * (.96 + .22 * r.random()), .38)
+        B = bunches(r, 15 if back else 19, .150 if back else .145, rim=.34 if back else .42); s.level = -.055 if back else 0.; twigs(r, s, (.5, .02), B, .0021, twig * (.6 if back else 1.)); B.sort(key=lambda c: c[3])
+        for x, y, q, near in B:
+            lay = []; n = int(5200 * q * q * (1.1 if back else 1.35)) + 14; turn = r.normal(0, .5); squash = .74 + .2 * r.random()
+            for i in range(n): a = r.random() * 6.283; d = q * r.random() ** .62 * (1 + .24 * np.sin(3 * a + near * 40)); lay.append((d, a))
+            for d, a in sorted(lay, reverse=True):
+                dx, dy = np.cos(a) * d, np.sin(a) * d * squash; u = d / q; o = np.arctan2(dx, dy + q * .55) + turn * .4 + r.normal(0, .55); L = .030 + .016 * r.random(); high = near * .022 + .050 * max(0., 1 - u * u) ** .7 * (q / .1); s.level = (-.055 if back else 0.) + high
+                lit = (.50 if back else .70 + .16 * near) * (.70 + .42 * max(0., 1 - u ** 1.6)) * (1 + .22 * dy / q); lie = (r.normal(0, .35), r.normal(0, .55)); s.leaf(x + dx - np.sin(o) * L * .4, y + dy - np.cos(o) * L * .4, o, L, L * (.42 + .12 * r.random()), green(r, .10, .05, .012) * lit * 1.12, r.normal(0, .14), rough=.38 if u < .6 else .48, tip=4.0, base=1.6, tilt=r.random() ** .7 * 1.05, lie=lie)
     return s
 
 
 def plume():
-    """Loblolly from across a street: a limb with a brush at the end of every twig, and light between the brushes."""
-    s = Sheet(29); r = s.r; stem = [np.array([.5, .02])]; b = 0.
-    for _ in range(9): b += r.normal(0, .07) - b * .2; stem.append(stem[-1] + np.array([np.sin(b), np.cos(b)]) * .078)
-    tufts = [(stem[-2], stem[-1], 1.)]; twigs = []
-    for i in range(13):
-        t = .14 + .80 * i / 12; k = min(8, int(t * 9)); p = stem[k] + (stem[k + 1] - stem[k]) * (t * 9 - k); a = (-1 if i % 2 else 1) * (1.12 - .45 * t + r.normal(0, .12)); L = (.36 - .20 * t) * (.8 + .4 * r.random()); q = p + np.array([np.sin(a), np.cos(a)]) * L * .55; e = q + np.array([np.sin(a * .7), np.cos(a * .7)]) * L * .45; twigs.append([p, q, e]); tufts.append((q, e, .9))
-        if L > .22: c = a + (.7 if r.random() < .5 else -.7); m = q + np.array([np.sin(c), np.cos(c)]) * L * .35; twigs.append([q, m]); tufts.append((q, m, .75))
-    s.line(stem, .0075, .003, BROWN * .85, .4, .85)
-    for w in twigs: s.line(w, .0035, .0018, BROWN * .85, .4, .85)
-    for layer in range(2):
-        for a, b_, k in tufts:
-            d = (b_ - a) / max(np.hypot(*(b_ - a)), 1e-6); base = np.arctan2(d[0], d[1])
-            for i in range(int(95 * k)):
-                t = 1 - (r.random() ** 1.5) * .9; p = a + (b_ - a) * t; o = base + (1 if r.random() < .5 else -1) * (1.25 - .8 * t) * r.random() * 1.15 + r.normal(0, .30); L = (.072 + .040 * r.random()) * (.8 + .3 * t); bend = r.normal(0, .16); pts = []
-                for j in range(4): u = j / 3; w = o + bend * u * 1.6; pts.append(p + np.array([np.sin(w), np.cos(w)]) * L * u)
-                tone = green(r, .14, .05, .02) * (.66 if layer == 0 else 1.08); s.line(pts, .0019, .0010, tone, .16, .45, tone * [1.12, 1.05, .85])
+    """Loblolly from across a street: a limb that turns up at the end, a brush on every twig as far back as the needles have stayed on, and light between the brushes."""
+    s = Sheet(29); r = s.r
+    for back in (True, False):
+        B = [(x, y, (.066 if back else .073) * (.80 + .44 * r.random()), z) for x, y, _, z in bunches(r, 15 if back else 24, .132 if back else .126, rim=.30 if back else .46, at=(.5, .57), wide=(.45, .40))]; low = -.06 if back else 0.; s.level = low; twigs(r, s, (.5, .02), B, .0030, BROWN * (.55 if back else .85)); B.sort(key=lambda c: c[3])
+        for x, y, q, near in B:
+            lean = np.arctan2(x - .5, y + .10) * .85 + r.normal(0, .22); d = np.array([np.sin(lean), np.cos(lean)]); c = np.array([x, y]); n = int(118 * (.8 if back else 1))
+            for t in np.sort(r.random(n)):
+                o = r.normal(0, 1.12 - .42 * t); L = q * (1.10 + .62 * r.random()) * (.74 + .34 * np.cos(o)); p = c + d * q * (t * 1.7 - 1.35) + r.normal(0, .004, 2); bend = r.normal(0, .16) + .16 * np.sin(o + lean); pts = []; s.level = low + .02 * near + .030 * max(0., np.cos(o * .8))
+                for j in range(4): u = j / 3; w = lean + o + bend * u * 1.5; pts.append(p + np.array([np.sin(w), np.cos(w)]) * L * u)
+                tone = green(r, .14, .05, .012) * (.48 if back else .78 + .14 * near) * (.72 + .24 * t + .20 * np.cos(o + lean)); s.line(pts, .0021, .0010, tone * .76, .010, .45, tone * [1.26, 1.20, .95])
     return s
 
 
@@ -222,18 +234,18 @@ def fan():
 
 
 def moss():
-    """Spanish moss: gray, dry, never one strand on its own."""
-    s = Sheet(41); r = s.r
-    for layer in range(3):
-        for i in range(74):
-            x = .5 + r.normal(0, .165); L = (.42 + .5 * r.random()) * (1.12 - 1.5 * abs(x - .5)); y = .99 - r.random() * .05 - (.18 * r.random() if layer else 0); n = max(6, int(L * 34)); p = np.array([x, y]); a = r.normal(0, .3); pts = [p]
-            for j in range(n):
-                a = a * .72 + r.normal(0, .42) - (p[0] - .5) * .25; p = p + np.array([np.sin(a), -np.cos(a)]) * L / n; p[0] = np.clip(p[0], .02, .98)
-                if p[1] < .012: break
-                pts.append(p)
-                if r.random() < .55: b = a + (1 if r.random() < .5 else -1) * (.6 + r.random() * .7); q = [p]; e = p; l = .018 + .035 * r.random(); [(q.append(e := e + np.array([np.sin(b + k * .35), -np.cos(b + k * .35)]) * l / 3)) for k in range(3)]; t = .72 + .5 * r.random(); s.line(q, .0015, .0008, np.array([1., 1., 1.]) * t, .15, .9)
-            t = (.62, .85, 1.1)[layer] * (1 + r.normal(0, .12))
-            if len(pts) > 2: s.line(pts, .0024, .0011, np.array([1 + r.normal(0, .03), 1., 1.]) * t, .22, .9)
+    """Spanish moss: three beards side by side on one card, so that anybody who wants one can cut it out. Every beard is a few tresses that hang from the same bit of bark, each of them as long as it likes, and one can see between them."""
+    s = Sheet(41); r = s.r; gray = np.array([1.02, 1., .95])
+    for k in range(3):
+        mid = (k + .5) / 3; many = 8; long = .84 + .14 * r.random(); sway = r.normal(0, .03)
+        for i in sorted(range(many), key=lambda i: (i * 5) % many):
+            f = (i + .5) / many * 2 - 1; x0 = mid + f * .095 + r.normal(0, .008); L = long * (1. if i == many // 2 else (.34 + .56 * r.random()) * (1 - .35 * f * f)); ph = r.random(3) * 6.283; fat = .009 + .010 * r.random(); lay = (i * 5 % many) / many; tone_ = .58 + .56 * lay + r.normal(0, .05); s.level = lay * .10
+            way = lambda u, x0=x0, L=L, ph=ph, f=f: x0 + (sway - f * .045) * u * u * L + .012 * np.sin(u * 7 + ph[0]) * u + .005 * np.sin(u * 19 + ph[1]); wide = lambda u, fat=fat, ph=ph: fat * (.55 + .75 * np.sin(np.pi * min(u * 1.25 + .12, 1.)) ** .8 + .34 * np.sin(u * 17 + ph[2])) * (1 - u * .72)
+            for j in range(int(150 * L) + 26):
+                u0 = r.random() ** 1.1 * .93; l = (.05 + .10 * r.random()) / L; amp = .003 + .006 * r.random(); q = 8 + 16 * r.random(); o = r.random() * 6.283; e = r.normal(0, .62); pts = []
+                for t in range(8): v = min(u0 + l * t / 7, 1.); pts.append(np.array([way(v) + e * wide(v) + amp * np.sin(q * t / 7 + o) * (1 - v * .5), .997 - v * L]))
+                tone = gray * tone_ * (.80 + .36 * r.random()); s.line(pts, .0015, .0008, tone, .12, .92, tone * .94)
+            for j in range(5): e = r.normal(0, .8); o = r.random() * 6.283; v0 = .3 + .4 * r.random(); v1 = min(1., v0 + .2 + .4 * r.random()); s.line([np.array([way(v0 + (v1 - v0) * t / 9) + e * .010 + .004 * np.sin(t * 1.3 + o), .997 - (v0 + (v1 - v0) * t / 9) * L]) for t in range(10)], .0014, .0007, gray * tone_ * 1.05, .10, .92)
     return s
 
 
@@ -328,7 +340,7 @@ def fern():
 
 
 # How deep each is, in meters, when the whole picture is a meter wide.
-DEEP = dict(oak=.022, needle=.020, fan=.030, moss=.018, cord=.020, weed=.018, shrub=.026, fern=.014, paddle=.020, bloom=.016, bough=.030, plume=.030)
+DEEP = dict(oak=.022, needle=.020, fan=.030, moss=.018, cord=.020, weed=.018, shrub=.026, fern=.014, paddle=.020, bloom=.016, bough=.110, plume=.100)
 ALL = dict(oak=oak, needle=needle, fan=fan, moss=moss, cord=cord, weed=weed, shrub=shrub, fern=fern, paddle=paddle, bloom=bloom, bough=bough, plume=plume)
 
 if __name__ == '__main__':

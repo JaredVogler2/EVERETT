@@ -1,11 +1,12 @@
 // What the walls of the Rise are holding back: five gardens a side, the houses
 // that own them, and the hill they were cut from.
+import { KIND } from '../../land/kinds.ts';
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
-import { loblolly, myrtle } from '../grow.ts';
+import { myrtle } from '../grow.ts';
 import { planted as sapling, ramp } from '../added.ts';
 import { keptAt, living, type Kept } from '../kept.ts';
 import { P } from '../palette.ts';
-import { bar, bench, card, chimney, dip, door, gabled, HALF, type Hole, lapped, lay, lerp, mix, panel, pitch, plain, post, railing, rod, steps, stroke, TAU, tint, trim, plate } from './bits.ts';
+import { bar, bench, card, chimney, dip, door, gabled, HALF, hash, type Hole, lapped, lay, lerp, mix, panel, pitch, plain, post, railing, rod, steps, stroke, TAU, tint, trim, plate } from './bits.ts';
 import { aerial, window_, type Life } from './facade.ts';
 import { banana, hen, lump, oak, palm, pot, potted, reeds, seaGrape, spray, weed } from './green.ts';
 import { BACK, LOTS, RISE, TURF, block, climbCuts, flat, hillAt, lot, riseAt, type Lot } from './plan.ts';
@@ -119,13 +120,16 @@ function back(k: Kit) {
 }
 /** Trees where nobody has cut them: x, z, height, reach, and which green. */
 export const GROVE: readonly (readonly [number, number, number, number, number])[] = [[266, -40, 6.5, 2.6, 0], [280, -27, 6, 2.4, 1], [296, -26, 7, 2.8, 0], [312, -29, 6.6, 2.7, 2], [322, -24, 6, 2.4, 1], [277, -46, 7, 3, 2], [294, -50, 7.5, 3.2, 0], [316, -48, 7, 3, 1], [334, -36, 7, 3, 2], [266, 32, 6, 2.5, 1], [279, 17.5, 5.8, 2.3, 0], [295, 16.5, 6, 2.4, 2], [312, 17, 6.4, 2.6, 1], [326, 17, 6, 2.5, 0], [297, 38, 7, 3, 2], [312, 41, 7.4, 3.1, 0], [276, 43, 6.6, 2.7, 1], [334, 33, 7, 3, 2], [346, 14, 6.5, 2.7, 0], [350, -28, 6.8, 2.8, 1], [272, 62, 6, 2.6, 0], [271, 78, 6.5, 2.8, 2], [269, -66, 6.5, 2.8, 1], [262, -72, 5.8, 2.5, 0], [259, -82, 6.2, 2.7, 2], [272, -84, 7, 3, 1]];
+/** One of them. An old dune: pines on top of it, oaks in the lee, and what the birds have sown between. It is the same tree for somebody under it and for somebody across the river (far.ts). */
+export function dune(k: Kit, i: number): void {
+  const [x, z, h, r] = GROVE[i], [kind, high] = i % 3 === 2 ? [i % 2 ? KIND.laurel : KIND.water, h * 0.42 + r * 0.9 + 2.4] : i % 3 === 1 ? [[KIND.pine, KIND.tall, KIND.short][i % 9 % 3], h * 2.45] : [i % 2 ? KIND.myrtle : KIND.wax, h * 1.24]; k.plant(kind, x, hillAt(x, z) - 0.1, z, high, { wide: hash(i, 3) < 0.5 ? -1 : 1, tint: hash(i, 5), deep: 0.1 });
+}
 function beyond(k: Kit, at: Told) { let n = 2;
   const put = (x: number, z: number, w: number, d: number, o: Partial<House> & { wall: Paint; roof: Paint }) => { const y = Math.min(hillAt(x, z), hillAt(x + w, z), hillAt(x, z + d), hillAt(x + w, z + d)) + 0.55, told = at(`riseMid.${n++}`); living(k, told, o.wall.c, k => house(k, { b: { x0: x, x1: x + w, z0: z, z1: z + d }, y, eave: 2.6, ridge: 4.1, along: 'x', trim: WHITE, foot: 1.6, row: 0.42, over: 0.3, sheet: 3, ...o })); const t = told?.a?.find(a => a[0] === 'tree'); if (t) sapling(k, x - 2.2, hillAt(x - 2.2, z + d + 1.6), z + d + 1.6, t[2] ?? '', t[1], n * 7); };
   put(268, -32, 7.5, 6, { wall: tint(P.cream, 0xcdbf9d), roof: RED, wins: { w: [[0.3, 0.7, 'lit'], [0.7, 0.7, 'dark']], s: [[0.5, 0.7, 'dark']] }, stack: [274, -29.5] }); put(287, -34, 7, 6.5, { wall: tint(P.teal, 0x5f7f80), roof: IRON, wins: { w: [[0.5, 0.7, 'lit']], s: [[0.3, 0.7, 'dark'], [0.75, 0.7, 'lit']] }, stack: [288.6, -30] }); put(302, -40, 8, 6.5, { wall: tint(P.white, 0xc9c3b2), roof: SHAKE, sheet: 9, along: 'z', wins: { w: [[0.5, 0.7, 'dark']], s: [[0.5, 0.7, 'lit']], e: [[0.4, 0.7, 'lit']] } });
   put(269, 21, 7, 6.4, { wall: tint(P.sage, 0x84947c), roof: IRON, wins: { w: [[0.3, 0.7, 'lit'], [0.7, 0.7, 'dark']], n: [[0.5, 0.7, 'lit']] }, stack: [274.6, 24] }); put(284, 26, 7.4, 6, { wall: tint(P.rose, 0xa87868), roof: SLATE, sheet: 9, wins: { w: [[0.5, 0.7, 'lit']], n: [[0.4, 0.7, 'dark']] } }); put(301, 20, 7, 6.5, { wall: tint(P.cream, 0xd5c6a0), roof: RED, along: 'z', wins: { w: [[0.5, 0.7, 'dark']], n: [[0.5, 0.7, 'lit']], e: [[0.6, 0.7, 'lit']] }, stack: [306.5, 24] }); put(316, 24, 7.5, 6, { wall: tint(P.sky, 0x8399a2), roof: SHAKE, sheet: 9, wins: { w: [[0.5, 0.7, 'lit']], n: [[0.6, 0.7, 'lit']] } });
   // Trees where nobody has cut them.
-  // An old dune: pines on top of it, oaks in the lee, and what the birds have sown between.
-  GROVE.forEach(([x, z, h, r, c], i) => { const y = hillAt(x, z), seed = Math.round(x * 3 + z); k.solid(0.5, 0.5, x, z, y, 2.5, true); if (i % 3 === 2) oak(k, x, y, z, { r: r * 1.5, h: h * 0.42, dome: r * 0.9, trunk: 0.26, moss: 0.35, seed, fine: 0.22 }); else if (i % 3 === 1) loblolly(k, x, y, z, { h: h * 2.1, seed, fine: 0.4 }); else myrtle(k, x, y, z, { h: h * 1.05, r: r * 0.95, seed, leaf: [0x66794a, 0x6f7f4c, 0x5f7446][c], fine: 0.45, stems: 4 }); });
+  GROVE.forEach(([x, z], i) => { const y = hillAt(x, z); k.solid(0.5, 0.5, x, z, y, 2.5, true); dune(k, i); });
   for (const [x, z] of [[256.6, -66], [255.2, -73], [257.4, -78], [254.6, -84.5], [257, -90]] as const) seaGrape(k, x, 2.05, z, 1.6, 0.9, 9); for (let i = 0; i < 16; i++) reeds(k, 254 + k.rand() * 8, 2.0, -92 + k.rand() * 8, 1.3, 5, 0.5);
 }
 /** Level ground people may stray onto, and the edges they may not. */

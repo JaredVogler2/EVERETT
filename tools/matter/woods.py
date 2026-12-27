@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-RAW, COLS, ROWS = 1024, 4, 5
+RAW, COLS, ROWS = 1024, 5, 5
 
 
 def mean(a, n):
@@ -33,6 +33,13 @@ def spread(value, weight):
     return np.where(weight > 1e-6, value / np.maximum(weight, 1e-6), up) * here + up * (1 - here)
 
 
+def relief(sky, c):
+    """What is darker than the leaves around it lies deeper. The lower half of the sheet is too coarse to say so, and a crown without it is a green cloud."""
+    m = 32; w = mean(c, m); around = (mean(sky * c, m) + .02) / (w + .04)
+    for ax in (0, 1): around = (np.roll(around, 1, ax) + around * 2 + np.roll(around, -1, ax)) / 4
+    around = around.repeat(m, 0).repeat(m, 1); return np.clip((sky + .05) / (around + .05), .22, 2.1) ** .34
+
+
 def main():
     raw, out, cell = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]) if len(sys.argv) > 3 else 256
     n, k = RAW // cell, cell // 2
@@ -40,7 +47,7 @@ def main():
     low = np.zeros((4, ROWS * k, COLS * k, 1))
     for i in range(COLS * ROWS):
         body, light = (np.fromfile(raw / f'{i}.{w}.rgba', np.uint8).reshape(RAW, RAW, 4)[::-1].astype(float) / 255 for w in ('body', 'open'))
-        c = body[..., 3:]; y, x = i // COLS, i % COLS
+        c = body[..., 3:]; y, x = i // COLS, i % COLS; body[..., :3] = np.clip(body[..., :3] * relief(light[..., 3:], c), 0, 1)
         weight = mean(c, n); rgb = spread(mean(body[..., :3] * c, n), weight)
         color[y * cell:(y + 1) * cell, x * cell:(x + 1) * cell] = rgb; cover[y * cell:(y + 1) * cell, x * cell:(x + 1) * cell] = weight
         w2 = mean(c, n * 2); o = spread(mean(light * c, n * 2), w2)

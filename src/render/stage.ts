@@ -3,6 +3,7 @@ import { DirectionalLight, LinearSRGBColorSpace, NoToneMapping, PCFShadowMap, Pe
 import { Around, PEOPLE } from './around.ts';
 import { Bounce, bounced } from './bounce/bounce.ts';
 import { Clouds } from './cloud.ts';
+import { groves } from './grove.ts';
 import { DETAIL } from './leaves.ts';
 import { look, tendSky } from './look.ts';
 import { leafy, Matter } from './matter.ts';
@@ -15,11 +16,11 @@ import { makeSky } from './sky.ts';
 import { Water } from './water.ts';
 
 export type Tier = 'high' | 'medium' | 'low';
-export interface Means extends Finish { dpr: number; /** The sun's three pictures of the town: at your feet, down the street, over the river. */ shadow: readonly number[]; mirror: number; mirrorEvery: number; reach: number; /** Size and sharpness of every surface. */ matter: number; sharp: number; /** The picture of the clouds: how wide, how many steps through one, and how many pieces of it in a frame. */ cloud: readonly [number, number, number]; /** Each of the six small pictures of what is round about. */ around: number; /** How many drops fall, how many jump up again, how many hang about on edges, and how closely the roofs are looked at. */ rain: readonly [number, number, number, number]; /** What is in a looking glass. */ silver: Silver; /** Every how many pictures each of the sun's is taken again, near to far. In between, nobody has walked a hand's breadth out there. */ suns: readonly [number, number, number]; /** How far off what is made for arm's length is still worth drawing. */ arm: number }
+export interface Means extends Finish { dpr: number; /** The sun's three pictures of the town: at your feet, down the street, over the river. */ shadow: readonly number[]; mirror: number; mirrorEvery: number; reach: number; /** From how far a tree is only a picture, and how many limbs and sprays there may be in view (grove.ts). */ grove: readonly [number, number]; /** Size and sharpness of every surface. */ matter: number; sharp: number; /** The picture of the clouds: how wide, how many steps through one, and how many pieces of it in a frame. */ cloud: readonly [number, number, number]; /** Each of the six small pictures of what is round about. */ around: number; /** How many drops fall, how many jump up again, how many hang about on edges, and how closely the roofs are looked at. */ rain: readonly [number, number, number, number]; /** What is in a looking glass. */ silver: Silver; /** Every how many pictures each of the sun's is taken again, near to far. In between, nobody has walked a hand's breadth out there. */ suns: readonly [number, number, number]; /** How far off what is made for arm's length is still worth drawing. */ arm: number }
 export const TIERS: Record<Tier, Means> = {
-  high: { dpr: 2, shadow: [2048, 2048, 1536], mirror: 768, mirrorEvery: 1, reach: 13, matter: 512, sharp: 8, cloud: [1536, 40, 2], around: 128, rain: [9600, 1900, 900, 512], silver: [768, 1, 64], suns: [1, 4, 12], arm: 5, corners: 3, bloom: true, msaa: 4 },
-  medium: { dpr: 1.5, shadow: [1536, 1024, 1024], mirror: 448, mirrorEvery: 2, reach: 12, matter: 256, sharp: 4, cloud: [1024, 28, 1], around: 64, rain: [4600, 1000, 480, 256], silver: [512, 4, 36], suns: [2, 6, 18], arm: 3.6, corners: 2, bloom: true, msaa: 4 },
-  low: { dpr: 1, shadow: [1024, 768], mirror: 0, mirrorEvery: 0, reach: 15, matter: 256, sharp: 2, cloud: [768, 20, 1], around: 0, rain: [1500, 320, 0, 256], silver: [288, 8, 16], suns: [2, 8, 24], arm: 2.6, corners: 0, bloom: true, msaa: 0 },
+  high: { dpr: 2, shadow: [2048, 2048, 1536], mirror: 768, mirrorEvery: 1, reach: 13, matter: 512, sharp: 8, cloud: [1536, 40, 2], around: 128, rain: [9600, 1900, 900, 512], silver: [768, 1, 64], suns: [1, 4, 12], arm: 5, grove: [110, 26000], corners: 3, bloom: true, msaa: 4 },
+  medium: { dpr: 1.5, shadow: [1536, 1024, 1024], mirror: 448, mirrorEvery: 2, reach: 12, matter: 256, sharp: 4, cloud: [1024, 28, 1], around: 64, rain: [4600, 1000, 480, 256], silver: [512, 4, 36], suns: [2, 6, 18], arm: 3.6, grove: [80, 13000], corners: 2, bloom: true, msaa: 4 },
+  low: { dpr: 1, shadow: [1024, 768], mirror: 0, mirrorEvery: 0, reach: 15, matter: 256, sharp: 2, cloud: [768, 20, 1], around: 0, rain: [1500, 320, 0, 256], silver: [288, 8, 16], suns: [2, 8, 24], arm: 2.6, grove: [56, 4600], corners: 0, bloom: true, msaa: 0 },
 };
 /** Half the width of each picture the sun takes, how far it looks, and how far to keep off a surface so that it doesn't shade itself. Indoors things are close and small, so the nearest is taken from closer to. */
 const WIDE = [0, 66, 290], DEEP = [140, 340, 900], BIAS = [[-.00007, .018], [-.00012, .075], [-.0002, .34]], INDOORS = 7.5;
@@ -76,7 +77,7 @@ export class Stage {
 
   setTier(tier: Tier) {
     this.tier = tier;
-    const t = TIERS[tier]; arm.long = t.arm;
+    const t = TIERS[tier]; arm.long = t.arm; [groves.reach, groves.most] = t.grove;
     this.suns.forEach((s, i) => { const size = t.shadow[i] ?? 0; s.visible = s.castShadow = size > 0; if (size && s.shadow.mapSize.x !== size) { s.shadow.mapSize.set(size, size); s.shadow.map?.dispose(); s.shadow.map = null; } this.since[i] = 99; });
     this.renderer.shadowMap.enabled = t.shadow.length > 0;
     this.water.enabled = t.mirror > 0;

@@ -59,7 +59,7 @@ Original work, made by code in this repository. Nobody's photographs were used.
 | What | Files | Made by |
 | --- | --- | --- |
 | Twelve sprays: live oak, pine needles, palm fan, Spanish moss, cordgrass, weeds, shrub, fern, banana leaf, blossom, bough, plume | `oak needle fan moss cord weed shrub fern paddle bloom bough plume` `.webp`, 1.0 MB | `python3 -I tools/matter/sprays.py public/matter` draws them from numbers |
-| Twenty far trees | `woods.webp`, 0.3 MB | `node tools/matter/woods.mjs <folder>` photographs the trees grown by `src/render/pieces/grow.ts`; `python3 -I tools/matter/woods.py <folder> public/matter/woods.webp` packs them |
+| Twenty-five far trees | `woods.webp`, 0.4 MB | `node tools/matter/woods.mjs <folder>` photographs the trees grown by `src/render/pieces/grow.ts`; `python3 -I tools/matter/woods.py <folder> public/matter/woods.webp` packs them |
 
 ## People
 

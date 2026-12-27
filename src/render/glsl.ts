@@ -5,21 +5,26 @@ import { CELL, LEVELS, OPEN } from './bounce/mill.ts';
 import { ROOMS } from './bounce/bounce.ts';
 import { COLS } from './matter.ts';
 
+export const NOISE = /* glsl */`float hash13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
+float vnoise3(vec3 p){
+  vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(mix(hash13(i),hash13(i+vec3(1,0,0)),f.x),mix(hash13(i+vec3(0,1,0)),hash13(i+vec3(1,1,0)),f.x),f.y),
+             mix(mix(hash13(i+vec3(0,0,1)),hash13(i+vec3(1,0,1)),f.x),mix(hash13(i+vec3(0,1,1)),hash13(i+vec3(1,1,1)),f.x),f.y),f.z);
+}
+`;
+/** Sky in a spray that has its portrait taken, where every needle would be lost. Without it a card is one big leaf. No two of them have it in the same places. */
+export const AIRY = /* glsl */`
+float airy(float a,int id,vec3 at,float dice,float far){ if(far<.01||id!=231&&id!=247) return a; vec3 p=at*2.9+dice*19.; return a-far*(id==247?1.:.5)*(.70*smoothstep(.50,.74,vnoise3(p))+.42*(vnoise3(p*3.1)-.45)); }
+`;
 export const COMMON = /* glsl */`
 uniform float uTime, uCloud, uLamps, uHaze, uExposure, uNight, uDisc, uRain, uFade, uStill, uMemory, uDirect;
 uniform vec3 uSun, uSunColor, uDay, uZenith, uHigh, uSunside, uFarside, uShade, uBounce, uCloudLit, uCloudShade, uSea, uWind, uAirAll, uAirUp, uAirSide;
 uniform vec4 uTintWash; uniform sampler2D uSky;
 #define TAU 6.28318530718
 float hash12(vec2 p){ vec3 v=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); v+=dot(v,v.yzx+33.33); return fract((v.x+v.y)*v.z); }
-float hash13(vec3 p){ p=fract(p*.1031); p+=dot(p,p.zyx+31.32); return fract((p.x+p.y)*p.z); }
-float vnoise(vec2 p){
+${NOISE}float vnoise(vec2 p){
   vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
   return mix(mix(hash12(i),hash12(i+vec2(1,0)),f.x),mix(hash12(i+vec2(0,1)),hash12(i+1.),f.x),f.y);
-}
-float vnoise3(vec3 p){
-  vec3 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
-  return mix(mix(mix(hash13(i),hash13(i+vec3(1,0,0)),f.x),mix(hash13(i+vec3(0,1,0)),hash13(i+vec3(1,1,0)),f.x),f.y),
-             mix(mix(hash13(i+vec3(0,0,1)),hash13(i+vec3(1,0,1)),f.x),mix(hash13(i+vec3(0,1,1)),hash13(i+vec3(1,1,1)),f.x),f.y),f.z);
 }
 float fbm(vec2 p){
   float f=0.,a=.5;

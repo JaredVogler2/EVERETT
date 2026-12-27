@@ -4,6 +4,7 @@ import { bed, dry, height, railAt, ROAD, trestle } from '../../land/chart.ts';
 import { forest } from '../../land/forest.ts';
 import { grass } from '../../land/grass.ts';
 import { lay } from '../../land/lay.ts';
+import { nursery } from '../../land/nursery.ts';
 import { Kit, M, weld, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { scrub } from '../grow.ts';
 import { P } from '../palette.ts';
@@ -54,4 +55,4 @@ function things(k: Kit) {
 function hut(k: Kit, x: number, z: number, w: number, d: number, up: number, c: number, roof: number, on: boolean) {
   const e = 2.5, l = on ? 'lit' : 'dark'; k.at(x, up, z, 0, k => { afar(k, { w, d, eave: e, ridge: e + w * .3, along: 'z', wall: { c, m: M.wood, v: 2, vary: .06 }, roof: { c: roof, m: M.corrugated, vary: .08 }, trim: tint(P.cream, 0xb9b09a), foot: .3, wins: { s: [[.3, .8, l], [.72, .8, 'dark']], n: [[.5, .8, l]], w: [[.34, .8, l], [.7, .8, 'dark']], e: [[.5, .8, 'dark']] } }); k.paint({ c: 0x5c5246, m: M.wood, vary: .08 }).box(w + 1.5, .2, d + .3, -.6, -.4, 0); for (const a of [-1, 1]) for (const b of [-1, 0, 1]) stick(k, a * (w / 2 - .2), b * (d / 2 - .2), -up - 1, -.3, .14); });
 }
-export function farShore(opt: Record<string, string | number | boolean> = {}): Mesh { const k = bench(4700), fine = Number(opt.fine ?? 1); things(k); grass(k, fine); forest(k, fine); return { ...weld([lay(fine), k.build()]), bed: bed() }; }
+export function farShore(opt: Record<string, string | number | boolean> = {}): Mesh { const k = bench(4700), fine = Number(opt.fine ?? 1); things(k); grass(k, fine); forest(k, fine); return { ...weld([lay(fine), k.build()]), bed: bed(), nursery: nursery() }; }

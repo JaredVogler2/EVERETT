@@ -82,6 +82,11 @@ export const dry = (x: number, z: number): number => FIRM + .16 * Math.sin(x * .
 /** The road to Marsh Row and on round to the bridge. It goes over the marsh on a bank that somebody has to keep putting back. */
 export const ROAD: readonly P2[] = [[249, 95.6], [249.6, 130], [252, 170], [253, 214], [258, 252], [286, 300], [350, 372], [470, 490], [650, 640]];
 export const offRoad = (x: number, z: number): number => { if (x < 235 || z < 90) return 99; let d = 99; for (let i = 0; i + 1 < ROAD.length; i++) { const [a, b] = ROAD[i], [c, e] = ROAD[i + 1], u = c - a, v = e - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v)); d = Math.min(d, Math.hypot(x - a - u * t, z - b - v * t)); } return d; };
+/** Somebody comes along the roads every spring with a saw on a pole. From here, which way the nearest one is, and how far to where nothing may hang low any more. */
+export function pruned(x: number, z: number): [number, number, number] | null {
+  let best: [number, number, number] | null = null, least = 24; const to = (a: number, b: number, half: number) => { const d = Math.hypot(a - x, b - z); if (d - half < least && d > .01) { least = d - half; best = [(a - x) / d, (b - z) / d, d - half]; } };
+  to(249, Math.max(-92, Math.min(96, z)), 6.4); for (let i = 0; i + 1 < ROAD.length; i++) { const [a, b] = ROAD[i], [c, e] = ROAD[i + 1], u = c - a, v = e - b, t = clamp(((x - a) * u + (z - b) * v) / (u * u + v * v)); to(a + u * t, b + v * t, 3.1); } return best;
+}
 /** Islands of dry ground out in the marsh. Hammocks, people call them: cabbage palms and an oak that can swim. */
 export const HAMMOCKS: readonly (readonly [number, number, number])[] = [[236, -196, 15], [292, -268, 21], [238, -316, 13], [258, 330, 18], [306, 402, 24], [-252, -214, 14], [-300, -316, 22], [-250, 190, 15], [-300, 330, 22], [-318, 452, 20]];
 /** Where the railway runs: x at this z. It leaves town along the river and turns away from it. */

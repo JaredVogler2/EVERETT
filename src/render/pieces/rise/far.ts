@@ -5,7 +5,7 @@ import { Kit, M, type Mesh, type Paint, type V3 } from '../../kit.ts';
 import { coat, keptAt, left, type Kept } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bench, dip, hash, lit, mix, TAU, tint } from './bits.ts';
-import { GROVE } from './gardens.ts';
+import { dune, GROVE } from './gardens.ts';
 import { workshopsFar } from '../water/shops.ts';
 import { BACK, DELL, GUS, LAMP, LOTS, NELL, RISE, STREET, Y, climbCuts, flag, hillAt, riseAt } from './plan.ts';
 import { POLES } from './street.ts';
@@ -68,8 +68,7 @@ export function riseFar(opt?: Opt): Mesh {
   // Everything green. The oak in the corner garden first, because it was.
   const grow = (kind: number, x: number, y: number, z: number, high: number, seed: number) => k.plant(kind, x, y - 0.1, z, high, { wide: hash(seed, 3) < 0.5 ? -1 : 1, tint: hash(seed, 5), deep: 0.1 });
   grow(KIND.spread, 292.4, 7.6, 6.4, 9.6, 1); grow(KIND.oak, 256.4, 2.1, 88, 9.4, 2);
-  // The same tree in the same place as when somebody is standing under it (gardens.ts), as near as a picture comes.
-  for (const [i, [x, z, h, r]] of GROVE.entries()) { const y = hillAt(x, z); if (i % 3 === 2) grow(i % 2 ? KIND.laurel : KIND.water, x, y, z, h * 0.42 + r * 0.9 + 2.4, i); else if (i % 3 === 1) grow([KIND.pine, KIND.tall, KIND.short][i % 9 % 3], x, y, z, h * 2.45, i); else grow(i % 2 ? KIND.myrtle : KIND.wax, x, y, z, h * 1.24, i); }
+  GROVE.forEach((_, i) => dune(k, i));
   for (const [i, [x, y, z, h]] of ([[278.6, 6.4, -19.8, 5.4], [321.4, 12, 9.6, 6.2], [264.6, 2.1, -39.4, 6.6], [254.6, 2.1, 62.9, 6.4]] as const).entries()) grow(i % 2 ? KIND.palm : KIND.squat, x, y, z, h + 2.3, i);
   // Poles, and the lamps that go up the hill one at a time.
   k.paint({ c: 0x4b4038, m: M.wood }); for (const p of POLES) k.tube([[p.x, Y, p.z], [p.x + p.lean[0], Y + p.h, p.z + p.lean[1]]], 0.12, 3, false); for (const [x, y, z] of [[247.48, 7.92, -30.85], [247.4, 7.92, 14.5], [247.54, 7.92, 39.2], [247.1, 7.92, 63.1], [276.67, 10.76, -2.22], [299.29, 13.76, -2.22], [321.68, 17.38, -2.1]] as const) { k.paint(lit(P.lamp, 0.9)).ball(0.24, 0.2, 0.24, x, y, z, 5, 3); if (x > 260) k.paint({ c: 0x39403f, m: M.metal }).tube([[x, riseAt(x), z + 0.6], [x, y, z + 0.5]], 0.07, 3, false); } k.paint(lit(P.lamp, 0.8)).ball(0.16, 0.18, 0.16, 281, 9.4, -10.6, 5, 3);
