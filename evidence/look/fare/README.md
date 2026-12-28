@@ -74,3 +74,19 @@ Read across at **kit/token** in Chromium 151.0.7922.34 on 390 × 844 at 2×.
 From the left, WebKit 26.5 on a simulated 390 × 844 screen at 2×. `8f778783ddc11409` reproduced the obstruction on every frame at the fare. In [the revised frame](after.png) on `fe75ba94a0b1f0f7`, Tolly looks down at Kit’s hand. His fingertips are above Kit's, both clear of **Put it in Jo’s hand**. After he winds the bird, Kit looks back at Jo and lowers the same token. The sun still flattens parts of Tolly's cheek and the pole above him touches his hat in silhouette.
 
 The second build came from another clean install, type check and build. The ten portrait frames had no errors, 127 addresses, 10.03 s to the scene and 171.40 s to the rope. Chromium's portrait run on `3f24ee8151e89d6c` took 7.36 and 243.54 s, also 127 addresses with no errors in 15 frames. On both runs the first tap at the gate turned Kit before he set off on the second. Both returned to state `7461fb5de2a4213e`.
+
+## The wrist and the fare
+
+[Watch both transfers](handovers.mp4) · [Compare the wrists and the launch](release.jpg)
+
+Left, `d7196994c47bb9ad`. Right, `0c1d73563c41dc99`. In both, the ferry sailed. Kit gives Jo the token, then Jo pays Bram. At first the heel of Kit's hand blocked the release. Then his arm stayed out over the pier while Jo walked down to the boat. In the second take he rolls his wrist and takes his arm back. The collector is still small from this distance. Jo's eyes stay high while the token changes hands.
+
+These are two distinct **1.3 s excerpts** joined at the same action on each build, 78 frames on each side. At 30 steps per second, frames 0–38 cover the start of each reach. The intervening walk is omitted. Both WPE WebKit 26.5 recordings are direct canvas readbacks at 640 × 360, medium, seed 1. No gaps in either numbered sequence or stepped times. Kit's clips start at 12.133 and 16.233 elapsed seconds respectively, Jo's at 29.200 and 33.300. The camera, gaze, token, heads, palms and projection are in the per-frame JSON from the tool. The stills show frames 21, 36 and 23. The video uses H.264 for inspection. No playback rate is inferred from stepping.
+
+```sh
+node tools/fare-check.mjs .cache/take --url http://127.0.0.1:4181/ --webkit --film --route sail-give
+node tools/fare-check.mjs .cache/four --url http://127.0.0.1:4181/
+node tools/fare-check.mjs .cache/sixty --url http://127.0.0.1:4181/ --fps 60
+```
+
+Chromium 151, same revised build. The trace passed all six changes of hand at both rates. At 30 Hz the largest movement between samples over a release was 30 mm for the token and 8 mm for a head. At 60 Hz the respective maxima were 15 mm and 3 mm. The animation bench drives the play clock. The [bell check](../../../tools/bell-check.mjs) uses the inputs. Its desktop runs on `3f24ee8151e89d6c` and `fe75ba94a0b1f0f7` reached the same `7461fb5de2a4213e` state as portrait. Chromium at 1440 × 900, 1×, took 7.18 s to the scene and 156.34 s to the rope (15 frames). WebKit at the same dimensions took 7.90 and 183.74 s (10 frames). Both had 127 addresses and zero issues.
