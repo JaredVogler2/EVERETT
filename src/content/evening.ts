@@ -231,7 +231,7 @@ export const kit: Script = function* (s) {
     s.go(TOLLY, 'pier.tolly', { gaze: `p:${KIT}`, meanwhile: 'together' });
     s.hear('bell', `The bell, right over your head. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: 1.1 });
     s.does(TOLLY, 'palm', { loop: true }).say(TOLLY, 'I’ve got six and a tuba. That leaves one seat.', { to: KIT });
-    s.thing('token', 'me', 'palm').see('Tolly holds his hand out for the fare. You open yours. One brass token, and the shape of it printed in your palm.');
+    s.thing('token', 'me', 'palm').me({ look: `p:${TOLLY}` }).see('Tolly holds his hand out for the fare. You open yours. One brass token, and the shape of it printed in your palm.');
   } else {
     s.see('The Soonest is a stern lamp and a wake. Tied up on the other side is the yard launch, low in the water with crates.');
     s.does(BRAM, 'palm', { loop: true }).say(BRAM, 'One. I’ve one seat and one life jacket, and before you ask, there’s only the one river.', { to: KIT });

@@ -8,6 +8,8 @@ import { castId, principal } from '../src/core/cast.ts';
 import { DELL, KIT } from '../src/core/evening.ts';
 import type { View } from '../src/core/scene.ts';
 import { Actors } from '../src/play/actors.ts';
+import { Body, type TownSet } from '../src/play/set.ts';
+import { yardPier } from '../src/render/pieces/pier.ts';
 import { Eye } from '../src/play/eye.ts';
 import { Performer, type Crew } from '../src/play/performer.ts';
 import { Pulse } from '../src/play/pulse.ts';
@@ -109,6 +111,50 @@ test('the hand asking for the fare takes it, including left-handed Tolly', () =>
     token.removeFromParent();
     f.dispose();
   }
+});
+
+test('Kit can see Tolly’s open palm past his own fingers on the pier', () => {
+  const who = principal(KIT)!, stage = new Group(), hands = makeHands(), token = prop('token', 'palm');
+  hands.dress(who.look, who.age, Math.imul(who.id, 2654435761) >>> 0);
+  stage.add(hands.root);
+  const { marks } = yardPier(), kit = marks['pier.kit'], tolly = marks['pier.tolly'];
+  const c = principal(castId('tolly'))!;
+  const f = makeFigure({ look: c.look, age: c.age, seed: Math.imul(c.id, 2654435761) >>> 0 });
+  const from = new Vector3(...kit.at); from.y += 1.634;
+  f.place(new Vector3(...tolly.at), tolly.face, 'stand');
+  f.act('palm', { loop: true });
+  f.gaze(from);
+  for (let i = 0; i < 60; i++) f.update(1 / 30);
+  const eyes = f.point('eyes').clone(), palm = f.point('handL').clone();
+  const body = new Body('land'), at = { ...kit, body, stand: true, at: new Vector3(...kit.at) };
+  for (const [w, h] of [[390, 844], [320, 568], [430, 932], [844, 390], [1440, 900]]) {
+    const lens = new PerspectiveCamera(58, w / h, .03, 600), eye = new Eye(lens, { land: body } as TownSet);
+    eye.build = { stand: 1.634, torso: .74 };
+    eye.settle(at, 'stand', eye.offer(eyes.clone(), at.at)); lens.updateMatrixWorld();
+    const e = eyes.clone().project(lens), p = palm.clone().project(lens);
+    stage.add(lens);
+    hands.camera = lens;
+    stage.updateMatrixWorld(true);
+    assert.ok(e.x > -.76 && e.x < -.14 && e.y > -.1 && e.y < .24);
+    assert.ok(p.x > -.55 && p.x < .25 && p.y < -.1 && p.y > -.71);
+    for (const near of [true, false]) {
+      hands.hold('R', token, { near, tilt: [.5, 0, 0] });
+      for (let i = 0; i < 60; i++) { hands.update(1 / 30); stage.updateMatrixWorld(true); }
+      const mesh = hands.arm('R').mesh, vertex = new Vector3();
+      hands.tie();
+      const skin = new Skin({ root: mesh, mesh, triangles: mesh.geometry.index!.count / 3 });
+      let gap = Infinity;
+      for (const j of skin.used) {
+        skin.at(j, vertex).project(lens);
+        if (Math.abs(vertex.z) < 1) gap = Math.min(gap, Math.hypot((p.x - vertex.x) * w / h, p.y - vertex.y));
+      }
+      assert.ok(gap > .07 && Number.isFinite(gap), `${w}×${h} ${near ? 'up' : 'down'} left only ${gap * h / 2} px to the offered palm`);
+    }
+    stage.remove(lens);
+  }
+  f.dispose();
+  hands.dispose();
+  (token.children[0] as Mesh).geometry.dispose();
 });
 
 test('Kit can see the fare in his palm when he opens it and after he lowers it', () => {

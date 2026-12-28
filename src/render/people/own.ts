@@ -200,12 +200,14 @@ export class Hands implements OwnHands {
     // The token is still an offer after the hand drops. Let it fall into
     // the lower part of the view, inside the choices on a narrow screen.
     const coin = c.sort === 'coin' && c.G.long < .05, aspect = (this.camera as PerspectiveCamera | null)?.aspect ?? 1;
-    const dip = coin ? Math.atan(this.tall * (c.near ? .59 : .72)) : 0;
+    // Leave the far palm clear of our fingertips in portrait.
+    const narrow = clamp((1 - aspect) * 2, 0, 1);
+    const dip = coin ? Math.atan(this.tall * (c.near ? .59 + .065 * narrow : .72)) : 0;
     const elev = (coin ? clamp(pitch - dip, -1.35, .45) : c.near ? pitch * (pitch > 0 ? .55 : .86) - half * .46 : pitch * (pitch > 0 ? .1 : .35) - .62) + this.lag[1] * .5;
     const turn = -this.lag[0] * .6 - (c.near && !two && !coin ? o * .06 : 0), arm = this.arms[c.s].made;
     const far = Math.min(coin ? c.near ? .36 : .405 : c.near ? c.far : .47, (arm.upper + arm.fore) * (two ? 1.02 : .88));
     const f = this.flat, s = this.side, ct = Math.cos(turn), st = Math.sin(turn), fx = f.x * ct - s.x * st, fz = f.z * ct - s.z * st, ce = Math.cos(elev), se = Math.sin(elev), dx = fx * ce, dy = se, dz = fz * ce;
-    const off = coin ? o * Math.min(.125, far * Math.cos(dip) * this.tall * aspect * (c.near ? .20 : .30)) : c.near ? 0 : o * clamp(.13 + c.G.x * .12, .13, .19);
+    const off = coin ? o * Math.min(.125, far * Math.cos(dip) * this.tall * aspect * (c.near ? .20 + .20 * narrow : .30 + .10 * narrow)) : c.near ? 0 : o * clamp(.13 + c.G.x * .12, .13, .19);
     // Facing the eyes when it is there to be read; otherwise upright.
     const q = this.TQ; if (c.near || coin) { const rx = -fz, rz = fx; cross(A, 0, -dx, -dy, -dz, rx, 0, rz); qxy(q, 0, rx, 0, rz, A[0], A[1], A[2]); } else qxy(q, 0, -fz, 0, fx, 0, 1, 0); const lean = c.near && c.sort === 'coin' ? 0.16 : 0; qaxis(A, 0, 1, 0, 0, -(c.tilt[0] + lean) + 0.010 * Math.sin(t * 0.83)); qmul(A, 4, q, 0, A, 0); qaxis(A, 0, 0, 1, 0, c.tilt[1]); qmul(A, 8, A, 4, A, 0); qaxis(A, 0, 0, 0, 1, c.tilt[2] + 0.012 * Math.sin(t * 0.61)); qmul(A, 4, A, 8, A, 0); qmul(OQ, 0, A, 4, c.stand, 0);
     const m = c.near || coin ? c.mid : ID; qput(OQ, 0, m[0], m[1], m[2], A, 0); OP[0] = this.eye.x + dx * far - A[0] + s.x * off; OP[1] = this.eye.y + dy * far - A[1] + sway; OP[2] = this.eye.z + dz * far - A[2] + s.z * off;

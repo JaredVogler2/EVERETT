@@ -2,7 +2,7 @@
 // ever says what; how long, from which side and with which hand is up to here.
 import { Matrix4, Quaternion, Vector3, type Object3D } from 'three';
 import { clockText, DAY, yearOf } from '../core/clock.ts';
-import { NELL } from '../core/evening.ts';
+import { KIT, NELL, TOLLY } from '../core/evening.ts';
 import type { Act, Beat, Gesture, Handle, Pair, Stance, Tableau, View, Weather } from '../core/scene.ts';
 import { setLight } from '../render/look.ts';
 import type { Stage } from '../render/stage.ts';
@@ -80,8 +80,9 @@ export class Performer {
   }
   /** Where the eyes go when they are told to look at it. */
   sight(h: Handle, out = new Vector3()): Vector3 { return h.startsWith('under.desk') ? this.c.set.deep.desk.glance(h.slice(11), out) : this.framed(h, out); }
-  private framed(h: Handle, out = new Vector3()): Vector3 {
+  private framed(h: Handle, out = new Vector3(), from?: Vector3): Vector3 {
     const aim = this.point(h, out);
+    if (this.you === KIT && h === `p:${TOLLY}` && this.c.things.mine.R === 'token') return this.c.eye.offer(aim, from);
     // The grip on the left, Dell at the rail on the right. Any further
     // than fourteen degrees and we start losing the boy on a tall phone.
     if (h === 'ferry.first' && this.you === NELL) {
@@ -104,7 +105,7 @@ export class Performer {
   async open(v: View, people: Record<number, Person>) {
     this.stop(); const mine = ++this.cut, c = this.c, s = v.stage; c.actors.people = { ...c.actors.people, ...people }; this.started = true; this.enter(s.you.pid, s.place, v.scene); this.t = v.t; this.limit = v.t + .85; this.weather = s.weather; this.signs(v);
     await this.stand_(s, v.t, v.scene, () => mine !== this.cut); if (mine !== this.cut) return; void c.set.soon(s.place); this.limit = v.t + .85; if (v.scene === 'bench') { if (s.place === 'under') c.set.deep.desk.open = true; for (const [k, o] of Object.entries(s.sets)) this.between.set(k, o); if (s.note) c.plate.show(s.note); }
-    const w = c.set.where(s.you.mark), deep = s.place === 'under' && v.scene !== 'bench'; c.eye.settle(w, s.you.stance === 'stand' && w.pose === 'sit' ? 'sit' : s.you.stance, deep ? c.set.deep.where('under.ahead') : s.you.look ? this.framed(s.you.look) : undefined); if (s.you.look && !deep) c.eye.attend(() => this.framed(s.you.look!), { force: true });
+    const w = c.set.where(s.you.mark), deep = s.place === 'under' && v.scene !== 'bench'; c.eye.settle(w, s.you.stance === 'stand' && w.pose === 'sit' ? 'sit' : s.you.stance, deep ? c.set.deep.where('under.ahead') : s.you.look ? this.framed(s.you.look, undefined, w.at) : undefined); if (s.you.look && !deep) c.eye.attend(() => this.framed(s.you.look!), { force: true });
     this.lastMark = s.you.mark; c.sound.theme((s.music?.theme ?? null) as never, { voices: s.music?.voices }); this.last = v;
   }
   /** Everybody and everything the way a tableau has them, all at once. Whoever is looking stays where they are. */

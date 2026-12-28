@@ -227,6 +227,14 @@ export class Eye {
     const across = 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / this.camera.aspect) * 180 / Math.PI;
     return clamp(Math.max(this.fov, across), 40, acrossTable || atGlass ? 90 : 80);
   }
+  /** Leave the request on the left, away from our own raised fingers.
+   * At the start of a saved question our head can still be in another body. */
+  offer(aim: Vector3, from = this.at): Vector3 {
+    const half = Math.tan(this.plain('stand') * Math.PI / 360);
+    const turn = Math.atan(Math.min(.32, .70 * half * this.camera.aspect));
+    aim.y -= Math.min(.22, .14 * half * Math.hypot(aim.x - from.x, aim.z - from.z));
+    return aim.sub(from).applyAxisAngle(UP, -turn).add(from);
+  }
   /** Give a foreground object some room in a narrow frame. Rotate only
    * the direction of the shot. Leave the mark, pitch and zoom alone. */
   include(from: Vector3, aim: Vector3, subject: Vector3, limit: number, stance = this.stance): Vector3 {

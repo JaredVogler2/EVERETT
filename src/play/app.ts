@@ -306,6 +306,10 @@ export class App {
     const out: Disc[] = [], bodies: Rect[] = this.bodies = [], cam = this.stage!.camera, k = h / (2 * Math.tan(cam.fov * Math.PI / 360)), add = (p: Vector3, size: number, body = true, labelOnly = false) => { const d = p.distanceTo(this.eye.at); if (d > 26) return; p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return; const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, m = k / d; out.push({ x, y, r: Math.max(12, size * m), labelOnly }); if (body) bodies.push({ x: x - .25 * m, y: y - .15 * m, w: .5 * m, h: 1.1 * m }); };
     for (const [pid, a] of this.actors.cast) if (pid !== this.performer.you) {
       const e = this.actors.point(pid, 'eyes'); if (e) add(e.clone(), .17);
+      if (a.loop === 'palm' && this.things.mine.R === 'token' && a.fig.offeredHand) {
+        const p = this.actors.point(pid, a.fig.offeredHand === 'L' ? 'handL' : 'handR');
+        if (p) add(p.clone(), .1, false, true);
+      }
       if (a.loop === 'drum' && a.on === 'ferry.dellRail') {
         for (const hand of ['handL', 'handR'] as const) {
           const p = this.actors.point(pid, hand); if (p) add(p.clone(), .108, false, true);
