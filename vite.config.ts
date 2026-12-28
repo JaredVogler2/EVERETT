@@ -33,5 +33,7 @@ export default defineConfig({
   // beside it, so its CSS must carry the complete print.
   build: { outDir: 'dist/game', emptyOutDir: true, target: 'es2022', assetsInlineLimit: whole ? (path => path.endsWith('/crossing.webp')) : 0, chunkSizeWarningLimit: 1600 },
   worker: { format: whole ? 'iife' : 'es' },
-  server: { fs: { strict: true } },
+  // The side-by-side builds, browser binaries and frame sequences can
+  // dwarf the source tree. Changes there should never reload gameplay.
+  server: { fs: { strict: true }, watch: { ignored: ['**/.cache/**'] } },
 });

@@ -33,6 +33,35 @@ try {
   await p.evaluate(TOOLS);
   assert.ok(await p.evaluate(() => looks.settle()));
   console.log(browser.version(), await p.locator('meta[name=everett]').getAttribute('content'));
+  const arrival = await p.evaluate(async () => {
+    // Re-offer the same question. Keep the actual game clock almost
+    // still while the browser has ample time to show the new controls.
+    const e = everett, h = e.handles, pick = h.onpick, picked = [];
+    h.onpick = a => picked.push(a.id);
+    try {
+      h.show(h.acts);
+      const pins = [...h.root.querySelectorAll('button')];
+      const cord = pins.find(b => b.dataset.id === 'cord');
+      const click = () => cord.dispatchEvent(new MouseEvent('click', { detail: 1 }));
+      const exposed = pins.filter(b => getComputedStyle(b).visibility !== 'hidden').length;
+      click();
+      h.nudge(10, 10);
+      const early = picked.splice(0);
+      await new Promise(r => setTimeout(r, 850));
+      e.step(.01, false);
+      const shown = pins.filter(b => b.classList.contains('on') && getComputedStyle(b).visibility === 'visible').length;
+      const box = cord.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      click();
+      h.nudge(x, y);
+      return { exposed, early, shown, picked, x, y };
+    } finally { h.onpick = pick; }
+  });
+  console.log('before layout and after a slow frame', arrival);
+  assert.equal(arrival.exposed, 0);
+  assert.deepEqual(arrival.early, []);
+  assert.equal(arrival.shown, 6);
+  assert.deepEqual(arrival.picked, ['cord', 'cord']);
   await p.evaluate(() => {
     const e = window.everett;
     window.check = () => {

@@ -8,7 +8,7 @@ import { sign } from './signs.ts';
 
 /** Where a thing is on the screen, and how far it reaches to either side of that. `free` is nothing you could point at, `hem` is a person. */
 export interface Seen { x: number; y: number; front: boolean; side: -1 | 1; far: number; rx?: number; ry?: number; free?: boolean; hem?: boolean | 'shoulder' }
-interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; quiet: boolean; /** For so many seconds it says what it is all the same. */ told: number; x: number; y: number; vx: number; vy: number; rx: number; ry: number; free: boolean; hem: boolean | 'shoulder'; /** From the thing to the words: where they are, and where they are going. */ off: [number, number] | null; aim: [number, number] | null; w: number; h: number; mode: 'near' | 'edge'; born: number }
+interface Pin { act: Act; el: HTMLButtonElement; say: HTMLElement; lead: HTMLElement; led: boolean; quiet: boolean; /** For so many seconds it says what it is all the same. */ told: number; x: number; y: number; vx: number; vy: number; rx: number; ry: number; free: boolean; hem: boolean | 'shoulder'; /** From the thing to the words: where they are, and where they are going. */ off: [number, number] | null; aim: [number, number] | null; w: number; h: number; mode: 'near' | 'edge'; born: number; revealAt: number }
 const GAP = 4;
 // Only the initial directions. A first press turns Nell's head. Once the
 // object is visible the complete act and its cost are offered on the spot.
@@ -58,9 +58,10 @@ export class Handles {
       if (act.habit) { b.classList.add('habit'); dot.append(sign(act.habit)); say.prepend(sign(act.habit)); }
       if (price) b.append(el('span', 'pin-cost', price)); if (act.aside && act.weigh) b.append(el('span', 'pin-aside', act.aside)); if (act.off) { b.setAttribute('aria-disabled', 'true'); b.append(el('span', 'pin-off', act.off)); } if (act.weigh) b.classList.add('weigh'); if (act.meta) b.classList.add('meta');
       b.setAttribute('aria-label', act.say + (price ? `. Takes ${priceSaid(act)}` : '') + (act.aside ? `. ${act.aside}` : '') + (act.off ? `. ${act.off}` : '')); b.setAttribute('aria-keyshortcuts', String(i + 1));
-      const pin: Pin = { act, el: b, say, lead, led: false, quiet, told: 0, x: -1, y: -1, vx: 0, vy: 0, rx: 10, ry: 10, free: false, hem: false, off: null, aim: null, w: 0, h: 0, mode: 'edge', born: this.now + i * .07 };
+      const delay = i * .07;
+      const pin: Pin = { act, el: b, say, lead, led: false, quiet, told: 0, x: -1, y: -1, vx: 0, vy: 0, rx: 10, ry: 10, free: false, hem: false, off: null, aim: null, w: 0, h: 0, mode: 'edge', born: this.now + delay, revealAt: performance.now() + delay * 1000 };
       // A finger that was still drumming when this appeared did not mean this one.
-      b.addEventListener('click', e => { e.stopPropagation(); if (e.detail && this.now < pin.born + .3) return; this.pick(pin); });
+      b.addEventListener('click', e => { e.stopPropagation(); this.pick(pin, !!e.detail); });
       b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
       const way = ways[act.on + '/' + act.id];
       if ((way || act.brief) && !(act.id === 'sock' && act.how !== 'take') && !act.habit && !act.off && !act.weigh) {
@@ -71,15 +72,25 @@ export class Handles {
       this.root.append(b); this.pins.push(pin);
   }
   clear() { for (const p of this.pins) p.el.remove(); this.pins = []; this.refit(); this.taken = null; this.onpoint(null); }
-  private pick(p: Pin) { if (p.act.off) { p.el.classList.remove('no'); void p.el.offsetWidth; p.el.classList.add('no'); return; } this.onpick(p.act, p.mode === 'near'); }
-  key(n: number): boolean { const p = this.pins[n - 1]; if (!p) return false; p.el.focus({ preventScroll: true }); this.pick(p); return true; }
+  // The guard on a fresh offer applies equally to the label and to
+  // tapping beside it. A late frame must not turn 300 ms into seconds.
+  private pick(p: Pin, pointing = false) {
+    // A click can arrive after the question that owned it has gone.
+    if (p.el.parentElement !== this.root || !p.el.classList.contains('on')) return;
+    if (pointing && this.now < p.born + .3 && performance.now() < p.revealAt + 300) return;
+    if (p.act.off) { p.el.classList.remove('no'); void p.el.offsetWidth; p.el.classList.add('no'); return; }
+    this.onpick(p.act, p.mode === 'near');
+  }
+  key(n: number): boolean { const p = this.pins[n - 1]; if (!p?.el.classList.contains('on')) return false; p.el.focus({ preventScroll: true }); this.pick(p); return true; }
   /** A finger that lands beside a label meant the label, and one that lands on the thing itself meant the thing, if there is only one thing to do with it. */
   nudge(x: number, y: number, slack = 26): boolean {
     // The column has its own scrolling hit area. A tap on the scene above
     // it should still reach a visible, unambiguous object.
     let best: Pin | null = null, far = slack; if (!this.column) for (const p of this.pins) { const dx = Math.max(p.x - x, 0, x - p.x - Math.max(p.w, 44)), dy = Math.max(p.y - y, 0, y - p.y - Math.max(p.h, 44)), d = Math.hypot(dx, dy); if (d < far) { far = d; best = p; } }
     if (!best) for (const p of this.pins) if (p.mode === 'near' && !p.free && !this.pins.some(q => q !== p && q.mode === 'near' && q.vx === p.vx && q.vy === p.vy)) { const d = Math.max(Math.abs(p.vx - x) / Math.max(24, Math.min(70, p.rx)), Math.abs(p.vy - y) / Math.max(24, Math.min(70, p.ry))); if (d < 1 && d * slack < far) { far = d * slack; best = p; } }
-    if (best) this.pick(best); return best !== null;
+    // Swallow a stray second tap rather than walking through the label.
+    if (best) this.pick(best, true);
+    return best !== null;
   }
   by(id: string): Act | undefined { return this.pins.find(p => p.act.id === id)?.act; }
   focusFirst() { this.pins[0]?.el.focus({ preventScroll: true }); }
@@ -164,7 +175,10 @@ export class Handles {
       for (const p of l) { const W = Math.max(p.w, 44), H = Math.max(p.h, 44), x = free ? s.x + (s.w - W) / 2 : flip ? s.x + s.w - W : s.x; p.el.classList.toggle('flip', flip); this.stick(p, x - vx, y - vy, dt, quick); const d = Math.abs(clamp(vy, y, y + H) - vy) + Math.abs(clamp(vx, x, x + W) - vx); if (d < least) { least = d; first = p; } y += H + GAP; }
       for (const p of l) if (p === first && !free) this.lead(p, hem, rx, ry, avoid); else this.unlead(p);
     });
-    for (const p of this.pins) p.el.classList.toggle('on', this.now >= p.born);
+    // Stagger in presentation time, even when a draw takes longer
+    // than all the labels. The town and its clock are unchanged.
+    const ms = performance.now();
+    for (const p of this.pins) p.el.classList.toggle('on', this.now >= p.born || ms >= p.revealAt);
     // Full-size type can make it impossible to fit every label. Keep the
     // same focus order, prices and first-press turns, with one scrollable
     // column instead of an unreachable action under another button. Judge

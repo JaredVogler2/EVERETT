@@ -18,7 +18,7 @@ const acts = Game.create(rig(), 1, 'nell').view.acts;
 assert.equal(acts.length, 6);
 const site = await createServer({
   configFile: false, logLevel: 'error', appType: 'custom',
-  server: { host: '127.0.0.1', port: 0, hmr: false },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
   optimizeDeps: { noDiscovery: true, include: [] },
 });
 let browser;
@@ -134,6 +134,18 @@ try {
   }
   await page.setViewportSize({width:390,height:844});
   const cord = page.locator('button[data-id=cord]');
+  const hidden = await page.evaluate(() => {
+    const h = window.handles;
+    const stale = h.root.querySelector('button');
+    h.show(h.acts);
+    // A click queued on the previous question and two ways of activating
+    // the next choice before layout cannot answer for the player.
+    stale.click();
+    h.root.querySelector('button').click();
+    h.key(1);
+    return window.log.splice(0);
+  });
+  assert.deepEqual(hidden, []);
   await page.evaluate(() => window.draw({scale:1,pose:'open'}));
   await cord.tap();
   assert.match(await cord.getAttribute('aria-label'), /^Turn toward Bell cord\./);
