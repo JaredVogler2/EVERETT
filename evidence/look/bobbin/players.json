@@ -1,0 +1,4666 @@
+{
+ "before": {
+  "version": "e273085e69fb17ab",
+  "browser": "WebKit 26.5",
+  "screen": "phone",
+  "w": 390,
+  "h": 844,
+  "dpr": 2,
+  "seed": 3,
+  "answers": "cord,wait,shore,late,ring,run,give,leave,go,knock,wren18,coat,start,workshop,show,wait,stay,knock",
+  "tier": "low",
+  "when": {
+   "island": 9878005,
+   "yellow": 9878025
+  },
+  "turns": [
+   {
+    "id": null,
+    "key": "bench/thing",
+    "mark": "under.desk",
+    "acts": [
+     "find",
+     "thread",
+     "idea",
+     "push",
+     "table",
+     "up"
+    ],
+    "left": {
+     "memory": {
+      "on": false
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": true,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     }
+    }
+   },
+   {
+    "id": "find",
+    "key": "bench/watch",
+    "mark": "from.coats",
+    "acts": [
+     "on",
+     "all"
+    ],
+    "kind": "changed",
+    "t": 9878000,
+    "was": "Wren stayed.",
+    "now": "Wren hung the coat up and ran.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    },
+    "right": {
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#1",
+    "mark": "from.fair",
+    "acts": [
+     "on",
+     "else",
+     "back",
+     "all"
+    ],
+    "kind": "gain",
+    "t": 9878040,
+    "was": "An empty folding chair.",
+    "now": "Wren turned the crank.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     },
+     "fair": {
+      "stage": "during"
+     }
+    },
+    "right": {
+     "fair": {
+      "stage": "during"
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#2",
+    "mark": "from.island",
+    "acts": [
+     "on",
+     "back",
+     "all"
+    ],
+    "kind": "loss",
+    "t": 9878005,
+    "was": "The island plane was finished that night.",
+    "now": "The island plane wasn’t finished.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": true
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     },
+     "fair": {
+      "stage": "during"
+     }
+    },
+    "right": {
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#3",
+    "mark": "from.yellow",
+    "acts": [
+     "on",
+     "back"
+    ],
+    "kind": "loss",
+    "t": 9878025,
+    "was": "The yellow one was finished that night.",
+    "now": "The yellow one wasn’t finished.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": true
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": true
+     },
+     "fair": {
+      "stage": "during"
+     }
+    },
+    "right": {
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/after",
+    "mark": "under.desk",
+    "acts": [
+     "in",
+     "not.freightReady",
+     "not.showReady",
+     "how",
+     "shake",
+     "again",
+     "leave"
+    ],
+    "left": {
+     "memory": {
+      "on": false
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child freightReady showReady",
+      "across": "child",
+      "asked": "child",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": true
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": true
+     },
+     "fair": {
+      "stage": "during"
+     }
+    }
+   }
+  ],
+  "frames": [
+   {
+    "file": "phone.fair.other.png",
+    "flip": {
+     "x": 16,
+     "y": 200.796875,
+     "width": 72,
+     "height": 44
+    },
+    "dial": {
+     "x": 12,
+     "y": 144.796875,
+     "width": 438,
+     "height": 48
+    },
+    "cards": [
+     {
+      "x": 12,
+      "y": 754.515625,
+      "width": 179,
+      "height": 75.484375,
+      "opacity": 1
+     },
+     {
+      "x": 199,
+      "y": 754.515625,
+      "width": 179,
+      "height": 75.484375,
+      "opacity": 1
+     }
+    ],
+    "held": 130.769450407997,
+    "eye": [
+     220.4,
+     3.6,
+     -4.7
+    ],
+    "rotation": [
+     0.032322288058935014,
+     0.7755116850250212,
+     0.039835498171527046,
+     -0.6292456032184203
+    ],
+    "fov": 80,
+    "t": 9878040,
+    "time": 81.06966666666463,
+    "buffer": [
+     585,
+     1266
+    ],
+    "gl": 0,
+    "lost": false,
+    "triangles": 410232,
+    "calls": 161,
+    "labels": [
+     "The way it went\nAn empty folding chair.",
+     "The other way\nWren turned the crank."
+    ],
+    "sha256": "38f0084df3ae3fe5ffc15657fec05ba436450d6739fbf8d89ae516ce5f54f532"
+   }
+  ],
+  "errors": []
+ },
+ "interim": {
+  "version": "41e72105a9ef5135",
+  "browser": "26.5",
+  "q": "seed=3&do=cord%2Cwait%2Cshore%2Clate%2Cring%2Crun%2Cgive%2Cleave%2Cgo%2Cknock%2Cwren18%2Ccoat%2Cstart%2Cworkshop%2Cshow%2Cwait%2Cstay%2Cknock&silent=&hand=&tier=low",
+  "live": true,
+  "turns": [
+   {
+    "id": null,
+    "key": "bench/thing",
+    "mark": "under.desk"
+   },
+   {
+    "id": "find",
+    "key": "bench/watch",
+    "mark": "from.coats",
+    "t": 9878000,
+    "was": "Wren stayed.",
+    "now": "Wren hung the coat up and ran."
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#1",
+    "mark": "from.fair",
+    "t": 9878040,
+    "was": "An empty folding chair.",
+    "now": "Wren turned the crank."
+   }
+  ],
+  "sequence": [
+   {
+    "index": 0,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 103.34933333333004,
+    "act": "fairCrank",
+    "elapsed": 34.116000000000625,
+    "rotation": -139.22509009545004,
+    "knob": [
+     223.2596258744758,
+     2.7441850657397513,
+     -3.2927838625302868
+    ],
+    "right": [
+     223.23872855025823,
+     2.745272591578578,
+     -3.3105785421140217
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.06678970066707,
+     3.3902471439026245,
+     -3.3444988592132416
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 2531
+   },
+   {
+    "index": 1,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 103.44933333333003,
+    "act": "fairCrank",
+    "elapsed": 34.216000000000626,
+    "rotation": -139.62077273947816,
+    "knob": [
+     223.21114169659526,
+     2.7224261415403337,
+     -3.3183341836416558
+    ],
+    "right": [
+     223.19024437237766,
+     2.7235136673791605,
+     -3.336128863225391
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665448445,
+    "eyes": [
+     223.07044745184493,
+     3.376598415878797,
+     -3.352992233022128
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 4308
+   },
+   {
+    "index": 2,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 103.54933333333003,
+    "act": "fairCrank",
+    "elapsed": 34.31600000000063,
+    "rotation": -140.03615837592093,
+    "knob": [
+     223.15643577897214,
+     2.72413281894386,
+     -3.347163253723162
+    ],
+    "right": [
+     223.13553845475457,
+     2.7252203447826866,
+     -3.3649579333068975
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654462828,
+    "eyes": [
+     223.06775944633904,
+     3.378740376314237,
+     -3.3507253826477252
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 6008
+   },
+   {
+    "index": 3,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 103.64933333333002,
+    "act": "fairCrank",
+    "elapsed": 34.41600000000063,
+    "rotation": -140.47009909104207,
+    "knob": [
+     223.10504606806447,
+     2.7523546894555424,
+     -3.3742447403629243
+    ],
+    "right": [
+     223.08414874384687,
+     2.753442215294369,
+     -3.3920394199466597
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665448445,
+    "eyes": [
+     223.0585423800684,
+     3.398153290830747,
+     -3.338213811069865
+    ],
+    "beak": 2,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 8373
+   },
+   {
+    "index": 4,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 103.74933333333001,
+    "act": "fairCrank",
+    "elapsed": 34.51600000000063,
+    "rotation": -140.91839483232252,
+    "knob": [
+     223.0680703504712,
+     2.804313232674055,
+     -3.3937303024396615
+    ],
+    "right": [
+     223.04717302625363,
+     2.805400758512882,
+     -3.4115249820233964
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.0365077361498,
+     3.4556518838000008,
+     -3.3068232822360004
+    ],
+    "beak": 5,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 10705
+   },
+   {
+    "index": 5,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 103.84933333333001,
+    "act": "fairCrank",
+    "elapsed": 34.61600000000063,
+    "rotation": -141.3744842782437,
+    "knob": [
+     223.05467043245656,
+     2.8704222294478625,
+     -3.4007918269020028
+    ],
+    "right": [
+     223.033773108239,
+     2.8715097552866893,
+     -3.4185865064857377
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.0381274620018,
+     3.444134968602148,
+     -3.315369719385654
+    ],
+    "beak": 6,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 13028
+   },
+   {
+    "index": 6,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 103.94933333333,
+    "act": "fairCrank",
+    "elapsed": 34.71600000000063,
+    "rotation": -141.830524114976,
+    "knob": [
+     223.06839647520485,
+     2.9364382355267584,
+     -3.393558440359468
+    ],
+    "right": [
+     223.04749915098728,
+     2.937525761365585,
+     -3.411353119943203
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.03446457320945,
+     3.432522742653987,
+     -3.315010382637594
+    ],
+    "beak": 5,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 15118
+   },
+   {
+    "index": 7,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.04933333333,
+    "act": "fairCrank",
+    "elapsed": 34.816000000000635,
+    "rotation": -142.27867918894248,
+    "knob": [
+     223.10561341020352,
+     2.9881497464556737,
+     -3.3739457608923673
+    ],
+    "right": [
+     223.08471608598595,
+     2.9892372722945004,
+     -3.3917404404761027
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654462828,
+    "eyes": [
+     223.02841629958036,
+     3.4179895032322305,
+     -3.3105636013945983
+    ],
+    "beak": 2,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 777694,
+    "calls": 222,
+    "ms": 17442
+   },
+   {
+    "index": 8,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.14933333332999,
+    "act": "fairCrank",
+    "elapsed": 34.916000000000636,
+    "rotation": -142.7124113170963,
+    "knob": [
+     223.1571112169449,
+     3.016048098011627,
+     -3.3468073096224455
+    ],
+    "right": [
+     223.1362138927273,
+     3.0171356238504536,
+     -3.3646019892061805
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654484165,
+    "eyes": [
+     223.02760340503178,
+     3.4044970707515945,
+     -3.3059540105592586
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 19568
+   },
+   {
+    "index": 9,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.24933333332999,
+    "act": "fairCrank",
+    "elapsed": 35.01600000000064,
+    "rotation": -143.12755475754486,
+    "knob": [
+     223.21179269391342,
+     3.017437980794104,
+     -3.317991119342145
+    ],
+    "right": [
+     223.19089536969585,
+     3.0185255066329306,
+     -3.3357857989258806
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654462828,
+    "eyes": [
+     223.03542857093154,
+     3.3881382227413264,
+     -3.304556275210335
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 21638
+   },
+   {
+    "index": 10,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.34933333332998,
+    "act": "fairCrank",
+    "elapsed": 35.11600000000064,
+    "rotation": -143.52300143555226,
+    "knob": [
+     223.26015405811123,
+     2.995425343251673,
+     -3.2925055189122125
+    ],
+    "right": [
+     223.23925673389363,
+     2.9965128690904996,
+     -3.3103001984959475
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654484165,
+    "eyes": [
+     223.0509849859544,
+     3.3673322460101907,
+     -3.306387359404821
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 23729
+   },
+   {
+    "index": 11,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.44933333332997,
+    "act": "fairCrank",
+    "elapsed": 35.21600000000064,
+    "rotation": -143.90088321158214,
+    "knob": [
+     223.2959583108019,
+     2.9562223489918114,
+     -3.2736372985279667
+    ],
+    "right": [
+     223.2750609865843,
+     2.957309874830638,
+     -3.2914319781117016
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654484165,
+    "eyes": [
+     223.07109746943271,
+     3.342277185159681,
+     -3.3103561719047176
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410234,
+    "calls": 162,
+    "ms": 25843
+   },
+   {
+    "index": 12,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.54933333332997,
+    "act": "fairCrank",
+    "elapsed": 35.31600000000064,
+    "rotation": -144.26622120997416,
+    "knob": [
+     223.31604361924997,
+     2.906680359206287,
+     -3.2630526892202916
+    ],
+    "right": [
+     223.2951462950324,
+     2.907767885045114,
+     -3.2808473688040265
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.09239936081582,
+     3.313695841589583,
+     -3.3154955850620573
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 28052
+   },
+   {
+    "index": 13,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.64933333332996,
+    "act": "fairCrank",
+    "elapsed": 35.41600000000064,
+    "rotation": -144.62609989044222,
+    "knob": [
+     223.31922848646337,
+     2.8531102206816676,
+     -3.2613743194189
+    ],
+    "right": [
+     223.2983311622458,
+     2.8541977465204944,
+     -3.2791689990026356
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654462828,
+    "eyes": [
+     223.11276051374264,
+     3.2826822413287617,
+     -3.3214414448230887
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 30455
+   },
+   {
+    "index": 14,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.74933333332996,
+    "act": "fairCrank",
+    "elapsed": 35.516000000000645,
+    "rotation": -144.98850171999263,
+    "knob": [
+     223.30536685018862,
+     2.8013672663947964,
+     -3.268679161398942
+    ],
+    "right": [
+     223.28446952597102,
+     2.802454792233623,
+     -3.286473840982677
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654484165,
+    "eyes": [
+     223.13348829882756,
+     3.242490920553044,
+     -3.3298959088028726
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 32411
+   },
+   {
+    "index": 15,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.84933333332995,
+    "act": "fairCrank",
+    "elapsed": 35.616000000000646,
+    "rotation": -145.36099413095013,
+    "knob": [
+     223.27517761067554,
+     2.7575327486038543,
+     -3.284588367193199
+    ],
+    "right": [
+     223.25428028645797,
+     2.758620274442681,
+     -3.302383046776934
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654462828,
+    "eyes": [
+     223.14834015603478,
+     3.2102639647116504,
+     -3.336913129215496
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 777694,
+    "calls": 222,
+    "ms": 34763
+   },
+   {
+    "index": 16,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 104.94933333332995,
+    "act": "fairCrank",
+    "elapsed": 35.71600000000065,
+    "rotation": -145.74948474834977,
+    "knob": [
+     223.2309457895538,
+     2.728317440504187,
+     -3.3078977700211727
+    ],
+    "right": [
+     223.21004846533623,
+     2.7294049663430138,
+     -3.325692449604908
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.027468736654462828,
+    "eyes": [
+     223.15655299612965,
+     3.1892412723671715,
+     -3.343076077669113
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 36707
+   },
+   {
+    "index": 17,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 105.04933333332994,
+    "act": "fairCrank",
+    "elapsed": 35.81600000000065,
+    "rotation": -146.1572496402721,
+    "knob": [
+     223.17766724882665,
+     2.7204015925883156,
+     -3.335974637226761
+    ],
+    "right": [
+     223.15676992460908,
+     2.7214891184271424,
+     -3.353769316810496
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.15710028352828,
+     3.181208312952619,
+     -3.3495127003474776
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 39215
+   },
+   {
+    "index": 18,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 105.14933333332993,
+    "act": "fairCrank",
+    "elapsed": 35.91600000000065,
+    "rotation": -146.58439443495217,
+    "knob": [
+     223.12371165376746,
+     2.7383867892899265,
+     -3.364408300326375
+    ],
+    "right": [
+     223.1028143295499,
+     2.7394743151287533,
+     -3.38220297991011
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.1484990749725,
+     3.1889537265557273,
+     -3.355644122314711
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 41762
+   },
+   {
+    "index": 19,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 105.24933333332993,
+    "act": "fairCrank",
+    "elapsed": 36.01600000000065,
+    "rotation": -147.02783694591193,
+    "knob": [
+     223.0799122207983,
+     2.7819901369884477,
+     -3.387489842094817
+    ],
+    "right": [
+     223.0590148965807,
+     2.7830776628272744,
+     -3.4052845216785523
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665448445,
+    "eyes": [
+     223.12961200734864,
+     3.235160209182081,
+     -3.3505762997271225
+    ],
+    "beak": 4,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 44408
+   },
+   {
+    "index": 20,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 105.34933333332992,
+    "act": "fairCrank",
+    "elapsed": 36.11600000000065,
+    "rotation": -147.48181416312147,
+    "knob": [
+     223.05665169315714,
+     2.8441732568468434,
+     -3.3997477368644287
+    ],
+    "right": [
+     223.03575436893956,
+     2.84526078268567,
+     -3.4175424164481636
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.02746873665446254,
+    "eyes": [
+     223.10703605102972,
+     3.259480370772117,
+     -3.350605468539329
+    ],
+    "beak": 6,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 46475
+   }
+  ],
+  "tier": "low",
+  "viewport": [
+   390,
+   844,
+   2
+  ],
+  "camera": {
+   "player": true,
+   "at": [
+    220.4,
+    3.6,
+    -4.7
+   ],
+   "rotation": [
+    0.032322288058935014,
+    0.7755116850250212,
+    0.039835498171527046,
+    -0.6292456032184203
+   ],
+   "fov": 80
+  },
+  "errors": [],
+  "sha256": "04d280dc03be360da976757f237965228aaf003e325343bfe779e77f806b16a1"
+ },
+ "after": {
+  "version": "2ccc0bab93baa123",
+  "browser": "26.5",
+  "q": "seed=3&do=cord%2Cwait%2Cshore%2Clate%2Cring%2Crun%2Cgive%2Cleave%2Cgo%2Cknock%2Cwren18%2Ccoat%2Cstart%2Cworkshop%2Cshow%2Cwait%2Cstay%2Cknock&silent=&hand=&tier=low",
+  "live": true,
+  "turns": [
+   {
+    "id": null,
+    "key": "bench/thing",
+    "mark": "under.desk"
+   },
+   {
+    "id": "find",
+    "key": "bench/watch",
+    "mark": "from.coats",
+    "t": 9878000,
+    "was": "Wren stayed.",
+    "now": "Wren hung the coat up and ran."
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#1",
+    "mark": "from.fair",
+    "t": 9878040,
+    "was": "An empty folding chair.",
+    "now": "Wren turned the crank."
+   }
+  ],
+  "sequence": [
+   {
+    "index": 0,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 69.4826666666653,
+    "act": "fairCrank",
+    "elapsed": 23.382666666666985,
+    "rotation": -95.38262992197781,
+    "knob": [
+     223.2434066536396,
+     2.7340293534425104,
+     -3.301331110697763
+    ],
+    "right": [
+     223.25545247853674,
+     2.7159091806170013,
+     -3.288169803915724
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.1277015937388,
+     3.380086547981902,
+     -3.3087506413955
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 3824
+   },
+   {
+    "index": 1,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 69.58266666666529,
+    "act": "fairCrank",
+    "elapsed": 23.482666666666987,
+    "rotation": -95.78531148387853,
+    "knob": [
+     223.19178456898766,
+     2.7200829816233956,
+     -3.3285350542717924
+    ],
+    "right": [
+     223.2038303938848,
+     2.7019628087978864,
+     -3.3153737474897533
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.13085354688624,
+     3.369813739456652,
+     -3.31498358693346
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410234,
+    "calls": 162,
+    "ms": 7519
+   },
+   {
+    "index": 2,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 69.68266666666528,
+    "act": "fairCrank",
+    "elapsed": 23.582666666666988,
+    "rotation": -96.2076584952381,
+    "knob": [
+     223.1370322986494,
+     2.731211379449375,
+     -3.3573885514305126
+    ],
+    "right": [
+     223.14907812354653,
+     2.713091206623866,
+     -3.344227244648474
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.1269630243376,
+     3.3771426121087664,
+     -3.3112411047351875
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 10816
+   },
+   {
+    "index": 3,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 69.78266666666528,
+    "act": "fairCrank",
+    "elapsed": 23.68266666666699,
+    "rotation": -96.64737796054867,
+    "knob": [
+     223.08955409638503,
+     2.76863610527887,
+     -3.382408740834024
+    ],
+    "right": [
+     223.10159992128217,
+     2.750515932453361,
+     -3.369247434051985
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.11564167437723,
+     3.404162674458073,
+     -3.2959100318452865
+    ],
+    "beak": 3,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 14232
+   },
+   {
+    "index": 4,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 69.88266666666527,
+    "act": "fairCrank",
+    "elapsed": 23.78266666666699,
+    "rotation": -97.09931927634636,
+    "knob": [
+     223.06021300708167,
+     2.8270995504207486,
+     -3.397870986173222
+    ],
+    "right": [
+     223.07225883197881,
+     2.8089793775952394,
+     -3.3847096793911833
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.0975160667434,
+     3.449970633751091,
+     -3.2679866831055495
+    ],
+    "beak": 5,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 16696
+   },
+   {
+    "index": 5,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 69.98266666666527,
+    "act": "fairCrank",
+    "elapsed": 23.882666666666992,
+    "rotation": -97.55632145783106,
+    "knob": [
+     223.05651494212788,
+     2.8949262111497305,
+     -3.399819802285831
+    ],
+    "right": [
+     223.06856076702502,
+     2.8768060383242213,
+     -3.386658495503792
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.0744615412231,
+     3.5079672106177213,
+     -3.228714728331887
+    ],
+    "beak": 6,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 19423
+   },
+   {
+    "index": 6,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.08266666666526,
+    "act": "fairCrank",
+    "elapsed": 23.982666666666994,
+    "rotation": -98.01039105461703,
+    "knob": [
+     223.0794470759285,
+     2.9572796049199996,
+     -3.387734965376379
+    ],
+    "right": [
+     223.09149290082564,
+     2.9391594320944905,
+     -3.3745736585943398
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.05525220115553,
+     3.5426043775699063,
+     -3.198899619159028
+    ],
+    "beak": 4,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 22378
+   },
+   {
+    "index": 7,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.18266666666526,
+    "act": "fairCrank",
+    "elapsed": 24.082666666666995,
+    "rotation": -98.45401699937108,
+    "knob": [
+     223.12303560154075,
+     3.0011925120583087,
+     -3.3647645681282725
+    ],
+    "right": [
+     223.1350814264379,
+     2.9830723392327996,
+     -3.3516032613462334
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.0440997205596,
+     3.557553908284131,
+     -3.1861493869058206
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 777694,
+    "calls": 222,
+    "ms": 26044
+   },
+   {
+    "index": 8,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.28266666666525,
+    "act": "fairCrank",
+    "elapsed": 24.182666666666996,
+    "rotation": -98.88140610890116,
+    "knob": [
+     223.1769300733264,
+     3.019534975864315,
+     -3.3363631159340534
+    ],
+    "right": [
+     223.18897589822353,
+     3.0014148030388057,
+     -3.323201809152015
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.04075424366772,
+     3.559835280515876,
+     -3.185107786906049
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 28829
+   },
+   {
+    "index": 9,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.38266666666524,
+    "act": "fairCrank",
+    "elapsed": 24.282666666666998,
+    "rotation": -99.28943600919666,
+    "knob": [
+     223.23028008133215,
+     3.0119419215094156,
+     -3.308248586711751
+    ],
+    "right": [
+     223.2423259062293,
+     2.9938217486839065,
+     -3.295087279929712
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.04175069536623,
+     3.558469062321542,
+     -3.1864325379726486
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 31874
+   },
+   {
+    "index": 10,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.48266666666524,
+    "act": "fairCrank",
+    "elapsed": 24.382666666667,
+    "rotation": -99.67816873706691,
+    "knob": [
+     223.27467262317577,
+     2.982968434396734,
+     -3.2848544868499583
+    ],
+    "right": [
+     223.28671844807292,
+     2.964848261571225,
+     -3.2716931800679196
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.04633806337307,
+     3.554003932239407,
+     -3.1894334088145526
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 35092
+   },
+   {
+    "index": 11,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.58266666666523,
+    "act": "fairCrank",
+    "elapsed": 24.482666666667,
+    "rotation": -100.0508405356599,
+    "knob": [
+     223.30506885461787,
+     2.9392834243550228,
+     -3.268836199897991
+    ],
+    "right": [
+     223.31711467951502,
+     2.9211632515295136,
+     -3.255674893115952
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.05820495637525,
+     3.5336259792980598,
+     -3.2086737147706867
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 37875
+   },
+   {
+    "index": 12,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.68266666666523,
+    "act": "fairCrank",
+    "elapsed": 24.582666666667002,
+    "rotation": -100.41332952240421,
+    "knob": [
+     223.31915528420524,
+     2.8876046408033353,
+     -3.261412895739743
+    ],
+    "right": [
+     223.33120110910238,
+     2.869484467977826,
+     -3.2482515889577037
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.0740108842167,
+     3.503959344803641,
+     -3.233676019709361
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 40035
+   },
+   {
+    "index": 13,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.78266666666522,
+    "act": "fairCrank",
+    "elapsed": 24.682666666667004,
+    "rotation": -100.77318879307255,
+    "knob": [
+     223.31619843767868,
+     2.8340206738702993,
+     -3.2629711025926436
+    ],
+    "right": [
+     223.32824426257582,
+     2.81590050104479,
+     -3.249809795810605
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.09537711285157,
+     3.4582711284486587,
+     -3.263010404540684
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 43013
+   },
+   {
+    "index": 14,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.88266666666522,
+    "act": "fairCrank",
+    "elapsed": 24.782666666667005,
+    "rotation": -101.13840400740368,
+    "knob": [
+     223.2963337832482,
+     2.784385018825813,
+     -3.273439431058798
+    ],
+    "right": [
+     223.30837960814534,
+     2.7662648460003036,
+     -3.260278124276759
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.11175189714024,
+     3.418758477090579,
+     -3.287214491172461
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 46030
+   },
+   {
+    "index": 15,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 70.98266666666521,
+    "act": "fairCrank",
+    "elapsed": 24.882666666667006,
+    "rotation": -101.51607982195362,
+    "knob": [
+     223.26072406476413,
+     2.7449996580783984,
+     -3.2922051352890462
+    ],
+    "right": [
+     223.27276988966128,
+     2.7268794852528893,
+     -3.279043828507007
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.1225442118456,
+     3.3890994203608487,
+     -3.3050909106213364
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 777694,
+    "calls": 222,
+    "ms": 48992
+   },
+   {
+    "index": 16,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.0826666666652,
+    "act": "fairCrank",
+    "elapsed": 24.982666666667008,
+    "rotation": -101.91127123982002,
+    "knob": [
+     223.21249680977982,
+     2.7227132635965683,
+     -3.3176200624887007
+    ],
+    "right": [
+     223.22454263467696,
+     2.704593090771059,
+     -3.3044587557066616
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.12732660218225,
+     3.372817961607736,
+     -3.3151208798989824
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 51704
+   },
+   {
+    "index": 17,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.1826666666652,
+    "act": "fairCrank",
+    "elapsed": 25.08266666666701,
+    "rotation": -102.32615210939824,
+    "knob": [
+     223.1578434582997,
+     2.72376052587492,
+     -3.3464214311242637
+    ],
+    "right": [
+     223.16988928319685,
+     2.705640353049411,
+     -3.333260124342225
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.12629987654847,
+     3.373077425673161,
+     -3.315120887138545
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 54483
+   },
+   {
+    "index": 18,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.2826666666652,
+    "act": "fairCrank",
+    "elapsed": 25.18266666666701,
+    "rotation": -102.75965754643141,
+    "knob": [
+     223.10623049757297,
+     2.7513079559781204,
+     -3.3736205665478987
+    ],
+    "right": [
+     223.1182763224701,
+     2.7331877831526112,
+     -3.360459259765859
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690069204,
+    "eyes": [
+     223.11852284282,
+     3.3925042361388797,
+     -3.3036314537564793
+    ],
+    "beak": 2,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 56547
+   },
+   {
+    "index": 19,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.38266666666519,
+    "act": "fairCrank",
+    "elapsed": 25.282666666667012,
+    "rotation": -103.20765909761906,
+    "knob": [
+     223.06875387587667,
+     2.8027501924721725,
+     -3.393370096402135
+    ],
+    "right": [
+     223.0807997007738,
+     2.7846300196466633,
+     -3.380208789620096
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.10340720186142,
+     3.431668117811819,
+     -3.2797831912715867
+    ],
+    "beak": 5,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 59242
+   },
+   {
+    "index": 20,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.48266666666518,
+    "act": "fairCrank",
+    "elapsed": 25.382666666667014,
+    "rotation": -103.66364383299117,
+    "knob": [
+     223.05467517856192,
+     2.868662957385079,
+     -3.400789325786767
+    ],
+    "right": [
+     223.06672100345907,
+     2.8505427845595697,
+     -3.3876280190047283
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.0823007170102,
+     3.486095965277606,
+     -3.243894493554554
+    ],
+    "beak": 6,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 60777
+   }
+  ],
+  "tier": "low",
+  "viewport": [
+   390,
+   844,
+   2
+  ],
+  "camera": {
+   "player": true,
+   "at": [
+    220.4,
+    3.6,
+    -4.7
+   ],
+   "rotation": [
+    0.032322288058935014,
+    0.7755116850250212,
+    0.039835498171527046,
+    -0.6292456032184203
+   ],
+   "fov": 80
+  },
+  "errors": [],
+  "sha256": "56829b5e4549ee2c58b3093d81615c67831a63fcd59caf52ea42abba79492b58"
+ },
+ "finalBill": {
+  "version": "19b9a7bb289e7568",
+  "browser": "26.5",
+  "q": "seed=3&do=cord%2Cwait%2Cshore%2Clate%2Cring%2Crun%2Cgive%2Cleave%2Cgo%2Cknock%2Cwren18%2Ccoat%2Cstart%2Cworkshop%2Cshow%2Cwait%2Cstay%2Cknock&silent=&hand=&tier=low",
+  "live": true,
+  "turns": [
+   {
+    "id": null,
+    "key": "bench/thing",
+    "mark": "under.desk"
+   },
+   {
+    "id": "find",
+    "key": "bench/watch",
+    "mark": "from.coats",
+    "t": 9878000,
+    "was": "Wren stayed.",
+    "now": "Wren hung the coat up and ran."
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#1",
+    "mark": "from.fair",
+    "t": 9878040,
+    "was": "An empty folding chair.",
+    "now": "Wren turned the crank."
+   }
+  ],
+  "sequence": [
+   {
+    "index": 0,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 60.3826666666658,
+    "act": "fairCrank",
+    "elapsed": 15.615999999999955,
+    "rotation": -63.67958513761287,
+    "knob": [
+     223.2751776106758,
+     2.7575327486041163,
+     -3.2845883671930607
+    ],
+    "right": [
+     223.28722343557294,
+     2.739412575778607,
+     -3.271427060411022
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.15133076186822,
+     3.1695050748531983,
+     -3.3464755453437998
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 1825
+   },
+   {
+    "index": 1,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 60.4826666666658,
+    "act": "fairCrank",
+    "elapsed": 15.715999999999955,
+    "rotation": -64.06807575501237,
+    "knob": [
+     223.23094578955414,
+     2.728317440504324,
+     -3.3078977700209893
+    ],
+    "right": [
+     223.24299161445128,
+     2.7101972676788146,
+     -3.2947364632389506
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.15275346008738,
+     3.1588676264966438,
+     -3.3513313291896956
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 3905
+   },
+   {
+    "index": 2,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 60.5826666666658,
+    "act": "fairCrank",
+    "elapsed": 15.815999999999955,
+    "rotation": -64.47584064693459,
+    "knob": [
+     223.17766724882702,
+     2.7204015925882836,
+     -3.3359746372265584
+    ],
+    "right": [
+     223.18971307372416,
+     2.7022814197627745,
+     -3.3228133304445198
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.14992658325576,
+     3.16253372362004,
+     -3.3551075752821564
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 5218
+   },
+   {
+    "index": 3,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 60.6826666666658,
+    "act": "fairCrank",
+    "elapsed": 15.915999999999954,
+    "rotation": -64.90298544161452,
+    "knob": [
+     223.1237116537678,
+     2.7383867892897085,
+     -3.3644083003261893
+    ],
+    "right": [
+     223.13575747866494,
+     2.7202666164641993,
+     -3.3512469935441507
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.1389809247032,
+     3.18427389285702,
+     -3.3583105517778282
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 6452
+   },
+   {
+    "index": 4,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 60.782666666665804,
+    "act": "fairCrank",
+    "elapsed": 16.015999999999956,
+    "rotation": -65.34642795257417,
+    "knob": [
+     223.07991222079852,
+     2.7819901369880675,
+     -3.3874898420946886
+    ],
+    "right": [
+     223.09195804569566,
+     2.7638699641625584,
+     -3.3743285353126495
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.12017011259246,
+     3.2231714409361416,
+     -3.357248693087999
+    ],
+    "beak": 4,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 8015
+   },
+   {
+    "index": 5,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 60.882666666665806,
+    "act": "fairCrank",
+    "elapsed": 16.115999999999957,
+    "rotation": -65.80040516978367,
+    "knob": [
+     223.05665169315722,
+     2.8441732568463745,
+     -3.3997477368643905
+    ],
+    "right": [
+     223.06869751805436,
+     2.8260530840208653,
+     -3.3865864300823514
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.09652194357867,
+     3.2656213594562065,
+     -3.3513833545033025
+    ],
+    "beak": 6,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 9415
+   },
+   {
+    "index": 6,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 60.98266666666581,
+    "act": "fairCrank",
+    "elapsed": 16.21599999999996,
+    "rotation": -66.25742122149552,
+    "knob": [
+     223.05998469819457,
+     2.9120261190227525,
+     -3.3979913009982368
+    ],
+    "right": [
+     223.0720305230917,
+     2.8939059461972434,
+     -3.384829994216198
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.07285653619124,
+     3.2994960329708753,
+     -3.3433597752258337
+    ],
+    "beak": 5,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 10741
+   },
+   {
+    "index": 7,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.08266666666581,
+    "act": "fairCrank",
+    "elapsed": 16.31599999999996,
+    "rotation": -66.70948037579993,
+    "knob": [
+     223.08902141037942,
+     2.9707031498097574,
+     -3.3826894571231345
+    ],
+    "right": [
+     223.10106723527656,
+     2.952582976984248,
+     -3.3695281503410954
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.05320058907324,
+     3.328127420150463,
+     -3.333251644165711
+    ],
+    "beak": 3,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 777694,
+    "calls": 222,
+    "ms": 13020
+   },
+   {
+    "index": 8,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.18266666666581,
+    "act": "fairCrank",
+    "elapsed": 16.41599999999996,
+    "rotation": -67.14940226455258,
+    "knob": [
+     223.13632624828188,
+     3.0084587305324724,
+     -3.357760627732493
+    ],
+    "right": [
+     223.14837207317902,
+     2.990338557706963,
+     -3.344599320950454
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.04139932962562,
+     3.3462634680093624,
+     -3.3248638943895963
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 15148
+   },
+   {
+    "index": 9,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.28266666666581,
+    "act": "fairCrank",
+    "elapsed": 16.515999999999963,
+    "rotation": -67.57200298750607,
+    "knob": [
+     223.1910545865413,
+     3.019942203497216,
+     -3.3289197423643855
+    ],
+    "right": [
+     223.20310041143844,
+     3.0018220306717067,
+     -3.3157584355823464
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.0398957724877,
+     3.351919863488359,
+     -3.319955743247532
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 17848
+   },
+   {
+    "index": 10,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.38266666666581,
+    "act": "fairCrank",
+    "elapsed": 16.615999999999964,
+    "rotation": -67.97494781594254,
+    "knob": [
+     223.24277553854895,
+     3.006300696652173,
+     -3.301663697408087
+    ],
+    "right": [
+     223.2548213634461,
+     2.9881805238266637,
+     -3.288502390626048
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.04829650763352,
+     3.3460644919473976,
+     -3.3184453868158252
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 20030
+   },
+   {
+    "index": 11,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.482666666665814,
+    "act": "fairCrank",
+    "elapsed": 16.715999999999966,
+    "rotation": -68.35913523394822,
+    "knob": [
+     223.2839315174565,
+     2.9728919185858595,
+     -3.2799752100972115
+    ],
+    "right": [
+     223.29597734235364,
+     2.9547717457603504,
+     -3.2668139033151724
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.06346070650213,
+     3.3312993715420456,
+     -3.3195920688185323
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 21833
+   },
+   {
+    "index": 12,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.582666666665816,
+    "act": "fairCrank",
+    "elapsed": 16.815999999999967,
+    "rotation": -68.72854914609351,
+    "knob": [
+     223.3102840970371,
+     2.9265408407717004,
+     -3.2660878575663213
+    ],
+    "right": [
+     223.32232992193426,
+     2.9084206679461913,
+     -3.2529265507842826
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.08508487424191,
+     3.3020953740438967,
+     -3.324388445585944
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 23510
+   },
+   {
+    "index": 13,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.68266666666582,
+    "act": "fairCrank",
+    "elapsed": 16.91599999999997,
+    "rotation": -69.08960356198773,
+    "knob": [
+     223.3200294695743,
+     2.8738148111978643,
+     -3.2609522152071033
+    ],
+    "right": [
+     223.33207529447145,
+     2.855694638372355,
+     -3.2477909084250642
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.11283775585002,
+     3.252199084817348,
+     -3.3324865371960364
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 26706
+   },
+   {
+    "index": 14,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.78266666666582,
+    "act": "fairCrank",
+    "elapsed": 17.01599999999997,
+    "rotation": -69.45008755103667,
+    "knob": [
+     223.3126934250535,
+     2.8206776587883025,
+     -3.2648181834752554
+    ],
+    "right": [
+     223.32473924995065,
+     2.8025574859627933,
+     -3.2516568766932163
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.13246454708838,
+     3.2121618592837593,
+     -3.338104410403463
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 29382
+   },
+   {
+    "index": 15,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.88266666666582,
+    "act": "fairCrank",
+    "elapsed": 17.11599999999997,
+    "rotation": -69.817884012585,
+    "knob": [
+     223.28862297804145,
+     2.7730412695073325,
+     -3.2775028917107547
+    ],
+    "right": [
+     223.3006688029386,
+     2.7549210966818234,
+     -3.264341584928716
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.1472039661205,
+     3.1759000778711313,
+     -3.3438071238530322
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 777694,
+    "calls": 222,
+    "ms": 31632
+   },
+   {
+    "index": 16,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 61.98266666666582,
+    "act": "fairCrank",
+    "elapsed": 17.215999999999973,
+    "rotation": -70.19967301190157,
+    "knob": [
+     223.2493739157352,
+     2.7373800858666795,
+     -3.298186467035384
+    ],
+    "right": [
+     223.26141974063233,
+     2.7192599130411703,
+     -3.285025160253345
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.15351753872002,
+     3.157892278342401,
+     -3.348330519411269
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 33408
+   },
+   {
+    "index": 17,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 62.08266666666582,
+    "act": "fairCrank",
+    "elapsed": 17.315999999999974,
+    "rotation": -70.5998329712425,
+    "knob": [
+     223.1987696228936,
+     2.7205543805522368,
+     -3.324854051972098
+    ],
+    "right": [
+     223.21081544779074,
+     2.7024342077267276,
+     -3.3116927451900593
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.15324330859053,
+     3.155769248031942,
+     -3.3525603603202883
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 34913
+   },
+   {
+    "index": 18,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 62.182666666665824,
+    "act": "fairCrank",
+    "elapsed": 17.415999999999976,
+    "rotation": -71.0197204598964,
+    "knob": [
+     223.14388274107537,
+     2.728283592052325,
+     -3.353778487046828
+    ],
+    "right": [
+     223.15592856597252,
+     2.710163419226816,
+     -3.340617180264789
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.14553841358264,
+     3.1713049340378903,
+     -3.356431531692891
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 36522
+   },
+   {
+    "index": 19,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 62.282666666665826,
+    "act": "fairCrank",
+    "elapsed": 17.515999999999977,
+    "rotation": -71.45744705108653,
+    "knob": [
+     223.09483965388753,
+     2.762481901018231,
+     -3.3796233436726237
+    ],
+    "right": [
+     223.10688547878468,
+     2.7443617281927217,
+     -3.366462036890585
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.13013824289104,
+     3.203591981865193,
+     -3.357602994451211
+    ],
+    "beak": 3,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 410232,
+    "calls": 161,
+    "ms": 38546
+   },
+   {
+    "index": 20,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 62.38266666666583,
+    "act": "fairCrank",
+    "elapsed": 17.61599999999998,
+    "rotation": -71.90818995070505,
+    "knob": [
+     223.062644439158,
+     2.818785052065945,
+     -3.3965896636258193
+    ],
+    "right": [
+     223.07469026405514,
+     2.800664879240436,
+     -3.3834283568437806
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.10758558305724,
+     3.252174772886338,
+     -3.351968372598029
+    ],
+    "beak": 5,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     585,
+     1266
+    ],
+    "triangles": 168829,
+    "calls": 103,
+    "ms": 40252
+   }
+  ],
+  "tier": "low",
+  "viewport": [
+   390,
+   844,
+   2
+  ],
+  "camera": {
+   "player": true,
+   "at": [
+    220.4,
+    3.6,
+    -4.7
+   ],
+   "rotation": [
+    0.032322288058935014,
+    0.7755116850250212,
+    0.039835498171527046,
+    -0.6292456032184203
+   ],
+   "fov": 80
+  },
+  "errors": [],
+  "sha256": "efa1ce4c03d246418f17e98ed56db1d21a068005facb519a81ff3483839a1004"
+ },
+ "beforeDesktop": {
+  "version": "e273085e69fb17ab",
+  "browser": "WebKit 26.5",
+  "screen": "desk",
+  "w": 1440,
+  "h": 900,
+  "dpr": 1,
+  "seed": 3,
+  "answers": "cord,wait,shore,late,ring,run,give,leave,go,knock,wren18,coat,start,workshop,show,wait,stay,knock",
+  "tier": "low",
+  "when": {
+   "island": 9878005,
+   "yellow": 9878025
+  },
+  "turns": [
+   {
+    "id": null,
+    "key": "bench/thing",
+    "mark": "under.desk",
+    "acts": [
+     "find",
+     "thread",
+     "idea",
+     "push",
+     "table",
+     "up"
+    ],
+    "left": {
+     "memory": {
+      "on": false
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": true,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     }
+    }
+   },
+   {
+    "id": "find",
+    "key": "bench/watch",
+    "mark": "from.coats",
+    "acts": [
+     "on",
+     "all"
+    ],
+    "kind": "changed",
+    "t": 9878000,
+    "was": "Wren stayed.",
+    "now": "Wren hung the coat up and ran.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    },
+    "right": {
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#1",
+    "mark": "from.fair",
+    "acts": [
+     "on",
+     "else",
+     "back",
+     "all"
+    ],
+    "kind": "gain",
+    "t": 9878040,
+    "was": "An empty folding chair.",
+    "now": "Wren turned the crank.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     },
+     "fair": {
+      "stage": "during"
+     }
+    },
+    "right": {
+     "fair": {
+      "stage": "during"
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#2",
+    "mark": "from.island",
+    "acts": [
+     "on",
+     "back",
+     "all"
+    ],
+    "kind": "loss",
+    "t": 9878005,
+    "was": "The island plane was finished that night.",
+    "now": "The island plane wasn’t finished.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": true
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     },
+     "fair": {
+      "stage": "during"
+     }
+    },
+    "right": {
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#3",
+    "mark": "from.yellow",
+    "acts": [
+     "on",
+     "back"
+    ],
+    "kind": "loss",
+    "t": 9878025,
+    "was": "The yellow one was finished that night.",
+    "now": "The yellow one wasn’t finished.",
+    "left": {
+     "memory": {
+      "on": true
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child",
+      "across": "",
+      "asked": "",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "child",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": true
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": true
+     },
+     "fair": {
+      "stage": "during"
+     }
+    },
+    "right": {
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": false
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": false
+     }
+    }
+   },
+   {
+    "id": "on",
+    "key": "bench/after",
+    "mark": "under.desk",
+    "acts": [
+     "in",
+     "not.freightReady",
+     "not.showReady",
+     "how",
+     "shake",
+     "again",
+     "leave"
+    ],
+    "left": {
+     "memory": {
+      "on": false
+     },
+     "desk": {
+      "late": true,
+      "things": "freight show apprentice child freightReady showReady",
+      "across": "child",
+      "asked": "child",
+      "kept": "",
+      "out": "",
+      "hands": "1 3 9 14 4",
+      "up": "",
+      "slips": "1|nell|What if I’d just gone?\n3|kit|Could I have got to her, and nobody miss the bus?\n9|ruth|There was a boy running. Could I have had him and the train?\n24|emmett|Could one of us have had a better night, and nobody a worse one?\n14|hollis|Was it me?\n4|wren|Could I have been in the chair, and Etta’s name on it?\n39|etta|Could anybody have helped before I was born?",
+      "spread": false,
+      "slip": "",
+      "any": "",
+      "own": "",
+      "before": false,
+      "held": false,
+      "punched": ""
+     },
+     "thread": {
+      "on": false,
+      "at": "under.desk.child",
+      "to": "chart:fair.stand",
+      "from": ""
+     },
+     "hangarInside": {
+      "year": 18,
+      "bays": 2,
+      "four": "shut",
+      "note": "raffle",
+      "over": ""
+     },
+     "floor.clock": {
+      "fast": 4
+     },
+     "craft.island": {
+      "out": false,
+      "done": true
+     },
+     "craft.yellow": {
+      "out": false,
+      "done": true
+     },
+     "fair": {
+      "stage": "during"
+     }
+    }
+   }
+  ],
+  "frames": [
+   {
+    "file": "desk.fair.other.png",
+    "flip": {
+     "x": 16,
+     "y": 212,
+     "width": 72,
+     "height": 44
+    },
+    "dial": {
+     "x": 12,
+     "y": 156,
+     "width": 1488,
+     "height": 48
+    },
+    "cards": [
+     {
+      "x": 12,
+      "y": 822.53125,
+      "width": 323,
+      "height": 63.46875,
+      "opacity": 1
+     },
+     {
+      "x": 1105,
+      "y": 822.53125,
+      "width": 323,
+      "height": 63.46875,
+      "opacity": 1
+     }
+    ],
+    "held": 124.8924938271605,
+    "eye": [
+     220.4,
+     3.6,
+     -4.7
+    ],
+    "rotation": [
+     0.032322288058935014,
+     0.7755116850250212,
+     0.039835498171527046,
+     -0.6292456032184203
+    ],
+    "fov": 58,
+    "t": 9878040,
+    "time": 67.71966666666539,
+    "buffer": [
+     1440,
+     900
+    ],
+    "gl": 0,
+    "lost": false,
+    "triangles": 534406,
+    "calls": 186,
+    "labels": [
+     "The way it went\nAn empty folding chair.",
+     "The other way\nWren turned the crank."
+    ],
+    "sha256": "e3aab55281b15c307d71b74b898fbcce893fbd3d802ad743fbcd9021007fdf45"
+   }
+  ],
+  "errors": []
+ },
+ "finalDesktop": {
+  "version": "19b9a7bb289e7568",
+  "browser": "26.5",
+  "q": "seed=3&do=cord%2Cwait%2Cshore%2Clate%2Cring%2Crun%2Cgive%2Cleave%2Cgo%2Cknock%2Cwren18%2Ccoat%2Cstart%2Cworkshop%2Cshow%2Cwait%2Cstay%2Cknock&silent=&hand=&tier=low",
+  "live": true,
+  "turns": [
+   {
+    "id": null,
+    "key": "bench/thing",
+    "mark": "under.desk"
+   },
+   {
+    "id": "find",
+    "key": "bench/watch",
+    "mark": "from.coats",
+    "t": 9878000,
+    "was": "Wren stayed.",
+    "now": "Wren hung the coat up and ran."
+   },
+   {
+    "id": "on",
+    "key": "bench/watch#1",
+    "mark": "from.fair",
+    "t": 9878040,
+    "was": "An empty folding chair.",
+    "now": "Wren turned the crank."
+   }
+  ],
+  "sequence": [
+   {
+    "index": 0,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.38266666666519,
+    "act": "fairCrank",
+    "elapsed": 21.61600000000023,
+    "rotation": -88.24389808620121,
+    "knob": [
+     223.3149299009168,
+     2.8286470278365514,
+     -3.2636395994719187
+    ],
+    "right": [
+     223.32697572581395,
+     2.8105268550110423,
+     -3.2504782926898796
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.13512506608276,
+     3.222195219839656,
+     -3.3351865060060053
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 5097
+   },
+   {
+    "index": 1,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.48266666666518,
+    "act": "fairCrank",
+    "elapsed": 21.716000000000232,
+    "rotation": -88.61009048382637,
+    "knob": [
+     223.29337308249637,
+     2.7797607703310017,
+     -3.274999669021595
+    ],
+    "right": [
+     223.30541890739352,
+     2.7616405975054925,
+     -3.2618383622395557
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.14913764316526,
+     3.18712679847551,
+     -3.341439424714827
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 9882
+   },
+   {
+    "index": 2,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.58266666666518,
+    "act": "fairCrank",
+    "elapsed": 21.816000000000233,
+    "rotation": -88.98937361468327,
+    "knob": [
+     223.25628124515956,
+     2.7418100583661102,
+     -3.29454642418986
+    ],
+    "right": [
+     223.2683270700567,
+     2.723689885540601,
+     -3.2813851174078215
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.15769924769486,
+     3.1658929700795495,
+     -3.3454735087651275
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 13846
+   },
+   {
+    "index": 3,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.68266666666517,
+    "act": "fairCrank",
+    "elapsed": 21.916000000000235,
+    "rotation": -89.38653809320697,
+    "knob": [
+     223.20705120158908,
+     2.721658714683083,
+     -3.3204898035878117
+    ],
+    "right": [
+     223.21909702648622,
+     2.703538541857574,
+     -3.3073284968057726
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.15919688417088,
+     3.1598408037148005,
+     -3.3495848485280146
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 18044
+   },
+   {
+    "index": 4,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.78266666666516,
+    "act": "fairCrank",
+    "elapsed": 22.016000000000236,
+    "rotation": -89.80343321756818,
+    "knob": [
+     223.15222596388662,
+     2.7253563271363896,
+     -3.3493817532823282
+    ],
+    "right": [
+     223.16427178878376,
+     2.7072361543108805,
+     -3.336220446500289
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.15273967596966,
+     3.171126705994671,
+     -3.3538743333964365
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 22231
+   },
+   {
+    "index": 5,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.88266666666516,
+    "act": "fairCrank",
+    "elapsed": 22.116000000000238,
+    "rotation": -90.23866277723286,
+    "knob": [
+     223.10155101137804,
+     2.7555904820563515,
+     -3.376086574638439
+    ],
+    "right": [
+     223.11359683627518,
+     2.7374703092308423,
+     -3.3629252678564
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.13803954713316,
+     3.1994006560061754,
+     -3.3560846852068256
+    ],
+    "beak": 2,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 25596
+   },
+   {
+    "index": 6,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 71.98266666666515,
+    "act": "fairCrank",
+    "elapsed": 22.21600000000024,
+    "rotation": -90.68781471667815,
+    "knob": [
+     223.06611519413664,
+     2.8090589567736735,
+     -3.394760635928944
+    ],
+    "right": [
+     223.0781610190338,
+     2.7909387839481643,
+     -3.381599329146905
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.115596117711,
+     3.2460604110893767,
+     -3.3515222573239347
+    ],
+    "beak": 5,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 29055
+   },
+   {
+    "index": 7,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.08266666666515,
+    "act": "fairCrank",
+    "elapsed": 22.31600000000024,
+    "rotation": -91.14418687770831,
+    "knob": [
+     223.0547657051127,
+     2.875698616847959,
+     -3.4007416198640925
+    ],
+    "right": [
+     223.06681153000983,
+     2.8575784440224496,
+     -3.3875803130820534
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.09105292711126,
+     3.2833102213611127,
+     -3.344911372966281
+    ],
+    "beak": 6,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 901868,
+    "calls": 255,
+    "ms": 32240
+   },
+   {
+    "index": 8,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.18266666666514,
+    "act": "fairCrank",
+    "elapsed": 22.416000000000242,
+    "rotation": -91.59988944247385,
+    "knob": [
+     223.07051651475842,
+     2.941083422313447,
+     -3.3924412162725486
+    ],
+    "right": [
+     223.08256233965557,
+     2.922963249487938,
+     -3.37927990949051
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.0686269583461,
+     3.3155391566575467,
+     -3.3351090778415644
+    ],
+    "beak": 4,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 35895
+   },
+   {
+    "index": 9,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.28266666666514,
+    "act": "fairCrank",
+    "elapsed": 22.516000000000243,
+    "rotation": -92.0471427355161,
+    "knob": [
+     223.10920800649836,
+     2.991218215983687,
+     -3.3720514709690628
+    ],
+    "right": [
+     223.1212538313955,
+     2.9730980431581777,
+     -3.3588901641870237
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.0524150838189,
+     3.339696113358034,
+     -3.3250826761159096
+    ],
+    "beak": 2,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 40620
+   },
+   {
+    "index": 10,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.38266666666513,
+    "act": "fairCrank",
+    "elapsed": 22.616000000000245,
+    "rotation": -92.47955690840759,
+    "knob": [
+     223.16134228485458,
+     3.017086194855392,
+     -3.344577610193431
+    ],
+    "right": [
+     223.17338810975173,
+     2.998966022029883,
+     -3.3314163034113924
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.0453653384152,
+     3.35203842518717,
+     -3.3181603643021678
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 47480
+   },
+   {
+    "index": 11,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.48266666666512,
+    "act": "fairCrank",
+    "elapsed": 22.716000000000246,
+    "rotation": -92.89318301070344,
+    "knob": [
+     223.21583813762228,
+     3.016507959784044,
+     -3.3158592406485647
+    ],
+    "right": [
+     223.22788396251943,
+     2.998387786958535,
+     -3.3026979338665257
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.04876639473926,
+     3.3519728301189478,
+     -3.3150683651633828
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 52554
+   },
+   {
+    "index": 12,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.58266666666512,
+    "act": "fairCrank",
+    "elapsed": 22.816000000000248,
+    "rotation": -93.28716255575642,
+    "knob": [
+     223.2634108709639,
+     2.992931795591332,
+     -3.2907892350063515
+    ],
+    "right": [
+     223.27545669586104,
+     2.974811622765823,
+     -3.277627928224313
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.06095459891205,
+     3.3413656474058273,
+     -3.3150900979047813
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 56524
+   },
+   {
+    "index": 13,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.68266666666511,
+    "act": "fairCrank",
+    "elapsed": 22.91600000000025,
+    "rotation": -93.66386873382824,
+    "knob": [
+     223.29808552152411,
+     2.952693655607024,
+     -3.2725162953595035
+    ],
+    "right": [
+     223.31013134642126,
+     2.9345734827815146,
+     -3.2593549885774644
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.07826880870073,
+     3.3228984334108214,
+     -3.3172816558585065
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 63018
+   },
+   {
+    "index": 14,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.78266666666511,
+    "act": "fairCrank",
+    "elapsed": 23.01600000000025,
+    "rotation": -94.0285160442467,
+    "knob": [
+     223.31689524464295,
+     2.90262663161226,
+     -3.262603897403902
+    ],
+    "right": [
+     223.3289410695401,
+     2.884506458786751,
+     -3.2494425906218636
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.10293137524064,
+     3.2850636577275747,
+     -3.3237490636144584
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 69121
+   },
+   {
+    "index": 15,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.8826666666651,
+    "act": "fairCrank",
+    "elapsed": 23.116000000000252,
+    "rotation": -94.38830255850759,
+    "knob": [
+     223.31876434027163,
+     2.8489908605298906,
+     -3.2616189164144647
+    ],
+    "right": [
+     223.33081016516877,
+     2.8308706877043814,
+     -3.2484576096324256
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.12819344768604,
+     3.2376641176226078,
+     -3.3310361224289102
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 901868,
+    "calls": 255,
+    "ms": 76048
+   },
+   {
+    "index": 16,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 72.9826666666651,
+    "act": "fairCrank",
+    "elapsed": 23.216000000000253,
+    "rotation": -94.75122590410558,
+    "knob": [
+     223.30360749956472,
+     2.7976329357206615,
+     -3.269606308673635
+    ],
+    "right": [
+     223.31565332446186,
+     2.7795127628951524,
+     -3.2564450018915965
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.14669811544772,
+     3.1977387557584662,
+     -3.3369371925493243
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 83327
+   },
+   {
+    "index": 17,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 73.08266666666509,
+    "act": "fairCrank",
+    "elapsed": 23.316000000000255,
+    "rotation": -95.1247677288004,
+    "knob": [
+     223.27222956251293,
+     2.754677545418905,
+     -3.2861419374608367
+    ],
+    "right": [
+     223.28427538741008,
+     2.736557372593396,
+     -3.2729806306787976
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.1576075661591,
+     3.1709404362280194,
+     -3.34195347563268
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 88398
+   },
+   {
+    "index": 18,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 73.18266666666509,
+    "act": "fairCrank",
+    "elapsed": 23.416000000000256,
+    "rotation": -95.51466303877577,
+    "knob": [
+     223.22708280095364,
+     2.7268740741686748,
+     -3.3099334980359245
+    ],
+    "right": [
+     223.23912862585078,
+     2.7087539013431656,
+     -3.2967721912538854
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068975,
+    "eyes": [
+     223.16162654361588,
+     3.1587693905138527,
+     -3.3466635858870566
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 92453
+   },
+   {
+    "index": 19,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 73.28266666666508,
+    "act": "fairCrank",
+    "elapsed": 23.516000000000258,
+    "rotation": -95.9239568431789,
+    "knob": [
+     223.17341283992175,
+     2.720832114703717,
+     -3.338216636955553
+    ],
+    "right": [
+     223.1854586648189,
+     2.7027119418782077,
+     -3.325055330173514
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.1583890313846,
+     3.1627217496238647,
+     -3.351508568380286
+    ],
+    "beak": 0,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 534406,
+    "calls": 186,
+    "ms": 97880
+   },
+   {
+    "index": 20,
+    "key": "bench/watch#1",
+    "minute": 9878040,
+    "seconds": 73.38266666666507,
+    "act": "fairCrank",
+    "elapsed": 23.61600000000026,
+    "rotation": -96.35250327828622,
+    "knob": [
+     223.1198371017079,
+     2.7408777472378496,
+     -3.366450122083734
+    ],
+    "right": [
+     223.13188292660504,
+     2.7227575744123405,
+     -3.3532888153016955
+    ],
+    "left": [
+     222.90786013632984,
+     3.124633409729917,
+     -3.6262464118389195
+    ],
+    "distance": 0.025429560690068746,
+    "eyes": [
+     223.1468967075598,
+     3.1847199346066604,
+     -3.3551988230048773
+    ],
+    "beak": 1,
+    "gl": 0,
+    "lost": false,
+    "dark": 0,
+    "buffer": [
+     1440,
+     900
+    ],
+    "triangles": 285762,
+    "calls": 120,
+    "ms": 102696
+   }
+  ],
+  "tier": "low",
+  "viewport": [
+   1440,
+   900,
+   1
+  ],
+  "camera": {
+   "player": true,
+   "at": [
+    220.4,
+    3.6,
+    -4.7
+   ],
+   "rotation": [
+    0.032322288058935014,
+    0.7755116850250212,
+    0.039835498171527046,
+    -0.6292456032184203
+   ],
+   "fov": 58
+  },
+  "errors": [],
+  "sha256": "490cb6003f36cc0c10dcf9ab5a3cf5e180590ff8a83aed85be40f5ce5eb311a1"
+ }
+}

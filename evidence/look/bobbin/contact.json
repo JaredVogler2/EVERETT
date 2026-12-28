@@ -1,0 +1,136 @@
+{
+ "stage": "fair",
+ "mark": "fair.crank",
+ "person": "wren",
+ "year": 18,
+ "actorAge": 24,
+ "presentation": "near",
+ "dt": 0.016666666666666666,
+ "ticks": 360,
+ "poses": 361,
+ "still": false,
+ "units": "Angles in degrees, headStep, hullGaps, hullDeep, beamMin, footDrift, footLift in metres. minY, maxY, sliding and maxJump in whole mm.",
+ "measures": {
+  "maxBend": "Peak absolute bend of the forearm in the palm normal and finger plane.",
+  "maxAside": "Peak absolute angle out of that plane. bentAt and offAt give the step and signed angle.",
+  "headStep": "Largest displacement between successive eye markers.",
+  "hullGaps": "At steps 0, 15, …, 360, greatest nearest vertex distance in each group to the actual wood and steel triangles.",
+  "hullDeep": "At those same steps, greatest negative signed distance of a finger vertex, excluding the palm.",
+  "beamMin": "Minimum over right hand and forearm vertices of the largest signed offset from the six faces of the steel bar. Negative inside.",
+  "beamTop": "Step with smallest clearance. beamHits counts poses with a vertex deeper than 1 mm, beamCuts counts those vertices over all poses.",
+  "eyesCrank": "Poses with left eye within 12 degrees of the knob, eyesBird uses the heron anchor. closestCrank and closestBird are minimum angles.",
+  "footDrift": "Maximum movement of a heel or toe marker. footLift is its maximum distance from the floor.",
+  "bodyCuts": "Poses with an arm vertex over 1 mm inside the stand top. anchored counts left hand contacts within -2 to 6 mm of the surface.",
+  "minY": "Lowest knob height. maxY is the highest. sliding is the motion of the closest left hand vertex, maxJump the largest right hand step."
+ },
+ "measurements": {
+  "first": {
+   "maxBend": 51.93540559483569,
+   "maxAside": 70.25302545266999,
+   "bentAt": [
+    64,
+    51.93540559483569
+   ],
+   "offAt": [
+    357,
+    -70.25302545266999
+   ],
+   "headStep": 0.0620621691750691,
+   "hullGaps": {
+    "thumb": 0.001066312606274759,
+    "index": 0.0006992806593194958,
+    "others": 0.0007908456579337761,
+    "palm": 0.0008569479629640923
+   },
+   "hullDeep": 0.0031394258449045282,
+   "beamMin": -0.0032540693853138035,
+   "beamTop": 66,
+   "beamCuts": 150,
+   "beamHits": 67,
+   "eyesCrank": 29,
+   "eyesBird": 113,
+   "closestBird": 0.4652428126827411,
+   "closestCrank": 9.73439573937119,
+   "footDrift": 4.440892098500626e-16,
+   "footLift": 0,
+   "bodyCuts": 0,
+   "anchored": 361,
+   "minY": 620,
+   "maxY": 920,
+   "sliding": 0,
+   "maxJump": 11
+  },
+  "second": {
+   "maxBend": 40.27779507028607,
+   "maxAside": 22.487491783824794,
+   "bentAt": [
+    58,
+    40.27779507028607
+   ],
+   "offAt": [
+    260,
+    -22.487491783824794
+   ],
+   "headStep": 0.012973083322225944,
+   "hullGaps": {
+    "thumb": 0.0009143347978922881,
+    "index": 0.0006416781035445321,
+    "others": 0.000266352815047783,
+    "palm": 0.0007315054796495492
+   },
+   "hullDeep": 0.0004214221553524759,
+   "beamMin": 0.009692564906297189,
+   "beamTop": 76,
+   "beamCuts": 0,
+   "beamHits": 0,
+   "eyesCrank": 29,
+   "eyesBird": 119,
+   "closestBird": 0.4643256025249697,
+   "closestCrank": 9.749559565731886,
+   "footDrift": 4.440892098500626e-16,
+   "footLift": 0,
+   "bodyCuts": 0,
+   "anchored": 361,
+   "minY": 620,
+   "maxY": 920,
+   "sliding": 0,
+   "maxJump": 11
+  },
+  "final": {
+   "maxBend": 35.49146964321123,
+   "maxAside": 21.06777345501992,
+   "bentAt": [
+    185,
+    35.49146964321123
+   ],
+   "offAt": [
+    261,
+    21.06777345501992
+   ],
+   "headStep": 0.01570694163368283,
+   "hullGaps": {
+    "thumb": 0.0007688614696643014,
+    "index": 0.00046304438761340597,
+    "others": 0.0005763131269794599,
+    "palm": 0.0008947216000234368
+   },
+   "hullDeep": 0.00013629875723676762,
+   "beamMin": 0.007980763381934394,
+   "beamTop": 248,
+   "beamCuts": 0,
+   "beamHits": 0,
+   "eyesCrank": 29,
+   "eyesBird": 106,
+   "closestBird": 0.4606157815455143,
+   "closestCrank": 9.654699121310722,
+   "footDrift": 4.440892098500626e-16,
+   "footLift": 0,
+   "bodyCuts": 0,
+   "anchored": 361,
+   "minY": 620,
+   "maxY": 920,
+   "sliding": 0,
+   "maxJump": 11
+  }
+ }
+}

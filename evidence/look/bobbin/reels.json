@@ -1,0 +1,384 @@
+{
+ "rays": [
+  {
+   "version": "2ccc0bab93baa123",
+   "unit": "metres in world axes relative to the board mark",
+   "tip": [
+    -0.006030732255453586,
+    -0.07263290137052536,
+    -0.006569167568279077
+   ],
+   "dish": [
+    -0.006030732255453586,
+    0.0014108204511829037,
+    -0.006569167568279077
+   ],
+   "deck": [
+    -0.006030732255453586,
+    -9.536743172944284e-8,
+    -0.006569167568279077
+   ],
+   "verticalClearance": -0.07404372182170826
+  },
+  {
+   "version": "19b9a7bb289e7568",
+   "unit": "metres in world axes relative to the board mark",
+   "tip": [
+    0.0014018477387480743,
+    0.0014681760221719742,
+    -0.0026523377438314455
+   ],
+   "dish": [
+    0.0014018477387480743,
+    0.0014687919312690312,
+    -0.0026523377438314455
+   ],
+   "deck": [
+    0.0014018477387480743,
+    -9.536743172944284e-8,
+    -0.0026523377438314455
+   ],
+   "verticalClearance": -6.159090970569991e-7
+  }
+ ],
+ "runs": [
+  {
+   "node": "v24.22.3",
+   "warm": 3,
+   "runs": 8,
+   "sets": 4,
+   "unit": "thread CPU ms per set of seven poses",
+   "timing": [
+    {
+     "root": ".cache/acting-bobbin7",
+     "curve": [
+      {
+       "peck": 0,
+       "mmFromBoardMark": [
+        -3.116,
+        1030.13,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.12,
+       "mmFromBoardMark": [
+        19.251,
+        883.607,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.28,
+       "mmFromBoardMark": [
+        37.704,
+        691.493,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.46,
+       "mmFromBoardMark": [
+        43.967,
+        482.451,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.64,
+       "mmFromBoardMark": [
+        36.675,
+        283.798,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.82,
+       "mmFromBoardMark": [
+        18.253,
+        98.1,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 1,
+       "mmFromBoardMark": [
+        -8.398,
+        -72.633,
+        -3
+       ],
+       "triangles": 1628
+      }
+     ],
+     "samples": [
+      25.87,
+      32.65925,
+      26.963,
+      25.38475,
+      25.63525,
+      20.018,
+      35.38775,
+      23.064
+     ],
+     "median": 25.752625000000002,
+     "version": "2ccc0bab93baa123"
+    },
+    {
+     "root": ".cache/acting-bobbin8",
+     "curve": [
+      {
+       "peck": 0,
+       "mmFromBoardMark": [
+        -3.116,
+        1030.13,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.12,
+       "mmFromBoardMark": [
+        93.897,
+        970.401,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.28,
+       "mmFromBoardMark": [
+        206.326,
+        841.906,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.46,
+       "mmFromBoardMark": [
+        281.447,
+        641.107,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.64,
+       "mmFromBoardMark": [
+        276.223,
+        407.837,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.82,
+       "mmFromBoardMark": [
+        179.474,
+        181.018,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 1,
+       "mmFromBoardMark": [
+        0.004,
+        1.468,
+        -3
+       ],
+       "triangles": 1628
+      }
+     ],
+     "samples": [
+      29.96325,
+      53.9575,
+      24.3215,
+      25.787,
+      21.762,
+      15.507,
+      22.2665,
+      24.59575
+     ],
+     "median": 24.458624999999998,
+     "version": "19b9a7bb289e7568"
+    }
+   ]
+  },
+  {
+   "node": "v24.22.3",
+   "warm": 3,
+   "runs": 8,
+   "sets": 4,
+   "unit": "thread CPU ms per set of seven poses",
+   "timing": [
+    {
+     "root": ".cache/acting-bobbin8",
+     "curve": [
+      {
+       "peck": 0,
+       "mmFromBoardMark": [
+        -3.116,
+        1030.13,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.12,
+       "mmFromBoardMark": [
+        93.897,
+        970.401,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.28,
+       "mmFromBoardMark": [
+        206.326,
+        841.906,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.46,
+       "mmFromBoardMark": [
+        281.447,
+        641.107,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.64,
+       "mmFromBoardMark": [
+        276.223,
+        407.837,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.82,
+       "mmFromBoardMark": [
+        179.474,
+        181.018,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 1,
+       "mmFromBoardMark": [
+        0.004,
+        1.468,
+        -3
+       ],
+       "triangles": 1628
+      }
+     ],
+     "samples": [
+      24.7065,
+      31.6445,
+      24.84475,
+      23.781,
+      24.43125,
+      22.1715,
+      21.279,
+      23.6865
+     ],
+     "median": 24.106125,
+     "version": "19b9a7bb289e7568"
+    },
+    {
+     "root": ".cache/acting-bobbin7",
+     "curve": [
+      {
+       "peck": 0,
+       "mmFromBoardMark": [
+        -3.116,
+        1030.13,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.12,
+       "mmFromBoardMark": [
+        19.251,
+        883.607,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.28,
+       "mmFromBoardMark": [
+        37.704,
+        691.493,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.46,
+       "mmFromBoardMark": [
+        43.967,
+        482.451,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.64,
+       "mmFromBoardMark": [
+        36.675,
+        283.798,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 0.82,
+       "mmFromBoardMark": [
+        18.253,
+        98.1,
+        -3
+       ],
+       "triangles": 1628
+      },
+      {
+       "peck": 1,
+       "mmFromBoardMark": [
+        -8.398,
+        -72.633,
+        -3
+       ],
+       "triangles": 1628
+      }
+     ],
+     "samples": [
+      23.397,
+      30.26975,
+      25.12625,
+      23.6855,
+      23.60925,
+      24.507,
+      18.54625,
+      24.87375
+     ],
+     "median": 24.09625,
+     "version": "2ccc0bab93baa123"
+    }
+   ]
+  }
+ ]
+}
