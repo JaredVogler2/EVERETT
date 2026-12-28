@@ -74,6 +74,11 @@ export function rumour(s: State, p: number, arg: number): void {
   if (s.now % DAY < 240) return;
   let look = social.get(s);
   if (!look) social.set(s, look = new Looker(s));
+  // A call-out or departure can still change who works the launch
+  // after somebody has heard the morning news. Recheck unsettled days
+  // if any of the timetable's append-only logs grew. A held boat or
+  // bus changes in place and discards this calendar in changedTimetable.
+  look.stamp = s.days.n + s.gaps.n + s.boats.n + s.walls.n;
   let room = -1;
   for (let k = 0; k < TIES_EACH && told < 2; k++) {
     const at = a + (start + k * 5) % TIES_EACH, q = P.tTo[at]; if (!q || q === subject || !s.here(q) || P.tWarm[at] < 38 + shy * 2) continue;

@@ -2,10 +2,10 @@
 // Exercise the public API as well as the conflicting-evidence rule itself.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DAY } from '../../src/core/clock.ts';
+import { DAY, START } from '../../src/core/clock.ts';
 import { Town } from '../../src/core/town/index.ts';
 import type { State } from '../../src/core/town/state.ts';
-import { hold, news } from '../../src/core/town/talk.ts';
+import { hold, news, rumour } from '../../src/core/town/talk.ts';
 import { Looker } from '../../src/core/town/day.ts';
 import { id, must, small, town } from './kit.ts';
 
@@ -42,6 +42,36 @@ test('a weaker contradiction does not corroborate and a stronger one can correct
   t.advance(t.now + 15);
   assert.ok(!hold(s,JO,f,0,100,KIT,4));
   assert.deepEqual(heard(t,JO,f),direct);
+});
+
+test('a spare called to the launch cannot use a home telephone left on the morning timetable', () => {
+  const t = small(7), s = state(t), monday = START + 3 * DAY;
+  t.advance(monday + 510);
+  const spare = t.living().find(p => {
+    const job = t.person(p)?.job;
+    return job?.spot === 'wheelhouse' && job.start === 470;
+  })!;
+  assert.ok(spare);
+  const notice = (what: string) => {
+    const made = must(t, { k: 'fact', subject: GUS, what, value: 1, seenBy: [spare] });
+    return t.beliefs(spare).find(b => b.root === made.event)!.fact;
+  };
+  // Both news items use the diary's ordinary final hop. The first
+  // conversation sees a morning when Bram is still on the roll.
+  rumour(s, spare, notice('asked') * 8 + 4);
+  must(t, { k: 'absent', who: id('bram'), at: 'station', until: monday + DAY });
+  const f = notice('changed hours');
+  t.advance(monday + 841);
+  assert.deepEqual(t.present('launch', t.now).filter(p => p.doing === 'working').map(p => p.pid), [spare]);
+
+  const reloaded = Town.unpack(structuredClone(t.pack()));
+  assert.equal(t.digest(), reloaded.digest());
+  for (const world of [t, reloaded]) {
+    rumour(state(world), spare, f * 8 + 4);
+    const calls = world.living().filter(q => heard(world, q, f)?.via === 'phone');
+    assert.deepEqual(calls, [], 'the pilot is on watch');
+  }
+  assert.equal(t.digest(), reloaded.digest());
 });
 
 test('late calls and conversations have awake participants and real rooms', () => {
