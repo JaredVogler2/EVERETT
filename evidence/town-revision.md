@@ -280,3 +280,23 @@ node tools/census.ts --seeds 19 --years 30
 ```
 
 The twelve crossing and dispatch tests passed together. The added whole-service check passed separately on Node 24.22.3.
+
+## The last launch, four towns
+
+28 December 2026, Node 24.22.3, rules 13. On a fresh copy of each town the census looked up everyone ever assigned to the crossing. For every scheduled pair of late trips it compared the person working the wheel at departure and a minute before arrival, in both directions. It checked the number of journeys naming each leg against the passenger counts. A cancelled pair may carry nobody. A sailing pair needs one common pilot in all four observations.
+
+| Seed | Scheduled legs | Tied up | Relief legs | Passenger trips | Faults | 30-year town |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 642 | 8 | 0 | 201 | 0 | `ab6fb87814f767db` |
+| 7 | 13,562 | 132 | 242 | 69,207 | 0 | `f0fbd6acdfd9e591` |
+| 19 | 642 | 0 | 8 | 0 | 0 | `b194316ceaf0824c` |
+| 81 | 1,162 | 0 | 16 | 53 | 0 | `fad1e1c177c38cc0` |
+
+```sh
+for seed in 1 7 19 81
+do
+  node tools/census.ts --seed "$seed" --years 30 --watches --launches
+done
+```
+
+The count covers the last launch in those four histories. A full year without a late service contributes no observations, as happens after some changes in the crossing. The separate watch sample can still find a vacant shift on days when the launch stayed tied up.
