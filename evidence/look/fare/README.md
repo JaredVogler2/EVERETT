@@ -66,3 +66,11 @@ Read across at **kit/token** in Chromium 151.0.7922.34 on 390 × 844 at 2×.
 | The dot on an arm and the near label can disguise a gesture. | Give the far hand a protected area, as for the eyes and drum. |
 | The tall menu masks the upper deck. | It yields a clear exchange at the price of that view. Reducing it further risks shrinking the targets or dropping a choice. |
 | A patch of neck shows at the collar and the knit aliases on the closest approach. | Check the seam and the rib spacing against a close side view. |
+
+## Room for the hand
+
+![Four views in WebKit. The old and revised grip, the decision after examining the bird, and the same hand at rest](wrist.jpg)
+
+From the left, WebKit 26.5 on a simulated 390 × 844 screen at 2×. `8f778783ddc11409` reproduced the obstruction on every frame at the fare. In [the revised frame](after.png) on `fe75ba94a0b1f0f7`, Tolly looks down at Kit’s hand. His fingertips are above Kit's, both clear of **Put it in Jo’s hand**. After he winds the bird, Kit looks back at Jo and lowers the same token. The sun still flattens parts of Tolly's cheek and the pole above him touches his hat in silhouette.
+
+The second build came from another clean install, type check and build. The ten portrait frames had no errors, 127 addresses, 10.03 s to the scene and 171.40 s to the rope. Chromium's portrait run on `3f24ee8151e89d6c` took 7.36 and 243.54 s, also 127 addresses with no errors in 15 frames. On both runs the first tap at the gate turned Kit before he set off on the second. Both returned to state `7461fb5de2a4213e`.

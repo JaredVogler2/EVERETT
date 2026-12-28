@@ -180,7 +180,9 @@ try {
     if (o.through) {
       // The early build lets us walk through the collector. Once he
       // meets the passenger ashore, there is a clear route to his left.
-      await walk(-200.66, 4.58, 'deck', false);
+      // 4.58 minus the stopping allowance is still on the landing
+      // shoe. Take a complete stride past the overlap before checking.
+      await walk(-200.66, 5.18, 'deck', false);
       if (atHead) {
         assert.equal(rows.at(-1).body, 'ferry');
         assert.ok(Math.min(...rows.map(r => r.gap)) > .40, 'Crossed through the collector');
