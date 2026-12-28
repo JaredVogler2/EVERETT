@@ -8,7 +8,7 @@ import type { App } from '../app.ts';
 import type { Frame } from '../host.ts';
 import { linesOf, pairOf } from '../print.ts';
 import { lend, type Settings } from '../settings.ts';
-import { Door, lit, set, type Way } from './door.ts';
+import { Door, lit, type Way } from './door.ts';
 import { button, el, Pad } from './edge.ts';
 import { keepsakes } from './keepsakes.ts';
 import { likes } from './likes.ts';
@@ -174,7 +174,7 @@ export class Edge {
   private first(door: Door, list: Entry[], note?: string) {
     const app = this.app, before = list.find(e => e.slot === 'before' && e.good), ready = this.towns.fresh(FIRST); let played = false;
     const play = async (f: Frame) => { if (played) return; played = app.drawn; await this.enter(f, true); };
-    void ready.then(play).then(() => void startOffline()); void ready.then(() => set(app)).then(() => { if (door.open && app.drawn) app.stage!.render(); });
+    void ready.then(play).then(() => void startOffline());
     const draw = (said?: string) => this.show(door, { note: said, first: { text: 'Begin the evening', go }, more: before ? [this.earlier(door, before, draw)] : [], other: this.other(go) });
     const go = async () => { const f = await ready; try { await this.towns.aside(); } catch (e) { draw((e as Error).message); return; } void play(f); this.begun(); await door.lift(true); }; draw(note);
   }

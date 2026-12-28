@@ -25,7 +25,7 @@ export class Door {
   untouched = true; open = true;
   constructor(app: App) {
     this.app = app; const r = this.root = document.querySelector<HTMLElement>('#door') ?? el('main'); r.id = 'door'; this.wait.setAttribute('role', 'status');
-    r.replaceChildren(r.querySelector('h1') ?? el('h1', '', 'EVERETT'), this.words, this.wait); if (!r.isConnected) document.body.append(r); document.documentElement.classList.add('door'); app.setDown(true);
+    r.replaceChildren(r.querySelector('h1') ?? el('h1', '', 'EVERETT'), this.words, this.wait); if (!r.isConnected) document.body.append(r); document.documentElement.classList.add('door'); app.setDown(true, true);
     this.slowly();
     for (const t of ['pointerdown', 'keydown'] as const) window.addEventListener(t, () => { this.untouched = false; }, { once: true, capture: true });
     // There is one thing to do here, so the two keys everybody tries do it.
@@ -71,5 +71,3 @@ export class Door {
 const named = (): boolean => !!document.querySelector('.card.over.on');
 /** The picture has come all the way up. Or it has had long enough. */
 export async function lit(ms = 6000): Promise<void> { const t = performance.now(); while (look.uFade.value > .02 && performance.now() - t < ms) await rest(50); }
-/** The first evening is ready to be seen, and all that is left is to raise the lights. */
-export async function set(app: App, ms = 60_000): Promise<void> { const t = performance.now(); while (app.drawn && !named() && performance.now() - t < ms) await rest(80); }

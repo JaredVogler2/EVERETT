@@ -154,7 +154,10 @@ html:has(dialog[open]) .notice { visibility: hidden; }
 .contrast .yes:hover, .contrast .yes:focus-visible { background: #fff; color: #000; }
 .contrast .yes:focus-visible { outline-color: #fff; }
 .contrast .down-said { mask-image: none; }
-.still .down[open] { animation: none; } .still #door, .still #door *, .still #door::before { transition-duration: .01s; }
+.still .down[open] { animation: none; }
+/* A nonzero duration by itself transitions every inherited size on the
+   way down to the buttons. One change in print must mean one layout. */
+.still #door, .still #door *, .still #door::before { transition: none; }
 @media (forced-colors: active) {
   #door, .down, .down[open], .down:not([data-at=""]), .gone, .notice { background: Canvas; } #door::before { background: Canvas; } #door.lit { background: linear-gradient(transparent 30%, Canvas 52%); } .notice { border: 1px solid CanvasText; }
   .yes, .cap-next { border: 2px solid ButtonText; } .down-said { -webkit-mask-image: none; mask-image: none; }

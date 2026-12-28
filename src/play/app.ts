@@ -72,9 +72,9 @@ export class App {
       console.error(e);
     } finally { this.reader.wait(false); }
   }
-  private shut = false; private stale = false;
+  private shut = false; private covered = false; private stale = false;
   /** Put the game down. Nothing moves and nothing is heard until it is picked up again. */
-  setDown(on: boolean) { if (this.shut === on) return; this.shut = on; this.stale = true; this.ui.inert = on; document.documentElement.classList.toggle('held', on); this.rest(); }
+  setDown(on: boolean, covered = false) { if (this.shut === on && this.covered === covered) return; this.shut = on; this.covered = covered; this.stale = true; this.ui.inert = on; document.documentElement.classList.toggle('held', on); this.rest(); }
   private rest() {
     this.lateFrames = 0;
     const stopped = this.shut || document.hidden, ms = performance.now();
@@ -369,7 +369,10 @@ export class App {
     this.last = now;
     if (this.paused && this.drawn) { this.lateFrames = 0; return; }
     if (this.shut) {
-      if (this.drawn) { this.stage!.held(this.stale); this.stale = false; }
+      // A pause panel shows the held scene. The frontispiece covers it
+      // completely. Start preparing the town in the workers, but leave
+      // its first reflection and draw until the player opens the door.
+      if (this.drawn && !this.covered && this.frame) { this.stage!.held(this.stale); this.stale = false; }
       return;
     }
     if (this.drawn) this.govern(raw);

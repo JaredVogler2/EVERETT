@@ -1,0 +1,90 @@
+#!/usr/bin/env node
+// Keep the first town in the game worker's queue. There is nothing
+// for the camera to see until it arrives. Exercise the actual WebGL
+// path, including the choice to switch to words on the front page.
+// node tools/opening-check.mjs [--url http://127.0.0.1:4181/] [--webkit] [--read] [--prepared]
+import assert from 'node:assert/strict';
+import { parseArgs } from 'node:util';
+import { chromium, webkit } from 'playwright';
+import { angle, slow } from './gl.mjs';
+
+const { values: options } = parseArgs({ options: {
+  url: { type: 'string', default: 'http://127.0.0.1:4181/' },
+  webkit: { type: 'boolean' }, read: { type: 'boolean' }, prepared: { type: 'boolean' },
+} });
+const target = new URL(options.url);
+target.search = 'silent&tier=medium';
+const browser = options.webkit
+  ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE ?? webkit.executablePath() })
+  : await chromium.launch({ args: angle });
+try {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2,
+    isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  p.setDefaultTimeout(slow || 240000);
+  const issues = [];
+  p.on('pageerror', e => issues.push(e.message));
+  p.on('request', r => {
+    const url = new URL(r.url());
+    if (/^https?:$/.test(url.protocol) && url.origin !== target.origin) issues.push(r.url());
+  });
+  await p.addInitScript(() => {
+    const send = Worker.prototype.postMessage;
+    Worker.prototype.postMessage = function (msg, ...rest) {
+      if (msg?.ask?.k !== 'start') return send.call(this, msg, ...rest);
+      if (window.deliverStart) throw Error('More than one start');
+      window.deliverStart = () => send.call(this, msg, ...rest);
+    };
+    const see = new MutationObserver(() => {
+      if (document.querySelector('#door .yes')) {
+        window.buttonAt = performance.now();
+        see.disconnect();
+      }
+    });
+    see.observe(document, { childList: true, subtree: true });
+  });
+  const reply = await p.goto(target.href, { waitUntil: 'domcontentloaded' });
+  assert.equal(reply.status(), 200);
+  const start = p.getByRole('button', { name: options.read ? /Read it instead/ : /Begin the evening/ });
+  await start.waitFor();
+  await p.waitForFunction(() => !!window.deliverStart);
+  const before = await p.evaluate(async () => {
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+    const e = globalThis.everett;
+    return { build: document.querySelector('meta[name=everett]').content,
+      button: Math.round(window.buttonAt), seen: Math.round(performance.now()),
+      waiting: e.down && !e.frame, drawn: e.drawn, frames: e.stage?.frame,
+      calls: e.stage?.renderer.info.render.calls };
+  });
+  console.log(browser.browserType().name(), browser.version(), before);
+  assert.ok(before.waiting && before.drawn, 'Expected the front page with WebGL available');
+  assert.equal(before.frames, 0, 'Drew the empty stage behind the front page');
+  if (options.prepared) {
+    await p.evaluate(() => window.deliverStart());
+    await p.waitForFunction(() => !!globalThis.everett?.frame);
+    const behind = await p.evaluate(async () => {
+      for (let i = 0; i < 12; i++) await new Promise(requestAnimationFrame);
+      return { waiting: everett.down, frames: everett.stage.frame, ms: Math.round(performance.now()) };
+    });
+    console.log('first town ready', behind);
+    assert.ok(behind.waiting);
+    assert.equal(behind.frames, 0, 'Drew the first town behind an opaque title');
+    await start.tap();
+  } else {
+    await start.tap();
+    await p.locator('#door.going .door-wait:not(:empty)').waitFor();
+    assert.equal(await p.evaluate(() => everett.stage.frame), 0, 'Still waiting for the first scene');
+    await p.evaluate(() => window.deliverStart());
+  }
+  await p.locator('#door').waitFor({ state: 'detached' });
+  await p.waitForFunction(() => !!globalThis.everett?.frame);
+  const after = await p.evaluate(() => ({ at: Math.round(performance.now()), key: everett.frame.view.key,
+    mode: everett.settings.mode, held: everett.down, frames: everett.stage.frame }));
+  console.log('entered', after);
+  assert.equal(after.held, false);
+  assert.equal(after.mode, options.read ? 'read' : 'stage');
+  if (options.read) assert.equal(after.frames, 0);
+  else assert.ok(after.frames > 0);
+  assert.deepEqual(issues, []);
+} finally {
+  await browser.close();
+}

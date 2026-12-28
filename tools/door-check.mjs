@@ -54,6 +54,12 @@ try {
       e.settings.text = large ? 2 : 1;
       e.wear();
       const root = document.querySelector('#door');
+      // In reduced motion a change of text size must reach all children
+      // together. A duration alone can start a transition on every
+      // inherited property, rewrapping the button under a finger.
+      const font = el => parseFloat(getComputedStyle(el).fontSize);
+      const sizes = () => [document.body, root, ...root.querySelectorAll('.door-words, .yes, .act')].map(font);
+      const first = sizes();
       const poster = getComputedStyle(root, '::before').backgroundImage;
       const match = poster.match(/url\(["']?([^"')]+)["']?\)/);
       if (match) {
@@ -66,8 +72,13 @@ try {
         const {x,y,width:w,height:h} = b.getBoundingClientRect();
         return {x,y,w,h};
       });
-      return {buttons, print: !!match, hidden: root.scrollWidth > root.clientWidth + 1, scroll: root.scrollHeight > root.clientHeight + 1};
+      return {buttons, first, last: sizes(), print: !!match, hidden: root.scrollWidth > root.clientWidth + 1, scroll: root.scrollHeight > root.clientHeight + 1};
     }, {large, contrast});
+    for (const sizes of [info.first, info.last]) {
+      const [body, door, words, main, alt] = sizes;
+      assert.ok(body > 0 && [door, words, main / 1.2, alt].every(px => Math.abs(body - px) < 1),
+        name + ' should respect text size immediately in reduced motion, got ' + sizes.join('/'));
+    }
     assert.equal(info.print, !contrast, name + ' cover');
     assert.equal(info.hidden, false, name + ' horizontal scroll');
     assert.equal(info.buttons.length, 2);
