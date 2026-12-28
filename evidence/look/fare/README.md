@@ -98,3 +98,23 @@ Chromium 151, same revised build. The trace passed all six changes of hand at bo
 The new check measures the angle from the forward axis of the left eye bone to the brass, looking from the midpoint between the eyes. For each release it samples from 100 ms before to just under 150 ms after, and requires at least one sample within 12° and all samples finite. This is a check on the pose, with some parallax at close range.
 
 In Chromium 151 at 30 steps/s and low, Jo's error at the change of grip on `sail-give` fell from 55.13° to 3.93°. On a repeat it was 4.42°. In the filmed WebKit take it was 5.37°. The four routes passed all six handovers in Chromium at both 30 and 60 steps/s. The angles at release on the final two traces ranged from 0.28° to 4.42° at 30 and 0.48° to 4.50° at 60. The exact animation phase varies between launches. The test of the world-space target in `node --test --test-name-pattern='brass face' test/people-touch.test.ts` failed on the original and passed after the change.
+
+## The boat struck on the fare · December 28
+
+The trip out to the gangway exposed the worst fault in these pictures. At the exact instant Kit has to give away a fare, the fare looked like a hole burnt through a hand. In order of distraction I also saw Jo’s bag strap disappearing through a pocket, a weak contact shadow under the brass, Jo looking past Kit, hair ending in hard clumps, the crop at Jo’s head, hard corners in the raincoat, Bram offering a palm well above the boat, a very dark post and too much water where a phone player might look for Jo. The arrows point to her but the opening composition in portrait leaves her out.
+
+| First draw | Old brass · `794092e912ec09e1` | Worn brass · `fe7c2bb79ed01167` |
+| --- | --- | --- |
+| 1280 × 720 | [![Before](dark-hall.png)](dark-hall.png) | [![After](tarnish-hall.png)](tarnish-hall.png) |
+| 390 × 844 at 2× | [![Before](dark-phone.png)](dark-phone.png) | [![After](tarnish-phone.png)](tarnish-phone.png) |
+
+The full images above are untouched. Below are five consecutive details of the old draw over five of the new, kept at capture size. Each row advances a thirtieth of a second at a time. The ferry, stack and two runs of waves can now be read in shadow. The upper edge still breaks into steps on the low tier.
+
+![Five desktop draws before and after](strike-hall.png)
+![Five portrait draws before and after](strike-phone.png)
+
+Two static builds, identical view. Run `LP_NUM_THREADS=1 node tools/album.mjs out token --url http://127.0.0.1:4242/ --screen hall --tier low --run 5 --webkit` and repeat with `phone` and with the other build. Seed 1, Kit at `yardPier`, minute 412934, `kit/token`, player camera. WPE WebKit 26.5 on Linux with software graphics, EPYC 9V74 virtual host. Paused WebGL readbacks under the native controls. The 1× desktop used 1280 × 720 backing pixels, portrait emulation used 585 × 1266. No lost contexts, GL errors or missing steps. Individual captures after the first took 7.9–19.1 seconds on a busy machine. These are inspection frames. They cannot establish a playing rate or phone performance.
+
+The old steel response at full metalness lost almost all its light to the dark reflection. The relief now takes a smoother finish than the low field, both with some diffuse return for tarnish. Same mesh, shader and texture. No added light. Before waiting for the capture, the album projects the 14 mm radius and reads a small square inside the rim. Median of (R + 2G + B) / 4 in displayed bytes across the five shots went from 1.5 to 32.25–36.75 on desktop (19 × 19 pixels) and from 2.75 to 55.25–60.25 in portrait (23 × 23). These are local pixel values. The worker settled at slightly different times in each build, 23.72 and 27.45 seconds on desktop, 29.92 and 19.37 in portrait. Portrait drew the same 46 / 67 alternating calls before and after. Desktop varied from 58 / 80 to 57–58 / 79 as the rest of the scene changed. A single frozen image of the rim would miss that variation.
+
+`npm run typecheck` and `node --test --test-isolation=none test/{surfaces,prop-lifetime,shop}.test.ts` passed, 12 tests. The new check failed with the old finish. It checks for two distinct roughnesses, returned diffuse light and zero emission.

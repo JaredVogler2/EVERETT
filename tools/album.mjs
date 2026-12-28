@@ -118,10 +118,31 @@ try {
             if (!i) s.render();
             e.step(i ? 1 / fps : .001, true);
             const g = s.renderer.getContext(), r = s.renderer.info;
-            if (globalThis.freezeFrame) await globalThis.freezeFrame(g.canvas, g);
             const m = { gl: g.getError(), lost: g.isContextLost(),
               calls: r.render.calls, triangles: r.render.triangles, textures: r.memory.textures, shapes: r.memory.geometries,
               time: e.time, gaze: [e.eye.yaw, e.eye.pitch] };
+            // Track the centre of Kit's 28 mm fare, in both backing pixels
+            // and screen fractions. Compare only the interior, clear of skin
+            // and of glints on the rim. Keep the actual picture alongside.
+            if (e.frame.view.key === 'kit/token') {
+              const centre = e.things.point('token')?.clone();
+              if (!centre) throw Error('Missing fare');
+              const rim = centre.clone().setFromMatrixColumn(s.camera.matrixWorld, 0).multiplyScalar(.014).add(centre).project(s.camera);
+              centre.project(s.camera);
+              const w = g.drawingBufferWidth, h = g.drawingBufferHeight;
+              const x = (centre.x + 1) * .5, y = (1 - centre.y) * .5, radius = (rim.x - centre.x) * .5 * w;
+              const r = Math.floor(.38 * radius), n = 2 * r + 1;
+              if (r < 1 || Math.min(x, 1 - x) * w <= r || Math.min(y, 1 - y) * h <= r) throw Error('Fare outside view');
+              const pixels = new Uint8Array(n * n * 4), values = [];
+              g.readPixels(Math.floor(x * w) - r, Math.floor((1 - y) * h) - r, n, n, g.RGBA, g.UNSIGNED_BYTE, pixels);
+              for (let j = 0; j < pixels.length; j += 4) values.push((pixels[j] + 2 * pixels[j + 1] + pixels[j + 2]) / 4);
+              values.sort((a, b) => a - b);
+              m.fare = { x, y, w, h, radius, n, quantiles: [.1, .5, .9].map(q => values[Math.floor(q * values.length)]) };
+              m.gl = m.gl || g.getError();
+            }
+            // freezeFrame awaits a decode. Read the backing pixels above
+            // in the draw task, before a compositor can clear the buffer.
+            if (globalThis.freezeFrame) await globalThis.freezeFrame(g.canvas, g);
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
             return m;
           }, { i, fps });

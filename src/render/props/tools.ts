@@ -8,7 +8,10 @@ const BLUE = TAPE;
 
 /** Twenty-eight millimetres of brass. A boat on one side, and a number nearly rubbed off the other. */
 export function token(o?: Options): Mesh {
-  const k = new Shop(120), R = 14, T = 2.3, worn = clamp(num(o, 'worn', 0.6)), hi: Paint = { ...S.brass, c: blend(0xd2a550, 0xe3bd6c, worn), vary: 0 }, low: Paint = { ...S.brass, c: 0x7d5a2a, vary: 0 }, field: Paint = { ...S.brass, c: 0xb4883d, vary: 0 }, z = T / 2;
+  const k = new Shop(120), R = 14, T = 2.3, worn = clamp(num(o, 'worn', 0.6)), z = T / 2;
+  const hi: Paint = { ...S.brass, v: 1, c: blend(0xd2a550, 0xe3bd6c, worn), vary: 0 };
+  const low: Paint = { ...S.brass, v: 2, c: 0x7d5a2a, vary: 0 };
+  const field: Paint = { ...low, c: 0xb4883d };
   // Struck a little off centre, then forty years of change.
   const rim = Array.from({ length: 40 }, (_, i): V2 => { const a = i / 40 * TAU, r = R * (1 + 0.006 * Math.sin(a * 3 + 1) - (Math.abs(a - 5.1) < 0.12 ? 0.03 : 0)); return [r * Math.cos(a), r * Math.sin(a)]; });
   k.push(); const ring = (q: number, y: number, dx = 0) => rim.map(([x, v]): V3 => [x * q + dx, v * q, y]);

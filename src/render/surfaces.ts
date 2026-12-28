@@ -106,6 +106,10 @@ set(M.ground, 13, { base: 'brick', rough: .84, map: 'flat', ...HARD, rim: .2 });
 set(M.rope, 0, { base: 'rope', rough: .88 });
 set(M.paper, 0, { base: 'paper', rough: .78 });
 set(M.brass, 0, { base: 'steel', rough: .30, metal: 1, bump: .6 });
+// Old fare brass. Tarnish scatters some light even when it reflects the
+// dark wheelhouse. Hands burnish the relief but cannot reach the field.
+set(M.brass, 1, { base: 'steel', rough: .33, metal: .67, bump: .55 });
+set(M.brass, 2, { base: 'steel', rough: .48, metal: .61, bump: .8 });
 set(M.stone, 0, { base: 'cast', rough: .84, map: 'wall' });
 set(M.stone, 1, { base: 'cast', rough: .84, map: 'wall' });
 set(M.stone, 2, { base: 'stucco', rough: .82, map: 'wall', under: { base: 'cast', c: 0x8d857a, rough: .88 }, mask: 'stucco', wear: .06, rim: .2 });

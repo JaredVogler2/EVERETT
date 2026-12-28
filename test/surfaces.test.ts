@@ -2,7 +2,22 @@
 import assert from 'node:assert/strict'; import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'; import { test } from 'node:test';
 import { careOf, CARE, ageOf } from '../src/render/care.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
-import { LAYERS, REAL, SKINS, TILE } from '../src/render/surfaces.ts';
+import { LAYERS, M, REAL, SKINS, TILE } from '../src/render/surfaces.ts';
+import { PROPS } from '../src/render/props/index.ts';
+
+test('in shadow the fare still returns light from the field and the struck boat', () => {
+  for (const coin of [PROPS.token({ state: 'palm' }), PROPS.token({ down: 1 }), PROPS.token({ far: 1 })]) {
+    const finishes = new Set<number>();
+    for (let i = 0; i < coin.aux.length; i += 4) {
+      const id = coin.aux[i], skin = SKINS[id];
+      assert.equal(id & 15, M.brass);
+      assert.equal(coin.aux[i + 1], 0, 'the token cannot glow');
+      assert.ok(skin.metal && skin.metal > .5 && skin.metal < .85, 'polish without losing diffuse light');
+      finishes.add(skin.rough);
+    }
+    assert.ok(finishes.size > 1, 'the high points wear smooth before the recesses');
+  }
+});
 
 const here = new URL('../public/matter/', import.meta.url), book = JSON.parse(readFileSync(new URL('matter.json', here), 'utf8')) as Record<string, { at: number; tile: [number, number]; relief: number; rough: number; bytes: number }>;
 test('every surface has its picture, in its place, at its size', () => {
