@@ -16,9 +16,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 
 /* What you could do, on the things you would do it to. */
 .handles { position: absolute; inset: 0; }
-.pin { position: absolute; left: 0; top: 0; pointer-events: auto; display: grid; grid-template-columns: 22px auto auto; align-items: center; column-gap: 8px; min-height: 44px; max-width: min(23em, 78vw); padding: 6px 13px 7px 5px; border-radius: 22px; text-align: left; line-height: 1.22; background: var(--shade); color: var(--paper); opacity: 0; transition: opacity .35s, background .15s; will-change: transform; }
+.pin { position: absolute; left: 0; top: 0; pointer-events: auto; display: grid; grid-template-columns: 22px auto auto; align-items: center; column-gap: 8px; min-height: 44px; max-width: min(23em, 78vw); padding: 6px 13px 7px 5px; border-radius: 22px; text-align: left; line-height: 1.22; background: var(--shade); color: var(--paper); opacity: 0; transition: background .15s; will-change: transform; }
 /* Before layout all the buttons occupy the same top corner. Keep their
-   measurements, but do not offer them to a finger or keyboard there. */
+   measurements, but do not offer them to a finger or keyboard there.
+   Handles already staggers the labels. Reveal each at full opacity in
+   the first frame it accepts input, even after a long layout stall. */
 .pin:not(.on) { visibility: hidden; }
 .pin.on { opacity: 1; }
 .pin:hover, .pin:focus-visible { background: rgba(6, 12, 15, .93); z-index: 3; }

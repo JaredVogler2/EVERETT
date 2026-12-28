@@ -50,11 +50,12 @@ try {
       await new Promise(r => setTimeout(r, 850));
       e.step(.01, false);
       const shown = pins.filter(b => b.classList.contains('on') && getComputedStyle(b).visibility === 'visible').length;
+      const opacity = pins.map(b => Number(getComputedStyle(b).opacity));
       const box = cord.getBoundingClientRect();
       const x = box.left + box.width / 2, y = box.top + box.height / 2;
       click();
       h.nudge(x, y);
-      return { exposed, early, shown, picked, x, y };
+      return { exposed, early, shown, opacity, picked, x, y };
     } finally { h.onpick = pick; }
   });
   console.log('before layout and after a slow frame', arrival);
@@ -62,6 +63,7 @@ try {
   assert.deepEqual(arrival.early, []);
   assert.equal(arrival.shown, 6);
   assert.deepEqual(arrival.picked, ['cord', 'cord']);
+  assert.ok(arrival.opacity.every(a => a >= .99), 'An active choice is still transparent after a slow frame');
   await p.evaluate(() => {
     const e = window.everett;
     window.check = () => {
