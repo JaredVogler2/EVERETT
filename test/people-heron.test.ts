@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Mesh, Vector3 } from 'three';
+import { Mesh, Raycaster, Vector3 } from 'three';
 import { contestBird, fair, fairCrank } from '../src/render/pieces/landing/fair.ts';
 import { Theatre } from './theatre.ts';
 
@@ -33,7 +33,16 @@ test('the heron strikes the worn spot on the board without passing through it', 
     if (tip.y < .5) swing = Math.max(swing, Math.hypot(tip.x, tip.z));
     previous = tip.y;
   }
-  // The little dish is 60 mm wide and sits 1.5 mm proud of the wood.
-  assert.ok(Math.hypot(tip.x, tip.z) < .005 && Math.abs(tip.y - .0015) < .0005, 'missed the dish');
   assert.ok(swing > .15, 'the neck telescoped instead of swinging');
+  // The little dish is slightly raised in the middle. Check the actual
+  // triangles under the bill in case somebody moves or reshapes the dish.
+  assert.ok(Math.hypot(tip.x, tip.z) < .005, 'missed the middle of the dish');
+  const stand = set.land.parts.get('fair')!.mesh;
+  stand.updateWorldMatrix(true, false);
+  const above = tip.clone().add(board);
+  above.y += .01;
+  const ray = new Raycaster(above, new Vector3(0, -1, 0), 0, .025);
+  const [dish] = ray.intersectObject(stand, false);
+  assert.ok(dish && dish.point.y > board.y + .001, 'no raised dish here');
+  assert.ok(Math.abs(dish.distance - .01) < .0001, 'bill did not meet the dish');
 });

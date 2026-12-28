@@ -4,15 +4,32 @@
 // stage, crowd, audio, asset loading or timing of the game loop.
 // node tools/people/phrase.mjs .cache/control .cache/retake
 // node tools/people/phrase.mjs --meal .cache/control .cache/retake
+// node tools/people/phrase.mjs --fair .cache/control .cache/retake
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshBasicMaterial, Object3D, Vector3 } from 'three';
 
-async function ensemble(root, meal) {
+async function ensemble(root, scene) {
   const load = file => import(pathToFileURL(resolve(root, 'src', file + '.ts')));
   const { makeFigure } = await load('render/people/figure');
   const { castId, principal } = await load('core/cast');
-  if (meal) {
+  if (scene === 'fair') {
+    const { Theatre } = await import(pathToFileURL(resolve(root, 'test/theatre.ts')));
+    const { fair, fairCrank, contestBird } = await load('render/pieces/landing/fair');
+    const { Actors } = await load('play/actors');
+    const { Pulse } = await load('play/pulse');
+    const set = new Theatre({ fair, fairCrank, fairHeron: contestBird }).set;
+    await set.scene('fair', 18, [['fair', { stage: 'during' }]]);
+    set.still = false;
+    const c = principal(castId('wren')), look = name => set.where(name).at.clone();
+    const actors = new Actors(set, makeFigure, new Pulse(), look);
+    actors.people = { [c.id]: { ...c, age: c.age + 18, seed: Math.imul(c.id, 2654435761) >>> 0 } };
+    const { fig } = actors.put(c.id, 'fair.crank', { act: 'crank', at: 'fair.handle' });
+    const eye = look('from.fair').add(new Vector3(0, 1.5, 0));
+    // The bike arm is driven by the cast member and followed in world space.
+    return { root, players: [{ update: dt => actors.update(dt, eye), root: fig.root, dispose: () => actors.dispose() }] };
+  }
+  if (scene === 'meal') {
     const { kitchen } = await load('render/pieces/yard/kitchen');
     const { Actors } = await load('play/actors');
     const { Pulse } = await load('play/pulse');
@@ -29,7 +46,7 @@ async function ensemble(root, meal) {
       actors.act(c.id, 'eat', undefined, true);
       return f;
     });
-    return { root, diners };
+    return { root, players: diners };
   }
   const { PROPS } = await load('render/props/index');
   const { ferryHouse } = await load('render/pieces/ferry');
@@ -79,11 +96,10 @@ async function ensemble(root, meal) {
   return { root, dell, band };
 }
 
-const roots = process.argv.slice(2), meal = roots[0] === '--meal';
-if (meal) roots.shift();
+const roots = process.argv.slice(2), solo = ['--meal', '--fair'].includes(roots[0]) ? roots.shift().slice(2) : null;
 if (!roots.length) throw Error('Give one or more source directories');
 const casts = [];
-for (const root of roots) casts.push(await ensemble(root, meal));
+for (const root of roots) casts.push(await ensemble(root, solo));
 const count = 660, warm = 1200, runs = 8;
 function measure(players, frames) {
   const start = process.threadCpuUsage();
@@ -95,9 +111,9 @@ function measure(players, frames) {
   return (user + system) / frames;
 }
 const report = { node: process.version, fps: 30, count, warm, runs, unit: 'main thread CPU microseconds per update' };
-for (const scene of meal ? ['meal'] : ['rail', 'rest', 'playing']) {
-  const rows = casts.map(({ root, dell, band, diners }) => {
-    const players = diners ?? (scene === 'rail' ? [dell] : band.map(({ f, act }) => {
+for (const scene of solo ? [solo] : ['rail', 'rest', 'playing']) {
+  const rows = casts.map(({ root, dell, band, players: fixed }) => {
+    const players = fixed ?? (scene === 'rail' ? [dell] : band.map(({ f, act }) => {
       f.act(act + (scene === 'rest' ? 'Rest' : ''), { loop: true });
       return f;
     }));
@@ -114,7 +130,7 @@ for (const scene of meal ? ['meal'] : ['rail', 'rest', 'playing']) {
     return { root, median: (all[runs / 2 - 1] + all[runs / 2]) / 2, values };
   });
 }
-for (const { dell, band, diners } of casts) {
-  for (const fig of diners ?? [dell, ...band.map(({ f }) => f)]) fig.dispose();
+for (const { dell, band, players } of casts) {
+  for (const fig of players ?? [dell, ...band.map(({ f }) => f)]) fig.dispose();
 }
 console.log(JSON.stringify(report, null, 2));
