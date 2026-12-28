@@ -82,12 +82,19 @@ export class Ground {
     return hit;
   }
   /** One stride. Slides along walls, climbs steps, will not walk off an edge. */
-  stride(p: { x: number; y: number; z: number }, dx: number, dz: number): boolean {
+  stride(p: { x: number; y: number; z: number }, dx: number, dz: number, heads: readonly V3[] = NONE): boolean {
     const far = Math.hypot(dx, dz), n = Math.max(1, Math.ceil(far / .12)); let went = false;
     for (let i = 0; i < n; i++) {
       for (const [a, b] of [[dx / n, dz / n], [dx / n, 0], [0, dz / n]] as const) {
         if (!a && !b) continue; const q = { x: p.x + a, y: p.y, z: p.z + b }; this.clear(q);
         const f = this.floor(q.x, q.z, p.y); if (!f || p.y - f.y > STEP + .12 || this.low(q.x, f.y, q.z)) continue;
+        // Keep a shoulder's breadth between heads on this floor. If
+        // somebody leans into the gap, always allow a step back out.
+        if (heads.some(([x, y, z]) => {
+          if (y - f.y < .4 || y - f.y > 2.3) return false;
+          const d = (q.x - x) ** 2 + (q.z - z) ** 2;
+          return d < (2 * GIRTH) ** 2 && d < (p.x - x) ** 2 + (p.z - z) ** 2;
+        })) continue;
         if ((q.x - p.x) * dx + (q.z - p.z) * dz <= 1e-7) continue;
         p.x = q.x; p.z = q.z; p.y = f.y; went = true; break;
       }

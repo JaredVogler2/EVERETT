@@ -38,6 +38,21 @@
   background: rgba(6, 15, 19, .92);
   color: var(--paper);
 }
+/* At the fare the hands occupy the bottom of the frame and the
+   collector's eyes, the middle. Give the list the sky above them.
+   Keep the pause corner clear even on short landscapes. */
+#ui > .handles.column.offering {
+  top: calc(var(--top) + 50px);
+  bottom: auto;
+  max-height: max(88px, calc(39% - var(--top) - 50px));
+}
+@media (max-height: 510px) {
+  #ui > .handles.column.offering {
+    top: var(--top);
+    right: calc(var(--side) + 50px);
+    max-height: max(88px, calc(39% - var(--top)));
+  }
+}
 .handles.column .pin {
   position: relative;
   width: 100%;

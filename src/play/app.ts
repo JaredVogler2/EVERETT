@@ -39,7 +39,6 @@ import { Governor, thisOne } from './govern.ts';
 import { Grip, isDoor } from './grip.ts';
 import { toyFor } from './toys.ts';
 import { Things } from './things.ts';
-import { inward } from './ground.ts';
 
 /** The parts other workshops make. Anything missing is simply left out. */
 export interface Parts { sound: Sound; figure?: MakeFigure; hands?: () => Hands; look?: (id: number, age: number, seed: number, pron?: Pronoun, kin?: number) => Look; shop: (() => Worker) | null; game: (() => Worker) | null; /** Works out the light in rooms. Without it they are lit by rule of thumb. */ mill?: (() => Worker) | null }
@@ -114,9 +113,14 @@ export class App {
       return r.spool.tall;
     }, folk: () => this.crowd?.here ?? [] });
     this.crowd = new Crowd({ stage: s, set: this.set, eye: this.eye, actors: this.actors, performer: this.performer, make, sculpt: this.parts.figure ? o => shop.person(o) : null, ask: (spots, t, most) => { this.loose.stop(); return this.link.ask({ k: 'crowd', spots, t, most }); }, who: (pid, k) => this.known(pid, k), frame: () => this.frame?.desk ? null : this.frame, still: () => this.still });
+    this.eye.neighbours = () => {
+      const heads = this.performer.heads();
+      this.crowd.faces(p => heads.push([p.x, p.y, p.z]));
+      return heads;
+    };
     this.rewind = new Rewind({ ui: this.ui, stage: s, set: this.set, eye: this.eye, actors: this.actors, things: this.things, crowd: this.crowd, performer: this.performer, sound: this.sound, pulse: this.pulse, curtain: this.curtain, captions: this.captions, handles: this.handles, plate: this.plate, make, sculpt: this.parts.figure ? o => shop.person(o) : null, who: (pid, k) => this.known(pid, k), still: () => this.still, act: a => { if (!this.busy) void this.submit(a); } }); this.set.extra = out => { this.things.lamps(out); if (this.rewind.on) this.rewind.loft.lamps(out); }; s.scene.add(this.loose.hang().mesh);
     this.handles.onpick = (a, seen) => this.pick(a, seen); this.handles.onpoint = a => { this.pointed = a?.on ?? null; if (a?.on && !this.held && this.eye.idle > 2.5 && document.activeElement instanceof HTMLButtonElement && matchMedia('(hover: none)').matches === false && document.activeElement.matches(':focus-visible')) this.eye.attend(() => this.performer.sight(a.on!), { rate: 2 }); };
-    this.input = new Input(this.canvas, { look: (x, y) => { if (this.grip.drag(-x / 2.2)) return; this.eye.drag(x, y); this.handles.turning(.24); this.hint.classList.remove('on'); this.looked = true; }, tap: (x, y) => this.tap(x, y), key: (k, e) => this.key(k, e), recenter: () => this.recenter(), first: () => void this.sound.unlock(), pick: d => this.cycle(d), choose: () => { if (this.performer.playing) { this.hurry(); return; } const b = document.activeElement; if (b instanceof HTMLButtonElement) b.click(); else this.handles.focusFirst(); }, back: () => this.back() });
+    this.input = new Input(this.canvas, { zoom: by => this.zoom(by), look: (x, y) => { if (this.grip.drag(-x / 2.2)) return; this.eye.drag(x, y); this.handles.turning(.24); this.hint.classList.remove('on'); this.looked = true; }, tap: (x, y) => this.tap(x, y), key: (k, e) => this.key(k, e), recenter: () => this.recenter(), first: () => void this.sound.unlock(), pick: d => this.cycle(d), choose: () => { if (this.performer.playing) { this.hurry(); return; } const b = document.activeElement; if (b instanceof HTMLButtonElement) b.click(); else this.handles.focusFirst(); }, back: () => this.back() });
     this.input.off = this.shut || document.hidden; void s.dress(); this.auto = !tier && this.settings.tier === 'auto'; let fitted: ReturnType<typeof setTimeout> | undefined; const fit = () => { s.resize(this.canvas.clientWidth, this.canvas.clientHeight); this.stale = true; if (this.seam.on) { clearTimeout(fitted); fitted = setTimeout(() => this.performer.refit(), 260); } }; new ResizeObserver(fit).observe(this.canvas); fit(); this.wear(); light.uFade.value = 1;
     this.canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); this.paused = true; }); this.canvas.addEventListener('webglcontextrestored', () => { this.paused = false; this.stale = true; });
     return true;
@@ -199,6 +203,7 @@ export class App {
   private pick(a: Act, seen: boolean) {
     this.chose = performance.now();
     if (this.busy || this.performer.playing) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; }
+    if (this.eye.travelling) this.eye.land();
     if (!seen && a.on && !(this.frame?.desk && this.performer.place === 'under') && !(a.on === 'me' && this.frame?.desk)) { const on = a.on; this.handles.turning(1.1); this.eye.attend(() => this.performer.point(on), { force: true, rate: 3.4 }); return; }
     if (a.play || a.weigh || isDoor(a)) void this.hold(a); else { if (a.on && !a.on.startsWith('me.') && !this.frame?.desk) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
   }
@@ -209,6 +214,17 @@ export class App {
   private gripOff() { if (this.grip.toy) this.chose = performance.now(); this.grip.close(); }
   private back() { if (!this.held || this.grip.toy?.begun) return; const id = this.held.id; this.performer.release(); this.held = null; this.gripOff(); if (this.frame) { this.handles.show(this.frame.view.acts); this.ui.querySelector<HTMLButtonElement>(`.pin[data-id="${id}"]`)?.focus({ preventScroll: true }); } }
   private cycle(d: 1 | -1) { const b = [...this.ui.querySelectorAll<HTMLButtonElement>('.pin, .grip button')]; if (!b.length) return; const i = b.indexOf(document.activeElement as HTMLButtonElement); b[(i + d + b.length) % b.length]?.focus({ preventScroll: true }); }
+  /** A closer look costs no story time. Keep browser zoom shortcuts
+   * and scripted close-ups independent of the player's lens. */
+  private zoom(by: number) {
+    if (!this.drawn || !this.frame || this.frame.desk || this.busy || this.held ||
+        this.performer.playing || this.eye.flying || !this.handles.count) return false;
+    this.looked = true;
+    this.hint.classList.remove('on');
+    this.handles.turning(.3);
+    this.eye.inspect(by);
+    return true;
+  }
   /** Look back where the scene began. Don't move anybody, turn a page,
    * spend time, or interrupt the business in the player's hands. */
   private recenter() {
@@ -240,6 +256,7 @@ export class App {
     if (!this.drawn) return this.reader.key(e) || (k === 'Escape' ? (this.ondoor(null), true) : false);
     if (k === 'Escape') { if (this.held && !this.grip.toy?.begun) this.back(); else this.ondoor(null); return true; } if (this.rewind.key(k)) return true;
     if (k.toLowerCase() === 'r' && !this.held && !this.frame?.desk) { if (!e.repeat) this.recenter(); return true; }
+    if (k === '+' || k === '=' || k === '-') return this.zoom(k === '-' ? -.25 : .25);
     if (/^[1-9]$/.test(k) && !this.held) return e.repeat || this.handles.key(Number(k));
     if ((k === ' ' || k === 'Enter') && this.performer.playing) { this.hurry(); return true; }
     if (k === ' ' && e.target === document.body) { if (this.held) this.grip.press(); return true; }
@@ -252,14 +269,13 @@ export class App {
     const r = this.canvas.getBoundingClientRect(); if (this.handles.nudge(x - r.left, y - r.top)) return; const dir = new Vector3((x - r.left) / r.width * 2 - 1, 1 - (y - r.top) / r.height * 2, .5).unproject(this.stage!.camera).sub(this.eye.at).normalize(), p = this.eye.at.clone();
     for (let s = 0; s < 260; s++) {
       p.addScaledVector(dir, .16); const f = this.set.ground.floor(p.x, p.z, p.y + .1, .3); if (f && p.y - f.y < .12) {
-        const here = this.eye.world(), way = this.set.ground.way([here.x, here.y, here.z], [p.x, f.y, p.z]), end = way[way.length - 1]; if (Math.hypot(end[0] - p.x, end[2] - p.z) > 1.5) return;
-        let l = 0; for (let i = 1; i < way.length; i++) l += Math.hypot(way[i][0] - way[i - 1][0], way[i][2] - way[i - 1][2]); const b = Object.values(this.set.bodies).find(o => o.deck === f.deck) ?? this.set.land, frame = b === this.eye.body ? b : this.set.land;
-        if (frame !== this.eye.body) { this.eye.yaw += this.eye.body.deck.ry - frame.deck.ry; this.eye.feet.set(...inward(frame.deck, here.x, here.y, here.z)); this.eye.body = frame; } void this.eye.travel(way.map(q => inward(frame.deck, ...q)), frame, l / 2.1); return;
+        this.eye.walkTo([p.x, f.y, p.z]);
+        return;
       }
     }
   }
   /** Walking up to a thing that only asks to be walked to. */
-  private arrive() { if (this.busy || this.held || this.performer.playing || !this.frame) return; const at = this.eye.world(); for (const a of this.handles.acts) if (a.walk && a.on && !a.off) { const w = this.set.where(a.on); if (Math.hypot(w.at.x - at.x, w.at.z - at.z) < 1.1 && Math.abs(w.at.y - at.y) < 2.4) { void this.submit(a); return; } } }
+  private arrive() { if (this.busy || this.held || this.performer.playing || !this.frame) return; const at = this.eye.world(); for (const a of this.handles.acts) if (a.walk && a.on && !a.off) { const w = this.set.where(a.on); if (Math.hypot(w.at.x - at.x, w.at.z - at.z) < 1.1 && Math.abs(w.at.y - at.y) < 2.4) { this.eye.land(); void this.submit(a); return; } } }
 
   // ---- drawing
   private v = new Vector3();
@@ -337,7 +353,7 @@ export class App {
     if (!this.performer.playing && (this.input.forward || this.input.side) && !this.held) { const v = (this.input.quick ? 3.7 : 1.75) * dt; if (this.eye.step(this.input.forward * v, this.input.side * v)) this.arrive(); } else if (this.eye.travelling && !this.performer.playing) this.arrive();
     this.pulse.tick(fast); this.rewind.before(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.rewind.after(fast); this.rewind.foot(); if (this.view) { const c = this.stage!.camera, v = this.view; c.position.set(...v.at); c.up.set(0, 1, 0); c.lookAt(...v.to); if (v.fov) { c.fov = v.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); } this.performer.between.update(dt); this.loose.update(dt, this.stage!.camera, this.canvas.clientHeight, this.still); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
     if (this.view && this.hands) this.hands.root.visible = false;
-    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? Math.max(this.seam.tall, this.rewind.spool.tall) + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box, this.bodies); this.captions.update(fast); this.hold2(w, h);
+    const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? Math.max(this.seam.tall, this.rewind.spool.tall) + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box, this.bodies, this.things.mine.R === 'token'); this.captions.update(fast); this.hold2(w, h);
     this.hear(); follow(this.sound.beat ?? null, dt); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; { const y = this.eye.feet.y; this.stage!.footing = this.eye.body === this.set.bodies.land && y > 2.02 && y < 2.5 ? LAND.bankTop : null; }
     // Still mode freezes shader time, but uploads and lamp fades must finish.
     if (draw) { this.set.rollFreight(); this.stage!.render(this.still ? dt : undefined); }

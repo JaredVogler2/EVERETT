@@ -15,7 +15,7 @@ const {values} = parseArgs({ options: {
   angles:{type:'string'},
 } });
 const url = new URL(values.url), wait = slow || 240000;
-const browser = values.webkit ? await webkit.launch({ executablePath: webkit.executablePath() }) : await chromium.launch({ args: angle });
+const browser = values.webkit ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE ?? webkit.executablePath() }) : await chromium.launch({ args: angle });
 const p = await browser.newPage({
   viewport:{width:390,height:844}, hasTouch:true, isMobile:true, deviceScaleFactor:2,
   serviceWorkers:'block',
@@ -81,6 +81,63 @@ try {
     }
     throw new Error('No clear glass at ' + x);
   }, x);
+  // Zoom through the real input path. A two-finger spread must not
+  // count as a walk or a choice. WebKit's Playwright driver has no
+  // multi-touch stream, so run that part with Chromium only.
+  const lens = () => p.evaluate(async () => {
+    await looks.pass(1.5);
+    return { fov: everett.stage.camera.fov, at: everett.eye.feet.toArray(), // relative to the rising and falling deck
+      key: everett.frame.view.key, t: everett.frame.view.t, controls: window.check().xy.length };
+  });
+  const normal = await lens();
+  const checkZoom = async (from, to) => {
+    const state = await lens();
+    assert.equal(state.key, 'nell/look');
+    assert.equal(state.t, before);
+    assert.equal(state.controls, 6);
+    assert.deepEqual(state.at, normal.at);
+    const scale = state.fov / normal.fov;
+    assert.ok(scale >= from && scale <= to, 'lens ' + JSON.stringify({ ...state, scale, plain: normal.fov }));
+    return state.fov;
+  };
+  let wheel;
+  if (!values.webkit) { // mobile WebKit does not implement mouse wheels
+    await p.mouse.move(154, await glass(154));
+    // Chromium's emulated phone converts wheel deltas to CSS pixels.
+    // Wait for the event itself before stepping the lens.
+    await p.evaluate(() => {
+      window.rolled = new Promise(resolve => everett.canvas.addEventListener('wheel', e => resolve(e.deltaY), { once: true }));
+    });
+    await p.mouse.wheel(0, -310 * await p.evaluate(() => devicePixelRatio));
+    console.log('Wheel delta', await p.evaluate(() => window.rolled));
+    wheel = await checkZoom(.69, .73);
+    await p.keyboard.press('r');
+    await checkZoom(.99, 1.01);
+  }
+  await p.keyboard.press('=');
+  const key = await checkZoom(.91, .94);
+  await p.keyboard.press('-');
+  await checkZoom(.99, 1.01);
+  let pinch;
+  if (!values.webkit) {
+    const client = await p.context().newCDPSession(p);
+    const cy = await p.evaluate(() => {
+      for (let y = 90; y < innerHeight - 110; y += 12) {
+        if ([130,260].every(x => document.elementFromPoint(x,y) === everett.canvas)) return y;
+      }
+      throw Error('No room for a second thumb');
+    });
+    for (const [type, radius] of [['touchStart',65], ['touchMove',89], ['touchMove',136], ['touchEnd',0]]) {
+      const touchPoints = radius ? [-1,1].map((s, id) => ({x:195 + s*radius, y:cy, id})) : [];
+      await client.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await p.evaluate(() => looks.pass(.07));
+    }
+    await client.detach();
+    pinch = await checkZoom(.69, .74);
+    await p.keyboard.press('r');
+    await checkZoom(.99, 1.01);
+  }
+  console.log('Field of view', { plain: normal.fov, wheel, key, pinch });
   // Dragging, a still press on empty glass, and R. Even with automatic
   // turning disabled the deliberate action should face the authored mark.
   for (const mode of ['full', 'still']) {

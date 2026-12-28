@@ -19,18 +19,20 @@ function controls(t: TestContext) {
     buttons: Array.from({length: 16}, (_, i) => ({ pressed: i === 11 && pad.click })),
   }] : []);
   restore(performance, 'now', () => at);
-  const events: string[] = [];
+  const events: string[] = [], zoom: number[] = [];
   const input = new Input(glass as unknown as HTMLElement, {
+    zoom: by => { zoom.push(by); return true; },
     look: () => events.push('look'), tap: () => events.push('tap'), recenter: () => events.push('home'),
     first: () => {}, key: () => false, pick: () => {}, choose: () => {}, back: () => {},
   });
   t.after(() => input.dispose());
   return {
-    input, events, pad, sky,
+    input, events, pad, sky, zoom,
+    wheel: (deltaY: number, ctrlKey = false) => !glass.dispatchEvent(Object.assign(new Event('wheel', {cancelable: true}), {deltaY, ctrlKey, deltaMode: 0})),
     wait: (dt: number) => at += dt,
     key: (key: string) => sky.dispatchEvent(Object.assign(new Event('keydown'), {key,shiftKey:true})),
-    send: (type: string, id = 1, y = 120) => glass.dispatchEvent(Object.assign(new Event(type), {
-      pointerId: id, pointerType: 'touch', clientX: 30, clientY: y,
+    send: (type: string, id = 1, y = 120, x = 30) => glass.dispatchEvent(Object.assign(new Event(type), {
+      pointerId: id, pointerType: 'touch', clientX: x, clientY: y,
     })),
   };
 }
@@ -80,4 +82,55 @@ test('an unplugged stick cannot keep walking and clicking the right stick recent
   pad.live = false; input.update(.03);
   assert.equal(input.forward,0); assert.equal(input.side,0);
   assert.deepEqual(events,['home']);
+});
+
+test('spreading and closing two fingers zooms without walking, turning or tapping', t => {
+  const { input, events, send, zoom } = controls(t);
+  for (const axis of ['vertical', 'horizontal']) {
+    const start = zoom.length;
+    const p = (type: string, id: number, d: number) =>
+      send('pointer' + type, id, axis === 'vertical' ? 200 + d : 200, axis === 'vertical' ? 130 : 130 + d);
+    p('down', 1, -55); p('down', 2, 55);
+    p('move', 1, -90); input.update(.016);
+    assert.equal(input.forward, 0, 'one half of the gesture arrives first');
+    p('move', 2, 90); input.update(.016);
+    assert.ok(zoom[start] > 0);
+    assert.equal(input.forward, 0);
+    p('move', 2, 38); p('move', 1, -38); input.update(.016);
+    assert.ok(zoom.at(-1)! < 0);
+    assert.equal(input.forward, 0);
+    p('up', 2, 38); p('move', 1, -35); p('up', 1, -35);
+    assert.deepEqual(events, []);
+  }
+});
+
+test('two thumbs moving together still walk and a cancellation cannot leave a live zoom', t => {
+  const { input, events, send, zoom, sky } = controls(t);
+  for (const offset of [0, 100]) {
+    send('pointerdown', 1, 200, 50); send('pointerdown', 2, 200 + offset, 95);
+    send('pointermove', 1, 151, 50); send('pointermove', 2, 151 + offset, 95);
+    input.update(.016);
+    assert.ok(input.forward > 0);
+    send('pointercancel', 1);
+    send('pointerup', 2);
+    assert.equal(input.forward, 0);
+    assert.deepEqual(zoom, []);
+  }
+  send('pointerdown', 1, 200, 50); send('pointerdown', 2, 200, 120);
+  send('pointermove', 1, 200, 22);
+  sky.dispatchEvent(new Event('blur'));
+  send('pointermove', 2, 200, 192); input.update(.1);
+  assert.deepEqual(zoom, []);
+  assert.deepEqual(events, []);
+});
+
+test('a mouse wheel can inspect a detail without stealing browser page zoom', t => {
+  const { input, zoom, wheel } = controls(t);
+  assert.equal(wheel(-120), true);
+  assert.equal(wheel(120), true);
+  assert.ok(zoom[0] > 0 && zoom[1] < 0);
+  assert.equal(wheel(-120, true), false);
+  input.off = true;
+  assert.equal(wheel(-120), false);
+  assert.equal(zoom.length, 2);
 });

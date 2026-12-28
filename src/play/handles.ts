@@ -85,7 +85,7 @@ export class Handles {
   focusFirst() { this.pins[0]?.el.focus({ preventScroll: true }); }
 
   /** Lay them out beside what they belong to, clear of it, of one another and of everybody's face. */
-  update(dt: number, find: (a: Act) => Seen | null, w: number, h: number, quick = false, avoid: readonly Disc[] = [], card: Rect | null = null, bodies: readonly Rect[] = []) {
+  update(dt: number, find: (a: Act) => Seen | null, w: number, h: number, quick = false, avoid: readonly Disc[] = [], card: Rect | null = null, bodies: readonly Rect[] = [], offering = false) {
     if (this.reconsider && this.now + dt >= this.reconsider) {
       this.reconsider = 0;
       if (this.column) this.refit();
@@ -93,7 +93,10 @@ export class Handles {
     if (w !== this.width || h !== this.height) { this.refit(); this.width = w; this.height = h; }
     this.now += dt;
     const tall = w < 620, compact = (w <= 360 && h <= 680 || h <= 430) && this.pins.some(p => p.act.brief);
-    const foot = this.foot || (tall && !compact ? 118 : 96);
+    // The fare stays in the open hand below the choices. Edge lists are
+    // laid out first, so they need the same clearance as labels on people.
+    this.root.classList.toggle('offering', offering);
+    const foot = Math.max(this.foot || (tall && !compact ? 118 : 96), offering ? h * .285 : 0);
     const near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
     for (const p of this.pins) {
       const s = p.act.on ? find(p.act) : null;
@@ -132,7 +135,7 @@ export class Handles {
     // All of a list is as wide as its longest line, so it reads as one thing.
     // Where the two sides would run into each other, as they do on a phone, the shorter list stands on top of the longer.
     const span = (l: Pin[]) => Math.max(0, ...l.map(p => Math.max(p.w, 44))), tower = (l: Pin[]) => l.reduce((s, p) => s + Math.max(p.h, 44), 0), clash = left.length > 0 && right.length > 0 && span(left) + span(right) + GAP > w, low = tower(left) >= tower(right) ? left : right;
-    const stack = (list: Pin[], side: -1 | 1) => { if (!list.length) return; const whole = list.reduce((s, p) => s + Math.max(p.h, 44), 0), W = Math.max(44, ...list.map(p => p.w)), out = W + 8, up = broad && w / 2 - broad / 2 < out ? deep : 0; let y = Math.max(60, h - foot - (tall || up ? 8 : -30) - up - whole - (clash && list !== low ? tower(low) : 0)); for (const p of list) { const m = `${Math.ceil(W)}px`; if (p.el.style.minWidth !== m) p.el.style.minWidth = m; keep(p, side < 0 ? 0 : w - W, y, W); y += Math.max(p.h, 44); } };
+    const stack = (list: Pin[], side: -1 | 1) => { if (!list.length) return; const whole = list.reduce((s, p) => s + Math.max(p.h, 44), 0), W = Math.max(44, ...list.map(p => p.w)), out = W + 8, up = broad && w / 2 - broad / 2 < out ? deep : 0; let y = Math.max(60, h - foot - (tall || up || offering ? 8 : -30) - up - whole - (clash && list !== low ? tower(low) : 0)); for (const p of list) { const m = `${Math.ceil(W)}px`; if (p.el.style.minWidth !== m) p.el.style.minWidth = m; keep(p, side < 0 ? 0 : w - W, y, W); y += Math.max(p.h, 44); } };
     stack(left, -1); stack(right, 1);
     // On a crowded table a thing says what it is only when it is pointed at.
     const words = near.filter(p => {
@@ -145,7 +148,7 @@ export class Handles {
     let sum = 0; for (const l of lists) sum += l[0].vx * 1.7 + l[0].vy; const rest = Math.abs(sum - this.sum) < .6 * lists.length, was = this.calm; this.sum = sum; this.calm = rest ? this.calm + dt : 0; const fresh = lists.some(l => !l[0].aim) || was < .4 && this.calm >= .4;
     // In a short landscape view the first instruction fits on one
     // line. Use the spare room to point to Dell below his fingers.
-    const reserve = compact && !tall && !this.foot ? 82 : foot;
+    const reserve = compact && !tall && !this.foot && !offering ? 82 : foot;
     const spots = place(lists.map(l => ({
       x: l[0].vx, y: l[0].vy, rx: l[0].rx,
       ry: compact && l[0].act.on === 'ferry.cord' ? l[0].ry / 3 : l[0].ry,

@@ -22,6 +22,8 @@ Open `http://127.0.0.1:4181`. A mouse, a keyboard or a finger is enough. There i
 
 **On a phone**, on the same Wi-Fi: run `npx vite preview --host --port 4181` instead of the last line, and open the address it prints after "Network". Turn the phone either way. The game saves by itself. Over an address like that it can't be kept for playing offline, which browsers only allow on `https`.
 
+Drag to look around. Pinch on the scene, scroll the mouse wheel, or press `+` and `-` to look closer. Hold an empty part of the view or press `R` to face the scene again. When you’re on foot, tap open ground, slide two fingers together up or down, or use `W A S D` to walk. Use Tab and Enter to choose.
+
 If a picture is too much for the machine, the door offers the same game in words. In the pause there are settings for sound, motion, text size and picture quality.
 
 For a desktop copy you can open without a server, run `npm run portable` and open `dist/EVERETT.html`. Before moving that file or changing browsers, choose **Pause → Your town → Take it with you**. On the other side choose **Bring one in**. The [runbook](docs/RUNBOOK.md) covers settings, install paths and offline play.

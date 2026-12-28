@@ -25,7 +25,7 @@ let browser;
 try {
   await site.listen();
   const url = 'http://127.0.0.1:' + site.httpServer.address().port;
-  browser = values.webkit ? await webkit.launch({ executablePath: webkit.executablePath() }) : await chromium.launch({ args: ['--disable-gpu'] });
+  browser = values.webkit ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE ?? webkit.executablePath() }) : await chromium.launch({ args: ['--disable-gpu'] });
   const page = await browser.newPage({
     hasTouch: true, reducedMotion: 'reduce', deviceScaleFactor: 1,
     viewport: { width: 390, height: 844 },
@@ -105,7 +105,8 @@ try {
   }, acts);
   const issues = [];
   let layouts = 0, trays = 0;
-  for (const [width,height] of [[390,844],[844,390],[320,568],[568,320],[360,740],[1280,720],[1440,900]]) {
+  const sizes = [[390,844],[844,390],[320,568],[568,320],[360,740],[1280,720],[1440,900]];
+  for (const [width,height] of sizes) {
     await page.setViewportSize({ width, height });
     const notch = width === 844;
     for (const scale of [1,2,1]) {
@@ -142,8 +143,67 @@ try {
   await page.evaluate(() => { window.draw({scale:2,pose:'crowd'}); window.handles.key(1); });
   await page.keyboard.press('Enter');
   assert.deepEqual(await page.evaluate(() => window.log), [['cord',false],['cord',true],['quay',true],['quay',true]]);
+  // The first offer, the other side of the river with Bram collecting,
+  // and Kit looking up after putting the wind-up bird away.
+  let offers = 0;
+  for (const pilot of ['sail', 'wait']) {
+    const g = Game.create(rig(), 1, 'nell');
+    for (let i = 0; i < 24 && g.view.key !== 'kit/token'; i++) {
+      g.act(g.view.key === 'nell/bell' ? pilot : g.view.key === 'kit/breath' ? 'wait' : g.suggest());
+    }
+    assert.equal(g.view.key, 'kit/token');
+    for (const turn of [false, true]) {
+      if (turn) g.act('heron');
+      await page.evaluate(acts => handles.show(acts), g.view.acts);
+      for (const [width,height] of sizes) {
+        await page.setViewportSize({width, height});
+        for (const scale of [1, 2]) {
+          const out = await page.evaluate(({scale, turn, acts}) => {
+            const w = innerWidth, h = innerHeight, style = document.documentElement.style;
+            style.setProperty('--text', String(scale));
+            style.setProperty('--side', w === 844 ? '48px' : '12px');
+            style.setProperty('--low', '34px');
+            handles.refit();
+            const mark = ({id}) => {
+              const free = id === 'heron', jo = id !== 'keep';
+              const front = free || turn === jo;
+              return { x:w * (free ? .5 : jo ? .74 : .52), y:h * (free ? .74 : jo ? .52 : .56),
+                side: jo ? 1 : -1, front, free, rx:free ? 10 : 36, ry:free ? 10 : 66, hem:!free, far:2 };
+            };
+            for (let i = 0; i < 8; i++) handles.update(.31, mark, w, h, true,
+              [{x:w * (turn ? .74 : .52), y:h * .49, r:28}], null, [], true);
+            const column = handles.root.classList.contains('column');
+            const failures = [], buttons = [...handles.root.querySelectorAll('button')];
+            if (buttons.length !== acts.length) failures.push('lost a choice');
+            const tray = handles.root.getBoundingClientRect();
+            if (column && (tray.bottom > h * .415 || tray.top < 0 || tray.height < 44)) failures.push('tray over eyes');
+            if (column && tray.right > w - (w === 844 ? 48 : 12) - 45 && tray.top < 56) failures.push('tray over pause');
+            for (const [i, b] of buttons.entries()) {
+              const id = b.dataset.id;
+              if (!b.getAttribute('aria-label').includes(acts[i].say) || id !== acts[i].id) failures.push(id + ' name');
+              b.focus({preventScroll:true});
+              const r = b.getBoundingClientRect(), root = handles.root.getBoundingClientRect();
+              const x = (r.left + r.right) / 2, y = (Math.max(r.top,root.top) + Math.min(r.bottom,root.bottom)) / 2;
+              // Use the border box for size. Subtracting two transformed
+              // edges can turn a 44px button into 43.99997px.
+              if (b.offsetWidth < 44 || b.offsetHeight < 44 || !b.contains(document.elementFromPoint(x,y))) failures.push(id + ' reach ' + [b.offsetWidth,b.offsetHeight,x,y]);
+              if (r.left < -1 || r.right > w+1) failures.push(id + ' width');
+              for (const span of b.querySelectorAll('span')) {
+                const text = span.getBoundingClientRect();
+                if (text.width && (text.left < r.left - 1 || text.right > r.right + 1 || span.scrollWidth > span.clientWidth + 1)) failures.push(id + ' ' + span.className + ' overflow');
+              }
+              if (Math.min(root.bottom,r.bottom) > h * .735 && r.left < w * .71 && r.right > w * .53) failures.push(id + ' palm');
+            }
+            return {column, failures};
+          }, {scale, turn, acts: g.view.acts});
+          if (out.failures.length) issues.push([pilot,width,height,scale,turn,out]);
+          offers++;
+        }
+      }
+    }
+  }
   assert.deepEqual(errors, []);
-  console.log(browser.browserType().name(), browser.version(), { layouts, trays, problems: issues.length });
+  console.log(browser.browserType().name(), browser.version(), { layouts, trays, offers, problems: issues.length });
   if (issues.length) console.error(JSON.stringify(issues, null, 2));
   assert.equal(issues.length, 0);
 } finally {

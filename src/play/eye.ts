@@ -34,7 +34,7 @@ export class Eye {
   private over = { x: 0, y: 0 }; aside = { x: 0, y: 0 };
   private stride = 0; private pace = 0; moving = false;
   private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; home: boolean; pass?: (k: number) => void; done: () => void } | null = null;
-  private route: { way: V3[]; i: number; v: number; body: Body; done: () => void } | null = null;
+  private route: { way: V3[]; i: number; v: number; body: Body; tap?: boolean; done: () => void } | null = null;
   /** On the way from somebody to somebody else: which way, how far along it, and how far the picture was from where it ought to begin. */
   private way: { p: Passage; k: number; off: Vector3; yaw: number; pitch: number; roll: number; lens: number } | null = null; private now: Pose = { at: new Vector3(), yaw: 0, pitch: 0, lens: 1, t: 0 };
   readonly at = new Vector3(); readonly ahead = new Vector3(0, 0, 1); private dt = 0;
@@ -98,6 +98,7 @@ export class Eye {
   /** How far off centre a point is, in radians, and whether it is in the picture. */
   off(p: Vector3): number { const d = this.toward(p); return Math.hypot(turnBy(this.yaw, d.yaw), d.pitch - this.pitch); }
   focus(k: number) { this.zoomTo = k; }
+  inspect(by: number) { this.zoomTo = clamp(this.zoomTo + by, 0, 1); }
   private near: { at: () => Vector3; across: number; up: number; clip?: number } | null = null; private closer = 0; private nearer = 1;
   /** Look closely at something: so much of what is round it, meters across and up, and hardly anything else, until you look somewhere else. */
   peer(at: (() => Vector3) | null, across = .5, up = .5, clip?: number) { this.near = at ? { at, across, up, clip } : null; }
@@ -124,13 +125,51 @@ export class Eye {
   land() { this.way = null; const f = this.flight; this.flight = null; if (f) { f.pass?.(1); f.done(); } const r = this.route; this.route = null; r?.done(); }
   /** Whoever is in a hurry walks faster. */
   hasten() { if (this.route) this.route.v = Math.max(this.route.v, 5); }
+  /** A tap is a request to walk there, not a scripted move. Follow the
+   * deck if both feet and target are on it. Check again at every step
+   * in case somebody moves or the way closes. */
+  walkTo(to: V3) {
+    if (!this.free) return false;
+    const g = this.set.ground, start = this.world(), floor = g.floor(to[0], to[2], to[1]);
+    if (!floor) return false;
+    const path = g.way([start.x, start.y, start.z], to), end = path[path.length - 1];
+    if (Math.hypot(end[0] - to[0], end[2] - to[2]) > 1.5 || start.distanceToSquared(this.aim.set(...end)) < .15 ** 2) return false;
+    const body = floor.deck === this.body.deck ? this.body : this.set.land;
+    const way = g.past(path, this.neighbours()).map(p => inward(body.deck, ...p));
+    this.route = { way, i: 0, v: 2.1, body, tap: true, done: () => {} };
+    return true;
+  }
+  /** Only visible neighbours can block free movement. Scripted travel
+   * has its own timing and marks for meeting somebody at arm's length. */
+  neighbours: () => V3[] = () => [];
+  private followTap(r: NonNullable<Eye['route']>, dt: number) {
+    const heads = this.neighbours();
+    let left = dt * r.v, turn = this.idle > 1 && !this.turnTo;
+    // Divide a full stride evenly. A tiny floating-point remainder
+    // would otherwise look like a step stopped by an obstacle.
+    while (left > .0004 && r.i + 1 < r.way.length) {
+      const [x, , z] = outward(r.body.deck, ...r.way[r.i + 1]);
+      const p = this.world(this.aim), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
+      if (d < .035) { r.i++; continue; }
+      const step = Math.min(left / Math.ceil(left / .12), d);
+      if (!this.shift(dx / d * step, dz / d * step, heads)) { this.route = null; return; }
+      left -= step;
+      if (turn && d > .4) {
+        const target = Math.atan2(dx, dz) - this.body.deck.ry;
+        this.yaw += turnBy(this.yaw, target) * ease(2.6, dt);
+        this.pitch += (-.03 - this.pitch) * ease(1.6, dt);
+        turn = false;
+      }
+    }
+    if (r.i + 1 >= r.way.length) this.route = null;
+  }
   /** The player's own legs. f forward, s to the side, metres. */
   step(f: number, s: number): boolean {
     if (!this.free) return false; const a = this.yaw + this.body.deck.ry, dx = Math.sin(a) * f - Math.cos(a) * s, dz = Math.cos(a) * f + Math.sin(a) * s;
     return this.shift(dx, dz);
   }
-  private shift(dx: number, dz: number): boolean {
-    const w = outward(this.body.deck, this.feet.x, this.feet.y, this.feet.z), p = { x: w[0], y: w[1], z: w[2] }, went = this.set.ground.stride(p, dx, dz); if (!went) return false;
+  private shift(dx: number, dz: number, heads = this.neighbours()): boolean {
+    const w = outward(this.body.deck, this.feet.x, this.feet.y, this.feet.z), p = { x: w[0], y: w[1], z: w[2] }, went = this.set.ground.stride(p, dx, dz, heads); if (!went) return false;
     this.leanTo = null; this.stand(p.x, p.y, p.z); this.stride += Math.hypot(p.x - w[0], p.z - w[2]); this.pace = 1; return true;
   }
   private stand(x: number, y: number, z: number) { const f = this.set.ground.floor(x, z, y + .05), b = f ? Object.values(this.set.bodies).find(o => o.deck === f.deck) : undefined; if (b && b !== this.body) { this.yaw += this.body.deck.ry - b.deck.ry; this.body = b; } this.feet.set(...inward(this.body.deck, x, y, z)); }
@@ -147,7 +186,7 @@ export class Eye {
       this.yaw += dy * e; this.pitch += dp * e; if (!t.hold && Math.hypot(dy, dp) < .012) this.turnTo = null;
     }
     if (this.limit) { const [f, r, a, b] = this.limit, d = turnBy(f, this.yaw); if (Math.abs(d) > r) this.yaw = f + r * Math.sign(d); this.pitch = clamp(this.pitch, a, b); }
-    this.zoom += (this.zoomTo - this.zoom) * ease(3.2, dt); this.place(time);
+    this.zoom += (this.zoomTo - this.zoom) * (this.still ? 1 : ease(3.2, dt)); this.place(time);
     if (this.way) this.borne(this.way); else if (this.flight) this.glide(dt); if (this.hold) this.stay(this.hold);
   }
   private stay(h: { at: Vector3; to: Vector3; fov: number }) { const cam = this.camera; cam.position.copy(h.at); cam.up.copy(UP); cam.lookAt(h.to); cam.updateMatrixWorld(true); this.at.copy(h.at); this.ahead.copy(h.to).sub(h.at).normalize(); if (Math.abs(cam.fov - h.fov) > .02) { cam.fov = h.fov; cam.updateProjectionMatrix(); } }
@@ -159,7 +198,8 @@ export class Eye {
     this.ahead.set(0, 0, -1).applyQuaternion(cam.quaternion); this.at.copy(cam.position);
   }
   private follow(dt: number) {
-    const r = this.route!; let left = r.v * dt; const here = this.feet;
+    const r = this.route!; if (r.tap) { this.followTap(r, dt); return; }
+    let left = r.v * dt; const here = this.feet;
     while (left > 0 && r.i < r.way.length - 1) {
       const to = r.way[r.i + 1], dx = to[0] - here.x, dy = to[1] - here.y, dz = to[2] - here.z, l = Math.hypot(dx, dy, dz);
       if (l <= left) { here.set(...to); left -= l; r.i++; continue; }

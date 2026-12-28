@@ -317,7 +317,7 @@ export class Performer {
   }
   private lookedAt = '';
   /** Where everybody else's heads are just now, so as not to walk through one. */
-  private heads(): [number, number, number][] { const c = this.c, out: [number, number, number][] = []; for (const a of c.actors.cast.values()) { const p = a.pid !== c.actors.you && a.fig.root.visible ? c.actors.point(a.pid, 'eyes') : null; if (p) out.push([p.x, p.y, p.z]); } return out; }
+  heads(): [number, number, number][] { const c = this.c, out: [number, number, number][] = []; for (const a of c.actors.cast.values()) { const p = a.pid !== c.actors.you && a.fig.root.visible ? c.actors.point(a.pid, 'eyes') : null; if (p) out.push([p.x, p.y, p.z]); } return out; }
   /** Your own legs, along the floor, at the pace the moment needs. */
   async walk(mark: Handle, speed: number, stance?: Tableau['you']['stance'], look?: Handle) {
     const c = this.c, w = c.set.where(mark), from = c.eye.world(), f = c.set.ground.floor(from.x, from.z, from.y + .1), end = c.set.ground.floor(w.at.x, w.at.z, w.at.y + .3), way = c.set.ground.past(c.set.ground.way([from.x, f?.y ?? from.y, from.z], [w.at.x, end?.y ?? w.at.y, w.at.z]), this.heads());
