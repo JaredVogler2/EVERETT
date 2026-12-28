@@ -3,8 +3,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PerspectiveCamera } from 'three';
+import { dress, LAYOUT } from '../src/play/layout.ts';
+import { PIECES } from '../src/render/pieces/index.ts';
 import { Eye } from '../src/play/eye.ts';
-import { Ground } from '../src/play/ground.ts';
+import { Ground, inward } from '../src/play/ground.ts';
 import { BERTH, plank, updateGangway } from '../src/play/ride.ts';
 import { Body, type TownSet } from '../src/play/set.ts';
 import type { V3 } from '../src/render/kit.ts';
@@ -30,7 +32,7 @@ function rig() {
     assert.equal(eye.travelling, false);
     return eye.world();
   };
-  return { x, eye, neighbours, tick, finish, land, board, ferry };
+  return { x, eye, neighbours, tick, finish, land, board, ferry, ground };
 }
 
 test('walking stops at the collector, even at a sprint, but Kit can step away and board when he moves', () => {
@@ -59,6 +61,94 @@ test('a tap can walk around a neighbour in the square, without cutting through t
   }
   assert.ok(Math.abs(eye.world().x - x - 2) < .05);
   assert.ok(eye.free);
+});
+
+function landing() {
+  const land = new Body('land'), ferry = new Body('ferry'), ground = new Ground();
+  for (const body of [land, ferry]) {
+    const parts = LAYOUT.filter(e => body === land ? e.piece === 'yardPier' : e.area === 'ferry')
+      .map(entry => ({ entry, cut: PIECES[entry.piece](entry.opt) }));
+    dress(body.deck, parts);
+    if (body === ferry) Object.assign(body.deck, BERTH.ferry.west);
+    ground.add(body.deck);
+  }
+  const ramp = ground.add(plank('west'));
+  updateGangway(ramp, ferry.deck, false, 0);
+  const set: Pick<TownSet, 'land' | 'bodies' | 'ground' | 'now'> = {
+    land, bodies: { land, ferry }, ground, now: { place: 'pier', area: 'yard', way: '', year: 0, low: false },
+  };
+  return { land, ferry, ground, ramp, set };
+}
+
+test('the turn off the ferry keeps a shoulder clear of the collector all the way back to Jo', () => {
+  const { land, ferry, ramp, set } = landing();
+  const [x, y, z] = land.deck.marks['pier.tolly'].at;
+  const target = land.deck.marks['pier.kit'].at;
+  // The grid has a bend beside his shoulder on one side of this
+  // millimetre, and on the deck side of the hinge on the other.
+  for (const dx of [-.06991, -.07012, -.15, 0, .08]) for (const lean of [-.055, 0, .04]) {
+    const eye = new Eye(new PerspectiveCamera(), set as TownSet);
+    eye.neighbours = () => [[x + lean, y + 1.54, z + .055]];
+    eye.body = ferry;
+    eye.feet.set(...inward(ferry.deck, ramp.x + dx, 1.557, 5.08002));
+    eye.still = true;
+    assert.ok(eye.walkTo(target));
+    for (let j = 0; j < 120 && eye.travelling; j++) {
+      eye.update(1 / 30, j / 30);
+      const p = eye.world();
+      assert.ok(Math.hypot(p.x - x - lean, p.z - z - .055) >= .48);
+    }
+    assert.ok(!eye.travelling && eye.body === land);
+    const p = eye.world();
+    assert.ok(Math.hypot(p.x - target[0], p.z - target[2]) < .12,
+      'from ' + dx + ' with lean ' + lean + ' stopped at ' + p.x + ', ' + p.z);
+  }
+});
+
+test('the whole mouth of the west gangway leads back to the fare, past two people', () => {
+  const { land, ferry, ground, ramp, set } = landing();
+  const target = land.deck.marks['pier.kit'].at, eye = new Eye(new PerspectiveCamera(), set as TownSet);
+  eye.still = true;
+  let runs = 0;
+  for (const z of [4.86, 5.08, 5.19, 5.48, 6.1, 7.7, 9.25, 12.2]) for (let n = -14; n <= 14; n++) {
+    const x = ramp.x + n * .21, y = ground.open(x, z, 1.57);
+    if (y === null) continue;
+    for (const lean of [-.055, .018]) {
+      const heads: V3[] = ['pier.jo', 'pier.tolly'].map(key => {
+        const [x, y, z] = land.deck.marks[key].at;
+        return [x + lean, y + 1.54, z + .055];
+      });
+      eye.neighbours = () => heads;
+      eye.body = ferry;
+      eye.feet.set(...inward(ferry.deck, x, y, z));
+      assert.ok(eye.walkTo(target));
+      for (let i = 0; i < 400 && eye.travelling; i++) {
+        eye.update(1 / 30, i / 30);
+        const p = eye.world();
+        for (const [a, , b] of heads) assert.ok(Math.hypot(a - p.x, b - p.z) >= .48);
+      }
+      assert.ok(!eye.travelling && eye.body === land);
+      const p = eye.world();
+      assert.ok(Math.hypot(p.x - target[0], p.z - target[2]) < .12, 'started at ' + x + ', ' + z);
+      runs++;
+    }
+  }
+  assert.ok(runs >= 140, 'only ' + runs + ' starts on open deck');
+});
+
+test('tapping somebody stops within speaking distance without searching the whole pier', () => {
+  const { x, eye, neighbours, finish, land, ground } = rig();
+  eye.feet.set(x - 2, 1.95, 0);
+  neighbours.push([x, 3.5, 0]);
+  const open = ground.open.bind(ground);
+  let samples = 0;
+  ground.open = (...args) => { samples++; return open(...args); };
+  assert.ok(eye.walkTo([x, 1.95, 0]));
+  const p = finish();
+  assert.ok(samples < 600, samples + ' floor probes for two metres of open pier');
+  assert.equal(eye.body, land);
+  assert.ok(x - p.x >= .48 && x - p.x < .75);
+  assert.ok(Math.abs(p.z) < .15);
 });
 
 test('a tap stops at someone who has stepped into a narrow way and at a lifted ramp', () => {

@@ -132,10 +132,10 @@ export class Eye {
     if (!this.free) return false;
     const g = this.set.ground, start = this.world(), floor = g.floor(to[0], to[2], to[1]);
     if (!floor) return false;
-    const path = g.way([start.x, start.y, start.z], to), end = path[path.length - 1];
+    const path = g.way([start.x, start.y, start.z], to, undefined, this.neighbours()), end = path[path.length - 1];
     if (Math.hypot(end[0] - to[0], end[2] - to[2]) > 1.5 || start.distanceToSquared(this.aim.set(...end)) < .15 ** 2) return false;
     const body = floor.deck === this.body.deck ? this.body : this.set.land;
-    const way = g.past(path, this.neighbours()).map(p => inward(body.deck, ...p));
+    const way = path.map(p => inward(body.deck, ...p));
     this.route = { way, i: 0, v: 2.1, body, tap: true, done: () => {} };
     return true;
   }

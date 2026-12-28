@@ -116,9 +116,30 @@ export class Ground {
   clearWay(a: V3, b: V3): boolean { const l = Math.hypot(b[0] - a[0], b[2] - a[2]), n = Math.max(1, Math.ceil(l / .11)); let y = a[1]; for (let i = 1; i <= n; i++) { const h = this.open(a[0] + (b[0] - a[0]) * i / n, a[2] + (b[2] - a[2]) * i / n, y); if (h === null || y - h > STEP) return false; y = h; } return Math.abs(y - b[1]) < .7; }
 
   /** A way on foot from here to there: A* over a loose grid, then pulled tight. Falls back to the straight line. */
-  way(from: V3, to: V3, most = 14000): V3[] {
-    if (this.clearWay(from, to)) return [from, to];
-    const G = .42, X = (i: number) => from[0] + i * G, Z = (j: number) => from[2] + j * G, id = (i: number, j: number, y: number) => ((i + 2000) * 4000 + j + 2000) * 64 + ((Math.round(y / 1.1) + 32) & 63);   // decks above decks are different places
+  way(from: V3, to: V3, most = 14000, heads: readonly V3[] = NONE): V3[] {
+    // A corner can fall right beside somebody. Check the whole
+    // segment, including its far end, before choosing the corner
+    // and again before taking a shortcut. Leave a little space for
+    // shifts in weight. If already too close, allow a step away.
+    const space = 2 * GIRTH + .07;
+    const room = (x: number, y: number, z: number, u: number, v: number, w: number) => {
+      const dx = u - x, dz = w - z, d2 = dx * dx + dz * dz;
+      if (!d2) return true;
+      for (const [hx, hy, hz] of heads) {
+        const t = ((hx - x) * dx + (hz - z) * dz) / d2;
+        if (t <= 0) continue;
+        const f = Math.min(t, 1), high = hy - (y + f * (v - y));
+        if (high < .4 || high > 2.3) continue;
+        if ((x + dx * f - hx) ** 2 + (z + dz * f - hz) ** 2 < space ** 2) return false;
+      }
+      return true;
+    };
+    const straight = (a: V3, b: V3) => (!heads.length || room(...a, ...b)) && this.clearWay(a, b);
+    if (straight(from, to)) return [from, to];
+    // Use the fine grid only within a few strides. A shoulder and
+    // rail can leave less than one coarse cell at a landing.
+    const near = heads.length && Math.hypot(to[0] - from[0], to[2] - from[2]) < 9;
+    const G = near ? .14 : .42, X = (i: number) => from[0] + i * G, Z = (j: number) => from[2] + j * G, id = (i: number, j: number, y: number) => ((i + 2000) * 4000 + j + 2000) * 64 + ((Math.round(y / 1.1) + 32) & 63);   // decks above decks are different places
     const ti = Math.round((to[0] - from[0]) / G), tj = Math.round((to[2] - from[2]) / G), guess = (i: number, j: number) => { const a = Math.abs(i - ti), b = Math.abs(j - tj); return (Math.max(a, b) + .414 * Math.min(a, b)) * 1.02; };
     interface N { i: number; j: number; y: number; g: number; f: number; back: N | null; shut: boolean }
     const all = new Map<number, N>(), heap: N[] = [], start: N = { i: 0, j: 0, y: from[1], g: 0, f: guess(0, 0), back: null, shut: false }; all.set(id(0, 0, start.y), start); heap.push(start);
@@ -131,22 +152,32 @@ export class Ground {
       const half = this.open((X(n.i) + X(i)) / 2, (Z(n.j) + Z(j)) / 2, n.y); if (half !== null && Math.abs(half - n.y) > .08) { const y = this.open(X(i), Z(j), half); if (y !== null && Math.abs(y - half) <= STEP && (a === null || Math.abs(a - n.y) > STEP || Math.abs(y - a) > .1)) out.push(y); }
       known.set(k, out); return out;
     };
+    // A tap on a person has no reachable centre. Stop at the edge of
+    // their space on this deck, without exhausting the whole search.
+    const occupied = heads.some(([x, y, z]) => y - to[1] >= .4 && y - to[1] <= 2.3 && (x - to[0]) ** 2 + (z - to[2]) ** 2 < space ** 2);
     // A seat is inside the bench it's part of, so near enough is an arm's length. And the right spot on the wrong deck is nowhere near.
     const reach = this.open(to[0], to[2], to[1] + .1) === null ? 2 : 1, off = (n: N) => guess(n.i, n.j) + Math.abs(n.y - to[1]) * 6; let best = start, spent = 0;
     while (heap.length && spent++ < most) {
       const n = take(); if (n.shut) continue; n.shut = true; if (off(n) < off(best)) best = n;
-      if (Math.abs(n.i - ti) <= reach && Math.abs(n.j - tj) <= reach && Math.abs(n.y - to[1]) < .7) { best = n; break; }
+      if (Math.abs(n.y - to[1]) < .7 && (occupied
+        ? Math.hypot(X(n.i) - to[0], Z(n.j) - to[2]) < space + G
+        : Math.abs(n.i - ti) <= reach && Math.abs(n.j - tj) <= reach)) { best = n; break; }
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
         if (!a && !b) continue; const i = n.i + a, j = n.j + b; if (a && b && (this.open(X(i), Z(n.j), n.y) === null || this.open(X(n.i), Z(j), n.y) === null)) continue;          // no cutting corners: shoulders are wider than feet
         for (const y of floors(n, i, j)) {
           const k = id(i, j, y), old = all.get(k); if (old?.shut) continue;
           const g = n.g + (a && b ? 1.414 : 1) + Math.abs(y - n.y) * 1.5; if (old && old.g <= g) continue;
+          if (heads.length && !room(X(n.i), n.y, Z(n.j), X(i), y, Z(j))) continue;
           const m: N = old ?? { i, j, y, g, f: 0, back: n, shut: false }; m.g = g; m.back = n; m.f = g + guess(i, j); if (!old) all.set(k, m); heap.push(m); up(heap.length - 1);
         }
       }
     }
-    const rough: V3[] = []; for (let n: N | null = best; n; n = n.back) rough.push([X(n.i), n.y, Z(n.j)]); rough.reverse(); rough[0] = from; if (Math.hypot(rough[rough.length - 1][0] - to[0], rough[rough.length - 1][2] - to[2]) < (reach > 1 ? 1.6 : 1.2)) rough.push(to); else if (rough.length < 3) return [from, to];
-    const tight: V3[] = [rough[0]]; for (let i = 0; i < rough.length - 1;) { let j = Math.min(rough.length - 1, i + 60); while (j > i + 1 && !this.clearWay(rough[i], rough[j])) j--; tight.push(rough[j]); i = j; }
+    const rough: V3[] = []; for (let n: N | null = best; n; n = n.back) rough.push([X(n.i), n.y, Z(n.j)]); rough.reverse(); rough[0] = from;
+    if (!occupied) {
+      if (Math.hypot(rough[rough.length - 1][0] - to[0], rough[rough.length - 1][2] - to[2]) < (reach > 1 ? 1.6 : 1.2)) rough.push(to);
+      else if (rough.length < 3) return [from, to];
+    }
+    const tight: V3[] = [rough[0]]; for (let i = 0; i < rough.length - 1;) { let j = Math.min(rough.length - 1, i + 60); while (j > i + 1 && !straight(rough[i], rough[j])) j--; tight.push(rough[j]); i = j; }
     return tight;
   }
   /** The same way, but around whoever is standing or sitting in it: a step to the side, wherever there's floor for one. */
