@@ -261,8 +261,10 @@ export const kit: Script = function* (s) {
   hand(s.world, 'token', keep ? (held ? TOLLY : BRAM) : JO, keep ? 'Kit paid his way.' : 'Kit put it in her hand.');
   if (!keep) hand(s.world, 'token', held ? TOLLY : BRAM, 'Jo paid her way.');
   if (keep) {
-    payFare(s, held);
-    kitGoes(s); s.me({ mark: held ? 'ferry.next' : 'launch.seat1', stance: 'sit' }).looks(JO, `p:${KIT}`);
+    if (held) payFare(s, boat, 'kit');
+    kitGoes(s);
+    if (!held) payFare(s, boat, 'kit');
+    s.me({ mark: held ? 'ferry.next' : 'launch.seat1', stance: 'sit' }).looks(JO, `p:${KIT}`);
     if (!held) s.say(BRAM, 'Sit in the middle. She doesn’t like surprises.');
     s.go(JO, held ? 'pier.byRail' : 'pier.byBollard').does(JO, 'knock', { at: iron }).hear('wrenchRail', `On the pier Jo raps the ${held ? 'rail' : 'bollard'} with a wrench. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .6 });
   } else {
@@ -271,9 +273,8 @@ export const kit: Script = function* (s) {
     else s.say(JO, 'They’ll have started without me.').say(KIT, 'Then you’ll be there for the end.').say(JO, 'Lamp at eight. And ten.').say(KIT, 'I know when the lamp is. It’s my turn.');
     // Her route cuts across the path to the bollard. A hurried caption
     // must not let Kit start that walk while Jo is in front of him.
-    if (held) payFare(s, true, true);
+    payFare(s, boat, 'jo');
     s.go(JO, held ? 'ferry.next' : 'launch.seat1', { stance: 'sit', meanwhile: 'together' }).looks(JO, `p:${KIT}`);
-    if (!held) payFare(s, false, true);
     learn(s, 'watch');
     s.me({ mark: held ? 'pier.byRail' : 'pier.byBollard', look: iron, act: 'knock', at: iron }).hear('wrenchRail', `You rap the ${held ? 'rail' : 'bollard'} for her to go. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .8 }).me({ look: `p:${JO}` });
   }
@@ -283,14 +284,18 @@ export const kit: Script = function* (s) {
 };
 /** Tolly collects at the head of the pier, then walks back aboard
  * ahead of the passenger. Dell sees the same handover from above.
- * Bram stays at the helm, so Jo pays him once she's in the launch. */
-export function payFare(s: Scene, held: boolean, jo = false) {
-  const to = `p:${held ? TOLLY : BRAM}` as const;
-  if (jo && held) s.go(JO, 'pier.pay', { gaze: to, meanwhile: 'together' });
-  s.thing('token', to, 'palm').hear('token', undefined, { at: to });
-  if (held) {
-    s.does(TOLLY, 'take').thing('token', to, 'pocket')
-      .go(TOLLY, 'ferry.gate0', { gaze: `p:${jo ? JO : KIT}`, meanwhile: 'together' });
+ * Bram stays at the helm. Both passengers go to him before sitting. */
+export function payFare(s: Scene, boat: 'ferry' | 'launch', passenger: 'kit' | 'jo') {
+  const ferry = boat === 'ferry', seller = ferry ? TOLLY : BRAM, to = `p:${seller}`;
+  if (passenger === 'jo') {
+    s.go(JO, ferry ? 'pier.pay' : 'launch.pay', { gaze: to, meanwhile: 'together', watch: !ferry });
+  } else if (!ferry) {
+    s.me({ mark: 'launch.pay', look: to });
+  }
+  s.thing('token', to, 'palm').hear('token', undefined, { at: to })
+    .does(seller, 'take').thing('token', to, 'pocket');
+  if (ferry) {
+    s.go(TOLLY, 'ferry.gate0', { gaze: `p:${passenger === 'jo' ? JO : KIT}`, meanwhile: 'together' });
   }
 }
 /** "Half past, and a bit" */

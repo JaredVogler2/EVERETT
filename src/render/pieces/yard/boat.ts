@@ -113,6 +113,9 @@ function places(k: Kit) {
   // Down from a high pier over the crates, or across from a low one over the rail.
   k.at(-0.5, 0, 0.88, -PI / 2, k => k.floor(1.66, 0.62, 0, FLOOR + 0.08, 0, 1.95)); k.floor(0.8, 0.62, 0.72, 0.74, 1.13).floor(0.8, 0.26, 0.72, 0.5, 0.7);
   for (let i = 0; i < 6; i++) { const a = LINES[i], b = LINES[i + 1], x = (a[0] + b[0]) / 2, w = b[0] - a[0]; k.solid(w, 0.12, x, -(a[1] + b[1]) / 2, 0, 0.92); if (i !== 2 && i !== 3) k.solid(w, 0.12, x, (a[1] + b[1]) / 2, 0, 0.92); } k.solid(0.75, 0.12, -0.92, 1.08, 0, 0.92).solid(0.12, 1.7, -3.0, 0, 0, 0.92).solid(0.1, 1.5, 2.2, 0, 0, 1.1);
+  // A hand's reach from the tiller, in the gap between the engine
+  // cover and the rail. The umbrella seat is three metres away.
+  k.mark('launch.pay', -1.61, FLOOR, -.64, -PI / 2 + .27);
   k.mark('launch.helm', -2.62, FLOOR, -0.36, PI / 2 - 0.2, 'sit', 0.44).mark('launch.seat0', -0.62, FLOOR, -0.76, 0.1, 'sit', 0.4).mark('launch.seat1', 0.42, FLOOR, 0, PI / 2, 'sit', 0.46).mark('launch.seat2', 1.42, FLOOR, -0.45, -PI / 2, 'sit', 0.42).mark('launch.seat3', 1.42, FLOOR, 0.45, -PI / 2, 'sit', 0.42).mark('launch.step', 0.72, 0.5, 0.7, 0).mark('launch.aft', -1.62, FLOOR, 0.62, PI / 2);
   k.zone('launch', 6, 2.2, 2.1, 0, 0, 0, 1, 'wood');
 }

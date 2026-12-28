@@ -59,17 +59,20 @@ for (const pilot of ['sail', 'wait']) for (const fare of ['keep', 'give']) test(
   const seller = pilot === 'wait' ? TOLLY : id('bram'), next = fare === 'give' ? [JO, seller] : [seller];
   assert.deepEqual(g.world.story.keepsakes.token.trail.map(t => t.to), [KIT, ...next]);
   assert.deepEqual(transfers(), next.map(p => 'p:' + p));
+  const beats = g.view.beats;
+  const paid = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.at === 'p:' + seller && b.state === 'palm');
+  const away = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.at === 'p:' + seller && b.state === 'pocket');
+  const reach = (mark: string) => beats.findIndex(b => fare === 'give'
+    ? b.b === 'go' && b.who === JO && b.to === mark
+    : b.b === 'me' && b.mark === mark);
+  assert.ok(paid >= 0 && away > paid, 'Only the collector puts this fare away');
   if (pilot === 'wait') {
-    const beats = g.view.beats;
-    const paid = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.at === 'p:' + TOLLY && b.state === 'palm');
-    const away = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.at === 'p:' + TOLLY && b.state === 'pocket');
     const clear = beats.findIndex(b => b.b === 'go' && b.who === TOLLY && b.to === 'ferry.gate0');
-    const cross = beats.findIndex(b => (b.b === 'me' && b.mark === 'ferry.next') || (b.b === 'go' && b.who === JO && b.to === 'ferry.next'));
-    assert.ok(paid >= 0 && paid < away && away < clear && clear < cross, [paid, away, clear, cross].join(' '));
-    if (fare === 'give') {
-      const approach = beats.findIndex(b => b.b === 'go' && b.who === JO && b.to === 'pier.pay');
-      assert.ok(approach >= 0 && approach < paid);
-    }
+    assert.ok(away < clear && clear < reach('ferry.next'));
+    if (fare === 'give') assert.ok(reach('pier.pay') >= 0 && reach('pier.pay') < paid);
+  } else {
+    assert.ok(reach('launch.pay') >= 0 && reach('launch.pay') < paid, 'Walk up to the helm with the token');
+    assert.ok(away < reach('launch.seat1'), 'Then sit under the umbrella');
   }
   assert.equal(g.view.beats.filter(x => x.b === 'hear' && x.cue === 'token').length, 1);
 });

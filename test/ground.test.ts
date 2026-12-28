@@ -175,9 +175,16 @@ test('a missed ferry can be walked: gate, pier, gangway, deck, steps, wheelhouse
     ['pier.launchJo', 'pier.byBollard', 'launch.seat1'], ['pier.launchKit', 'pier.byBollard', 'launch.seat1']]) {
     clearance(quay.g.way(quay.where(from), quay.where(to)), from, to, wait, .85);
   }
+  for (const [from, to] of [['launch.pay', 'launch.helm'], ['pier.pay', 'pier.tolly']]) {
+    const [x, , z] = quay.where(from), [a, , b] = quay.where(to), d = Math.hypot(x - a, z - b);
+    assert.ok(d > .85 && d < 1.2, 'A token within reach at ' + from);
+  }
   // The collector steps out to meet them and goes aboard first. Both
   // ways up the ramp need to pass the waiting people in each version.
   for (const [from, to, wait, radius] of [
+    ['pier.launchJo', 'launch.pay', 'pier.launchKit', .85],
+    ['pier.launchKit', 'launch.pay', 'pier.launchJo', .85],
+    ['launch.pay', 'launch.seat1', 'launch.helm', .90],
     ['ferry.tolly', 'pier.tolly', 'pier.kit', 1.2],
     ['pier.jo', 'pier.pay', 'pier.kit', .73],
     ['pier.tolly', 'ferry.gate0', 'pier.pay', .90],
