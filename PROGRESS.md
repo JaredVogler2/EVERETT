@@ -18,6 +18,7 @@ On `everett/production-playtest`, rules **12**, content **evening-10** at `7276f
 - **05, 15** · `7276fe4` in `src/content`, `src/core/game.ts` and the town commands. [Who was at the shelter](evidence/05.md#who-was-at-the-shelter--evening-10) has the dialogue, replay and commands. 37 + 4 passed. No independent reading yet.
 - **04, 19** · `7092666`, [moving the two-night window](evidence/town-revision.md#moving-the-two-night-window). `node --test test/town/window.test.ts` passed. A paired 30-year trial and two shorter trials matched all 322 run lists. Four watches still lack a pilot in the census.
 - **03, 15** · `9845357`, [the crossing with the power cut](evidence/15.md#the-crossing-with-the-power-cut). All four cases in `node tools/save-check.mjs --only 'last ferry'` survived an actual Chromium process kill and a change of batch. Includes a rules 6 export. Hardware power loss has yet to be tried.
+- **03, 16** · [Jo watches it land](evidence/look/fare/README.md#jo-watches-it-land). Changed `src/play/performer.ts`, the hands test and `tools/fare-check.mjs`. The left eye was 55° off at release and now comes within 6° in the matching scene. Both WebKit reads are complete. Six changes of grip passed in Chromium at each step size. There is still some occlusion by Kit’s cuff.
 - **Next** · Finish the uncut trip back to the rail. Check where Jo looks, repeat the five clocks and review the muted first visit and assembled regression and browser runs. Physical hardware and a first-time player are still outstanding.
 
 ### Earlier on 28 December

@@ -72,6 +72,7 @@ export class Performer {
 
   // ---- where a name is, whoever or whatever it is
   point(h: Handle, out = new Vector3()): Vector3 {
+    if (h === 'token') return this.c.things.point(h, out) ?? this.point('me', out);
     if (h === 'me') return out.copy(this.c.eye.at).addScaledVector(UPWARD, -.42).addScaledVector(this.c.eye.ahead, .34);
     if (h.startsWith('me.')) return out.copy(this.c.eye.at).addScaledVector(UPWARD, -.5).addScaledVector(this.c.eye.ahead, .3);
     if (h === 'loom.at') return out.copy(this.end); if (h === 'under.desk') return this.c.set.deep.where(h, out); if (h.startsWith('chart:')) { const at = this.point(h.slice(6), out); return this.c.set.deep.desk.chart(at.x, at.z, out); }
@@ -388,13 +389,16 @@ export class Performer {
   /** Bring the one token up to the other palm before the grip changes.
    * Aim in the recipient's frame, so both wrists ride the launch together. */
   private async passFare(to: Handle) {
-    const c = this.c, receiver = c.actors.cast.get(Number(to.slice(2)));
+    const c = this.c, pid = Number(to.slice(2)), receiver = c.actors.cast.get(pid);
     const hand = receiver?.fig.offeredHand, from = c.things.carrier('token');
     if (!receiver || !hand || !from || from === to) return;
     const on = receiver.body.group, at = receiver.fig.point(hand === 'R' ? 'handR' : 'handL');
     at.y += .055;
+    // Start with the giver, track the moving brass through contact, then
+    // let the recipient return to the face or task they were watching.
     if (from === 'me') {
       if (!c.hands || c.things.mine.R !== 'token') return;
+      c.actors.glance(pid, 'token', .10, 1.08);
       const look = at.clone().lerp(receiver.fig.point('eyes'), .30);
       c.eye.attend(() => look, { force: true, rate: 5 });
       // Come in from Kit’s right. His wrist should turn far enough to
@@ -404,6 +408,7 @@ export class Performer {
     } else {
       const giver = c.actors.cast.get(Number(from.slice(2)));
       if (!giver || giver.fig.walking) return;
+      c.actors.glance(pid, 'token', .14, 1.12);
       giver.fig.act('give', { at, on, hand: 'R' });
       await c.pulse.wait(.72, false);
     }

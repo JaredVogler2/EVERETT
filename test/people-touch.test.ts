@@ -951,15 +951,23 @@ test('Kit turns the brass face toward us and leaves a clear drop to the other pa
     const tick = () => { hands.update(1 / 30); stage.updateMatrixWorld(true); hands.tie(); };
     hands.hold('R', token, { near: true, tilt: [.5, 0, 0] });
     for (let i = 0; i < 45; i++) tick();
+    let followed = false;
     const other = { body: { group: stage }, fig: { offeredHand: 'R', point: () => palm.clone() } };
     const player = Object.assign(Object.create(Performer.prototype), { c: {
-      hands, pulse, actors: { cast: new Map([[8, other]]) }, eye: { at: lens.position, attend() {} },
-      things: { mine: { R: 'token' }, carrier: () => 'me', get: () => token },
+      hands, pulse, actors: { cast: new Map([[8, other]]), glance(pid: number, what: string, delay: number, duration: number) {
+        assert.equal(pid, 8);
+        assert.equal(what, 'token');
+        assert.ok(delay >= 0 && delay < .3 && delay + duration > .8);
+        followed = true;
+      } }, eye: { at: lens.position, attend() {} },
+      things: { mine: { R: 'token' }, carrier: () => 'me', get: () => token, point: (_id: string, out: Vector3) => token.getWorldPosition(out) },
     } });
     const transfer = player.passFare('p:8');
+    assert.ok(followed, 'Jo missed the handover');
     for (let i = 0; i < 22; i++) { tick(); pulse.tick(1 / 30); await Promise.resolve(); }
     const release = (await transfer).pose;
     const coin = new Vector3().setFromMatrixPosition(release);
+    assert.ok(player.point('token').distanceTo(coin) < .0001, 'the target moved off the token');
     const face = new Vector3(0, 0, 1).transformDirection(release);
     const facing = face.dot(coin.clone().normalize().negate());
     assert.ok(facing > .30, 'fare is edge-on at ' + facing);

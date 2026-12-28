@@ -90,3 +90,11 @@ node tools/fare-check.mjs .cache/sixty --url http://127.0.0.1:4181/ --fps 60
 ```
 
 Chromium 151, same revised build. The trace passed all six changes of hand at both rates. At 30 Hz the largest movement between samples over a release was 30 mm for the token and 8 mm for a head. At 60 Hz the respective maxima were 15 mm and 3 mm. The animation bench drives the play clock. The [bell check](../../../tools/bell-check.mjs) uses the inputs. Its desktop runs on `3f24ee8151e89d6c` and `fe75ba94a0b1f0f7` reached the same `7461fb5de2a4213e` state as portrait. Chromium at 1440 × 900, 1×, took 7.18 s to the scene and 156.34 s to the rope (15 frames). WebKit at the same dimensions took 7.90 and 183.74 s (10 frames). Both had 127 addresses and zero issues.
+
+## Jo watches it land
+
+[The same release, frame 21 in both takes](eyes.jpg). Left, `0c1d73563c41dc99`. Right, `bb7976c993fe620e`. WPE WebKit 26.5, seed 1, Kit's camera, medium, 640 × 360, 1×. Repeated both 39-frame reads with the same `--webkit --film --route sail-give` command as above. All 78 frames were present. The face stays up for the first few steps of the reach and then turns down. At frame 36 the hand is on its way back. From this close Kit's sleeve still hides the lower edge of Jo's thumb.
+
+The new check measures the angle from the forward axis of the left eye bone to the brass, looking from the midpoint between the eyes. For each release it samples from 100 ms before to just under 150 ms after, and requires at least one sample within 12° and all samples finite. This is a check on the pose, with some parallax at close range.
+
+In Chromium 151 at 30 steps/s and low, Jo's error at the change of grip on `sail-give` fell from 55.13° to 3.93°. On a repeat it was 4.42°. In the filmed WebKit take it was 5.37°. The four routes passed all six handovers in Chromium at both 30 and 60 steps/s. The angles at release on the final two traces ranged from 0.28° to 4.42° at 30 and 0.48° to 4.50° at 60. The exact animation phase varies between launches. The test of the world-space target in `node --test --test-name-pattern='brass face' test/people-touch.test.ts` failed on the original and passed after the change.

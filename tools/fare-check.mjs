@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, webkit } from 'playwright';
+import { B } from '../src/render/people/bones.ts';
 import { castId } from '../src/core/cast.ts';
 import { JO, KIT, TOLLY } from '../src/core/evening.ts';
 import { angle, slow } from './gl.mjs';
@@ -20,14 +21,21 @@ const routes = ['sail-give', 'wait-keep', 'wait-give', 'sail-keep'], fps = Numbe
 assert.ok(out && [30, 60].includes(fps) && (!o.route || routes.includes(o.route)));
 mkdirSync(out, { recursive: true });
 const BRAM = castId('bram');
-async function trace({ runner, collector, JO, KIT, fps, film }) {
+async function trace({ runner, collector, JO, KIT, fps, film, pupil }) {
   const e = globalThis.everett, s = e.stage, player = e.performer;
   const frames = [], shots = [], dt = 1 / fps;
   const coordinates = p => p?.toArray().map(n => +n.toFixed(5));
   const token = () => e.things.all.get('token');
   const actor = pid => {
     const a = e.actors.cast.get(pid), side = a?.fig.offeredHand;
-    return { pid, side, mark: a?.mark, eye: coordinates(e.actors.point(pid, 'eyes')),
+    const eye = e.actors.point(pid, 'eyes'), coin = e.things.point('token'), fig = a?.fig;
+    let degrees;
+    if (eye && coin && fig?.puppet) {
+      const q = fig.root.quaternion.clone().fromArray(fig.puppet.rig.Q, pupil * 4);
+      const line = eye.clone().set(0, 0, 1).applyQuaternion(q).transformDirection(fig.root.matrixWorld);
+      degrees = +(line.angleTo(coin.sub(eye)) * 180 / Math.PI).toFixed(2);
+    }
+    return { pid, side, mark: a?.mark, eye: coordinates(eye), degrees,
       palm: coordinates(e.actors.point(pid, side === 'L' ? 'handL' : 'handR')) };
   };
   const gl = s.renderer.getContext();
@@ -109,7 +117,7 @@ try {
     await p.goto(url.href);
     await p.waitForFunction(() => globalThis.everett?.frame);
     const build = await p.locator('meta[name=everett]').getAttribute('content');
-    const { frames, shots } = await p.evaluate(trace, { runner, collector, JO, KIT, fps, film: o.film });
+    const { frames, shots } = await p.evaluate(trace, { runner, collector, JO, KIT, fps, film: o.film, pupil: B.eyeL });
     await p.close();
     const log = { build, browser: browser.version(), query: url.search, viewport, fps, frames, shots };
     writeFileSync(join(out, route + '.json'), JSON.stringify(log) + '\n');
@@ -141,6 +149,11 @@ try {
         if (a.coin && b.coin) worst = Math.max(worst, between(a.coin, b.coin));
         for (const key of ['jo', 'seller']) head = Math.max(head, between(a[key].eye, b[key].eye));
       }
+      const target = frames[i].at === 'p:' + JO ? 'jo' : 'seller';
+      const degrees = frames.slice(i - Math.round(.1 * fps), i + Math.round(.15 * fps)).map(f => f[target].degrees);
+      if (degrees.some(v => !Number.isFinite(v)) || Math.min(...degrees) > 12)
+        problems.push([route, target, 'did not look at the fare', degrees]);
+      console.log(route, target, 'angle to token', degrees.join(' '));
       console.log(build, route, frames[i].at, 'maximum step in mm, token', Math.round(worst * 1000), 'head', Math.round(head * 1000));
       if (worst > .05 || head > .04) problems.push([route, i, worst, head]);
     }
