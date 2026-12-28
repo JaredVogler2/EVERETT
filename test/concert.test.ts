@@ -15,6 +15,7 @@ import { spit } from '../src/render/pieces/rise/river.ts';
 import { Water } from '../src/render/water.ts';
 import { Theatre } from './theatre.ts';
 import { carrying, rig } from './wander.ts';
+import { small } from './town/kit.ts';
 
 const strikes = { beats: [0, 38, 154] };
 const show = { yard: 206, town: 205, apart: true, start: 1230, back: 1304 };
@@ -23,6 +24,7 @@ test('the audience answers Dell in order and survives a save at the wet decision
   const g = Game.create(rig(), 8, 'dell3');
   g.act('off');
   const stage = g.view.stage, cue = stage.sets.concert;
+  assert.equal(stage.sets.hangarInside.four, undefined, 'no decision about the room on a direct start');
   assert.equal(cue.apart, true); assert.equal(stage.cast[LINUS], undefined);
   assert.equal(cue.yard, 206); assert.equal(cue.town, 205);
   assert.equal(stage.things.lamp1.at, 'spit.lamp1'); assert.equal(stage.things.lamp2.at, 'spit.lamp2');
@@ -354,4 +356,27 @@ test('starting the tune together keeps the beat independent of how long Dell wai
     c.forget(); return hands;
   };
   assert.deepEqual(tune(.8), tune(12.5)); paint.dispose();
+});
+
+test('the concert six summers later keeps the actual Bay Four deal through a reload', () => {
+  const r = { ...rig(), town: (seed: number) => small(seed) };
+  const g = Game.create(r, 8, 'dell2');
+  g.act('play', strikes); g.act('six'); g.act('tin');
+  assert.equal(g.view.key, 'dell2/deal');
+  const offer = g.save();
+  for (const [deal, use] of [['hold', 'club'], ['give', 'flats'], ['share', 'band']]) {
+    const branch = quickly(Game.open(r, offer));
+    branch.act(deal);
+    for (let i = 0; i < 8 && branch.view.scene === 'dell2'; i++) branch.act(branch.suggest());
+    assert.equal(branch.view.key, 'dell3/off');
+    branch.act('off'); branch.act('sit');
+    assert.equal(branch.view.key, 'dell3/call');
+    const restored = quickly(Game.open(r, branch.save()));
+    for (const game of [branch, restored]) {
+      assert.equal(game.world.story.flags['g.four'], use);
+      assert.equal(game.view.stage.sets.hangarInside.four, use);
+      assert.equal(game.view.stage.sets.concert.yard, 206);
+    }
+    assert.equal(restored.digest(), branch.digest());
+  }
 });

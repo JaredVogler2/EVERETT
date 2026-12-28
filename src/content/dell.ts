@@ -271,7 +271,14 @@ export const dell2: Script = function* (s) {
 // ================================================================ Low water
 export const dell3: Script = function* (s) {
   const w = s.world, forgiven = d(w, 'forgiven') === true, kitName = hasDrum(w) ? 'spinner' : 'crate', song = (w.story.arg.song as number[] | undefined) ?? [0, 34, 52, 104, 138], theaPlays = g(w, 'house') === 'keep', dry = LOWTIDE + 20 * 60 + 5;
-  yield* s.live(LOWTIDE + 19 * 60 + 50); lived(s, DELL); porch(s).set('hangarInside', { year: 15, bays: workingBays(w, worksOpen(w) ? 3 : 0), four: 'band', ...chalked(w, 15) });
+  yield* s.live(LOWTIDE + 19 * 60 + 50); lived(s, DELL);
+  // The concert is on the sand. Four still belongs to whoever got it
+  // six summers ago. On a direct start the property record stands alone.
+  const four = g(w, 'four');
+  porch(s).set('hangarInside', {
+    year: 15, bays: workingBays(w, worksOpen(w) ? 3 : 0),
+    ...(typeof four === 'string' ? { four } : {}), ...chalked(w, 15),
+  });
   s.ride('ferry', dry - 14, dry, 'east').set('spit', { height: 1, concert: true }).cut('ferry', DELL, 'ferry.wing', { t: dry - 6, look: 'ferry.ahead', on: 'ferry', title: 'Low water', sub: 'Six summers on', weather: 'fair' });
   s.put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'ferry.ahead' }).put(JUNE, 'ferry.first', { gaze: 'ferry.ahead' }).put(OSRIC, 'ferry.seat4', { stance: 'sit' }).put(BIX, 'ferry.seat3', { stance: 'sit' }).put(CASS, 'ferry.seat5', { stance: 'sit' }).thing('tuba', `p:${OSRIC}`).thing('drumkit', 'ferry.deck', kitName);
   const isle = island(w); s.say(NELL, `There she is.${isle ? ` ${isle}.` : ''}`, { to: DELL }).see('Out in the middle of the Cut there’s forty yards of sand that wasn’t there at supper. A heron’s standing on it. It looks at the boat, and at the tuba, and leaves.');
