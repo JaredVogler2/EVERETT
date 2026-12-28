@@ -61,7 +61,18 @@ export class Actors {
   }
 
   /** Have these people's bodies ready before anybody has to look at them. */
-  async ready(pids: readonly number[]): Promise<void> {
+  async ready(pids: readonly number[], atLunch = false): Promise<void> {
+    // A tool roll and its strap are part of the coat mesh. While the
+    // bag is on the bench, ask the shop for the coat by itself. Do this
+    // at the cut so a cached figure from work cannot turn up wearing it.
+    const bag = 'kitchen.tools';
+    for (const pid of pids) {
+      const down = this.worn.get(pid)?.on.has(bag) ?? false;
+      const wanted = atLunch && (down || this.people[pid]?.look.bag === 'tool');
+      if (wanted === down) continue;
+      if (this.shaped.has(pid)) await this.shaped.get(pid);
+      await this.wear(pid, bag, wanted ? l => ({ ...l, bag: undefined }) : null);
+    }
     if (!this.sculptor) return; await Promise.all(pids.filter(p => p !== this.you && this.people[p] && !this.cast.has(p) && !this.spare.has(p) && !this.clay.has(p)).map(pid => { let j = this.shaped.get(pid); const p = this.people[pid]; if (!j) this.shaped.set(pid, j = this.sculptor!({ look: p.look, age: p.age, seed: p.seed, pron: p.pron, detail: 'near' }).then(m => { this.shaped.delete(pid); if (m) this.clay.set(pid, m); return m; })); return j; }));
   }
   private body(pid: number): Figure {

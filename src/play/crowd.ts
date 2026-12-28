@@ -7,6 +7,7 @@ import type { Beat, Stance, View } from '../core/scene.ts';
 import type { Whereabouts } from '../core/town/types.ts';
 import type { V3 } from '../render/kit.ts';
 import { look as light } from '../render/look.ts';
+import { bread } from '../render/people/bread.ts';
 import type { Doing, Figure, Gait } from '../render/people/types.ts';
 import type { Stage, Tier } from '../render/stage.ts';
 import type { Actors, MakeFigure, Person, Sculptor } from './actors.ts';
@@ -98,9 +99,16 @@ const YARDS: readonly Post[] = [
   ...two('yd.court', -262.4, -4.9, 34, YARD, { grown: true }), ...two('yd.gate', -258.8, 9.9, 78, YARD, { grown: true }), p('yd.wall', -270.6, -6.2, 69, YARD, { mark: 'yard.c3', grown: true }), p('yd.scrap', -274.4, 10.2, 180, YARD, { ...CREW, dry: false, mark: 'yard.scrap', to: [-274.4, 3, 9.6], acts: ['lift', 'wrench'] }), p('yd.slip', -258, -18, 90, YARD, { mark: 'slip.head', to: [-232, .5, -22], grown: true }), p('yd.north', -245.9, -14.9, 100, YARD, { mark: 'yard.c4', to: WATER, grown: true }),
   p('yd.b0', -271.4, -2.9, 90, YARD, { as: 'sit', pose: 'sit', h: .47, mark: 'works.bench0', mate: 'yd.b1', grown: true }), p('yd.b1', -271.4, -4.1, 90, YARD, { as: 'sit', pose: 'sit', h: .47, mark: 'works.bench1', mate: 'yd.b0', grown: true }), p('yd.k0', -276.5, 21.3, 90, KITCHEN, { y: 2.2, as: 'sit', pose: 'sit', h: .45, mark: 'kitchen.bench0', mate: 'yd.k1', grown: true }), p('yd.k1', -276.5, 19.8, 90, KITCHEN, { y: 2.2, as: 'sit', pose: 'sit', h: .45, mark: 'kitchen.bench1', mate: 'yd.k0', grown: true }),
 ];
-const SEATS: readonly V3[] = [[-284.3, 19.6, 0], [-284.4, 21, 180], [-284.7, 22.4, 0], [-282.6, 22.4, 0], [-280.6, 22.4, 0], [-284.6, 23.7, 180], [-282.6, 23.7, 180], [-280.5, 23.7, 180]];
+const SEATS: readonly V3[] = [[-285.18, 19.675, 0], [-285.05, 20.96, 180], [-284.7, 22.4, 0], [-282.6, 22.4, 0], [-280.6, 22.4, 0], [-284.6, 23.7, 180], [-282.6, 23.7, 180], [-280.5, 23.7, 180]];
 const EATING: readonly Post[] = [
-  ...SEATS.map(([x, z, f], i) => p('kt.' + (i + 4), x, z, f, KITCHEN, { y: 2.2, as: 'eat', pose: 'sit', h: .45, mark: 'kitchen.seat' + (i + 4), mate: 'kt.' + [5, 4, 9, 10, 11, 6, 7, 8][i], dry: true, grown: true })),
+  // Two people still eating at the end of the bench. Across the aisle
+  // a game of double nines and an unfinished bridge occupy the tables.
+  ...SEATS.map(([x, z, f], i) => p('kt.' + (i + 4), x, z, f, KITCHEN, {
+    y: 2.2, as: i < 2 ? 'eat' : 'seat', pose: 'sit', h: .45, mark: 'kitchen.seat' + (i + 4),
+    mate: 'kt.' + [5, 4, 9, 10, 11, 6, 7, 8][i], dry: true, grown: true,
+    to: i < 2 ? undefined : i === 2 || i === 5 ? 'kitchen.dominoes' : 'kitchen.jigsaw',
+    acts: i < 2 ? undefined : ['listen', 'idle', 'sigh', 'talk', 'idle', 'laugh'],
+  })),
   p('kt.queue', -286.6, 18.5, -90, KITCHEN, { y: 2.2, mark: 'kitchen.counter', to: [-288.2, 3.6, 18.4], dry: true, grown: true }), p('kt.t0', -283, 16.1, 92, KITCHEN, { y: 2.2, mark: 'kitchen.tennis0', to: [-279.6, 3.5, 15.8], dry: true, grown: true }), p('kt.t1', -279.5, 15.8, -88, KITCHEN, { y: 2.2, mark: 'kitchen.tennis1', to: [-283, 3.5, 16.1], dry: true, grown: true }),
 ];
 const HILL: readonly Post[] = [
@@ -181,7 +189,7 @@ export function planFor(place: string, v: View, t: number): Plan | null {
 /** Is somebody doing this where it can be seen? Shops and houses have walls. */
 const seen = (x: Whereabouts, area: Area): boolean => x.doing === 'out' || x.doing === 'waiting' || x.doing === 'commuting' || x.doing === 'shopping' || (x.doing === 'working' ? area !== 'town' && area !== 'rise' && area !== 'ferry' || x.spot === 'fishTables' || x.spot === 'landing' : x.doing === 'school' && area === 'hall');
 /** What people do with themselves while nothing happens. */
-const IDLE: readonly Doing[] = ['idle', 'idle', 'fold', 'idle', 'hips', 'idle', 'watch', 'sigh', 'idle'], TALK: readonly Doing[] = ['talk', 'talk', 'talk', 'shrug', 'palm', 'talk', 'point'], HEAR: readonly Doing[] = ['listen', 'listen', 'nod', 'fold', 'idle', 'laugh', 'listen', 'hips'], SAT: readonly Doing[] = ['idle', 'idle', 'fold', 'idle', 'listen', 'sigh', 'idle'], MEAL: readonly Doing[] = ['eat', 'eat', 'talk', 'idle', 'eat', 'laugh', 'listen'];
+const IDLE: readonly Doing[] = ['idle', 'idle', 'fold', 'idle', 'hips', 'idle', 'watch', 'sigh', 'idle'], TALK: readonly Doing[] = ['talk', 'talk', 'talk', 'shrug', 'palm', 'talk', 'point'], HEAR: readonly Doing[] = ['listen', 'listen', 'nod', 'fold', 'idle', 'laugh', 'listen', 'hips'], SAT: readonly Doing[] = ['idle', 'idle', 'fold', 'idle', 'listen', 'sigh', 'idle'];
 const ON: ReadonlySet<Doing> = new Set<Doing>(['fold', 'hips', 'listen', 'eat', 'clap']);
 
 export const CAP: Record<Tier, { all: number; near: number }> = { high: { all: 24, near: 4 }, medium: { all: 12, near: 2 }, low: { all: 5, near: 1 } };
@@ -520,7 +528,18 @@ export class Crowd {
         if (e.turn % 4 === 3) { fig.act(s < .4 ? 'hips' : s < .6 ? 'sigh' : 'idle', { seconds: 2.6 }); e.next = this.clock + 2 + s * 2.5; return; } const at = typeof q.to === 'object' ? this.point(q.to) : null; fig.gaze(at); fig.act(q.acts?.[Math.floor(r * q.acts.length)] ?? 'wrench', at ? { at, loop: true } : { loop: true }); e.next = this.clock + 7 + s * 13; return;
       }
       case 'talk': if (m) { this.chat(e, m, r, s); return; } break;
-      case 'eat': { if (m && r < .5) fig.gaze(m.fig!.point('eyes', this.w)); else fig.gaze(null); const a = MEAL[Math.floor(s * MEAL.length)]; if (a === 'talk') fig.speak(2.6, .5); fig.act(a, a === 'eat' ? { loop: true } : {}); e.next = this.clock + 3.5 + r * 6; return; }
+      case 'eat': {
+        fig.gaze(m && r < .5 ? m.fig!.point('eyes', this.w) : null);
+        // An answer lowers the hand. Keep the roll and the rhythm of
+        // the meal when somebody looks up or addresses a neighbour.
+        if (!fig.root.getObjectByName('supper')) {
+          if (this.c.set.paint) fig.act('eat', { loop: true, supper: bread(this.c.set.paint, e.pid) });
+          else fig.act('idle');
+        }
+        if (m && s < .24) fig.speak(2.6, .5);
+        e.next = this.clock + 3.5 + r * 6;
+        return;
+      }
       case 'seat': { const at = this.point(q.to ?? STAGE); if (m && r < .2) fig.gaze(m.fig!.point('eyes', this.w)); else if (r < .88) fig.gaze(at); else fig.gaze(null); const l = q.acts ?? SAT, a = l[Math.floor(s * l.length)]; fig.act(a, ON.has(a) ? { loop: true } : {}); e.next = this.clock + (4 + r * 9) * quick; return; }
       case 'play': { const x = m ? (e.at.x + m.at.x) / 2 : e.at.x, z = m ? (e.at.z + m.at.z) / 2 : e.at.z, a: Doing = r < .4 ? 'point' : r < .75 ? 'type' : r < .85 ? 'laugh' : 'idle'; if (m && s < .4) fig.gaze(m.fig!.point('eyes', this.w)); else fig.gaze(this.w.set(x, e.at.y + .05, z)); fig.act(a, a === 'type' || a === 'point' ? { at: this.w.set(x, e.at.y + .12, z), seconds: 2 } : {}); e.next = this.clock + 1.8 + s * 2.6; return; }
       case 'dance': if (m) { this.dance(e, m); return; } break;

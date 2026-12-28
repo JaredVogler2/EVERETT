@@ -31,7 +31,7 @@ function prop(id: string, state?: string): Group { const w = staged(id, 'p:1', s
 type Finger = 'thumb' | 'index' | 'others' | 'palm';
 const bones = (s: Side): Record<Finger, number[]> => { const a = armAt(s), k = knuckleAt(s), { th3, in3, ...rest } = KNUCKLE; return { thumb: [a + ARM.th1, a + ARM.th2, k + th3], index: [a + ARM.in1, a + ARM.in2, k + in3], others: [a + ARM.fi1, a + ARM.fi2, ...Object.values(rest).map(x => k + x)], palm: [a + ARM.hand] }; };
 class Skin {
-  private p: ArrayLike<number>; private si: ArrayLike<number>; private sw: ArrayLike<number>; private used: number[]; private f: Person;
+  private p: ArrayLike<number>; private si: ArrayLike<number>; private sw: ArrayLike<number>; readonly used: number[]; private f: Person;
   constructor(f: Person) { this.f = f; const g = f.mesh.geometry; this.p = g.getAttribute('position').array; this.si = g.getAttribute('skinIndex').array; this.sw = g.getAttribute('skinWeight').array; this.used = [...new Set(Array.from(g.index!.array.slice(0, f.triangles * 3)))]; }
   of(b: readonly number[]): number[] { return this.used.filter(i => { let w = 0; for (let e = 0; e < 4; e++) if (b.includes(this.si[i * 4 + e])) w += this.sw[i * 4 + e]; return w >= 128; }); }
   at(i: number, o: Vector3): Vector3 { const M = this.f.mesh.skeleton.boneMatrices!, x = this.p[i * 3], y = this.p[i * 3 + 1], z = this.p[i * 3 + 2]; o.set(0, 0, 0); for (let e = 0; e < 4; e++) { const w = this.sw[i * 4 + e] / 255; if (!w) continue; const m = this.si[i * 4 + e] * 16; o.x += w * (M[m] * x + M[m + 4] * y + M[m + 8] * z + M[m + 12]); o.y += w * (M[m + 1] * x + M[m + 5] * y + M[m + 9] * z + M[m + 13]); o.z += w * (M[m + 2] * x + M[m + 6] * y + M[m + 10] * z + M[m + 14]); } return o.applyMatrix4(this.f.root.matrixWorld); }
@@ -458,14 +458,37 @@ for (const hz of [30, 60]) test(`Wren turns the real bobbin with one hand and st
   actors.dispose();
 });
 
-test('four diners keep their arms above the oilcloth, out of the soup and the torn edge at their lips', () => {
+test('Jo sets the bag beside her for lunch and gets her own tools back for work', async () => {
+  const c = principal(castId('jo'))!, set = new Theatre({}).set;
+  const pos = kitchen({ soup: true }).marks['kitchen.seat1'], at = new Vector3(...pos.at);
+  set.where = () => ({ ...pos, at, body: set.land, stand: true });
+  const seen: (typeof c.look.bag)[] = [];
+  const actors = new Actors(set, o => { seen.push(o.look.bag); return makeFigure(o); },
+    new Pulse(), () => at);
+  const people = { [c.id]: { ...c, age: c.age + 1, seed: Math.imul(c.id, 2654435761) >>> 0 } };
+  actors.people = { ...people };
+  const who = [c.id];
+  actors.put(c.id, 'floor', { stance: 'stand' });
+  actors.out(c.id); // the shop may still have a body from the factory
+  await actors.ready(who, true);
+  const jo = actors.put(c.id, 'kitchen.seat1', { stance: 'sit', act: 'eat' });
+  assert.ok(jo.fig.root.getObjectByName('supper'));
+  actors.people = { ...people }; // Kit answers and gets a new frame
+  await actors.ready(who, true);
+  assert.equal(actors.people[c.id].look.bag, undefined);
+  await actors.ready(who);
+  assert.deepEqual(seen, ['tool', undefined, 'tool']);
+  assert.deepEqual(actors.people[c.id].look, c.look);
+  actors.dispose();
+});
+
+function lunch() {
   const room = kitchen({ soup: true }), table = new Vector3(...room.anchors['kitchen.table']);
   const set = new Theatre({}).set, actors = new Actors(set, makeFigure, new Pulse(), () => table);
-  const tip = new Vector3(), center = new Vector3(), moving = new Float64Array(3), vertex = new Vector3();
-  const first = new Set<number>();
-  for (const [i, who] of ['kit', 'jo', 'hollis', 'dell'].entries()) {
+  const diners = ['kit', 'jo', 'hollis', 'dell'].map((who, i) => {
     const c = principal(castId(who))!, mark = 'kitchen.seat' + i, seat = room.marks[mark];
-    const f = makeFigure({ look: c.look, age: c.age + 1, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });
+    const look = c.look.bag === 'tool' ? { ...c.look, bag: undefined } : c.look;
+    const f = makeFigure({ look, age: c.age + 1, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });
     const at = new Vector3(...seat.at), bowl = new Vector3(at.x, at.y + .829, table.z + (i % 2 ? .244 : -.235));
     const toward = room.marks[i % 2 ? 'kitchen.head' : 'kitchen.seat' + (i + 1)];
     f.place(at, seat.face, 'sit', seat.h);
@@ -475,6 +498,66 @@ test('four diners keep their arms above the oilcloth, out of the soup and the to
     actors.act(c.id, 'eat', undefined, true);
     const bread = f.root.getObjectByName('supper'), edge = bread?.getObjectByName('bread.bite');
     assert.ok(bread && edge, who + ' has nothing to eat');
+    return { who, c, f, bowl, edge, bread };
+  });
+  return { set, room, actors, table, diners };
+}
+
+test('Gus can see both far shirts past the raised hands and bread of his neighbours', () => {
+  const { set, room, actors, table, diners } = lunch(), chair = room.marks['kitchen.head'];
+  const cam = new PerspectiveCamera(58, 390 / 844, .03, 600), eye = new Eye(cam, set);
+  set.now.place = 'kitchen';
+  eye.build.torso = principal(castId('gus'))!.look.h * .45;
+  eye.settle({ ...chair, body: set.land, stand: true, at: new Vector3(...chair.at) }, 'sit', table);
+  cam.updateMatrixWorld();
+  // Compare in CSS pixels. A close wrist can be metres from the intended
+  // person in the room and still sit right over the tip of their pointer.
+  const project = (p: Vector3) => {
+    p.project(cam);
+    return p.set(p.x * 195, p.y * 422, 0);
+  };
+  const t = new Triangle(), nearest = new Vector3(), target = new Vector3();
+  for (const [i, { who, f, bread }] of diners.slice(0, 2).entries()) {
+    const far = diners[i + 2], skin = new Skin(f), g = f.mesh.geometry;
+    const points = Array.from({ length: g.getAttribute('position').count }, () => new Vector3());
+    const food: { mesh: Mesh; vertices: Vector3[] }[] = [];
+    bread.traverse(o => {
+      if (o instanceof Mesh) food.push({ mesh: o,
+        vertices: Array.from({ length: o.geometry.getAttribute('position').count }, () => new Vector3()) });
+    });
+    assert.ok(food.length);
+    let gap = Infinity;
+    const measure = (a: Vector3, b: Vector3, c: Vector3) => {
+      t.set(a, b, c).closestPointToPoint(target, nearest);
+      gap = Math.min(gap, nearest.distanceToSquared(target));
+    };
+    for (let step = 0; step < 540; ++step) {
+      for (const person of [f, far.f]) {
+        if (step) person.update(1 / 30);
+        person.root.updateMatrixWorld(true);
+      }
+      project(far.f.point('chest', target));
+      for (const j of skin.used) project(skin.at(j, points[j]));
+      const ix = g.index!.array;
+      for (let j = 0; j < f.triangles * 3; j += 3) measure(points[ix[j]], points[ix[j + 1]], points[ix[j + 2]]);
+      for (const { mesh, vertices } of food) {
+        const pos = mesh.geometry.getAttribute('position'), index = mesh.geometry.index;
+        for (let j = 0; j < pos.count; ++j) project(vertices[j].fromBufferAttribute(pos, j).applyMatrix4(mesh.matrixWorld));
+        const p = (j: number) => vertices[index ? index.getX(j) : j];
+        for (let j = 0; j < (index?.count ?? pos.count); j += 3) measure(p(j), p(j + 1), p(j + 2));
+      }
+    }
+    // The tip stops a few pixels short of the centre of a shirt.
+    assert.ok(gap > 8 ** 2, who + ' came within ' + Math.sqrt(gap) + ' px of ' + far.who);
+  }
+  actors.dispose();
+});
+
+test('four diners keep their arms above the oilcloth, out of the soup and the torn edge at their lips', () => {
+  const { table, actors, diners } = lunch();
+  const tip = new Vector3(), center = new Vector3(), moving = new Float64Array(3), vertex = new Vector3();
+  const first = new Set<number>();
+  for (const { who, c, f, bowl, edge, bread } of diners) {
     const skin = new Skin(f), lips = lipLine(f);
     const hands = (['L', 'R'] as const).map(s => {
       const a = armAt(s);
@@ -516,8 +599,8 @@ test('four diners keep their arms above the oilcloth, out of the soup and the to
     assert.ok(mouthfuls >= 2 && touching > 22 && touching < 100, who + ' took ' + mouthfuls + ' bites in ' + touching + ' frames');
     actors.act(c.id, 'idle');
     assert.equal(f.root.getObjectByName('supper'), undefined);
-    f.dispose();
   }
+  actors.dispose();
   assert.equal(first.size, 4, 'everybody ate in unison');
 });
 

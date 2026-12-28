@@ -53,7 +53,7 @@ export class Between {
     // On wool the title can be read while the rest is still being put where it goes.
     let there = (): void => {}; const read = x.title && !along && c.curtain.wool ? c.curtain.card(x.title, x.sub, 2.4, new Promise<void>(r => { there = r; })) : null; if (read) p.clearWash();
     const here = new Set<number>(); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
-    if (x.fresh) c.set.forget(); c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), [...(x.fresh ?? []).map(([p, o]) => ({ piece: p, opt: o })), ...sets].filter(s => !OWN.has(s.piece)).map((s): [string, Options] => [s.piece, s.opt])), c.actors.ready([...here])]); if (gone()) return;
+    if (x.fresh) c.set.forget(); c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), [...(x.fresh ?? []).map(([p, o]) => ({ piece: p, opt: o })), ...sets].filter(s => !OWN.has(s.piece)).map((s): [string, Options] => [s.piece, s.opt])), c.actors.ready([...here], x.place === 'kitchen' && own('kitchen')?.soup === true)]); if (gone()) return;
     for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
     const memory = own('memory')?.on ? 1 : 0; if (along) void p.remember(memory > 0, 1.2); else light.uMemory.value = memory; p.enter(x.who, x.place, v.scene); if (down) { this.table.open = true; const d = own('desk'); if (d) this.table.lay(d); p.signs(v); }
     if (!along) { p.t = x.t; c.actors.only(here); } p.limit = down ? x.t : x.t + .85; for (const s of setup) if (s.b !== 'ride' && s.b !== 'set') { if (gone()) return; await p.beat(s, gone); }

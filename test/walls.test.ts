@@ -107,8 +107,17 @@ test('only Gus’s lunch puts four bowls on the cloth, within reach and clear of
   const [book, top, middle] = meal.anchors['kitchen.table'], p = meal.position;
   const seats = Array.from({ length: 4 }, (_, i) => meal.marks['kitchen.seat' + i].at);
   const places = new Set<number>();
+  const tools = seats[1];
+  let bottom = Infinity, handle = -Infinity;
   for (let i = plain.position.length; i < p.length; i += 3) {
     const x = p[i], y = p[i + 1], z = p[i + 2];
+    if (z > middle + .45) {
+      assert.ok(x > tools[0] + .4 && x < tools[0] + .84 && Math.abs(z - tools[2]) < .145,
+        'Jo’s tools are on the bench beside her');
+      bottom = Math.min(bottom, y);
+      handle = Math.max(handle, y);
+      continue;
+    }
     assert.ok(y >= top - .002 && y <= top + .12, 'on the cloth');
     assert.ok(Math.abs(z - middle) < .39, 'on the table');
     assert.ok(Math.abs(x - book) > .213 || Math.abs(z - middle) > .16, 'clear of the open book');
@@ -117,6 +126,8 @@ test('only Gus’s lunch puts four bowls on the cloth, within reach and clear of
     if (y > top + .064 && y < top + .074) places.add(seat);
   }
   assert.equal(places.size, 4);
+  assert.ok(Math.abs(bottom - tools[1] - meal.marks['kitchen.seat1'].h!) < .001);
+  assert.ok(handle - bottom > .28 && handle - bottom < .35);
   assert.ok(meal.index.length - plain.index.length < 900 * 3);
 });
 

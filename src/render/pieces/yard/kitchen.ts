@@ -83,8 +83,33 @@ function gableBoards(k: Kit, w: number, n: number, paint: (half: number, row: nu
   for (let i = 0; i < n; i++) { const y0 = EAVE + i * h, y1 = y0 + h, a = e(y0), b = e(y1); k.paint(paint(7, i + 20)).quad([a, y0, lap], [w / 2, y0, lap], [w / 2, y1, 0], [b, y1, 0]).paint(paint(8, i + 20)).quad([w / 2, y0, lap], [w - a, y0, lap], [w - b, y1, 0], [w / 2, y1, 0]); }
 }
 function door(k: Kit, c: Paint) { k.paint(c).box(1.0, 0.95, 0.045, 0.5, 0, 0).box(0.11, 1.1, 0.045, 0.055, 0.95, 0).box(0.11, 1.1, 0.045, 0.945, 0.95, 0).box(1.0, 0.13, 0.045, 0.5, 1.92, 0); k.paint(tint(c, 0x2b2422, 0.25)); for (const s of [-1, 1]) k.box(0.7, 0.62, 0.004, 0.5, 0.17, s * 0.0235); k.paint({ c: 0x31464a, m: M.glass }).sheet([0.11, 0.95, 0], [0.89, 0.95, 0], [0.89, 1.92, 0], [0.11, 1.92, 0]); k.paint(P.brass); for (const s of [-1, 1]) k.ball(0.028, 0.028, 0.028, 0.92, 0.98, s * 0.05, 7, 5); }
-/** Thick, cheap, impossible to break on purpose. */
-function cup(k: Kit, c: Paint) { k.paint(c).lathe([[0.034, 0], [0.041, 0.085]], 8, 0, 0, 0, { caps: false }); disc(k.paint({ ...c, c: mix(c.c, 0x2b2422, 0.55) }), 0.039, 0, 0.078, 0, 8); k.paint(c).box(0.026, 0.045, 0.012, 0.052, 0.022, 0); }
+/** Enamel, chipped at the lip. Leave a finger's breadth above the tea. */
+function cup(k: Kit, c: Paint) {
+  const enamel: Paint = { ...c, m: M.paint, vary: .012 };
+  k.paint(enamel).lathe([[.031, 0], [.036, .005], [.041, .079], [.039, .084], [.036, .08], [.034, .048]], 14, 0, 0, 0, { caps: false });
+  k.paint({ ...Q.wineIron, vary: .012 }).lathe([[.041, .078], [.043, .082], [.04, .086], [.036, .084], [.036, .08]], 14, 0, 0, 0, { caps: false });
+  pipe(k.paint(enamel), [[.038, .065, 0], [.057, .066, 0], [.065, .058, 0], [.065, .038, 0], [.056, .026, 0], [.036, .019, 0]], .006, 6);
+  disc(k.paint({ c: 0x42211a, m: M.glass, vary: .006 }), .036, 0, .064, 0, 14);
+  disc(k.paint(P.cream), .0026, .027, .0643, .017, 6);
+}
+
+/** The vinegar, the pepper sauce and the salt both tables share. */
+function cruets(k: Kit) {
+  for (const [dx, dz, r, h, color, cap] of [[0, 0, .032, .2, 0x5a2d1f, Q.brown], [.08, .02, .028, .16, 0x9e3e1d, Q.wine]] as const) {
+    k.push().move(dx, 0, dz);
+    k.paint({ c: color, m: M.glass, vary: .006 }).lathe([[r * .91, 0], [r, .006], [r, h * .61], [r * .89, h * .68], [.013, h * .8], [.013, h]], 12);
+    // The paper stops at the seam on the back.
+    k.paint({ ...P.cream, m: M.paper, vary: .012 }).lathe([[r + .0005, .027], [r + .0005, h * .54]], 12, 0, 0, 0, { caps: false, arc: 5.92 });
+    k.paint(cap).lathe([[.015, h - .014], [.016, h - .011], [.015, h + .006], [.012, h + .009]], 10);
+    k.paint({ ...cap, m: M.paint, vary: 0 }).push().turn(PI / 2).move(0, h * .34, r + .001);
+    k.letters(dx ? 'HOT' : 'V', .014, 0, 0, .001, { weight: .0026, track: .09 });
+    k.pop().pop();
+  }
+  k.paint(P.white).lathe([[.021, 0], [.022, .005], [.021, .049], [.016, .059]], 10, .03, 0, .09);
+  k.paint(Q.bright).lathe([[.019, .055], [.019, .064], [.012, .07]], 10, .03, 0, .09);
+  for (const [x, z] of [[.03, .084], [.025, .093], [.035, .093]]) disc(k.paint(P.iron), .0018, x, .0704, z, 5);
+}
+
 const dish = (k: Kit, c: Paint = P.white, r = 0.115) => k.paint({ ...c, m: M.paint }).lathe([[r * 0.55, 0], [r, 0.016], [r * 0.62, 0.008], [0.002, 0.007]], 11, 0, 0, 0, { caps: false });
 function pie(k: Kit, whole = true) { k.paint(P.alloy).lathe([[0.1, 0], [0.135, 0.045]], 11, 0, 0, 0, { caps: false }); k.paint({ c: 0xb3966a, m: M.stone, vary: 0.05 }).lathe([[0.143, 0.04], [0.138, 0.058], [0.08, 0.078], [0.002, 0.08]], 11, 0, 0, 0, { caps: false }); if (!whole) { k.paint({ c: 0x6b4032, m: M.stone }).prism([[0, 0], [0.14, 0.02], [0.1, 0.1]], 0.045, 0.036); } k.paint({ c: 0x6b4d36, m: M.stone, vary: 0 }); for (let i = 0; i < 3; i++) k.push().turn(i * 2.1).box(0.05, 0.004, 0.008, 0.05, 0.078, 0).pop(); }
 
@@ -108,11 +133,26 @@ function room(k: Kit) {
   k.paint(Q.beam); for (const x of [-289.7, -286, -283, -280]) { k.beam([x, EAVE + 0.05, z0], [x, EAVE + 0.05, z1], 0.11, 0.18).beam([x, EAVE + 0.12, MID], [x, PEAK - 0.26, MID], 0.1, 0.1); for (const q of [-1, 1]) k.beam([x, EAVE - 0.12, MID + q * 5.3], [x, PEAK - 0.27, MID], 0.09, 0.15).beam([x, EAVE + 0.2, MID + q * 0.1], [x, roof(MID + q * 2.4) - 0.28, MID + q * 2.4], 0.08, 0.09); } k.beam([x0, PEAK - 0.24, MID], [x1, PEAK - 0.24, MID], 0.07, 0.16); for (const q of [-1, 1]) k.beam([x0, roof(MID + q * 2.6) - 0.24, MID + q * 2.6], [x1, roof(MID + q * 2.6) - 0.24, MID + q * 2.6], 0.08, 0.13);
 }
 
-// Draw the two nearest diners in along the bench. Leave enough room
-// at the end of the table to see each other when Gus looks down it.
-const PLACES = [1.43, 1.36, .1, -.02, -1.65, -1.77];
+// Stagger the places on the long benches. Kit sits a little farther
+// back, with room to raise his bread clear of Gus’s view of Hollis.
+const PLACES = [1.505, 1.36, -.47, -.02, -2.58, -2.45];
 function serve(k: Kit) {
   const { x, a } = TABLE;
+  // Jo's canvas bag, close enough to keep a hand on it. The three
+  // insulated handles are the ones you see on her hip at work.
+  k.at(x + PLACES[1] + .615, F + .45, a + .66, -.22, k => {
+    k.paint({ c: 0x544839, m: M.cloth, vary: .03 }).soft(.34, .22, .15, 0, 0, 0, .024);
+    k.paint({ c: 0x352d28, m: M.cloth }).box(.29, .006, .084, 0, .218, 0);
+    k.paint({ c: 0x7b6b4f, m: M.cloth }).box(.22, .13, .027, 0, .024, -.08);
+    for (const [dx, dy, tilt, c] of [[-.09, .083, .21, 0x8a5a2e], [.01, .064, -.12, 0xb58245], [.085, .091, -.27, 0x85432a]]) {
+      k.paint({ c, m: M.paint }).push().move(dx, .215, 0).roll(tilt).pitch(-.1);
+      k.lathe([[.012, 0], [.016, dy - .009], [.013, dy], [0, dy + .002]], 6, 0, 0, 0, { caps: false }).pop();
+    }
+    k.paint({ c: 0x403b2e, m: M.cloth });
+    k.beam([.158, .164, 0], [.18, .203, -.066], .032, .006);
+    k.beam([.18, .203, -.066], [.06, .03, -.106], .032, .006);
+    k.beam([.06, .03, -.106], [-.16, .163, -.079], .032, .006);
+  });
   for (let i = 0; i < 4; i++) {
     const near = Boolean(i % 2);
     k.at(x + PLACES[i], F + .756, a + (near ? .244 : -.235),
@@ -123,14 +163,14 @@ function serve(k: Kit) {
 /** The four places at Gus's table. One of the old green bowls is gone. */
 function soup(k: Kit, i: number) {
   const rim = i === 2 ? P.sky : Q.enamel;
-  k.paint({ ...Q.enamelIn, vary: 0 }).lathe([[.055, 0], [.082, .018], [.105, .065]], 14, 0, 0, 0, { caps: false });
-  k.paint({ ...rim, m: M.paint, vary: 0 }).lathe([[.105, .065], [.107, .073], [.099, .073], [.093, .05]], 14, 0, 0, 0, { caps: false });
-  disc(k.paint({ c: 0xae4225, m: M.paint, vary: 0 }), .096, 0, .051 + .003 * i, 0, 14);
+  k.paint({ ...Q.enamelIn, vary: 0 }).lathe([[.055, 0], [.082, .018], [.105, .065]], 16, 0, 0, 0, { caps: false });
+  k.paint({ ...rim, m: M.paint, vary: 0 }).lathe([[.105, .065], [.101, .073], [.093, .05]], 16, 0, 0, 0, { caps: false });
+  disc(k.paint({ c: 0xae4225, m: M.paint, vary: 0 }), .096, 0, .051 + .003 * i, 0, 16);
   // The spoons have been laid down, one in the soup and three on the cloth.
   k.paint({ ...Q.bright, vary: 0 });
   if (i === 1) k.beam([.023, .041, .02], [.161, .108, .018], .013, .004);
   else {
-    k.ball(.02, .005, .03, .15, .006, .05, 7, 4);
+    k.ball(.02, .005, .03, .15, .006, .05, 7, 3);
     k.beam([.15, .007, .03], [.15, .003, -.095], .012, .004);
   }
 }
@@ -144,14 +184,14 @@ function tables(k: Kit) {
   k.paint({ c: 0xd9d2ba, m: M.paint, vary: 0 }).box(l - 1.0, 0.005, 0.82, x - 0.3, F + H, a, { bottom: true }); for (const [z, w, c] of [[-0.3, 0.05, 0x5f7f86], [-0.2, 0.02, 0x5f7f86], [0.2, 0.02, 0x5f7f86], [0.3, 0.05, 0x5f7f86]] as const) for (let i = 0; i < 4; i++) { const len = (l - 1.0) / 4 * (0.72 + hash(i, z) * 0.27), cx = x - 0.3 - (l - 1) / 2 + (l - 1) * (i + 0.5) / 4; k.paint({ c, m: M.paint, vary: 0.05 }).quad([cx - len / 2, F + H + 0.0065, a + z + w / 2], [cx + len / 2, F + H + 0.0065, a + z + w / 2], [cx + len / 2, F + H + 0.0065, a + z - w / 2], [cx - len / 2, F + H + 0.0065, a + z - w / 2]); }
   top(x - 1.62, b, 2.74, H, { c: 0x6d8a80, m: M.wood }); top(x + 1.45, b + 0.03, 3.1, H + 0.022, Q.boardDark); bench(b - 0.66, 2.7, x - 1.7, Q.topOld); bench(b - 0.64, 3.0, x + 1.5, P.sage);
   for (const [i, dx, c, r] of [[0, -2.0, P.teal, 0.1], [1, 0.02, P.mustard, -0.2], [2, 2.05, P.sky, 0.06], [3, 1.1, P.pale, 0.5]] as const) k.at(x + dx, F, b + (i === 3 ? 0.98 : 0.68), PI + r, k => { chair(k, { ...c, vary: 0.05 }); if (i === 3) k.solid(0.4, 0.4, 0, 0, 0, 0.8); });
-  for (let i = 0; i < 3; i++) { const sx = x + PLACES[2 * i], tx = x - 2 + i * 2.02; k.mark(`kitchen.seat${i * 2}`, sx, F, a - 0.66, i === 2 ? 0 : .25, 'sit', seat).mark(`kitchen.seat${i * 2 + 1}`, x + PLACES[2 * i + 1], F, a + 0.66, i === 2 ? PI : PI - .22, 'sit', seat).mark(`kitchen.seat${i + 6}`, tx - 0.05, F, b - 0.65, 0, 'sit', seat).mark(`kitchen.seat${i + 9}`, tx + (i ? 0.03 : 0), F, b + 0.68, PI, 'sit', seat); }
+  for (let i = 0; i < 3; i++) { const sx = x + PLACES[2 * i], tx = x - 2 + i * 2.02; k.mark(`kitchen.seat${i * 2}`, sx, F, a - [.71, .66, .625][i], i === 2 ? 0 : .25, 'sit', seat).mark(`kitchen.seat${i * 2 + 1}`, x + PLACES[2 * i + 1], F, a + 0.66, i === 2 ? PI : PI - .22, 'sit', seat).mark(`kitchen.seat${i + 6}`, tx - 0.05, F, b - 0.65, 0, 'sit', seat).mark(`kitchen.seat${i + 9}`, tx + (i ? 0.03 : 0), F, b + 0.68, PI, 'sit', seat); }
   k.at(x + l / 2 + 0.36, F, a, -PI / 2 + 0.05, k => { chair(k, { ...Q.wine, c: 0x67453b, vary: 0.05 }); k.solid(0.4, 0.4, 0, 0, 0, 0.8); k.mark('kitchen.head', 0, 0, 0, 0, 'sit', seat); }); k.anchor('kitchen.table', x + 1.075, F + H + 0.007, a);
   // What is on them.
   const put = (dx: number, z: number, t: number, f: () => void, h = H) => { k.push().move(x + dx, F + h + 0.006, z).turn(t); f(); k.pop(); };
-  for (const [dx, dz, c] of [[-2.2, -0.2, P.cream], [-1.3, 0.24, P.teal], [0.31, 0.26, P.white], [2.62, 0.2, P.mustard]] as const) put(dx, a + dz, hash(dx) * 6, () => cup(k, c)); for (const [dx, dz] of [[-1.95, 0.2], [-0.9, -0.2]] as const) put(dx, a + dz, 0, () => { dish(k); if (dx < -1) k.paint({ c: 0xb3966a, m: M.stone }).box(0.05, 0.02, 0.03, 0.01, 0.012, 0.01); });
+  for (const [dx, dz, c] of [[-2.08, -0.2, P.cream], [-1.3, 0.24, P.teal], [0.31, 0.26, P.white], [2.62, 0.2, P.mustard]] as const) put(dx, a + dz, hash(dx) * 6, () => cup(k, c)); for (const [dx, dz] of [[-1.95, 0.2], [-0.9, -0.2]] as const) put(dx, a + dz, 0, () => { dish(k); if (dx < -1) k.paint({ c: 0xb3966a, m: M.stone }).box(0.05, 0.02, 0.03, 0.01, 0.012, 0.01); });
   put(0.62, a - 0.06, 0.2, () => { k.paint(P.pale).box(0.42, 0.02, 0.22); k.paint({ c: 0x9d7a52, m: M.stone, vary: 0.02 }).skin([[-0.185, 0.35], [-0.165, 0.86], [-0.09, 1], [0.0, 1], [0.07, 0.96]].map(([x, s]) => [[0.92, 0], [1, 0.35], [1.02, 0.7], [0.72, 0.98], [0, 1.1], [-0.72, 0.98], [-1.02, 0.7], [-1, 0.35], [-0.92, 0]].map(([z, y]): V3 => [x, 0.02 + y * 0.115 * s + (1 - s) * 0.02, -z * 0.062 * (0.5 + s * 0.5)]))); k.paint({ c: 0xc9b083, m: M.stone, vary: 0 }); for (let i = 0; i < 3; i++) { const x = -0.14 + i * 0.062; k.quad([x - 0.008, 0.1475, 0.02], [x + 0.002, 0.1475, 0.024], [x + 0.03, 0.1475, -0.018], [x + 0.022, 0.1475, -0.024]); } k.paint({ c: 0xdfcfa8, m: M.stone }).box(0.012, 0.118, 0.112, 0.076, 0.02, 0).box(0.014, 0.012, 0.1, 0.12, 0.02, 0.01); k.paint(P.steel).box(0.2, 0.004, 0.022, 0.08, 0.02, 0.09); });
   put(-0.35, a + 0.02, 0.7, () => { k.paint({ c: 0x52777c, m: M.metal }).lathe([[0.085, 0], [0.118, 0.028], [0.133, 0.075], [0.12, 0.125], [0.08, 0.158], [0.062, 0.163]], 15, 0, 0, 0, { caps: false }); k.paint({ c: 0x486b70, m: M.metal }).lathe([[0.067, 0.162], [0.05, 0.18], [0.008, 0.188]], 13, 0, 0, 0, { caps: false }).ball(0.016, 0.015, 0.016, 0, 0.2, 0, 7, 4); k.paint({ c: 0x52777c, m: M.metal }).tube([[0.105, 0.05, 0], [0.165, 0.075, 0], [0.195, 0.12, 0], [0.225, 0.165, 0]], t => 0.027 - t * 0.014, 7, false); pipe(k, [[-0.112, 0.135, 0], [-0.165, 0.142, 0], [-0.196, 0.105, 0], [-0.175, 0.058, 0], [-0.122, 0.045, 0]], 0.009, 5); });
-  for (const [dx, z] of [[2.45, a - 0.12], [-0.35, b - 0.02]] as const) put(dx, z, 0, () => { k.paint({ c: 0x5a2d1f, m: M.glass }).lathe([[0.03, 0], [0.032, 0.12], [0.014, 0.17], [0.014, 0.2]], 8); k.paint({ c: 0xc99a45, m: M.glass }).lathe([[0.028, 0], [0.028, 0.1], [0.01, 0.15]], 8, 0.08, 0, 0.02); k.paint(P.white).cyl(0.022, 0.07, 0.03, 0, 0.09, 7); });
+  for (const [dx, z] of [[2.45, a - .12], [-.35, b - .02]] as const) put(dx, z, 0, () => cruets(k));
   // Double nines. It is somebody's turn and has been for some time.
   put(-2.0, b, 0.06, () => { k.paint({ c: 0x2c2f33, m: M.paint, vary: 0 }); let px = -0.62, pz = 0.05, t = 0; const run = [0, 0, 1, 0, 0, 0, -1, 0, 0, 1, 0, 0]; run.forEach((r, i) => { t = r ? r * PI / 2 : 0; k.push().move(px, 0.0, pz).turn(t); k.paint({ c: 0x26282c, m: M.paint, vary: 0 }).box(0.075, 0.012, 0.037); k.paint({ c: 0xe9e2cf, m: M.paint, vary: 0 }).quad([-0.001, 0.0125, 0.016], [0.001, 0.0125, 0.016], [0.001, 0.0125, -0.016], [-0.001, 0.0125, -0.016]); for (const e of [-1, 1]) { const c = 1 + Math.floor(hash(i, e) * 3); for (let j = 0; j < c; j++) k.quad([e * 0.019 - 0.004 + (j - 1) * 0.009, 0.0125, (j - 1) * 0.009 + 0.004], [e * 0.019 + 0.004 + (j - 1) * 0.009, 0.0125, (j - 1) * 0.009 + 0.004], [e * 0.019 + 0.004 + (j - 1) * 0.009, 0.0125, (j - 1) * 0.009 - 0.004], [e * 0.019 - 0.004 + (j - 1) * 0.009, 0.0125, (j - 1) * 0.009 - 0.004]); } k.pop(); px += r || run[i + 1] ? 0.062 : 0.08; pz -= r * 0.02; }); for (const [dx, dz, n] of [[-0.35, 0.3, 4], [0.3, -0.31, 5]] as const) for (let i = 0; i < n; i++) k.paint({ c: 0x26282c, m: M.paint, vary: 0 }).push().move(dx + i * 0.047, 0, dz).turn((hash(i, n) - 0.5) * 0.2).box(0.037, 0.075, 0.012).pop(); k.anchor('kitchen.dominoes', 0, 0.02, 0); });
   // A jigsaw of a very large bridge. The middle is not in the box.

@@ -28,7 +28,19 @@ class Nobody {
   walk(path: Vector3[], gait = 'walk') { this.pace = gait === 'run' ? 3.4 : gait === 'stroll' ? 1 : 1.4; this.path = path.slice(1); let l = 0; for (let i = 1; i < path.length; i++) l += path[i].distanceTo(path[i - 1]); return l / this.pace; }
   update(dt: number) { let left = this.pace * dt; const p = this.root.position; while (left > 0 && this.path.length) { const d = this.path[0].distanceTo(p); if (d <= left) { p.copy(this.path.shift()!); left -= d; } else { p.lerp(this.path[0], left / d); left = 0; } } }
   point(_: string, out = new Vector3()) { return this.root.getWorldPosition(out).add(new Vector3(0, 1.6, 0)); }
-  ghost(k: number) { this.faded = k; } stop() { this.path = []; } act() { return 1; } dispose() { this.gone++; this.root.removeFromParent(); } stance() {} gaze() {} mood() {} sky() {} speak() {} reach() {} hold() {}
+  meals = 0;
+  act(name: string, opt?: { supper?: Object3D }) {
+    const old = this.root.getObjectByName('supper');
+    if (old) old.removeFromParent();
+    if (name === 'eat') {
+      assert.ok(opt?.supper, 'empty hand at the table');
+      assert.ok(opt.supper.getObjectByName('bread.bite'));
+      this.root.add(opt.supper);
+      this.meals++;
+    }
+    return 1;
+  }
+  ghost(k: number) { this.faded = k; } stop() { this.path = []; } dispose() { this.gone++; this.root.removeFromParent(); } stance() {} gaze() {} mood() {} sky() {} speak() {} reach() {} hold() {}
 }
 
 /** The client, as far as a crowd can tell. */
@@ -110,6 +122,28 @@ for (const [scene, until, steps, keep] of RUNS) test(`${scene}: they are real, t
   }
   assert.deepEqual(h.faults, []); assert.ok(h.most <= CAP.high.all && h.close <= CAP.high.near, `${h.most} people, ${h.close} faces`); assert.equal(seen > 0, scene !== 'nell', `${seen} seen in ${scene}`);
   h.crowd.clear(); assert.equal(h.crowd.here.length, 0); assert.deepEqual(h.made.filter(n => n.gone !== 1).length, 0, 'everybody is thrown away once'); assert.ok(h.made.every(n => !n.root.parent), 'somebody was left on the stage'); assert.equal(h.stage.water.hide.length, 0, 'somebody was left in the river');
+});
+
+test('the neighbours at lunch keep their bread while the other table plays', async () => {
+  const h = new House('high');
+  await h.open(await h.begin('gus2', 'gus2/names'));
+  const diners = POSTS.kitchen.filter(q => q.as === 'eat');
+  assert.deepEqual(diners.map(q => q.mark), ['kitchen.seat4', 'kitchen.seat5']);
+  const players = POSTS.kitchen.filter(q => q.as === 'seat');
+  assert.equal(players.length, 6);
+  for (const q of players) {
+    assert.ok(typeof q.to === 'string' && h.set.has(q.to));
+    assert.ok(!q.acts?.includes('eat'));
+  }
+  for (let i = 0; i < 360; ++i) await h.tick(1 / 15);
+  const eating = h.shown().filter(e => e.post?.as === 'eat' && e.life === 'here');
+  assert.ok(eating.length > 0, 'nobody at the far end');
+  for (const e of eating) {
+    assert.ok(e.fig?.root.getObjectByName('bread.bite'));
+    const body = h.made.find(n => n.root === e.fig!.root);
+    assert.equal(body?.meals, 1, 'the roll was replaced mid-meal');
+  }
+  h.crowd.clear();
 });
 
 test('when a script wants a place with somebody in it, they get up and go', async () => {

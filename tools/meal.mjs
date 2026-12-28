@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, webkit } from 'playwright';
 import { castId } from '../src/core/cast.ts';
+import { tangled } from '../src/play/labels.ts';
 import { angle, slow } from './gl.mjs';
 import { TOOLS } from './frames.mjs';
 import { installDiners } from './people/diners.mjs';
@@ -14,9 +15,10 @@ import { SCREENS, VIEWS } from './views.mjs';
 import { installProof } from './webkit-frame.mjs';
 
 const { values, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
-  webkit: { type: 'boolean' }, live: { type: 'boolean' }, url: { type: 'string', default: 'http://127.0.0.1:4181/' },
+  labels: { type: 'boolean' }, webkit: { type: 'boolean' }, live: { type: 'boolean' }, url: { type: 'string', default: 'http://127.0.0.1:4181/' },
   screen: { type: 'string', default: 'phone' }, tier: { type: 'string', default: 'medium' },
 } });
+if (values.live && values.labels) throw Error('--labels needs the held poses');
 const url = new URL(values.url), screens = values.screen.split(','), timeout = slow || 300000;
 if (!out || screens.some(screen => !Object.hasOwn(SCREENS, screen))) throw Error('Give an output folder and --screen phone,desk');
 
@@ -122,6 +124,22 @@ try {
     }
     const version = await page.locator('meta[name=everett]').getAttribute('content');
     const info = await page.evaluate(observe, { id: castId('kit'), live: values.live, timeout });
+    if (values.labels) {
+      const frames = info.sequence.filter(r => r.labels?.length);
+      if (frames.length !== 8) errors.push('Expected eight held poses with the choices visible');
+      for (const {index, labels} of frames) {
+        const seen = labels.filter(l => l.mode === 'near');
+        if (seen.length !== 4) errors.push(index + ': expected to see four people seated at the table');
+        for (const [i, l] of seen.entries()) {
+          if (!l.tip || l.nearest !== l.name || !(l.miss < .08)) {
+            errors.push(index + ': ' + l.name + ' misses the shirt'); continue;
+          }
+          for (const m of seen.slice(i + 1)) if (m.tip && tangled([...l.from, ...l.tip], [...m.from, ...m.tip])) {
+            errors.push(index + ': crossed lines for ' + l.name + ' and ' + m.name);
+          }
+        }
+      }
+    }
     const timing = values.live ? { live: true } : { fps: 30 };
     const result = { version, browser: browser.version(), q, ui: true, ...timing, camera: 'player', ...info, errors };
     writeFileSync(base + '.json', JSON.stringify(result, null, 2) + '\n');

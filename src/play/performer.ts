@@ -109,7 +109,7 @@ export class Performer {
   }
   /** Everybody and everything the way a tableau has them, all at once. Whoever is looking stays where they are. */
   async stand_(s: Tableau, t: number, scene: string, gone: () => boolean): Promise<void> {
-    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), [...this.covers(s.place, new Map<number, { mark?: Handle; stance?: string; act?: string }>([[s.you.pid, s.you], ...Object.entries(s.cast).map(([pid, p]): [number, typeof p] => [Number(pid), p])])), ...Object.entries(s.sets)]), c.actors.ready(cast)]); if (gone()) return;
+    const c = this.c, cast = Object.keys(s.cast).map(Number); this.enter(s.you.pid, s.place, scene); this.t = this.limit = t; this.weather = s.weather; c.set.forget(); c.set.asOf(t); await Promise.all([c.set.scene(s.place, yearOf(t), [...this.covers(s.place, new Map<number, { mark?: Handle; stance?: string; act?: string }>([[s.you.pid, s.you], ...Object.entries(s.cast).map(([pid, p]): [number, typeof p] => [Number(pid), p])])), ...Object.entries(s.sets)]), c.actors.ready(cast, s.place === 'kitchen' && s.sets.kitchen?.soup === true)]); if (gone()) return;
     light.uMemory.value = s.sets.memory?.on ? 1 : 0; for (const [id, r] of Object.entries(s.rides)) c.set.trips[id] = r; this.step(0); c.set.update(0, t, 0, c.eye.at, c.eye.ahead);
     c.actors.only(new Set(cast));
     for (const [pid, p] of Object.entries(s.cast)) this.stand(Number(pid), p.mark, p);
@@ -486,7 +486,7 @@ export class Performer {
     for (const s of setup) if (s.b === 'be' && s.mark) lying.set(s.who, { mark: s.mark, stance: s.stance }); else if (s.b === 'do') { const l = lying.get(s.who); if (l) l.act = s.act; } said.unshift(...this.covers(x.place, lying));
     c.captions.clear(); if (!near && !on && !first && !this.washed) await c.curtain.fade(1, self ? .3 : .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
     const here = new Set<number>([x.who]); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
-    if (x.fresh) { c.set.forget(); said.unshift(...x.fresh); } c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])])]); if (gone()) return;
+    if (x.fresh) { c.set.forget(); said.unshift(...x.fresh); } c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])], x.place === 'kitchen' && said.some(([k, o]) => k === 'kitchen' && o.soup === true))]); if (gone()) return;
     { const m = said.filter(([p]) => p === 'memory').pop(); if (!near && !on) light.uMemory.value = m?.[1].on ? 1 : 0; else void this.remember(!!m?.[1].on, 2.4); }
     for (const s of setup) if (s.b === 'ride') c.set.trips[s.id] = { leaves: s.leaves, arrives: s.arrives, from: s.from };
     if (near) { this.you = x.who; this.place = x.place; this.scene = v.scene; } else this.enter(x.who, x.place, v.scene); if (into) this.signs(v); c.set.update(0, near ? this.t : x.t, 0, c.eye.at, c.eye.ahead);
