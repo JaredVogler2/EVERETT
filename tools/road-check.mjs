@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Gus has one way up the hill. A seated passenger used to turn the
 // walk control into a bearing that could never be followed.
-// node tools/road-check.mjs .cache/road [--screen phone] [--run 5] [--feet] [--lines] [--webkit]
+// node tools/road-check.mjs .cache/road [--screen phone] [--run 5] [--feet] [--lines] [--passenger] [--webkit]
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,14 +14,19 @@ import { installProof } from './webkit-frame.mjs';
 const { values: opts, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
   url: { type: 'string', default: 'http://127.0.0.1:4181/' },
   screen: { type: 'string', default: 'keys' }, webkit: { type: 'boolean' },
+  passenger: { type: 'boolean' },
   feet: { type: 'boolean' }, lines: { type: 'boolean' }, run: { type: 'string', default: '0' }, tier: { type: 'string', default: 'low' },
 } });
 const sizes = { ...SCREENS, keys: { w: 360, h: 640, dpr: 1 } };
 assert.ok(out && Object.hasOwn(sizes, opts.screen), 'Expected output folder and screen');
 const run = Number(opts.run);
 assert.ok(Number.isInteger(run) && run >= 0 && ['low', 'medium', 'high'].includes(opts.tier));
+if (opts.passenger) assert.ok(run > 0, 'Supply --run with the number of study frames');
 mkdirSync(out, { recursive: true });
 const { w, h, dpr, touch } = sizes[opts.screen];
+// The play camera chooses different bystanders in portrait. Turn an
+// already open scene so the comparison follows the same person.
+const turn = opts.passenger && h > w;
 const url = new URL(opts.url), question = 'gus3/day#3';
 url.search = 'hand&silent&tier=' + opts.tier + '&seed=1&from=gus1&do=ride:promise&until=' + encodeURIComponent(question);
 const browser = opts.webkit
@@ -31,7 +36,8 @@ const take = { engine: browser.browserType().name(), browser: browser.version(),
   input: touch ? 'touch' : 'keyboard', readback: !!opts.webkit, steps: [], issues: [] };
 
 try {
-  const p = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: dpr,
+  const viewport = turn ? { width: h, height: w } : { width: w, height: h };
+  const p = await browser.newPage({ viewport, deviceScaleFactor: dpr,
     isMobile: !!touch, hasTouch: !!touch });
   p.setDefaultTimeout(slow || 300000);
   p.on('pageerror', e => take.issues.push(e.message));
@@ -72,6 +78,45 @@ try {
   };
   const before = await inspect();
   assert.equal(before.key, question);
+  if (opts.passenger) {
+    if (turn) {
+      take.openedAt = viewport;
+      await p.setViewportSize({ width: w, height: h });
+      await p.waitForFunction(w => everett.stage.camera.aspect === w / innerHeight, w);
+    }
+    // Study the same waiting woman at the same point between gestures.
+    // Ask for the ordinary loose stance. Leave the animation to the
+    // performer and the actual crowd, history and costume alone.
+    take.study = await p.evaluate(async () => {
+      const e = globalThis.everett;
+      // A narrow view can have her still arriving from off camera.
+      // Allow the walk-in, a turn or an earlier gesture to finish.
+      const here = () => e.crowd.here.find(a => a.post?.id === 'bus.a' && a.pid === 899);
+      const waiting = a => a?.life === 'here' && a.fig?.root.visible && a.fig.puppet.mode === 0 &&
+        a.fig.puppet.pose === 'stand' && a.fig.puppet.actName === 'idle';
+      let ticks = 0;
+      for (; !waiting(here()) && ticks < 900; ticks++) {
+        e.step(1 / 30, false);
+        if (!(ticks % 4)) await new Promise(r => setTimeout(r, 10));
+      }
+      const person = here();
+      if (!waiting(person)) {
+        const cast = e.crowd.here.map(a => [a.pid, a.post?.id, a.life, a.fig?.puppet.mode]);
+        throw Error('Expected the waiting passenger. Found ' + JSON.stringify(cast));
+      }
+      const g = person.fig.puppet;
+      const view = e.view = { at: [230.7, 3.43, 7.72], to: [234, 3.10, 7.4], fov: 38 };
+      g.mind.restTo = 0;
+      g.mind.restNext = g.mind.idleAt = 8;
+      for (let i = 0; i < 45; i++) e.step(1 / 30, false);
+      if (!waiting(here()) || g.mind.restW || g.me.skirt !== 1) throw Error('Expected free hands');
+      e.stage.post.cut();
+      return { view, id: person.pid, detail: person.fig.opt.detail, pose: g.pose, clock: g.clock, ticks,
+        buffer: [e.canvas.width, e.canvas.height] };
+    });
+    console.log('study', take.study.id, take.study.pose, take.study.detail, take.study.clock);
+    assert.ok(Math.abs(take.study.buffer[0] / take.study.buffer[1] - w / h) < .002);
+  }
   // Uncut, straight from WebGL. Time each actual draw up to a one-pixel
   // readback, excluding the PNG encoding. This is a diagnostic on a
   // stepped clock, never a live frame rate.
@@ -95,6 +140,14 @@ try {
       console.log('frame', i, row.ms, row.calls, row.triangles);
     }
     assert.equal(await p.evaluate(() => everett.link.ask({ k: 'digest' })), before.digest);
+  }
+  if (opts.passenger) {
+    await p.evaluate(() => {
+      const e = globalThis.everett;
+      e.view = null;
+      e.stage.post.cut();
+      e.step(1 / 30);
+    });
   }
   if (opts.feet) {
     // Develop the very same picture twice, including the same depth and

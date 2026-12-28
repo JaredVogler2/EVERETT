@@ -4,19 +4,19 @@
 import { Ray, Triangle, Vector3 } from 'three';
 import { principal } from '../src/core/cast.ts';
 import { ARM, armAt, B } from '../src/render/people/bones.ts';
-import { makeFigure, type Gait, type Person } from '../src/render/people/index.ts';
+import { makeFigure, type Gait, type MakeOptions, type Person } from '../src/render/people/index.ts';
 import { Skin, bones } from './skin.ts';
 
-function probe(f: Person) {
+function clothes(f: Person) {
   const skin = new Skin(f);
   const waist = new Set(skin.of([B.hips, B.spine, B.chest, B.hipL, B.hipR, B.legL, B.legR, B.hemF, B.hemB]));
-  const hands: number[] = [], sleeves: number[] = [];
+  const sides: number[][] = [], sleeves: number[] = [];
   for (const side of ['L', 'R'] as const) {
     const a = armAt(side);
     const h = skin.of(Object.values(bones(side)).flat());
     const s = skin.of([a + ARM.fore, a + ARM.twi, a + ARM.elb]);
     if (!h.length || !s.length) throw Error('Missing arm');
-    hands.push(...h);
+    sides.push(h);
     sleeves.push(...s);
   }
   const ix = f.mesh.geometry.index!.array, pos = new Map<number, Vector3>(), cloth: Triangle[] = [];
@@ -31,6 +31,12 @@ function probe(f: Person) {
   }
   if (!cloth.length) throw Error('Missing body');
 
+  const pose = () => { for (const [i, p] of pos) skin.at(i, p, true); };
+  return { skin, sides, sleeves, cloth, pose };
+}
+
+function probe(f: Person) {
+  const { skin, sides, sleeves, cloth, pose } = clothes(f), hands = sides.flat();
   // Bucket triangles by height. Intersect along both horizontal axes in
   // root space so an arm swinging past the front counts as clear.
   const rows = new Map<number, Triangle[]>(), bin = (y: number) => Math.floor(y * 70);
@@ -57,7 +63,7 @@ function probe(f: Person) {
     return worst;
   }
   return () => {
-    for (const [i, p] of pos) skin.at(i, p, true);
+    pose();
     for (const row of rows.values()) row.length = 0;
     for (const t of cloth) {
       const top = bin(Math.max(t.a.y, t.b.y, t.c.y));
@@ -68,6 +74,33 @@ function probe(f: Person) {
     }
     return { hand: depth(hands), sleeve: depth(sleeves) };
   };
+}
+
+/** Closest approach of each unladen hand to the drawn clothes in metres.
+ * An arm can keep clear of the skirt simply by sticking out too far. */
+export function atRest(opt: MakeOptions) {
+  const f = makeFigure(opt);
+  try {
+    f.place(new Vector3(), 0, 'stand');
+    for (let i = 0; i < 55; i++) f.update(1 / 30);
+    f.puppet.mind.rest = f.puppet.mind.restW = 0;
+    for (let i = 0; i < 4; i++) f.update(0);
+    const { skin, sides, pose, cloth } = clothes(f), p = new Vector3(), closest = new Vector3();
+    pose();
+    const space = sides.map(hand => {
+      let d = Infinity;
+      for (const i of hand) {
+        skin.at(i, p, true);
+        for (const tri of cloth) {
+          const { a, b, c } = tri;
+          if (p.y + d < Math.min(a.y, b.y, c.y) || p.y - d > Math.max(a.y, b.y, c.y)) continue;
+          d = Math.min(d, tri.closestPointToPoint(p, closest).distanceTo(p));
+        }
+      }
+      return d;
+    });
+    return { space, ...probe(f)() };
+  } finally { f.dispose(); }
 }
 
 function figure(id: number, years: number) {

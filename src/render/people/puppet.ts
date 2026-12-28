@@ -278,13 +278,16 @@ export class Puppet {
     const hip = (s ? B.hipR : B.hipL) * 3, knee = hip + 6;
     const turn = .72 * Math.max(0, k * (P[knee] - P[hip]));
     const run = this.mode === 2 ? this.style.run : 0;
-    const cuff = Math.min(.12 * u, b.rWri / 1000 + (.031 + this.me.skirt * .054) * u);
+    // A skirt needs extra room in a stride. Let the arms settle beside
+    // a still hem, keeping the wider clearance on short, growing bodies.
+    const rest = this.mode === 0 && this.pose === 'stand' && this.me.skirt === 1 ? ramp(11, 18, this.me.age) : 0;
+    const cuff = Math.min(.12 * u, b.rWri / 1000 + (.031 + this.me.skirt * .054) * u) - rest * .054 * u;
     const high = ramp(-.35, -.06, (P[knee + 1] - P[hip + 1]) / u);
     const ahead = Math.max(0, P[knee + 2] - P[hip + 2]) * high;
     const wrist = this.waist(b.hipY / 1000 + .02 * u) + cuff + ((this.mode === 2 ? .033 : .018) + .018 * run) * u + turn
       - .24 * u * ramp(.17, .485, Math.max(-z - g[2], z + g[2] - ahead) / u);
     const sleeve = clamp(1.25 * (b.rWri / 1000 - .034 * u), 0, .018 * u);
-    const elbow = sleeve - (this.mode === 2 ? 0 : .015 * u) + Math.max(this.waist(b.waistY / 1000) + .1 * u, this.waist(b.hipY / 1000) + .07 * u)
+    const elbow = sleeve - (this.mode === 2 ? 0 : (.015 + .02 * rest) * u) + Math.max(this.waist(b.waistY / 1000) + .1 * u, this.waist(b.hipY / 1000) + .07 * u)
       - .20 * u * ramp(.13, .35, Math.abs(z + v[8] * l1) / u);
     if (x + k * g[0] >= wrist && x + k * v[6] * l1 >= elbow) return;
 

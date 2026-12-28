@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { castId } from '../src/core/cast.ts';
-import { idleArms, swing } from './sleeves.ts';
+import { castId, principal } from '../src/core/cast.ts';
+import { lookFor } from '../src/render/people/index.ts';
+import { atRest, idleArms, swing } from './sleeves.ts';
 
 for (const who of ['dell', 'pim', 'linus', 'nell', 'loretta'] as const) {
   test(who + ' can set off and turn without burying a free wrist or sleeve in the clothes', () => {
@@ -26,3 +27,19 @@ for (const who of ['nell', 'ari', 'tam', 'dell', 'bix'] as const) {
     }
   });
 }
+
+test('standing by the bus, the relaxed hands stay within a handbreadth of the fabric', () => {
+  // The woman at bus.a in Gus's third day, and two lead figures
+  // with different builds. Leave room for a full swing on departure.
+  for (const id of [899, castId('mabel'), castId('june')]) {
+    const c = principal(id), seed = Math.imul(id, 2654435761) >>> 0, age = c?.age ?? 55;
+    const look = c?.look ?? lookFor(id, age, seed, 'she');
+    assert.equal(look.legs, 'skirt');
+    for (const detail of ['near', 'far'] as const) {
+      const { space, hand, sleeve } = atRest({ look, seed, age, pron: 'she', detail });
+      const note = id + ' ' + detail + ', gaps in mm ' + space.map(d => Math.round(d * 1000)).join('/');
+      assert.ok(Math.max(...space) < .09, note);
+      assert.ok(Math.max(hand, sleeve) <= .005, note);
+    }
+  }
+});
