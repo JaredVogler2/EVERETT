@@ -11,7 +11,9 @@ On `everett/production-playtest`, rules **12**, content **evening-9** at `e6c0f6
 - **06, 10, 14, 15** · [Dell’s other ride and Emeline’s Sundays](evidence/06.md), [pictures and commands](evidence/look/pump/README.md). Changed March, afternoons, river, hall, the yard and following a person in `src`. Ran `node --test test/strainer.test.ts test/bargain/skiff.test.ts test/bargain/march.test.ts` in two groups, 28 passed. Exhausted March under both October histories. Played the call in town 1 and tried it in town 4. The shelf test names both doors in `test/hostile/nasty.test.ts`.
 - **16** · `4dc22a2` and `5824f49` in the puppet and stride. `node --test --test-name-pattern='floor survey|stairs|on a slope|momentum' test/people.test.ts` passed all four. Restarting a run could drop Dell’s head 846 mm on the very first frame. The second case found a runner kicking above her hip on a slope where the floor survey ended.
 - **06, 16** · [Dell’s turn at stores](evidence/look/skiff/README.md), `c450c3c`, WebKit page `79cd59a0493d3c21`. Changed `src/render/people/{puppet,stances}.ts` and the people bench. `node tools/sleeves.ts` reported 0 of 17,920 walking poses and 0 of 3,520 rests beyond 5 mm in the free arm check. All 65 actor tests passed. Seed 1 returned to `gus2/round` on both layouts. The repeated cards and cuff edges still show.
-- **Next** · Check Kit’s open hand at the fare, after winding the heron and after waiting. Repeat all five clocks on both boats and finish the assembled regression and browser runs. Physical hardware and a first-time player are still outstanding.
+- **00, 02, 03** · [Both sides of the bell](evidence/look/fare/README.md) and [the way aboard](evidence/look/gangway/README.md). Changes in `src/play`, `src/render` and `src/content`. Built again after a clean install. `node tools/bell-check.mjs .cache/bell --bird` and its WebKit counterpart recorded the same call by key and by touch on both sides. The first version of the fare missed the coin completely. A second hid it under the action. `node tools/controls-check.mjs` and `--webkit` each passed 84 layouts and 56 arrangements of the fare after moving the buttons clear of Kit's fingers. `node tools/deck-check.mjs` exercised turning, resizing, looking back and acting in both browsers. The new `tools/walk-check.mjs` compares the old and repaired landing.
+- **19** · `7fd0fd1`, `src/play/govern.ts`. Repeated stalls over 250 ms could be mistaken for pauses forever. The sustained slow-frame case in `node --test test/govern.test.ts` failed first, then all 14 passed. Hardware timing and the thermal run remain outstanding.
+- **Next** · Finish the uncut trip back to the rail. Repeat the handover by both boats, the five clocks, the muted first visit and the assembled regression and browser runs. Physical hardware and a first-time player are still outstanding.
 
 ### Earlier on 28 December
 
@@ -67,8 +69,14 @@ Each brief has an evidence entry below. “Active” means the entry still has w
 **What proving 00, 01, 04 to 07 and 18 mended, state of 26 December.** The night shift walked home twice. A cold sent people home from the clinic. A rumor carried the wrong teller's hour. Friends remembered different last meetings. Nobody was out of doors before supper. Any change of the rules refused every saved town or set it back. "It happened in March" had nothing behind it, and is an evening of its own now. People at the Payday table had already lost their jobs by the town's own book. Seven of the ten places kept in `src/content/came.ts` had to be found again, because the rules had changed (`RULES = '6'`). Measured on the way: 42 of 100 towns left alone end the same sad way, with the works shut, fewer boats and fewer people.
 
 ## 00 · First contact
-Status: active
+Status: passed
 Evidence: [first contact](evidence/00.md)
+
+28 December · [Returned to the study by key and touch](evidence/00.md), varied just Nell’s answer and repeated the two production viewpoints. [The sound from both sides](evidence/look/fare/README.md) gives the timing and error baseline. Risks to keep testing through review follow.
+
+- **Curiosity** · A player fails to touch a meaningful object within 15 seconds of gaining control or cannot tell what changed during the first 90 seconds muted. Play the opening blind (03, 21). The grip and the two viewpoints work. An unfamiliar player is still needed.
+- **Reach** · A decision changes nobody outside the story in ten years across 20 towns. Repeat [the influence check](evidence/00-reach.txt) after any rule change (04, 07, 18). It already found 13 of 240 particular pairs with no reach.
+- **Cost** · Thirty years take more than five seconds or the low tier cannot keep 30 fps on a supported phone. Recheck the clock on release data and time actual phones (04, 19).
 27 December · The new [frontispiece and slow-start tests](evidence/look/cover/README.md) passed on Chromium and WebKit at five sizes including a 200% text case. The first click now owns the opening even if a second control is already queued. The first player test is still outstanding.
 
 From a clean build the bell is pulled by key and by touch and heard on the other side. Nothing is asked of another machine, and there are no errors. Open: nobody who does not know the code has played it.

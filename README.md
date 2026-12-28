@@ -6,7 +6,7 @@ The ferry is ready to leave. Six people need the last bus. Two are running down 
 
 Eighteen years later, a planner has to get two planes through the same hangar and still make it to a child’s mechanical bird contest. Somewhere between the pier and the empty chair lies a decision you can change.
 
-![A working ferry crossing Bellwether Cut in the evening light, rendered by the study](study/stills/pilotbig.webp)
+[![Nell’s fingers around the red pull in the wheelhouse, looking out toward the works at sunset](evidence/look/fare/cord.png)](evidence/look/fare/README.md)
 
 ## Play it
 
@@ -34,7 +34,7 @@ This is a development build. [The ledger](PROGRESS.md) records the tests, includ
 
 - **The assignment** · [One launch prompt](START_HERE.md) covers [all 22 implementation briefs](prompts/) and resumes from [the ledger](PROGRESS.md).
 - **How it is made** · [Architecture](docs/ARCHITECTURE.md), [the picture](docs/RENDERER.md), [the look](docs/LOOK.md), [people](docs/PEOPLE.md), [where everything comes from](docs/ASSETS.md).
-- **Play the short study it began as** · With Node 20+ run `node tools/portable.mjs`. Open `dist/EVERETT_First_Crossing.html` in a browser. Alternatively, serve the repository with `python3 -m http.server 4173 --bind 127.0.0.1` and open [the study](http://127.0.0.1:4173/study/). Sound is optional. The circular arrow replays the short experiment. No account, API keys or downloads during play.
+- **Play the [short study](study/stills/pilotbig.webp) it began as** · With Node 20+ run `node tools/portable.mjs`. Open `dist/EVERETT_First_Crossing.html` in a browser. Alternatively, serve the repository with `python3 -m http.server 4173 --bind 127.0.0.1` and open [the study](http://127.0.0.1:4173/study/). Sound is optional. The circular arrow replays the short experiment. No account, API keys or downloads during play.
 - **Test the rules** · Run `npm test` and `node tools/program.mjs --check`. The full suite includes decades of simulation. For browser tests first run `npx playwright install chromium webkit`. `node tools/smoke.mjs` plays by key and by touch. `node tools/lives.mjs --eyes` checks the actors and camera. The stricter `--release` check is expected to fail while full-game gates are open.
 
 ## Try the Butterfly Effect in the study

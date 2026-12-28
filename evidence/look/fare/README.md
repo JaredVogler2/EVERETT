@@ -1,0 +1,68 @@
+# Both sides of the bell
+
+28 December 2026 · Seed 1, the **wait** crossing. First-person game cameras. The same bell that starts Nell's story belongs to Kit too. When it sounds again the question is who gets the seat. We should see what he can give away, and to whom.
+
+[Full frame at the cord](cord.png) · [Original fare](before.png) · [The playtest](../../../tools/bell-check.mjs)
+
+![At the pull, on the run and at the gate on the same keyboard](sound.jpg)
+
+## Repeat
+
+```sh
+npm ci --offline --no-audit --no-fund
+npm run typecheck
+npm run build
+npm run preview
+# In a second shell with the two Playwright browsers installed
+node tools/bell-check.mjs .cache/fare --url http://127.0.0.1:4181/ --bird
+node tools/webkit-frame-check.mjs --webkit
+node tools/bell-check.mjs .cache/fare-wk --url http://127.0.0.1:4181/ --bird --webkit
+node --test --test-isolation=none test/crossings.test.ts test/people-touch.test.ts test/wheelhouse.test.ts
+```
+
+Use `npm ci` for an empty package cache. The clean copies used Node 24.22.3 and a populated cache. On a shared AMD EPYC 9V74 Linux host with a four-core quota and 16 GiB limit, graphics were drawn in software with one Mesa worker. Browser sizes are CSS pixels. The touch screen is emulated. These measurements do not establish iPhone or desktop GPU timing.
+
+The URL is `?hand&silent&seed=1&until=nell/ring&do=bell:wait&tier=medium`. The harness follows the play up to the rope. From there it tabs to buttons and presses Enter, or taps them. It holds the simulation clock between inputs, advances the presentation in 1/30 s steps, and waits for workers, light, actions and controls. The real input clock governs the grip. It takes successive, individually rendered frames at the grip, the gate, the pier and, with `--bird`, after examining the heron and six seconds further on. It samples the page, WebGL errors, worker command log, audio cue and caption history. Output is muted. No guarantee about hearing the bell in a noisy room follows from this.
+
+The report beside each set gives the exact eye position, rotation, field of view, question, elapsed time, label checks and dimensions per frame. WebKit uses a readback of the last indicated draw under the real controls. Playback speed and stalls between checkpoints need a live run.
+
+## Both sides in the running game
+
+Elapsed wall seconds on the shared host while other tests were running. **Scene** ends at the first frame of data in the page. **Cord** includes starting the worker, building the pier, drawing and reaching the inspection point. Both start on navigation. Requests count distinct addresses. These figures include the cost of stepping a scene under test. They are unsuitable for predicting load time on a phone.
+
+| Engine | Build | Input | Scene | Cord | Requests | Frames | Errors |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Chromium 151 | `8199bb0c1886467e` | Touch | 7.34 | 205.13 | 127 | 15 | 0 |
+| Chromium 151 | `8199bb0c1886467e` | Keyboard | 5.62 | 244.52 | 126 | 15 | 0 |
+| WebKit 26.5 | `ba0b4ee05949a0e4` | Touch | 9.60 | 162.26 | 127 | 10 | 0 |
+| WebKit 26.5 | `ba0b4ee05949a0e4` | Keyboard | 5.27 | 114.78 | 127 | 10 | 0 |
+
+Touch used 390 × 844 at 2× with the vertical field opening to 80° on the pier. Keyboard used 1440 × 900 at 1× and 58°. The bell was pulled once. On all four passes Nell committed `[0,34,176]` hundredths and Kit heard the cue at `[0,0.34,1.76]` seconds. The captions place the sound first overhead and then at a distance. After returning from the bird the question was still Kit’s, the state `7461fb5de2a4213e`. All requests stayed on the site.
+
+A further clean install, type check and build reproduced `8f778783ddc11409`. On its desktop WebKit pass there were 15 frames, 127 addresses and no errors, 6.62 and 134.47 seconds on those same two clocks. On the phone layout Chromium found the **give** target across a wrist in all three frames. A narrower check in [the layout bench](../../../tools/controls-check.mjs) added the outer fingers to the places the labels must leave clear. Fourteen of its 56 arrangements of the fare failed. Reserving space up to the fingertips cleared all 56 plus the existing 84 layouts in each engine.
+
+## First cut
+
+![The same touch decision, first without a visible fare, then two placements covering it, then a clear hand](four.jpg)
+
+Read across at **kit/token** in Chromium 151.0.7922.34 on 390 × 844 at 2×.
+
+1. `7100492569c5a0d5` · The token has slipped out of the picture and Tolly is turned away. One sees the queue and the labels.
+2. `a8a0076a4fcfa467` · Now it is in Kit’s palm, under a question for Jo. The control occupied its centre on all three frames.
+3. `ec96f0fef6ea8e53` · The folded list lands directly on the fare. Avoiding individual labels was insufficient.
+4. `8199bb0c1886467e` · With five actions on narrow glass, the folded list goes above the exchange. The brass boat is visible. The gap between the man taking fares and the one paying is still much too wide.
+
+## What still broke the scene
+
+| What gave it away | What we did or still owe |
+| --- | --- |
+| Nobody has to come down for the fare. | Tolly steps out as Kit and Jo run. He steps back after taking payment. |
+| A token jumps over the gate at the launch. | Put the passenger at the helm to pay before going on to the bench. |
+| Jo gets the coin before opening her hand. | Wait for her palm, with Dell seeing the same transaction. |
+| Tolly holds out his left hand and takes payment with his right. | Choose the offered hand from the actor, including left-handed people. |
+| A change of gesture moves the coin a whole hand length on a single tick. | Carry the offering pose into acceptance. Test zero elapsed time and then each tick. |
+| Handling the bird risks showing the same coin twice. | Pocket the token first and bring back the same one after. Check its lowered position too. |
+| The two palms merge. | Measure Kit’s skinned fingers against Tolly’s wrist and palm in the composed view. |
+| The dot on an arm and the near label can disguise a gesture. | Give the far hand a protected area, as for the eyes and drum. |
+| The tall menu masks the upper deck. | It yields a clear exchange at the price of that view. Reducing it further risks shrinking the targets or dropping a choice. |
+| A patch of neck shows at the collar and the knit aliases on the closest approach. | Check the seam and the rib spacing against a close side view. |
