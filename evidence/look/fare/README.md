@@ -141,3 +141,30 @@ First, second and third rows follow the table. Native controls remain in the cap
 **Cost.** Using the whole middle bag in the distance put Jo at 881 triangles, Imogen at 905 and Priya at 889, over the 868 limit. I kept just the middle strap and attachments. Distant figures now use 699 triangles for Ari, 800 for Jo, 838 for Imogen, 689 for Osric and 803 for Priya, up 14, 12, 2, 12 and 14. The two closer cuts kept their counts. Fitting takes place when the mesh is made. The change introduces no new material, per-frame simulation or draw call. The measured desktop scenes alternated 59 and 82 calls on all three builds. The first and last portrait scenes alternated 57 and 80, the middle 58 and 81.
 
 **What still breaks the picture.** In order I noticed the lower notch, Jo looking right past Kit, the thin top bend, a dark lock piercing the yellow collar during a head turn, heavy shadow in the eyes, a sharp crease below the jacket pocket, angular cuffs, a hand hiding much of Jo’s chest, a hint across the waist and the landing appearing to end abruptly at the water. The lower join now holds in all five frames. The strap still has a very thin profile at the shoulder. The collision sweep is specific to the chest. It also found contact between the hanging pouch and the hip and a strap touching Imogen’s scarf. It would be wrong to claim every layer now clears every other one.
+
+## Waiting for Kit · 28 December
+
+[First portrait](stitched-phone.png) · [Revised portrait](reply-phone.png) · [First wide frame](stitched-hall.png) · [Revised wide frame](reply-hall.png)
+
+![Five consecutive portrait samples before and after the change](gaze-phone.png)
+![The same comparison in the wide view](gaze-hall.png)
+
+Jo can take the last seat. She will not ask for it. Kit can turn toward her before volunteering anything. On the previous build, even with the question on screen, she was watching something all the way down the pier. On `299fac036567a462` she looks down at the brass in his palm and up at him. There is no line of dialogue, forced turn or time limit.
+
+Each pair uses the `token-jo` album command above on the stitched build `05d1b7c06fa72272` and the revision, with the same seed, lens, screen, controls and driver. Upper row first. All five draws per screen arrived on the revision. No GL error, lost context or page error. First new shots at 36.45 s in portrait and 35.43 s wide. Subsequent readbacks took 6.9–13.4 wall seconds. The wide draws still alternate 59 and 82 calls. In portrait 57 and 80 became 55 and 78. There is no new model, texture or light. The title lettering still catches the silhouette, the hot edge light catches Jo’s ear and the top of her strap can vanish against the water.
+
+**A check from the left eye.** The test takes the orientation of the joint in the drawn model and measures the angle to Kit’s actual eye. Here are the samples within six degrees during the 2½ seconds after settling and before pressing either answer. Both engines used seed 1, 640 × 360, low quality. The runs start at different phases of the breath and glance. These are animation steps on the software renderer, without a display refresh measurement.
+
+| Pilot, Kit | WPE WebKit 26.5 at 30 Hz | Chromium at 60 Hz |
+| --- | ---: | ---: |
+| Sail, give | 75/75 | 100/150 |
+| Wait, keep | 60/75 | 96/150 |
+| Wait, give | 37/75 | 121/150 |
+| Sail, keep | 71/75 | 134/150 |
+
+The identical WebKit test on the earlier build gave 0/75 in the first case, even though both transfers passed. All six transfers in each revised run still pass, with maximum steps of 29 mm for the coin and 7 mm for a head at 30 Hz, 19 and 3 mm at 60 Hz. In a separate 32 s hold at 30 Hz, Jo spent 786/960 and 718/960 samples within six degrees of Kit in the two give scenes. The longest uninterrupted looks were 133 and 124 steps. In the first run her gaze came within 0.81° of the token as the controls appeared. The second was already near the coin by the time the scene had settled. The short glance can fall partly inside loading.
+
+```sh
+node tools/fare-check.mjs out30 --url http://127.0.0.1:4246/ --fps 30 --webkit
+node tools/fare-check.mjs out60 --url http://127.0.0.1:4246/ --fps 60
+```

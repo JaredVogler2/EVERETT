@@ -29,13 +29,14 @@ async function trace({ runner, collector, JO, KIT, fps, film, pupil }) {
   const actor = pid => {
     const a = e.actors.cast.get(pid), side = a?.fig.offeredHand;
     const eye = e.actors.point(pid, 'eyes'), coin = e.things.point('token'), fig = a?.fig;
-    let degrees;
+    let degrees, toKit;
     if (eye && coin && fig?.puppet) {
       const q = fig.root.quaternion.clone().fromArray(fig.puppet.rig.Q, pupil * 4);
       const line = eye.clone().set(0, 0, 1).applyQuaternion(q).transformDirection(fig.root.matrixWorld);
+      toKit = +(line.angleTo(e.eye.at.clone().sub(eye)) * 180 / Math.PI).toFixed(2);
       degrees = +(line.angleTo(coin.sub(eye)) * 180 / Math.PI).toFixed(2);
     }
-    return { pid, side, mark: a?.mark, eye: coordinates(eye), degrees,
+    return { pid, side, mark: a?.mark, eye: coordinates(eye), degrees, toKit,
       palm: coordinates(e.actors.point(pid, side === 'L' ? 'handL' : 'handR')) };
   };
   const gl = s.renderer.getContext();
@@ -81,7 +82,14 @@ async function trace({ runner, collector, JO, KIT, fps, film, pupil }) {
     await step();
     await new Promise(r => setTimeout(r, 30));
   }
-  for (let i = 0; i < fps * 2.5; i++) await step();
+  // Sample the drawn eye, not the commanded direction. Kit has not
+  // reached toward either person yet and can take as long as he likes.
+  const waiting = [];
+  for (let i = 0; i < fps * 2.5; i++) {
+    await step();
+    const { degrees, toKit } = actor(JO);
+    waiting.push({ degrees, toKit });
+  }
   if (film) { s.post.cut(); e.step(dt, true); }
   const act = e.frame.view.acts.find(a => a.id === runner);
   sample();
@@ -94,7 +102,7 @@ async function trace({ runner, collector, JO, KIT, fps, film, pupil }) {
     sample();
     if (player.you !== KIT || (token()?.state === 'pocket' && !remaining)) break;
   }
-  return { frames, shots };
+  return { waiting, frames, shots };
 }
 const between = (a, b) => Math.hypot(...a.map((n, i) => n - b[i]));
 const browser = o.webkit
@@ -117,10 +125,13 @@ try {
     await p.goto(url.href);
     await p.waitForFunction(() => globalThis.everett?.frame);
     const build = await p.locator('meta[name=everett]').getAttribute('content');
-    const { frames, shots } = await p.evaluate(trace, { runner, collector, JO, KIT, fps, film: o.film, pupil: B.eyeL });
+    const { waiting, frames, shots } = await p.evaluate(trace, { runner, collector, JO, KIT, fps, film: o.film, pupil: B.eyeL });
     await p.close();
-    const log = { build, browser: browser.version(), query: url.search, viewport, fps, frames, shots };
+    const log = { build, browser: browser.version(), query: url.search, viewport, fps, waiting, frames, shots };
     writeFileSync(join(out, route + '.json'), JSON.stringify(log) + '\n');
+    const met = waiting.filter(w => w.toKit <= 6).length;
+    console.log(route, 'Jo looks at Kit for', met, 'of', waiting.length, 'steps before the choice');
+    if (met < fps / 3) problems.push([route, 'missed Kit', met]);
     const given = runner === 'give', count = given ? 2 : 1;
     const moves = frames.flatMap((a, i) => i && a.at !== frames[i - 1].at ? [i] : []);
     assert.deepEqual(moves.map(i => frames[i].at), (given ? [JO, collector] : [collector]).map(n => 'p:' + n));

@@ -2,6 +2,7 @@
 // a pair of hands, and whoever is holding the phone.
 import { Vector3 } from 'three';
 import { principal, type Look, type Pronoun } from '../core/cast.ts';
+import { JO } from '../core/evening.ts';
 import { LAND, type SpotId } from '../core/places.ts';
 import type { Act, Pair, View } from '../core/scene.ts';
 import { DAY, dayOfYear, minuteOf } from '../core/clock.ts';
@@ -203,6 +204,12 @@ export class App {
   private async patience(a: Act, f: Frame) { for (let left = Number(a.with!.after) / 10; ;) { await this.pulse.wait(.25, false); if (this.frame !== f) return; if (this.held || this.busy || !this.settings.pace || !this.drawn) continue; left -= .25 * this.settings.pace; if (left <= 0) { void this.submit(a, { by: 'time' }); return; } } }
   private offer(v: View) {
     if (this.frame?.loom) { this.asked = this.pulse.now; this.held = null; this.gripOff(); if (this.rewind.on) return; this.rewind.spool.open(0, false, false); this.rewind.spool.offer(v.acts.filter(a => a.on?.startsWith('loom.'))); this.handles.show(v.acts.filter(a => !a.on?.startsWith('loom.'))); this.face(v); return; }
+    // They have both heard there is only one seat. Jo notices what
+    // Kit has in his hand and looks back up at him without asking.
+    if (v.key === 'kit/token' && this.things.mine.R === 'token') {
+      this.actors.gaze(JO, 'me');
+      this.actors.glance(JO, 'token', .18, 1.08);
+    }
     this.asked = this.pulse.now; this.held = null; this.gripOff(); this.eye.peer(null); this.eye.leave(); this.handles.show(v.acts); if (this.frame && !this.frame.desk) void this.seek(this.frame); if (!this.frame?.desk) this.crowd.settle(v); this.face(v); this.captions.hold(true); const soon = v.acts.find(a => a.with?.after !== undefined); if (soon && this.frame) void this.patience(soon, this.frame); if (!this.looked && !this.told && !this.frame?.desk) void this.pulse.wait(4, false).then(() => { if (!this.looked && !this.told && !this.busy && !this.held && !this.performer.playing) { this.told = true; void this.pulse.wait(7, false).then(() => this.hint.classList.remove('on')); this.hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Drag to look. Press and hold to recenter.' : 'Drag to look. R recenters. Tab and Enter choose.'; this.hint.classList.add('on'); } }); }
   /** Go to another history, or open this one somewhere else. */
   async leap(f: Frame) { this.loose.clear(); this.performer?.stop(); this.busy = false; if (this.drawn) await this.curtain.fade(1, .6); this.rewind?.drop(); this.crowd?.clear(); await this.begin(f, false); }
