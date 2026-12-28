@@ -396,7 +396,11 @@ function backAt(s: State, day: Day, r: number, p: number, kid = 0): number {
 /** Lay out day `d` for somebody whose routine as of the minute asked about is `now`. Fills the arrays above. */
 function lay(s: State, look: Looker, p: number, d: number, now: number, t: number): void {
   n = 0;
-  const P = s.people, D = s.days, known = d * DAY + DAWN, start0 = d * DAY, age = Math.floor((t - P.born[p]) / YEAR), home = D.get(now, R_HOME), spot = s.homes.spot[home], wd = weekday(d);
+  const P = s.people, D = s.days, known = d * DAY + DAWN, start0 = d * DAY, home = D.get(now, R_HOME), spot = s.homes.spot[home], wd = weekday(d);
+  const wholeDay = s.scheduleFrom && start0 >= s.scheduleFrom;
+  // The register, the minder and the school boat all use the age at
+  // midnight. Turning three at 8:25 cannot put you straight into school.
+  const age = Math.floor(((wholeDay ? Math.max(start0, P.born[p]) : t) - P.born[p]) / YEAR);
   const bed = bedAt(s, p, age, d), wake = wakeAt(s, p, age, d);
   put(bedAt(s, p, age, d - 1) - DAY, wake, spot, DO.sleeping); put(wake, bed, spot, DO.home); put(bed, DAY + wakeAt(s, p, age, d + 1), spot, DO.sleeping);
   const row = rowAt(s, p, known), day = look.day(d);
@@ -436,7 +440,24 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
       } else over = od > 0 && oend < DAY;
     }
     // Stranded over there last night.
-    if (bed && over) { const i = on ? day.find(p, 0) : -1, j = day.find(p, 1), up = i >= 0 ? leaves(day, i) : on || j < 0 ? UP_AT : leaves(day, j); put(-200, up, bed, DO.sleeping, waits, YARD_SIDE[bed] ? 3 : 23); if (works && day.near(bed, work)) put(UP_AT, start, work, DO.away, boss); else if (!on && j >= 0) wayOf(day, j, waits); }
+    if (bed && over) {
+      const i = on ? day.find(p, 0) : -1, j = day.find(p, 1);
+      const up = i >= 0 ? leaves(day, i) : on || j < 0 ? UP_AT : leaves(day, j);
+      const local = works && day.near(bed, work);
+      if (wholeDay && local) {
+        // A driver who slept in the shelter waits ashore like anyone
+        // else. They relieve the morning crew only at the change of shift.
+        const door = work === AT.bus ? AT.shelter : afloat(work) || work === AT.wheelhouse ? AT.landing : work;
+        const leave = door === bed ? start : start - day.foot(bed, door);
+        put(-200, Math.min(up, leave), bed, DO.sleeping, waits, YARD_SIDE[bed] ? 3 : 23);
+        put(up, leave, bed, DO.waiting, boss);
+        if (door !== bed) steps(leave, bed, door, boss);
+      } else {
+        put(-200, up, bed, DO.sleeping, waits, YARD_SIDE[bed] ? 3 : 23);
+        if (local) put(UP_AT, start, work, DO.away, boss);
+        else if (!on && j >= 0) wayOf(day, j, waits);
+      }
+    }
     // School, and whoever takes the small ones there and fetches them.
     if (small) { const f = fetched(s, day, p), w = day.foot(from, AT.school); if (free || start > SCHOOL_IN + w + 60) gate(day, from, SCHOOL_IN - 6, SCHOOL_IN - 2, small, waits); if (f.who === p && !f.straight) gate(day, from, SCHOOL_OUT - 2 - roll(7, s.seed, LEAD, s.lot(p), d), f.leave, small, small, treat(s, day, p, d)); }
     else if (waits && age >= 18) { const i = day.find(waits, 1); if (i >= 0 && day.rec[i * WIDE + T_MISSED]) { const kid = waiting(s, waits, d), f = kid ? fetched(s, day, waits) : null; if (f && f.who === p) trip(day, from, AT.hall, f.leave - 2, f.leave, DO.waiting, kid, 21, kid); } }
@@ -483,7 +504,25 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
   while (some-- > 0) {
     const g = TODAY[some], a = G.get(g, G_FROM) - start0, z = G.get(g, G_UNTIL) - start0, k = G.get(g, G_KIND), other = G.get(g, G_OTHER), at = G.get(g, G_SPOT);
     // From wherever they were when it began, if there was any time to get anywhere.
-    const go = (to: number): number => { let b = a; if (b <= 0) return b; while (afloat(there0(b)) && b < z) b++; const was = there0(b); return was === to ? b : Math.min(z, goes(day, was, to, b, mode, other || waits)); };
+    const go = (to: number): number => {
+      let b = a;
+      if (b <= 0) return b;
+      while (b < z && afloat(there0(b))) b++;
+      const was = there0(b);
+      if (!wholeDay) return was === to ? b : Math.min(z, goes(day, was, to, b, mode, other || waits));
+      if (b < z) {
+        // The map reports the nearest corner, which can still be several
+        // minutes away on a long road. Reach it before changing direction.
+        const i = stretchAt(b), from = SPOT[i], end = TO[i];
+        if (end !== 255 && Z[i] - A[i] === walk(from, end)) {
+          const corner = from === was ? A[i] : A[i] + walk(from, was);
+          const turn = Math.min(z, b + Math.abs(corner - b));
+          put(b, turn, was, DO.commuting, other || waits);
+          b = turn;
+        }
+      }
+      return was === to || b >= z ? b : Math.min(z, goes(day, was, to, b, mode, other || waits));
+    };
     if (k === ILL) { const b = go(spot); put(b, z, spot, DO.home, other, 5); for (let q = Math.max(d - 1, Math.floor((a + start0) / DAY)); q <= d + 1; q++) { const o = (q - d) * DAY; put(Math.max(b, o + hm(20, 30)), Math.min(z, o + DAY + hm(9)), spot, DO.sleeping, other, 5); } }
     else if (k === CLINIC) put(s.kindOf(G.get(g, G_EVENT)) === KIND.ill ? go(at) : a, z, at, DO.away, other, 6);
     else if (k === MOURNING) put(go(spot), z, spot, DO.home, other, 8);
@@ -492,7 +531,23 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
     // Up again in the middle of something they never set out for, so they stay in until it would have been over.
     if (z < bed && (k === ILL || k === MOURNING)) { let m = z; while (m < bed && there0(m) !== spot) m++; put(z, m, spot, DO.home); }
     // And home again afterwards.
-    if (z < DAY && (k === CLINIC || k === HELD || k === ABSENT) && at !== spot) { const b = goes(day, at, spot, z, mode, waits); put(b, Math.max(b, bed), spot, DO.home); }
+    if (z < DAY && (k === CLINIC || k === HELD || k === ABSENT) && at !== spot) {
+      const b = goes(day, at, spot, z, mode, waits);
+      if (wholeDay && k === CLINIC) {
+        // Resume the day at home. Keep a later shift if its walk to
+        // work is still ahead. A missed shift cannot resume at bedtime.
+        let m = b;
+        while (m < DAY) {
+          const i = stretchAt(m);
+          if (SPOT[i] === spot && (ACT[i] === DO.home || ACT[i] === DO.sleeping)) break;
+          let until = Z[i];
+          for (let j = i + 1; j < n; ++j) if (A[j] > m) until = Math.min(until, A[j]);
+          m = Math.min(DAY, until);
+        }
+        put(b, Math.min(m, bed), spot, DO.home);
+        put(Math.max(b, bed), m, spot, DO.sleeping);
+      } else put(b, Math.max(b, bed), spot, DO.home);
+    }
   }
   // Whoever builds wings builds them out on the floor while Bay Four is dark.
   if (!day.four) for (let i = 3; i < n; i++) if (ACT[i] === DO.working || ACT[i] === DO.commuting) { if (SPOT[i] === AT.bayFour) SPOT[i] = AT.floor; if (TO[i] === AT.bayFour) TO[i] = AT.floor; }
@@ -509,7 +564,17 @@ function layOut(s: State, look: Looker, p: number, d: number, now: number, t: nu
   for (const x of LATE) if (x[1] > 0) put(...x);
 }
 /** Where the day so far has them at a minute. */
-function there0(m: number): number { for (let i = n - 1; i >= 0; i--) if (A[i] <= m && Z[i] > m) { if (TO[i] === 255) return SPOT[i]; const way = trail(SPOT[i], TO[i]); return way[Math.min(way.length - 1, Math.floor((m - A[i]) * way.length / Math.max(1, Z[i] - A[i])))]; } return SPOT[0]; }
+function stretchAt(m: number): number {
+  let i = n - 1;
+  while (i > 0 && !(A[i] <= m && Z[i] > m)) i--;
+  return i;
+}
+function there0(m: number): number {
+  const i = stretchAt(m);
+  if (TO[i] === 255) return SPOT[i];
+  const way = trail(SPOT[i], TO[i]);
+  return way[Math.min(way.length - 1, Math.floor((m - A[i]) * way.length / Math.max(1, Z[i] - A[i])))];
+}
 /** Halfway over is no place to turn round. */
 const afloat = (spot: number): boolean => spot === AT.ferry || spot === AT.launch || spot === AT.bus;
 /** From one place to another, setting off now, by whatever still runs. Returns when they are there. */
@@ -650,7 +715,7 @@ export class Looker {
       o.spot[p] = AT.station; o.act[p] = DO.gone; o.since[p] = left; o.until[p] = 2147483647; o.who[p] = 0; o.say[p] = 0; return;
     }
     const d = Math.floor(t / DAY), m = t - d * DAY; layOut(s, this, p, d, r, t);
-    let i = n - 1; while (i > 0 && !(A[i] <= m && Z[i] > m)) i--;
+    const i = stretchAt(m);
     let since = A[i], until = Z[i]; for (let k = i + 1; k < n; k++) { if (Z[k] <= m) { if (Z[k] > since) since = Z[k]; } else if (A[k] < until) until = A[k]; }
     let spot = SPOT[i]; if (TO[i] !== 255) { const way = trail(SPOT[i], TO[i]), long = Z[i] - A[i]; spot = way[Math.min(way.length - 1, Math.floor((m - A[i]) * way.length / Math.max(1, long)))]; }
     o.spot[p] = spot; o.act[p] = ACT[i]; o.since[p] = d * DAY + since; o.until[p] = d * DAY + until; o.who[p] = FOR[i]; o.say[p] = SAY[i];

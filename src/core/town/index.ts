@@ -125,6 +125,9 @@ export class Town implements TownApi {
     if (to > s.now && (steps > 0 || !i)) {
       if (!s.schoolFrom) s.schoolFrom = nextCountDay(s.now);
       if (!s.boardFrom) s.boardFrom = nextCountDay(s.now);
+      // A birthday or interrupted walk may already be in someone's
+      // history. Let an imported day finish on its own timetable.
+      if (!s.scheduleFrom) s.scheduleFrom = (Math.floor(s.now / DAY) + 1) * DAY;
     }
     while (i) { if (steps-- <= 0) return false; wake(s, i); i = D.next(to); }
     if (to > s.now) { s.now = to; this.look.stamp++; } return true;

@@ -48,12 +48,13 @@ test('a file is looked at before anything changes, and opens as the same town', 
 });
 
 for (const [version, seed, sum] of [
-  [6, 7, '1976a176f5e1e5d8'],
-  [8, 22, 'f47f94f7f9dfd340'],
-  [9, 132, '0043be085c648167'],
-  [10, 48, '739ca444d3fa2c0b'],
+  [6, 7, '49f779e9260f7345'],
+  [8, 22, '553f2ef04f42d3f7'],
+  [9, 132, 'd72c887dfce55d88'],
+  [10, 48, '62a4de27fff226bd'],
+  [11, 69, '3072194fdaf09c38'],
 ] as const)
-test(`a rules ${version} export keeps the old crossing, forks on rules 11 and opens in a fresh drawer`, async () => {
+test(`a rules ${version} export keeps the old crossing, forks on rules 12 and opens in a fresh drawer`, async () => {
   // Produced by the old Game and Keeper, not a current-world fixture with
   // its number changed. See test/save/gus6.md for the exact export.
   const old = new Blob([new Uint8Array(await readFile(new URL(`./save/gus${version}.everett`, import.meta.url)))]);
@@ -64,7 +65,7 @@ test(`a rules ${version} export keeps the old crossing, forks on rules 11 and op
   assert.ok(r.ok);
   assert.deepEqual([r.frame.view.key, r.frame.length, r.short], ['gus2/round', 16, undefined]);
   const saved = await first.ask({ k: 'save' }), original = r.frame.here;
-  assert.equal(saved.doc.rules, '11');
+  assert.equal(saved.doc.rules, '12');
   assert.equal(saved.doc.seed, seed);
   // Replay can reach the same question with a different past. Inspect
   // the checkpoint we actually kept, including the old town and people.

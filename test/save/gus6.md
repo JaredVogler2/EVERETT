@@ -80,3 +80,14 @@ keeps the passengers already counted that morning and the journeys already
 queued. Starting at the next count, both pupils and workers miss their
 trip if still away at the time they would have to set off. If the workers vote
 to sell in the future, the buyer pays the offer they voted on.
+
+## The fifth file
+
+`gus11.everett` is the same exercise on `2bb2f75` using seed 69 and
+build label `rules-11-2bb2f75`. The file is 265,837 bytes. The old town
+reached `76d811ada2000d55`, the world `b4d70e4d36931f70` and the
+checkpoint `aae759a47e5fbeb4`. All five original checkpoints matched
+their original rules before computing `world.digest('12')` on that
+same revision. Rules 12 keep the imported day's schedule through
+midnight. The new rules for birthdays, relief shifts and interrupted
+walks apply from the next full day.
