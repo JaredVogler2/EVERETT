@@ -19,9 +19,11 @@ function pile(k: Kit, x: number, z: number, top: number, r = 0.15) {
 
 export function yardPier(): Mesh {
   const k = new Kit(220), { x0, x1, z } = LAND.yardPier, y = LAND.pierDeck, w = x1 - x0, mid = (x0 + x1) / 2;
-  k.paint(P.pier).boards(w, z * 2, mid, y, 0, { board: 0.2, along: 'z', gap: 0.016, wobble: 0.011 });
+  // The marks, distant pier and walking surface include the top five
+  // centimetres of plank. The beams reach five below the datum.
+  k.paint(P.pier).boards(w, z * 2, mid, y + .05, 0, { thick: .10, board: 0.2, along: 'z', gap: 0.016, wobble: 0.011 });
   // The head widens so two boats can lie at once.
-  k.boards(13, 3.1, x1 - 6.5, y, -z - 1.55, { board: 0.2, along: 'z', gap: 0.016, wobble: 0.011 });
+  k.boards(13, 3.1, x1 - 6.5, y + .05, -z - 1.55, { thick: .10, board: 0.2, along: 'z', gap: 0.016, wobble: 0.011 });
   k.paint(P.timber); for (const zz of [-z + 0.2, 0, z - 0.2]) k.beam([x0, y - 0.17, zz], [x1, y - 0.17, zz], 0.18, 0.24); k.beam([x1 - 13, y - 0.17, -z - 2.9], [x1, y - 0.17, -z - 2.9], 0.18, 0.24);
   for (let x = x0 + 3.4; x <= x1 + 0.1; x += 4.55) { for (const zz of [-z + 0.1, z - 0.1]) pile(k, x, zz, y + (zz > 0 && k.rand() > 0.55 ? 0.9 : -0.05)); k.paint(P.timber).beam([x, y - 0.35, -z], [x, y - 0.35, z], 0.16, 0.2).beam([x + 0.16, 0.3, -z + 0.1], [x + 0.16, y - 0.4, z - 0.1], 0.06, 0.16); }
   for (const x of [x1 - 12.6, x1 - 8.4, x1 - 4.2, x1 - 0.2]) pile(k, x, -z - 2.95, y + (x > x1 - 1 ? 0.95 : 0.55), 0.17);

@@ -2,7 +2,8 @@
 // At Kit's fare, turn and walk from the rail to the street and back. Only
 // keyboard input moves the eye unless --tap is supplied. Record the canvas
 // for a silent film and keep the native UI in separate stills. --trace
-// skips both, --board --every 0 keeps just the boarding stills.
+// skips both. With --every 0, --board keeps the boarding stills or
+// --apron looks down at the steel between the boards and the yard.
 // node tools/walk-check.mjs .cache/pier --url http://127.0.0.1:4181/
 // ffmpeg -framerate 30 -i .cache/pier/%05d.jpg -pix_fmt yuv420p .cache/pier.mp4
 import assert from 'node:assert/strict';
@@ -17,12 +18,12 @@ import { SCREENS } from './views.mjs';
 import { TOOLS } from './frames.mjs';
 
 const { values: o, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
-  url: { type: 'string', default: 'http://127.0.0.1:4181/' },
+  url: { type: 'string', default: 'http://127.0.0.1:4181/' }, apron: { type: 'boolean' },
   screen: { type: 'string', default: 'hall' }, tier: { type: 'string', default: 'low' },
   every: { type: 'string', default: '1' }, board: { type: 'boolean' }, through: { type: 'boolean' }, tap: { type: 'boolean' }, trace: { type: 'boolean' },
 } });
 const every = o.trace ? 0 : Number(o.every);
-if ((o.tap && o.board) || (o.through && !o.board)) throw Error('Use --tap or --board [--through]');
+if ([o.tap, o.board, o.apron].filter(Boolean).length > 1 || (o.through && !o.board)) throw Error('Use --tap, --apron or --board [--through]');
 if (!out || !Number.isInteger(every) || every < 0 || !Object.hasOwn(SCREENS, o.screen)) throw Error('Expected folder, screen and interval');
 const { w, h, dpr, touch } = SCREENS[o.screen];
 const url = new URL(o.url);
@@ -63,7 +64,7 @@ try {
     for (const k of next) if (!held.has(k)) { await p.keyboard.down(k); held.add(k); }
   };
   async function tick(label) {
-    const shoot = every > 0 && rows.length % every === 0, still = !!label && !o.trace && (every > 0 || o.board);
+    const shoot = every > 0 && rows.length % every === 0, still = !!label && !o.trace && (every > 0 || o.board || o.apron);
     const { jpeg, ...row } = await p.evaluate(({ shoot, still, pid }) => {
       const e = globalThis.everett, stage = e.stage, gl = stage.renderer.getContext();
       e.step(1 / 30, shoot || still);
@@ -111,7 +112,9 @@ try {
   }
   async function walk(x, z, name, quick = true) {
     const bearing = row => Math.atan2(x - row.x, z - row.z);
-    await face(bearing(rows.at(-1)), -.08);
+    const apron = o.apron && (name === 'street' || name === 'back');
+    await face(bearing(rows.at(-1)), apron ? -.89 : -.08);
+    let sample = 0;
     for (let i = 0; i < 650; i++) {
       const row = rows.at(-1), dist = Math.hypot(x - row.x, z - row.z);
       if (dist < .14) {
@@ -124,7 +127,8 @@ try {
       next.push('w');
       if (Math.abs(steering) > .03) next.push(steering > 0 ? 'ArrowLeft' : 'ArrowRight');
       await keys(next);
-      await tick();
+      const atPlate = apron && sample < 5 && Math.abs(row.x - LAND.yardPier.x0) < 1.9;
+      await tick(atPlate ? name + '-plate-' + sample++ : undefined);
       if (i > 24 && Math.hypot(row.x - rows.at(-22).x, row.z - rows.at(-22).z) < .1) {
         throw Error('Stuck towards ' + name + ' at ' + JSON.stringify(row));
       }
@@ -225,8 +229,13 @@ try {
   assert.equal(last.body, home.body);
   assert.equal(await digest(), start);
   assert.deepEqual(issues, []);
-  const meta = { build, atHead, tap: !!o.tap, board: !!o.board, through: !!o.through, browser: browser.version(), q: url.search, w, h, dpr, start, every, count, stills, issues, rows };
+  const meta = { build, atHead, tap: !!o.tap, board: !!o.board, through: !!o.through, apron: !!o.apron, browser: browser.version(), q: url.search, w, h, dpr, start, every, count, stills, issues, rows };
   writeFileSync(join(out, 'walk.json'), JSON.stringify(meta));
+  if (!o.board && !o.tap) {
+    if (o.apron && !o.trace) assert.equal(stills.filter(([s]) => s.includes('-plate-')).length, 10);
+    const changes = rows.flatMap((q, i) => i && Math.abs(q.x - LAND.yardPier.x0) < .85 ? [Math.abs(q.y - rows[i - 1].y)] : []);
+    assert.ok(changes.length > 20 && Math.max(...changes) < .032, 'Step at the apron ' + Math.max(...changes));
+  }
   console.log('Back at the fare', start, rows.length, 'steps', count, 'film frames', stills.length, 'stills');
 } finally {
   await browser.close();

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { DoubleSide, Mesh, MeshBasicMaterial, Raycaster, Vector3 } from 'three';
 import { toGeometry } from '../src/render/paint.ts';
+import { LAND } from '../src/core/places.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { ALIAS, dress, LAYOUT, type Area } from '../src/play/layout.ts';
 import { deck, Ground, GIRTH, inward, outward, STEP, type Deck } from '../src/play/ground.ts';
@@ -62,6 +63,32 @@ test('the ferry has a clear boarding gate through BOTH skins of the hull', () =>
     for (let i = -64; i <= 64; i++) assert.ok(!solid(-.6 + i / 100, y), 'boarding gap at ' + [i, y]);
   }
   assert.ok(solid(-.6, 1.38), 'keep the rub strake below the gate');
+});
+
+test('a runner crosses the steel apron without an invisible step and lands on the planks', () => {
+  const g = new Ground(), { x0 } = LAND.yardPier, land = deck('land');
+  const parts = LAYOUT.filter(e => e.piece === 'yardGround' || e.piece === 'yardPier')
+    .map(entry => ({ entry, cut: PIECES[entry.piece](entry.opt) }));
+  dress(land, parts);
+  g.add(land);
+  const pieces = parts.map(({ cut }) => new Mesh(toGeometry(cut), new MeshBasicMaterial({ side: DoubleSide })));
+  const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0));
+  for (const z of [-1.4, .08, 1.53]) {
+    for (const dir of [-1, 1]) {
+      const p = { x: x0 - dir * .66, z, y: dir === 1 ? LAND.bankTop : LAND.pierDeck + .05 };
+      for (let k = 0; k < 12; k++) {
+        const before = p.y;
+        assert.ok(g.stride(p, dir * .11, 0));
+        assert.ok(Math.abs(p.y - before) < .032, 'step at ' + JSON.stringify(p));
+      }
+    }
+    for (const dx of [-.57, -.38, -.24, -.15, -.04, .09, .22, .29, .5, .9, 3.5, 24.1, 43.1, 56.1]) {
+      down.ray.origin.set(x0 + dx, 2.24, z);
+      const floor = g.floor(x0 + dx, z, 2.12)!;
+      const top = down.intersectObjects(pieces)[0]?.point.y;
+      assert.ok(Math.abs(floor.y - top) <= .018, 'at ' + dx + ', ' + z + ' foot ' + floor.y + ' surface ' + top);
+    }
+  }
 });
 
 test('the slope underfoot follows the actual boards all the way to the moving deck', () => {

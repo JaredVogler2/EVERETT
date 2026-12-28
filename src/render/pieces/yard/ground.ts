@@ -21,11 +21,17 @@ export const POLES = [{ x: -255.5, z: -15.0, lamp: [-256.95, -15.6], from: [H.x1
 /** What the lamps throw on the ground outside, whoever is looking and from wherever. */
 export const yardFills = (lit: number): Fill[] => lit <= 0 ? [] : [{ at: [H.x1 - 5, 5.4, LAND.slipway.z], p: 4.2 * lit, r: 24 }, { at: [H.x1 + 1.3, 6.2, -9.9], p: 1.6 * lit, r: 15 }, { at: [H.x1 + 1.2, 6.2, -33.3], p: 1.2 * lit, r: 13 }, { at: [POLES[0].lamp[0], 5.3, POLES[0].lamp[1]], p: 1.8, r: 15 }, { at: [-257.6, 4.4, 4.6], p: 1.4, r: 11 }, { at: [-284.5, 4.6, 12.6], p: 1.5 * lit, r: 11 }, { at: [POLES[1].lamp[0], 5.3, POLES[1].lamp[1]], p: 1.6, r: 14 }];
 
+// The highest walkable surface wins. Leave the whole incline clear
+// of the yard slab, including the lip that extends over the bank.
+const APRON = { start: LAND.yardPier.x0 - .2, length: .72, endY: LAND.pierDeck + .05 };
 export function yardGround(o?: Options): Mesh {
   const k = new Kit(2110), lit = num(o, 'lit', 1, 0, 1), wild = num(o, 'wild', 0.35, 0, 1);
   soil(k); slabs(k, wild); track(k); shore(k); slip(k); pierRoot(k); marks(k); poles(k, lit); compass(k); washing(k); dinghy(k);
   // Walkable ground. The river takes what is left.
-  k.floor(84, 105, -288, Y, -7.5); k.floor(5.6, 13.7, -243.2, Y, -9.56).floor(5.6, 42.3, -243.2, Y, 23.85).floor(5.6, 32.4, -243.2, Y, -43.8);
+  const width = APRON.start + 330, lip = LAND.yardPier.x0 - APRON.start, side = APRON.start + lip / 2;
+  k.floor(width, 105, -330 + width / 2, Y, -7.5);
+  for (const [a, b] of [[-60, -LAND.yardPier.z], [LAND.yardPier.z, 45]]) k.floor(lip, b - a, side, Y, (a + b) / 2);
+  k.floor(5.6, 13.7, -243.2, Y, -9.56).floor(5.6, 42.3, -243.2, Y, 23.85).floor(5.6, 32.4, -243.2, Y, -43.8);
   k.floor(6.2, 5.2, -243, LAND.pierDeck, 0); k.floor(3.4, 11, -244.3, Y, LAND.slipway.z); k.floor(11.6, 11, SLIP.crest + 5.8, Y, LAND.slipway.z, slipAt(SLIP.crest + 11.6));
   k.zone('yard', 84, 14, 105, -288, Y - 1, -7.5, 1, 'open');
   return settle(k.build(), { panes: [], base: 1, fills: yardFills(lit), glow: 0.8 });
@@ -147,14 +153,21 @@ function slip(k: Kit) {
   k.paint(P.iron); for (const z of [z0 - 0.75, z1 + 0.75]) k.lathe([[0.15, 0], [0.12, 0.08], [0.1, 0.3], [0.17, 0.38], [0.13, 0.46]], 10, -244.8, Y, z);
 }
 
-/** The last step before the boards. It has been replaced twice and is still two inches out. */
+/** A steel plate links the concrete to the pier. Five strips of grip tape. */
 function pierRoot(k: Kit) {
-  const x0 = LAND.yardPier.x0, y = LAND.pierDeck, z = LAND.yardPier.z + 0.1;
-  k.paint(P.mud).quad([x0 - 0.2, 1.42, z], [SHORE, 0.9, z], [SHORE, 0.9, -z], [x0 - 0.2, 1.42, -z]); k.paint(P.concrete);
-  for (const s of [-1, 1]) k.quad(...(s < 0 ? [[x0 - 0.2, 0.6, -z], [SHORE, 0.6, -z], [SHORE, Y, -z], [x0 - 0.2, Y, -z]] : [[SHORE, 0.6, z], [x0 - 0.2, 0.6, z], [x0 - 0.2, Y, z], [SHORE, Y, z]]) as [V3, V3, V3, V3]);
-  k.quad([x0 - 0.2, 0.9, z], [x0 - 0.2, 0.9, -z], [x0 - 0.2, Y, -z], [x0 - 0.2, Y, z]); k.paint({ ...tint(OUT.slab, 0x746e62, 0.4), vary: 0.04 }); for (let i = 0; i < 2; i++) k.quad([TRACK + 1.92, Y, z * (i ? 1 : 0)], [x0 - 0.2, Y, z * (i ? 1 : 0)], [x0 - 0.2, Y, z * (i ? 0 : -1)], [TRACK + 1.92, Y, z * (i ? 0 : -1)]);
-  k.paint(Q.galv).quad([x0 - 0.42, Y + 0.012, 1.75], [x0 + 0.3, y + 0.016, 1.75], [x0 + 0.3, y + 0.016, -1.6], [x0 - 0.42, Y + 0.012, -1.6]); k.paint(P.black); for (let i = 0; i < 5; i++) { const t = (i + 0.5) / 5; k.quad([x0 - 0.42 + 0.72 * t, Y + 0.017 - 0.196 * t, 1.7], [x0 - 0.4 + 0.72 * t, Y + 0.012 - 0.196 * t, 1.7], [x0 - 0.4 + 0.72 * t, Y + 0.012 - 0.196 * t, -1.55], [x0 - 0.42 + 0.72 * t, Y + 0.017 - 0.196 * t, -1.55]); }
-  k.floor(0.8, 5, x0 - 0.05, Y, 0, y);
+  const { start, length, endY } = APRON, z = LAND.yardPier.z + .1;
+  k.paint(P.mud).quad([start, 1.42, z], [SHORE, 0.9, z], [SHORE, 0.9, -z], [start, 1.42, -z]); k.paint(P.concrete);
+  for (const s of [-1, 1]) k.quad(...(s < 0 ? [[start, 0.6, -z], [SHORE, 0.6, -z], [SHORE, Y, -z], [start, Y, -z]] : [[SHORE, 0.6, z], [start, 0.6, z], [start, Y, z], [SHORE, Y, z]]) as [V3, V3, V3, V3]);
+  k.quad([start, 0.9, z], [start, 0.9, -z], [start, Y, -z], [start, Y, z]); k.paint({ ...tint(OUT.slab, 0x746e62, 0.4), vary: 0.04 }); for (let i = 0; i < 2; i++) k.quad([TRACK + 1.92, Y, z * (i ? 1 : 0)], [start, Y, z * (i ? 1 : 0)], [start, Y, z * (i ? 0 : -1)], [TRACK + 1.92, Y, z * (i ? 0 : -1)]);
+  const edge = LAND.yardPier.z, x = (t: number) => start + length * t, top = (t: number) => Y + (endY - Y) * t + .012;
+  k.paint(Q.galv).quad([start, top(0), edge], [x(1), top(1), edge], [x(1), top(1), -edge], [start, top(0), -edge]);
+  k.paint(P.black);
+  for (let i = 0; i < 5; i++) {
+    const a = (i + .5) / 5, b = a + .02 / length;
+    k.quad([x(a), top(a) + .003, 1.7], [x(b), top(b) + .003, 1.7],
+      [x(b), top(b) + .003, -1.55], [x(a), top(a) + .003, -1.55]);
+  }
+  k.floor(length, edge * 2, x(.5), Y, 0, endY);
 }
 
 /** Where an aeroplane is turned on the spot to find out how wrong its compass is. There are two norths. Both have been signed. */

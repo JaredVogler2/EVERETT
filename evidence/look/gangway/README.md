@@ -53,3 +53,48 @@ On `0c1d73563c41dc99` the walker's target was half a metre inside the entrance. 
 | 390 × 844 at 2× | 416 | 140 | 54.1 cm | `7461fb5de2a4213e` |
 
 Both used Chromium 151 on the same local host. These are movement traces, with no pictures between steps. Use `--board --through --trace` on each screen. The tap inspection above checks a different means of travel.
+
+## The step on the way back
+
+In the first uncut walk from the fare to the street, the camera travelled
+18.15 cm in one frame on the way back. The concrete floor extended across
+the slope. The highest floor won until the last stride, then the foot
+dropped about 12.5 cm. The plank tops also sat 5 cm below the walking
+surface. Cut the concrete back only under the steel. The incline now runs
+72 cm from the bank to the top of the boards. All five strips of grip tape
+lie on the steel.
+
+| Chromium 151.0.7922.34 | largest single rise or fall of foot | of camera | eye travel in 3D |
+| --- | ---: | ---: | ---: |
+| [Phone before](apron-before-phone.png) | 124.64 mm | 132.94 mm | 181.34 mm |
+| [Phone after](apron-after-phone.png) | 25.69 mm | 37.20 mm | 128.82 mm |
+| [Wide before](apron-before-hall.png) | 124.76 mm | 133.08 mm | 181.44 mm |
+| [Wide after](apron-after-hall.png) | 25.69 mm | 37.10 mm | 128.79 mm |
+
+Measured from successive 1/30 s samples in both directions within 85 cm
+of x = −246, at a run. The pictures are the third look on approach from
+the yard. See also the [phone](apron-phone.jpg) and [wide](apron-hall.jpg)
+sequences. Each row has five consecutive frames in order. To the yard
+then to the pier on `299fac036567a462`, repeated on `fc6ca4105b17d7d3`.
+The black stripe used to stand alone across bare concrete. At full size the
+new edge meets the planks and the stripe stays on the plate. Steel still
+looks very dark. The controls obscure part of the joint on both screens.
+These two builds predate the walk back to Jo control.
+
+```
+node --test --test-isolation=none test/{ground,input,walking,wheelhouse}.test.ts
+node tools/walk-check.mjs .cache/joint --url http://127.0.0.1:4181/ --screen phone --apron --every 0
+```
+
+Repeat with `--screen hall` in a fresh output folder. Node 24.22.3,
+Linux x64 virtual AMD EPYC 9V74, Mesa software rendering. Both use low,
+seed 1, Nell waits at the bell, Kit at the fare. Phone emulates 390 × 844
+at 2×, buffer 585 × 1266. Wide is 1280 × 720 at 1×. The arrow keys look
+down to about −0.89 radians, then turn Kit back to Jo at his starting mark.
+Each run saved all 16 requested stills. 1,215 phone ticks, 1,216 wide,
+no clock gaps, GL errors, foreign requests or changed story digest
+(`fab7ad75f7e999c8`). The old build failed the step check on both.
+The new build and all 31 tests passed. Three tracks across the slope
+check the stride in both directions and compare the floor to rays cast
+against actual triangles. This measures movement per tick. Software
+readback took seconds per picture and says nothing about phone frame rate.
