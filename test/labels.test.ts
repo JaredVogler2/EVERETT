@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { bits } from '../src/core/dice.ts';
-import { crosses, place, shorten, type Block, type Rect } from '../src/play/labels.ts';
+import { crosses, place, shorten, SHIRT, tangled, type Block, type Rect } from '../src/play/labels.ts';
 
 const rnd = (...k: number[]) => bits(4711, k[0], k[1] ?? 0, k[2] ?? 0) / 4294967296, hit = (a: Rect, b: Rect) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const SCREENS = [[1440, 900], [1280, 720], [390, 844], [360, 740], [320, 568], [844, 390]] as const;
@@ -17,6 +17,86 @@ test('a pointer stops at the sleeve or the first face, even on a long diagonal',
     assert.ok(Math.abs(Math.hypot(x, y) - 139) < .001);
   }
   assert.deepEqual(shorten([0, 0, 92, 125], 12, 10, [child]), [92, 125]);
+});
+
+test('the old line from Jo to her name cut straight across Dell’s', () => {
+  const jo = [80, 394, 150, 410] as const, dell = [124, 379, 124, 512] as const;
+  assert.ok(tangled(jo, dell) && tangled(dell, jo));
+  assert.ok(!tangled([80, 394, 80, 510], dell));
+  assert.ok(!tangled([80, 394, 95, 399], dell));
+});
+
+test('words stay off the tapping fingers without stopping a line on the wrong side of the hands', () => {
+  const hand = { x: 460, y: 245, r: 17, labelOnly: true };
+  assert.deepEqual(shorten([435, 245, 496, 245], 3, 3, [hand]), [438, 245]);
+  assert.deepEqual(shorten([435, 245, 496, 245], 3, 3, [{ ...hand, labelOnly:false }]), [482, 245]);
+});
+
+test('the opening question reaches Dell between his tapping hands', () => {
+  const dell = { x:741, y:575, rx:60, ry:44, w:317, h:44, seated:true, was:null };
+  const eyes = { x:743, y:478, r:51 };
+  for (let i = -5; i <= 5; ++i) {
+    const hands = [{ x:791, y:554+i, r:38, labelOnly:true }, { x:694, y:563-i, r:38, labelOnly:true }];
+    const [spot] = place([dell], { w:1440, h:900, head:8, foot:96 }, [], [eyes,...hands], [], true);
+    assert.ok(spot.line);
+    for (const hand of hands) {
+      assert.ok(!crosses(spot.line, { x:hand.x-23, y:hand.y-23, w:46, h:46 }));
+    }
+    const [x,y] = shorten(spot.line, dell.rx * SHIRT.x, dell.ry * SHIRT.y, [eyes,...hands]);
+    assert.ok(Math.hypot(x-dell.x, y-dell.y) < 11);
+  }
+});
+
+test('the actual four seats leave clear lines through a change of pose and a longer name', () => {
+  // Rounded CSS geometry from Gus’s place, about 2.3 s after the
+  // buttons appeared. At this moment Jo used to cross Dell’s label.
+  for (const {w,h,raw,heads,edge} of [
+    {w:390,h:844,raw:[[316,403,48,31,99],[73,391,47,31,94],[266,375,28,19,119],[123,376,27,19,106]],
+      heads:[[314,323,37],[50,316,37],[110,327,22],[270,327,22],[14,342,12],[247,337,14],[151,337,14]],edge:674},
+    {w:1440,h:900,raw:[[953,409,91,60,103],[482,390,90,59,97],[854,362,52,36,123],[581,364,52,36,110]],
+      heads:[[964,254,70],[433,243,69],[555,270,42],[863,270,42],[175,288,34]],edge:790},
+  ]) {
+    const faces = heads.map(([x,y,r]) => ({x,y,r}));
+    const kept = [{x:w-62,y:0,w:62,h:62},{x:w-164,y:edge,w:164,h:44}];
+    const room = {w,h,head:8,foot:w<620?118:96};
+    const seats: Block[] = raw.map(([x,y,rx,ry,w]) => ({x,y,rx,ry,w,h:44,was:null,seated:true}));
+    let last: Rect[] | undefined;
+    for (let frame = 0; frame < 90; ++frame) {
+      for (const [i,p] of seats.entries()) {
+        p.x = raw[i][0] + Math.sin(frame/13+i)*5; p.y = raw[i][1] + Math.sin(frame/17-i)*4;
+        if (frame === 45 && i === 2) p.w += 12;
+      }
+      const spots = place(seats, room, kept, faces, [], frame === 0 || frame === 45);
+      for (const [i,spot] of spots.entries()) {
+        assert.ok(spot.line);
+        assert.ok(spot.y > seats[i].y && spot.y + spot.h < h-room.foot);
+        const line = spot.line;
+        for (const r of [...spots,...kept]) if (spot !== r) {
+          assert.ok(!hit(spot, r) && !crosses(line, r));
+        }
+        for (const other of spots) if (other.line && spot !== other) assert.ok(!tangled(line, other.line));
+        if (last && frame !== 45) assert.ok(Math.hypot(last[i].x-spot.x,last[i].y-spot.y) < 1);
+        seats[i].was = [spot.x-seats[i].x,spot.y-seats[i].y];
+      }
+      last = spots;
+    }
+  }
+});
+
+test('at the mess table every pointer reaches its own shirt, including Hollis behind Kit', () => {
+  const places = [[337, 397, 54, 37, 106], [55, 387, 51, 37, 99], [277, 369, 31, 22, 117], [92, 379, 31, 22, 107]];
+  const seats = places.map(([x, y, rx, ry, w]) => ({ x, y, rx, ry, w, h: 44, was: null, seated: true }));
+  const bodies = seats.map(({ x, y, rx, ry }) => ({ x: x - rx, y: y - ry, w: rx * 2, h: ry * 3 }));
+  const faces = [[341, 302, 43], [30, 298, 43], [278, 313, 27], [97, 311, 30]].map(([x, y, r]) => ({ x, y, r }));
+  const spots = place(seats, { w: 390, h: 844, head: 8, foot: 42 }, [], faces, bodies, true);
+  for (const [i, { line }] of spots.entries()) {
+    assert.ok(line);
+    const { x, y, rx, ry } = seats[i];
+    const [a, b] = shorten(line, rx * SHIRT.x, ry * SHIRT.y, faces);
+    assert.ok(Math.hypot(x - a, y - b) < 10);
+    assert.ok(faces.every(f => Math.hypot(a - f.x, b - f.y) > f.r));
+    assert.ok(spots.every(s => !s.line || !tangled(line, s.line)));
+  }
 });
 
 for (const fresh of [false, true]) test(`no label covers its own thing, another label or a pointer, on any screen${fresh ? ', when the picture has come to rest' : ''}`, () => {

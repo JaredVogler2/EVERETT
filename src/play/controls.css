@@ -10,6 +10,19 @@
 .handles .pin.edge.bearing:is(:hover, :focus-visible) { background: rgba(6, 12, 15, .96); }
 .handles .pin.edge.bearing .pin-dot { width: 10px; height: 10px; border-width: 2px 2px 0 0; }
 
+/* The other end of the leader already has a dot. In a short window
+   give that space to the verb and stack the price underneath. */
+.handles .pin.brief {
+  grid-template-columns: auto;
+  gap: 0;
+  padding: 3px 11px;
+  text-align: center;
+  font-size: .94em;
+}
+.handles .pin.brief .pin-dot { display: none; }
+.handles .pin.brief .pin-say { grid-column: 1; }
+.handles .pin.brief .pin-cost { grid-column: 1; grid-row: 2; }
+
 /* Only when the actual boxes would collide or be clipped. A turn still
    works and leaves all the buttons in the same order under the finger. */
 #ui > .handles.column {

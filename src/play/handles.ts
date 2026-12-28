@@ -2,7 +2,7 @@
 // buttons, so a keyboard, a finger and a screen reader all find them.
 import type { Act } from '../core/scene.ts';
 import { priceOf, priceSaid } from './print.ts';
-import { crosses, lineTo, place, shorten, type Disc, type Rect } from './labels.ts';
+import { crosses, lineTo, place, shorten, SHIRT, type Disc, type Rect } from './labels.ts';
 import { clamp } from './pulse.ts';
 import { sign } from './signs.ts';
 
@@ -63,8 +63,8 @@ export class Handles {
       b.addEventListener('click', e => { e.stopPropagation(); if (e.detail && this.now < pin.born + .3) return; this.pick(pin); });
       b.addEventListener('pointerenter', () => this.onpoint(act)); b.addEventListener('pointerleave', () => this.onpoint(null)); b.addEventListener('focus', () => this.onpoint(act)); b.addEventListener('blur', () => this.onpoint(null));
       const way = ways[act.on + '/' + act.id];
-      if (way && !(act.id === 'sock' && act.how !== 'take') && !act.habit && !act.off && !act.weigh) {
-        b.dataset.way = way;
+      if ((way || act.brief) && !(act.id === 'sock' && act.how !== 'take') && !act.habit && !act.off && !act.weigh) {
+        if (way) b.dataset.way = way;
         b.dataset.full = b.getAttribute('aria-label')!;
       }
       b.addEventListener('focus', () => { if (this.column) b.scrollIntoView({block:'nearest'}); });
@@ -91,7 +91,10 @@ export class Handles {
       if (this.column) this.refit();
     }
     if (w !== this.width || h !== this.height) { this.refit(); this.width = w; this.height = h; }
-    this.now += dt; const tall = w < 620, foot = this.foot || (tall ? 118 : 96), near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
+    this.now += dt;
+    const tall = w < 620, compact = (w <= 360 && h <= 680 || h <= 430) && this.pins.some(p => p.act.brief);
+    const foot = this.foot || (tall && !compact ? 118 : 96);
+    const near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
     for (const p of this.pins) {
       const s = p.act.on ? find(p.act) : null;
       // Once it is in sight it stays a little longer, so a rocking boat does not make it come and go.
@@ -107,11 +110,15 @@ export class Handles {
       if (!p.w || was !== p.mode || l !== p.el.classList.contains('toLeft') || r !== p.el.classList.contains('toRight')) {
         p.el.classList.toggle('toLeft', l); p.el.classList.toggle('toRight', r);
         const { way, full } = p.el.dataset;
-        if (way && full) {
-          const short = (l || r) && (tall || h <= 480) && !this.column;
-          p.el.classList.toggle('bearing', short);
-          p.say.textContent = short ? way : p.act.say;
-          p.el.setAttribute('aria-label', (l || r) ? 'Turn toward ' + way + '. ' + full : full);
+        if (full) {
+          const turn = (l || r) && way;
+          const short = turn && (tall || h <= 480) && !this.column;
+          const brief = ok && compact && !this.column && p.act.brief;
+          p.el.classList.toggle('bearing', !!short);
+          p.el.classList.toggle('brief', !!brief);
+          p.say.textContent = (short && way) || brief || p.act.say;
+          const cue = turn ? 'Turn toward ' + way : brief && !full.toLowerCase().includes(brief.toLowerCase()) ? brief : '';
+          p.el.setAttribute('aria-label', cue ? cue + (cue.endsWith('?') ? ' ' : '. ') + full : full);
         }
         p.el.style.minWidth = ''; p.w = p.el.offsetWidth; p.h = p.el.offsetHeight;
       }
@@ -136,7 +143,16 @@ export class Handles {
     const lists: Pin[][] = []; for (const p of words) { const l = lists.find(l => l[0].vx === p.vx && l[0].vy === p.vy); if (l) l.push(p); else lists.push([p]); }
     // Think it over when something new is said, and once more when the picture has come to rest.
     let sum = 0; for (const l of lists) sum += l[0].vx * 1.7 + l[0].vy; const rest = Math.abs(sum - this.sum) < .6 * lists.length, was = this.calm; this.sum = sum; this.calm = rest ? this.calm + dt : 0; const fresh = lists.some(l => !l[0].aim) || was < .4 && this.calm >= .4;
-    const spots = place(lists.map(l => ({ x: l[0].vx, y: l[0].vy, rx: l[0].rx, ry: l[0].ry, w: Math.max(...l.map(p => Math.max(p.w, 44))), h: l.reduce((s, p) => s + Math.max(p.h, 44) + GAP, -GAP), was: l[0].aim, free: l[0].free })), { w, h, head: 8, foot }, put, avoid, bodies, fresh);
+    // In a short landscape view the first instruction fits on one
+    // line. Use the spare room to point to Dell below his fingers.
+    const reserve = compact && !tall && !this.foot ? 82 : foot;
+    const spots = place(lists.map(l => ({
+      x: l[0].vx, y: l[0].vy, rx: l[0].rx,
+      ry: compact && l[0].act.on === 'ferry.cord' ? l[0].ry / 3 : l[0].ry,
+      w: Math.max(...l.map(p => Math.max(p.w, 44))),
+      h: l.reduce((s, p) => s + Math.max(p.h, 44) + GAP, -GAP),
+      was: l[0].aim, free: l[0].free, seated: l[0].hem === 'shoulder',
+    })), { w, h, head: 8, foot: reserve }, put, avoid, bodies, fresh);
     lists.forEach((l, i) => {
       const s = spots[i], { vx, vy, free, hem, rx, ry } = l[0], flip = !free && s.x + s.w / 2 < vx; let y = s.y, first: Pin | null = null, least = Infinity; l[0].aim = [s.x - vx, s.y - vy];
       for (const p of l) { const W = Math.max(p.w, 44), H = Math.max(p.h, 44), x = free ? s.x + (s.w - W) / 2 : flip ? s.x + s.w - W : s.x; p.el.classList.toggle('flip', flip); this.stick(p, x - vx, y - vy, dt, quick); const d = Math.abs(clamp(vy, y, y + H) - vy) + Math.abs(clamp(vx, x, x + W) - vx); if (d < least) { least = d; first = p; } y += H + GAP; }
@@ -162,10 +178,13 @@ export class Handles {
     this.root.classList.add('column');
     for (const p of this.pins) {
       this.unlead(p);
-      p.el.classList.remove('flip', 'bearing');
+      p.el.classList.remove('flip', 'bearing', 'brief');
       p.el.classList.add('open', 'on');
       p.el.style.minWidth = '';
-      if (p.el.dataset.full) p.say.textContent = p.act.say;
+      if (p.el.dataset.full) {
+        p.say.textContent = p.act.say;
+        if (p.mode === 'near') p.el.setAttribute('aria-label', p.el.dataset.full);
+      }
     }
     this.root.scrollTop = 0;
     this.root.querySelector<HTMLElement>(':focus')?.scrollIntoView({block:'nearest'});
@@ -182,7 +201,7 @@ export class Handles {
     if (!hem && rx > 70 && p.act.on !== 'ferry.socks' && p.act.on !== 'ferry.cord') { rx -= 9; ry -= 9; hem = true; }
     // Keep the text off the whole shoulder, but let the leader reach
     // the sleeve. The next person can be directly behind an elbow.
-    if (hem === 'shoulder') { rx *= .36; ry *= .44; }
+    if (hem === 'shoulder') { rx *= SHIRT.x; ry *= SHIRT.y; }
     if (hem) [x1, y1] = shorten(l, rx, ry, faces);
     const long = Math.hypot(x1 - x0, y1 - y0); if (long < 5) { this.unlead(p); return; } if (!p.led) { p.led = true; p.el.classList.add('led'); }
     p.lead.style.width = `${long.toFixed(1)}px`; p.lead.style.transform = `translate(${(x0 - p.x).toFixed(1)}px,${(y0 - p.y).toFixed(1)}px) rotate(${Math.atan2(y1 - y0, x1 - x0).toFixed(3)}rad)`;

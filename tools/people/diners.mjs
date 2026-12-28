@@ -17,7 +17,8 @@ export function installDiners() {
       const w = parseFloat(style.width);
       const tip = style.display === 'none' ? null : [label.left + t.e + t.a * w, label.top + t.f + t.b * w];
       const scale = box.height / (2 * Math.tan(camera.fov * Math.PI / 360) * chest.distanceTo(camera.position));
-      return { name: pin.act.say, mode: pin.mode, tip, chest: spot(chest), eyes: spot(eye),
+      return { name: pin.act.say, mode: pin.mode, from: [label.left + t.e, label.top + t.f],
+        tip, chest: spot(chest), eyes: spot(eye),
         aim: [pin.vx, pin.vy], scale, stance: actor.stance };
     }).filter(Boolean);
     for (const seat of seats) {

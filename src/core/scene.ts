@@ -18,6 +18,8 @@ export interface Act {
   id: string;
   /** What you would call it yourself. */
   say: string;
+  /** Same act in a tight space, only when its target is in sight. */
+  brief?: string;
   /** The object or person it belongs to. */
   on?: Handle;
   how?: Gesture;

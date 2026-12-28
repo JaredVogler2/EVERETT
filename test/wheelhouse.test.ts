@@ -5,10 +5,56 @@ import { Eye } from '../src/play/eye.ts';
 import { deck, Ground } from '../src/play/ground.ts';
 import { CORD, HELM, PULL } from '../src/play/layout.ts';
 import { crosses, place, type Block, type Rect } from '../src/play/labels.ts';
-import type { TownSet } from '../src/play/set.ts';
+import { Body, type TownSet } from '../src/play/set.ts';
+import { ferryHouse } from '../src/render/pieces/ferry.ts';
+import { PROPS } from '../src/render/props/index.ts';
 import { wheelhouse } from '../src/render/pieces/wheelhouse.ts';
 
 const house = wheelhouse();
+
+test('the sock pointer ends on wool, above the ledge and between cuff and toe at either distance', () => {
+  for (const far of [false, true]) {
+    const m = PROPS.sock({down:true, far}), {wool, grip, toe} = m.anchors;
+    assert.ok(wool[1] > grip[1] && wool[1] > .01);
+    assert.ok(wool[2] > grip[2] && wool[2] < toe[2]);
+    const p = m.position;
+    let nearest = Infinity;
+    for (let i = 0; i < p.length; i += 3) {
+      nearest = Math.min(nearest, Math.hypot(p[i]-wool[0], p[i+1]-wool[1], p[i+2]-wool[2]));
+    }
+    assert.ok(nearest < .01);
+  }
+});
+
+test('the first portrait makes room for the tapping hands and the red grip on the opposite side', () => {
+  const body = new Body('ferry'), mark = house.marks['ferry.nell'];
+  const set = { land: body, now: { place: 'ferry', year: 0 } } as TownSet;
+  const rail = new Vector3(...ferryHouse().anchors['ferry.dellRail']);
+  for (const [w, h] of [[390, 844], [320, 568], [430, 932], [844, 390], [1440, 900]]) {
+    const lens = new PerspectiveCamera(58, w / h, .03, 600), eye = new Eye(lens, set);
+    const from = new Vector3(...house.anchors.eye), first = new Vector3(...house.anchors['ferry.first']);
+    const grip = new Vector3(...house.anchors['ferry.cord']);
+    const at = { ...mark, body, stand: true, at: new Vector3(...mark.at) };
+    // On a fresh entry the previous body is standing. A return to
+    // the same question can start from the helm itself.
+    const aim = eye.include(from, first.clone(), grip, .245, 'helm');
+    eye.settle(at, 'helm', aim); lens.updateMatrixWorld();
+    assert.deepEqual(eye.include(from, first.clone(), grip, .245), aim);
+    if (h > 800 && h > w) assert.ok(lens.fov > 87 && lens.fov <= 90);
+    if (w > h) assert.equal(lens.fov, 58);
+    const pull = grip.clone().project(lens);
+    assert.ok(pull.x > -.8 && pull.x < 0 && Math.abs(pull.y) < .2);
+    for (const shift of [-.16, .16]) {
+      const palm = rail.clone(); palm.z += shift; palm.project(lens);
+      assert.ok(palm.x > pull.x + .3 && Math.abs(palm.x) < .91 && Math.abs(palm.y) < .5,
+        `${w}×${h} hand at ${palm.x},${palm.y}`);
+    }
+    set.now.year = 5;
+    eye.settle(at, 'helm', aim);
+    assert.ok(lens.fov <= 80, 'keep the later crossings at their usual lens');
+    set.now.year = 0;
+  }
+});
 
 test('the opening keeps the grip in reach of the frame without changing the wide shot', () => {
   const lens = new PerspectiveCamera(), eye = new Eye(lens, {} as TownSet);

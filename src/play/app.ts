@@ -271,25 +271,40 @@ export class App {
     const cam = this.stage!.camera, who = /^p:/.test(a.on);
     if (a.on === 'ferry.cord') this.set.cord.localToWorld(this.v.set(0, -PULL.waist, 0));
     else this.performer.point(a.on, this.v);
-    // A seated person's waist can be hidden by the table. End the
-    // pointer by the shoulder, where it stays clear of the place setting.
-    const seated = who && this.actors.cast.get(Number(a.on.slice(2)))?.stance === 'sit';
-    if (who) this.v.y -= seated ? .22 : Math.min(.42, .1 + .25 * this.v.distanceTo(this.eye.at));
-    if (a.on === 'ferry.socks') this.v.y -= .026; // the wool, just below the cuff
+    // Following the eyes down a fixed distance can put a dot on a
+    // neighbour when someone leans in. Follow the seated torso instead.
+    const person = who ? Number(a.on.slice(2)) : 0;
+    const seated = who && this.actors.cast.get(person)?.stance === 'sit';
+    const chest = seated && this.actors.point(person, 'chest');
+    if (chest) this.v.copy(chest);
+    else if (who) this.v.y -= Math.min(.42, .1 + .25 * this.v.distanceTo(this.eye.at));
+    if (a.on === 'ferry.socks') this.things.part('sock', 'wool')?.getWorldPosition(this.v);
     const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); let front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (front && this.v.y < -.9 && far < 1.7 && /\.drum$/.test(a.on)) return { x: w / 2, y: h * .74, front: true, side, far, free: true }; // it's in your lap, and nobody looks at their own knees while there are people to look at
     if (front && !who && far > 8) { const x = (this.v.x + 1) / 2 * w, y = (1 - this.v.y) / 2 * h, m = this.behind.has(a.id) ? 26 : 0; if (this.bodies.some(b => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m)) { this.behind.add(a.id); front = false; } else this.behind.delete(a.id); }
     const k = h / (2 * Math.tan(cam.fov * Math.PI / 360)) / Math.max(.2, far), known = REACH[a.on], [a0, a1] = seated ? [.205, .145] : who ? [.27, .42] : known ?? SMALL, most = Math.min(w, h) * (known ? .6 : .34), t = Math.tan(cam.fov * Math.PI / 360), wide = 1 + (this.v.x * t * cam.aspect) ** 2, high = 1 + (this.v.y * t) ** 2; /* A picture is stretched toward its edges. */ return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far, rx: clamp(a0 * k * wide, 9, most), ry: clamp(a1 * k * high, 9, most), hem: seated ? 'shoulder' : who };
   }
-  /** Leave faces, the clock and the bell pull clear. */
+  /** Keep the parts of an action that give it away in sight. */
   private bodies: Rect[] = [];
   private faces(w: number, h: number): Disc[] {
-    const out: Disc[] = [], bodies: Rect[] = this.bodies = [], cam = this.stage!.camera, k = h / (2 * Math.tan(cam.fov * Math.PI / 360)), add = (p: Vector3, size: number, body = true) => { const d = p.distanceTo(this.eye.at); if (d > 26) return; p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return; const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, m = k / d; out.push({ x, y, r: Math.max(12, size * m) }); if (body) bodies.push({ x: x - .25 * m, y: y - .15 * m, w: .5 * m, h: 1.1 * m }); };
-    for (const pid of this.actors.cast.keys()) if (pid !== this.performer.you) { const e = this.actors.point(pid, 'eyes'); if (e) add(e.clone(), .17); }
+    const out: Disc[] = [], bodies: Rect[] = this.bodies = [], cam = this.stage!.camera, k = h / (2 * Math.tan(cam.fov * Math.PI / 360)), add = (p: Vector3, size: number, body = true, labelOnly = false) => { const d = p.distanceTo(this.eye.at); if (d > 26) return; p.project(cam); if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) return; const x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, m = k / d; out.push({ x, y, r: Math.max(12, size * m), labelOnly }); if (body) bodies.push({ x: x - .25 * m, y: y - .15 * m, w: .5 * m, h: 1.1 * m }); };
+    for (const [pid, a] of this.actors.cast) if (pid !== this.performer.you) {
+      const e = this.actors.point(pid, 'eyes'); if (e) add(e.clone(), .17);
+      if (a.loop === 'drum' && a.on === 'ferry.dellRail') {
+        for (const hand of ['handL', 'handR'] as const) {
+          const p = this.actors.point(pid, hand); if (p) add(p.clone(), .108, false, true);
+        }
+      }
+    }
     this.crowd.faces(e => add(e, .17));
     if (this.eye.body === this.set.bodies.ferry) {
       if (this.set.has('ferry.clock')) add(this.set.where('ferry.clock').at.clone(), .17, false);
-      if (this.handles.acts.some(a => a.on === 'ferry.cord')) {
+      const acts = this.handles.acts;
+      if (acts.some(a => a.on === 'ferry.socks')) {
+        const wool = this.things.part('sock', 'wool');
+        if (wool) add(wool.getWorldPosition(this.v), .076, false, true);
+      }
+      if (acts.some(a => a.on === 'ferry.cord')) {
         for (const at of [PULL.top, PULL.waist, PULL.foot]) {
           add(this.set.cord.localToWorld(this.v.set(0, -at, 0)), PULL.clear, false);
         }

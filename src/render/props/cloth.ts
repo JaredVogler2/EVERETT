@@ -20,7 +20,10 @@ export function sock(): Mesh {
   k.paint(wool(0x2c2e33)).fill(Array.from({ length: 14 }, (_, j): V2 => { const p = skin(0.012, j / 14 * TAU); return [p[0] * 0.92, -p[2] * 0.86]; }), 0, [], { lift: p => [p[0], -4, -p[1]], both: true });
   // Over one, under one, forty times, by a lamp. Turn it over and it's the same on the other side.
   const A = 12, B = 9; for (let i = 0; i < A; i++) for (let j = 0; j < B; j++) { if ((i === 0 || i === A - 1) && (j === 0 || j === B - 1)) continue; const warp = (i + j) % 2, c = j < 5 ? (warp ? 0x4f7290 : 0x3f5f7b) : (warp ? 0xc59a48 : 0xa9803a), du = warp ? 0.36 : 0.52, dv = warp ? 0.56 : 0.36, q = (x: number, y: number): V3 => skin(0.418 + (j + 0.5 + y) / B * 0.112, Math.PI * (0.58 + (i + 0.5 + x) / A * 0.84), 0.7 + (Math.abs(warp ? y : x) < 0.1 ? 0.7 : 0)); k.paint(wool(c)); k.patch([q(-du, -dv), q(du, -dv), q(du, dv), q(-du, dv)], [[0, 0], [3, 0], [3, 3], [0, 3]], [0, 1, 2, 0, 2, 3], { both: true }); }
-  k.paint(wool(0x3d4046)).ink([[-34, 0], [34, 0]], 1.3, { step: 9, lift: p => skin(0.905, Math.PI / 2 - p[0] / 34 * 1.35, 0.4) }); k.anchor('grip', 0, 0, 0).anchor('toe', 178, -314, 0); return k.finish({ shade: 0.8, crease: 70, cell: 7 });
+  k.paint(wool(0x3d4046)).ink([[-34, 0], [34, 0]], 1.3, { step: 9, lift: p => skin(0.905, Math.PI / 2 - p[0] / 34 * 1.35, 0.4) });
+  // The wool above the darn lies uppermost on the wheelhouse sill.
+  k.anchor('grip', 0, 0, 0).anchor('toe', 178, -314, 0).anchor('wool', ...skin(.32, Math.PI / 2));
+  return k.finish({ shade: 0.8, crease: 70, cell: 7 });
 }
 
 /** A night sorter's bag. The strap gave out, and there was a seat belt going spare. */

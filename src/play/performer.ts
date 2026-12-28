@@ -85,7 +85,7 @@ export class Performer {
     // The grip on the left, Dell at the rail on the right. Any further
     // than fourteen degrees and we start losing the boy on a tall phone.
     if (h === 'ferry.first' && this.you === NELL) {
-      return this.c.eye.include(this.point('ferry.nell'), aim, this.point('ferry.cord'), .245);
+      return this.c.eye.include(this.point('ferry.nell'), aim, this.point('ferry.cord'), .245, 'helm');
     }
     return aim;
   }

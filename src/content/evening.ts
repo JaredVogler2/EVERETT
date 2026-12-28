@@ -33,7 +33,7 @@ export const nell: Script = function* (s) {
   const n = numbers(s.world), story = s.world.story, sails = at(n.ferryReady), clear = at(n.runnersAt) - 1;
   s.moor('ferry', 'west').moor('launch', 'west').moor('bus', 'road').ride('freight', at(4), clear, 'north');
   s.cut('ferry', NELL, 'ferry.nell', { t: at(7), look: 'ferry.first', stance: 'helm', weather: 'haze', title: 'EVERETT', on: 'ferry' });
-  s.see('The wheelhouse of the Soonest, tied up on the yard side. The bell cord hangs by your right hand. Behind you is the pier. Ahead is the Cut, a quarter mile of brown water, and then the town with its lamps coming on.');
+  s.see('The wheelhouse of the Soonest, tied up on the yard side. You’re looking back down the deck toward the pier. On your left, the red handle of the bell cord. A man has both hands on the rail. Behind you, a quarter mile of brown water. The town lamps are coming on across the Cut.');
   aboard(s); s.thing('sock', 'ferry.socks');
   s.put(KIT, 'crossing.kit', { act: 'breathless' }).put(JO, 'crossing.jo', { act: 'breathless' });
   s.hear('drumRim', 'Tap. Tap-tap. Tap.', { at: 'ferry.dellRail', beats: [0, 42, 63, 104], gain: .5 });
@@ -44,12 +44,12 @@ export const nell: Script = function* (s) {
   for (let spare = sails - at(7); spare > 0; spare--) {
     const acts: Act[] = [
       { id: 'quay', say: 'Lean out and look down the pier', on: 'ferry.port', how: 'lean', cost: 1 },
-      { id: 'dell', say: 'Ask him what he’s tapping for', on: `p:${DELL}`, how: 'talk', cost: 1 },
+      { id: 'dell', say: 'Ask him what he’s tapping for', brief: 'Why tap?', on: `p:${DELL}`, how: 'talk', cost: 1 },
       { id: 'radio', say: 'Answer the radio', on: 'ferry.radio', how: 'take', cost: 1 },
       { id: 'chart', say: 'Look over the chart', on: 'ferry.chart', how: 'look', cost: 1 },
-      { id: 'sock', say: 'Pick up the sock', on: 'ferry.socks', how: 'take', cost: 1 },
+      { id: 'sock', say: 'Pick up the sock', brief: 'Pick up sock', on: 'ferry.socks', how: 'take', cost: 1 },
     ].filter(a => !seen.has(a.id)) as Act[];
-    acts.push({ id: 'cord', say: `Take the cord and wait for 6:${n.ferryReady}`, on: 'ferry.cord', how: 'hold', cost: spare });
+    acts.push({ id: 'cord', say: `Take the cord and wait for 6:${n.ferryReady}`, brief: `Wait for 6:${n.ferryReady}`, on: 'ferry.cord', how: 'hold', cost: spare });
     const { a } = yield* s.ask('look', acts, { self: 'quay' });
     if (a === 'cord') break;
     seen.add(a);

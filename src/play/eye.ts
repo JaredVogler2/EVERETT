@@ -169,13 +169,21 @@ export class Eye {
     this.lens();
   }
   /** Tall screens see more up and down so that they still see enough to the side. */
-  private plain(): number { return clamp(Math.max(this.fov, 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / this.camera.aspect) * 180 / Math.PI), 40, 80); }
+  private plain(stance = this.stance): number {
+    // Make room on tall phones for Dell's two wrists opposite the red
+    // pull, and for the pair of near shoulders at the mess table.
+    const here = this.set.now;
+    const acrossTable = stance === 'sit' && here?.place === 'kitchen';
+    const atGlass = stance === 'helm' && here?.place === 'ferry' && here.year === 0;
+    const across = 2 * Math.atan(Math.tan(24.5 * Math.PI / 180) / this.camera.aspect) * 180 / Math.PI;
+    return clamp(Math.max(this.fov, across), 40, acrossTable || atGlass ? 90 : 80);
+  }
   /** Give a foreground object some room in a narrow frame. Rotate only
    * the direction of the shot. Leave the mark, pitch and zoom alone. */
-  include(from: Vector3, aim: Vector3, subject: Vector3, limit: number): Vector3 {
+  include(from: Vector3, aim: Vector3, subject: Vector3, limit: number, stance = this.stance): Vector3 {
     const yaw = (p: Vector3) => Math.atan2(p.x - from.x, p.z - from.z);
     const apart = turnBy(yaw(aim), yaw(subject));
-    const room = Math.atan(.71 * this.camera.aspect * Math.tan(this.plain() * Math.PI / 360));
+    const room = Math.atan(.71 * this.camera.aspect * Math.tan(this.plain(stance) * Math.PI / 360));
     if (Math.abs(apart) <= room) return aim;
     const by = Math.sign(apart) * Math.min(limit, Math.abs(apart) - room);
     return aim.sub(from).applyAxisAngle(UP, by).add(from);
