@@ -4,7 +4,7 @@ Branch `everett/production-playtest`, from main `b1b7978`. The study in `study/`
 
 ## Continuation · 28 December 2026
 
-On `everett/production-playtest`, rules **12**, content **evening-10** at `7276fe4`. No deployment. Node 24.22.3. A fresh archive installed 31 packages from the lock with `npm ci --offline --no-audit --no-fund`.
+On `everett/production-playtest`, rules **13**, content **evening-10**. The town revision is `563103b`. No deployment. Node 24.22.3. A fresh archive installed 31 packages from the lock with `npm ci --offline --no-audit --no-fund`.
 
 - **01** · [Eight crossings on five clocks](evidence/01.md). Added a browser-to-Node replay check. Every decision matches for seed 1. Repeat the matrix after any change to the clock, commands, or first evening.
 - **00** · [First contact](evidence/00.md). Added `tools/study-check.mjs`. Ran the exported file with key and touch in two engines. Reopened Kit’s choice in each.
@@ -20,6 +20,8 @@ On `everett/production-playtest`, rules **12**, content **evening-10** at `7276f
 - **03, 15** · `9845357`, [the crossing with the power cut](evidence/15.md#the-crossing-with-the-power-cut). All four cases in `node tools/save-check.mjs --only 'last ferry'` survived an actual Chromium process kill and a change of batch. Includes a rules 6 export. Hardware power loss has yet to be tried.
 - **03, 16** · [Jo watches it land](evidence/look/fare/README.md#jo-watches-it-land). Changed `src/play/performer.ts`, the hands test and `tools/fare-check.mjs`. The left eye was 55° off at release and now comes within 6° in the matching scene. Both WebKit reads are complete. Six changes of grip passed in Chromium at each step size. There is still some occlusion by Kit’s cuff.
 - **04, 15, 18** · [The last launch](evidence/town-revision.md#rules-13--the-last-launch). Rules **13**, evening-10. Changed `src/core/town`, `src/core/world.ts`, the census, the saved-game fixtures and trip tests. `node tools/census.ts --seed 7 --years 30 --watches --launches` checked 13,562 legs. Eight discrepancies led to fixes. The repeat found zero. All 22 focused checks passed. Reopened six older rulesets at Gus's first shift. A departure after the boat is already under way is outside the dispatch check.
+- **02, 08, 17** · [The walk up the hill](evidence/look/road/README.md). Changed the action projection and tests in `src/play/app.ts`, `test/travel-curtain.test.ts` and `tools`. The long run stuck on answer 39. One press now leads to the lamp on both touch orientations and with a keyboard. Three days, 43 answers, 97 key presses. After checking a second question that uses the same word, 39 focused checks passed. The cables above the square break up in both engines.
+- **03, 19** · Added `tools/first-visit.mjs` for a fresh muted visit on the launch URL. On the contended software renderer, the first 90 seconds could end at the title. Changed `App.tick` to allow up to three bounded updates for one picture only after repeated stalls during a performance. `test/govern.test.ts` checks the limits, the pause and the return to deliberate input. A moving control also defeated the test’s wait for two identical frames. Recheck with taps at the visible coordinates in the emulated windows. No device timing inferred.
 - **Next** · Finish the uncut trip back to the rail. Check where Jo looks, repeat the five clocks and review the muted first visit and assembled regression and browser runs. Physical hardware and a first-time player are still outstanding.
 
 ### Earlier on 28 December

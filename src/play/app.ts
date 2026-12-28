@@ -76,6 +76,7 @@ export class App {
   /** Put the game down. Nothing moves and nothing is heard until it is picked up again. */
   setDown(on: boolean) { if (this.shut === on) return; this.shut = on; this.stale = true; this.ui.inert = on; document.documentElement.classList.toggle('held', on); this.rest(); }
   private rest() {
+    this.lateFrames = 0;
     const stopped = this.shut || document.hidden, ms = performance.now();
     if (this.input) this.input.off = stopped;
     this.grip.pause(stopped, ms); this.reader.pause(stopped, ms);
@@ -289,7 +290,7 @@ export class App {
   // ---- drawing
   private v = new Vector3();
   /** Things a long way off that somebody is standing in front of. It takes a clear step to the side to see them again, or a label would come and go as people breathe. */
-  private behind = new Set<string>();
+  private behind = new WeakSet<Act>();
   private see(a: Act): Seen | null {
     if (!a.on || (a.on === 'me' && this.frame?.desk)) return null;
     if (a.on === 'me' || a.on.startsWith('me.')) return { x: this.canvas.clientWidth / 2, y: this.canvas.clientHeight * .74, front: true, side: 1, far: .6, free: true };
@@ -306,7 +307,19 @@ export class App {
     if (a.on === 'ferry.socks') this.things.part('sock', 'wool')?.getWorldPosition(this.v);
     const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); let front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (front && this.v.y < -.9 && far < 1.7 && /\.drum$/.test(a.on)) return { x: w / 2, y: h * .74, front: true, side, far, free: true }; // it's in your lap, and nobody looks at their own knees while there are people to look at
-    if (front && !who && far > 8) { const x = (this.v.x + 1) / 2 * w, y = (1 - this.v.y) / 2 * h, m = this.behind.has(a.id) ? 26 : 0; if (this.bodies.some(b => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m)) { this.behind.add(a.id); front = false; } else this.behind.delete(a.id); }
+    if (front && !who && far > 8) {
+      const x = (this.v.x + 1) / 2 * w, y = (1 - this.v.y) / 2 * h;
+      const m = this.behind.has(a) ? 26 : 0;
+      if (this.bodies.some(b => x > b.x - m && x < b.x + b.w + m && y > b.y - m && y < b.y + b.h + m)) {
+        this.behind.add(a);
+        // A neighbour can stand between us and the road. Once facing it,
+        // keep the walking choice available, without pinning the destination
+        // to the neighbour's shirt. Looking and reaching still need a view.
+        if (a.walk && Math.abs(this.v.x) < .45 && Math.abs(this.v.y) < .5)
+          return { x, y, front: true, side, far, free: true };
+        front = false;
+      } else this.behind.delete(a);
+    }
     const k = h / (2 * Math.tan(cam.fov * Math.PI / 360)) / Math.max(.2, far), known = REACH[a.on], [a0, a1] = seated ? [.205, .145] : who ? [.27, .42] : known ?? SMALL, most = Math.min(w, h) * (known ? .6 : .34), t = Math.tan(cam.fov * Math.PI / 360), wide = 1 + (this.v.x * t * cam.aspect) ** 2, high = 1 + (this.v.y * t) ** 2; /* A picture is stretched toward its edges. */ return { x: (this.v.x + 1) / 2 * w, y: (1 - this.v.y) / 2 * h, front: front && this.v.z < 1, side, far, rx: clamp(a0 * k * wide, 9, most), ry: clamp(a1 * k * high, 9, most), hem: seated ? 'shoulder' : who };
   }
   /** Keep the parts of an action that give it away in sight. */
@@ -348,23 +361,36 @@ export class App {
   private govern(ms: number) { const s = this.stage!; if (!this.auto || document.hidden || this.shop.owing) return; const g = this.pace ??= new Governor(s.tier); if (!g.frame(ms)) return; if (g.tier !== s.tier) s.setTier(g.tier); s.sharpen(g.scale); }
   /** A tool that takes pictures moves the clock itself, in even steps, however long each one takes to draw. `view` stands the camera somewhere nobody is. */
   byHand = false; view: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
+  private lateFrames = 0;
   private tick(now: number) {
     requestAnimationFrame(t => this.tick(t)); if (this.byHand) return;
     const raw = this.last ? now - this.last : 16;
     if (this.drawn && this.last && !this.shut && !this.paused && this.pace && !this.pace.due(raw)) return;
-    this.last = now; if (this.paused && this.drawn) return;
+    this.last = now;
+    if (this.paused && this.drawn) { this.lateFrames = 0; return; }
     if (this.shut) {
       if (this.drawn) { this.stage!.held(this.stale); this.stale = false; }
       return;
     }
-    if (this.drawn) this.govern(raw); this.step(Math.min(this.rush > 1 ? .4 : .1, raw / 1000));
+    if (this.drawn) this.govern(raw);
+    // The 100 ms cap protects a turn after a pause or a shader compile.
+    // If every picture in an uninterrupted scene takes longer, it can
+    // also stretch a single line of dialogue to minutes. Let the actors
+    // take up to three small steps. Still present only one picture.
+    const playing = this.drawn && this.rush === 1 && this.performer?.playing && !this.held;
+    this.lateFrames = playing && raw > 100 ? this.lateFrames + 1 : 0;
+    if (this.lateFrames >= 3) this.step(Math.min(.3, raw / 1000), true, Math.min(3, Math.ceil(raw / 100)));
+    else this.step(Math.min(this.rush > 1 ? .4 : .1, raw / 1000));
   }
-  /** One step of so many seconds, and a picture of it if wanted. */
-  step(dt: number, draw = true) {
-    const fast = dt * this.rush; this.reader.tick(performance.now()); if (!this.drawn) { this.pulse.tick(fast); return; }
+  private move(dt: number, fast: number) {
     this.time += dt; this.input.update(dt); if ((this.input.forward || this.input.side) && this.eye.travelling && !this.performer.playing) this.eye.land();
     if (!this.performer.playing && (this.input.forward || this.input.side) && !this.held) { const v = (this.input.quick ? 3.7 : 1.75) * dt; if (this.eye.step(this.input.forward * v, this.input.side * v)) this.arrive(); } else if (this.eye.travelling && !this.performer.playing) this.arrive();
     this.pulse.tick(fast); this.rewind.before(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.rewind.after(fast); this.rewind.foot(); if (this.view) { const c = this.stage!.camera, v = this.view; c.position.set(...v.at); c.up.set(0, 1, 0); c.lookAt(...v.to); if (v.fov) { c.fov = v.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); } this.performer.between.update(dt); this.loose.update(dt, this.stage!.camera, this.canvas.clientHeight, this.still); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
+  }
+  /** One step of so many seconds, and a picture of it if wanted. */
+  step(dt: number, draw = true, parts = 1) {
+    const fast = dt * this.rush; this.reader.tick(performance.now()); if (!this.drawn) { this.pulse.tick(fast); return; }
+    for (let i = 0; i < parts; i++) this.move(dt / parts, fast / parts);
     if (this.view && this.hands) this.hands.root.visible = false;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? Math.max(this.seam.tall, this.rewind.spool.tall) + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box, this.bodies, this.things.mine.R === 'token'); this.captions.update(fast); this.hold2(w, h);
     this.hear(); follow(this.sound.beat ?? null, dt); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; { const y = this.eye.feet.y; this.stage!.footing = this.eye.body === this.set.bodies.land && y > 2.02 && y < 2.5 ? LAND.bankTop : null; }

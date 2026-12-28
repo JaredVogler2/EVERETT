@@ -103,3 +103,37 @@ for (const replaced of [false, true]) test(replaced
   await visit;
   assert.deepEqual(seen, replaced ? [] : ['kit/token']);
 });
+
+test('a neighbour can hide the road without preventing Gus from walking home', async () => {
+  const { App } = await import('../src/play/app.ts');
+  const { PerspectiveCamera, Vector3 } = await import('three');
+  const width = 360, height = 640;
+  const camera = new PerspectiveCamera(60, width / height, .05, 500);
+  const aim = new Vector3(0, 0, -31);
+  const app = Object.assign(Object.create(App.prototype), {
+    v: new Vector3(), stage: { camera }, canvas: { clientWidth: width, clientHeight: height },
+    performer: { point: (_on: string, out: typeof aim) => out.copy(aim) },
+    eye: { at: camera.position, yaw: 0, toward: () => ({ yaw: 0 }) },
+    behind: new WeakSet(), bodies: [{ x: 80, y: 120, w: 190, h: 430 }],
+  });
+  const home = { id: 'home', on: 'rise.foot', how: 'walk', walk: true };
+  const route = app.see(home);
+  assert.ok(route.front, 'asking a second time would just turn in place');
+  assert.ok(route.free, 'do not put a leader or a hit target on the person in front');
+  assert.ok(!app.see({ ...home, walk: false, how: 'look' }).front, 'Gus cannot see through people');
+  // The road lies just under the neighbour's other shoulder, still
+  // inside their outline but off the centre of Gus's view.
+  aim.x = 5;
+  assert.ok(!app.see(home).front, 'first ask Gus to turn toward the road');
+  aim.set(0, 0, 31);
+  assert.ok(!app.see(home).front, 'cannot set out for a door behind the camera');
+  aim.set(0, 0, -31);
+  // On the next question the same word may send another person home.
+  // Breathing room around this passenger belongs to Gus's question alone.
+  app.bodies = [{ x: 200, y: 120, w: 100, h: 430 }];
+  assert.ok(app.see(home).free, 'the head has only moved 20 px away');
+  assert.ok(!app.see({ ...home }).free, 'another question inherited the old obstruction');
+  app.bodies = [];
+  const clear = app.see(home);
+  assert.ok(clear.front && !clear.free, 'when clear, the road gets its pointer back');
+});

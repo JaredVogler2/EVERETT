@@ -113,3 +113,37 @@ test('the game tick delivers the accumulated time, including after a skipped cal
     else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
   }
 });
+
+test('only a sustained stall in a playing scene gets extra bounded updates before the next picture', () => {
+  const raf = Object.getOwnPropertyDescriptor(globalThis, 'requestAnimationFrame');
+  const seen: [number, number][] = [];
+  const app = Object.assign(Object.create(App.prototype), {
+    settings: { mode: 'stage' }, stage: {}, performer: { playing: true }, last: 100, rush: 1,
+    step(dt: number, draw = true, parts = 1) { assert.ok(draw); seen.push([dt, parts]); },
+  });
+  const tick = (ms: number) => app.tick(app.last + ms);
+  try {
+    Object.defineProperty(globalThis, 'requestAnimationFrame', { configurable: true, value: () => 0 });
+    tick(2700); tick(17); tick(1200); tick(600);
+    assert.deepEqual(seen, [[.1, 1], [.017, 1], [.1, 1], [.1, 1]]);
+    tick(800); tick(230);
+    assert.deepEqual(seen.slice(-2), [[.3, 3], [.23, 3]]);
+    assert.equal(seen.length, 6, 'six pictures, even with intermediate updates');
+    app.performer.playing = false;
+    for (let i = 0; i < 6; i++) tick(1000);
+    assert.ok(seen.slice(-6).every(([dt, n]) => dt === .1 && n === 1), 'a decision never runs on');
+    app.performer.playing = true;
+    tick(1300); tick(1300);
+    app.paused = true; tick(10000);
+    app.paused = false; tick(1100);
+    assert.deepEqual(seen.at(-1), [.1, 1], 'discard accumulated delays across a pause');
+    app.held = { id: 'sail' };
+    for (let i = 0; i < 4; i++) tick(1000);
+    assert.deepEqual(seen.at(-1), [.1, 1], 'the player still controls the bell');
+    app.held = null; app.rush = 2; tick(1400);
+    assert.deepEqual(seen.at(-1), [.4, 1]);
+  } finally {
+    if (raf) Object.defineProperty(globalThis, 'requestAnimationFrame', raf);
+    else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
+  }
+});

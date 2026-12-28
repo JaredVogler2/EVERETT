@@ -88,7 +88,7 @@ async function to(v, p, spot, name) {
 async function answer(v, p, id) {
   await ready(p); const was = await now(p), t = Date.now(), moved = (was, id, sure, ms) => at.until(() => { const n = at.now(); return n.key !== was.key || n.length !== was.length || everett.drawn && (everett.performer.playing || everett.busy) || !sure && !!at.yes(); }, ms).then(() => { const n = at.now(); return n.key !== was.key || n.length !== was.length || everett.drawn && everett.performer.playing; });
   for (;;) {
-    if (await p.evaluate(w => { const n = at.now(); return n.key !== w.key || n.length !== w.length; }, was)) break; if (Date.now() - t > 60_000) throw new Error(`nothing came of ${was.key} ${id}`); const spot = await p.evaluate(id => at.next(id), id); if (!spot) { await sleep(100); continue; }
+    if (await p.evaluate(w => { const n = at.now(); return n.key !== w.key || n.length !== w.length; }, was)) break; if (Date.now() - t > 60_000) throw new Error(`nothing came of ${was.key} ${id}, ${await state(p)}`); const spot = await p.evaluate(id => at.next(id), id); if (!spot) { await sleep(100); continue; }
     // A bell or a wheel that has been started is left to finish by itself, as it would for anybody.
     await to(v, p, spot, { id }); if (has('closely')) console.log('        ', id, JSON.stringify(spot), (await state(p)).slice(0, 260)); if (await p.evaluate(`(${moved})(${JSON.stringify(was)}, ${JSON.stringify(id)}, ${spot.sure}, ${spot.long ? 6000 : 900})`)) break;
   }
