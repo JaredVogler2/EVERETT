@@ -94,6 +94,12 @@ Shadows are one draw. Whoever is near casts the middling shape into the sun's ne
 
 Everybody keeps the same time. `Bandstand.beat` in `src/audio` says which beat of the tune can be heard at this moment, `follow()` in `band.ts` hands it to the players, and whoever is a little out is helped along so that nobody sees it. With the sound off they keep the time among themselves.
 
+### A hand leaving a pocket
+
+The free arm starts from the moving shoulder. `Puppet.sleeve` turns the upper arm and forearm to clear the waist, clothing and swinging knee, preserves their lengths and turns the fingers with the forearm. An outstretched hand can cross back in front once it is clear. In `stances.ts`, `releaseArc` and `bow` send the hand round the body on the way out of a clasp. The inside of a pocket is solid, so place the fingers along its edge. Check changes to either side of a clasp on a left-handed person too.
+
+Run `node tools/sleeves.ts` for all forty people or pass cast names like `dell nell loretta` to isolate a turn. Read the [measurements and film frames](../evidence/look/skiff/README.md) together. A clear waist in the probe says nothing about the bag on the hip, the other sleeve or the door jamb.
+
 ## The player's own hands
 
 `ownrig.ts` holds 38 joints for two arms, `ownbody.ts` shapes the skin of the same person at the same age from `own.bin` (`ownSkin`), `ownsleeve.ts` puts the sleeve they really wear around it, and `ownarm.ts` puts both together. `skinown.ts` draws nails, knuckles, tendons and veins on the page. `own.ts` moves them and holds things, `paw.ts` and `gauge.ts` say how a hand closes on what. A hand that is sent to close round something looks for what is really there (`found` in `own.ts`): if a handle lies up to six centimeters beside that place, it closes on the handle. `ownNeeds(o)` lists the files. A desktop gets about 20,000 triangles for an arm. Phones with a small picture get the shape before the last smoothing step.
