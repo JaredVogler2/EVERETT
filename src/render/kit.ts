@@ -477,9 +477,29 @@ export class Kit {
   }
   /** Hanging cable or rope between two points. */
   sag(a: V3, b: V3, drop: number, r = 0.02, steps = 10, seg = 5): this {
-    const from = this.nv, far = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); this.tube(Array.from({ length: steps + 1 }, (_, i): V3 => { const t = i / steps, p = lerp3(a, b, t); return [p[0], p[1] - drop * 4 * t * (1 - t), p[2]]; }), r, seg, false);
-    // The sun is wider than any wire. What a wire throws on the road is gone before it gets there.
-    if (r <= .024 && far > 4) { for (let i = from; i < this.nv; i++) this.mor[i * 4 + 3] = 254; this.from = this.nv; } return this;
+    const from = this.nv, path = Array.from({ length: steps + 1 }, (_, i): V3 => {
+      const t = i / steps, p = lerp3(a, b, t);
+      return [p[0], p[1] - drop * 4 * t * (1 - t), p[2]];
+    });
+    this.tube(path, r, seg, false);
+    // Sunlight blurs out the shadow of a long thin line before it reaches the
+    // ground. Keep its real tube, including the seam, for every other purpose.
+    if (r <= .024 && len(sub(b, a)) > 4) {
+      const stride = (this.nv - from) / path.length, radius = Math.round(r * this.girth() * 10000);
+      // No bevel on a wire. Use those four shorts to carry the local axis
+      // and the negative radius in tenths of a millimetre to the camera.
+      for (let i = 0; i < path.length; i++) {
+        const axis = unit(this.step(sub(path[Math.min(i + 1, steps)], path[Math.max(0, i - 1)])));
+        for (let j = 0; j < stride; j++) {
+          const p = (from + i * stride + j) * 4;
+          this.mor[p + 3] = 254;
+          for (let k = 0; k < 3; k++) this.rim[p + k] = Math.round(axis[k] * 32767);
+          this.rim[p + 3] = -radius;
+        }
+      }
+      this.from = this.nv;
+    }
+    return this;
   }
   /** A ring lying in the local XY plane. Tyres, hoops, lifebelts. */
   torus(R: number, r: number, x = 0, y = 0, z = 0, seg = 16, sides = 7, arc = Math.PI * 2): this {

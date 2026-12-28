@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Gus has one way up the hill. A seated passenger used to turn the
 // walk control into a bearing that could never be followed.
-// node tools/road-check.mjs .cache/road [--screen phone] [--webkit]
+// node tools/road-check.mjs .cache/road [--screen phone] [--run 5] [--feet] [--lines] [--webkit]
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -14,13 +14,16 @@ import { installProof } from './webkit-frame.mjs';
 const { values: opts, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
   url: { type: 'string', default: 'http://127.0.0.1:4181/' },
   screen: { type: 'string', default: 'keys' }, webkit: { type: 'boolean' },
+  feet: { type: 'boolean' }, lines: { type: 'boolean' }, run: { type: 'string', default: '0' }, tier: { type: 'string', default: 'low' },
 } });
 const sizes = { ...SCREENS, keys: { w: 360, h: 640, dpr: 1 } };
 assert.ok(out && Object.hasOwn(sizes, opts.screen), 'Expected output folder and screen');
+const run = Number(opts.run);
+assert.ok(Number.isInteger(run) && run >= 0 && ['low', 'medium', 'high'].includes(opts.tier));
 mkdirSync(out, { recursive: true });
 const { w, h, dpr, touch } = sizes[opts.screen];
 const url = new URL(opts.url), question = 'gus3/day#3';
-url.search = 'hand&silent&tier=low&seed=1&from=gus1&do=ride:promise&until=' + encodeURIComponent(question);
+url.search = 'hand&silent&tier=' + opts.tier + '&seed=1&from=gus1&do=ride:promise&until=' + encodeURIComponent(question);
 const browser = opts.webkit
   ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE ?? webkit.executablePath() })
   : await chromium.launch({ args: angle });
@@ -58,7 +61,7 @@ try {
       if (gl.getError() || gl.isContextLost()) throw Error('GL error at ' + e.frame.view.key);
       if (globalThis.freezeFrame) await globalThis.freezeFrame(e.canvas, gl);
       const walk = e.frame.view.acts.find(a => a.id === 'home');
-      return { key: e.frame.view.key, spot: walk && e.see(walk), behind: !!walk && e.behind.has(walk),
+      return { key: e.frame.view.key, spot: walk && e.see(walk), behind: !!walk && (e.behind.has(walk) || e.behind.has(walk.id)),
         pin: document.querySelector('.pin[data-id=home]')?.className, eye: e.eye.at.toArray(),
         digest: await e.link.ask({ k: 'digest' }) };
     });
@@ -69,6 +72,127 @@ try {
   };
   const before = await inspect();
   assert.equal(before.key, question);
+  // Uncut, straight from WebGL. Time each actual draw up to a one-pixel
+  // readback, excluding the PNG encoding. This is a diagnostic on a
+  // stepped clock, never a live frame rate.
+  if (run) {
+    take.frames = [];
+    for (let i = 0; i < run; i++) {
+      const { data, ...row } = await p.evaluate(() => {
+        const e = globalThis.everett, r = e.stage.renderer, gl = r.getContext();
+        const pixel = new Uint8Array(4), start = performance.now();
+        e.step(1 / 30);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        const ms = performance.now() - start;
+        if (gl.getError() || gl.isContextLost()) throw Error('Lost the picture');
+        return { ms, time: e.time, calls: r.info.render.calls, triangles: r.info.render.triangles,
+          key: e.frame.view.key, data: e.canvas.toDataURL().split(',')[1] };
+      });
+      assert.equal(row.key, question);
+      if (i) assert.ok(Math.abs(row.time - take.frames.at(-1).time - 1 / 30) < 1e-6);
+      writeFileSync(join(out, 'step-' + i + '.png'), Buffer.from(data, 'base64'));
+      take.frames.push(row);
+      console.log('frame', i, row.ms, row.calls, row.triangles);
+    }
+    assert.equal(await p.evaluate(() => everett.link.ask({ k: 'digest' })), before.digest);
+  }
+  if (opts.feet) {
+    // Develop the very same picture twice, including the same depth and
+    // exposure. Alternate the order to separate first-use cost. The
+    // measurement here covers the last part of a frame, not the scene.
+    const { images, ...report } = await p.evaluate(() => {
+      const e = globalThis.everett, { renderer: r, post, camera } = e.stage;
+      const gl = r.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight;
+      const sample = new Uint8Array(4), images = [], timings = [];
+      const draw = enabled => {
+        post.soles.enabled = enabled;
+        r.info.reset();
+        const t = performance.now();
+        post.develop(camera, 0);
+        gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, sample);
+        timings.push({ enabled, ms: performance.now() - t, calls: r.info.render.calls,
+          triangles: r.info.render.triangles, textures: r.info.memory.textures });
+        if (gl.getError() || gl.isContextLost()) throw Error('Lost the picture');
+      };
+      draw(false); draw(true);
+      for (const on of [true, false, false, true]) draw(on);
+      let darker = 0, brighter = 0, drop = 0;
+      const pixels = () => {
+        const all = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+        images.push(e.canvas.toDataURL().split(',')[1]);
+        return all;
+      };
+      draw(false);
+      const off = pixels();
+      draw(true);
+      const on = pixels();
+      for (let i = 1; i < on.length; i += 4) {
+        const d = off[i] - on[i];
+        if (d > 1) darker++;
+        if (d < -1) brighter++;
+        if (d > drop) drop = d;
+      }
+      return { images, w, h, darker, brighter, drop, timings };
+    });
+    for (const [i, data] of images.entries()) writeFileSync(join(out, 'feet-' + (i ? 'on' : 'off') + '.png'), Buffer.from(data, 'base64'));
+    take.feet = report;
+    const [off, on] = report.timings.slice(-2);
+    console.log('contact', report.darker, report.brighter, report.drop, on.calls - off.calls, on.triangles - off.triangles);
+    assert.equal(on.calls - off.calls, 1);
+    assert.equal(on.textures, off.textures);
+    assert.ok(report.darker > 4 && report.drop > 4);
+    assert.equal(report.brighter, 0);
+    assert.equal(await p.evaluate(() => everett.link.ask({ k: 'digest' })), before.digest);
+  }
+  if (opts.lines) {
+    // Isolate only the spans with the same camera, lights, pieces and
+    // frustum tests. Compare the original painted tube and its filtered
+    // material. Several draws per readback, alternating the order.
+    take.lines = await p.evaluate(() => {
+      const { scene, renderer: r, camera, post } = everett.stage;
+      const gl = r.getContext(), pixel = new Uint8Array(4), masks = [], lines = [];
+      scene.traverse(o => {
+        if (o.name === 'wires' && o.isMesh) {
+          const paint = Array.isArray(o.parent.material) ? o.parent.material[0] : o.parent.material;
+          const edge = o.geometry.attributes.aEdge, flat = edge.clone();
+          flat.array.fill(0);
+          lines.push({ mesh: o, filter: o.material, paint, edge, flat });
+        } else if (o.isMesh || o.isLine || o.isPoints || o.isSprite) {
+          masks.push([o, o.layers.mask]);
+          o.layers.mask = 0;
+        }
+      });
+      const select = on => {
+        for (const { mesh, filter, paint, edge, flat } of lines) {
+          mesh.material = on ? filter : paint;
+          mesh.geometry.setAttribute('aEdge', on ? edge : flat);
+        }
+      };
+      const repeat = 8;
+      try {
+        const draw = enabled => {
+          select(enabled); r.info.reset();
+          const start = performance.now();
+          for (let i = 0; i < repeat; i++) { r.clear(); r.render(scene, camera); }
+          gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+          const ms = (performance.now() - start) / repeat;
+          if (gl.getError() || gl.isContextLost()) throw Error('Lost the picture');
+          return { enabled, ms, calls: r.info.render.calls / repeat, triangles: r.info.render.triangles / repeat };
+        };
+        r.setRenderTarget(null);
+        draw(false); draw(true);
+        return [false, true, true, false, true, false, false, true].map(draw);
+      } finally {
+        select(true);
+        for (const [o, mask] of masks) o.layers.mask = mask;
+        post.curtain();
+      }
+    });
+    console.log('lines', take.lines);
+    for (const sample of take.lines) assert.ok(sample.triangles > 0 && sample.calls > 0);
+    assert.equal(await p.evaluate(() => everett.link.ask({ k: 'digest' })), before.digest);
+  }
   for (let i = 0; i < 2; i++) {
     if (touch) await choice.tap();
     else {

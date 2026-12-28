@@ -246,6 +246,12 @@ export class Crowd {
     this.era++; for (let i = this.here.length - 1; i >= 0; i--) this.drop(this.here[i], true); for (const b of this.bodies.values()) b.fig.dispose(); this.bodies.clear(); this.shaping = new Set(); this.ahead.length = this.asks.length = 0; this.now = null; this.due = Infinity; this.place = ''; this.seen = null; this.worst = 0; this.c.set.company = null;
   }
   get count(): number { let n = 0; for (let i = 0; i < this.here.length; i++) if (this.shown(this.here[i])) n++; return n; }
+  /** Contacts are capped. Give the speaking parts their places first,
+   * then the people actually on stage. Leave undressed stand-ins out. */
+  *footfalls(): Iterable<{ fig: Figure }> {
+    yield* this.c.actors.cast.values();
+    for (const e of this.here) if (this.shown(e)) yield e;
+  }
   /** Faces close enough that a label should keep off them. */
   faces(add: (p: Vector3) => void) { for (let i = 0; i < this.here.length; i++) { const e = this.here[i]; if (e.fig && this.shown(e) && e.at.distanceTo(this.c.eye.at) < 7) add(e.fig.point('eyes', this.v)); } }
 
@@ -269,7 +275,7 @@ export class Crowd {
     }
     const ms = performance.now() - t0; this.near = near; this.triangles = tri; this.ms += (ms - this.ms) * .05; if (ms > this.worst) this.worst = ms;
   }
-  private shown(e: Extra): boolean { return e.fig !== null && e.life !== 'wanted' && e.life !== 'made'; }
+  private shown(e: Extra): e is Extra & { fig: Figure } { return e.fig !== null && e.life !== 'wanted' && e.life !== 'made'; }
   /** The curtain is down, or as good as. */
   private get dark(): boolean { return light.uFade.value > DARK || light.uTintWash.value.w > .97; }
   /** A story is being picked up again, and there is nothing to look at until it has been. */

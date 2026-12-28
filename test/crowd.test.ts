@@ -81,6 +81,9 @@ class House {
   /** Is anybody where they should not be? */
   manners() {
     const v = this.frame!.view, c = this.crowd, eye = this.eye.at, now = this.shown(), here = now.filter(e => e.life === 'here' && !e.roam), pids = new Set<number>(); assert.ok(this.cast.size + now.filter(e => e.near).length <= 24 || !now.some(e => e.near), 'more faces than there is money for');
+    const feet = Array.from(c.footfalls()), expected = [...this.cast.values(), ...now];
+    assert.equal(feet.length, expected.length);
+    assert.ok(feet.every((actor, i) => actor === expected[i]), 'a waiting body took a footprint from somebody on stage');
     if (now.filter(e => e.life !== 'fading' && e.life !== 'going').length > CAP[this.stage.tier].all) this.say(`${now.length} of them`);
     for (const e of now) { if (e.pid < 64 || this.cast.has(e.pid) || this.frame!.people[e.pid]) this.say(`${e.pid} has lines, or is nobody`); if (pids.has(e.pid)) this.say(`${e.pid} is in two places`); pids.add(e.pid); if (!this.asked.has(e.pid)) this.say(`${e.pid} was made up`); if (e.post?.as === 'work' && !c.here.some(o => o === e && (o.soul.doing === 'working' || v.stage.place === 'hall'))) this.say(`${e.pid} is at work and has not got a job here`); }
     for (const e of here) {

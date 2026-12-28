@@ -1,7 +1,7 @@
 // The town side of the Cut, from the weed on the quay to the kerb of Front
 // Street. Laid by one generation and mended by four.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
-import { LAWN, SANDY, STRAW, TARMAC, JOINT, clamp, ease, grassC, heap, off, patchy, shade, slab, spread, thin, threads, trail } from '../../land/spread.ts';
+import { LAWN, SANDY, STRAW, TARMAC, JOINT, clamp, ease, grassC, heap, off, patchy, shade, slab, spread, thin, threads, trail, wornTo } from '../../land/spread.ts';
 import { P } from '../palette.ts';
 import { SOIL } from '../../surfaces.ts';
 import { bulb, face, finish, gooseneck, HALF, note, TAU, tint } from './bits.ts';
@@ -152,6 +152,47 @@ function compass(k: Kit) {
   k.at(x + 0.35, Y + 0.021, z - r - 0.62, 0, k => { k.paint(tint(P.mustard, 0xb08a3c, { m: M.ground })); k.quad([-0.022, 0, 0.42], [0.022, 0, 0.42], [0.022, 0, 0], [-0.022, 0, 0]).tri([-0.1, 0, 0.02], [0.1, 0, 0.02], [0, 0, -0.17]).push().move(0.24, 0.001, 0.2).pitch(-HALF).letters('N', 0.2, 0, -0.1, 0, { weight: 0.035, hand: 0.1 }).pop(); });
 }
 
+/** Three pours around the end of the old deckhouse. Every arc has the
+ * same breaks at the same radii. The outside edge follows eight straight
+ * kerbs, each twenty centimetres deep. A circle would lap over them. */
+function roundEnd(k: Kit, cx: number, cz: number, radius: number) {
+  const turn = Math.PI / 8, gap = .006;
+  const edge = (a: number) => {
+    const mid = (Math.floor(a / turn) + .5) * turn;
+    return (radius * Math.cos(turn / 2) - .2) / Math.cos(a - mid);
+  };
+  // 120 divisions line up the 3, 6 and 10 slabs with all 8 kerbs.
+  for (const [inside, outside, count] of [[0, 1.3, 3], [1.3, 2.7, 6], [2.7, radius, 10]]) {
+    const step = 120 / count;
+    for (let i = 0; i < count; i++) {
+      const y = UP + k.range(-.003, .003);
+      const mix = k.rand() > .85 ? 0x948675 : SLAB.c;
+      const angles = [i * step];
+      for (let j = i * step + 1; j < (i + 1) * step; j++) if (!(j % 5) || !(j % 12)) angles.push(j);
+      angles.push((i + 1) * step);
+      const at = (row: number, q: number) => Math.PI * angles[row] / 120 +
+        (row === 0 ? gap / q : row === angles.length - 1 ? -gap / q : 0);
+      if (!inside) {
+        const q = outside - gap;
+        k.paint(tint(SLAB, shade(mix, 0x796f60, k.range(0, .3)), { v: 6 })).fan([[cx, y, cz], ...angles.map((_, j): V3 =>
+          [cx - q * Math.sin(at(j, q)), y, cz - q * Math.cos(at(j, q))])]);
+        continue;
+      }
+      const id = k.paint(tint(SLAB, mix, { v: 6, vary: .06 })).wears.id;
+      const tilt = k.range(-.002, .002), lip = k.range(.024, .04), dirt = k.range(.04, .22);
+      k.net(angles.length - 1, 3, (j, c) => {
+        const a = at(j, c < 2 ? inside : outside);
+        const end = outside === radius ? edge(a) : outside;
+        const q = c < 2 ? inside + gap + c * lip : end - gap - (3 - c) * lip;
+        const x = cx - q * Math.sin(a), z = cz - q * Math.cos(a);
+        const rim = c === 0 || c === 3, dust = sandy(x, z) + (rim ? dirt : 0);
+        return { p: [x, y + (c < 2 ? -tilt : tilt) - (rim ? .002 : 0), z], n: [0, 1, 0], u: x, v: -z,
+          worn: clamp(wornTo(id, dust)), dim: rim ? .91 : 1 };
+      });
+    }
+  }
+}
+
 function lanes(k: Kit) {
   const I = S.island, A = S.laneN, B = S.laneS, X = S.street;
   k.paint(JOINT); lay(k, 227, -17.4, X, 60, Y - 0.0135);
@@ -168,9 +209,12 @@ function lanes(k: Kit) {
   kerb([X, I.z0], [cx, I.z0]); for (let i = 0; i < 8; i++) kerb(arc[i], arc[i + 1]); kerb([cx, I.z1], [X, I.z1]);
   kerb([X, B.z1 + 0.0], [227, B.z1]); kerb([227, A.z0], [X, A.z0]); kerb([227, B.z1], [227, 15.6]); kerb([227, -8.6], [227, A.z0]);
   // Pavements, set a hand higher than the road.
-  k.paint(JOINT); lay(k, cx, I.z0 + 0.18, X, I.z1 - 0.18, UP - 0.0135); for (let i = 0; i < 8; i++) k.tri([cx, UP - 0.0105, cz], [cx + (arc[i + 1][0] - cx) * 0.95, UP - 0.0105, cz + (arc[i + 1][1] - cz) * 0.95], [cx + (arc[i][0] - cx) * 0.95, UP - 0.0105, cz + (arc[i][1] - cz) * 0.95]);
-  pave(k, cx, I.z0 + 0.2, X, I.z1 - 0.2, UP, 0.92, 0.78, SLAB);
-  for (const [q0, q1, n] of [[0, 1.3, 3], [1.3, 2.7, 6], [2.7, r - 0.17, 10]]) for (let i = 0; i < n; i++) { const g = 0.008, y = UP + (k.rand() - 0.5) * 0.01, a = HALF + i / n * Math.PI + g / Math.max(0.4, q1), b = HALF + (i + 1) / n * Math.PI - g / Math.max(0.4, q1), m = (a + b) / 2, p = (t: number, q: number): V3 => [cx + Math.cos(t) * q, y, cz - Math.sin(t) * q]; k.paint(k.rand() > 0.85 ? tint(SLAB, 0x8a7a68) : SLAB); if (q0) k.quad(p(a, q0 + g), p(a, q1 - g), p(m, q1 - g), p(m, q0 + g)).quad(p(m, q0 + g), p(m, q1 - g), p(b, q1 - g), p(b, q0 + g)); else k.tri([cx, y, cz], p(a, q1 - g), p(b, q1 - g)).fan([0, 1, 2, 3, 4].map(s => p(a + (b - a) * s / 4, q1 - g))); }
+  k.paint(JOINT); lay(k, cx, I.z0 + .18, X, I.z1 - .18, UP - .0135);
+  const bed = (i: number): V3 => [cx + (arc[i][0] - cx) * .97, UP - .0105, cz + (arc[i][1] - cz) * .97];
+  k.paint(tint(JOINT, 0x716757));
+  for (let i = 0; i < 8; i++) k.tri([cx, UP - .0105, cz], bed(i), bed(i + 1));
+  pave(k, cx, I.z0 + .2, X, I.z1 - .2, UP, .92, .78, SLAB);
+  roundEnd(k, cx, cz, r);
   k.paint(JOINT); lay(k, 227.2, B.z1 + 0.18, X, 15.6, UP - 0.0135); pave(k, 227.2, B.z1 + 0.2, X, 15.6, UP, 0.95, 1.08, SLAB); k.paint(P.timber).box(X - 227.2, 0.13, 0.05, (X + 227.2) / 2, Y - 0.02, 15.62, { bottom: true });
   // North of the lane: brick round the oak, then the bait shop's front.
   k.paint(JOINT); lay(k, 227, -18.2, X, A.z0 - 0.2, UP - 0.1135); pave(k, 227.02, -17.2, 227.2, A.z0 - 0.4, Y, 0.18, 0.8, QUAY); pave(k, 230.85, -18.05, 234.9, -17.2, Y, 1.0, 0.85, tint(SLAB, 0x847c70)); const beds = (x: number, z: number) => Math.hypot(x - S.oak.x, z - S.oak.z) < 2.75;

@@ -115,7 +115,9 @@ export class Post {
             vec3 tinted=mix(vec3(ao),vec3(1.),vec3(.10,.07,.05)*(1.-ao));
             c*=mix(vec3(1.),tinted,share*.92+.08*(1.-share))*mix(.12,1.,cover.y);
           }
-          if(uBloom>0.) c=mix(c,texture2D(uGlowing,vUv).rgb,uBloom);
+          vec4 glow=texture2D(uGlowing,vUv);
+          if(uCorners<.5) c*=mix(.12,1.,glow.a);
+          if(uBloom>0.) c=mix(c,glow.rgb,uBloom);
           float lit=texelFetch(uEye,ivec2(0),0).r;
           // Under a lamp white paper is white, after a while. Half of the color of the light in a room is lost on whoever is in there, and more of it by day; what is left is what makes it look like lamplight.
           c/=mix(vec3(1.),pow(clamp(uHue,vec3(.12),vec3(2.4)),vec3(mix(.40,mix(.55,.82,uShut),day_()))),uCave); c*=opened_(lit,uCave);
@@ -157,6 +159,14 @@ export class Post {
     const d = m.down.uniforms; for (let i = 0; i < LEVELS; i++) { const from = i ? this.glow[i - 1] : this.picture; d.uFrom.value = from.texture; d.uStep.value.set(1 / from.width, 1 / from.height); d.uFirst.value = i ? 0 : 1; this.pass(m.down, this.glow[i]); }
     const snap = this.first, [was, now] = this.eyes, y = m.eye.uniforms; y.uFrom.value = this.glow[Math.min(LEVELS - 1, 4)].texture; y.uWas.value = was.texture; y.uCave.value = this.cave; y.uShut.value = this.shut; y.uEase.value = this.first ? 1 : 1 - Math.exp(-dt * 1.5); this.pass(m.eye, now); this.eyes = [now, was]; this.first = false;
     if (f.bloom) { const u = m.up.uniforms; for (let i = LEVELS - 1; i > 0; i--) { const from = this.glow[i], to = this.glow[i - 1]; void to; u.uFrom.value = this.up(i, from).texture; u.uSame.value = this.glow[i - 1].texture; u.uStep.value.set(1 / from.width, 1 / from.height); u.uMix.value = .62; this.pass(m.up, this.room(i - 1)); } }
+    // Without corner shading the same depth-tested footprints fit in
+    // the unused alpha of the last half-size exposure. Both the down
+    // and up passes reset it to one. Keep the light in RGB untouched.
+    if (!f.corners && depth) {
+      const last = f.bloom ? this.room(0) : this.glow[0];
+      if (!f.bloom) r.setRenderTarget(last);
+      this.soles.draw(r, camera, depth, last.width, last.height);
+    }
     const o = m.out.uniforms, soon = snap ? 1 : 1 - Math.exp(-dt * 1.5); o.uHush.value += (this.hush - o.uHush.value) * soon; o.uCave.value += (this.cave - o.uCave.value) * soon; o.uShut.value += (this.shut - o.uShut.value) * soon; o.uHue.value.lerp(this.hue, snap ? 1 : 1 - Math.exp(-dt * .8)); o.uPicture.value = pic; o.uCorner.value = this.smooth.texture; o.uCorners.value = f.corners > 0 ? 1 : 0; o.uGlowing.value = f.bloom ? this.room(0).texture : this.glow[0].texture; o.uWide.value = f.bloom ? this.room(2).texture : this.glow[3].texture; o.uBloom.value = f.bloom ? .055 : 0; o.uSharp.value = f.sharp; o.uEye.value = now.texture; o.uSize.value.set(this.w, this.h); o.uDepth.value = depth; proj(o.uProj.value); this.pass(m.out, null); r.autoClear = auto;
   }
   /** Only the curtain, with whatever was there last behind it. */

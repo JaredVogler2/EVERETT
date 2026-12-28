@@ -14,6 +14,7 @@ import { leafy, matter } from './matter.ts';
 import { toGeometry, VERT } from './paint.ts';
 import { bySlices } from './slices.ts';
 import { stand } from './woods.ts';
+import { wireMaterial } from './wires.ts';
 
 /** How much leaf there is. Up close that is yes or no. Farther off it is bunches of leaves that are there or not, and only when a whole card is no bigger than a few pixels does it show the share. */
 const COVER = /* glsl */`
@@ -114,11 +115,16 @@ export const DETAIL = 2;
 /** Something from the shop, standing: whatever is solid in one paint, its leaves in theirs, and its windows in none to speak of. */
 export function standing(cut: Cut, paint: ShaderMaterial): Mesh {
   if (cut.nursery) planted(cut.nursery);
-  const g = toGeometry(cut), woods = cut.trees && stand(cut.trees, { shown: SHOWN, cast: CAST }), n = cut.index.length, clear = cut.clear ?? n, leaf = cut.leaf ?? clear, hand = cut.near ?? leaf, fine = cut.fine ?? hand, near: [number, number] | undefined = hand < leaf ? [hand, leaf] : undefined, wire = cut.wire ?? fine, some = leaf - fine > 240, hung = fine - wire > 90, big = hung ? wire : some ? fine : leaf;
+  const g = toGeometry(cut), woods = cut.trees && stand(cut.trees, { shown: SHOWN, cast: CAST }), n = cut.index.length, clear = cut.clear ?? n, leaf = cut.leaf ?? clear, hand = cut.near ?? leaf, fine = cut.fine ?? hand, near: [number, number] | undefined = hand < leaf ? [hand, leaf] : undefined, wire = cut.wire ?? fine, hung = wire < fine, some = leaf - fine > 240 || (hung && fine < leaf), big = hung ? wire : some ? fine : leaf;
   const share = (from: number, to: number, name: string): Mesh => { const f = new BufferGeometry(); for (const [k, a] of Object.entries(g.attributes)) f.setAttribute(k, a); f.setIndex(g.index); f.setDrawRange(from, to - from); f.boundingSphere = g.boundingSphere; f.boundingBox = g.boundingBox; const d = new Mesh(f, paint); d.layers.set(DETAIL); d.receiveShadow = true; d.castShadow = false; d.name = name; return bySlices(d, cut.slices, undefined, near); };
   const on = (m: Mesh): Mesh => {
     if (woods) m.add(...woods);
-    if (hung) m.add(share(wire, some ? fine : leaf, 'wires')); if (some) { const d = share(fine, leaf, 'fine'); m.add(d); m.userData.fine = d; }
+    if (hung) {
+      const lines = share(wire, fine, 'wires');
+      lines.material = wireMaterial();
+      m.add(lines);
+    }
+    if (some) { const d = share(fine, leaf, 'fine'); m.add(d); m.userData.fine = d; }
     return bySlices(m, cut.slices, undefined, some ? undefined : near);
   };
   if (big === n) return on(new Mesh(g, paint));

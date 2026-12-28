@@ -1,7 +1,7 @@
-// Contact in the existing half-resolution ambient-occlusion buffer. Rebuild
+// Contact in the existing half-resolution corner or bloom buffer. Rebuild
 // the visible surface from depth and measure its distance to the moving sole.
 // There is no decal on the dock to trail a foot, bridge a gap or darken the
-// river through a plank. The low tier does not allocate a new render pass.
+// river through a plank. Neither path needs a separate texture.
 import { CustomBlending, DstAlphaFactor, DstColorFactor, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, Vector3, Vector4, ZeroFactor, type PerspectiveCamera, type Texture, type WebGLRenderer } from 'three';
 import type { Figure } from './people/types.ts';
 
@@ -37,8 +37,8 @@ void main(){
   vec3 d = (rel - t * vStep) / vScale;
   float r = dot(d,d);
   // Almost black where the foot rests, soft at the edge. Keep the ankle
-  // itself clear. The existing red channel is the sky fraction. Green
-  // and blue hold packed view depth. Alpha is the contact of a foot with
+  // itself clear. Preserve all three channels of light or packed depth.
+  // Alpha is the contact of a foot with
   // the surface below, even where the sky contributes little light.
   float along = dot(d, viewMatrix[1].xyz);
   float weight = (1. - smoothstep(.006, .064, along)) * (1. - smoothstep(.025, .053, r));
