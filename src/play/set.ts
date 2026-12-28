@@ -12,6 +12,7 @@ import { standing } from '../render/leaves.ts';
 import { paintMaterial, toGeometry } from '../render/paint.ts';
 import type { Room } from '../render/bounce/mill.ts';
 import type { Options } from '../render/pieces/index.ts';
+import { FERRY, GANG } from '../render/pieces/ferry.ts';
 import { shoal } from '../render/pieces/concert.ts';
 import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
@@ -21,7 +22,7 @@ import { kept, onRecord, type Walls } from './walls.ts';
 import { Moving } from './moving.ts';
 import { Concert } from './concert.ts';
 import { Traffic } from './traffic.ts';
-import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank } from './ride.ts';
+import { boatAt, busAt, CARS, freightAt, type CarKind, type Trip, HINGE, plank, updateGangway } from './ride.ts';
 import type { Shop } from './shopfront.ts';
 
 export interface Where { at: Vector3; face: number; pose: Mark['pose']; h: number; body: Body; stand: boolean }
@@ -236,8 +237,13 @@ export class TownSet {
     const bus = this.bodies.bus, q = busAt(this.trips.bus, t); this.place(bus, q.x, 2.1, q.z, q.ry, 0, bus.under && !this.still ? Math.sin(time * 9) * .0011 : 0); bus.speed = q.speed; bus.under = q.under; bus.group.visible = !q.away && !deep && !inland; bus.deck.off = q.away || !bus.parts.size;
     { const u = this.bodies.under; this.lull += ((this.deep.desk.open ? .1 : 1) - this.lull) * Math.min(1, dt * .8); const q = sway * this.lull; this.place(u, 120 + Math.sin(time * .05) * .3 * q, -Undertow.DEEP - 1.5 + Math.sin(time * .19) * .09 * q, -30 + Math.cos(time * .043) * .3 * q, Math.sin(time * .037) * .06 * q, 0, 0); u.deck.off = !deep; u.group.visible = deep; }
     // Gangways sit on the boat while she is alongside and lift clear when she goes.
-    const home = this.bodies.ferry; for (const [g, side] of [[this.gangW, 'west'], [this.gangE, 'east']] as const) {
-      const at = !home.under && this.ferry && (side === 'west') === (home.deck.x < 0), a = at ? .02 + (home.group.position.y - .02) * .4 : -1.05; g.rotation.x += (a - g.rotation.x) * Math.min(1, dt * 1.6); g.visible = !deep && !inland; this.planks[side].off = !at || deep;
+    const home = this.bodies.ferry;
+    const lift = this.off.set(GANG.centre, FERRY.deck, -2.75).applyMatrix4(home.group.matrixWorld).y - FERRY.deck;
+    for (const [g, side] of [[this.gangW, 'west'], [this.gangE, 'east']] as const) {
+      const bridge = this.planks[side];
+      g.rotation.x = updateGangway(bridge, home.deck, home.under, lift);
+      g.visible = !deep && !inland;
+      if (!g.visible) bridge.off = true;
     }
     this.wheel.rotation.x = this.helm; this.cord.position.y = CORD[1] - this.pull * .17; this.cord.rotation.x = this.swing * .16; this.cord.rotation.z = this.swing * .05; this.swing *= Math.exp(-dt * .9);
     this.trainSpeed = freightAt(this.trips.freight, t, this.carList);

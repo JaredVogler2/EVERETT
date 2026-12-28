@@ -3,6 +3,7 @@
 import { Kit, type Mesh, type V3 } from '../kit.ts';
 import { P } from './palette.ts';
 
+export const GANG = { centre: -.6, reach: 1.9, rail: .6, tread: .03 } as const;
 export const FERRY = { length: 20, deck: 1.55, roof: 3.9, wheel: { x0: 0.5, x1: 4.3, w: 3.1, h: 2.25 }, saloon: { x0: -6.4, x1: 4.5, w: 4.4 }, cord: [1.76, 5.52, 0.28] as V3, eye: [2.35, 5.5, 0.05] as V3, bench: [-0.9, -1.55, -2.2, -2.85, -3.5, -4.15, -4.8] as readonly number[] };
 
 /** Half-breadth of the hull at a station (-1 stern .. 1 bow) and height. */
@@ -20,11 +21,21 @@ export function ferryHull(): Mesh {
   const at = (t: number, y: number, side: number, out = 0): V3 => { const yy = y + sheer(t) * Math.max(0, Math.min(1, (y + .4) / 1.6)); return [t * 9.6 + rake(t, y), yy, side * (half(t, y) + out)]; };
   // Strakes from the keel up. Oxblood under water, river green above it.
   const bands: [number, number, keyof typeof P, number][] = [[-0.95, -0.35, 'oxblood', 0], [-0.35, 0.14, 'oxblood', 0], [0.14, 0.24, 'cream', 0.015], [0.24, 0.86, 'river', 0], [0.86, 1.34, 'river', 0], [1.34, 1.5, 'mustard', 0.05], [1.5, 1.92, 'riverDark', 0.02], [1.92, 2.02, 'white', 0.07]];
+  // The port entrance goes through the outer planking, cap and inner
+  // lining. A continuous bulwark here passed through people's shins.
+  const jamb = [GANG.centre - .76, GANG.centre + .76].map(x => x / 9.6);
+  const gate = [[...T.filter(t => t < jamb[0]), jamb[0]], [jamb[1], ...T.filter(t => t > jamb[1])]];
+  const spans = (side: number, y: number) => side < 0 && y >= 1.5 ? gate : [T];
   for (const side of [-1, 1]) for (const [lo, hi, name, out] of bands) {
     k.paint(P[name]);
-    const row = (y: number) => T.map(t => at(t, y, side, out));
-    k.skin(side > 0 ? [row(lo), row(hi)] : [row(hi), row(lo)], { closed: false });
-    if (name === 'white' || name === 'mustard') { const top = T.map(t => at(t, hi, side, out)), inn = T.map(t => at(t, hi, side, -0.1)); k.skin(side > 0 ? [top, inn] : [inn, top], { closed: false }); }
+    for (const span of spans(side, lo)) {
+      const row = (y: number, offset = out) => span.map(t => at(t, y, side, offset));
+      k.skin(side > 0 ? [row(lo), row(hi)] : [row(hi), row(lo)], { closed: false });
+      if (name === 'white' || name === 'mustard') {
+        const top = row(hi), inn = row(hi, -.1);
+        k.skin(side > 0 ? [top, inn] : [inn, top], { closed: false });
+      }
+    }
   }
   // The stem, which the two sides are fastened to, with an iron band down the front for whatever she meets.
   { const up = [-.95, -.55, -.1, .14, .24, .7, 1.2, 1.5, 1.92, 2.02], ring = (y: number, w: number, a: number, b: number): V3[] => { const [x, yy] = at(1, y, 1), q = half(1, y) + w; return [[x - a, yy, q], [x + b, yy, q * .34 + .012], [x + b, yy, -q * .34 - .012], [x - a, yy, -q]]; };
@@ -34,7 +45,19 @@ export function ferryHull(): Mesh {
     const T1 = [.86, .90, .94, .97, 1], L = T1.map(t => at(t, 2.02, 1, .02)), Q = T1.map(t => at(t, 2.02, -1, .02)); k.paint(P.pale).fan([...L.map((p): V3 => [p[0], p[1] + .012, p[2]]), ...Q.reverse().map((p): V3 => [p[0], p[1] + .012, p[2]])]); }
   // Inside of the bulwark and the transom.
   k.paint(P.cream);
-  for (const side of [-1, 1]) { const a = T.map(t => at(t, 1.5, side, -0.1)), b = T.map(t => at(t, 2.02, side, -0.1)); k.skin(side > 0 ? [b, a] : [a, b], { closed: false }); }
+  for (const side of [-1, 1]) for (const span of spans(side, 1.5)) {
+    const a = span.map(t => at(t, 1.5, side, -.1)), b = span.map(t => at(t, 2.02, side, -.1));
+    k.skin(side > 0 ? [b, a] : [a, b], { closed: false });
+  }
+  // Iron cheeks close the ends of the two skins. The bright strip is
+  // the landing shoe, worn smooth where the ramp rubs as she rolls.
+  for (const t of jamb) {
+    const x = t * 9.6, y = 1.5 + sheer(t);
+    k.paint(P.iron).box(.044, .43, .214, x, y, -3.205);
+    k.paint(P.white).box(.066, .103, .265, x, y + .42, -3.237);
+    for (const h of [.12, .31]) k.paint(P.steel).ball(.014, .014, .009, x, y + h, -3.312, 6, 4);
+  }
+  k.paint(P.steel).box(1.52, .052, .37, GANG.centre, 1.5, -3.054);
   k.paint(P.river); { const s = (y: number): V3[] => [-1, -0.6, -0.2, 0.2, 0.6, 1].map(f => { const p = at(-1, y, 1); return [p[0] - 0.12 * (1 - f * f), p[1], p[2] * f]; }); k.skin([s(-0.6), s(0.3), s(1.2), s(1.95)], { closed: false }); const inn = (y: number) => s(y).map((p): V3 => [p[0] + 0.1, p[1], p[2] * 0.97]); k.paint(P.cream).skin([inn(2.0), inn(1.45)], { closed: false }); const lip = (y: number, o: number) => s(y).map((p): V3 => [p[0] + o, y + 0.1, p[2]]); k.paint(P.white).skin([lip(1.95, -0.05), lip(1.95, 0.13)], { closed: false }).skin([lip(1.86, -0.05), lip(1.95, -0.05)], { closed: false }).skin([lip(1.95, 0.13), lip(1.86, 0.13)], { closed: false }); }
   // Laid deck, bow to stern.
   k.ground(1.5, 0.5, 0.7).paint(P.deck);
@@ -47,7 +70,8 @@ export function ferryHull(): Mesh {
   // The dark under the deck boards, cut to the hull.
   k.paint(P.black); for (let i = 0; i + 2 < T.length; i++) { const a = at(T[i], 1.44, 1, -0.12), b = at(T[i + 1], 1.44, 1, -0.12); k.quad([a[0], a[1], a[2]], [b[0], b[1], b[2]], [b[0], b[1], -b[2]], [a[0], a[1], -a[2]]); }
   // Tyres on short lines, scuffed paint behind them.
-  for (const side of [-1, 1]) for (const t of [-0.72, -0.38, -0.05, 0.28, 0.56]) {
+  // Hang the port fender from the solid rail, clear of the ramp.
+  for (const side of [-1, 1]) for (const t of [-.72, -.38, side < 0 ? .054 : -.05, .28, .56]) {
     const p = at(t, 0.62, side, 0.13);
     k.push().move(p[0], p[1], p[2]).turn(side > 0 ? 0 : Math.PI).paint(P.rubber).torus(0.33, 0.13, 0, 0, 0, 15, 7);
     k.paint(P.rope).tube([[-0.05, 0.32, 0], [-0.03, 0.8, -0.06], [0, 1.16, -0.12]], 0.02, 5).pop();
@@ -165,7 +189,7 @@ export function ferryHouse(): Mesh {
   k.mark('ferry.in0', -4.9, D, 0.32, 0, 'sit', 0.45).mark('ferry.in1', -3.4, D, 0.32, 0, 'sit', 0.45).mark('ferry.in2', -1.9, D, 0.32, 0, 'sit', 0.45).mark('ferry.in3', -4.2, D, -0.32, Math.PI, 'sit', 0.45).mark('ferry.in4', -2.6, D, -0.32, Math.PI, 'sit', 0.45).mark('ferry.in5', 1.4, D, 0.32, 0, 'sit', 0.45).mark('ferry.in6', 2.7, D, -0.32, Math.PI, 'sit', 0.45);
   k.mark('ferry.rail1', -6.9, R + 0.07, -1.5, -half - 0.4, 'lean').mark('ferry.rail2', 4.9, R + 0.07, 1.4, half, 'lean').mark('ferry.rail3', 4.9, R + 0.07, -1.0, half, 'lean').mark('ferry.gang', -0.6, D + 0.05, -2.75, 0);
   // Along the rail on both sides of the gangway, for whoever has to be first off.
-  [0.2, -1.4, 0.9, -2.1, 1.6, -2.8].forEach((x, i) => k.mark('ferry.gate' + i, x, D + 0.05, -2.68, Math.PI - Math.sign(x + 0.6) * 0.5));
+  [.36, -1.56, 1.06, -2.26, 1.76, -2.96].forEach((x, i) => k.mark('ferry.gate' + i, x, D + 0.05, -2.68, Math.PI - Math.sign(x + 0.6) * 0.5));
   k.anchor('ferry.line', -0.9, D + 0.95, -3.0).anchor('ferry.mooring', -8.2, 1.9, -1.5).anchor('ferry.mast', 1.05, R + 4.05, 0).anchor('ferry.deck', bx, R + 1, bz + 0.6).anchor('ferry.tuba', B[3] + 0.02, R + 0.07, bz + 0.62);
   void W;
   return k.build();

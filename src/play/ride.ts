@@ -1,6 +1,7 @@
 // Where the boats, the bus and the freight are at any minute. The rules say
 // when something leaves and arrives. This draws the line in between.
 import { CHANNEL, LAND } from '../core/places.ts';
+import { FERRY, GANG } from '../render/pieces/ferry.ts';
 import { deck, type Deck } from './ground.ts';
 import { clamp, smooth, turnBy } from './pulse.ts';
 
@@ -38,9 +39,42 @@ const oars = new Course([[-185.8, -1.2], [-181.5, 3], [-172, 5.6], [-120, 8.2], 
 const road = new Course([[LAND.bus.x, LAND.bus.z], [228, 9.8], [222.5, 12], [220.6, 16], [223.6, 20.2], [231, 21.4], [240, 21], [246, 23.5], [249.6, 31], [250.4, 44], [250.6, 62], [250.7, 96], [251, 130], [253.4, 170], [254.5, 214], [259.6, 251.5], [287.4, 299], [351.2, 371]]);
 
 export type Boat = 'ferry' | 'launch' | 'rowboat';
-/** Where each gangway hinges, and the floor that is only there while the ferry is. Sloping down to her deck. */
-export const HINGE = { west: [-200.6, 1.9, 2.6], east: [199.4, 1.9, 2.6] } as const;
-export function plank(side: 'west' | 'east'): Deck { const [x, y, z] = HINGE[side]; return { ...deck('plank' + side), x, y, z, floors: [{ x: 0, z: .98, w: 2.1, d: 1.1, y: .05, y1: -.28, ry: -Math.PI / 2 }], off: true }; }
+/** The hinge stays on the pier. The walking surface and the two rope
+ * rails only exist while she is alongside. */
+const hinge = (berth: number, z: number) => [berth + GANG.centre, LAND.pierDeck, z] as const;
+export const HINGE = { west: hinge(LAND.berthWest.x, LAND.yardPier.z), east: hinge(LAND.berthEast.x, LAND.townPier.z) };
+export function plank(side: 'west' | 'east'): Deck {
+  const [x, y, z] = HINGE[side], p = deck('plank' + side);
+  Object.assign(p, { x, y, z, off: true });
+  // A few centimetres of overlap at each end keep the footing continuous.
+  p.floors.push({ x: 0, z: GANG.reach / 2 - .01, w: GANG.reach + .06, d: 1.1, y: .05, ry: -Math.PI / 2 });
+  for (const x of [-GANG.rail, GANG.rail]) p.solids.push({ x, z: GANG.reach / 2, w: .04, d: GANG.reach - .32, y0: -.4, y1: 1.35, ry: 0 });
+  landGangway(p, 0);
+  return p;
+}
+
+/** Pitch about X. Positive is down toward +Z. Lift includes the motion
+ * of the deck at the gate, not just the waterline at midships. */
+export function landGangway(p: Deck, lift: number) {
+  const bearing = FERRY.deck + .055 + lift;
+  const angle = Math.asin(clamp((p.y + GANG.tread - bearing) / GANG.reach, -.95, .95));
+  const f = p.floors[0], slope = Math.tan(angle);
+  // In world Z the run shortens as the ramp tips. Leave just enough
+  // room over the boards for the raised battens, as on the pier.
+  f.y = (GANG.tread + .014) / Math.cos(angle) - (f.z - f.w / 2) * slope;
+  f.y1 = f.y - f.w * slope;
+  return angle;
+}
+export function updateGangway(bridge: Deck, ferry: Deck, under: boolean, lift: number) {
+  const berth = BERTH.ferry[bridge.x < 0 ? 'west' : 'east'];
+  const gap = Math.hypot(ferry.x - berth.x, ferry.z - berth.z);
+  // Release the walkway as soon as she leaves. The visual lift follows
+  // her first few centimetres of motion, exactly reversed on approach.
+  bridge.off = !!ferry.off || under || gap > .08;
+  if (ferry.off || gap >= .45) return -1.05;
+  const down = landGangway(bridge, lift);
+  return bridge.off ? down + (-1.05 - down) * smooth(gap / .45) : down;
+}
 export const BERTH: Record<Boat, { west: Pose; east: Pose }> = {
   ferry: { west: { x: LAND.berthWest.x, z: LAND.berthWest.z, ry: 0, speed: 0, under: false }, east: { x: LAND.berthEast.x, z: LAND.berthEast.z, ry: 0, speed: 0, under: false } },
   launch: { west: { x: LAND.launchWest.x, z: LAND.launchWest.z, ry: 0, speed: 0, under: false }, east: { x: LAND.launchEast.x, z: LAND.launchEast.z, ry: 0, speed: 0, under: false } },
