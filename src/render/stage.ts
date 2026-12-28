@@ -182,7 +182,7 @@ export class Stage {
   /** Everything that has to be done before there is anything worth looking at: the sky, the paint, the light in rooms. Draws nothing. */
   tend(dt = 0) {
     const t = TIERS[this.tier], r = this.renderer, dark = look.uFade.value > .9;
-    this.camera.updateMatrixWorld(); this.sky.visible = !this.deep; this.water.mesh.visible = !this.deep; this.matter.tend(dark ? 4 : 1); this.woods.tend(); tendSky(dark ? 1e6 : dt * 1000); if (dark) this.post.cut(); this.scene.updateMatrixWorld();
+    this.camera.updateMatrixWorld(); this.sky.visible = !this.deep; this.water.mesh.visible = !this.deep; this.matter.tend(dark ? 4 : 1, look.uFade.value > .999); this.woods.tend(); tendSky(dark ? 1e6 : dt * 1000); if (dark) this.post.cut(); this.scene.updateMatrixWorld();
     this.bounce.flush(r, dt); const den = this.deep ? null : this.bounce.seen(this.camera); this.post.cave = bounced.uCave.value = den ? 1 : 0; this.post.shut = (den?.shut ?? 0) * daylit(look.uDay.value.y); if (den?.hue) this.post.hue.set(...den.hue); if (!this.deep) this.clouds.tend(r, dark || !this.frame ? 64 : this.clouds.waiting ? 6 : t.cloud[2]);
     // Shaders take a while to be made ready the first time. Have it done where nobody is waiting.
     if (dark && !this.brewing && this.scene.children.length !== this.known) { this.known = this.scene.children.length; this.brewing = true; void r.compileAsync(this.scene, this.camera).catch(() => {}).then(() => { this.brewing = false; }); }
@@ -191,9 +191,18 @@ export class Stage {
    * need elapsed time. Tools that drive the clock directly may omit it. */
   render(elapsed?: number) {
     const t = TIERS[this.tier], r = this.renderer, now = look.uTime.value, dt = this.dt = Math.max(0, Math.min(.25, elapsed ?? now - this.last)); this.last = now; r.info.reset(); this.tend(dt); this.frame++;
-    // The curtain is down. Nobody can see, so nothing is drawn.
-    if (look.uFade.value > .999 && !this.around.due) { if (look.uWool.value.x > .5) { this.post.curtain(); return; } r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.clear(); return; }
-    if (!this.deep) { this.aimSun(); this.water.tick(r); this.around.tick(r, this.scene, this.camera, [this.me], this.water.mirrored, dt, look.uFade.value > .9); }
+    // Prepare a missing reflection under cover, once the room has its
+    // light and materials. A probe has no need of the main picture.
+    const closed = look.uFade.value > .999;
+    if (!this.deep && (!closed || (this.around.due && !this.waiting(false)))) {
+      this.aimSun(); this.water.tick(r);
+      this.around.tick(r, this.scene, this.camera, [this.me], this.water.mirrored, dt, look.uFade.value > .9);
+    }
+    if (closed) {
+      if (look.uWool.value.x > .5) this.post.curtain();
+      else { r.setRenderTarget(null); r.setClearColor(0x000000, 1); r.clear(); }
+      return;
+    }
     if (this.deep) this.rain.mesh.visible = false; else this.rain.tick(r, this.scene, this.camera, [this.me, this.sky, this.water.mesh], this.reach > 0, dt, this.water.level, r.domElement.height * this.scale);
     if (t.mirror && !this.deep && this.frame % t.mirrorEvery === 0) { const due = r.shadowMap.needsUpdate; r.shadowMap.needsUpdate = false; look.uDirect.value = 2; this.water.reflect(r, this.scene, this.camera, look.uWet.value > .05 ? this.footing : null); look.uDirect.value = 0; r.shadowMap.needsUpdate = due; } else this.water.mesh.position.y = this.water.level;
     if (!this.deep) this.meter.read(r, this.camera, this.suns, this.post.seen, dt);

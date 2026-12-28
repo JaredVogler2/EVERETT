@@ -20,15 +20,20 @@ async function measure(path, before) {
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text().slice(0, 140)); });
     await page.addInitScript(() => {
       const load = globalThis.createImageBitmap, close = ImageBitmap.prototype.close, here = new Set();
-      const n = globalThis.scans = { open: 0, count: 0, peak: 0, clears: 0, draws: 0 };
+      const n = globalThis.scans = { open: 0, count: 0, peak: 0, clears: 0, draws: 0, mips: 0 };
       globalThis.createImageBitmap = async (...args) => {
         const b = await load(...args);
-        if (b.width === 1056 && b.height === 1056) {
+        if ((b.width === 1056 || b.width === 528) && b.height === b.width) {
           here.add(b); n.open++; n.count++; n.peak = Math.max(n.open, n.peak);
         }
         return b;
       };
       ImageBitmap.prototype.close = function () { if (here.delete(this)) n.open--; return close.call(this); };
+      const api = WebGL2RenderingContext.prototype, generate = api.generateMipmap;
+      api.generateMipmap = function (target) {
+        if (target === this.TEXTURE_2D_ARRAY) n.mips++;
+        return generate.call(this, target);
+      };
       for (const name of ['clearBufferfv', 'drawElements', 'drawArrays']) {
         const api = WebGL2RenderingContext.prototype, doIt = api[name];
         api[name] = function (...args) {
@@ -55,15 +60,16 @@ async function measure(path, before) {
         return { plain, sample, empty };
       };
       const neutral = (await read()).plain;
-      const pending = scans.open;
+      const pending = scans.open, cleared = scans.mips;
       let tend = 0;
       while (m.waiting && performance.now() - began < limit) {
-        m.tend(4); tend++;
+        m.tend(4, true); tend++;
         await new Promise(resolve => setTimeout(resolve, 16));
       }
       const {plain, sample, empty} = await read();
       return { version: document.querySelector('meta[name=everett]')?.content, tier: everett.stage.tier,
-        layers: m.a.depth, neutral, pending, ...scans, plain, empty, tend, waiting: m.waiting, glError: gl.getError(), sample };
+        layers: m.a.depth, neutral, pending, ...scans, uploadMips: scans.mips - cleared, plain, empty, tend,
+        waiting: m.waiting, glError: gl.getError(), sample };
     }, timeout);
     const {sample, ...facts} = result;
     console.log(path, browser.version(), JSON.stringify(facts));
@@ -78,6 +84,7 @@ async function measure(path, before) {
       assert.ok(result.peak <= 6);
       assert.equal(result.clears, result.layers * 2);
       assert.equal(result.draws, 0);
+      assert.equal(result.uploadMips, 2, 'Regenerate each full array once under cover');
     }
     return sample;
   } finally { await page.close(); await host.close(); }

@@ -41,6 +41,7 @@ export class Matter {
   private r: WebGLRenderer; private a: WebGLArrayRenderTarget | null = null; private b: WebGLArrayRenderTarget | null = null; private size = 0; private sharp = 4;
   private quad: Mesh<PlaneGeometry, ShaderMaterial>; private scene = new Scene(); private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private sheets = new Map<Layer, Blob>(); private todo = new Sheets(); private dirty = 0; private stale = 0; private over = false; private due = 0;
+  private deferred = false;
   /** Still on their way. */ get waiting(): number { return this.over ? 0 : this.due + this.todo.waiting + (this.dirty ? 1 : 0); }
 
   constructor(r: WebGLRenderer) {
@@ -83,7 +84,9 @@ export class Matter {
   private draw(t: WebGLArrayRenderTarget, layer: number) { const r = this.r, was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; r.setRenderTarget(t, layer); r.render(this.scene, this.cam); r.setRenderTarget(was); r.autoClear = auto; }
   private mips() {
     const gl = this.r.getContext() as WebGL2RenderingContext, st = this.r.state as unknown as { bindTexture(t: number, x: WebGLTexture | null): void; unbindTexture(): void };
-    for (const t of [this.a, this.b]) { const x = (this.r.properties.get(t!.texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!x) continue; st.bindTexture(gl.TEXTURE_2D_ARRAY, x); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); st.unbindTexture(); } this.dirty = 0;
+    for (const t of [this.a, this.b]) { const x = (this.r.properties.get(t!.texture) as { __webglTexture?: WebGLTexture }).__webglTexture; if (!x) continue; st.bindTexture(gl.TEXTURE_2D_ARRAY, x); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); st.unbindTexture(); }
+    this.dirty = this.stale = 0;
+    this.deferred = false;
   }
 
   /** Fetch the sheets, the ones in `first` before any others. Nothing waits for this; a missing one stays gray. */
@@ -93,7 +96,7 @@ export class Matter {
     await Promise.all(Array.from({ length: 6 }, one));
   }
   /** Draw a few of what has come in. Called once for every picture; `most` is higher while nobody can see. */
-  tend(most = 1): void {
+  tend(most = 1, covered = false): void {
     if (this.over || !this.a || !this.b) return; let n = 0;
     while (n++ < most) {
       const sheet = this.todo.take(); if (!sheet) break;
@@ -101,11 +104,13 @@ export class Matter {
       const u = this.quad.material.uniforms, [w, h] = TILE[name], [deep, mean] = REAL[name], layer = LAYERS.indexOf(name); u.uSheet.value = t; u.uPix.value.set(deep / 1000 / (2 * w / N), deep / 1000 / (2 * h / N)); u.uMean.value = mean;
       u.uWhat.value = 1; this.draw(this.a, layer); u.uWhat.value = 2; this.draw(this.b, layer); t.dispose(); img.close(); this.dirty++;
     }
-    // Regenerate the two *whole* arrays in batches, even when the network
-    // supplies just one layer at a time. Flush the tail on the last decode,
-    // or after eight frames if the next sheet is slow to arrive.
-    if (this.dirty && (++this.stale >= 8 || this.dirty >= 8 || !this.todo.waiting && !this.due)) this.mips();
-    if (!this.dirty) this.stale = 0;
+    // Both *whole* arrays are rebuilt together. Behind a closed curtain
+    // do that once at the end. If the curtain opens early, flush before
+    // the very first picture, then in batches while the rest arrives.
+    if (!this.dirty) return;
+    if (!this.todo.waiting && !this.due) this.mips();
+    else if (covered) this.deferred = true;
+    else if (this.deferred || ++this.stale >= 8 || this.dirty >= 8) this.mips();
   }
   /** The graphics card was taken away and has come back empty. */
   again(r = this.r) { this.r = r; const s = this.size; this.size = 0; this.a = this.b = null; this.resize(s, this.sharp); }

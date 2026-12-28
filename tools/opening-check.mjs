@@ -58,6 +58,21 @@ try {
   console.log(browser.browserType().name(), browser.version(), before);
   assert.ok(before.waiting && before.drawn, 'Expected the front page with WebGL available');
   assert.equal(before.frames, 0, 'Drew the empty stage behind the front page');
+  await p.evaluate(() => {
+    // A reflection probe can be prepared while the curtain is down.
+    // Rendering and processing the *main* picture then wastes a frame.
+    const s = everett.stage, post = s.post, develop = post.develop;
+    const stats = window.pictures = { dark: 0, visible: 0, calls: 0, triangles: 0 };
+    post.develop = function (...args) {
+      const value = develop.apply(this, args);
+      if (s.dark > .999) {
+        stats.dark++;
+        stats.calls += s.renderer.info.render.calls;
+        stats.triangles += s.renderer.info.render.triangles;
+      } else stats.visible++;
+      return value;
+    };
+  });
   if (options.prepared) {
     await p.evaluate(() => window.deliverStart());
     await p.waitForFunction(() => !!globalThis.everett?.frame);
@@ -78,12 +93,25 @@ try {
   await p.locator('#door').waitFor({ state: 'detached' });
   await p.waitForFunction(() => !!globalThis.everett?.frame);
   const after = await p.evaluate(() => ({ at: Math.round(performance.now()), key: everett.frame.view.key,
-    mode: everett.settings.mode, held: everett.down, frames: everett.stage.frame }));
+    mode: everett.settings.mode, held: everett.down, frames: everett.stage.frame, pictures: window.pictures }));
   console.log('entered', after);
+  assert.equal(after.key, 'nell/look');
   assert.equal(after.held, false);
   assert.equal(after.mode, options.read ? 'read' : 'stage');
-  if (options.read) assert.equal(after.frames, 0);
-  else assert.ok(after.frames > 0);
+  if (options.read) {
+    assert.equal(after.frames, 0);
+    assert.equal(after.pictures.visible, 0);
+  } else {
+    await p.waitForFunction(() => window.pictures.visible > 0 && everett.stage.dark < .95);
+    const first = await p.evaluate(() => {
+      const s = everett.stage, gl = s.renderer.getContext();
+      return { at: Math.round(performance.now()), frames: s.frame, fade: s.dark,
+        probe: !s.around.due, lost: gl.isContextLost(), error: gl.getError(), ...window.pictures };
+    });
+    console.log('fading in', first);
+    assert.ok(first.frames > 0 && first.probe && !first.lost && !first.error);
+    assert.equal(first.dark, 0, 'Developed a picture behind the closed curtain');
+  }
   assert.deepEqual(issues, []);
 } finally {
   await browser.close();

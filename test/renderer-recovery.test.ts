@@ -25,7 +25,7 @@ function fixture(t: TestContext) {
   const calls: { to: RenderTarget | null; side: number; source: Scene }[] = [];
   let to: RenderTarget | null = null, side = 0;
   const renderer = {
-    shadowMap: {}, info: { reset() {} }, coordinateSystem: WebGLCoordinateSystem,
+    shadowMap: {}, info: { reset() {} }, coordinateSystem: WebGLCoordinateSystem, domElement: { height: 844 },
     getRenderTarget: () => to,
     setRenderTarget(t: RenderTarget | null, k = 0) { to = t; side = k; },
     render(source: Scene) { calls.push({ to, side, source }); },
@@ -139,6 +139,41 @@ test('a tier change keeps the last sky until the final tile and shows it just on
   assert.equal(retired, 1);
   assert.equal(sky.width, TIERS.low.cloud[0]);
   assert.equal(calls.filter(c => c.to === sky).length, 1);
+});
+
+test('behind black or wool, wait for the room, fill its reflection once and skip the main picture', t => {
+  const { stage, calls, scene, water } = fixture(t);
+  const fade = look.uFade.value, wool = look.uWool.value.clone();
+  t.after(() => { look.uFade.value = fade; look.uWool.value.copy(wool); });
+  let loading = true, tended = 0, knitted = 0;
+  stage.waiting = () => loading;
+  stage.tend = () => { tended++; };
+  Object.assign(stage, { aimSun() {} });
+  water.tick = () => {};
+  stage.rain.tick = () => assert.fail('drew the town while hidden');
+  stage.post.curtain = () => { knitted++; };
+  stage.post.develop = () => assert.fail('processed a hidden picture');
+  look.uFade.value = 1;
+  look.uWool.value.x = 0;
+  stage.render();
+  assert.equal(calls.length, 0);
+  assert.equal(stage.around.due, true);
+  loading = false;
+  stage.render();
+  assert.equal(stage.around.due, false);
+  assert.equal(calls.filter(c => c.source === scene).length, 6);
+  assert.equal(knitted, 0);
+  calls.length = 0;
+  look.uWool.value.x = 1;
+  stage.render();
+  assert.equal(calls.length, 0);
+  assert.equal(knitted, 1);
+  stage.deep = true;
+  stage.around.cut();
+  stage.render();
+  assert.equal(calls.length, 0);
+  assert.equal(knitted, 2);
+  assert.equal(tended, 4);
 });
 
 test('lighting still advances under a fixed shader clock', t => {
