@@ -4,6 +4,15 @@ Branch `everett/production-playtest`, from main `b1b7978`. The study in `study/`
 
 ## Continuation · 28 December 2026
 
+On `everett/production-playtest`, rules **12**, content **evening-9** at `e6c0f66`. No deployment. Node 24.22.3. A fresh archive installed 31 packages from the lock with `npm ci --offline --no-audit --no-fund`.
+
+- **00** · [First contact](evidence/00.md). Added `tools/study-check.mjs`. Ran the exported file with key and touch in two engines. Reopened Kit’s choice in each.
+- **06, 10, 14, 15** · [Dell’s other ride and Emeline’s Sundays](evidence/06.md), [pictures and commands](evidence/look/pump/README.md). Changed March, afternoons, river, hall, the yard and following a person in `src`. Ran `node --test test/strainer.test.ts test/bargain/skiff.test.ts test/bargain/march.test.ts` in two groups, 28 passed. Exhausted March under both October histories. Played the call in town 1 and tried it in town 4. The shelf test names both doors in `test/hostile/nasty.test.ts`.
+- **16** · `4dc22a2` and `5824f49` in the puppet and stride. `node --test --test-name-pattern='floor survey|stairs|on a slope|momentum' test/people.test.ts` passed all four. Restarting a run could drop Dell’s head 846 mm on the very first frame. The second case found a runner kicking above her hip on a slope where the floor survey ended.
+- **Next** · Repeat the turn past the stores ledge. Inspect the sleeve and camera together, measure contact on the finished figures, and finish the assembled regression and browser runs. Physical hardware and a first-time player are still outstanding.
+
+### Earlier on 28 December
+
 On `everett/production-playtest`, rules **12**, content **evening-8** at this checkpoint. Production and main unchanged. Use Node 24.22.3. The versions in older entries identify the builds actually checked there.
 
 - **01, 04, 13, 15, 18** · [The following morning](evidence/day.md). The trip through midnight in `src/core/town` now survives an interruption. Replayed exports under rules 6, 8, 9, 10 and 11. `node tools/twice.ts` repeated all ten pairs including year 23, house 27. The 30-year sweep `node tools/hostile.ts --seeds 1-100 --only towns --years 30 --jobs 2` is in progress, difficult towns first. First 18 clean, including seeds 22, 69, 77, 78, 85, 87 and 98. Latest completed seed 10.
@@ -94,7 +103,7 @@ Rules 8 record which two people spoke in person or by phone. Nine targeted tests
 ## 06 · A promise that might cost you
 Status: active
 Evidence: [what a word is worth](evidence/06.md)
-New: an evening in March where the same words work once and fail once, and the token is somebody else's. Open: the pump cannot be met while playing.
+28 December · Play the phone call in March and four Sundays with a shared pump. The afternoon ends at the curb in July. Check the return to the hall after a full life with each household present or gone.
 
 ## 07 · The last bay at the works
 Status: active
