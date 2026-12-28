@@ -346,3 +346,23 @@ outside the principal cast, back to the changed decision. The 17 tests
 in `test/came-seen.test.ts` and `test/loom.test.ts` passed together on Node
 24.22.3. The longest display chain ran to 18 rows. Of 85 adjacent pairs,
 82 shared at least one word.
+
+## Yesterday and the day before · 28 December
+
+In the small town with seed 7 I asked where Kit was at 08:30 on day two. Two years later, asking about the next new resident at that **same** minute returned four undefined fields. Reopening the save said person 267 was gone. The cached snapshot predated their row in the register. Both the one-person and all-person lookups now check the size of the roll before accepting an old snapshot. The new test failed with the missing fields, then matched the reopened town. Kit's own answer stayed the same.
+
+A different cache holds the boats and their passengers. Once the morning count is in, a change after four can still cost the last launch its pilot. Keep the day's provisional roster only while the head of every crew member's assignment and absence history still matches. Adding a crew member or resident invalidates that shortcut. A hold replaces the timetable. The exact minute of dispatch still counts. At one minute past, sending the pilot away cannot undo the crossing.
+
+If yesterday was never requested, the night before may still be usable. Reuse it only if it took no passengers, missed work or overnight stays from an earlier night. Copy the calendar header, discard the temporary list of swings and keep a relief watch only where the launch required it. The saved town still has no calendars or minute snapshots in it.
+
+```sh
+mkdir -p .cache/before-watch
+git archive 956c8f3 src package.json | tar -x -C .cache/before-watch
+node tools/roll-call.ts --before .cache/before-watch
+node --test --test-isolation=none --test-concurrency=1 test/town/{window,dispatch,watches,work-boats,school-boats,boats}.test.ts
+npm run typecheck
+```
+
+The reference core is identical at `0ec7514` and `956c8f3`. All 37 focused tests and the type check passed. Includes a new absence in the middle of a shift, loss of the substitute, the two sides of the departure boundary and gaps in the sequence of questions. The two reuse assertions also failed before the change.
+
+On Node 24.22.3, Linux virtual AMD EPYC 9V74, four CPUs of quota shared with browser and long-run work, the 12 pairs in the morning roll call all matched. After the two warmup pairs, mean process CPU for the five-year advance was 2,308.9 ms before and 2,060.2 ms after. Seven cheaper, three more expensive (11, 7 and 63). An earlier trial before the minute-snapshot fix also matched all pairs, 2,284.7 to 1,937.8 ms. Separate local counters on the first seed 11 advance recorded 13,224 day requests both times, 3,561 to 2,449 calendar builds and 1,261,151 to 821,413 trips. Both ended with 2,097 residents and digest `f0ea4d08e16db287`. These are workload comparisons. The wall-time check in `test/town/time.test.ts` has its own limit.

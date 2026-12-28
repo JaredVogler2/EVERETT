@@ -115,13 +115,17 @@ export class Day {
   // brought a crossing, a missed shift or a night away into this day.
   private carried = false;
 
-  /** Move the two-night window forward by one day. The old first day
-   * drops out only when that cannot change the new first day's trips.
-   * Bound the chain and keep the earlier looker's history intact. */
+  // Only dispatch-day watches are assigned while reconstructing
+  // earlier nights. Copy the header, preserving the original calendar.
+  private night(last: Day | null): Day {
+    return Object.assign(Object.create(Day.prototype), this, { last, swings: null, cover: this.dispatch ? this.cover : undefined });
+  }
+  /** Drop older nights only if they changed none of this day's trips. */
+  firstNight(): Day | null { return this.carried ? null : this.night(null); }
+  /** Both nights are already in hand. Keep the chain exactly two long. */
   previous(): Day | null {
-    if (!this.last || this.last.carried) return null;
-    const first: Day = Object.assign(Object.create(Day.prototype), this.last, { last: null });
-    return Object.assign(Object.create(Day.prototype), this, { last: first, cover: this.dispatch ? this.cover : undefined });
+    const first = this.last?.firstNight();
+    return first ? this.night(first) : null;
   }
   /** Whether there are dinners at the union kitchen, and whether Bay Four has its lights on. */
   readonly dinners: boolean; readonly four: boolean;
@@ -847,11 +851,41 @@ export class Looker {
   /** Raised whenever the town changes, so that guesses about tomorrow are made afresh. */
   stamp = 0;
   constructor(s: State) { this.s = s; }
+  /** A day with the last-launch watch unresolved can still be
+   * used later if no crew member got a new address, assignment or
+   * absence. The weekday and passengers are fixed at four. */
+  private watches = new WeakMap<Day, number[]>();
+  private valid(i: number) {
+    if (this.stamps[i] === -1) return true;
+    const day = this.days[i], same = this.stamps[i] === this.stamp;
+    if (same) {
+      if (this.s.now > day.d * DAY + day.dispatch && this.watches.has(day)) this.stamps[i] = -1;
+      return true;
+    }
+    const before = this.watches.get(day);
+    if (!before) return false;
+    const crew = routines(this.s).crew, P = this.s.people;
+    if (day.first.length !== P.n + 1 || before.length !== 2 * crew.length) return false;
+    for (let k = 0; k < crew.length; k++) {
+      const p = crew[k];
+      if (before[k * 2] !== P.row[p] || before[k * 2 + 1] !== P.gap[p]) return false;
+    }
+    this.stamps[i] = this.s.now > day.d * DAY + day.dispatch ? -1 : this.stamp;
+    return true;
+  }
   day(d: number): Day {
     const D = this.days, midnight = d * DAY;
     const settled = this.s.now > midnight + DAWN;
-    for (let i = 0; i < D.length; i++) if (D[i].d === d && (this.stamps[i] === -1 || this.stamps[i] === this.stamp)) return D[i];
-    const prior = settled && BACK_TO === 2 ? D.find((a, i) => a.d === d - 1 && this.stamps[i] === -1)?.previous() : null;
+    for (let i = 0; i < D.length; i++) if (D[i].d === d && this.valid(i)) return D[i];
+    let prior: Day | null = null;
+    if (settled && BACK_TO === 2) {
+      const previous = D.find((a, i) => a.d === d - 1 && this.valid(i) && this.stamps[i] === -1);
+      prior = previous?.previous() ?? null;
+      if (!prior) {
+        const first = D.find((a, i) => a.d === d - 2 && this.valid(i) && this.stamps[i] === -1)?.firstNight();
+        if (first) prior = new Day(this.s, d - 1, undefined, first);
+      }
+    }
     const made = prior ? new Day(this.s, d, undefined, prior) : dayOn(this.s, d);
     if (!made.dispatch) relief(this.s, made);
     for (let i = D.length - 1; i >= 0; i--) if (D[i].d === d) { D.splice(i, 1); this.stamps.splice(i, 1); }
@@ -859,6 +893,10 @@ export class Looker {
     // launch. Without that service the day is settled as usual at four.
     D.unshift(made);
     this.stamps.unshift(this.s.now > midnight + (made.dispatch || DAWN) ? -1 : this.stamp);
+    if (settled && this.stamps[0] !== -1) {
+      const P = this.s.people;
+      this.watches.set(made, routines(this.s).crew.flatMap(p => [P.row[p], P.gap[p]]));
+    }
     if (D.length > 10) { D.pop(); this.stamps.pop(); }
     return made;
   }
@@ -875,9 +913,15 @@ export class Looker {
     let spot = SPOT[i]; if (TO[i] !== 255) { const way = trail(SPOT[i], TO[i]), long = Z[i] - A[i]; spot = way[Math.min(way.length - 1, Math.floor((m - A[i]) * way.length / Math.max(1, long)))]; }
     o.spot[p] = spot; o.act[p] = ACT[i]; o.since[p] = d * DAY + since; o.until[p] = d * DAY + until; o.who[p] = FOR[i]; o.say[p] = SAY[i];
   }
+  private cached(t: number): Snap | undefined {
+    // A settled minute can predate a new neighbour's entry in the
+    // register. Rebuild it to include their absence before arrival.
+    return this.snaps.find(x => x.t === t && x.act.length > this.s.people.n &&
+      (x.stamp === this.stamp || x.stamp === -1));
+  }
   /** Everybody at one minute. */
   at(t: number): Snap {
-    const s = this.s, settled = t <= s.now, hit = this.snaps.find(x => x.t === t && (x.stamp === this.stamp || x.stamp === -1)); if (hit) return hit;
+    const s = this.s, settled = t <= s.now, hit = this.cached(t); if (hit) return hit;
     const size = s.people.n + 1, o: Snap = { t, stamp: settled && s.now >= Math.floor(t / DAY) * DAY + DAWN + 1 && t < s.now ? -1 : this.stamp, spot: new Uint8Array(size), act: new Uint8Array(size), since: new Int32Array(size), until: new Int32Array(size), who: new Int32Array(size), say: new Int32Array(size) };
     for (let p = 1; p < size; p++) if (s.people.row[p]) this.place(p, t, o); else o.act[p] = DO.gone;
     this.snaps.unshift(o); if (this.snaps.length > 4) this.snaps.pop(); return o;
@@ -889,7 +933,7 @@ export class Looker {
     return at.act[p] | at.spot[p] << 8;
   }
   private placeOne(p: number, t: number): Snap {
-    const all = this.snaps.find(x => x.t === t && (x.stamp === this.stamp || x.stamp === -1));
+    const all = this.cached(t);
     if (all) return all;
     const size = this.s.people.n + 1; if (!this.spare || this.spare.act.length < size) this.spare = { t: 0, stamp: 0, spot: new Uint8Array(size + 200), act: new Uint8Array(size + 200), since: new Int32Array(size + 200), until: new Int32Array(size + 200), who: new Int32Array(size + 200), say: new Int32Array(size + 200) };
     this.place(p, t, this.spare);
