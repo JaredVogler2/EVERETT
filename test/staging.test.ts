@@ -7,7 +7,27 @@ import type { View } from '../src/core/scene.ts';
 import { recorded, type Walls } from '../src/play/walls.ts';
 import { PIECES } from '../src/render/pieces/index.ts';
 import { Theatre } from './theatre.ts';
-import { wander } from './wander.ts';
+import { Game } from '../src/core/game.ts';
+import { rig, wander } from './wander.ts';
+
+test('after inspecting the cargo or following Jo, Wren can see the rack and the pegs again', async () => {
+  const th = new Theatre(PIECES);
+  for (const errand of ['hold', 'job']) {
+    const g = Game.create(rig(), 3, 'wren18');
+    await th.watch(g.view);
+    g.act('coat');
+    await th.watch(g.view);
+    const start = g.view.t;
+    g.act(errand);
+    await th.watch(g.view);
+    assert.equal(g.view.key, 'wren18/before#1');
+    assert.equal(g.view.t - start, 3);
+    assert.ok(g.view.acts.some(x => x.on === 'floor.pegs'));
+    assert.ok(g.view.acts.some(x => x.on === 'floor.rack'));
+    assert.ok(!g.view.acts.some(x => x.id === errand));
+    assert.deepEqual(th.slips, [], errand + ' ' + JSON.stringify(th.slips));
+  }
+});
 
 const RUNS: [from: string, until: string, seeds: number[]][] = [['nell', 'gus1', [1, 2]], ['wren18', 'under', [3]], ['gus1', 'under', [11]], ['dell1', 'under', [12]], ['pim1', 'life', [11]], ['thea', 'under', [5]], ['life', 'under', [31, 41]]];
 for (const [from, until, seeds] of RUNS) test(`${from}: everything on offer can be seen and reached`, async () => {

@@ -64,6 +64,11 @@ export const wren18: Script = function* (s) {
     const { a } = yield* s.ask('before', [...looks.filter(x => !seen.has(x.id)), { id: 'start', say: 'Get to the board', on: 'floor.pegs', how: 'walk' }], { self: 'rings' });
     if (a === 'start') break;
     seen.add(a); beforeThree(s, a, from);
+    // The fuselage hides the pegboard from the cargo door. Finish the
+    // round trip within the same three minutes, before the next question.
+    if (seen.size === 1 && (a === 'hold' || a === 'job')) {
+      s.me({ mark: 'floor.board', look: 'floor.rack' });
+    }
   }
   s.until(THREE_PM).hear('whistle', 'The three o’clock whistle.', { at: 'floor.clock', gain: .6 }).me({ mark: 'floor.board', look: 'floor.pegs' });
 
