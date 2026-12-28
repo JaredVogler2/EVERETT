@@ -90,3 +90,37 @@ for (const o of [{}, {sign:'closed',since:13}]) for (const key of ['hangar','yar
   console.log(key, o, m.index.length/3, m.solids.length, m.lights.length)
 }"
 ```
+
+## The concert and the closed works · 28 December
+
+I went back to the same fire point in town 8. The door was lit, the pails were hanging up and the gate stood open. Astley Estates had boarded the works two years earlier. Dell’s concert on the sandbar was dressing Bay Four for practice all the way across the river. Even the aircraft parts obeyed that instruction.
+
+[Front gate on desktop](look/closure/y-shut.hall.jpg) · [Front gate on phone](look/closure/y-shut.phone.jpg) · [Pails on desktop](look/closure/y-rail-later.hall.jpg) · [Pails on phone](look/closure/y-rail-later.phone.jpg) · [Working cooperative](look/closure/y-gate.hall.jpg) · [Unmodified gate capture](look/closure/boarded.png)
+
+The left image is build `d8d3bfa958838258`, the right `7f143e098541a8ef`. The scene is `dell3/call`, minute 8176110 in year 15, reached by taking off the boots and sitting at the drum. Seed 8 has a boarded building from event 18907 at 6612480 and zero bays. Seed 6 has a working cooperative, event 19421, with two bays. These are two checks against property records in different towns. A fork of one life would be needed to say a particular choice separated them. The old camera used `dell2/linus` in year 9. Its supposed closed works was in use.
+
+A bay occupied in an actual works scene can still open. Outside, a closed works keeps its recorded state across the hangar, gate, rooms and planes. The test in `test/walls.test.ts` failed first on the hangar. It now follows the move to the works, back to the yard and into a later reopening. The camera tool checks both the minute and what actually got assembled for the two exteriors.
+
+### Looking again
+
+The ten most distracting things I saw, in order, were the open gate under a rental sign, light spilling from the empty shop, a view right through the big doors, pails and hose still in daily use, a little door ajar in the chained one, a wire V floating on a fence, little plugs of grass in unbroken concrete, strobing white paint where two frames met, broken window bars at a distance and rows of angular, armless listeners in the wide inspection view. The first four changed here. The closer gate, grass and crowd reviews follow separately. Even when the building is right the narrow window bars break up in the low tier at this distance.
+
+[Five steps at the gate](look/closure/street.jpg) · [Five at the hooks](look/closure/hooks.jpg) · [Capture records and cameras](look/closure/wall.json)
+
+Read the strips downwards. The third row is the later ground revision `90524844792976ec`. Across all three builds there are 22 stills and 110 consecutive frames, five at 1/30 s after each still. No missing or duplicate frames within a sequence. In a separate five-step sample the greatest share of pixel reversals above 10 luminance levels was 0.005%. Slight differences in the time of the first draw, foliage and lamp motion can change pixels between runs. The first build logged the town’s instructions. Later builds log the assembled pieces too.
+
+| Visible draw at the gate | First | Corrected |
+| --- | ---: | ---: |
+| Boarded, desktop | 96,298 triangles in 31 calls | 95,903 in 32 |
+| Boarded, phone layout | 46,659 in 32 | 49,680 in 31 |
+| Working, desktop | 99,940 in 31 | 99,940 in 31 |
+| Working, phone layout | 49,184 in 31 | 49,184 in 31 |
+
+Chromium 151.0.7922.34 on Linux, Mesa software rendering, low tier at scale 1. Desktop 1280 × 720 at 1×, simulated portrait 390 × 844 at 2×. Elapsed time on a physical phone remains open. I reviewed all four gate and fire point pairs at full size, enlarged the hook and window areas and read the runs in sequence. To repeat, serve each build on its own port and run the current camera tool against each. A current check against the original build should flag the incorrect closure.
+
+```sh
+node --test --test-isolation=none --test-name-pattern='works that shut|concert on the sandbar' test/walls.test.ts
+node tools/look.mjs before y-rail-later y-shut y-works y-gate --tier low --screen hall,phone --run 5 --jobs 1 --url http://127.0.0.1:4181/
+node tools/look.mjs after y-rail-later y-shut y-works y-gate --tier low --screen hall,phone --run 5 --jobs 1 --url http://127.0.0.1:4182/
+node tools/look.mjs --pair before after pairs
+```

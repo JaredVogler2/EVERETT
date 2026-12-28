@@ -18,7 +18,7 @@ import type { Stage } from '../render/stage.ts';
 import { Undertow } from '../render/under.ts';
 import { deck, Ground, type Deck, type Frame } from './ground.ts';
 import { aged, ALIAS, BAND, CLOCKS, CORD, dress, HELM, homeAt, idOf, LAYOUT, meaning, NEAR, NOTES, PLACES, POINTS, ROOMS, spotPoint, SWITCHED, TOPS, type Area, type Entry, type Now } from './layout.ts';
-import { kept, onRecord, type Walls } from './walls.ts';
+import { INSIDE_WORKS, kept, onRecord, type Walls } from './walls.ts';
 import { Moving } from './moving.ts';
 import { Concert } from './concert.ts';
 import { Traffic } from './traffic.ts';
@@ -84,7 +84,15 @@ export class TownSet {
   // ---- building
   private body(area: Area): Body { return this.bodies[ABOARD[area] ?? 'land']; }
   /** As it was drawn, then as the town's record has it, then as this scene says. */
-  private options(e: Entry): Options { const id = idOf(e), said = this.wish.get(id); return { ...e.opt, ...(e.piece === 'farShore' && (this.stage.tier ?? 'high') !== 'high' ? { fine: .6 } : {}), ...this.record.get(id), ...said }; }
+  private options(e: Entry): Options {
+    const id = idOf(e), opt = { ...e.opt, ...(e.piece === 'farShore' && (this.stage.tier ?? 'high') !== 'high' ? { fine: .6 } : {}), ...this.record.get(id), ...this.wish.get(id) };
+    // Only a scene inside the works can put people back in a closed bay.
+    // Dell can still be playing with the band out on the sandbar years later.
+    if (this.now.area !== 'works' && this.record.get('hangar')?.shut && (id === 'hangar' || id === 'yardGate' || INSIDE_WORKS.includes(id))) {
+      return { ...opt, bays: 0, four: 'shut' };
+    }
+    return opt;
+  }
   private record = new Map<string, Options>();
   /** What the town's record says about its buildings, by the minute something is set in. */
   known: Readonly<Record<number, Walls>> = {};

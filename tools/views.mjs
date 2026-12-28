@@ -70,10 +70,15 @@ export const VIEWS = {
   'x-bus': { say: 'the bus at the stop', q: at('ruth', 'gate'), view: { at: [224, 3.3, 15], to: [233, 3.3, 9.5], fov: 45 }, bare: true },
   'x-shore': { say: 'where the water meets the bank', q: at('gus3', 'day'), view: { at: [211.5, 2.4, -12], to: [203, .1, -24], fov: 50 }, bare: true },
   'x-bend': { say: 'the far bend looking upstream from the sand', q: at('gus3', 'day'), view: { at: [6, 1.73, 33.71], to: [-160, 2, -940], fov: 32 }, bare: true },
-  // What the years have done, by the town's own record. In town 6 the works has been shut for a while by then.
-  'y-shut': { say: 'the gate of a works that has shut, year 15', q: at('dell2', 'linus', '&seed=6'), view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
-  'y-works': { say: 'the works from over the tracks, year 15', q: at('dell2', 'linus'), view: { at: [-234, 5.2, 3], to: [-274, 6.4, -13], fov: 56 }, bare: true },
-  'y-gate': { say: 'the gate, year 15', q: at('dell2', 'linus'), view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
+  // Dell hears from Linus in year 9. The concert in year 15 finds
+  // town 6's cooperative still working and town 8's gate boarded.
+  'y-rail': { say: 'the fire point at the works, first evening', q: at('kit', 'token', '&seed=8'), year: 0, view: { at: [-265.2, 3.48, .9], to: [-272, 3.34, .9], fov: 57 }, bare: true },
+  'y-rail-later': { say: 'the same stretch of wall, year 15', q: at('dell3', 'call', '&seed=8'), year: 15, shut: true, view: { at: [-265.2, 3.48, .9], to: [-272, 3.34, .9], fov: 57 }, bare: true },
+  'y-padlock': { say: 'the padlock on the timber gates, year 15', q: at('dell3', 'call', '&seed=8'), year: 15, shut: true, view: { at: [-252.4, 3.5, -1.2], to: [-255, 3.3, .1], fov: 54 }, bare: true },
+  'y-wicket': { say: 'the wicket and chain, year 15', q: at('dell3', 'call', '&seed=8'), year: 15, shut: true, view: { at: [-266.8, 3.52, -21.6], to: [-272, 3.41, -21.1], fov: 57 }, bare: true },
+  'y-shut': { say: 'the gate of a works that has shut, year 15', q: at('dell3', 'call', '&seed=8'), year: 15, shut: true, view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
+  'y-works': { say: 'the works from over the tracks, year 15', q: at('dell3', 'call', '&seed=6'), year: 15, shut: false, view: { at: [-234, 5.2, 3], to: [-274, 6.4, -13], fov: 56 }, bare: true },
+  'y-gate': { say: 'the gate, year 15', q: at('dell3', 'call', '&seed=6'), year: 15, shut: false, view: { at: [-246.5, 3.9, 1.5], to: [-262, 6, -4], fov: 60 }, bare: true },
   'y-play': { say: 'the ground by the hall, year 34', q: at('pim3', 'walk'), view: { at: [230.6, 3.9, 14.4], to: [240, 3.1, 21.5], fov: 56 }, bare: true },
   'y-south': { say: 'Front Street south, year 34', q: at('pim3', 'walk'), view: { at: [246.4, 3.9, 3.5], to: [254, 4.1, 26], fov: 52 }, bare: true },
   'y-north': { say: 'Front Street north, year 34', q: at('pim3', 'walk'), view: { at: [246.4, 3.9, -9], to: [254, 4.2, -26], fov: 52 }, bare: true },

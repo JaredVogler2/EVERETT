@@ -12,6 +12,7 @@ import { PIECES, type Options } from '../src/render/pieces/index.ts';
 import { BAIT } from '../src/render/pieces/landing/plan.ts';
 import { M, type Mesh } from '../src/render/kit.ts';
 import { CRAFT, H, chained, shutUp, slopeAt } from '../src/render/pieces/yard/plan.ts';
+import { TownSet } from '../src/play/set.ts';
 import { Host, quickly } from '../src/play/host.ts';
 import { LAYOUT, idOf, meaning } from '../src/play/layout.ts';
 import { ROWS, kept, onRecord, recorded, SHOWS, wallsOf, type Walls } from '../src/play/walls.ts';
@@ -52,6 +53,23 @@ test('a works that shut is chained up for as long as the record says so, unless 
   const o = shut.get('hangar')!; assert.ok(shutUp(o)); assert.ok(chained(o)); assert.equal(o.sign, 'astley'); assert.equal(o.since, 9); assert.ok(chained(shut.get('yardGate')!)); assert.equal(shut.get('yardGround')!.lit, 0);
   for (const [id, said] of meaning('hangarInside', { year: 20, bays: 2, four: 'idle' })) if (id === 'hangar' || id === 'yardGate') assert.ok(!shutUp({ ...shut.get(id), ...said }), `${id} is still locked with people at work behind it`);
   const open = opts(wallsOf(fabric(t, place({ id: 'works', bays: 4 })))).get('hangar')!; assert.ok(!shutUp(open)); assert.equal(open.sign, 'works'); assert.equal(open.four, 'busy');
+});
+test('a concert on the sandbar cannot turn the lights back on at a boarded works', () => {
+  const record = opts(wallsOf(fabric(when(15), place({ id: 'works', use: 'boarded', since: when(12), event: 9, bays: 0 }))));
+  const wish = new Map(meaning('hangarInside', { year: 15, bays: 0, four: 'band', lamps: 'day' }));
+  const set: TownSet = Object.assign(Object.create(TownSet.prototype), { record, wish, now: { area: 'spit' } });
+  const shown = (id: string) => set['options'](LAYOUT.find(e => idOf(e) === id)!);
+  for (const id of ['hangar', 'yardGate']) assert.ok(chained(shown(id)), id);
+  for (const id of ['hangarInside', 'hangarInside.four', 'craft.four']) {
+    assert.equal(shown(id).four, 'shut'); assert.equal(shown(id).bays, 0); assert.equal(shown(id).year, 15);
+  }
+  set.now.area = 'works';
+  assert.equal(shown('hangarInside').four, 'band');
+  for (const id of ['hangar', 'yardGate']) assert.ok(!shutUp(shown(id)), id);
+  set.now.area = 'yard';
+  assert.ok(chained(shown('hangar')));
+  set.recall(wallsOf(fabric(when(16), place({ id: 'works', bays: 3 }))));
+  assert.ok(!shutUp(shown('hangar'))); assert.equal(shown('hangarInside').four, 'band');
 });
 test('a name on a bench, a tree with its age, and a color go from the record to the piece that shows them', () => {
   const t = when(12), w = wallsOf(fabric(t, place({ id: 'square', added: [{ what: 'bench', name: 'Nils Czerny', years: 3, event: 4, t: when(9) }] as never }), place({ id: 'home:77', drawn: 'dell', paint: { color: 'sage', years: 2, event: 7, t: when(10) } as never, added: [{ what: 'tree', name: 'a pecan', years: 7, event: 5, t: when(5) }] as never }))), o = opts(w);
