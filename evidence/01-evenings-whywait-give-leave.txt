@@ -72,4 +72,4 @@ What was decided, kept apart from what came of it
 The log, which is all a save needs
   nell/look:quay  nell/look#1:dell  nell/look#2:radio  nell/radio:off  nell/bell:wait  nell/wait:shore  nell/wait#1:late  nell/ring:ring  kit/run:run  kit/token:give  ruth/gate:leave  ruth/go:go  wren/knock:knock
 
-Digest 863547c3cec7cc75
+Digest b527b5794bac11ec

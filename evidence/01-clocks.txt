@@ -1,0 +1,11 @@
+evening          stops  lines  pauses  final town
+sail,keep,leave     13     74     25   e2450b60cdff675e
+sail,keep,hold      14     78     27   f3d17aec487d167e
+sail,give,leave     13     74     25   678f63ac181a74ea
+sail,give,hold      14     78     27   7d03d6fff451c84b
+wait,keep,leave     14     77     28   c0ef9188c98d9ce2
+wait,keep,hold      16     82     32   edfe96165febe840
+wait,give,leave     14     76     28   b527b5794bac11ec
+wait,give,hold      16     81     32   c2ad2233231ccb2e
+8 towns, 114 stops and 620 caption entries per clock
+5 clocks, 781488 steps, 224 pauses in all

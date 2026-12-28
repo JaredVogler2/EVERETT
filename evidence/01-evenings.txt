@@ -1,11 +1,11 @@
 Nell Kit Ruth      ferry         the one place         a story   the hall  bus           the six   Ari         train     digest of it played through
-sail keep leave    6:10–6:19     Kit, launch, 6:32     broken    broken    6:20–6:30     6 of 6    missed it   3 of 3    bd89910d32ca1bb0
-sail keep hold     6:10–6:19     Kit, launch, 6:32     broken    broken    6:23–6:33     6 of 6    on it       0 of 3    b903ad6ff1a59656
-sail give leave    6:10–6:19     Jo, launch, 6:32      broken    broken    6:20–6:30     6 of 6    missed it   3 of 3    43da3858feb27c97
-sail give hold     6:10–6:19     Jo, launch, 6:32      broken    broken    6:23–6:33     6 of 6    on it       0 of 3    69145751cbb3b04c
-wait keep leave    6:14–6:23     Kit, ferry, 6:23      kept      broken    6:20–6:30     0 of 6    missed it   3 of 3    24676e2c9e86e795
-wait keep hold     6:14–6:23     Kit, ferry, 6:23      kept      broken    6:23–6:33     6 of 6    on it       0 of 3    e9372b9a96afa4ae
-wait give leave    6:14–6:23     Jo, ferry, 6:23       broken    kept      6:20–6:30     0 of 6    missed it   3 of 3    863547c3cec7cc75
-wait give hold     6:14–6:23     Jo, ferry, 6:23       broken    kept      6:23–6:33     6 of 6    on it       0 of 3    a7111bd6c53f6819
+sail keep leave    6:10–6:19     Kit, launch, 6:32     broken    broken    6:20–6:30     6 of 6    missed it   3 of 3    e2450b60cdff675e
+sail keep hold     6:10–6:19     Kit, launch, 6:32     broken    broken    6:23–6:33     6 of 6    on it       0 of 3    f3d17aec487d167e
+sail give leave    6:10–6:19     Jo, launch, 6:32      broken    broken    6:20–6:30     6 of 6    missed it   3 of 3    678f63ac181a74ea
+sail give hold     6:10–6:19     Jo, launch, 6:32      broken    broken    6:23–6:33     6 of 6    on it       0 of 3    7d03d6fff451c84b
+wait keep leave    6:14–6:23     Kit, ferry, 6:23      kept      broken    6:20–6:30     0 of 6    missed it   3 of 3    c0ef9188c98d9ce2
+wait keep hold     6:14–6:23     Kit, ferry, 6:23      kept      broken    6:23–6:33     6 of 6    on it       0 of 3    edfe96165febe840
+wait give leave    6:14–6:23     Jo, ferry, 6:23       broken    kept      6:20–6:30     0 of 6    missed it   3 of 3    b527b5794bac11ec
+wait give hold     6:14–6:23     Jo, ferry, 6:23       broken    kept      6:23–6:33     6 of 6    on it       0 of 3    c2ad2233231ccb2e
 
 8 different evenings. Whoever is left with no place sleeps at the yard. The two promises were made before the boat: Kit to Wren, a story and the bird, before lights out, by 6:25, heard by Ines; Jo to Pim, to be there when the robot is introduced, by 6:25, heard by Finch.

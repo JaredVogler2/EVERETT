@@ -6,6 +6,7 @@ Branch `everett/production-playtest`, from main `b1b7978`. The study in `study/`
 
 On `everett/production-playtest`, rules **12**, content **evening-9** at `e6c0f66`. No deployment. Node 24.22.3. A fresh archive installed 31 packages from the lock with `npm ci --offline --no-audit --no-fund`.
 
+- **01** · [Eight crossings on five clocks](evidence/01.md). Added a browser-to-Node replay check. Every decision matches for seed 1. Repeat the matrix after any change to the clock, commands, or first evening.
 - **00** · [First contact](evidence/00.md). Added `tools/study-check.mjs`. Ran the exported file with key and touch in two engines. Reopened Kit’s choice in each.
 - **06, 10, 14, 15** · [Dell’s other ride and Emeline’s Sundays](evidence/06.md), [pictures and commands](evidence/look/pump/README.md). Changed March, afternoons, river, hall, the yard and following a person in `src`. Ran `node --test test/strainer.test.ts test/bargain/skiff.test.ts test/bargain/march.test.ts` in two groups, 28 passed. Exhausted March under both October histories. Played the call in town 1 and tried it in town 4. The shelf test names both doors in `test/hostile/nasty.test.ts`.
 - **16** · `4dc22a2` and `5824f49` in the puppet and stride. `node --test --test-name-pattern='floor survey|stairs|on a slope|momentum' test/people.test.ts` passed all four. Restarting a run could drop Dell’s head 846 mm on the very first frame. The second case found a runner kicking above her hip on a slope where the floor survey ended.
@@ -72,11 +73,10 @@ Evidence: [first contact](evidence/00.md)
 From a clean build the bell is pulled by key and by touch and heard on the other side. Nothing is asked of another machine, and there are no errors. Open: nobody who does not know the code has played it.
 
 ## 01 · One clock for every life
-Status: active
+Status: passed
 Evidence: [one clock](evidence/01.md)
 
-27 December · `node tools/evenings.ts`, then `--order`, `--one` and `--why wait,give,leave` on rules 7. The same eight arrivals, missed rides and promises. New world digests. Next compare the staged versions on both screens.
-The same answers give the same world on five clocks, with 28 pauses, and in any storage order, and what is drawn keeps to the same minute. Open: nobody has been asked whether the eight evenings make sense to them.
+28 December · Rules 12, content `evening-9`, seed 1. `node tools/clock-check.mjs` now accepts each of the eight crossings. All five clocks agreed for each one, including 224 pauses in total. `node tools/clock-audit.mjs .cache/clocks` compared every stop to a Node replay and each final digest to the matching evening played independently. All eight towns differed. Repeated `node tools/evenings.ts`, `--order`, `--one` and `--why wait,give,leave`. The 49 crossing, game, transit and save tests passed from a clean archive. This establishes the simulation contract. Check the experience of the journey separately in 02, 03 and 21.
 
 ## 02 · A place worth crossing
 Status: active

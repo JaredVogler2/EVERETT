@@ -6,8 +6,10 @@
 // middle of people talking. Every answer has to leave the same world, and
 // everything said has to have been said in the same order.
 //   node tools/clock-check.mjs [--site dir] [--draw] [--keep file.json] [--clocks 60,10,ragged]
+//   Add --evening sail,give,leave to check any of the eight crossings.
 // Without --draw no picture is made, which changes nothing about the clock.
 import { chromium } from 'playwright';
+import { EIGHT } from '../src/core/evening.ts';
 import { angle, slow } from './gl.mjs';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -18,6 +20,9 @@ import assert from 'node:assert/strict';
 
 
 const flag = k => process.argv.includes('--' + k) ? process.argv[process.argv.indexOf('--' + k) + 1] ?? '' : '', repo = fileURLToPath(new URL('..', import.meta.url)), scratch = mkdtempSync(join(tmpdir(), 'everett-clock-'));
+const evening = flag('evening') || 'wait,keep,leave';
+assert.ok(EIGHT.some(c => [c.pilot, c.runner, c.driver].join() === evening), 'Unknown evening ' + evening);
+const [pilot, runner, driver] = evening.split(',');
 let site = flag('site') && resolve(flag('site')); if (!site) { const { build } = await import('vite'); site = join(scratch, 'site'); await build({ root: repo, logLevel: 'error', build: { outDir: site, emptyOutDir: true } }); }
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const server = createServer((q, r) => { const f = join(site, decodeURIComponent(new URL(q.url, 'http://x').pathname).slice(1) || 'index.html'); if (!f.startsWith(site) || !existsSync(f) || !statSync(f).isFile()) return void r.writeHead(404).end(); r.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }).end(readFileSync(f)); });
@@ -25,7 +30,8 @@ await new Promise(d => server.listen(0, '127.0.0.1', d));
 const browser = await chromium.launch({ args: angle });
 
 /** What is answered: these three, and otherwise what whoever it is would do. And how many tenths of a second after the question, one after another. The same for every clock. */
-const TOLD = { 'nell/bell': 'wait', 'kit/token': 'keep', 'ruth/gate': 'leave' }, TENTHS = [21, 34, 12, 55, 87, 15, 9, 64, 71, 18, 6, 27];
+console.log('Chromium', browser.version(), evening);
+const TOLD = { 'nell/bell': pilot, 'kit/token': runner, 'ruth/gate': driver }, TENTHS = [21, 34, 12, 55, 87, 15, 9, 64, 71, 18, 6, 27];
 /** Runs in the page: moves the clock by hand, one step at a time, until there is a question, and waits for the worker in between. */
 const live = async ({ told, tenths: list, clock, draw }) => {
   const e = everett, out = [], naps = [], rest = () => new Promise(r => setTimeout(r, 0)); let n = 0, spent = 0, steps = 0;
@@ -47,7 +53,12 @@ const live = async ({ told, tenths: list, clock, draw }) => {
     const v = e.frame.view, asked = e.pulse.now; out.push({ key: v.key, t: v.t, digest: await e.link.ask({ k: 'digest' }), acts: v.acts.filter(a => !a.off && !a.meta).map(a => a.id).join(), stands: places(), said: e.captions.history.length }); const mine = out.at(-1);
     if (v.key.startsWith('under/')) break; const id = told[v.key] ?? await e.link.ask({ k: 'habit' }), act = v.acts.find(a => a.id === id); if (!act) throw new Error(`${v.key} does not offer ${id}`); while (e.pulse.now - asked < tenths / 10 - 1e-9) { const left = tenths / 10 - (e.pulse.now - asked), dt = Math.min(next(), left); e.step(dt, false); steps++; if (steps % 40 === 0) await rest(); } mine.rest = places(); mine.late = +(e.performer.t ?? 0); spent += tenths; void e.submit(act); await rest();
   }
-  const { doc } = await e.link.ask({ k: 'save' }); return { out, naps, steps, waited: spent, log: doc.branches.find(b => b.id === doc.here).log, said: e.captions.history.map(h => `${h.kind ?? ''}|${h.who ?? ''}|${h.text}`) };
+  const { doc } = await e.link.ask({ k: 'save' });
+  const log = doc.branches.find(b => b.id === doc.here).log;
+  for (const [key, action] of Object.entries(told)) {
+    if (!log.some(c => c.k === key && c.a === action)) throw Error('Did not play ' + key + '=' + action);
+  }
+  return { out, naps, steps, waited: spent, log, said: e.captions.history.map(h => `${h.kind ?? ''}|${h.who ?? ''}|${h.text}`) };
 };
 const runs = {}, clocks = flag('clocks') ? flag('clocks').split(',').map(c => Number(c) || c) : [60, 30, 10, 'ragged', 'paused'], T0 = Date.now(); let failed = 0;
 for (const clock of clocks) {
