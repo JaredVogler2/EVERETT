@@ -3,15 +3,16 @@ import { strict as assert } from 'node:assert';
 import { Performer } from '../src/play/performer.ts';
 import { Pulse } from '../src/play/pulse.ts';
 
+function latch() {
+  let resolve!: () => void;
+  const promise = new Promise<void>(r => { resolve = r; });
+  return { promise, resolve };
+}
+
 // Walking from the rivets to the orders clock takes a shortcut under
 // darkness. A slow renderer may still be hanging the new set when the
 // last stride ends. Neither the listener nor the question should be lost.
 function corridor() {
-  const latch = () => {
-    let resolve!: () => void;
-    const promise = new Promise<void>(r => { resolve = r; });
-    return { promise, resolve };
-  };
   const light = latch(), end = latch();
   const events: string[] = [];
   let stride = 0;
@@ -77,4 +78,28 @@ for (const slow of ['lamp','walk']) test('the workshop clock waits for the last 
   (slow === 'lamp' ? light : end).resolve();
   await run;
   assert.deepEqual(events.slice(-2),['lit','ask']);
+});
+
+// A restore used to start both the buttons and the optional patience
+// clock at the beginning of the fade, even with the picture fully black.
+for (const replaced of [false, true]) test(replaced
+  ? 'a newer history supersedes the controls still waiting for light'
+  : 'a restored question waits for the scene to be visible before it starts the choice clock', async () => {
+  const { App } = await import('../src/play/app.ts');
+  const ready = latch(), light = latch();
+  const seen: string[] = [], frame = { view: { key: 'kit/token' } };
+  const app = Object.assign(Object.create(App.prototype), {
+    settings: { mode: 'stage' }, stage: {}, meet() {}, onframe() {},
+    reader: { clear() {}, add() {} }, performer: { async open() {} },
+    crowd: { async ready() {} },
+    curtain: { fade() { ready.resolve(); return light.promise; } },
+    offer(view: { key: string }) { seen.push(view.key); },
+  });
+  const visit = app.begin(frame, false);
+  await ready.promise;
+  assert.deepEqual(seen, []);
+  if (replaced) app.frame = { view: { key: 'nell/look' } };
+  light.resolve();
+  await visit;
+  assert.deepEqual(seen, replaced ? [] : ['kit/token']);
 });

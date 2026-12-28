@@ -143,7 +143,16 @@ export class App {
   private known(pid: number, p: Known): Person { const seed = pid * 2654435761 >>> 0; return { first: p.first, last: p.last, age: p.age, seed, pron: p.pron, look: principal(pid)?.look ?? this.parts.look?.(pid, p.age, seed, p.pron, [...p.last].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) >>> 0, 7)) ?? PLAIN }; }
   async begin(f: Frame, fresh: boolean) {
     this.frame = f; this.meet(f); this.onframe(f, null); this.reader.clear(); this.reader.add(f); if (!this.drawn) { void this.seek(f); return; }
-    if (fresh) await this.performer.play(f.view, this.people); else { await this.performer.open(f.view, this.people); await this.crowd.ready(); void this.curtain.fade(0, 1); } if (this.frame === f) this.offer(f.view);
+    if (fresh) await this.performer.play(f.view, this.people);
+    else {
+      await this.performer.open(f.view, this.people);
+      await this.crowd.ready();
+      // The controls and patience clock belong to the visible question.
+      // Nobody has spent their turn waiting for the paint to arrive.
+      if (this.frame !== f) return;
+      await this.curtain.fade(0, 1);
+    }
+    if (this.frame === f) this.offer(f.view);
   }
   /** Do one thing and see what comes of it. */
   submit(a: Act, p?: unknown): Promise<void> {
@@ -161,7 +170,7 @@ export class App {
     } catch (e) {
       this.looking.end(); this.busy = false; this.reader.wait(false); console.error(e); const f = this.frame; if (!f || !this.drawn) return;
       // Something broke halfway to the next question. Put the picture where that question is asked, so that nobody has to answer it from the last place.
-      try { this.rewind.drop(); await this.performer.open(f.view, this.people); void this.curtain.fade(0, .4); } catch (again) { console.error(again); } if (this.frame === f) this.offer(f.view);
+      try { this.rewind.drop(); await this.performer.open(f.view, this.people); if (this.frame === f) await this.curtain.fade(0, .4); } catch (again) { console.error(again); } if (this.frame === f) this.offer(f.view);
     }
   }
   /** Whoever's turn it is to put this in the picture: somebody pulling on the years, or a scene like any other. */
