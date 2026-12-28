@@ -6,7 +6,7 @@ import { DAY, dayOf, YEAR } from '../clock.ts';
 import { bits, chance, roll, word } from '../dice.ts';
 import { AT, BOAT, FIRM, HEART, HERE, hm, KIND, WAKE, weekday } from './codes.ts';
 import { NEAR_WORK } from './life.ts';
-import { Day, dayOn, fetched, holiday, KEPT, NO_SEAT, T_MISSED, T_NEED, T_RUN1, T_RUN2, T_THERE, T_WAY, T_WHO, T_WHY, term, waiting, WIDE } from './day.ts';
+import { Day, dayOn, fetched, holiday, KEPT, NO_PILOT, NO_SEAT, T_MISSED, T_NEED, T_RUN1, T_RUN2, T_THERE, T_WAY, T_WHO, T_WHY, term, waiting, WIDE } from './day.ts';
 import { addGap, gapAt, HELD, R_CARE, replan, rowAt, SCHOOL_OUT, tonight } from './plan.ts';
 import { homeSpot } from './roof.ts';
 import { worn } from './orders.ts';
@@ -23,12 +23,13 @@ export const clockShort = (m: number): string => `${Math.floor(m / 60) % 12 || 1
 /** The club at the hall is meant to be over by half past six. */
 const CLUB_SHUT = hm(18, 45);
 /** The day as it was worked out this morning. Worked out again after a copy, to the same answer. */
-const kept = new WeakMap<State, Day>();
+const kept = new WeakMap<State, { day: Day; gaps: number; rows: number }>();
 export function dayFor(s: State, d: number): Day {
   // A boat can be held before four. Absences can still change that count.
   if (s.now < d * DAY + hm(4)) return dayOn(s, d);
-  const k = kept.get(s); if (k && k.d === d) return k;
-  const made = dayOn(s, d); kept.set(s, made); return made;
+  const k = kept.get(s);
+  if (k?.day.d === d && (!k.day.dispatch || k.gaps === s.gaps.n && k.rows === s.days.n)) return k.day;
+  const day = dayOn(s, d); kept.set(s, { day, gaps: s.gaps.n, rows: s.days.n }); return day;
 }
 
 /** Something about today has changed. */
@@ -41,9 +42,34 @@ export function count(s: State): void {
     const o = i * WIDE, p = day.rec[o + T_WHO], m = day.rec[o + T_MISSED], j = P.post[p]; if (j && J.trade[j] && day.rec[o + T_WAY] === 0 && day.rec[o + T_THERE] > day.rec[o + T_NEED]) lost[J.trade[j] - 1] += day.rec[o + T_THERE] - day.rec[o + T_NEED];
     // Waiting for the small boat to come round again is only how it is, until it makes somebody late or takes an hour out of their evening.
     if (m > CALLS && (day.rec[o + T_THERE] >= 0 && day.rec[o + T_THERE] <= day.rec[o + T_NEED] + (day.rec[o + T_WAY] ? 60 : 0))) continue;
-    if (m) s.diary.add(d * DAY + day.byId[m - 1]!.at, BOAT, WAKE.missed, p, i, 0, p);
+    if (m) {
+      const at = day.byId[m - 1]!.at;
+      if (!day.dispatch || at < day.dispatch) s.diary.add(d * DAY + at, BOAT, WAKE.missed, p, i, 0, p);
+    }
   }
+  if (day.dispatch) s.diary.add(d * DAY + day.dispatch, BOAT, WAKE.dispatch, n);
   s.diary.add(d * DAY + hm(23), BOAT, WAKE.faces, 0); for (let j = 1; j <= J.n; j++) if (J.trade[j] && started(s, j)) hands[J.trade[j] - 1]++; for (let k = 0; k < 7; k++) s.slack[k] = Math.floor(s.slack[k] / 2) + (hands[k] ? Math.floor(lost[k] / hands[k] / 2) : 0);
+}
+/** A late sick call can cost both sailings and the bus after them.
+ * Settle the same monthly slot and send only the notices still due.
+ * Earlier passenger lists and trip numbers are already history. */
+export function dispatch(s: State, slot: number): void {
+  const d = dayOf(s.now), day = dayFor(s, d), R = day.rec;
+  if (!day.dispatch) return;
+  const tied = day.noPilot ? s.tell(KIND.timetable, [], {
+    spot: AT.landing, n: day.dispatch, say: 'no pilot for the late launch tonight', why: [day.pilotWhy],
+  }) : 0;
+  for (let r = 0; r < RUNS; r++) {
+    if ((day.byId[r]?.at ?? 0) < day.dispatch) continue;
+    s.riders[r * 12 + slot] = day.riders[r];
+    s.left[r * 12 + slot] = day.left[r];
+  }
+  for (let i = 0; i < day.n; i++) {
+    const o = i * WIDE, m = R[o + T_MISSED];
+    if (!m) continue;
+    const at = day.byId[m - 1]!.at, p = R[o + T_WHO];
+    if (at >= day.dispatch) s.diary.add(d * DAY + at, BOAT, WAKE.missed, p, i, R[o + T_WHY] === NO_PILOT ? tied : 0, p);
+  }
 }
 /** The same faces on the same boat, the same bus, and at the school gate when the bell goes. That is how people here get to know each other. Told late in the evening, when it is known who was taken ill at breakfast and never came. */
 export function faces(s: State): void {
@@ -58,10 +84,10 @@ function newest(s: State, day: Day, run: number): number {
   const R = day.rec, P = s.people; let e = 0; for (let i = 0; i < day.n; i++) { const o = i * WIDE, p = R[o + T_WHO]; if (R[o + T_RUN1] === run + 1 || R[o + T_RUN2] === run + 1) e = Math.max(e, P.got[p], s.houses.why[P.house[p]]); } return s.lately(e, 400);
 }
 /** The wake-up: it has gone without them. */
-export function missed(s: State, p: number, i: number): void {
+export function missed(s: State, p: number, i: number, notice = 0): void {
   const d = dayOf(s.now), day = dayFor(s, d), R = day.rec, o = i * WIDE, P = s.people; if (R[o + T_WHO] !== p || P.fate[p] !== HERE) return;
   const run = day.byId[R[o + T_MISSED] - 1]!, why = R[o + T_WHY], j = P.post[p], what = run.id >= CALLS ? 'the small boat' : run.hop > DOWN ? 'the bus around' : `the ${clockShort(run.at)}${run.hop > BACK ? ' bus' : ''}`, there = R[o + T_THERE], need = R[o + T_NEED];
-  const e = s.tell(KIND.missed, [p], { spot: STOP_FROM[run.hop], n: run.at, say: why === NO_SEAT ? `${what}, no room` : why === KEPT ? `${what}, kept late` : what, why: [why === NO_SEAT ? newest(s, day, run.id) : 0, why === NO_SEAT ? s.boatWhy : 0, j ? P.got[p] : 0] });
+  const e = s.tell(KIND.missed, [p], { spot: STOP_FROM[run.hop], n: run.at, say: why === NO_SEAT ? `${what}, no room` : why === NO_PILOT ? `${what}, no pilot` : why === KEPT ? `${what}, kept late` : what, why: [why === NO_SEAT ? newest(s, day, run.id) : 0, why === NO_SEAT ? s.boatWhy : notice, j ? P.got[p] : 0] });
   // Left standing by a full boat often enough, people live nearer or work somewhere else. There is only one bus round, so they do it sooner.
   if (why === NO_SEAT && j) { const r = roll(100, s.seed, STUCK, s.lot(p), d, 1), once = run.hop > DOWN; if (r < (once ? 25 : 7)) s.diary.add(s.saturday((d + 7) * DAY, s.lot(p)), HEART, WAKE.home, p, NEAR_WORK, P.rHeart[p]); else if (r < (once ? 60 : 11) && s.posts.wage[j] > 0 && s.chief[s.posts.firm[j]] !== p) { P.why[p] = e; leaveJob(s, p, 'quit', [e], once ? 'no seat on the bus around' : 'no room on the boat home'); return; } }
   if ((why !== NO_SEAT || run.id >= CALLS) && P.early[p] < 2 && chance(60, 100, s.seed, STUCK, s.lot(p), d)) { P.early[p]++; replan(s, P.house[p], tonight(s.now)); }

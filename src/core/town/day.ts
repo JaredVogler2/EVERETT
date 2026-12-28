@@ -1,5 +1,6 @@
 // One day, minute by minute. Nothing here is remembered: any day that has been
 // can be worked out again from the routines in force before dawn that morning,
+// with a second roll call for the last launch if a pilot fell ill later,
 // and any day to come can be guessed at from the ones in force now. Looking
 // never changes a thing.
 import { DAY, YEAR } from '../clock.ts';
@@ -69,7 +70,7 @@ export function maskAt(s: State, t: number): number { const B = s.boats; let b =
 // ---- who travelled, and who got a seat
 export const T_WHO = 0, T_WAY = 1, T_FROM = 2, T_TO = 3, T_HOP1 = 4, T_HOP2 = 5, T_PLAN = 6, T_READY1 = 7, T_RUN1 = 8, T_READY2 = 9, T_RUN2 = 10, T_THERE = 11, T_MISSED = 12, T_WHY = 13, T_NEXT = 14, T_NEED = 15, WIDE = 16;
 /** Why somebody was left on the pier. */
-export const CAME_LATE = 1, NO_SEAT = 2, KEPT = 3, NO_BOAT = 4;
+export const CAME_LATE = 1, NO_SEAT = 2, KEPT = 3, NO_BOAT = 4, NO_PILOT = 5;
 const SEAT = word('seat'), MARGIN = word('margin'), SLIP = word('slip'), SLIP_BY = word('slip.by'), STAY = word('kept on'), STAY_BY = word('kept on.by'), SHOP_DAY = word('shop day'), SHOP_AT = word('shop at'), HAUNT_STAY = word('haunt.stay');
 const WALK_OUT = 17;
 type Trip = 'work' | 'school' | 'visit' | 'regular';
@@ -77,6 +78,11 @@ type Trip = 'work' | 'school' | 'visit' | 'regular';
 export class Day {
   /** Off-duty crew called in for one watch, worked out from that morning's records. */
   cover?: Map<number, Watch>;
+  /** The published sailings remain in byId to explain a missed boat.
+   * list contains only departures that actually ran. */
+  dispatch = 0;
+  noPilot = false;
+  pilotWhy = 0;
   readonly d: number; readonly list: Run[]; readonly byId: (Run | undefined)[] = [];
   n = 0; rec = new Int32Array(WIDE * 256); first: Int32Array;
   riders = new Int32Array(RUNS); left = new Int32Array(RUNS);
@@ -110,7 +116,7 @@ export class Day {
   previous(): Day | null {
     if (!this.last || this.last.carried) return null;
     const first: Day = Object.assign(Object.create(Day.prototype), this.last, { last: null });
-    return Object.assign(Object.create(Day.prototype), this, { last: first, cover: undefined });
+    return Object.assign(Object.create(Day.prototype), this, { last: first, cover: this.dispatch ? this.cover : undefined });
   }
   /** Whether there are dinners at the union kitchen, and whether Bay Four has its lights on. */
   readonly dinners: boolean; readonly four: boolean;
@@ -162,7 +168,10 @@ export class Day {
       // Knocking for the boat to go and see somebody, now that anybody can.
       if (this.way === CALL && !this.first[p] && D.get(r, R_FRIEND) && !(on && (end > hm(19) || YARD_SIDE[place & 63] !== YARD_SIDE[spot]))) this.call(s, p, D.get(r, R_FRIEND), spot, on ? end + 25 + walk(place & 63, spot) : 0, known, weak);
     }
+    const launch = this.byId[LAUNCH_OVER];
+    if (s.dispatchFrom && d * DAY >= s.dispatchFrom && this.way === BOATS && launch) this.dispatch = launch.at;
     this.run(s);
+    if (this.noPilot) this.list = this.list.filter(r => r.id !== LAUNCH_OVER && r.id !== LAUNCH);
   }
   /** The bus somebody is holding the door of. Whoever is off the boat by then is on it. */
   private kind: Run | null = null;
@@ -267,7 +276,15 @@ export class Day {
   }
   private at(i: number): number { return this.rec[i * WIDE + (this.stage[i] ? T_READY2 : T_READY1)]; }
   private run(s: State): void {
-    if (this.way !== CALL) { for (const r of this.list) this.leave(s, r); return; }
+    if (this.way !== CALL) {
+      for (const r of this.list) {
+        // Keep the morning's plans and trip numbers. By ten the pilot
+        // must have reached the landing. One crew takes both legs.
+        if (this.dispatch && r.id === LAUNCH_OVER) relief(s, this);
+        this.leave(s, r);
+      }
+      return;
+    }
     // One small boat, wherever it was last, and the buses in between.
     let k = 0, side = OVER, free = 0;
     for (;;) {
@@ -287,8 +304,9 @@ export class Day {
     this.pool[r.hop] = rest;
     // Everybody on the pier is looked at once: earliest first, and lots drawn for the same minute.
     if (here.length > r.seats) here.sort((a, b) => this.at(a) - this.at(b) || bits(s.seed, SEAT, s.lot(R[a * WIDE]), key, r.id) - bits(s.seed, SEAT, s.lot(R[b * WIDE]), key, r.id) || a - b);
-    const n = Math.min(here.length, r.seats); this.riders[row(r)] += n; if (r.id >= CALLS) this.rowed.push(n);
-    for (let k = 0; k < here.length; k++) { const i = here[k]; if (k < r.seats) this.onward(i, r.id, r.arr, r.hop); else { this.lost(i, r, NO_SEAT); this.again(i, r); } }
+    const tied = this.noPilot && (r.id === LAUNCH_OVER || r.id === LAUNCH);
+    const n = tied ? 0 : Math.min(here.length, r.seats); this.riders[row(r)] += n; if (r.id >= CALLS) this.rowed.push(n);
+    for (let k = 0; k < here.length; k++) { const i = here[k]; if (k < n) this.onward(i, r.id, r.arr, r.hop); else { this.lost(i, r, tied ? NO_PILOT : NO_SEAT); this.again(i, r); } }
     for (let k = rest.length - 1; k >= 0; k--) { const i = rest[k], o = i * WIDE; if (R[o + T_PLAN] === r.id && !R[o + T_MISSED]) { this.lost(i, r, R[o + T_WHY] || CAME_LATE); if (this.hopeless(i, r)) { this.pool[r.hop].splice(k, 1); this.turn(i); } } }
   }
   private lost(i: number, r: Run, why: number): void { const o = i * WIDE; if (r.id < CALLS || !this.rec[o + T_MISSED]) this.left[row(r)]++; if (!this.rec[o + T_MISSED]) { this.rec[o + T_MISSED] = r.id + 1; this.rec[o + T_WHY] = why; } }
@@ -301,7 +319,7 @@ export class Day {
   /** Whether they set out, and never got there. */
   never(p: number): boolean { const i = this.find(p, 0); return this.stayed(p) || i >= 0 && this.rec[i * WIDE + T_THERE] < 0; }
   /** Where they slept, if it was on the wrong side. 0 if they were at home. `next` is their row for the morning after. */
-  slept(s: State, p: number, home: number, next: number): number { let j = this.find(p, 1); if (j < 0) j = this.find(p, FROM_NIGHT); if (j < 0) return YARD_SIDE[home] && this.way !== BRIDGE ? this.landed(s, next) : 0; const r = this.stuck(j) ? rowAt(s, p, this.d * DAY + DAWN) : 0; if (!r || !(s.days.get(r, R_HOURS) >>> 23 & 127)) return 0; const at = this.rec[j * WIDE + T_FROM]; return YARD_SIDE[at] === YARD_SIDE[home] ? 0 : YARD_SIDE[at] ? AT.office : AT.shelter; }
+  slept(s: State, p: number, home: number, next: number): number { let j = this.find(p, 1); if (j < 0) j = this.find(p, FROM_NIGHT); if (j < 0) return YARD_SIDE[home] && this.way !== BRIDGE ? this.landed(s, next) : 0; const r = this.stuck(j) ? rowAt(s, p, this.d * DAY + DAWN) : 0; if (!r || !(s.days.get(r, R_HOURS) >>> 23 & 127) && this.rec[j * WIDE + T_WHY] !== NO_PILOT) return 0; const at = this.rec[j * WIDE + T_FROM]; return YARD_SIDE[at] === YARD_SIDE[home] ? 0 : YARD_SIDE[at] ? AT.office : AT.shelter; }
   /** Off a train with everything they have, and nothing going over until the morning. */
   private landed(s: State, r: number): number {
     const D = s.days, at = this.d * DAY; let first = 0; for (; r && D.get(r, R_FROM) > at + DAWN; r = D.get(r, R_PREV)) if (D.get(r, R_HOME)) first = r; if (!first || r && D.get(r, R_HOME)) return 0;
@@ -483,7 +501,7 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
       } else over = od > 0 && oend < DAY;
     }
     // Stranded over there last night.
-    if (bed && over) {
+    if (bed && (over || day.last?.noPilot && !night)) {
       const i = on ? day.find(p, 0) : -1, j = day.find(p, 1);
       const up = i >= 0 ? leaves(day, i) : on || j < 0 ? UP_AT : leaves(day, j);
       const local = works && day.near(bed, work);
@@ -513,7 +531,26 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
       else if (big && !gapAt(s, care, start0 + hm(9), known)) { const y = rowAt(s, care, known - DAY); if (!y || (D.get(y, R_HOURS) >>> 11 & 4095) < DAY) gate(day, from, SCHOOL_IN - 6, SCHOOL_IN - 2, care, care); gate(day, from, SCHOOL_OUT - 2 - roll(7, s.seed, LEAD, s.lot(care), d), SCHOOL_OUT + 4, care, care, treat(s, day, care, d)); }
     }
     // A bit of the other bank, and then the wait for a boat back.
-    if (age >= 16) { const i = day.find(p, 0), f = day.toSee.get(i) ?? 0; if (i >= 0 && (f || !on)) { const there = wayOf(day, i, f), j = day.find(p, 1); if (there > 0 && j >= 0 && f) { put(there, leaves(day, j), day.rec[i * WIDE + T_TO], DO.visiting, f); wayOf(day, j, waits); } else if (there > 0 && j >= 0) { const to = day.rec[i * WIDE + T_TO], z = leaves(day, j), done = to === AT.grocer ? Math.min(z, there + 35) : there; put(there, done, to, DO.shopping, 0, 12); const at = done > there ? AT.hall : to, full = Math.min(z, done + 100 + roll(60, s.seed, HAUNT_STAY, s.lot(p), d)); put(done, z - full > 40 ? full : z, at, DO.out, 0, 1000 + at); if (z - full > 40) put(full, z, at, DO.waiting, 0, 18); wayOf(day, j, waits); } } }
+    if (age >= 16) {
+      const i = day.find(p, 0), f = day.toSee.get(i) ?? 0;
+      if (i >= 0 && (f || !on)) {
+        const there = wayOf(day, i, f), j = day.find(p, 1);
+        if (there > 0 && j >= 0) {
+          const to = day.rec[i * WIDE + T_TO], z = leaves(day, j);
+          if (f) put(there, z, to, DO.visiting, f);
+          else {
+            const done = to === AT.grocer ? Math.min(z, there + 35) : there;
+            put(there, done, to, DO.shopping, 0, 12);
+            const at = done > there ? AT.hall : to;
+            const full = Math.min(z, done + 100 + roll(60, s.seed, HAUNT_STAY, s.lot(p), d));
+            put(done, z - full > 40 ? full : z, at, DO.out, 0, 1000 + at);
+            if (z - full > 40) put(full, z, at, DO.waiting, 0, 18);
+          }
+          const home = wayOf(day, j, waits);
+          if (home < 0 && day.rec[j * WIDE + T_WHY] === NO_PILOT) spendNight(day, j, to, waits, -home);
+        }
+      }
+    }
     // Somebody who cannot manage alone, in another house.
     if (care && age >= 16) { const cr = rowAt(s, care, known), ch = cr ? D.get(cr, R_HOME) : 0; if (ch && ch !== D.get(row, R_HOME) && day.near(from, s.homes.spot[ch])) { const k = roll(3, s.seed, TEND, s.lot(p)), cs = s.homes.spot[ch], at = free ? hm(10, 30) : nights ? hm(15, 30) : Math.max(hm(18, 30), back + 15 + day.foot(from, cs)); if (wd === k || wd === k + 3) trip(day, from, cs, at, at + 95, DO.caring, care, 14, waits); } }
     // Asking for work, the shopping, and their own time, wherever nothing else is on.
@@ -550,7 +587,12 @@ function lay(s: State, look: Looker, p: number, d: number, now: number, t: numbe
     const go = (to: number): number => {
       let b = a;
       if (b <= 0) return b;
-      while (b < z && afloat(there0(b))) b++;
+      while (b < z && afloat(there0(b))) {
+        // An injured pilot can step off the moored launch. A passenger
+        // already crossing has to reach the other landing first.
+        if (day.noPilot && b >= LAUNCH_CHANGE && b <= day.dispatch && there0(b) === AT.launch && ACT[stretchAt(b)] === DO.working) break;
+        b++;
+      }
       const was = there0(b);
       if (!wholeDay) return was === to ? b : Math.min(z, goes(day, was, to, b, mode, other || waits));
       if (b < z) {
@@ -648,8 +690,17 @@ function homeward(s: State, day: Day, p: number, from: number, work: number, mod
     else put(z, off, work, till, waits);
   }
   const t = wayOf(day, j, waits, kid, by); if (t > 0) return t;
-  const stop = STOP_FROM[day.rec[j * WIDE + T_HOP1] - 1], bed = YARD_SIDE[work] ? AT.office : AT.shelter, over = Math.max(hm(21, 20), 10 - t);
-  put(-t, over, stop, DO.waiting, waits, day.rec[j * WIDE + T_MISSED] ? 100 + day.rec[j * WIDE + T_MISSED] : 1);
+  return spendNight(day, j, work, waits, -t);
+}
+function spendNight(day: Day, j: number, work: number, waits: number, ready: number): number {
+  const o = j * WIDE, R = day.rec;
+  const tied = R[o + T_WHY] === NO_PILOT;
+  const stop = STOP_FROM[R[o + (tied && R[o + T_RUN1] ? T_HOP2 : T_HOP1)] - 1];
+  const bed = YARD_SIDE[work] ? AT.office : AT.shelter;
+  const lost = tied ? day.byId[R[o + T_MISSED] - 1]!.at : 0;
+  const over = Math.max(hm(21, 20), 10 + Math.max(ready, lost));
+  if (lost) put(ready, lost, stop, DO.waiting, waits);
+  put(Math.max(ready, lost), over, stop, DO.waiting, waits, R[o + T_MISSED] ? 100 + R[o + T_MISSED] : 1);
   put(steps(over, stop, bed, waits), DAY + UP_AT, bed, DO.sleeping, waits, YARD_SIDE[work] ? 3 : 23); return DAY;
 }
 function visit(s: State, day: Day, p: number, friend: number, d: number, from: number, at: number, by: number, waits: number, known: number): void {
@@ -697,6 +748,26 @@ function relief(s: State, day: Day): void {
   const d = day.d, midnight = d * DAY, known = midnight + DAWN;
   if (!s.relief || midnight < s.relief || day.way !== BOATS) return;
   const D = s.days, wd = weekday(d), missing = watches.filter(w => w.days >> wd & 1);
+  // The late watch starts at two. At one there is still time for a
+  // substitute to walk down. Leave earlier assignments where they were.
+  const late = day.dispatch ? missing.find(w => w.spot === AT.launch && w.start === LAUNCH_CHANGE) : undefined;
+  const back = late ? day.byId[LAUNCH]!.arr : 0;
+  const sick = (p: number): number => gapAt(s, p, midnight + back - 1, midnight + hm(13));
+  // A pilot can also leave town between the morning count and departure.
+  // Check the dated household row, including for someone who later returned.
+  const awayBy = (p: number, by: number): number => {
+    const r = rowAt(s, p, midnight + by);
+    return r && !D.get(r, R_HOME) ? D.get(r, R_FROM) : 0;
+  };
+  const left = (p: number, when: number): number => {
+    for (let c = s.people.tale[p]; c; c = s.cast.get(c, 2)) {
+      const e = s.cast.get(c, 1), t = s.events.get(e, 0);
+      if (t < when) break;
+      if (t === when && (s.kindOf(e) === KIND.left || s.kindOf(e) === KIND.died)) return e;
+    }
+    return 0;
+  };
+  let pilot = 0;
   const available: { p: number; spot: number; earliest: number; latest: number }[] = [];
   for (const p of routines(s).crew) {
     if (!missing.length) break;
@@ -706,10 +777,21 @@ function relief(s: State, day: Day): void {
     if (!helm(spot) && spot !== AT.ferry) continue;
     const hours = D.get(r, R_HOURS), start = hours & 2047, end = hours >>> 11 & 4095, days = hours >>> 23 & 127;
     if (days >> wd & 1 && !(holiday(d) && days === WEEKDAYS_ONLY)) {
-      if (gapAt(s, p, midnight + start, known) || day.never(p)) continue;
+      const away = gapAt(s, p, midnight + start, known);
+      if (away || day.never(p)) {
+        if (away && late && spot === late.spot && start < late.end && end > late.start) day.pilotWhy = s.gaps.get(away, G_EVENT);
+        continue;
+      }
       // A shorter shift ordered for a scene still occupies the wheel.
       const at = missing.findIndex(w => w.spot === spot && start < w.end && end > w.start);
-      if (at >= 0) missing.splice(at, 1);
+      if (at >= 0) {
+        if (missing[at] === late) {
+          const g = sick(p), away = awayBy(p, hm(13));
+          if (g || away) { day.pilotWhy = g ? s.gaps.get(g, G_EVENT) : left(p, away); continue; }
+          if (start <= day.dispatch && end >= back) pilot = p;
+        }
+        missing.splice(at, 1);
+      }
       continue;
     }
     if (day.first[p] || D.get(r, R_CARE) || YARD_SIDE[s.homes.spot[D.get(r, R_HOME)]] || gapAt(s, p, known)) continue;
@@ -725,12 +807,22 @@ function relief(s: State, day: Day): void {
   let last: Day | undefined;
   const rested = (p: number, w: Watch): boolean => {
     if (!helm(w.spot) || w.start >= hm(9) || weekday(d - 1) > 4) return true;
-    if (!last) { last = dayOn(s, d - 1); relief(s, last); }
+    if (!last) { last = dayOn(s, d - 1); if (!last.dispatch) relief(s, last); }
     return (last.cover?.get(p)?.end ?? 0) + hm(10) <= DAY + w.start;
   };
   for (const w of missing) {
-    const at = available.findIndex(a => helm(a.spot) === helm(w.spot) && a.earliest <= w.start && a.latest >= w.end && rested(a.p, w));
-    if (at >= 0) (day.cover ??= new Map()).set(available.splice(at, 1)[0].p, w);
+    const at = available.findIndex(a => helm(a.spot) === helm(w.spot) && a.earliest <= w.start && a.latest >= w.end && (w !== late || !sick(a.p) && !awayBy(a.p, hm(13))) && rested(a.p, w));
+    if (at >= 0) {
+      const p = available.splice(at, 1)[0].p;
+      (day.cover ??= new Map()).set(p, w);
+      if (w === late) pilot = p;
+    }
+  }
+  if (day.dispatch) {
+    const g = pilot && gapAt(s, pilot, midnight + day.dispatch);
+    const gone = pilot && awayBy(pilot, day.dispatch);
+    day.noPilot = !pilot || !!g || !!gone;
+    if (pilot) day.pilotWhy = gone ? left(pilot, gone) : g ? s.gaps.get(g, G_EVENT) : 0;
   }
 }
 
@@ -745,12 +837,18 @@ export class Looker {
   stamp = 0;
   constructor(s: State) { this.s = s; }
   day(d: number): Day {
-    const D = this.days, settled = this.s.now >= d * DAY + DAWN + 1;
+    const D = this.days, midnight = d * DAY;
+    const settled = this.s.now > midnight + DAWN;
     for (let i = 0; i < D.length; i++) if (D[i].d === d && (this.stamps[i] === -1 || this.stamps[i] === this.stamp)) return D[i];
     const prior = settled && BACK_TO === 2 ? D.find((a, i) => a.d === d - 1 && this.stamps[i] === -1)?.previous() : null;
     const made = prior ? new Day(this.s, d, undefined, prior) : dayOn(this.s, d);
-    relief(this.s, made); for (let i = D.length - 1; i >= 0; i--) if (D[i].d === d) { D.splice(i, 1); this.stamps.splice(i, 1); }
-    D.unshift(made); this.stamps.unshift(settled ? -1 : this.stamp); if (D.length > 10) { D.pop(); this.stamps.pop(); }
+    if (!made.dispatch) relief(this.s, made);
+    for (let i = D.length - 1; i >= 0; i--) if (D[i].d === d) { D.splice(i, 1); this.stamps.splice(i, 1); }
+    // A double shift, an absence or a departure may still change the
+    // launch. Without that service the day is settled as usual at four.
+    D.unshift(made);
+    this.stamps.unshift(this.s.now > midnight + (made.dispatch || DAWN) ? -1 : this.stamp);
+    if (D.length > 10) { D.pop(); this.stamps.pop(); }
     return made;
   }
   /** Works out one person at one minute into slot `at` of the answer. */
@@ -816,7 +914,9 @@ export class Looker {
   private says(p: number, k: number, spot: number, t: number): string {
     if (k === STANDING_IN) return 'standing in for the other crew';
     if (k >= 1000) return hauntSays(this.s.seed, this.s.lot(p), k - 1000, t % DAY);
-    if (k > 100) { const r = this.day(Math.floor(t / DAY)).byId[k - 101]; if (!r) return ''; const h = Math.floor(r.at / 60) % 12 || 12, m = r.at % 60; return r.id >= CALLS ? 'no room in the boat' : r.hop > DOWN ? 'missed the bus around' : `missed the ${h}:${m < 10 ? '0' : ''}${m}${r.hop > BACK ? ' bus' : ''}`; }
+    if (k > 100) { const day = this.day(Math.floor(t / DAY)), r = day.byId[k - 101]; if (!r) return '';
+      if (day.noPilot && (r.id === LAUNCH || r.id === LAUNCH_OVER)) return 'no pilot for the late launch';
+      const h = Math.floor(r.at / 60) % 12 || 12, m = r.at % 60; return r.id >= CALLS ? 'no room in the boat' : r.hop > DOWN ? 'missed the bus around' : `missed the ${h}:${m < 10 ? '0' : ''}${m}${r.hop > BACK ? ' bus' : ''}`; }
     return k === ON_COURSE ? this.s.words.list[this.s.days.get(rowAt(this.s, p, t), R_JOB) & 0xffff] : SAYS[k];
   }
   /** Who was close enough to be with: the same rooms at home, the same bench or deck anywhere else. */

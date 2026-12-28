@@ -14,7 +14,7 @@ import type { SpotId } from '../places.ts';
 import { Works } from '../works/index.ts';
 import { AT, SPOT_IDS, WAKE, WAKES } from './codes.ts';
 import { tell } from './commands.ts';
-import { faces, late, missed, november, schooling, timetable } from './cross.ts';
+import { dispatch, faces, late, missed, november, schooling, timetable } from './cross.ts';
 import { Looker, nextCountDay, T_FROM, T_MISSED, T_NEED, T_THERE, T_TO, T_WAY, T_WHO, T_WHY, WIDE } from './day.ts';
 import { create } from './gen.ts';
 import { crowd, fabric, placeNo, row, view } from './fabric.ts';
@@ -65,9 +65,10 @@ const doing = (): Record<number, Line> => ({
   [WAKE.payday]: (s, who) => pay(s, who),
   [WAKE.sample]: (s, who) => sample(s, who),
   [WAKE.faces]: (s) => faces(s),
+  [WAKE.dispatch]: (s, slot) => dispatch(s, slot),
   [WAKE.november]: (s) => november(s),
   [WAKE.timetable]: (s, who, arg) => timetable(s, arg, who),
-  [WAKE.missed]: (s, who, arg) => missed(s, who, arg),
+  [WAKE.missed]: (s, who, arg, notice) => missed(s, who, arg, notice),
   [WAKE.late]: (s, who, arg, rev) => late(s, who, arg, rev),
   [WAKE.rent]: (s, who) => rentDue(s, who),
   [WAKE.evict]: (s, who) => evict(s, who),
@@ -128,6 +129,7 @@ export class Town implements TownApi {
       // A birthday or interrupted walk may already be in someone's
       // history. Let an imported day finish on its own timetable.
       if (!s.scheduleFrom) s.scheduleFrom = (Math.floor(s.now / DAY) + 1) * DAY;
+      if (!s.dispatchFrom) s.dispatchFrom = (Math.floor(s.now / DAY) + 1) * DAY;
     }
     while (i) { if (steps-- <= 0) return false; wake(s, i); i = D.next(to); }
     if (to > s.now) { s.now = to; this.look.stamp++; } return true;
@@ -179,7 +181,7 @@ export class Town implements TownApi {
   day(id: Pid, t: number): Stretch[] { return this.s.people.row[id] ? this.look.timeline(id, Math.floor(t / DAY)) : []; }
   /** Every journey made on a day, and how it went. */
   journeys(t: number): { who: Pid; way: 'out' | 'home'; from: SpotId; to: SpotId; need: number; there: number; missed: number; why: string }[] {
-    const day = this.look.day(Math.floor(t / DAY)), R = day.rec, out = []; for (let i = 0; i < day.n; i++) { const o = i * WIDE; out.push({ who: R[o + T_WHO], way: R[o + T_WAY] ? 'home' as const : 'out' as const, from: SPOT_IDS[R[o + T_FROM]], to: SPOT_IDS[R[o + T_TO]], need: R[o + T_NEED], there: R[o + T_THERE], missed: R[o + T_MISSED] ? day.byId[R[o + T_MISSED] - 1]!.at : 0, why: ['', 'came late', 'no seat', 'kept', 'no boat'][R[o + T_WHY]] }); } return out;
+    const day = this.look.day(Math.floor(t / DAY)), R = day.rec, out = []; for (let i = 0; i < day.n; i++) { const o = i * WIDE; out.push({ who: R[o + T_WHO], way: R[o + T_WAY] ? 'home' as const : 'out' as const, from: SPOT_IDS[R[o + T_FROM]], to: SPOT_IDS[R[o + T_TO]], need: R[o + T_NEED], there: R[o + T_THERE], missed: R[o + T_MISSED] ? day.byId[R[o + T_MISSED] - 1]!.at : 0, why: ['', 'came late', 'no seat', 'kept', 'no boat', 'no pilot'][R[o + T_WHY]] }); } return out;
   }
   /** Every boat and bus of a day, with who got on and who did not. */
   runs(t: number): { id: number; from: SpotId; at: number; arrives: number; seats: number; riders: number; left: number }[] { const day = this.look.day(Math.floor(t / DAY)); return [...day.list, ...day.called].map(r => ({ id: r.id, from: SPOT_IDS[STOP_FROM[r.hop]], at: r.at, arrives: r.arr, seats: r.seats, riders: r.id < RUNS ? day.riders[r.id] : day.rowed[r.id - CALLS], left: r.id < RUNS ? day.left[r.id] : 0 })).sort((a, b) => a.at - b.at || a.id - b.id); }

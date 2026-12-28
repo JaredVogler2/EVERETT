@@ -91,3 +91,13 @@ their original rules before computing `world.digest('12')` on that
 same revision. Rules 12 keep the imported day's schedule through
 midnight. The new rules for birthdays, relief shifts and interrupted
 walks apply from the next full day.
+
+## The sixth file
+
+`gus12.everett` comes from `9845357` using seed 73 and the build label
+`rules-12-9845357`. The 264,749 bytes include the checkpoint
+`f57f630687f03afd` at minute 414365. As above, on that revision I first
+checked all six files against the original saved sums and then computed
+`world.digest('13')` on those same unpacked checkpoints. Those values
+are the comparison in `test/pause-vault.test.ts`. The saved day keeps
+its departures. The next full day uses the new launch roster.

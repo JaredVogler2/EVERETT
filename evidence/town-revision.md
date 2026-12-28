@@ -235,3 +235,27 @@ Across the two revisions I compared seed 7 through year 30, 19 through year 5 an
 With the two town modules in one Node process I warmed each on two years in seed 1. I then alternated order for three pairs of ten-year advances in each of seeds 7, 21, 81 and 19. Total process CPU over twelve trials per build went from 66,116 to 53,746 ms, including creation and digest. Every paired result matched. These are host CPU times under contention.
 
 The new code reproduced the **four missing watches** in seed 7. `node tools/census.ts --seed 7 --years 30 --watches --pairs --sample 30 --whole` still found the gaps above. A full 30-year advance ended at `74f555e57d107723`. The speedup leaves the question of who actually took out those boats open.
+
+## Rules 13 · The last launch
+
+The published timetable is an offer. A ticket on it no longer guarantees a crossing. On weekdays when the 10.10 and 10.30 pm trips are advertised, the morning roster stands, with a second chance to call the spare at 1 pm for the 2 pm watch. The spare has to be in town and free under the existing duty, travel, care and rest rules. A later absence can still tie up the launch. The same pilot has to take the boat out and bring it back. The public timetable stays up for tomorrow.
+
+The change is in `src/core/town/{day,cross,index,codes,state}.ts` and `src/core/world.ts`. The county still counts once a month. On those dates the dawn estimate for the launch and the connecting bus is settled in the **same** slot at dispatch. Earlier entries and the order of the journeys don't move. The cancellation and affected fares get linked notices on a counting day. On other days the dated routines, departures from town and absences still reconstruct the sailing list, journeys and places people slept. There is no new recurring salary or permanent hire. This check is for the late launch. It doesn't decide who can cover an interruption after casting off.
+
+### Following a fare
+
+On day 430 in seed 7 there was one passenger, 2189. In a copy I sent Bram away at four in the afternoon. The boat disappeared but the passenger still sailed. Once boarding was fixed the passenger appeared at home on the opposite bank. The traveller had been at the lamp tower. The shelter was only being used after a shift. The test now requires a wait at the landing at 10.10 pm, sleep in the shelter on both sides of midnight, zero passengers carried and one left behind. The missed fare leads to the notice on the landing and back to Bram's absence. Reopening at the pier and just after the call and advancing three events at a time agree with uninterrupted play.
+
+### Following the crew
+
+The monthly sample in seed 7 found the same vacancies on days 710, 2869 and 5088. The launch stayed tied up on all three dates. On day 8041 a spare took the second watch. Checking every leg then found eight more discrepancies. Seven injured pilots stayed at work on a moored launch as if already at sea. On day 2854, pilot 2224 left town at 5.15 pm for another job. Seven passengers were still counted on the return. The launch now checks that the pilot is still in town, using the dated household records. A later homecoming cannot change the answer.
+
+On the repeat, of **13,562 scheduled legs**, 132 stayed tied up and 13,430 sailed, including 242 under relief. All **69,207 passenger trips** matched the manifest. On every sailing the same pilot was recorded working at departure and the last minute afloat on both legs. On the 720 days sampled separately, none of the 2,880 watches had two pilots. The three empty late watches operated zero sailings. After 200 days and 23 job changes all 30 sampled biographies still gave the same answers. Digest at 10 am on the thirtieth anniversary was `f0fbd6acdfd9e591`.
+
+```sh
+node --test test/town/dispatch.test.ts test/town/interrupted.test.ts test/town/watches.test.ts test/town/window.test.ts
+node tools/census.ts --seed 7 --years 30 --watches --launches --pairs --sample 30 --whole
+node --test test/pause-vault.test.ts
+```
+
+The 22 focused tests passed together on Node 24.22.3. The old [Gus exports](../test/save/gus6.md) now include an actual rules 12 save. All six read, forked and reopened against the original checkpoints. The migration keeps past trips and the imported day as lived. The next full day is the first subject to the launch check.

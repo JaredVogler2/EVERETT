@@ -9,6 +9,7 @@
 //   node tools/census.ts --seed 7 --years 10 --hours         what everybody is doing, hour by hour, on a weekday, a Saturday and a Sunday
 //   node tools/census.ts --seed 7 --years 10 --pairs         partners living apart and their next appointments
 //   node tools/census.ts --seed 7 --years 30 --watches       sample one weekday and one weekend day per month on the boats
+//   node tools/census.ts --seed 7 --years 30 --launches      check every scheduled late launch, including cancellations and passenger counts
 //   node tools/census.ts --seed 7 --years 3 --late 5         the last five times a boat missed on one bank was somebody else's trouble on the other
 //   --on thu looks at the last Thursday and not at yesterday (with --who, --tie and --sample). --whole prints the whole day of everybody in a sample.
 //   --residents 240 makes a small town. --way bridge|call|none and --nights 3 change how people get over the water on the first morning.
@@ -16,15 +17,15 @@ import { DAY, dateText, START, YEAR } from '../src/core/clock.ts';
 import { FERRY_CHANGE, FERRY_OFF, LAUNCH_CHANGE, LAUNCH_OFF } from '../src/core/cast.ts';
 import { RESIDENTS, Town } from '../src/core/town/index.ts';
 import { AT, DO, FIRM } from '../src/core/town/codes.ts';
-import { Looker } from '../src/core/town/day.ts';
+import { Looker, T_RUN1, T_RUN2, WIDE } from '../src/core/town/day.ts';
 import { State } from '../src/core/town/state.ts';
-import { FERRY_SEATS, LAUNCH_SEATS } from '../src/core/town/travel.ts';
+import { FERRY_SEATS, LAUNCH, LAUNCH_OVER, LAUNCH_SEATS } from '../src/core/town/travel.ts';
 import { Works } from '../src/core/works/index.ts';
 import { SPOTS, type SpotId } from '../src/core/places.ts';
 import type { Belief, TownEventKind } from '../src/core/town/types.ts';
 
 const args = process.argv.slice(2), flag = (k: string): string | undefined => { const i = args.indexOf(`--${k}`); return i < 0 ? undefined : args[i + 1] ?? ''; }, num = (k: string, d: number): number => { const v = Number(flag(k) ?? d); if (!Number.isFinite(v)) { console.error(`--${k} wants a number.`); process.exit(1); } return v; };
-const known = ['seed', 'seeds', 'years', 'who', 'tie', 'queue', 'sample', 'hours', 'pairs', 'watches', 'late', 'on', 'whole', 'residents', 'way', 'nights', 'help']; for (const a of args) if (a.startsWith('--') && !known.includes(a.slice(2))) { console.error(`There is no ${a}. There is ${known.map(k => `--${k}`).join(' ')}.`); process.exit(1); }
+const known = ['seed', 'seeds', 'years', 'who', 'tie', 'queue', 'sample', 'hours', 'pairs', 'watches', 'launches', 'late', 'on', 'whole', 'residents', 'way', 'nights', 'help']; for (const a of args) if (a.startsWith('--') && !known.includes(a.slice(2))) { console.error(`There is no ${a}. There is ${known.map(k => `--${k}`).join(' ')}.`); process.exit(1); }
 if (flag('help') !== undefined) { console.log('See the first lines of tools/census.ts.'); process.exit(0); }
 const seed = num('seed', 7), years = num('years', 30), residents = num('residents', RESIDENTS);
 
@@ -196,6 +197,43 @@ function watches(t: Town): void {
   for (const gap of gaps) console.log(gap);
 }
 
+/** The watch sample can miss an interruption in the middle of a shift.
+ * Follow both legs independently and reconcile the manifest with the
+ * passengers' own journeys, even on days the county didn't count. */
+function launches(t: Town): void {
+  const sum = t.digest();
+  const s = State.open(t.pack(), p => Works.unpack(p as ReturnType<Works['pack']>)), look = new Looker(s);
+  const crew: number[] = [];
+  for (let p = 1; p <= s.people.n; p++) if (t.routines(p).some(r => r.firm === FIRM.crossing)) crew.push(p);
+  const wheel = (at: number) => crew.filter(p => look.one(p, at) === (AT.launch << 8 | DO.working));
+  let offered = 0, tied = 0, carried = 0, relief = 0, faults = 0;
+  for (let d = START; d + DAY <= t.now; d += DAY) {
+    const day = look.day(d / DAY), first = day.byId[LAUNCH_OVER], last = day.byId[LAUNCH];
+    if (!first || !last) continue;
+    offered += 2;
+    const list = day.list.filter(r => r.id === LAUNCH || r.id === LAUNCH_OVER);
+    const trip = (id: number) => {
+      let n = 0;
+      for (let o = 0; o < day.n * WIDE; o += WIDE)
+        if (day.rec[o + T_RUN1] === id + 1 || day.rec[o + T_RUN2] === id + 1) n++;
+      return n;
+    };
+    const out = trip(LAUNCH_OVER), back = trip(LAUNCH);
+    const at = [first.at, first.arr - 1, last.at, last.arr - 1].map(m => wheel(d + m));
+    const same = at.every(a => a.length === 1 && a[0] === at[0][0]);
+    const manifest = out === day.riders[LAUNCH_OVER] && back === day.riders[LAUNCH];
+    const valid = manifest && (list.length === 2 ? same : !list.length && !out && !back && !same);
+    if (!valid) faults++;
+    if (!list.length) tied += 2;
+    if (same && day.cover?.has(at[0][0])) relief += 2;
+    carried += out + back;
+    if (!list.length || !valid) console.log('day', d / DAY, list.length, 'sailed, riders', out, back, 'wheel', at, valid ? 'tied up' : 'check');
+  }
+  console.log({ offered, tied, carried, relief, faults, digest: sum });
+  if (t.digest() !== sum) throw Error('Checking a sailing changed the town');
+  if (faults) process.exitCode = 1;
+}
+
 /** A boat missed in one place, and who found out about it in another. */
 function late(t: Town, n: number): void {
   const all = t.events({ kinds: ['late'], limit: Infinity }).sort((a, b) => b.id - a.id), missed = t.events({ kinds: ['missed'], limit: Infinity }); console.log(`${missed.length} times in ${years} years somebody missed a boat or a bus they needed. ${all.length} times that made somebody else late or left somebody waiting.`);
@@ -206,10 +244,11 @@ function late(t: Town, n: number): void {
 }
 
 const range = flag('seeds'); if (range) { const [a, b = a] = range.split('-').map(Number); if (!(a >= 0 && b >= a)) { console.error('--seeds wants a range, like 1-12.'); process.exit(1); } many(Array.from({ length: b - a + 1 }, (_, k) => a + k)); }
-else if (['who', 'tie', 'queue', 'sample', 'hours', 'late', 'watches', 'pairs'].some(k => flag(k) !== undefined)) {
+else if (['who', 'tie', 'queue', 'sample', 'hours', 'late', 'watches', 'launches', 'pairs'].some(k => flag(k) !== undefined)) {
   const t = make(seed);
   t.advance(START + Math.round(years * YEAR) + 600); console.log(`Seed ${seed}, ${when(t.now)}\n`);
   if (flag('watches') !== undefined) watches(t);
+  if (flag('launches') !== undefined) launches(t);
   if (flag('pairs') !== undefined) pairs(t);
   if (flag('who') !== undefined) who(t, num('who', 0)); if (flag('tie') !== undefined) { const [a, b] = flag('tie')!.split(',').map(Number); pair(t, a, b); } if (flag('queue') !== undefined) queue(t, flag('queue')!); if (flag('sample') !== undefined) sample(t, num('sample', 30) || 30); if (flag('hours') !== undefined) hours(t); if (flag('late') !== undefined) late(t, num('late', 5) || 5);
 } else one();
