@@ -25,7 +25,8 @@ export class Door {
   untouched = true; open = true;
   constructor(app: App) {
     this.app = app; const r = this.root = document.querySelector<HTMLElement>('#door') ?? el('main'); r.id = 'door'; this.wait.setAttribute('role', 'status');
-    r.replaceChildren(r.querySelector('h1') ?? el('h1', '', 'EVERETT'), this.words, this.wait); if (!r.isConnected) document.body.append(r); document.documentElement.classList.add('door'); app.setDown(true, true);
+    const delay = el('div', 'door-delay'); delay.append(this.wait);
+    r.replaceChildren(r.querySelector('h1') ?? el('h1', '', 'EVERETT'), this.words, delay); if (!r.isConnected) document.body.append(r); document.documentElement.classList.add('door'); app.setDown(true, true);
     this.slowly();
     for (const t of ['pointerdown', 'keydown'] as const) window.addEventListener(t, () => { this.untouched = false; }, { once: true, capture: true });
     // There is one thing to do here, so the two keys everybody tries do it.
@@ -57,17 +58,46 @@ export class Door {
   lit() { this.root.classList.add('lit'); }
   get list(): HTMLElement[] { return reach(this.words); }
 
-  /** Until the town says its own name. However short that is, it is not missed. */
-  private async name(ms = 60_000) { let said = named(); const o = new MutationObserver(() => { said ||= named(); }), t = performance.now(); o.observe(this.app.ui, { subtree: true, attributes: true, attributeFilter: ['class'] }); while (this.app.drawn && !said && performance.now() - t < ms) await rest(50); o.disconnect(); }
+  /** The card can appear long before the first picture. Keep the river
+   * and the wait message until the wheelhouse has some light. A pause,
+   * a switch to words or a stalled renderer must still let us out. */
+  private async firstLight() {
+    const app = this.app, start = app.pulse.now;
+    let last = start, moved = performance.now();
+    while (app.drawn && !app.down && look.uFade.value > .75) {
+      await rest(50);
+      // Limit the wait in seconds of playback. Only use wall time to
+      // detect a stopped clock on a page somebody is actually viewing.
+      if (app.pulse.now - start >= 60) break;
+      if (document.hidden || app.pulse.now !== last) { last = app.pulse.now; moved = performance.now(); }
+      else if (performance.now() - moved >= 60_000) break;
+    }
+  }
   /** Into the town. `titled` is when the town is about to say its own name, in the same place and at the same size. */
-  async lift(titled: boolean): Promise<void> {
+  async lift(titled: boolean, read?: () => void): Promise<void> {
     if (!this.open) return; this.open = false; const r = this.root, app = this.app, html = document.documentElement, still = app.still; r.classList.add('going'); app.setDown(false); const here = document.activeElement; if (here instanceof HTMLElement && r.contains(here)) here.blur();
-    if (titled && app.drawn) { r.classList.remove('lit'); this.slowly(); await this.name(); this.soon(); html.classList.remove('door'); r.classList.add('named'); await rest(still ? 60 : 1700); }
-    else { html.classList.remove('door'); r.classList.add('lifting'); await rest(still ? 60 : 600); }
-    r.remove(); if (!app.drawn) { app.reader.root.tabIndex = -1; app.reader.root.focus({ preventScroll: true }); }
+    if (titled && app.drawn) {
+      r.classList.remove('lit'); this.slowly(); app.ui.inert = true;
+      // The town has arrived. If the first draw takes a long time the
+      // player can already use this very turn, without starting over.
+      let book: HTMLButtonElement | undefined;
+      const timer = read && setTimeout(() => {
+        if (app.down || !app.drawn) return;
+        book = button('act', 'Read the evening now', () => {
+          if (app.drawn && !app.down) read();
+        });
+        // Enter and Space on this button belong to it, not to the scene.
+        book.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+        this.wait.after(book);
+      }, 8000);
+      try { await this.firstLight(); }
+      finally { clearTimeout(timer); book?.remove(); this.soon(); app.ui.inert = app.down; }
+    }
+    html.classList.remove('door');
+    if (titled && app.drawn) { r.classList.add('named'); await rest(still ? 60 : 1700); }
+    else { r.classList.add('lifting'); await rest(still ? 60 : 600); }
+    r.remove(); if (!app.drawn && !app.down) { app.reader.root.tabIndex = -1; app.reader.root.focus({ preventScroll: true }); }
   }
 }
-/** Is the town saying its own name? */
-const named = (): boolean => !!document.querySelector('.card.over.on');
 /** The picture has come all the way up. Or it has had long enough. */
 export async function lit(ms = 6000): Promise<void> { const t = performance.now(); while (look.uFade.value > .02 && performance.now() - t < ms) await rest(50); }

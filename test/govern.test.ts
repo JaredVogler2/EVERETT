@@ -147,3 +147,43 @@ test('only a sustained stall in a playing scene gets extra bounded updates befor
     else Reflect.deleteProperty(globalThis, 'requestAnimationFrame');
   }
 });
+
+test('an automatic start can shed the reflection before the model queue is empty', t => {
+  const doc = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const page = { hidden: false };
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: page });
+  t.after(() => {
+    if (doc) Object.defineProperty(globalThis, 'document', doc);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  const changes: string[] = [];
+  const app = Object.assign(Object.create(App.prototype), {
+    auto: false, shop: { owing: 10 },
+    stage: {
+      tier: 'medium', dark: 1,
+      setTier(tier: string) { this.tier = tier; changes.push(tier); },
+      sharpen(scale: number) { assert.ok(scale <= 1 && scale >= .65); },
+    },
+  });
+  const warm = () => [6600, 192, 475, 523, 374, 3800, 4500].forEach(ms => app.govern(ms));
+  warm();
+  assert.deepEqual(changes, [], 'manual setting');
+  page.hidden = app.auto = true;
+  warm();
+  assert.deepEqual(changes, [], 'background page');
+  page.hidden = false;
+  for (let i = 0; i < 4; i++) {
+    app.govern(2100); app.govern(1660);
+    for (let n = 0; n < 12; n++) app.govern(380);
+  }
+  assert.deepEqual(changes, [], 'a pair of stalls while assets are arriving');
+  warm();
+  assert.deepEqual(changes, ['low']);
+  assert.ok(app.pace.half && app.pace.scale < 1);
+  for (let i = 0; i < 600; i++) app.govern(16);
+  assert.equal(app.stage.tier, 'low', 'no upward probe behind a busy door');
+  app.shop.owing = 0;
+  app.stage.dark = 0;
+  for (let i = 0; i < 4800; i++) app.govern(16.7);
+  assert.deepEqual(changes, ['low', 'medium'], 'recovers only as far as the original phone setting');
+});

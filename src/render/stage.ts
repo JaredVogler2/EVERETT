@@ -183,7 +183,7 @@ export class Stage {
   tend(dt = 0) {
     const t = TIERS[this.tier], r = this.renderer, dark = look.uFade.value > .9;
     this.camera.updateMatrixWorld(); this.sky.visible = !this.deep; this.water.mesh.visible = !this.deep; this.matter.tend(dark ? 4 : 1, look.uFade.value > .999); this.woods.tend(); tendSky(dark ? 1e6 : dt * 1000); if (dark) this.post.cut(); this.scene.updateMatrixWorld();
-    this.bounce.flush(r, dt); const den = this.deep ? null : this.bounce.seen(this.camera); this.post.cave = bounced.uCave.value = den ? 1 : 0; this.post.shut = (den?.shut ?? 0) * daylit(look.uDay.value.y); if (den?.hue) this.post.hue.set(...den.hue); if (!this.deep) this.clouds.tend(r, dark || !this.frame ? 64 : this.clouds.waiting ? 6 : t.cloud[2]);
+    this.bounce.flush(r, dt); const den = this.deep ? null : this.bounce.seen(this.camera); this.post.cave = bounced.uCave.value = den ? 1 : 0; this.post.shut = (den?.shut ?? 0) * daylit(look.uDay.value.y); if (den?.hue) this.post.hue.set(...den.hue); if (!this.deep) this.clouds.tend(r, dark || !this.frame ? 64 : this.clouds.waiting ? 6 : t.cloud[2], look.uFade.value > .999);
     // Shaders take a while to be made ready the first time. Have it done where nobody is waiting.
     if (dark && !this.brewing && this.scene.children.length !== this.known) { this.known = this.scene.children.length; this.brewing = true; void r.compileAsync(this.scene, this.camera).catch(() => {}).then(() => { this.brewing = false; }); }
   }

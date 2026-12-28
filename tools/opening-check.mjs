@@ -2,16 +2,20 @@
 // Keep the first town in the game worker's queue. There is nothing
 // for the camera to see until it arrives. Exercise the actual WebGL
 // path, including the choice to switch to words on the front page.
-// node tools/opening-check.mjs [--url http://127.0.0.1:4181/] [--webkit] [--read] [--prepared]
+// node tools/opening-check.mjs [--url http://127.0.0.1:4181/] [--webkit] [--read | --during] [--prepared] [--keys] [--shots dir]
 import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium, webkit } from 'playwright';
 import { angle, slow } from './gl.mjs';
 
 const { values: options } = parseArgs({ options: {
   url: { type: 'string', default: 'http://127.0.0.1:4181/' },
+  during: { type: 'boolean' }, keys: { type: 'boolean' }, shots: { type: 'string' },
   webkit: { type: 'boolean' }, read: { type: 'boolean' }, prepared: { type: 'boolean' },
 } });
+assert.ok(!options.during || !options.read);
 const target = new URL(options.url);
 target.search = 'silent&tier=medium';
 const browser = options.webkit
@@ -63,6 +67,13 @@ try {
     // Rendering and processing the *main* picture then wastes a frame.
     const s = everett.stage, post = s.post, develop = post.develop;
     const stats = window.pictures = { dark: 0, visible: 0, calls: 0, triangles: 0 };
+    const title = document.querySelector('#door');
+    const change = new MutationObserver(() => {
+      if (!title.classList.contains('named')) return;
+      stats.reveal = { pictures: stats.visible, fade: s.dark };
+      change.disconnect();
+    });
+    change.observe(title, { attributes: true, attributeFilter: ['class'] });
     post.develop = function (...args) {
       const value = develop.apply(this, args);
       if (s.dark > .999) {
@@ -73,6 +84,9 @@ try {
       return value;
     };
   });
+  // Keep the first picture waiting, even on a very fast GPU. The worker
+  // and all real button handlers are live. Nothing advances the scene.
+  if (options.during) await p.evaluate(() => { everett.byHand = true; });
   if (options.prepared) {
     await p.evaluate(() => window.deliverStart());
     await p.waitForFunction(() => !!globalThis.everett?.frame);
@@ -90,6 +104,27 @@ try {
     assert.equal(await p.evaluate(() => everett.stage.frame), 0, 'Still waiting for the first scene');
     await p.evaluate(() => window.deliverStart());
   }
+  if (options.during) {
+    const readNow = p.getByRole('button', { name: 'Read the evening now' });
+    await readNow.waitFor({ timeout: 60000 });
+    assert.ok(await p.evaluate(() => everett.drawn && everett.ui.inert && !everett.down));
+    const check = async name => {
+      const box = await readNow.boundingBox(), view = p.viewportSize();
+      assert.ok(box && box.height >= 44 && box.x >= 0 && box.y >= 0 &&
+        box.x + box.width <= view.width && box.y + box.height <= view.height, name);
+      if (options.shots) {
+        mkdirSync(options.shots, { recursive: true });
+        await p.screenshot({ path: join(options.shots, name + '.png') });
+      }
+    };
+    await check('phone');
+    await p.setViewportSize({ width: 568, height: 320 });
+    await check('short');
+    await p.setViewportSize({ width: 390, height: 844 });
+    if (options.keys) { await readNow.focus(); await p.keyboard.press('Enter'); }
+    else await readNow.tap();
+    await p.evaluate(() => { everett.byHand = false; });
+  }
   await p.locator('#door').waitFor({ state: 'detached' });
   await p.waitForFunction(() => !!globalThis.everett?.frame);
   const after = await p.evaluate(() => ({ at: Math.round(performance.now()), key: everett.frame.view.key,
@@ -97,11 +132,23 @@ try {
   console.log('entered', after);
   assert.equal(after.key, 'nell/look');
   assert.equal(after.held, false);
-  assert.equal(after.mode, options.read ? 'read' : 'stage');
-  if (options.read) {
+  assert.equal(after.mode, options.read || options.during ? 'read' : 'stage');
+  if (options.read || options.during) {
     assert.equal(after.frames, 0);
     assert.equal(after.pictures.visible, 0);
+    if (options.during) {
+      assert.ok(await p.evaluate(() => !everett.ui.inert && document.activeElement === everett.reader.root));
+      const cord = p.locator('.r-act[data-id=cord]');
+      await cord.waitFor({ timeout: 15000 });
+      if (options.shots) await p.screenshot({ path: join(options.shots, 'reading.png') });
+      await cord.tap();
+      await p.waitForFunction(() => everett.frame.view.key !== 'nell/look', null, { timeout: 15000 });
+      console.log('answered', await p.evaluate(() => everett.frame.view.key));
+    }
   } else {
+    const reveal = after.pictures.reveal;
+    assert.ok(reveal?.pictures > 0 && reveal.fade <= .75,
+      'The title began to lift before the first lit picture ' + JSON.stringify(reveal));
     await p.waitForFunction(() => window.pictures.visible > 0 && everett.stage.dark < .95);
     const first = await p.evaluate(() => {
       const s = everett.stage, gl = s.renderer.getContext();

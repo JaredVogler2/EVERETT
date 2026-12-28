@@ -27,9 +27,29 @@ export class Governor {
     this.lead = Math.min(period / 2, Math.max(-1.5, extra));
     return true;
   }
+  private sample = 0;
+  private longFrames: number[] = [];
+  /** A real interruption breaks a run of missed frames. */
+  rest() {
+    this.lead = this.stalls = this.clear = this.sample = 0;
+    this.longFrames.length = 0;
+  }
   /** One more picture took so many milliseconds. True when something has been changed. */
-  frame(ms: number): boolean {
-    if (!(ms > 0) || !Number.isFinite(ms)) { this.stalls = this.clear = 0; return false; }
+  frame(ms: number, loading = false): boolean {
+    if (!(ms > 0) || !Number.isFinite(ms)) { this.rest(); return false; }
+    // Three waits of a second each in eight callbacks are severe even
+    // while the model shop is busy. Drop the expensive light before
+    // the first reflection. Retain the original ceiling for recovery.
+    this.sample++;
+    if (ms >= 1000 && this.tier !== 'low') {
+      this.longFrames.push(this.sample);
+      if (this.longFrames.length === 3 && this.sample - this.longFrames.shift()! < 8) {
+        this.rest();
+        this.tier = 'low'; this.step = 2; this.half = true;
+        return this.turn();
+      }
+    }
+    if (loading) return false;
     // A pause or a single compilation must not change quality. Repeated
     // stalls on a visible, loaded scene used to look like an endless
     // succession of pauses, even on a device drawing one frame per second.

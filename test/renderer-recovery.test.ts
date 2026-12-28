@@ -4,7 +4,7 @@ import { DirectionalLight, PerspectiveCamera, Scene, WebGL3DRenderTarget, WebGLC
 import { Around, around, pool } from '../src/render/around.ts';
 import { Clouds } from '../src/render/cloud.ts';
 import { groves } from '../src/render/grove.ts';
-import { look, none } from '../src/render/look.ts';
+import { hour, look, none } from '../src/render/look.ts';
 import { leafy } from '../src/render/matter.ts';
 import { Glass } from '../src/render/mirror.ts';
 import { Post } from '../src/render/post.ts';
@@ -217,4 +217,30 @@ test('behind pause the last scan replaces the provisional view once and the cloc
   assert.deepEqual(pictures, [0, 0], 'no more render work once the device has recovered');
   s.held(true); s.held(false);
   assert.deepEqual(pictures, [0, 0, 0], 'one redraw for a later resize');
+});
+
+test('a finished sky rests behind the curtain until the weather, hour or tier changes', t => {
+  const { stage, renderer, calls } = fixture(t), { clouds } = stage;
+  const was = { ...hour };
+  t.after(() => { Object.assign(hour, was); });
+  const hidden = () => {
+    calls.length = 0;
+    clouds.tend(renderer, 64, true);
+    assert.equal(clouds.waiting, false);
+    return calls.length;
+  };
+  assert.ok(hidden() > 64);
+  const shown = look.uClouds.value;
+  for (let i = 0; i < 80; i++) assert.equal(hidden(), 0);
+  assert.equal(look.uClouds.value, shown);
+  hour.minute += 7;
+  assert.ok(hidden() > 64);
+  hour.day++;
+  assert.ok(hidden() > 64);
+  assert.equal(hidden(), 0);
+  stage.setTier('low');
+  assert.ok(hidden() > 64);
+  assert.equal(hidden(), 0);
+  clouds.tend(renderer, 1);
+  assert.ok(calls.length > 0, 'resume the visible sky');
 });

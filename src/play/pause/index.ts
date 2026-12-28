@@ -156,10 +156,11 @@ export class Edge {
   private settle() { if (ASKS) return; const ask = () => { if (!this.towns.at) return; removeEventListener('pointerup', ask); removeEventListener('keyup', ask); void this.towns.stay(); }; addEventListener('pointerup', ask); addEventListener('keyup', ask); }
   private begun() { playing(true); this.towns.play(true); }
   private note(given?: string): string | undefined { return [this.canDraw ? '' : WORDLESS, given ?? ''].filter(Boolean).join(' ') || undefined; }
+  private readFirst() { lend(null); this.words(); this.app.reader.root.scrollTop = 0; }
   /** Words instead of pictures, or the other way about. A browser that cannot draw is offered another try. */
   private other(go: () => unknown, returning = false): Way {
     const app = this.app; if (!this.canDraw) return { text: 'Try drawing it again', go: () => this.redraw() };
-    return app.drawn ? { text: 'Read it instead of watching it', go: () => { lend(null); this.words(); app.reader.root.scrollTop = 0; return go(); } } : { text: 'Watch it instead of reading it', go: async () => {
+    return app.drawn ? { text: 'Read it instead of watching it', go: () => { this.readFirst(); return go(); } } : { text: 'Watch it instead of reading it', go: async () => {
       // The saved town may already have been opened as words behind the door.
       await this.rising;
       const back = returning && app.frame;
@@ -176,7 +177,7 @@ export class Edge {
     const play = async (f: Frame) => { if (played) return; played = app.drawn; await this.enter(f, true); };
     void ready.then(play).then(() => void startOffline());
     const draw = (said?: string) => this.show(door, { note: said, first: { text: 'Begin the evening', go }, more: before ? [this.earlier(door, before, draw)] : [], other: this.other(go) });
-    const go = async () => { const f = await ready; try { await this.towns.aside(); } catch (e) { draw((e as Error).message); return; } void play(f); this.begun(); await door.lift(true); }; draw(note);
+    const go = async () => { const f = await ready; try { await this.towns.aside(); } catch (e) { draw((e as Error).message); return; } void play(f); this.begun(); await door.lift(true, () => this.readFirst()); }; draw(note);
   }
   private show(door: Door, w: Parameters<Door['show']>[0]) { door.show({ ...w, note: this.note(w.note) }); }
   private earlier(door: Door, e: Entry, say: (why: string) => void): Way { return { text: 'The town before this one', aside: placeLine(e.reminder), go: async () => { await this.rising; const r = await this.towns.go('before'); if (!r.ok) { say(r.why); return; } this.begun(); if (this.app.drawn) await this.stir(r.frame, () => false); else await this.enter(r.frame, false); await door.lift(false); this.app.sound.wake(); this.also(r.note); } }; }

@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Record a fresh visit at the unmodified site URL with the sound down.
-// Only the visible controls. No stepping, saved game, query or access to game state.
+// Only the visible controls. No stepping, saved game or query. By default
+// no access to game state. --profile trades video for a separate load trace.
 // Keep the load and the wait for the first choice in the film, even if the
 // software renderer takes longer than the inspection period to reach the cord.
-// node tools/first-visit.mjs .cache/visit [--url http://127.0.0.1:4181/] [--phone]
+// node tools/first-visit.mjs .cache/visit [--url http://127.0.0.1:4181/] [--phone] [--profile]
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,8 +12,8 @@ import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
 import { angle, slow } from './gl.mjs';
 
-const { values: { url, phone }, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
-  url: { type: 'string', default: 'http://127.0.0.1:4181/' }, phone: { type: 'boolean' },
+const { values: { url, phone, profile }, positionals: [out] } = parseArgs({ allowPositionals: true, options: {
+  url: { type: 'string', default: 'http://127.0.0.1:4181/' }, phone: { type: 'boolean' }, profile: { type: 'boolean' },
 } });
 const home = new URL(url);
 assert.ok(out && !home.search && !home.hash, 'Supply an output directory and an ordinary launch URL');
@@ -23,7 +24,7 @@ const file = phone ? 'phone' : 'desk', dpr = phone ? 2 : 1;
 const state = { browser: browser.version(), viewport, dpr, inputs: [], issues: [], requests: 0 };
 try {
   const context = await browser.newContext({ viewport, deviceScaleFactor: dpr, hasTouch: !!phone,
-    isMobile: !!phone, recordVideo: { dir: out, size: viewport } });
+    isMobile: !!phone, recordVideo: profile ? undefined : { dir: out, size: viewport } });
   const page = await context.newPage(), video = page.video();
   page.setDefaultTimeout(slow || 180000);
   page.on('pageerror', e => state.issues.push(e.message));
@@ -36,6 +37,7 @@ try {
     state.requests++;
     if (new URL(r.url()).origin !== home.origin) state.issues.push(r.url());
   });
+  if (profile) await page.addInitScript(trace);
   const start = Date.now(), ms = () => Date.now() - start;
   // Read the control, then press it where it is now. An edge control can turn
   // a head on the first press so the second press can reach the thing itself.
@@ -56,7 +58,7 @@ try {
     state.inputs.push({ start, ms: ms(), words, x, y });
     console.log(ms(), words, Math.round(x), Math.round(y));
   };
-  try {
+  async function visit() {
     const res = await page.goto(home.href, { waitUntil: 'domcontentloaded' });
     assert.equal(res.status(), 200);
     const door = page.locator('#door .yes');
@@ -72,6 +74,13 @@ try {
     await cord.waitFor();
     state.control = ms();
     console.log(state.control, 'first question');
+    if (profile) {
+      const rows = await page.evaluate(() => window.trace);
+      assert.ok(rows.some(r => r.triangles > 0 && r.fade < 1), 'No visible scene in the trace');
+      assert.deepEqual(state.issues, []);
+      writeFileSync(join(out, file + '-frames.json'), JSON.stringify(rows, null, 2));
+      return;
+    }
     const end = state.control + 90000;
     const moves = [cord, page.locator('.pin[data-id=sail]'), page.locator('.grip.on .grip-yes')];
     for (const act of moves) {
@@ -90,14 +99,56 @@ try {
     state.actions = await page.locator('.pin:visible, .grip.on .grip-yes:visible').allTextContents();
     assert.ok(state.inputs.length > 1 && state.progress, 'The first control never took effect');
     assert.deepEqual(state.issues, []);
-  } finally {
+  }
+  try { await visit(); } finally {
     state.end = ms();
     await context.close();
-    await video.saveAs(join(out, file + '.webm'));
-    await video.delete();
-    writeFileSync(join(out, file + '.json'), JSON.stringify(state, null, 2));
+    if (video) {
+      await video.saveAs(join(out, file + '.webm'));
+      await video.delete();
+    }
+    writeFileSync(join(out, file + (profile ? '-profile.json' : '.json')), JSON.stringify(state, null, 2));
     console.log(state);
   }
 } finally {
   await browser.close();
+}
+
+// Profile in the page's clock. Durations are inclusive CPU-side waits,
+// including any synchronous driver work. No GPU fences or readbacks.
+function trace() {
+  const rows = window.trace = [], round = t => Math.round(t * 10) / 10;
+  const elapsed = {};
+  function time(owner, key) {
+    const call = owner[key];
+    owner[key] = function (...args) {
+      const start = performance.now();
+      try { return call.apply(this, args); }
+      finally { elapsed[key] = (elapsed[key] ?? 0) + performance.now() - start; }
+    };
+  }
+  let prior = 0;
+  function check() {
+    const app = window.everett, s = app?.stage;
+    if (!s) { requestAnimationFrame(check); return; }
+    if (!prior) {
+      time(app, 'step');
+      time(app, 'move');
+      time(s, 'render');
+      time(s, 'tend');
+      time(s.renderer, 'compileAsync');
+      time(s.post, 'develop');
+    }
+    const now = performance.now(), info = s.renderer.info.render;
+    const row = { ms: round(now), gap: prior ? round(now - prior) : 0,
+      door: !!document.querySelector('#door'), key: app.frame?.view?.key, frame: s.frame,
+      tier: s.tier, scale: s.scale, fade: s.dark, shop: app.shop.owing,
+      material: s.matter.waiting, clouds: s.clouds.waiting, compiling: s.brewing,
+      calls: info.calls, triangles: info.triangles };
+    for (const key in elapsed) { row[key] = round(elapsed[key]); elapsed[key] = 0; }
+    rows.push(row);
+    prior = now;
+    if (!document.querySelector('.pin[data-id=cord]') && rows.length < 10000) requestAnimationFrame(check);
+  }
+  requestAnimationFrame(check);
 }

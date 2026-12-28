@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { App } from '../src/play/app.ts';
 import { Performer } from '../src/play/performer.ts';
+import { Door } from '../src/play/pause/door.ts';
+import { look } from '../src/render/look.ts';
 import { Pulse } from '../src/play/pulse.ts';
 
 function latch() {
@@ -136,4 +139,72 @@ test('a neighbour can hide the road without preventing Gus from walking home', a
   app.bodies = [];
   const clear = app.see(home);
   assert.ok(clear.front && !clear.free, 'when clear, the road gets its pointer back');
+});
+
+test('the first sky uses the arrival time even while the scene is still being built', async () => {
+  const scene = latch(), light = 200 * 1440 + 1087;
+  const point = { clone() { return this; } };
+  const c = {
+    eye: { at: point, ahead: point, feet: point }, captions: { clear() {} },
+    set: { asOf() {}, scene: () => scene.promise },
+    actors: { ready() {} },
+  };
+  const player = Object.assign(Object.create(Performer.prototype), {
+    c, t: 0, limit: 0, started: false, covers: () => [],
+  }) as Performer;
+  const cut = { who: 1, t: light, place: 'ferry' } as Parameters<Performer['change']>[0];
+  const building = player['change'](cut, [], {} as Parameters<Performer['change']>[2], () => true);
+  await next();
+  scene.resolve();
+  await building;
+  assert.equal(player.t, light);
+  assert.equal(player.limit, light, 'opening clock held until the cast arrives');
+});
+
+test('taking up the book mid-opening never offers a cancelled stage question', async () => {
+  const ready = latch(), offered: string[] = [];
+  const app: App = Object.assign(Object.create(App.prototype), {
+    stage: {}, settings: { mode: 'stage' }, people: {}, onframe() {},
+    reader: { clear() {}, add() {} }, performer: { async play() { await ready.promise; return false; } },
+    offer() { offered.push('stage'); },
+  });
+  const turn = app.begin({ people: {}, view: {} } as Parameters<App['begin']>[0], true);
+  app.settings.mode = 'read';
+  ready.resolve();
+  await turn;
+  assert.deepEqual(offered, []);
+});
+
+test('the illustrated crossing holds through slow draws and yields to a pause or a broken clock', async t => {
+  const doc = Object.getOwnPropertyDescriptor(globalThis, 'document'), page = { hidden: false };
+  const app = { pulse: new Pulse(), down: false, drawn: true };
+  const door = Object.assign(Object.create(Door.prototype), { app }) as Door;
+  const before = look.uFade.value;
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: page });
+  t.after(() => {
+    look.uFade.value = before;
+    if (doc) Object.defineProperty(globalThis, 'document', doc);
+    else Reflect.deleteProperty(globalThis, 'document');
+  });
+  let wall = 0, count = 0, step: (n: number) => void;
+  t.mock.method(performance, 'now', () => wall);
+  t.mock.method(globalThis, 'setTimeout', (resolve: () => void) => {
+    assert.ok(count < 20, 'room stayed dark');
+    step(++count);
+    resolve();
+  });
+  const until = async (f: (n: number) => void) => {
+    count = 0; step = f; page.hidden = false; app.down = false; app.drawn = true; look.uFade.value = 1;
+    await door['firstLight']();
+    return count;
+  };
+  assert.equal(await until(n => {
+    wall += 40_000;
+    app.pulse.tick(.1);
+    if (n === 6) look.uFade.value = .75;
+  }), 6);
+  assert.equal(await until(n => { wall += 30_000; page.hidden = n <= 5; }), 7);
+  assert.equal(await until(() => { app.pulse.tick(10); }), 6);
+  assert.equal(await until(() => { app.down = true; }), 1);
+  assert.equal(await until(() => { app.drawn = false; }), 1);
 });

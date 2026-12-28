@@ -80,6 +80,7 @@ export class App {
   setDown(on: boolean, covered = false) { if (this.shut === on && this.covered === covered) return; this.shut = on; this.covered = covered; this.stale = true; this.ui.inert = on; document.documentElement.classList.toggle('held', on); this.rest(); }
   private rest() {
     this.lateFrames = 0;
+    this.pace?.rest();
     const stopped = this.shut || document.hidden, ms = performance.now();
     if (this.input) this.input.off = stopped;
     this.grip.pause(stopped, ms); this.reader.pause(stopped, ms);
@@ -147,8 +148,9 @@ export class App {
   private known(pid: number, p: Known): Person { const seed = pid * 2654435761 >>> 0; return { first: p.first, last: p.last, age: p.age, seed, pron: p.pron, look: principal(pid)?.look ?? this.parts.look?.(pid, p.age, seed, p.pron, [...p.last].reduce((h, c) => Math.imul(h, 31) + c.charCodeAt(0) >>> 0, 7)) ?? PLAIN }; }
   async begin(f: Frame, fresh: boolean) {
     this.frame = f; this.meet(f); this.onframe(f, null); this.reader.clear(); this.reader.add(f); if (!this.drawn) { void this.seek(f); return; }
-    if (fresh) await this.performer.play(f.view, this.people);
-    else {
+    if (fresh) {
+      if (!await this.performer.play(f.view, this.people)) return;
+    } else {
       await this.performer.open(f.view, this.people);
       await this.crowd.ready();
       // The controls and patience clock belong to the visible question.
@@ -392,7 +394,13 @@ export class App {
   private ripple(at: Vector3, k = 1) { const cam = this.stage!.camera, p = at.clone().project(cam), w = this.canvas.clientWidth, h = this.canvas.clientHeight, r = el('i', 'ring'), front = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; let x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h; if (!front) { x = turnBy(this.eye.yaw, this.eye.toward(at).yaw) > 0 ? 0 : w; y = h * .45; } r.style.left = x + 'px'; r.style.top = y + 'px'; r.style.setProperty('--k', String(Math.abs(k))); if (k < 0) r.classList.add('in'); this.rings.append(r); r.addEventListener('animationend', () => r.remove()); if (this.rings.childElementCount > 14) this.rings.firstElementChild!.remove(); }
   /** Sharpness first, then the finer light, then a lower presentation rate. */
   private pace: Governor | null = null;
-  private govern(ms: number) { const s = this.stage!; if (!this.auto || document.hidden || this.shop.owing) return; const g = this.pace ??= new Governor(s.tier); if (!g.frame(ms)) return; if (g.tier !== s.tier) s.setTier(g.tier); s.sharpen(g.scale); }
+  private govern(ms: number) {
+    if (!this.auto || document.hidden) return;
+    const s = this.stage!, g = this.pace ??= new Governor(s.tier);
+    if (!g.frame(ms, !!this.shop.owing)) return;
+    if (g.tier !== s.tier) s.setTier(g.tier);
+    s.sharpen(g.scale);
+  }
   /** A tool that takes pictures moves the clock itself, in even steps, however long each one takes to draw. `view` stands the camera somewhere nobody is. */
   byHand = false; view: { at: [number, number, number]; to: [number, number, number]; fov?: number } | null = null;
   private lateFrames = 0;

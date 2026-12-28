@@ -99,9 +99,14 @@ export class Clouds {
     u.uCover.value = k.cover; u.uLow.value = k.low; u.uTall.value = k.tall; u.uHeavy.value = k.heavy; u.uHigh.value = k.high; u.uBars.value = k.bars; this.minute = hour.minute;
   }
   /** Draw a little more of the next sky. `most` pieces of sixty-four; all of them while nobody can see. */
-  tend(r: WebGLRenderer, most: number) {
-    if (!this.w) return; const was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; if (!this.noise) this.brew(r);
-    const key = `${hour.day} ${hour.weather}`, jump = key !== this.key || Math.abs(hour.minute - this.minute) > 2.5; if (jump) { this.key = key; this.whole = false; this.piece = 0; this.aim(); }
+  tend(r: WebGLRenderer, most: number, covered = false) {
+    if (!this.w) return;
+    const key = `${hour.day} ${hour.weather}`, jump = key !== this.key || Math.abs(hour.minute - this.minute) > 2.5;
+    // Once the new sky can light a reflection, there is no need to
+    // march and blend more tiles until somebody sees the weather.
+    if (covered && this.whole && !jump) return;
+    const was = r.getRenderTarget(), auto = r.autoClear; r.autoClear = false; if (!this.noise) this.brew(r);
+    if (jump) { this.key = key; this.whole = false; this.piece = 0; this.aim(); }
     const n = COLUMNS * ROWS; let [a, b, c] = this.three; const W = this.w / COLUMNS, H = this.h / ROWS; let left = this.whole ? 1 : most;
     while (left-- > 0) {
       // Outward from the sun, so what gets looked at first is there first.

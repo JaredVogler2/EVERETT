@@ -540,6 +540,9 @@ export class Performer {
     const about = !first && x.t - before.t > -1.5 && x.t - before.t <= 12 && !SEALED.has(this.place) && !SEALED.has(x.place), dark = light.uFade.value > .95, near = about && !dark && x.who !== before.you, self = about && x.who === before.you, on = self && !dark && this.goesOn(x, setup), lying = new Map<number, { mark?: Handle; stance?: string; act?: string }>([[x.who, { mark: x.mark, stance: x.stance }]]), said = setup.filter((s): s is Of<'set'> => s.b === 'set').map((s): [string, Options] => [s.piece, s.opt]); this.started = true;
     for (const s of setup) if (s.b === 'be' && s.mark) lying.set(s.who, { mark: s.mark, stance: s.stance }); else if (s.b === 'do') { const l = lying.get(s.who); if (l) l.act = s.act; } said.unshift(...this.covers(x.place, lying));
     c.captions.clear(); if (!near && !on && !first && !this.washed) await c.curtain.fade(1, self ? .3 : .8); if (into) { this.t = x.t; this.limit = x.t + .85; }
+    // The first sky and the light through the windows are already
+    // being made while the set arrives. Hold them at the opening hour.
+    if (first && !into) this.t = this.limit = x.t;
     const here = new Set<number>([x.who]); for (const s of setup) if (s.b === 'be' && s.mark) here.add(s.who);
     if (x.fresh) { c.set.forget(); said.unshift(...x.fresh); } c.set.asOf(x.t); await Promise.all([c.set.scene(x.place, yearOf(x.t), said), c.actors.ready([...here, ...(near ? [before.you] : [])], x.place === 'kitchen' && said.some(([k, o]) => k === 'kitchen' && o.soup === true))]); if (gone()) return;
     { const m = said.filter(([p]) => p === 'memory').pop(); if (!near && !on) light.uMemory.value = m?.[1].on ? 1 : 0; else void this.remember(!!m?.[1].on, 2.4); }
