@@ -25,11 +25,34 @@ const UP_AT = hm(6, 20);
 /** How many nights back to look for somebody who was stuck. */
 const BACK_TO = 2;
 const open = (s: State, lot: number, t: number): boolean => useAt(s, lot, t) === USE.used;
-/** Which routines never take anybody anywhere there is a seat to be had: a home on this side, and nothing over the water. Told once from each row, which never changes. Worked out again after a copy. */
-const calm = new WeakMap<Log, { n: number; l: Uint8Array }>();
-function still(s: State): Uint8Array {
-  const D = s.days; let k = calm.get(D); if (!k) calm.set(D, k = { n: 0, l: new Uint8Array(0) }); if (k.l.length <= D.n) { const l = new Uint8Array(D.n * 5 / 4 + 1024 | 0); l.set(k.l); k.l = l; }
-  while (k.n < D.n) { const r = ++k.n, home = D.get(r, R_HOME), spot = s.homes.spot[home], mode = D.get(r, R_JOB) >>> 21 & 7, place = D.get(r, R_PLACE); k.l[r] = !home || !YARD_SIDE[spot] && mode !== BOAT && mode !== BUS && !(place >>> 23 && YARD_SIDE[place >>> 6 & 63]) ? 1 : 0; } return k.l;
+// A dated assignment never changes. Index it once per town. A former
+// pilot still belongs in the list when someone asks about last year.
+interface Routines { rows: number; quiet: Uint8Array; crew: number[] }
+const indexed = new WeakMap<Log, Routines>();
+function routines(s: State): Routines {
+  const D = s.days;
+  let index = indexed.get(D);
+  if (!index) indexed.set(D, index = { rows: 0, quiet: new Uint8Array(0), crew: [] });
+  if (index.rows === D.n) return index;
+  if (index.quiet.length <= D.n) {
+    const next = new Uint8Array(D.n * 5 / 4 + 1024 | 0);
+    next.set(index.quiet);
+    index.quiet = next;
+  }
+  const { quiet, crew } = index, was = crew.length;
+  while (index.rows < D.n) {
+    const r = ++index.rows, home = D.get(r, R_HOME), spot = s.homes.spot[home];
+    const job = D.get(r, R_JOB), mode = job >>> 21 & 7, place = D.get(r, R_PLACE);
+    // Home on this side, nothing over the water, no need of a seat.
+    quiet[r] = !home || !YARD_SIDE[spot] && mode !== BOAT && mode !== BUS && !(place >>> 23 && YARD_SIDE[place >>> 6 & 63]) ? 1 : 0;
+    if ((job >>> 16 & 31) === FIRM.crossing) {
+      const p = D.get(r, R_PID);
+      if (!crew.includes(p)) crew.push(p);
+    }
+  }
+  // Offer relief work in the same order as a whole-town roll call.
+  if (crew.length > was) crew.sort((a, b) => a - b);
+  return index;
 }
 /** A day, and the nights before it. */
 export function dayOn(s: State, d: number, back = BACK_TO): Day { return new Day(s, d, undefined, back ? dayOn(s, d - 1, back - 1) : null); }
@@ -77,6 +100,18 @@ export class Day {
 
   /** The night before, for whoever was over there when the last boat had gone. The day starts where they slept. */
   readonly last: Day | null;
+  // The timetable looks back two nights. Remember if anyone actually
+  // brought a crossing, a missed shift or a night away into this day.
+  private carried = false;
+
+  /** Move the two-night window forward by one day. The old first day
+   * drops out only when that cannot change the new first day's trips.
+   * Bound the chain and keep the earlier looker's history intact. */
+  previous(): Day | null {
+    if (!this.last || this.last.carried) return null;
+    const first: Day = Object.assign(Object.create(Day.prototype), this.last, { last: null });
+    return Object.assign(Object.create(Day.prototype), this, { last: first, cover: undefined });
+  }
   /** Whether there are dinners at the union kitchen, and whether Bay Four has its lights on. */
   readonly dinners: boolean; readonly four: boolean;
   /** `mask` is for trying out a timetable nobody has voted for yet. */
@@ -86,13 +121,21 @@ export class Day {
     this.dinners = open(s, LOT.kitchen, known); this.four = open(s, LOT.bayFour, known);
     this.d = d; this.mask = mask; this.way = wayOver(mask); this.list = s.held[0] === d ? this.stood(s, runs(mask, wd > 4)) : runs(mask, wd > 4); this.first = new Int32Array(P.n + 1); const apart = this.way !== BRIDGE;
     for (const r of this.list) this.byId[r.id] = r;
-    const quiet = still(s), plain = this.way !== CALL;
+    const { quiet } = routines(s), plain = this.way !== CALL;
     for (let p = 1; p <= P.n; p++) {
       if (P.fate[p] !== HERE && P.gone[p] <= known) continue; const r = rowAt(s, p, known); if (!r) continue;
-      const S = D.sheet(r), o = D.start(r); if (plain && quiet[r] && S[o + R_FROM] <= known - DAY && !(last && last.first[p])) continue; const home = S[o + R_HOME]; if (!home) continue;
+      const S = D.sheet(r), o = D.start(r); if (plain && quiet[r] && S[o + R_FROM] <= known - DAY) {
+        if (!last?.first[p]) continue;
+        this.carried = true;
+      }
+      const home = S[o + R_HOME]; if (!home) continue;
       const spot = B.spot[home], old = S[o + R_FROM] <= known - DAY ? r : rowAt(s, p, known - DAY), bed = last ? last.slept(s, p, spot, r) : 0;
+      if (bed) this.carried = true;
       // Last night's shift coming home. It is a journey of its own, whatever else they do that day.
-      let night = false; if (old && (D.get(old, R_HOURS) >>> 11 & 4095) >= DAY && nightBefore(s, p, d, old, last)) {
+      let night = false;
+      const overnight = old && (D.get(old, R_HOURS) >>> 11 & 4095) >= DAY;
+      if (overnight && last?.never(p)) this.carried = true;
+      else if (overnight && nightBefore(s, p, d, old, null)) {
         const h = D.get(old, R_HOURS), mode = D.get(old, R_JOB) >>> 21 & 7; night = true;
         if (mode === BOAT || mode === BUS) this.home(s, p, D.get(old, R_PLACE) & 63, spot, (h >>> 11 & 4095) - DAY, D.get(old, R_JOB) >>> 16 & 31, h >>> 30 > 1, FROM_NIGHT);
       }
@@ -655,7 +698,8 @@ function relief(s: State, day: Day): void {
   if (!s.relief || midnight < s.relief || day.way !== BOATS) return;
   const D = s.days, wd = weekday(d), missing = watches.filter(w => w.days >> wd & 1);
   const available: { p: number; spot: number; earliest: number; latest: number }[] = [];
-  for (let p = 1; p <= s.people.n && missing.length; p++) {
+  for (const p of routines(s).crew) {
+    if (!missing.length) break;
     const r = rowAt(s, p, known);
     if (!r || (D.get(r, R_JOB) >>> 16 & 31) !== FIRM.crossing || !D.get(r, R_HOME)) continue;
     const spot = D.get(r, R_PLACE) & 63;
@@ -703,7 +747,9 @@ export class Looker {
   day(d: number): Day {
     const D = this.days, settled = this.s.now >= d * DAY + DAWN + 1;
     for (let i = 0; i < D.length; i++) if (D[i].d === d && (this.stamps[i] === -1 || this.stamps[i] === this.stamp)) return D[i];
-    const made = dayOn(this.s, d); relief(this.s, made); for (let i = D.length - 1; i >= 0; i--) if (D[i].d === d) { D.splice(i, 1); this.stamps.splice(i, 1); }
+    const prior = settled && BACK_TO === 2 ? D.find((a, i) => a.d === d - 1 && this.stamps[i] === -1)?.previous() : null;
+    const made = prior ? new Day(this.s, d, undefined, prior) : dayOn(this.s, d);
+    relief(this.s, made); for (let i = D.length - 1; i >= 0; i--) if (D[i].d === d) { D.splice(i, 1); this.stamps.splice(i, 1); }
     D.unshift(made); this.stamps.unshift(settled ? -1 : this.stamp); if (D.length > 10) { D.pop(); this.stamps.pop(); }
     return made;
   }
