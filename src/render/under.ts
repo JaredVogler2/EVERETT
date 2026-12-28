@@ -35,6 +35,7 @@ export const SIGNS: Record<string, Hung> = Object.fromEntries(([
   { name: 'cord', piece: 'bellCord', size: 1.9, down: 3.9, tint: [1.5, .55, .30], spin: .06 }, { name: 'boots', piece: 'sign', opt: { kind: 'boots' }, size: .9, down: 5.7, tint: [.85, .95, .7] }, { name: 'timetable', piece: 'folded', size: 3.6, down: 5.6, tilt: [HALF(), 0, 0], tint: [.9, .95, .72] }, { name: 'glass', piece: 'sign', opt: { kind: 'glass' }, size: 1, down: 5.7, tint: [.75, 1.0, .9] },
   { name: 'knocker', piece: 'sign', opt: { kind: 'knocker' }, size: 1, down: 5.6, tint: [1.1, .85, .45] }, { name: 'pencil', piece: 'pencil', size: 5.5, down: 5.6, tilt: [.2, 0, 1.1], tint: [1.05, .9, .5] }, { name: 'ring', piece: 'sign', opt: { kind: 'ring' }, size: 1, down: 5.6, tint: [.95, .95, .75] },
   { name: 'beside', piece: 'sock', size: 3.1, down: 5.2, tint: [.86, .98, 1.02], spin: .16 },
+  { name: 'strainer', piece: 'wateringCan', size: 7, down: 5.2, tilt: [.15, 0, -.38], tint: [.69, 1.14, .86], spin: .09 },
   // What people have dropped. All of it hangs a little lower than anything anybody meant.
   { name: 'shelf', piece: 'crate', size: .82, down: 6.3, tint: [.80, .92, .74], spin: .08 },
   { name: 'lost.count', piece: 'clipboard', size: 2.5, down: 5.4, tilt: [.12, 0, .16], tint: [.95, .98, .80] }, { name: 'lost.door', piece: 'robot', opt: { state: 'collar' }, size: 1.05, down: 5.5, tint: [1.2, .74, .42] }, { name: 'lost.hidden', piece: 'keycap', size: 1, down: 5.4, tilt: [.9, .3, .1], tint: [.78, .98, .84] },

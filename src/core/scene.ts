@@ -67,7 +67,7 @@ export type Beat =
   | { b: 'see'; text: string; at?: Handle }
   | { b: 'think'; text: string }
   | { b: 'hear'; cue: string; text?: string; at?: Handle; beats?: number[]; gain?: number; force?: number }
-  | { b: 'go'; who: Pid; to: Handle; gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean | 'together' }
+  | { b: 'go'; who: Pid; to: Handle; gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean | 'together'; watch?: boolean }
   | { b: 'do'; who: Pid; act: string; at?: Handle; text?: string; loop?: boolean; hand?: 'L' | 'R'; s?: number }
   | { b: 'be'; who: Pid; mark?: Handle; stance?: Stance; gaze?: Handle | null; mood?: [number, number]; out?: boolean }
   | { b: 'me'; mark?: Handle; look?: Handle; stance?: Stance; act?: Gesture; at?: Handle; s?: number; gait?: 'run' }
@@ -189,9 +189,9 @@ export class Scene {
   think(text: string): this { return this.push({ b: 'think', text }); }
   hear(cue: string, text?: string, o: { at?: Handle; beats?: number[]; gain?: number; force?: number } = {}): this { return this.push({ b: 'hear', cue, text, ...o }); }
   /** 'together' starts on the same clock beat as me, and waits for both of us. */
-  go(who: Pid, to: Handle, o: { gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean | 'together'; stance?: Stance; gaze?: Handle } = {}): this {
+  go(who: Pid, to: Handle, o: { gait?: 'stroll' | 'walk' | 'hurry' | 'run' | 'carry' | 'shuffle'; text?: string; meanwhile?: boolean | 'together'; stance?: Stance; gaze?: Handle; watch?: boolean } = {}): this {
     const p = this.stage.cast[who] ?? { mark: to }; this.stage.cast[who] = clean({ mark: to, stance: o.stance, gaze: o.gaze, mood: p.mood });
-    this.push({ b: 'go', who, to, gait: o.gait, text: o.text, meanwhile: o.meanwhile });
+    this.push({ b: 'go', who, to, gait: o.gait, text: o.text, meanwhile: o.meanwhile, ...(o.watch ? { watch: true } : {}) });
     if (o.stance || o.gaze) this.push({ b: 'be', who, stance: o.stance, gaze: o.gaze });
     return this;
   }

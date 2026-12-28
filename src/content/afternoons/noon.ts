@@ -16,7 +16,7 @@ export interface Afternoon {
 export const noted = (w: World, k: string): number | string | boolean | undefined => w.story.flags['a.' + k];
 export const note = (s: Scene, k: string, v: number | string | boolean = true): void => { s.world.story.flags['a.' + k] = v; };
 export const over = (w: World, id: string): boolean => noted(w, id + '.done') === true;
-const ROAD: Record<string, [string, Record<string, string | number | boolean>][]> = { thousand: [['bar', { ...RACKED }]], flat: [['flat', { here: '' }]], mudflat: [['aground', { here: 0 }], ['spit', { height: 0 }]], lowwater: [['spit', { height: 0 }]] };
+const ROAD: Record<string, [string, Record<string, string | number | boolean>][]> = { strainer: [['pumpHouse', { rota: false, tap: '', dial: -1, tin: false, trays: 0, flower: '' }]], thousand: [['bar', { ...RACKED }]], flat: [['flat', { here: '' }]], mudflat: [['aground', { here: 0 }], ['spit', { height: 0 }]], lowwater: [['spit', { height: 0 }]] };
 /** Once you're out of it, nothing it put in the road is still there for anybody else. */
 export const clear = (s: Scene, was: string): void => { for (const [piece, gone] of ROAD[was] ?? []) s.set(piece, gone); };
 /** A cut forgets whatever was in anybody's hands or on a table, unless it's said again. The picture doesn't, so it's told: or you'd be holding somebody's cake in the next afternoon. */

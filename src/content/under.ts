@@ -23,6 +23,10 @@ export const THREADS: Thread[] = [
   { id: 'back', scene: 'life', say: w => `The light ${w.town.person(Number(w.story.arg.life))?.first ?? 'you'} put out`, aside: 'The next morning', on: 'under.life', open: w => flag(w, 'p.done') && !!w.story.arg.life && w.town.person(Number(w.story.arg.life))?.died === undefined, arg: () => ({ entry: 'day' }) },
   { id: 'run', scene: 'life', say: 'Somebody running', aside: 'Ten past six', on: 'under.run', open: w => flag(w, 'p.done'), arg: w => ({ life: runner(w, Math.max(w.t, w.town.now)), entry: String(w.story.flags['p.way'] ?? 'boats') }) },
   { id: 'wren18', scene: 'wren18', say: 'Something small, wound up tight', aside: 'Eighteen years on, if it goes this way', on: 'under.wren', open: w => !flag(w, 'w18.done') },
+  // A month on the Rise has a light of its own. Adding an object to
+  // the balanced shelf would move older players' saved page turns.
+  { id: 'strainer', scene: 'strainer', say: 'Water hitting the bottom of a tin', aside: 'Emeline, in March', on: 'under.strainer',
+    open: w => !flag(w, 'a.strainer.done') && (flag(w, 'a.count.done') || flag(w, 'a.door.done') || flag(w, 'g.done')) },
 ];
 
 /** How much of what people have dropped you can look at in one go. */

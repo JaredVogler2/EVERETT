@@ -348,7 +348,11 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
       { id: 'knock', say: 'Knock on the lectern', on: 'hall.lectern', how: 'knock', play: 'knock' },
     ] as Act[]).filter(x => !tried.has(x.id)), { self: 'knock' });
     tried.add(a);
-    if (a === 'cards') s.see('The card says GOOD EVENING. You wrote it in capitals. It doesn’t help.').rest(2.4).say(who('walt'), 'Is she all right?', { via: 'far' });
+    if (a === 'cards') {
+      s.see('The card says GOOD EVENING. You wrote it in capitals. It doesn’t help.').rest(2.4);
+      if (here(w, WALT)) s.say(WALT, 'Is she all right?', { via: 'far' });
+      else s.see('At the back, a chair scrapes. You start the line again.');
+    }
     else if (a === 'look') s.see(n ? `${[...yes].slice(0, 3).map(x => s.name(x)).join(', ')}. They’re all doing the same face. It’s the face you make at a kid on a diving board.` : 'You don’t know anybody. You’ve known every one of them your whole life.').rest(1);
     else { const mine = strikes(beats, ours(w)); story.arg.pimBell = mine; s.me({ act: 'knock', at: 'hall.lectern' }).hear('knock', undefined, { at: 'hall.lectern', beats: mine }).rest(2.6).hear('knock', 'One, from the back. Then one from the front. Then about sixty.', { at: 'hall.crowd', beats: [0, 40, 52, 58, 61, 66, 71, 75, 80, 88] }).think('Oh. They *know* it.'); knocked = true; }
   }
@@ -362,7 +366,22 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
     if (a === 'say') { s.say(PIM, n > 6 ? 'I’ve got seven nights. That’s all of them. I thought I’d have to stand up here and say it wasn’t.' : `I’ve got ${say(n)} ${n === 1 ? 'night' : 'nights'}. It ought to be seven. On the others, nobody comes.`).rest(1.4); if (n < 7) { const kid = Number(d(w, 'child') ?? 0) as Pid, was = d(w, 'found'); if (kid && (was === 'pim' || was === 'me') && here(w, kid) && !yes.has(kid)) { s.put(kid, 'hall.row8', { gaze: `p:${PIM}` }).say(kid, 'I was out on the sand when the tide came in. I’d lost a shoe.', { to: PIM }).say(PIM, was === 'pim' ? 'I remember.' : 'I remember the *shoe*.').say(kid, 'Put me down for a wet one.'); yes.add(kid); } else { const extra = pick([JUNE, THEA, EMELINE, WALT, who('bix'), who('cass')].filter(x => here(w, x) && !yes.has(x)), w.seed, 'extra night') as Pid | undefined; if (extra) { s.put(extra, 'hall.row8', { gaze: `p:${PIM}` }).say(extra, 'What do you have to do?', { to: PIM }).say(PIM, 'Wake up.').say(extra, 'Put me down for a wet one. I like a wet one.'); yes.add(extra); } } } }
     else { s.say(PIM, 'It’ll come most nights.'); if (terms.has('truth') && yes.has(LOTTIE)) { s.say(LOTTIE, 'How many’s most?', { to: PIM }).rest(1.6).see('She gets up, and says excuse me to the whole of her row, and goes and stands at the back.'); yes.delete(LOTTIE); } }
   } else if (plan === 'bridge') s.say(PIM, 'I’m the pilot. I’m asking you to build the thing that means there isn’t one.').rest(1).say(PIM, 'People run for my boat. I can see their faces. I’d like to stop being something people run for.');
-  else s.say(PIM, 'She’s older than I am. She’s late if it’s foggy and she smells of crab. I’d like two more of her.').rest(1).say(who('walt'), 'Two more what?', { via: 'far' }).say(PIM, 'Sailings, Walt.');
+  else {
+    s.say(PIM, 'She’s older than I am. She’s late if it’s foggy and she smells of crab. I’d like two more of her.').rest(1);
+    if (here(w, WALT)) s.say(WALT, 'Two more what?', { via: 'far' }).say(PIM, 'Sailings, Walt.');
+    else s.say(PIM, 'Sailings, I mean. One at either end of the day.');
+  }
+
+  if (noted(w, 'strainer.done')) {
+    const across = noted(w, 'strainer.across'), em = here(w, EMELINE), walt = here(w, WALT);
+    if (walt && em) s.say(WALT, 'Ask Em what we did about the line.', { via: 'far' })
+      .say(EMELINE, across ? 'We planted over it.' : 'I gave him six marigolds.', { via: 'far' })
+      .say(WALT, across ? 'You ought to see it in July.' : 'Still got the seeds.', { via: 'far' });
+    else if (em) s.say(EMELINE, across ? 'Walt and I had a line like that. We grew marigolds over it.' :
+      'Walt and I had a line like that. I gave him six marigolds for his side.', { via: 'far' });
+    else if (walt) s.say(WALT, across ? 'Em and I planted right over the line between us.' :
+      'Em gave me six marigolds. I’ve still got the seeds.', { via: 'far' });
+  }
 
   // What is on the table, and who stands up next to it.
   let weight = yes.size * 2;
@@ -407,7 +426,12 @@ function* meeting(s: Scene, plan: string, yes: Set<Yes>, terms: Set<string>): Pa
     const left = inclined(s, 'tally', { id: 'count', say: 'Count who gets left', on: 'hall.crowd', how: 'count', cost: 2 });
     if (left.length && (yield* s.ask('vote', [...left, { id: 'floor', say: 'Look at the floor', on: 'hall.cards', how: 'look' }], { self: 'floor' })).a === 'count') {
       const good = p(w, 'torn') !== 'astley' && p(w, 'back') !== 'hold' && p(w, 'nights') !== 'most'; used(s, 'tally', true, 2);
-      s.say(PIM, 'There’s five of you still sitting down.').rest(1.2).say(WALT, good ? 'I’m not sitting down. I’m *stuck*.' : 'We were hoping you wouldn’t notice.', { via: 'far' }).see(good ? 'Four of them pull him out. By the time he’s up they’re all by the piano, so they stay there.' : 'They get up, and they go to the door. They don’t look at you.'); weight += good ? 2 : -2;
+      s.say(PIM, 'There’s five of you still sitting down.').rest(1.2);
+      if (here(w, WALT)) s.say(WALT, good ? 'I’m not sitting down. I’m *stuck*.' : 'We were hoping you wouldn’t notice.', { via: 'far' })
+        .see(good ? 'Four of them pull him out. By the time he’s up they’re all by the piano, so they stay there.' : 'They get up, and they go to the door. They don’t look at you.');
+      else s.see(good ? 'A coat’s caught in a chair. By the time they have it free, all five are by the piano.' :
+        'They get up, and they go to the door. They don’t look at you.');
+      weight += good ? 2 : -2;
     }
     won = weight >= 9; s.set('hall', { use: 'meeting', side: won ? 'piano' : 'door' });
     if (won) s.see(mom ? `It’s the piano. By about ${say(Math.min(40, 3 + weight))} people. Your mother’s still by the door. She’s clapping.` : `It’s the piano. By about ${say(Math.min(40, 3 + weight))} people.`);

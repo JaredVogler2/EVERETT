@@ -75,6 +75,15 @@ export class Eye {
   /** Turn the head toward something, unless the player is already looking around. */
   attend(at: () => Vector3, o: { rate?: number; hold?: boolean; force?: boolean; /** Turn only until it is in the picture: as much of the way from the middle to the edge as this. */ edge?: number } = {}) { if (!o.force && this.idle < 1.2) return; this.turnTo = { at, k: 0, rate: o.rate ?? 2.4, hold: o.hold ?? false, edge: o.edge ?? 0 }; this.near = null; }
   leave() { this.turnTo = null; }
+  /** Keep up with someone already in sight. A drag, a cut or a new
+   * look ends this one. Arrival must never cancel the next look. */
+  watch(at: () => Vector3): () => void {
+    if (this.idle < 1.2 || this.still) return () => {};
+    const turn: Turn = { at, k: 1, rate: 6, hold: true, edge: .04 };
+    this.turnTo = turn;
+    this.near = null;
+    return () => { if (this.turnTo === turn) this.leave(); };
+  }
   /** Where to look to have all of these in the picture at once, turning no farther than that takes. Null if no one picture can hold them. */
   gather(at: readonly (() => Vector3)[], edge = .74): (() => Vector3) | null {
     const shift = (): [number, number] | null => {

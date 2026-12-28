@@ -20,6 +20,14 @@ function all(g: Game, path: string[], said: string[], out: End[], seen: Set<stri
   if (HERS.includes(asks(g))) { const doc = g.save(), q = asks(g); for (const a of g.view.acts.filter(x => !x.off && !x.meta)) { const h = opened(doc); h.act(a.id); all(h, [...path, `${q}=${a.id}`], lines, out, seen); } return; }
   const w = g.world, book = w.town.events({ since: MARCH, kinds: ['kept', 'broken'], limit: Infinity }).filter(e => e.who[0] === GUS), old = book.filter(e => e.note === OCTOBER), march = String(w.story.flags['g.march']), at = path.join(' ');
   assert.equal(old.length, 1, `${at}: October is settled once`); assert.equal(Math.floor(old[0].t / DAY), MARCH / DAY, `${at}: in March`); assert.equal(old[0].kind, march === 'left' ? 'broken' : 'kept', at);
+  const gas = w.town.events({ since: MARCH, kinds: ['gave'], limit: Infinity }).filter(e => e.note === 'gas for the drummer’s skiff');
+  const called = path.includes('cover=call');
+  assert.deepEqual(gas.map(e => [e.who, e.t, e.n]), called ? [[[DELL], MARCH + 19 * 60 + 7, -600]] : [], at);
+  if (called) {
+    assert.deepEqual(path.slice(-2), ['late=n' + DELL, 'cover=call'], at);
+    assert.equal(march, 'home', at);
+    assert.equal(w.town.person(DELL)!.job!.wage, 265_000, at);
+  }
   // One token in the tin and one in her pocket. Nothing is handed over twice, and what is handed over comes from somewhere.
   const gave = (what: string) => path.filter((p, i) => p.endsWith('=' + what) && !(p === 'cover=tin' && path[i + 1]?.startsWith('late=')) && !(p === 'cover=tin' && path[i - 1] === `late=n${KIT}`)).length; assert.ok(gave('tin') <= 1 && gave('mine') <= 1, at);
   // Where they were at three in the morning.
@@ -37,7 +45,9 @@ for (const [slept, token] of [[JO, 'keep'], [KIT, 'give']] as const) test(`every
   for (const p of [KIT, JO, DELL, HOLLIS]) assert.match(String(g.world.town.person(p)?.job?.firm ?? g.world.town.person(p)?.job), /./, `${p} works somewhere`); for (const [p, cents] of [[KIT, 340_000], [JO, 355_000], [DELL, 265_000]]) assert.equal(g.world.town.person(p)!.job!.wage, cents, `what ${p} earns in a month`);
   assert.equal(dateText(g.world.t), 'Thursday, March 16'); all(g, [], [], out, new Set()); assert.ok(out.length > 30, String(out.length));
   for (const e of out) if (e.kit) assert.equal(e.kit, { left: 'You said it wouldn’t happen again. It happened in March.', coats: 'You said it wouldn’t happen again. In March it happened to you.', home: 'You said it wouldn’t happen again, and it hasn’t.', wait: 'You said it wouldn’t happen again. Nobody’s stayed late since.' }[e.march], e.path.join(' '));
-  for (const m of ['left', 'coats', 'wait']) assert.ok(out.some(e => e.march === m), m);
+  for (const m of ['left', 'coats', 'wait', 'home']) assert.ok(out.some(e => e.march === m), m);
+  assert.ok(out.some(e => e.path.includes('cover=call')));
+  console.log(out.length, 'routes,', out.filter(e => e.path.includes('cover=call')).length, 'by skiff');
 });
 test('one wants the money first, one goes by a word, one has to be back, and one goes home whatever is offered', () => {
   const after = (slept: number, ...path: string[]) => { const e = ends.get(slept)!.filter(x => path.every((p, i) => x.path[i] === p)); assert.ok(e.length, path.join(' ')); return e.map(x => x.said.join(' ')); };

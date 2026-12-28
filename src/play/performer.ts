@@ -217,6 +217,11 @@ export class Performer {
       case 'go': {
         if (x.who === this.you) return this.walk(x.to, x.gait === 'run' ? 3.6 : 1.9);
         c.actors.gaze(x.who, null); const p = c.actors.go(x.who, x.to, x.gait as Gait); if (x.text) c.captions.show({ kind: 'see', text: x.text });
+        if (x.watch && c.motion()) {
+          const eyes = new Vector3(), actor = `p:${x.who}`;
+          const release = c.eye.watch(() => this.point(actor, eyes).addScaledVector(UPWARD, -.13));
+          void p.then(release, release);
+        }
         if (x.meanwhile === 'together') await p;
         if (x.meanwhile) return c.captions.read(c.pulse, 0);
         /* Nobody speaks before they have got there, unless it is a long way or you are in a hurry. */ const from = c.pulse.now; await Promise.race([p, c.pulse.wait(9)]); if (c.pulse.now - from > 8.9 && c.actors.cast.get(x.who)?.fig.walking) await Promise.race([p, c.pulse.wait(7)]); return c.captions.read(c.pulse, 0);

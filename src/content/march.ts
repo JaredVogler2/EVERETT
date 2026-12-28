@@ -4,7 +4,7 @@
 // What each of them says to her comes out of core/bargain/ride.ts. That is told
 // what she said to them, what they know of her and what they have waiting at
 // home. It is not told what is in the tin, or whose name is on it.
-import { respond, usual, type Answer, type Cover, type Offer } from '../core/bargain/ride.ts';
+import { respond, usual, type Answer, type Cover, type Offer, type Way } from '../core/bargain/ride.ts';
 import type { Pid } from '../core/cast.ts';
 import { at, DAY } from '../core/clock.ts';
 import { chance } from '../core/dice.ts';
@@ -14,14 +14,27 @@ import { sleptAtYard } from './gus.ts';
 
 export const MARCH = at(1, 74);
 /** A night on somebody else's coats, at the price ride.ts puts on one. */
-const COATS = 4500, OCTOBER = at(0, 286, 18 * 60 + 30), FARE = 1200, STOPS = 17 * 60 + 40, DONE = 19 * 60 + 7, COVER: Record<string, Cover> = { tin: 'voucher', word: 'promise', plain: 'none' };
+const COATS = 4500, OCTOBER = at(0, 286, 18 * 60 + 30), FARE = 1200, STOPS = 17 * 60 + 40, DONE = 19 * 60 + 7, COVER: Record<string, Cover> = { tin: 'voucher', word: 'promise', plain: 'none', call: 'none' };
+
+// Same friend, price and weather whether or not anybody telephones.
+// If they arrange it at twenty to six, the skiff can meet Dell at
+// the pier. Otherwise the 45 minutes include looking for each other.
+const drummer = usual(DELL, MARCH / DAY).ways![0];
+const playing = (seed: number): boolean => !chance(drummer.sure, 1000, seed, 'a drummer with a skiff', MARCH / DAY);
+export function ringDrummer(seed: number, cash: number): 'out' | 'short' | Way {
+  if (playing(seed)) return 'out';
+  if (cash < drummer.cents) return 'short';
+  return { ...drummer, minutes: 18, sure: 1000 };
+}
 
 /** What this one says to it. They know somebody was left there in October. Whoever it was knows it better. */
-function answer(s: Scene, p: Pid, slept: Pid, cover: Cover, asked = false): Answer {
+function answer(s: Scene, p: Pid, slept: Pid, cover: Cover, asked = false, called?: Way | null): Answer {
   // An hour and a quarter at time and a half, out of what the town's own book pays them. A month is 195 hours.
   const day = MARCH / DAY, wage = s.world.town.person(p)?.job?.wage ?? 0;
   const offer: Offer = { id: day * 100 + p, t: s.t, boss: GUS, worker: p, until: MARCH + DONE, pay: Math.floor(wage * 15 / 1560), fare: FARE, cover, matters: 8, ...(asked ? { asked } : {}) };
-  return respond(usual(p, day), [{ root: 1, about: GUS, cents: p === slept ? COATS : FARE, mended: 0, t: OCTOBER, cover: 'promise', how: p === slept ? 'self' : 'heard', eyes: [], kept: false, sure: p === slept ? 1000 : 500 }], offer).says;
+  const me = usual(p, day);
+  if (called !== undefined) me.ways = called ? [called] : [];
+  return respond(me, [{ root: 1, about: GUS, cents: p === slept ? COATS : FARE, mended: 0, t: OCTOBER, cover: 'promise', how: p === slept ? 'self' : 'heard', eyes: [], kept: false, sure: p === slept ? 1000 : 500 }], offer).says;
 }
 
 export function* march(s: Scene): Part {
@@ -45,10 +58,25 @@ export function* march(s: Scene): Part {
       { id: 'tin', say: `Give ${him(p)} the token in the tin`, on: 'floor.stores', how: 'give', walk: true, weigh: true, aside: 'That’s Hollis’s.' },
       { id: 'word', say: '“I’ll see you across.”', on: `p:${p}`, how: 'talk', weigh: true, aside: `You told ${p === slept ? him(p) : s.name(slept)} in October it wouldn’t happen again.` },
       { id: 'plain', say: 'Just ask', on: `p:${p}`, how: 'signal', weigh: true, aside: 'Time and a half. Don’t mention the boat.' },
+      ...(p === DELL ? [{ id: 'call', say: 'Let him call the drummer', on: 'stores.ledge', how: 'talk', cost: 3, weigh: true,
+        aside: 'Six dollars for gas if the skiff can meet him.' } as Act] : []),
     ], { self: 'word', knew: ['the last boat', 'one token in the tin'], touches: ['ride', 'trust', 'works'] });
     const word = (): void => { const r = w.town.tell({ k: 'promise', from: GUS, to: p, what: 'a way home that night', due: MARCH + 22 * 60 }); if (r.ok && r.id) vow = r.id; };
     if (way === 'tin') s.thing('token', `p:${p}`).hear('token'); s.say(GUS, way === 'word' ? 'Could you give me till seven? I’ll see you across.' : 'Could you give me till seven?', { to: p }).rest(.9);
-    let says = answer(s, p, slept, COVER[way]), told = way === 'word';
+    let called: Way | null | undefined;
+    if (way === 'call') {
+      s.say(DELL, 'Can I use the phone upstairs?').say(GUS, 'The drummer?').say(DELL, 'He’s got a skiff.')
+        .go(DELL, 'office.stairs', { gait: 'hurry', gaze: 'office.phone', watch: true })
+        .hear('chair', 'The third stair squeaks.', { at: 'office.stairs' }).rest(1.1);
+      yield* s.live(s.t);
+      const ride = ringDrummer(w.seed, w.town.person(DELL)?.cash ?? 0);
+      called = typeof ride === 'string' ? null : ride;
+      s.go(DELL, 'floor.stores', { gait: 'hurry', gaze: 'me', watch: true });
+      if (ride === 'out') s.say(DELL, 'No answer. He’ll have a gig.');
+      else if (ride === 'short') s.say(DELL, 'Six dollars for gas. I haven’t got it.');
+      else s.say(DELL, 'Quarter past seven. Six for gas. He’ll wait if we’re late.');
+    }
+    let says = answer(s, p, slept, COVER[way], false, called), told = way === 'word';
     if (says === 'ask') {
       if (p === JO) s.say(JO, 'Token first.', { to: GUS }).say(GUS, 'Don’t you trust me?').say(JO, slept === JO ? 'I do. I’ve also slept on your floor.' : `I do. So did ${s.name(slept)}.`);
       else s.say(p, 'Could I have the token first?', { to: GUS }).say(GUS, 'Is that you asking?').say(p, 'It’s my mom.');
@@ -57,7 +85,7 @@ export function* march(s: Scene): Part {
         { id: 'mine', say: `Give ${him(p)} yours`, on: 'me.pocket', how: 'give', weigh: true, aside: 'You’d be on the coats.' },
         { id: 'word', say: '“You’ve got my word.”', on: `p:${p}`, how: 'talk', weigh: true, aside: 'It’s all that’s left till tomorrow.' },
       ], { self: 'mine', knew: ['one token in the tin', 'one in your pocket'], touches: ['ride', 'trust'] });
-      if (first === 'word') { s.say(GUS, 'You’ve got my word.', { to: p }).rest(.8); told = true; says = answer(s, p, slept, 'promise', true); if (says === 'stay') s.say(p, p === JO ? 'Then I’ll want to hear it again at seven.' : 'All right, boss.'); }
+      if (first === 'word') { s.say(GUS, 'You’ve got my word.', { to: p }).rest(.8); told = true; says = answer(s, p, slept, 'promise', true, called); if (says === 'stay') s.say(p, p === JO ? 'Then I’ll want to hear it again at seven.' : 'All right, boss.'); }
       else { paid = first; says = 'stay'; s.thing('token', `p:${p}`).hear('token').see(`${They} puts it in a pocket and does the button up.`); }
     } else if (says === 'stay') {
       if (way === 'tin') { paid = 'tin'; s.say(p, 'That says Hollis.', { to: GUS }).say(GUS, 'I can read.'); }
@@ -69,7 +97,12 @@ export function* march(s: Scene): Part {
       if (p === KIT) s.say(KIT, way === 'word' ? 'I know you would. It’s bath night, and there’s three of them.' : 'It’s bath night, Gus. There’s three of them.'); else s.say(p, p === JO ? 'Not tonight, Gus.' : 'I’d better not, boss. I said I’d be back.');
       s.go(p, 'floor.door', { gait: 'hurry', gaze: 'floor.door' }).out(p); continue;
     }
-    if (says === 'other') { skiff = true; s.say(p, 'It’s all right. I know a drummer with a skiff.').say(GUS, 'Is he any good?').say(p, 'At drumming?'); }
+    if (says === 'other') {
+      skiff = true;
+      if (called) s.say(DELL, 'Leave Hollis’s in the tin. I’ll go with him.');
+      else s.say(p, 'It’s all right. I know a drummer with a skiff.');
+      s.say(GUS, 'Is he any good?').say(p, 'At drumming?');
+    }
     who = p; if (told && !skiff) word(); put('asked', says === 'other' ? 'other' : way);
   }
 
@@ -84,7 +117,19 @@ export function* march(s: Scene): Part {
   const They = who === JO ? 'She' : 'He'; s.fade('black', .8); for (const p of [KIT, JO, DELL]) if (p !== who) s.out(p);
   s.cut('works', GUS, 'floor.late', { t: MARCH + DONE, look: 'floor.rack', keep: true }).put(HOLLIS, 'floor.orders', { act: 'write', at: 'floor.rack' }).put(who, 'floor.timeside', { act: 'fold', gaze: `p:${HOLLIS}` }).fade('clear', .8);
   s.say(HOLLIS, 'That’s fine.', { to: GUS }).see('He signs. It’s seven minutes past seven, and you can hear the launch.');
-  if (skiff) { skiff = chance(700, 1000, w.seed, 'a drummer with a skiff', MARCH / DAY); if (skiff) s.hear('drumRim', 'Out past the pier, somebody’s drumming on the side of a boat.', { at: 'floor.door', beats: [0, 22, 44, 55, 66], gain: .5 }).say(who, 'That’s me.'); else s.rest(1.4).say(who, 'He’ll have a gig.'); }
+  if (skiff) {
+    yield* s.live(s.t);
+    if (playing(w.seed)) { skiff = false; s.rest(1.4).say(who, 'He’ll have a gig.'); }
+    else {
+      // The town debits Dell only at collection. If his household spent
+      // the money meanwhile, the tin still belongs to Hollis and Gus
+      // still has to decide who will get home.
+      skiff = w.town.tell({ k: 'cash', who, cents: -drummer.cents, note: 'gas for the drummer’s skiff' }).ok;
+      if (skiff) s.hear('drumRim', 'Out past the pier, somebody’s drumming on the side of a boat.', { at: 'floor.door', beats: [0, 22, 44, 55, 66], gain: .5 })
+        .say(who, 'That’s me.').see('Dell counts out six singles. Hollis peels the tape off his token.');
+      else s.say(who, 'I’m short, boss.');
+    }
+  }
   if (!paid && !skiff) {
     if (vow && who === JO) s.say(JO, 'Say it again.', { to: GUS }); else s.see(`${They}’s looking at the tin.`);
     const { a } = yield* s.ask('owed', [

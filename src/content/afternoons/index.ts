@@ -13,6 +13,7 @@ import { knees, KNEES } from './knees.ts';
 import { lowwater, LOWWATER } from './lowwater.ts';
 import { mudflat, MUDFLAT } from './mudflat.ts';
 import { overnight, OVERNIGHT } from './overnight.ts';
+import { strainer } from './strainer.ts';
 import { thousand, THOUSAND } from './thousand.ts';
 import { over, type Afternoon } from './noon.ts';
 
@@ -35,4 +36,4 @@ const ALL: Afternoon[] = [
   { id: 'overnight', scene: 'overnight', who: ARI, t: () => OVERNIGHT, say: 'A battery with a boat’s name on it', aside: 'Ari, three winters on', on: 'under.lost.overnight', open: w => over(w, 'exclusive') || over(w, 'thousand') || flag(w, 'd.done') },
 ];
 export const AFTERNOONS: readonly Afternoon[] = ALL.map(a => ({ ...a, open: (w: World) => !over(w, a.id) && a.open(w) }));
-export const NOON: Record<string, Script> = { count, door, hidden, knees, thousand, exclusive, mudflat, circle, cabinet, flat, lowwater, overnight };
+export const NOON: Record<string, Script> = { count, door, hidden, knees, thousand, exclusive, mudflat, circle, cabinet, flat, lowwater, overnight, strainer };
