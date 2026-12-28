@@ -7,12 +7,13 @@ import { laidUp } from '../added.ts';
 import { atWork, regrown } from './gone.ts';
 import { P } from '../palette.ts';
 import { Q, bars, hash, mark2, mix, panel, rod, sheeted, tint, weed, type Rect } from './bits.ts';
-import { DOOR, FRAMES, H, HOLES, LINE, LOOKOUT, MONITOR, RIDGE, ROOFLIGHTS, SIGNS, STOVE, UP, Y, num, roofAt, chained, shutUp, slopeAt, word, type Hole, type Sign } from './plan.ts';
+import { BENCH, STEP, DOOR, FRAMES, H, HOLES, LINE, LOOKOUT, MONITOR, RIDGE, ROOFLIGHTS, SIGNS, STOVE, UP, Y, num, roofAt, chained, shutUp, slopeAt, word, type Hole, type Sign } from './plan.ts';
 import { hallFills } from './frame.ts';
 import { hallShade, settle } from './light.ts';
+import { airscrew, firePoint, smallDoor, yardBench } from './buckets.ts';
 import { thrift } from './thrift.ts';
 
-const PLINTH = Y + 0.34, HALF = (H.z1 - H.z0) / 2, RUN = HALF - 5, RISE = 2.9, SLOPE = Math.atan2(RISE, RUN);
+const PLINTH = Y + 0.34, LAP = 4.72, SHEET = 1.05, HALF = (H.z1 - H.z0) / 2, RUN = HALF - 5, RISE = 2.9, SLOPE = Math.atan2(RISE, RUN);
 /** Dark glass by day, somebody still at it by night. */
 const AMBER: Paint = { c: 0x96683a, m: 3 }, AMBER_DIM: Paint = { c: 0x6d4b30, m: 3 };
 type Side = 'west' | 'north' | 'south' | 'east';
@@ -35,16 +36,16 @@ const ironwork = (seed: number, kept: number) => (col: number, row: number): Pai
 export function hangar(o?: Options): Mesh {
   const k = new Kit(611), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), years = num(o, 'since', 0, 0, 60), kept = num(o, 'kept', shut || sign === 'none' ? 0.2 : 0.62, 0, 1), lit = num(o, 'lit', shut || sign === 'none' ? 0 : o?.lamps === 'low' ? 0.4 : 1, 0, 1), open = num(o, 'doors', shut ? 0 : 1, 0, 1);
   k.ground(Y, 1.1, 0.6);
-  const rows = [PLINTH, 4.72, 6.98, 9.0, 10.5, 12.0];
+  const rows = [PLINTH, LAP, 6.98, 9.0, 10.5, 12.0];
   for (const side of ['east', 'north', 'south', 'west'] as const) {
     const f = outside[side], gable = side === 'east' || side === 'west', holes = HOLES[side].map(h => rect(h, f.s)), seed = side.length * 7 + (gable ? 3 : 0);
     k.at(...f.at, f.ry, k => {
-      sheeted(k, f.w, gable ? rows : rows.slice(0, 4), gable ? s => slopeAt(H.z0 + s) : () => H.eave, holes, { sheet: 1.05, paint: ironwork(seed, kept), split: gable ? [HALF - 5, HALF, HALF + 5] : [] });
+      sheeted(k, f.w, gable ? rows : rows.slice(0, 4), gable ? s => slopeAt(H.z0 + s) : () => H.eave, holes, { sheet: SHEET, paint: ironwork(seed, kept), split: gable ? [HALF - 5, HALF, HALF + 5] : [] });
       // Footing.
       k.paint(P.concrete); let from = 0; for (const h of [...holes.filter(h => h.kind === 'door').sort((a, b) => a.a - b.a), { a: f.w, b: f.w }]) { if (h.a - from > 0.05) k.box(h.a - from, PLINTH - Y + 0.05, 0.16, (from + h.a) / 2, Y - 0.05, 0.05, { bottom: true }); from = h.b; }
       for (const s of [0, f.w]) k.paint(P.white).box(0.2, H.eave - PLINTH, 0.07, s === 0 ? 0.1 : s - 0.1, PLINTH, 0.03, { bottom: true });
       holes.forEach((h, i) => { if (h.kind === 'bay') lookout(k, h); else if (h.kind !== 'door') window_(k, h, seed * 31 + i, lit, kept, shut && chained(o)); });
-      if (side === 'east') { front(k, f.s, sign, kept, open, shut); }
+      if (side === 'east') { front(k, f.s, sign, kept, open, shut, lit); }
       if (side === 'south') sideDoor(k, holes.find(h => h.kind === 'door')!);
     });
   }
@@ -110,7 +111,7 @@ function lookout(k: Kit, h: Rect) {
   k.paint({ ...Q.zinc, vary: 0.06 }).push().move(x, LOOKOUT.head + 0.02, D + 0.12).pitch(0.3); for (let i = 0; i < 3; i++) k.box((w + 0.5) / 3 - 0.004, 0.03, D + 0.3, (i - 1) * (w + 0.5) / 3, 0, -(D + 0.3) / 2 + 0.02); k.pop(); k.paint(P.white).box(w + 0.3, 0.1, 0.05, x, LOOKOUT.head - 0.02, D + 0.04); for (const e of [-1, 1]) k.beam([x + e * (w / 2 + 0.04), LOOKOUT.head + 0.02, D], [x + e * (w / 2 + 0.04), LOOKOUT.head + 0.16, 0.02], 0.05, 0.2);
 }
 /** The river side: doors, header, the name over them, and the small life along the foot of the wall. */
-function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open: number, shut: boolean) {
+function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open: number, shut: boolean, lit: number) {
   const a = s(DOOR.z1), b = s(DOOR.z0), w = b - a, top = DOOR.top;
   // Header and jambs.
   k.paint(P.white).box(0.24, top - Y, 0.3, a - 0.1, Y, 0.0).box(0.24, top - Y, 0.3, b + 0.1, Y, 0.0); k.paint(Q.steelRed).box(w + 0.7, 0.34, 0.2, (a + b) / 2, top, 0.06); k.paint(P.iron).box(b - a + 9.4, 0.09, 0.42, (a + b) / 2 + 0.0, top + 0.34, 0.2).box(b - a + 9.4, 0.05, 0.05, (a + b) / 2, top + 0.24, 0.24).box(b - a + 9.4, 0.05, 0.05, (a + b) / 2, top + 0.24, 0.4);
@@ -155,14 +156,41 @@ function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open:
   if (sign === 'astley') k.paint({ c: 0x31473f, m: 0, vary: 0 }).letters('ASTLEY ESTATES', 0.74, mid, 9.52, 0.048, { weight: 0.09, track: 0.42 });
   // Wall lamps on swan necks, one each side of the doors, and one over the door for people.
   for (const [x, on] of [[a - 4.6, true], [b + 3.8, kept > 0.3]] as const) swan(k, x, 6.35, 1.25, on && !shut && sign !== 'none');
-  const px = s(5.1); k.paint(P.white).box(1.16, 2.22, 0.1, px, Y + 0.12, 0.02); k.paint(P.teal).box(0.94, 2.06, 0.06, px, Y + 0.14, 0.07); k.paint(P.pale).box(0.5, 0.5, 0.02, px, Y + 1.32, 0.1); k.paint(P.brass).ball(0.035, 0.035, 0.035, px + 0.36, Y + 1.1, 0.13, 7, 5); k.paint(P.concrete).box(1.5, 0.14, 0.7, px, Y, 0.36); k.solid(1.5, 0.7, px, 0.36, Y, 0.3);
+  k.seeded(728, k => laps(k, a - .21, kept));
+  const px = s(STEP.z);
+  k.seeded(724, k => smallDoor(k, px, shut, kept, lit));
   // An old airscrew over it, because it was a good one.
-  k.push().move(px, Y + 2.72, 0.11).roll(0.02); k.paint({ ...P.timber, c: 0x6d4a31 }); for (const e of [1, -1]) k.push().roll(e > 0 ? 0 : Math.PI).skin([[[0.05, -0.06, 0.04], [0.05, 0.06, 0.02], [0.05, 0.06, -0.03], [0.05, -0.06, -0.02]], [[0.4, -0.085, 0.045], [0.4, 0.075, 0.0], [0.4, 0.07, -0.02], [0.4, -0.08, 0.02]], [[0.98, -0.055, 0.02], [0.98, 0.05, 0.0], [0.98, 0.045, -0.015], [0.98, -0.05, 0.0]]] as V3[][], { flat: true, caps: true }).pop(); k.paint(P.brass).push().pitch(Math.PI / 2).cyl(0.07, 0.07, 0, -0.01, 0, 10).pop().pop();
+  k.seeded(727, k => airscrew(k, px, kept));
   swan(k, px - 1.2, 5.05, 0.7, !shut && sign !== 'none');
   // Fire bucket rail, hose, and a bench for the sunny half of the morning.
-  k.paint(P.timber).box(1.5, 0.09, 0.05, s(1.2), Y + 1.3, 0.05); for (let i = 0; i < 3; i++) k.push().move(s(1.2) - 0.5 + i * 0.5, Y + 0.88, 0.2).paint({ ...Q.wineIron, vary: 0.12 }).lathe([[0.1, 0], [0.145, 0.27], [0.15, 0.28], [0.135, 0.27], [0.1, 0.03]], 10, 0, 0, 0, { caps: false }).paint(P.sand).cyl(0.125, 0.01, 0, 0.2, 0, 10).pop();
-  k.push().move(s(-3.6), Y, 0.42); k.paint(P.pale).box(2.4, 0.05, 0.16, 0, 0.42, 0.1).box(2.4, 0.05, 0.16, 0, 0.42, -0.09); k.paint(P.timber); for (const e of [-1, 0, 1]) k.box(0.08, 0.42, 0.34, e * 1.05, 0, 0); k.solid(2.4, 0.4, 0, 0, 0, 0.5); k.mark('works.bench0', -0.7, 0, 0.16, 0, 'sit', 0.47).mark('works.bench1', 0.55, 0, 0.16, 0, 'sit', 0.47).pop();
+  firePoint(k, s, shut, kept);
+  k.seeded(725, k => yardBench(k, s(BENCH.z), kept));
 }
+function laps(k: Kit, end: number, kept: number) {
+  // A turned lip keeps runoff out of the lower course.
+  const left = .19;
+  k.paint(tint(Q.steelRed, 0x724c32, 1 - kept));
+  k.quad([left, LAP - .025, .041], [end, LAP - .025, .041], [end, LAP + .016, .012], [left, LAP + .016, .012]);
+  k.paint(Q.rust).quad([left, LAP - .025, 0], [end, LAP - .025, 0], [end, LAP - .025, .041], [left, LAP - .025, .041]);
+  for (let x = SHEET; x < end; x += SHEET) {
+    k.paint(tint(Q.steelRed, 0x4c3026, k.rand() * .52));
+    k.quad([x - .012, PLINTH, .015], [x, PLINTH, .029], [x, LAP, .015], [x - .012, LAP, .001]);
+    k.paint(Q.rust).quad([x, PLINTH, .029], [x + .009, PLINTH, .014], [x + .009, LAP, 0], [x, LAP, .015]);
+  }
+  for (let x = SHEET / 4; x < end; x += SHEET / 2) for (const high of [true, false]) {
+    const y = (high ? LAP + .095 : PLINTH + .112) + .017 * (k.rand() - .5);
+    // The lower screws catch the spray from the paving and bleed first.
+    const stain = k.rand() - kept * .4;
+    if (stain > (high ? .58 : .31)) {
+      const tip = y - (.028 + .057 * stain);
+      k.paint(tint(Q.rust, 0x572f1b, stain)).tri([x - .012, y, .017], [x + .006, tip, .017], [x + .014, y, .017]);
+    }
+    // Square heads between the seams. Only the face reads from the apron.
+    k.paint(stain > .31 ? Q.rust : Q.galv);
+    k.quad([x - .016, y - .008, .02], [x + .008, y - .016, .024], [x + .016, y + .008, .023], [x - .008, y + .016, .019]);
+  }
+}
+
 /** A chain through the handles of the big doors. */
 function chainUp(k: Kit) { const X = H.x1; k.paint(Q.galv).tube([[X + 0.52, Y + 1.25, -22.5], [X + 0.56, Y + 1.08, -22.0], [X + 0.52, Y + 1.25, -21.5]], 0.016, 5).paint(P.brass).box(0.04, 0.09, 0.07, X + 0.56, Y + 0.98, -22); }
 /** A lamp on a bent pipe with a shade like a hat. */

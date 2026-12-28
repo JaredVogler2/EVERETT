@@ -4,6 +4,10 @@
 import { LAND, SPOTS } from '../../../core/places.ts';
 
 export const Y = LAND.bankTop, UP = SPOTS.office.y, H = LAND.hangar;
+/** The bench and doorstep stay on the river wall even after a closure.
+ * Offsets for the bench shoes are measured from the face of the wall. */
+export const BENCH = { z: -3.6, leg: 1.05, out: .42, splay: .147 } as const;
+export const STEP = { z: 5.1, half: .75, toe: .71 } as const;
 /** The ridge runs east to west, so the river sees a gable. */
 export const RIDGE = (H.z0 + H.z1) / 2;
 /** Timber frames every four metres, west to east. */

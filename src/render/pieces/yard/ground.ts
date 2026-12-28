@@ -8,7 +8,7 @@ import { P } from '../palette.ts';
 import { verge } from '../grow.ts';
 import { Q, blot, dip, hash, plate, rod, stripe, tin, tint, tyre, weed } from './bits.ts';
 import { settle, type Fill } from './light.ts';
-import { DOOR, H, SIDE, Y, num } from './plan.ts';
+import { BENCH, DOOR, H, SIDE, STEP, Y, num } from './plan.ts';
 
 /** What the works mixes for itself, grayer for lying out of doors. */
 export const OUT = { slab: { c: 0x87837a, m: M.ground, v: 6, vary: 0.07 }, pale: { c: 0x98938a, m: M.ground, v: 6, vary: 0.05 }, tar: { c: 0x5a564f, m: M.ground, v: 1, vary: 0.06 }, oil: { c: 0x4a4640, m: M.ground, v: 6, vary: 0.05 }, ballast: { c: 0x857c70, m: M.ground, v: 8, vary: 0.08 } } satisfies Record<string, Paint>;
@@ -72,6 +72,37 @@ function soil(k: Kit) {
 /** The court, the apron and the lane to the kitchen. Each slab settled in its own time. */
 /** Sand off the track and off the grass, and in every corner that is out of the wind. */
 const grit = (x: number, z: number): number => { const n = patchy(x, z, 2.2), near = (d: number, w: number) => 1 - ease(0, w, d); return clamp(Math.max(near(Math.abs(x + 251.4), 2.6), near(Math.abs(x - H.x1), 1.1) * (z < -34 || z > 0 ? 1 : 0.5), near(Math.abs(z + 34), 2.4), near(Math.abs(z - 40), 2.8), x < H.x1 ? near(Math.abs(z - H.z1), 0.9) : 0) * (0.3 + 0.9 * n) + 0.34 * ease(0.56, 0.84, n)); };
+/** Under the two permanent fixtures, keep the corners of each pour
+ * and take a few more samples of how much of the sky reaches it. */
+function underneath(k: Kit, a: number, c: number, b: number, e: number, q: (i: number) => number) {
+  const nearBench = c < BENCH.z + 1.6 && e > BENCH.z - 1.6;
+  const legs = [BENCH.z - BENCH.leg, BENCH.z, BENCH.z + BENCH.leg];
+  const shoes = [BENCH.out - BENCH.splay, BENCH.out + BENCH.splay];
+  const stops = (lo: number, hi: number, points: number[]) =>
+    [lo, ...points.filter(z => z > lo + .002 && z < hi - .002).sort((x, y) => x - y), hi];
+  const zs = stops(c, e, nearBench
+    ? legs.flatMap(z => [z - .19, z, z + .19]).concat(BENCH.z - 1.59, BENCH.z + 1.59)
+    : [STEP.z, ...[-1, 1].flatMap(s => [STEP.half, STEP.half + .25, STEP.half + .48].map(d => STEP.z + s * d))]);
+  const xs = stops(a, b, (nearBench ? [.13, ...shoes, BENCH.out, .78, 1.2] :
+    [.13, .45, STEP.toe, STEP.toe + .14, 1.2]).map(x => H.x1 + x));
+  const id = k.wears.id, y00 = q(1), y01 = q(2), y10 = q(3), y11 = q(4);
+  k.net(xs.length - 1, zs.length - 1, (i, j) => {
+    const x = xs[i], z = zs[j], d = x - H.x1;
+    const u = (x - a) / (b - a), v = (z - c) / (e - c);
+    const y = y00 + Math.min(u, v) * (y11 - y00) + (u > v ? (u - v) * (y10 - y00) : (v - u) * (y01 - y00));
+    let dim = 1 - .28 * (1 - ease(.08, .58, d));
+    if (nearBench) {
+      const seat = (1 - ease(.10, .73, Math.abs(d - BENCH.out))) * (1 - ease(.97, 1.59, Math.abs(z - BENCH.z)));
+      dim *= 1 - .44 * seat;
+      for (const l of legs) for (const s of shoes) dim *= .32 + .68 * ease(.04, .19, Math.hypot(d - s, z - l));
+    } else {
+      const edge = Math.hypot(Math.max(0, d - STEP.toe), Math.max(0, Math.abs(z - STEP.z) - STEP.half));
+      dim *= .44 + .56 * ease(.01, .29, edge);
+    }
+    return { p: [x, y, z], n: [0, 1, 0], u: x, v: -z, worn: clamp(wornTo(id, grit(x, z))), dim };
+  });
+}
+
 function slabs(k: Kit, wild: number) {
   const lay = (x0: number, x1: number, z0: number, z1: number, seed: number) => {
     k.paint(JOINT).quad([x0, Y - 0.019, z1], [x1, Y - 0.019, z1], [x1, Y - 0.019, z0], [x0, Y - 0.019, z0]);
@@ -87,7 +118,13 @@ function slabs(k: Kit, wild: number) {
         dip(k.paint({ ...tone, vary: 0.04 })).fan([[a, q(1), e], [m[0] - g2, q(1), e], [n[0], q(2), n[2] - g2], [b, q(3), c], [a, q(4), c]]); k.paint({ ...tone, vary: 0.12 }).tri([m[0] + g2, m[1], e], [b, n[1] - 0.012, e], [n[0], n[1], n[2] + g2]); if (hash(i, j, 8) < wild) weed(k, (m[0] + n[0]) / 2, Y - 0.02, (e + n[2]) / 2, 0.17, 4);
         continue;
       }
-      let turn = 0; slab(k.paint({ ...tone, vary: 0.03 }), a, c, b, e, () => q(1 + turn++), grit);
+      k.paint({ ...tone, vary: 0.03 });
+      if (i === 0 && x0 === H.x1 && ((c < BENCH.z + 1.6 && e > BENCH.z - 1.6) || (c < STEP.z + 1.25 && e > STEP.z - 1.25))) {
+        underneath(k, a, c, b, e, q);
+      } else {
+        let turn = 0;
+        slab(k, a, c, b, e, () => q(1 + turn++), grit);
+      }
       if (hash(i, j, seed + 6) < 0.16 + wild * 0.4) { const n = 1 + Math.floor(hash(i, j, 2) * 3 + wild * 2); for (let t = 0; t < n; t++) weed(k, hash(t, i, j) < 0.5 ? a - g : a + k.rand() * w, Y - 0.03, hash(t, i, j) < 0.5 ? c + k.rand() * d : c - g, 0.1 + k.rand() * (0.1 + wild * 0.22), 4, k.rand() < 0.3 ? Q.weedDry : Q.weed); }
     }
   };
