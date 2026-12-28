@@ -99,3 +99,94 @@ test('a bad WebP cannot block later surfaces or hold the curtain down', async t 
   await tick();
   assert.equal(sheets.take()?.name, 'grain');
 });
+
+test('a change to a larger atlas retires both ready and in-flight small sheets within six slots', async () => {
+  const reads: { side: number; finish: () => void }[] = [];
+  let freed = 0;
+  const sheets = new Sheets((_, side) => new Promise(done => {
+    reads.push({ side, finish: () => done({ width: side || 1056, close() { freed++; } } as ImageBitmap) });
+  }));
+  sheets.resize(528);
+  const names = LAYERS.slice(0, 8);
+  for (const n of names) sheets.add(n, blob);
+  assert.equal(reads.length, 6);
+  assert.ok(reads.every(r => r.side === 528));
+  reads[0].finish(); reads[1].finish();
+  await tick();
+  sheets.resize(528);
+  assert.equal(freed, 0);
+  sheets.resize(0);
+  assert.equal(freed, 2);
+  assert.equal(sheets.resident, 6);
+  assert.equal(reads.length, 8);
+  for (const n of names) sheets.add(n, blob);
+  for (const r of reads.slice(2)) r.finish();
+  await tick();
+  assert.equal(freed, 6);
+  assert.equal(sheets.resident, 6);
+  const seen = new Set();
+  while (sheets.waiting) {
+    for (const r of reads.slice(6)) r.finish();
+    await tick();
+    const s = sheets.take()!;
+    assert.equal(s.img.width, 1056);
+    seen.add(s.name);
+    s.img.close();
+  }
+  assert.deepEqual(seen, new Set(names));
+  assert.equal(freed, 14);
+  assert.equal(reads.length, 14);
+});
+
+test('a browser that rejects resize options can still deliver the original sheet', async t => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'createImageBitmap');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'createImageBitmap', original);
+    else Reflect.deleteProperty(globalThis, 'createImageBitmap');
+  });
+  const options: ImageBitmapOptions[] = [];
+  let freed = 0;
+  Object.defineProperty(globalThis, 'createImageBitmap', {
+    configurable: true,
+    value: async (source: Blob, opt: ImageBitmapOptions) => {
+      assert.equal(source, blob);
+      options.push(opt);
+      if (opt.resizeWidth) throw new TypeError('resize unsupported');
+      return { width: 1056, height: 1056, close() { freed++; } };
+    },
+  });
+  const sheets = new Sheets();
+  sheets.resize(528);
+  sheets.add('grain', blob);
+  await tick();
+  const raw = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  assert.deepEqual(options, [{ ...raw, resizeWidth: 528, resizeHeight: 528, resizeQuality: 'low' }, raw]);
+  const sheet = sheets.take();
+  assert.equal(sheet?.img.width, 1056);
+  assert.equal(sheets.waiting, 0);
+  assert.equal(sheets.resident, 0);
+  sheet.img.close();
+  sheets.close();
+  assert.equal(freed, 1);
+});
+
+test('a failed full-size decode in flight cannot cancel the replacement on a smaller tier', async t => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const sides: number[] = [];
+  const sheets = new Sheets(async (_, side) => {
+    sides.push(side);
+    if (!side) throw Error('original too large');
+    return { width: side, close() {} } as ImageBitmap;
+  });
+  sheets.add('steel', blob);
+  sheets.resize(528);
+  sheets.add('steel', blob);
+  await tick();
+  const next = sheets.take();
+  assert.deepEqual(sides, [0, 528]);
+  assert.equal(next?.img.width, 528);
+  assert.equal(warn.mock.callCount(), 0);
+  next.img.close();
+  assert.equal(sheets.waiting, 0);
+  sheets.close();
+});

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Real WebGL loss while the game is put down. Also swap detail levels
 // with reduced motion and compare against the same held view.
-// node tools/recovery-check.mjs --site dist/game --shots .cache/recovery
+// node tools/recovery-check.mjs --site dist/game --shots .cache/recovery [--high]
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
@@ -13,7 +13,7 @@ import { TOOLS } from './frames.mjs';
 
 const { values: o } = parseArgs({ options: {
   site: { type:'string', default:'dist/game' }, shots: { type:'string' },
-  webkit: { type:'boolean' }, trace: { type:'boolean' }, tier: { type:'string', default:'low' },
+  high: { type:'boolean' }, webkit: { type:'boolean' }, trace: { type:'boolean' }, tier: { type:'string', default:'low' },
 } });
 assert.ok(['medium', 'low'].includes(o.tier));
 const host = await preview({ logLevel:'error', build:{ outDir:resolve(o.site) }, preview:{host:'127.0.0.1',port:0} });
@@ -79,7 +79,8 @@ try {
       return result;
     };
     const render = s.render.bind(s);
-    let snap, draws = 0, first, reference;
+    let snap, draws = 0, first;
+    const references = new Map();
     s.render = dt => { render(dt); draws++; snap = sample(); };
     const take = async name => {
       if (name === 'first') {
@@ -146,13 +147,18 @@ try {
         difference = sum / lum.length;
       }
       const maps = await layers();
-      reference ??= maps;
+      // Low and medium share a size. Compare a restored high atlas
+      // with the one built from the full sheets on the way up.
+      const width = s.matter.a.width;
+      if (!references.has(width)) references.set(width, maps);
+      const reference = references.get(width);
       const changed = maps.flatMap((value, i) => value === reference[i] ? [] : [i]);
-      return {name, ...rest, draws, difference, layers:maps.length, changed};
+      return {name, ...rest, draws, difference, width, layers:maps.length, changed};
     };
     globalThis.take = take;
   }, !!o.trace);
-  for (const name of ['first', 'restored', o.tier === 'low' ? 'medium' : 'low', o.tier, 'restored-again']) {
+  const climb = o.high ? ['high', 'restored-high'] : [];
+  for (const name of ['first', 'restored', o.tier === 'low' ? 'medium' : 'low', ...climb, o.tier, 'restored-again']) {
     const {png, ...frame} = await page.evaluate(name => globalThis.take(name), name);
     if (o.shots) writeFileSync(join(o.shots, name+'.png'), Buffer.from(png.split(',')[1], 'base64'));
     frames.push(frame);
@@ -162,6 +168,10 @@ try {
     assert.equal(frame.t, frames[0].t);
     assert.equal(frame.time, frames[0].time);
     assert.equal(frame.key, frames[0].key);
+    const expected = frame.name === 'restored-high' ? 'high' :
+      ['first', 'restored', 'restored-again'].includes(frame.name) ? o.tier : frame.name;
+    assert.equal(frame.tier, expected);
+    assert.equal(frame.width, expected === 'high' ? 512 : 256);
     assert.equal(frame.scans, 0, 'An upload was left behind at ' + frame.name);
     assert.equal(frame.gl, 0);
     assert.ok(frame.layers > 0 && frame.layers === frames[0].layers);

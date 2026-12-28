@@ -66,6 +66,9 @@ export class Matter {
   resize(size: number, sharp: number) {
     this.sharp = Math.min(sharp, this.r.capabilities.getMaxAnisotropy()); if (size === this.size) { for (const t of [this.a, this.b]) if (t && t.texture.anisotropy !== this.sharp) { t.texture.anisotropy = this.sharp; t.texture.needsUpdate = false; } return; }
     this.a?.dispose(); this.b?.dispose(); this.size = size;
+    // Resize the gutters with the four pictures so the same UVs work
+    // on every tier. Preserve the full scan for the largest array.
+    this.todo.resize(size < N ? 2 * (N + 2 * G) * size / N : 0);
     const make = () => { const t = new WebGLArrayRenderTarget(size, size, LAYERS.length, { depthBuffer: false, format: RGBAFormat, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, wrapS: RepeatWrapping, wrapT: RepeatWrapping, generateMipmaps: false, anisotropy: this.sharp }); return t; };
     this.a = make(); this.b = make();
     // An empty scan has the same value in all four channels. A buffer

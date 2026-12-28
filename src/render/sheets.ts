@@ -3,14 +3,25 @@
 import type { Layer } from './surfaces.ts';
 
 interface Sheet { name: Layer; img: ImageBitmap }
-type Decode = (blob: Blob) => Promise<ImageBitmap>;
-const decode: Decode = b => createImageBitmap(b, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+type Decode = (blob: Blob, side: number) => Promise<ImageBitmap>;
+const raw: ImageBitmapOptions = { premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+const decode: Decode = async (b, side) => {
+  if (side) {
+    try {
+      return await createImageBitmap(b, { ...raw, resizeWidth: side, resizeHeight: side, resizeQuality: 'low' });
+    } catch {
+      // Older implementations can decode WebP but reject resize options.
+    }
+  }
+  return createImageBitmap(b, raw);
+};
 
 export class Sheets {
   private read: Decode;
   private queue = new Map<Layer, Blob>();
   private pending = new Set<Layer>();
-  private ready: Sheet[] = [];
+  private ready: (Sheet & { blob: Blob })[] = [];
+  private side = 0;
   private closed = false;
   private active = 0;
   constructor(read: Decode = decode) { this.read = read; }
@@ -18,11 +29,23 @@ export class Sheets {
   get waiting() { return this.pending.size; }
   get resident() { return this.active + this.ready.length; }
   add(name: Layer, b: Blob) {
-    // A quality change needs every layer drawn into a new array. The source
-    // bitmap doesn't change size, so jobs already under way can be reused.
+    // Rebuilding an array needs each layer once, even when that
+    // layer was already in the queue.
     if (this.closed || this.pending.has(name)) return;
     this.pending.add(name);
     this.queue.set(name, b);
+    this.fill();
+  }
+  /** Width of the four-cell sheet, including its borders. Zero
+   * keeps the original. Never mix two sizes in the new atlas. */
+  resize(side: number) {
+    if (side === this.side || this.closed) return;
+    this.side = side;
+    for (const { name, img, blob } of this.ready) {
+      img.close();
+      this.queue.set(name, blob);
+    }
+    this.ready.length = 0;
     this.fill();
   }
   take(): Sheet | undefined {
@@ -39,13 +62,23 @@ export class Sheets {
     }
   }
   private async open(name: Layer, blob: Blob) {
+    const side = this.side;
     try {
-      const img = await this.read(blob);
+      const img = await this.read(blob, side);
       if (this.closed) img.close();
-      else this.ready.push({ name, img });
+      else if (side !== this.side) {
+        img.close();
+        this.queue.set(name, blob);
+      } else this.ready.push({ name, img, blob });
     } catch (e) {
-      this.pending.delete(name);
-      console.warn('surface', name, e);
+      // A failed job belongs to the tier that requested it. Keep
+      // its replacement queued if we changed tiers in the meantime.
+      if (this.closed) return;
+      if (side !== this.side) this.queue.set(name, blob);
+      else {
+        this.pending.delete(name);
+        console.warn('surface', name, e);
+      }
     } finally { this.active--; this.fill(); }
   }
   close() {
