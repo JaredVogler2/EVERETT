@@ -97,8 +97,14 @@ test('a history can be called anything', () => {
 
 test('through a door and back', () => {
   let doors = 0; for (const seed of [2, 4, 12]) {
-    const g = wander(seed, 'nell', g => g.view.acts.some(a => a.meta === 'fork' && a.with?.door), { most: 200 }).game, was = back(g);
-    for (const a of g.view.acts.filter(a => a.meta === 'fork')) {
+    // Take the seat beside Nell when it opens. Sampling a growing shelf
+    // of stories at random can miss it altogether, testing neither door.
+    const g = wander(seed, 'nell', g => g.view.acts.some(a => a.meta === 'fork' && a.with?.door), {
+      most: 200, fixed: { 'under/drift': 'beside' },
+    }).game, was = back(g);
+    const ways = g.view.acts.filter(a => a.meta === 'fork');
+    assert.deepEqual(ways.map(a => a.id), ['say', 'fore']);
+    for (const a of ways) {
       refused(g, still(g), 'going in with far too much', () => quickly(g.enter(a.id, 'x'.repeat(9000)))); quickly(g.enter(a.id)); doors++; const id = g.here; assert.notEqual(id, 'a'); assert.equal(g.list().find(b => b.id === id)!.opens, a.with!.door);
       wander(seed, '', (_, s) => s.length > 3, { game: g, from: 500 }); const now = g.digest(); assert.equal(fromAnswers(g.save()), now); assert.equal(quickly(Game.open(rig(), g.save(), g.shelves())).digest(), now); const mid = quickly(g.fork(1)); assert.equal(g.list().find(b => b.id === mid)!.opens, a.with!.door); assert.equal(fromAnswers(g.save()), g.digest());
       quickly(g.visit('a')); assert.equal(g.drop(id), false); assert.equal(g.drop(mid), true); assert.equal(g.drop(id), true); assert.deepEqual(back(g), was);
