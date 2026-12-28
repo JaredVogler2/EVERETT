@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Offline build-program reader. It never submits a prompt, spends credits or
 // treats a file's existence as evidence of a good game.
-import {readFileSync, readdirSync, existsSync} from 'node:fs';
+import {readFileSync, readdirSync, existsSync, globSync} from 'node:fs';
+import {checkLinks} from './evidence-links.mjs';
 import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 const base=fileURLToPath(new URL('..',import.meta.url));
@@ -29,18 +30,17 @@ const phases=names.map((file,index)=>{
   check(file.startsWith(id+'-') && body.startsWith('# '+id+' · ') && body.includes('## Build') && body.includes('## Prove it'),'Malformed brief '+file);
   return {id,file,body,status:records.get(id)??'open',title:body.split('\n')[0].slice(2)};
 });
-for(const f of ['prompts/README.md','AGENTS.md','START_HERE.md','README.md','PROGRESS.md',...['vision','simulation','people','butterfly','review'].map(n=>'directors-book/'+n+'.md')]){
-  const md=content(f).replace(/^\x60{3}[\s\S]*?^\x60{3}/gm,'');
-  for(const [,link] of md.matchAll(/\]\(([^)]+)\)/g)){
-    if(/^(https?:|mailto:|#)/.test(link))continue;
-    const path=fileURLToPath(new URL(link,new URL('../'+f,import.meta.url)));
-    check(existsSync(path),'Broken local link in '+f+' → '+link);
-  }
-}
+const books=['vision','simulation','people','butterfly','review','visual-excellence'];
+const pages=[...new Set([
+  'prompts/README.md','AGENTS.md','START_HERE.md','README.md','PROGRESS.md',
+  ...books.map(n=>'directors-book/'+n+'.md'),
+  ...globSync(['*.md','{prompts,directors-book,docs,evidence,showcase,study,test}/**/*.md'],{cwd:base}),
+])];
+const links=checkLinks(base,pages);
 const open=phases.filter(p=>p.status!=='passed');
 const mode=process.argv[2];
 if(mode==='--next') console.log(open[0]?.body??'All gates have recorded evidence. Re-audit against the current build.');
-else if(mode==='--check') console.log('Valid briefs, links and ledger · '+phases.length+' phases');
+else if(mode==='--check') console.log('Valid briefs, links and ledger · '+phases.length+' phases · '+links+' local links in '+pages.length+' documents');
 else if(mode==='--release'){
   if(open.length){console.error('Open gates: '+open.map(p=>p.id).join(', '));process.exitCode=1;}
   else console.log('Evidence index complete. Inspect actual results before recommending release.');
