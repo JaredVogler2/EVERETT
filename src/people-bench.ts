@@ -35,7 +35,7 @@ interface Scene {
   /** Stand-in scenery: a floor function, boxes [w,h,d,x,y,z,color?] and dots. */ ground?: 'flat' | 'ramp' | 'stairs'; boxes?: number[][]; dots?: V3[];
   /** People in the rest pose, with movements of the face by name and eyes turned [left, down] in degrees. */
   rest?: (Who & { act?: Record<string, number>; eyes?: [number, number] })[];
-  /** People who move. `do` is a list of [seconds, verb, ...]: place x y z face stance seat · walk [[x,y,z]..] gait v · turn face s · stance name seat s · act name {..} · gaze [x,y,z] · reach hand [x,y,z] s · hold hand prop grip · speak s energy · mood {..} · stop · deck {x,z,yaw} */
+  /** People who move. `do` is a list of [seconds, verb, ...]: place x y z face stance seat · walk [[x,y,z]..] gait v · turn face s · stance name seat s · clasp 0..8 · act name {..} · gaze [x,y,z] · reach hand [x,y,z] s · hold hand prop grip · speak s energy · mood {..} · stop · deck {x,z,yaw} */
   figs?: (Who & { stance?: string; seat?: number; mood?: Record<string, number>; do?: Script; sky?: number; wheel?: { y: number; z: number; r: number; tilt: number } })[];
   /** Your own hands, seen from `cam`. `do` as above, with: reach hand [x,y,z] grip {seconds,normal,roll,size} · drag hand [x,y,z] s · grip hand grip s · hold hand prop {grip,near,tilt} · leave hand s · rest {L,R} grip · cam from to */
   own?: { id?: number; age?: number; look?: Partial<Look>; seed?: number; sky?: number; do?: Script };
@@ -43,7 +43,14 @@ interface Scene {
   at?: number; times?: number[]; cols?: number; cell?: [number, number]; follow?: boolean; clean?: boolean;
 }
 const RAD = Math.PI / 180, wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-const stage = new Stage(document.querySelector('canvas')!, { preserve: true, mill: () => new MillWorker() }); await stage.dress(); while (stage.matter.waiting) stage.matter.tend(8);
+const stage = new Stage(document.querySelector('canvas')!, { preserve: true, mill: () => new MillWorker() }); await stage.dress();
+// Uploading a sheet releases a slot for the next asynchronous bitmap decode.
+// Let that promise run before asking for more, including on a fast local server.
+while (stage.matter.waiting || stage.woods.waiting) {
+  stage.matter.tend(8);
+  stage.woods.tend();
+  await wait(5);
+}
 stage.water.mesh.removeFromParent(); stage.water.enabled = false;
 const mat = paintMaterial(), world = new Group(), folk = new Group(); stage.scene.add(world, folk); const hands = new Hands(); stage.scene.add(hands.root); hands.camera = stage.camera;
 
@@ -87,6 +94,16 @@ const cast: Cast[] = [];
 function act(c: Cast, verb: string, a: unknown[]) {
   const f = c.fig, v = (x: unknown) => new Vector3(...x as V3), aim = (o: Record<string, unknown> = {}) => ({ ...o, ...(o.at ? { at: v(o.at) } : {}) });
   switch (verb) {
+    case 'clasp': {
+      // Settle either order of the two arms in the same instant. Keep the
+      // character's usual decision about when to let go on subsequent ticks.
+      const way = Number(a[0]);
+      if (!Number.isInteger(way) || way < 0 || way > 8) throw Error('Expected a hand position from 0 through 8');
+      f.puppet.mind.rest = way;
+      f.puppet.mind.restW = way ? 1 : 0;
+      f.update(0); f.update(0);
+      break;
+    }
     case 'place': f.place(new Vector3(a[0] as number, a[1] as number, a[2] as number), (a[3] as number ?? 0) * RAD, a[4] as never, a[5] as number); break; case 'walk': f.walk((a[0] as V3[]).map(v), a[1] as never, a[2] as number); break; case 'turn': f.turn((a[0] as number) * RAD, a[1] as number); break; case 'stance': f.stance(a[0] as never, a[1] as number, a[2] as number); break; case 'stop': f.stop(); break;
     case 'act': f.act(a[0] as never, aim(a[1] as never) as never); break; case 'gaze': f.gaze(a[0] ? v(a[0]) : null); break; case 'reach': f.reach(a[0] as never, a[1] ? v(a[1]) : null, a[2] as number); break; case 'hold': f.hold(a[0] as never, a[1] ? prop(a[1] as string) : null, a[2] as never); break; case 'speak': f.speak(a[0] as number, a[1] as number, a[2] as string); break; case 'mood': f.mood(a[0] as never); break;
     case 'deck': { const d = a[0] as { x?: number; z?: number; yaw?: number }; c.deck.position.set(d.x ?? 0, 0, d.z ?? 0); c.deck.rotation.y = (d.yaw ?? 0) * RAD; break; }

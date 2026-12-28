@@ -14,7 +14,7 @@ import { AX, AY, AZ, FOOT, FPITCH, FROLL, FYAW, HOLD, PRINT, Stride, TOE, type G
 import type { ActOptions, Gait, Side, Stance } from './types.ts';
 import type { Mood } from './feel.ts';
 import { Mind } from './mind.ts';
-import { poseBody, poseArm, riseTime } from './stances.ts';
+import { poseBody, poseArm, bow, releaseArc, riseTime } from './stances.ts';
 import { ACTS, type Move } from './acts.ts';
 import { aim, arc, BEND, FOL, GOAL, LEGN, LEVEL, NC, PITCH, ROLL, SIDE, SPIN, TWIST, UPL, X, Y, YAW, Z, type Aim, type Held } from './parts.ts';
 
@@ -34,12 +34,16 @@ class Carry {
 class CarryArm {
   readonly last = new Float64Array(GOAL); private vel = new Float64Array(GOAL); private o = new Float64Array(GOAL); private v = new Float64Array(GOAL); private r0 = new Float64Array(3); private rt = 0; cut = false; fresh = true; quiet = true; w = 11;
   from(was: CarryArm) { this.last.set(was.last); this.vel.set(was.vel); this.fresh = was.fresh; this.cut = true; }
-  run(a: Arr, dt: number): void {
+  private around = 0;
+  run(a: Arr, dt: number, through: number, side: number): void {
+    if (this.cut) this.around = through;
     const { last, vel, o, v, r0 } = this; if (this.fresh) { last.set(a); vel.fill(0); o.fill(0); v.fill(0); this.fresh = this.cut = false; this.quiet = true; return; }
     if (this.cut) { for (let i = 0; i < GOAL; i++) { o[i] = last[i] - a[i]; v[i] = i < 3 ? clamp(vel[i], -3, 3) : 0; } this.cut = false; this.quiet = false; this.rt = 0; Q1[0] = -a[6]; Q1[1] = -a[7]; Q1[2] = -a[8]; Q1[3] = a[9]; qmul(Q1, 4, last, 6, Q1, 0); const s = Q1[7] < 0 ? -1 : 1, l = Math.sqrt(Q1[4] * Q1[4] + Q1[5] * Q1[5] + Q1[6] * Q1[6]), g = l > 1e-7 ? 2 * Math.atan2(l, s * Q1[7]) * s / l : 0; r0[0] = Q1[4] * g; r0[1] = Q1[5] * g; r0[2] = Q1[6] * g; }
     if (!this.quiet) {
       const w = this.w, e = Math.exp(-w * dt); let most = 0; for (let i = 0; i < GOAL; i++) { if (i > 5 && i < 10) continue; const c = v[i] + w * o[i]; o[i] = (o[i] + c * dt) * e; v[i] = (v[i] - w * c * dt) * e; a[i] += o[i]; const m = Math.abs(o[i]) + Math.abs(v[i]) * 0.1; if (m > most) most = m; }
-      this.rt += dt; const k = (1 + w * this.rt) * Math.exp(-w * this.rt), x = r0[0] * k, y = r0[1] * k, z = r0[2] * k, l = Math.sqrt(x * x + y * y + z * z); if (l > 1e-6) { qaxis(Q1, 0, x / l, y / l, z / l, l); qmul(a, 6, Q1, 0, a, 6); } if (most < 1e-5 && l < 1e-5) this.quiet = true;
+      this.rt += dt; const k = (1 + w * this.rt) * Math.exp(-w * this.rt), x = r0[0] * k, y = r0[1] * k, z = r0[2] * k, l = Math.sqrt(x * x + y * y + z * z); if (l > 1e-6) { qaxis(Q1, 0, x / l, y / l, z / l, l); qmul(a, 6, Q1, 0, a, 6); }
+      bow(a, side, this.around, k);
+      if (most < 1e-5 && l < 1e-5) this.quiet = true;
     }
     if (dt > 0) for (let i = 0; i < GOAL; i++) { vel[i] = (a[i] - last[i]) / dt; last[i] = a[i]; }
   }
@@ -254,10 +258,53 @@ export class Puppet {
   waist(y: number) { return (section(this.body, y * 1000)[0] + 14) / 1000; }
 
   /** An arm left to hang, or swung. Angles in radians, in the gesture frame. */
-  hang(s: 0 | 1, g: Arr, swing: number, out: number, elbow: number, inward: number, twist: number, flex: number, curl: Hold): void {
+  hang(s: 0 | 1, g: Arr, swing: number, out: number, elbow: number, inward: number, twist: number, flex: number, curl: Hold, free = false): void {
     const L = this.rig.arms[s], ca = Math.cos(out), sa = Math.sin(out), cw = Math.cos(swing), sw = Math.sin(swing), ux = sa, uy = -ca * cw, uz = ca * sw, mx = -ca, my = -sa * cw, mz = sa * sw, ci = Math.cos(inward), si = Math.sin(inward), bx = si * mx, by = ci * sw + si * my, bz = ci * cw + si * mz, ce = Math.cos(elbow), se = Math.sin(elbow), vx = ce * ux + se * bx, vy = ce * uy + se * by, vz = ce * uz + se * bz;
     this.dir(s, L.l1 * ux + L.l2 * vx, L.l1 * uy + L.l2 * vy, L.l1 * uz + L.l2 * vz, g, 0); this.dir(s, -bx, -by, -bz, g, 3); const ct = Math.cos(twist), st = Math.sin(twist), qx = ct * mx - st * bx, qy = ct * my - st * by, qz = ct * mz - st * bz, cf = Math.cos(flex), sf = Math.sin(flex);
     this.dir(s, vx * cf + qx * sf, vy * cf + qy * sf, vz * cf + qz * sf, V1, 0); this.dir(s, -qx, -qy, -qz, V1, 3); this.mitts[s].lay(V1[0], V1[1], V1[2], V1[3], V1[4], V1[5], g, 6); this.curls(s, g, curl);
+    if (!free) return;
+    this.dir(s, ux, uy, uz, V1, 6);
+    this.dir(s, vx, vy, vz, V1, 9);
+    this.sleeve(s, g, V1);
+  }
+
+  /** Make room for a free swing. The shoulder turns with the chest, the coat
+   * follows the pelvis, and a knee can be well out to one side on a turn.
+   * Keep each segment's length and swing in the plane of travel. Let the
+   * arm come in across the body again once it clears the front of the coat. */
+  private sleeve(s: 0 | 1, g: Arr, v: Arr): void {
+    const { u, rig, body: b } = this, k = s ? -1 : 1, j = s * 3, P = rig.P, { l1, l2 } = rig.arms[s];
+    const x = k * (this.S0[j] - P[0]), z = this.S0[j + 2] - P[2];
+    const hip = (s ? B.hipR : B.hipL) * 3, knee = hip + 6;
+    const turn = .72 * Math.max(0, k * (P[knee] - P[hip]));
+    const run = this.mode === 2 ? this.style.run : 0;
+    const cuff = Math.min(.12 * u, b.rWri / 1000 + (.031 + this.me.skirt * .054) * u);
+    const high = ramp(-.35, -.06, (P[knee + 1] - P[hip + 1]) / u);
+    const ahead = Math.max(0, P[knee + 2] - P[hip + 2]) * high;
+    const wrist = this.waist(b.hipY / 1000 + .02 * u) + cuff + ((this.mode === 2 ? .033 : .018) + .018 * run) * u + turn
+      - .24 * u * ramp(.17, .485, Math.max(-z - g[2], z + g[2] - ahead) / u);
+    const sleeve = clamp(1.25 * (b.rWri / 1000 - .034 * u), 0, .018 * u);
+    const elbow = sleeve - (this.mode === 2 ? 0 : .015 * u) + Math.max(this.waist(b.waistY / 1000) + .1 * u, this.waist(b.hipY / 1000) + .07 * u)
+      - .20 * u * ramp(.13, .35, Math.abs(z + v[8] * l1) / u);
+    if (x + k * g[0] >= wrist && x + k * v[6] * l1 >= elbow) return;
+
+    // v[6..8] is the upper arm and v[9..11] the forearm, in root space.
+    const a = Math.min(.76, Math.max(k * v[6], (elbow - x) / l1));
+    const w = Math.min(.84, Math.max((Math.max(k * g[0], wrist - x) - l1 * a) / l2, k * v[9] - .15));
+    const arm = Math.sqrt((1 - a * a) / Math.max(.0001, 1 - v[6] * v[6]));
+    const fore = Math.sqrt((1 - w * w) / Math.max(.0001, 1 - v[9] * v[9]));
+    const ax = k * a, ay = arm * v[7], az = arm * v[8], wx = k * w, wy = fore * v[10], wz = fore * v[11];
+    g[0] = l1 * ax + l2 * wx; g[1] = l1 * ay + l2 * wy; g[2] = l1 * az + l2 * wz;
+    const dot = ax * wx + ay * wy + az * wz;
+    const d = Math.sqrt(Math.max(0, 1 - dot * dot));
+    if (d > .001) {
+      g[3] = (dot * ax - wx) / d; g[4] = (dot * ay - wy) / d; g[5] = (dot * az - wz) / d;
+    }
+
+    // Bring the fingers round by the same angle as the forearm.
+    const len = Math.hypot(v[10], v[11]) || 1;
+    qaxis(Q1, 0, 0, v[11] / len, -v[10] / len, Math.asin(wx) - Math.asin(clamp(v[9], -1, 1)));
+    qmul(g, 6, Q1, 0, g, 6);
   }
 
   // ---- every frame ----------------------------------------------------------
@@ -334,7 +381,11 @@ export class Puppet {
     const u = glide(0.04, 0.94, this.turnover); for (let i = 0; i < 2; i++) {
       const s = i as 0 | 1, g = this.G[i], h = this.held[i]; poseArm(this, s, g); if (this.turnover < 1) arc(g, this.G0[i], g, u); this.Gs[i].set(g);
       if (h) { this.heldW[i] = Math.min(1, this.heldW[i] + dt / 0.5); carry(this, s, h, G1); arc(g, g, G1, glide(0, 1, this.heldW[i])); } else this.heldW[i] = 0;
-      if (this.Aw[i] > 0) arc(g, g, this.A[i], Math.min(1, this.Aw[i])); this.easeG[i].run(g, dt); this.play?.arm(this, s, g, dt);
+      if (this.Aw[i] > 0) arc(g, g, this.A[i], Math.min(1, this.Aw[i]));
+      const ease = this.easeG[i];
+      const free = ease.cut && this.mode === 2 && !h && !this.play && this.Aw[i] <= 0 && this.goW[i] <= 0;
+      ease.run(g, dt, free ? releaseArc(this, s) * this.mind.restW : 0, i ? -1 : 1);
+      this.play?.arm(this, s, g, dt);
       if (this.goW[i] > 0) { this.settleOn(s, 1, this.go[i].p, 0, G1); arc(g, g, G1, this.goW[i]); }
       // A raised arm takes its shoulder up with it, and a stretched one brings it forward.
       const a = (rig.arms[i].i + 1) * 3, j = i * 3, l = Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]) || 1, wx = this.S0[j] + g[0], wy = this.S0[j + 1] + g[1], wz = this.S0[j + 2] + g[2], up = DROP * ramp(-0.9, -0.45, g[1] / l) + 0.34 * ramp(-0.35, 0.95, g[1] / l) * ramp(0.4, 0.9, l / this.arm), fo = 0.16 * ramp(0.1, 0.9, g[2] / l) * ramp(0.6, 1, l / this.arm);

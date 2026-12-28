@@ -86,38 +86,120 @@ export function poseArm(p: Puppet, s: 0 | 1, g: Arr): void {
   const J = p.rig.J, wide = p.waist(J[B.hipL * 3 + 1] + 0.02) + (b.rWri + 12) / 1000, sx = J[(B.clavL + 2) * 3], out = Math.max(0.035, Math.asin(clamp((wide - 0.02 - sx) / (p.arm + 0.05), -0.2, 0.6))) + 0.012 + 0.02 * b.b;
   if (p.mode === 2) {
     const st = p.st, y = p.style, amp = Math.sqrt(clamp(st.speed / st.m.v, 0, 1.12)) * p.mind.heart.pace(SWING), th = Math.PI * (st.phi + (st.side(0) === 0 ? 0 : 1)) - 0.22 - 0.1 * y.run, f = (s ? 1 : -1) * Math.cos(th) * amp, still = p.held[s] ? 0.4 : 1, swing = f * y.arm * still * (f > 0 ? 1.08 : 0.92) - 0.05 * (1 - y.run) + 0.10 * y.run - (p.C[PITCH] + p.C[BEND]) * 0.25, bent = y.elbow * mix(0.55, 1, amp) + y.arm * 0.55 * Math.max(0, f) * (1 - y.run) - 0.32 * f * y.run * -1 + 0.08;
-    p.hang(s, g, swing, out + 0.02 * y.run + 0.16 * clamp((6 - me.age) / 3, 0, 1), bent, y.cross + 0.18 * Math.max(0, f), 0.32 - 0.3 * y.run, 0.05 + 0.08 * f, y.run > 0 ? 'loose' : 'rest'); return;
+    p.hang(s, g, swing, out + 0.02 * y.run + 0.16 * clamp((6 - me.age) / 3, 0, 1), bent, y.cross + 0.18 * Math.max(0, f), 0.32 - 0.3 * y.run, 0.05 + 0.08 * f, y.run > 0 ? 'loose' : 'rest', true); return;
   }
   if (p.pose === 'lie') { lying(p, s, g); return; } if (p.pose === 'drive' || p.pose === 'helm') { steering(p, s, g); return; }
   if (p.pose === 'lean' && p.seat >= 0) { railing(p, s, g); return; }
   if (p.pose === 'kneel' || p.pose === 'crouch') { onLeg(p, s, g, p.pose === 'crouch' ? 0.86 : 0.72, 0.0); return; }
   if (sit) { lap(p, s, g); return; }
-  const w = p.mind.weight, breathe = p.mind.breath * 0.012, sway = p.mind.drift(s) * 0.02; const way = p.mind.rest; p.hang(s, g, 0.05 + sway + 0.02 * k * w - p.C[BEND] * 0.1, out + breathe + 0.035 * tight, 0.17 + 0.10 * own(60) + 0.12 * tight + 0.10 * me.old, 0.25, 0.30 + 0.25 * own(61), 0.07, 'rest');
-  const r = p.mind.restW; if (way === 0 || r <= 0) return; G2.set(g); clasp(p, s, G3, way); arc(g, G2, G3, r);
+  const w = p.mind.weight, breathe = p.mind.breath * 0.012, sway = p.mind.drift(s) * 0.02; const way = p.mind.rest; p.hang(s, g, 0.05 + sway + 0.02 * k * w - p.C[BEND] * 0.1, out + breathe + 0.035 * tight, 0.17 + 0.10 * own(60) + 0.12 * tight + 0.10 * me.old, 0.25, 0.30 + 0.25 * own(61), 0.07, 'rest', true);
+  const r = p.mind.restW;
+  if (way === 0 || r <= 0) return;
+  G2.set(g);
+  clasp(p, s, G3, way);
+  arc(g, G2, G3, r);
+  if (r < 1) {
+    bow(g, k, releaseArc(p, s), r);
+    if (way === 5) g[0] += k * .08 * u * 4 * r * (1 - r);
+    if (way === 7) g[0] += k * .018 * u * 4 * r * (1 - r);
+  }
 }
 const G2 = new Float64Array(16), G3 = new Float64Array(16);
 const v = new Float64Array(12);
-/** A hand round the other arm, f of the way from its shoulder to its elbow, wherever that arm is: palm on the front of it, fingers going round behind. */
-function holdArm(p: Puppet, s: 0 | 1, f: number, g: Arr): void {
-  const P = p.rig.P, i = p.rig.arms[s ? 0 : 1].i, a = (i + 1) * 3, b = (i + 3) * 3, u = p.u, k = s ? -1 : 1, thick = (0.040 + 0.012 * p.body.b + 0.010 * p.body.r) * u, x = mix(P[a], P[b], Math.min(1, f)), y = mix(P[a + 1], P[b + 1], Math.min(1, f)) - Math.max(0, f - 1) * 0.5 * u, z = mix(P[a + 2], P[b + 2], Math.min(1, f));
-  p.dir(s, -0.84, 0.06, -0.50, v, 3); p.dir(s, -0.48, 0.10, 0.86, v, 6); p.dir(s, 0.55, -0.72, -0.40, v, 9); p.touch(s, 0, x + k * thick * 0.35, y, z + thick, 'palm', v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], 'loose', g);
+/** One hand cups the other elbow. Follow the elbow even while the other
+ * hand rises to the face, with the palm in front and fingers round behind. */
+function holdElbow(p: Puppet, s: 0 | 1, g: Arr): void {
+  const { rig, body, u } = p, k = s ? -1 : 1;
+  const b = (rig.arms[1 - s].i + ARM.elb) * 3, P = rig.P;
+  const thick = (.040 + .012 * body.b + .010 * body.r) * u;
+  p.dir(s, -.84, .06, -.50, v, 3);
+  p.dir(s, -.48, .10, .86, v, 6);
+  p.dir(s, 1, -.76, .85, v, 9);
+  p.touch(s, 0, P[b] + k * thick * .35, P[b + 1] - .01 * u, P[b + 2] + thick, 'palm',
+    v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], 'loose', g);
 }
-/** Ways of not knowing what to do with your hands. 1 clasped in front, 2 behind, 3 pockets, 4 one pocket, 5 holding the other elbow, 6 thumb in the belt, 7 fists, 8 arms round oneself. */
+
+/** Move a free hand round the torso. A clasp behind the back must first
+ * swing out past the hip. Keep the pole on the same side as the elbow. */
+export function bow(g: Arr, side: number, distance: number, t: number): void {
+  if (!distance) return;
+  const z = distance * 4 * t * (1 - t), out = Math.abs(z);
+  g[0] += side * out * (distance < 0 ? 1.04 : .78);
+  g[1] += out * .26;
+  g[2] += z;
+  g[3] += side * out * 3.65;
+}
+
+/** A clasp behind the back must open behind it. A hand on a pocket
+ * only needs to come out a little. Use the same sides as clasp below. */
+export function releaseArc(p: Puppet, s: 0 | 1): number {
+  const h = p.me.lefty ? 1 - s : s, u = p.u;
+  switch (p.mind.rest) {
+    case 1: case 8: return .195 * u;
+    case 2: return -.195 * u;
+    case 3: return .06 * u;
+    case 4: return h ? .06 * u : 0;
+    case 5: return (h ? .025 : .242) * u; // The held elbow lifts a little as the other hand lets go.
+    case 6: return h ? .14 * u : 0;
+    default: return 0;
+  }
+}
+
+// Palm direction, back of the hand and elbow pole in the body's own frame.
+// Keep these out of the per-frame loop.
+type Direction = [number, number, number];
+const A1: Direction = [-.72, -.62, .25], N1: Direction = [.3, .12, .95];
+const A2: Direction = [-.86, -.35, .15], N2: Direction = [.1, .1, 1];
+const A3: Direction = [-.8, -.55, -.1], N3: Direction = [.05, .1, 1];
+const A4: Direction = [-.03, -.88, .48], N4: Direction = [.93, 0, -.1];
+const A6: Direction = [-.35, -.9, .1], N6: Direction = [.5, 0, .85];
+const A8: Direction = [-.97, .1, -.12], N8: Direction = [-.35, .05, .93];
+const front: Direction = [1.03, -.52, 1.05], behind: Direction = [1.2, -.14, -.92], side: Direction = [1.06, -.2, -.98];
+
+function palm(p: Puppet, s: 0 | 1, g: Arr, bone: number, x: number, y: number, z: number,
+  a: Direction, n: Direction, e: Direction, curl: 'rest' | 'loose' | 'cradle' | 'hook') {
+  p.on(bone, s, x, y, z, v, 0);
+  p.dir(s, a[0], a[1], a[2], v, 3);
+  p.dir(s, n[0], n[1], n[2], v, 6);
+  p.dir(s, e[0], e[1], e[2], v, 9);
+  p.touch(s, 0, v[0], v[1], v[2], 'palm', v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], curl, g);
+}
+
+/** The palms meet in front of the clothing. A toddler's shorter reach
+ * brings the clasp higher. Use the same handedness as releaseArc. */
 function clasp(p: Puppet, s: 0 | 1, g: Arr, way: number) {
-  const b = p.body, J = p.rig.J, h = p.me.lefty ? 1 - s : s, k = s ? -1 : 1, hy = J[B.hipL * 3 + 1], u = p.u, keep = p.held[s] ? 1 : 0, F = p.F; void F; if (keep) { g.set(G2); return; }
-  const go = (bone: number, x: number, y: number, z: number, tool: 'palm' | 'wrist' | 'grip' | 'tips', a: [number, number, number], n: [number, number, number], e: [number, number, number], c: 'rest' | 'loose' | 'cradle' | 'wrap' | 'hook' | 'palm') => { p.on(bone, s, x, y, z, v, 0); p.dir(s, a[0], a[1], a[2], v, 3); p.dir(s, n[0], n[1], n[2], v, 6); p.dir(s, e[0], e[1], e[2], v, 9); p.touch(s, 0, v[0], v[1], v[2], tool, v[3], v[4], v[5], v[6], v[7], v[8], v[9], v[10], v[11], c, g); };
-  if (way === 7) { p.hang(s, g, 0.10, 0.10 + 0.05 * p.mind.tight, 0.34, 0.25, 0.42, 0.10, 'fist'); return; }
-  const wring = way === 1 ? p.mind.heart.w[1] * 0.011 * u * Math.sin(p.clock * 3.1 + p.me.luck(44) * 6) * (0.5 + 0.5 * Math.sin(p.clock * 0.53)) : 0;
-  if (way === 1) { const z = p.belly(hy + 0.02 * u) + 0.045 * u; if (h) go(B.hips, -0.012 * u + wring, hy + 0.005 * u, z, 'palm', A1, N1, E1, 'loose'); else go(B.hips, -0.03 * u - wring, hy + 0.012 * u + wring * 0.5, z + 0.03 * u, 'palm', A2, N2, E1, 'cradle'); }
-  else if (way === 8) { const wy = p.body.waistY / 1000, y = h ? wy + 0.085 * u : wy + 0.005 * u; if (h) holdArm(p, s, 0.70, g); else go(B.spine, -p.waist(wy) * 0.62, y, p.belly(wy) + 0.018 * u, 'palm', A7, N7, E1, 'cradle'); }
-  else if (way === 2) { const z = p.back(hy + 0.06 * u) - 0.035 * u; if (h) go(B.hips, -0.02 * u, hy + 0.05 * u, z, 'palm', A3, N3, E2, 'loose'); else go(B.hips, -0.03 * u, hy + 0.055 * u, z - 0.03 * u, 'palm', A3, N3, E2, 'cradle'); }
-  else if (way === 3 || way === 4 && h) { const x = p.waist(hy - 0.02 * u); go(B.hips, x * 0.83, hy - 0.035 * u, p.belly(hy) * 0.36, 'palm', A4, N4, E3, 'rest'); }
-  else if (way === 5) { if (h) p.hang(s, g, 0.03, 0.05, 0.2, 0.25, 0.4, 0.06, 'rest'); else holdArm(p, s, 1.02, g); }
-  else if (way === 6 && h) { const y = b.waistY / 1000 - 0.03 * u; go(B.hips, p.waist(y) * 0.8, y, p.belly(y) * 0.7, 'palm', A6, N6, E3, 'hook'); } else g.set(G2);
-  void k;
+  if (p.held[s]) { g.set(G2); return; }
+  const { body, u, me } = p, h = me.lefty ? 1 - s : s;
+  const hy = p.rig.J[B.hipL * 3 + 1], wy = body.waistY / 1000;
+  const small = clamp((6 - me.age) / 3, 0, 1);
+  if (way === 1) {
+    const wring = p.mind.heart.w[1] * .011 * u * Math.sin(p.clock * 3.1 + me.luck(44) * 6) * (.5 + .5 * Math.sin(p.clock * .53));
+    const z = p.belly(hy + .06 * u) + (.113 + .042 * small) * u;
+    if (h) palm(p, s, g, B.hips, -.012 * u + wring, hy + (.122 + .075 * small) * u, z, A1, N1, front, 'loose');
+    else palm(p, s, g, B.hips, -.03 * u - wring, hy + (.129 + .075 * small) * u + wring * .5, z + .03 * u, A2, N2, front, 'loose');
+  } else if (way === 2) {
+    const z = p.back(hy + .06 * u) - .105 * u;
+    if (h) palm(p, s, g, B.hips, -.02 * u, hy + .122 * u, z, A3, N3, behind, 'loose');
+    else palm(p, s, g, B.hips, -.03 * u, hy + .127 * u, z - .03 * u, A3, N3, behind, 'cradle');
+  } else if (way === 3 || way === 4 && h) {
+    // Fingers at the edge of the pocket. There is no hole in the cloth.
+    const x = p.waist(hy - .02 * u) + (.031 + .05 * me.kid + .02 * me.skirt) * u;
+    palm(p, s, g, B.hips, x, hy + .018 * u, p.belly(hy) * .92, A4, N4, side, 'rest');
+  } else if (way === 5) {
+    if (h) p.hang(s, g, 1.02 + .235 * small, .055, 1.94, .64, .42, .08, 'rest');
+    else holdElbow(p, s, g);
+  } else if (way === 6 && h) {
+    const y = wy - .03 * u;
+    palm(p, s, g, B.hips, p.waist(y) * .9, y, p.belly(y) + .073 * u, A6, N6, side, 'hook');
+  } else if (way === 7) {
+    p.hang(s, g, .1, .1 + .05 * p.mind.tight, .34, .25, .42, .1, 'fist', true);
+  } else if (way === 8) {
+    // One forearm over the other. Bind both to the spine so they cannot
+    // chase each other's previous pose on a turn.
+    const y = wy + ((h ? .155 : .055) + .04 * small) * u;
+    palm(p, s, g, B.spine, -p.waist(wy) * .7, y, p.belly(y) + (.128 + .006 * small) * u, A8, N8, front, 'loose');
+  } else g.set(G2);
 }
-const A1: [number, number, number] = [-0.72, -0.62, 0.25], N1: [number, number, number] = [0.3, 0.12, 0.95], A2: [number, number, number] = [-0.86, -0.35, 0.15], N2: [number, number, number] = [0.1, 0.1, 1], A3: [number, number, number] = [-0.8, -0.55, -0.1], N3: [number, number, number] = [0.05, 0.1, 1], A4: [number, number, number] = [-0.12, -0.92, 0.32], N4: [number, number, number] = [0.93, 0, -0.1], A7: [number, number, number] = [-0.97, 0.10, -0.12], N7: [number, number, number] = [-0.35, 0.05, 0.93], A6: [number, number, number] = [-0.35, -0.9, 0.1], N6: [number, number, number] = [0.5, 0, 0.85];
-const E1: [number, number, number] = [0.55, -0.7, -0.45], E2: [number, number, number] = [0.8, -0.35, -0.5], E3: [number, number, number] = [0.75, -0.2, -0.65];
 
 /** A palm on a thigh, f of the way to the knee. */
 export function onLeg(p: Puppet, s: 0 | 1, g: Arr, f: number, inside: number): void {

@@ -3,6 +3,7 @@
 //   node tools/people-shot.mjs out.png '{"cam":{"from":[0,1.5,2],"to":[0,1.4,0]},"figs":[{"id":4}]}' [--w 960 --h 600]
 // Several at once, in one page: node tools/people-shot.mjs --list shots.json   [{ "out": "a.png", "s": {...}, "w": 960, "h": 600 }]
 import { chromium } from 'playwright';
+import { angle, slow } from './gl.mjs';
 import {createServer} from 'vite';
 import {readFileSync, writeFileSync} from 'node:fs';
 
@@ -11,14 +12,15 @@ const w=Number(flag('w',960)), h=Number(flag('h',600));
 const shots=flag('list')?JSON.parse(readFileSync(flag('list'),'utf8')):[{out:args[0],s:JSON.parse(args[1])}];
 const server=await createServer({logLevel:'silent',server:{port:0,host:'127.0.0.1',hmr:false}});
 await server.listen();
-const browser=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const browser=await chromium.launch({args:angle});
 let bad=0; const seen=new Set();
 const page=await browser.newPage({viewport:{width:w,height:h}});
 const gripe=(where,text)=>{bad++;const t=text.replace(/\s+/g,' ').slice(0,600);if(!seen.has(t)){seen.add(t);console.error(where,t);}};
 page.on('pageerror',e=>gripe('PAGE ERROR',e.message+' '+(e.stack??'')));
 page.on('console',m=>{if(m.type()==='error')gripe('CONSOLE',m.text());else if(m.text().startsWith('·'))console.log(m.text());});
+page.setDefaultTimeout(slow || 90000);
 await page.goto('http://127.0.0.1:'+server.httpServer.address().port+'/people.html');
-await page.waitForFunction(()=>window.ready,null,{timeout:90000});
+await page.waitForFunction(()=>window.ready);
 for(const s of shots){
   await page.setViewportSize({width:s.w??w,height:s.h??h});
   try{
