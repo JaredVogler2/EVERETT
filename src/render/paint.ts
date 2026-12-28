@@ -68,11 +68,13 @@ void main(){
   #endif
   gl_Position=projectionMatrix*(viewMatrix*worldPosition);
   vPaint=aColor;
+  int id=int(aAux.x*255.+.5);
   #ifdef USE_INSTANCING
-    vPaint.rgb*=aTint.rgb;
+    // A negative fourth component restricts the dye to one material.
+    if(aTint.w>=0.||aTint.w==-float(id)) vPaint.rgb*=aTint.rgb;
   #endif
   vAt=worldPosition.xyz; vHere=vAt; vOwn=position; vN=normalize(mat3(modelMatrix)*objectNormal); vSurf=aAux; vEdge=aEdge*32.767; vMore=aMore;
-  int id=int(aAux.x*255.+.5); vSurf.x=float(id);
+  vSurf.x=float(id);
   #ifdef CAST
     if(id==19) gl_Position=vec4(0.,0.,2.,1.); // the sun goes through a window
   #endif

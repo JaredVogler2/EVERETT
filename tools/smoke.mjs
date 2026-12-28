@@ -8,12 +8,14 @@
 //   node tools/smoke.mjs --force-offline  also force Playwright offline even if it blocks local Blob reads
 //   node tools/smoke.mjs --only touch    the parts whose name holds that word
 //   node tools/smoke.mjs --shots dir     and keeps a picture of the end of every part
+//   node tools/smoke.mjs --crossings --jobs 1  play the eight evenings on stage by touch, or add --keys for keyboard
 //   node tools/smoke.mjs --long          the long one: also all twelve afternoons and three of Gus's days, every answer pressed. Nobody has timed it yet
 // The rules have a long one of their own: node tools/hostile.ts --seeds 1-100 --years 30.
 //   node tools/smoke.mjs --browser webkit --jobs 1     one part at a time, in Playwright WebKit
 // This checks interaction and state, not frame rate or physical device compatibility.
 import { chromium, webkit } from 'playwright';
-import { angle } from './gl.mjs';
+import { angle, slow } from './gl.mjs';
+import { EIGHT } from '../src/core/evening.ts';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -26,7 +28,7 @@ import assert from 'node:assert/strict';
 const has = k => process.argv.includes('--' + k), flag = k => has(k) ? process.argv[process.argv.indexOf('--' + k) + 1] ?? '' : '';
 const engine = flag('browser') || 'chromium', jobs = Number(flag('jobs') || 2);
 if (!['chromium', 'webkit'].includes(engine) || !Number.isSafeInteger(jobs) || jobs < 1) throw Error('Choose chromium or webkit and a positive number of jobs.');
-const only = flag('only'), shots = flag('shots'), long = has('long'), repo = fileURLToPath(new URL('..', import.meta.url)), scratch = mkdtempSync(join(tmpdir(), 'everett-smoke-')), began = Date.now(), PATIENCE = 120_000;
+const only = flag('only'), shots = flag('shots'), long = has('long'), repo = fileURLToPath(new URL('..', import.meta.url)), scratch = mkdtempSync(join(tmpdir(), 'everett-smoke-')), began = Date.now(), PATIENCE = slow || 120_000;
 if (shots) mkdirSync(shots, { recursive: true });
 
 // ---- a host: the built files and nothing else, at the root and further down
@@ -103,8 +105,12 @@ async function to(v, p, spot, name) {
 /** One answer, through whatever stands between a hand and the thing it wants: turning to it, taking hold of it, doing it. */
 async function answer(v, p, id) {
   await ready(p); const was = await now(p), t = Date.now(), moved = (was, id, sure, ms) => at.until(() => { const n = at.now(); return n.key !== was.key || n.length !== was.length || everett.drawn && (everett.performer.playing || everett.busy) || !sure && !!at.yes(); }, ms).then(() => { const n = at.now(); return n.key !== was.key || n.length !== was.length || everett.drawn && everett.performer.playing; });
+  if (shots && trials && ['nell/bell', 'kit/token', 'ruth/gate', 'wren/knock'].includes(was.key)) {
+    const name = (v.name + '-' + was.key).replace(/\W+/g, '-');
+    await p.screenshot({ path: join(shots, name + '.png') });
+  }
   for (;;) {
-    if (await p.evaluate(w => { const n = at.now(); return n.key !== w.key || n.length !== w.length; }, was)) break; if (Date.now() - t > 60_000) throw new Error(`nothing came of ${was.key} ${id}, ${await state(p)}`); const spot = await p.evaluate(id => at.next(id), id); if (!spot) { await sleep(100); continue; }
+    if (await p.evaluate(w => { const n = at.now(); return n.key !== w.key || n.length !== w.length; }, was)) break; if (Date.now() - t > (slow || 60_000)) throw new Error(`nothing came of ${was.key} ${id}, ${await state(p)}`); const spot = await p.evaluate(id => at.next(id), id); if (!spot) { await sleep(100); continue; }
     // A bell or a wheel that has been started is left to finish by itself, as it would for anybody.
     await to(v, p, spot, { id }); if (has('closely')) console.log('        ', id, JSON.stringify(spot), (await state(p)).slice(0, 260)); if (await p.evaluate(`(${moved})(${JSON.stringify(was)}, ${JSON.stringify(id)}, ${spot.sure}, ${spot.long ? 6000 : 900})`)) break;
   }
@@ -128,7 +134,8 @@ function headless(doc, scene, id = doc.here) { const b = doc.branches.find(x => 
 const begin = async (v, p) => { await p.waitForSelector('#door .yes'); await button(v, p, '#door .yes'); await p.waitForFunction(() => !document.querySelector('#door')); await ready(p); };
 const same = async (p, what, scene) => { const { digest, doc } = await p.evaluate(() => at.whole()), g = headless(doc, scene); assert.equal(g.digest(), digest, what + ': the browser and the rules without a screen disagree'); return g; };
 
-const parts = []; const part = (name, job) => { if (name.includes(only)) parts.push({ name, job }); };
+const trials = has('crossings');
+const parts = []; const part = (name, job) => { if (trials === name.startsWith('crossing ') && name.includes(only)) parts.push({ name, job }); };
 
 const said = p => p.evaluate(() => [...document.querySelectorAll('dialog[open] p, dialog[open] h2, dialog[open] h3, .notice')].map(e => e.textContent).join(' | '));
 part('the first evening by keyboard, below a folder; then one afternoon; then the same town after a reload', async visit => {
@@ -195,6 +202,26 @@ part('all eight evenings as words, by keyboard, against the rules without a scre
     const v = await visit('words'), p = await v.open('&read&seed=1'); await ready(p); await live(v, p, { 'nell/bell': bell, 'kit/token': token, 'ruth/gate': gate }, 'under/'); const g = await same(p, `${bell} ${token} ${gate}`); seen.set(g.digest(), `${bell} ${token} ${gate}`); await v.ctx.close();
   } assert.equal(seen.size, 8, 'eight different towns'); return 'eight different towns';
 });
+// Use the offered controls, including their confirmation and their physical
+// gestures. A correct replay is insufficient if we hit a neighbouring choice.
+for (const { pilot, runner, driver } of EIGHT) {
+  const route = [pilot, runner, driver].join(' '), touch = !has('keys');
+  part('crossing ' + route + (touch ? ' by touch' : ' by keyboard'), async visit => {
+    const v = await visit(route, { touch, size: touch ? [390, 844] : [1280, 720] });
+    const p = await v.open('&seed=1');
+    await ready(p);
+    const initial = await p.evaluate(() => ({ build: document.querySelector('meta[name=everett]').content,
+      key: everett.frame.view.key, drawn: everett.drawn, tier: everett.stage?.tier }));
+    assert.equal(initial.key, 'nell/look');
+    assert.ok(initial.drawn && initial.tier === 'low', 'Expected the 3D stage');
+    const told = { 'nell/bell': pilot, 'kit/token': runner, 'ruth/gate': driver };
+    const log = await live(v, p, told, 'under/');
+    const game = await same(p, route), doc = game.save(), commands = doc.branches.find(b => b.id === doc.here).log;
+    for (const [k, a] of Object.entries(told)) assert.deepEqual(commands.filter(c => c.k === k).map(c => c.a), [a], k);
+    assert.ok(await p.evaluate(() => everett.drawn && !everett.stage.renderer.getContext().isContextLost()));
+    return `${initial.build}, ${log.length} answers, world ${game.digest()}`;
+  });
+}
 part('every button of the pause, and a mystery at the table', async visit => {
   // An evening that is over, got to in words because that is quick, and then kept like anybody's.
   const v = await visit('pause'); let p = await v.open('&read'), pressed = 0; await begin(v, p); await live(v, p, {}, 'under/');

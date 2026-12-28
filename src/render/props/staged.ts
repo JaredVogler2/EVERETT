@@ -32,6 +32,15 @@ export function staged(id: string, at: string | null, state?: string | number): 
   const held = at === 'me' || at.startsWith('p:'), opt: Options = {}; if (state !== undefined) opt.state = state;
   if (WHOLE.has(id)) opt.whole = 1; if (at === 'floor.coat') opt.state = 'hook';
   Object.assign(opt, NUDGE[at]);
+  // A visible surface layer, not a count of fares left in the whole fund.
+  if (id === 'tin' && at === 'yard.latch') opt.count = state === 'take' ? 25 : state === 'in' ? 27 : 26;
+  // The mat, the pen beside it and the two signed things stay put when
+  // Gus changes where she's looking. The hammer rests across its socket.
+  if (at === 'gus.roll') Object.assign(opt, { flat: true, turn: -.06 });
+  if (at === 'gus.tape') opt.turn = id === 'key' ? 3.02 : id === 'hammer' ? -1.49 : -1.61;
+  if (at === 'gus.key') opt.turn = -2.94;
+  if (at === 'gus.hammer') opt.turn = -1.52;
+  if (id === 'hammer' && (at === 'gus.tape' || at === 'gus.hammer')) opt.flat = true;
   // In a hand the thin axis of the fare faces out of the palm. Turning it
   // onto a table first makes the hands measure the edge as its face.
   if (held && id === 'token' && state === 'palm') opt.down = 0;

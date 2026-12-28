@@ -355,10 +355,20 @@ export class Performer {
   /** What a name is fastened to, so that a hand on it goes where it goes. */
   private on(at: Handle): Object3D | undefined { if (at === 'ferry.cord') return this.c.set.cord; if (at === 'ferry.wheel') return this.c.set.wheel; const p = /^p:(\d+)$/.exec(at); if (p) return this.c.actors.cast.get(Number(p[1]))?.fig.root; return this.c.set.where(at).body.group; }
   /** An arm is as long as it is. Further off than that, a hand goes out toward it and stops. */
-  private within(at: Handle, most = 1.05): { p: Vector3; near: boolean } { const p = this.point(at), l = p.distanceTo(this.c.eye.at); if (/^p:/.test(at)) p.y -= .34; if (l <= most) return { p, near: true }; const d = p.clone().sub(this.c.eye.at); /* toward their hands: nobody holds a palm up at a face */ return { p: this.c.eye.at.clone().addScaledVector(d, .56 / l).addScaledVector(UPWARD, -.1), near: false }; }
+  private within(at: Handle, most = 1.05): { p: Vector3; near: boolean; grip?: Grip } {
+    // The wire is the hanging point. The fingertips need the mouth
+    // of the tin, a hand's breadth nearer, even when turning back to it.
+    const slot = at === 'yard.latch' ? this.c.things.part('tin', 'slot') : undefined;
+    const p = slot ? slot.getWorldPosition(new Vector3()) : this.point(at);
+    const l = p.distanceTo(this.c.eye.at);
+    if (/^p:/.test(at)) p.y -= .34;
+    if (l <= most) return { p, near: true, grip: slot ? 'pinch' : undefined };
+    const d = p.clone().sub(this.c.eye.at);
+    return { p: this.c.eye.at.clone().addScaledVector(d, .56 / l).addScaledVector(UPWARD, -.1), near: false };
+  }
   private async reach(how: Gesture, at: Handle, s: number) {
     const c = this.c, h = c.hands; if (!h || !c.motion() || at === 'me' || at.startsWith('me.') || at.startsWith('under.') || how === 'look' || how === 'listen' || how === 'wait' || how === 'walk') { await c.pulse.wait(Math.min(s, .5)); return; }
-    const { p, near } = this.within(at), side = this.handFor(at), grip = near ? GRIP[how] ?? 'rest' : 'open'; await Promise.race([h.reach(side, p, grip, { seconds: .42, on: near ? this.on(at) : c.eye.body.group }), c.pulse.wait(.7, false)]); await c.pulse.wait(s * .5); void h.leave(side, .5);
+    const { p, near, grip: hold } = this.within(at), side = this.handFor(at), grip = near ? hold ?? GRIP[how] ?? 'rest' : 'open'; await Promise.race([h.reach(side, p, grip, { seconds: .42, on: near ? this.on(at) : c.eye.body.group }), c.pulse.wait(.7, false)]); await c.pulse.wait(s * .5); void h.leave(side, .5);
   }
   private handFor(at: Handle): 'L' | 'R' { const free = this.c.things.mine; if (free.R && !free.L) return 'L'; if (free.L && !free.R) return 'R'; const d = turnBy(this.c.eye.yaw, this.c.eye.toward(this.point(at)).yaw); return d > .12 ? 'L' : 'R'; }
   /**
@@ -432,7 +442,7 @@ export class Performer {
     if (a.how === 'give' && c.things.mine.R) { const p = c.eye.at.clone().addScaledVector(c.eye.ahead, .5).addScaledVector(UPWARD, -.2); await soon(h.reach('R', p, 'palm', { seconds: .5, on: c.eye.body.group })); if (pid) c.actors.gaze(Number(pid[1]), 'me'); return; }
     if (a.how === 'look' || a.how === 'listen' || a.how === 'wait' || a.how === 'walk' || ((a.how === 'signal' || a.how === 'talk') && !at.includes('radio'))) return;
     if (a.play) { const both = this.fit(a); if (both) { await soon(both); return; } }
-    const { p, near } = this.within(at); await soon(h.reach(a.play === 'bell' ? 'R' : this.handFor(at), p, near ? GRIP[a.how ?? 'hold'] ?? 'wrap' : 'open', { seconds: .5, on: near ? this.on(at) : c.eye.body.group, ...(a.play === 'bell' ? { size: .024 } : {}) }));
+    const { p, near, grip } = this.within(at); await soon(h.reach(a.play === 'bell' ? 'R' : this.handFor(at), p, near ? grip ?? GRIP[a.how ?? 'hold'] ?? 'wrap' : 'open', { seconds: .5, on: near ? this.on(at) : c.eye.body.group, ...(a.play === 'bell' ? { size: .024 } : {}) }));
   }
   /** What you watch while your hands are busy. It's hardly ever your hands. */
   private aim(a: Act): { at: () => Vector3; zoom: number; lean?: Handle } | null {

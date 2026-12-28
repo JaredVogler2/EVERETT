@@ -112,7 +112,10 @@ export function tubaCase(o?: Options): Mesh {
 
 /** For a piano, not for a nail. The knob at the end came off a chest of drawers. */
 export function tuningHammer(o?: Options): Mesh {
-  const k = new Shop(136), st = { ...S.steel, c: 0xb3b8b6 }; k.paint({ ...S.walnut, c: 0x4a2f22 }).turned([-92, 0, 0], [58, 0, 0], [[0, 9], [6, 11.4], [30, 13.6], [64, 14.6], [100, 12.8], [134, 9], [150, 8]], 14, { caps: 'last' }); k.paint(recolor(S.beech, 0xd9b98a)).tone({ m: M.wood }).turned([-122, 0, 0], [-90, 0, 0], [[0, 5], [2, 11], [9, 16], [17, 16], [23, 11], [27, 7.4], [32, 8]], 14, { caps: 'first' }); k.paint(S.brass).turned([54, 0, 0], [70, 0, 0], [[0, 9], [2, 9.6], [12, 9], [16, 6]], 14, { caps: 'last' });
+  const k = new Shop(136), st = { ...S.steel, c: 0xb3b8b6 };
+  // On a table the socket and the rounded end of the handle both bear weight.
+  if (o?.flat) k.roll(.098);
+  k.paint({ ...S.walnut, c: 0x4a2f22 }).turned([-92, 0, 0], [58, 0, 0], [[0, 9], [6, 11.4], [30, 13.6], [64, 14.6], [100, 12.8], [134, 9], [150, 8]], 14, { caps: 'last' }); k.paint(recolor(S.beech, 0xd9b98a)).tone({ m: M.wood }).turned([-122, 0, 0], [-90, 0, 0], [[0, 5], [2, 11], [9, 16], [17, 16], [23, 11], [27, 7.4], [32, 8]], 14, { caps: 'first' }); k.paint(S.brass).turned([54, 0, 0], [70, 0, 0], [[0, 9], [2, 9.6], [12, 9], [16, 6]], 14, { caps: 'last' });
   k.paint(st).turned([68, 0, 0], [176, 0, 0], [[0, 5.4], [100, 5], [108, 6.4]], 10); k.turned([176, 16, 0], [170, -44, 0], [[0, 6], [2, 8.6], [20, 9], [24, 7.6], [30, 7.4], [32, 8.8], [56, 8.4], [59, 7.4]], 14, { caps: 'first' }); k.push().move(170.2, -43, 0).roll(-0.1).pitch(Math.PI / 2).paint(S.dark).fill(Array.from({ length: 16 }, (_, i): V2 => { const a = i / 16 * TAU, r = i % 2 ? 3.6 : 5.2; return [r * Math.cos(a), r * Math.sin(a)]; }), 0.4).pop();
   k.paint({ c: 0xb79f72, m: M.rope, vary: 0.06 }).coil([[20, 0, 0], [40, 0, 0]], 11.6, 1.1, 8, 4, 12); const whose = tagged(o); if (whose !== undefined) flag(k.push().move(98, 0, 0), whose, 34, 19, 5.2).pop(); k.anchor('tip', 170, -44, 0); return k.finish({ shade: 0.6, crease: 42 });
 }

@@ -124,3 +124,49 @@ node tools/look.mjs before y-rail-later y-shut y-works y-gate --tier low --scree
 node tools/look.mjs after y-rail-later y-shut y-works y-gate --tier low --screen hall,phone --run 5 --jobs 1 --url http://127.0.0.1:4182/
 node tools/look.mjs --pair before after pairs
 ```
+
+## A way in through the little door · 28 December
+
+At the river the works looked closed. Standing on the apron, Dell could see the light through a door standing open inside a chained gate. Walking the same line exposed two different accounts of who could get in.
+
+[The little door, desktop](look/closure/y-wicket.hall.jpg) · [portrait](look/closure/y-wicket.phone.jpg) · [The street, desktop](look/closure/y-padlock.hall.jpg) · [portrait](look/closure/y-padlock.phone.jpg)
+
+The ten things that broke the illusion most, in order of the walk.
+
+1. A stale opening could win over a recorded chain at the street.
+2. A shoulder passed through the small white gate.
+3. The lock dangled below a bent rod.
+4. The rod ended in air on both sides. The terminal links now fit over two iron handles.
+5. The plywood notice had no visible fixings and stood proud of the planks. Two through bolts pick up intact boards on either side of the missing one.
+6. Grass grew in the middle of poured slabs. The roots now follow the joints and leave the threshold clear.
+7. Daylight and the inside of the shop showed through the pedestrian entrance after boarding.
+8. Walking clearance for the open door disagreed with its swing.
+9. A bottom rail would have caught both ankles when the pedestrian door was open.
+10. Two white surfaces fought for the same pixels under the hangar lock. The meeting edges now have one coat of paint.
+
+The pedestrian passage can still open on a quiet day without boards. The shared chain has fifteen alternately turned links. One leg of the bow goes through the middle link. At the street the handles line up despite the sagging gate. Tests cast rays through the rendered door and walk across the same opening. They also sample the mounting points and lock, check the street with both ordinary and stale open positions and look for grass coming through intact slabs.
+
+### Three looks at the same closure
+
+Seed 8, year 15, `dell3/call`. The two earlier builds were `90524844792976ec` and `dfe95f8016bad058`. The last was `04d0b438c76d5626`. Each was served separately. Same Linux software renderer, Chromium 151.0.7922.34, low at scale 1, 1280 × 720 at 1× and emulated 390 × 844 at 2×. [Camera, lens, date, town, assembled pieces and draw counts for every cut](look/closure/doors.json). The other angles include an open yard as a control.
+
+| Main view | Original | First repair | Second repair |
+| --- | ---: | ---: | ---: |
+| Hangar, desktop | 50,973 in 28 calls | 51,245 in 29 | 52,612 in 28 |
+| Hangar, portrait | 40,666 in 30 | 40,694 in 31 | 42,059 in 30 |
+| Street, desktop | 85,741 in 32 | 85,669 in 32 | 85,777 in 32 |
+| Street, portrait | 71,959 in 31 | 72,528 in 30 | 72,752 in 30 |
+
+The whole hangar mesh in a separate 13-year abandonment fixture went from 31,239 triangles to 29,877 after clearing the apron, then 31,543 with the repairs. A working hangar went from 19,365 to 19,987. Visibility and streaming can change the total submitted per view. These counts give no physical phone timing.
+
+[Hangar run on desktop](look/closure/strip-y-wicket-hall-584-593-606.jpg) · [portrait](look/closure/strip-y-wicket-phone-584-593-606.jpg) · [Street run on desktop](look/closure/strip-y-padlock-hall-587-593-606.jpg) · [portrait](look/closure/strip-y-padlock-phone-587-593-606.jpg)
+
+Each strip reads down the three versions and across five draws at 1/30 s. I checked the full images, enlarged hardware and paint, and reviewed the movement across the yard, rail and gate. All 22 stills and 110 successive draws were present. No file repeated within its sequence. The largest area of bright reversals in the separate flicker measurement was 0.099% in the first portrait repair at the street. In the last pass at that angle it was 0.016%. The chain can still sparkle on low and the fine bars still thin out from the far bank. The lock here records a condition. It has no key interaction.
+
+Original PNGs include the [open gap](look/closure/wicket-old.png), [fitted door](look/closure/wicket-new.png), [rod](look/closure/lock-old.png) and [linked chain](look/closure/lock-new.png).
+
+```sh
+node --test --test-isolation=none --test-reporter=tap test/{ground,hangar,scenery,walls,wicket}.test.ts
+node tools/look.mjs doors y-wicket y-padlock y-rail-later y-shut y-works --tier low --screen hall,phone --run 5 --jobs 1 --url http://127.0.0.1:4181/
+node tools/look.mjs --pair before doors compare
+```

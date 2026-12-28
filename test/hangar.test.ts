@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PIECES } from '../src/render/pieces/index.ts';
-import { H, Y } from '../src/render/pieces/yard/plan.ts';
+import { apronGrowth } from '../src/render/pieces/yard/gone.ts';
+import { H, Y, STEP } from '../src/render/pieces/yard/plan.ts';
 import { Ground, deck } from '../src/play/ground.ts';
 import { M, type Mesh } from '../src/render/kit.ts';
 
@@ -96,4 +97,19 @@ test('all six shoes and the doorstep meet the uneven apron with shade directly b
   }
   assert.ok(under(.71, 5.1) < 155);
   assert.ok(under(1.2, 5.1) > 246);
+});
+
+test('grass keeps its roots at the curb and in the real slab joints as the works ages', () => {
+  const early = apronGrowth(1), late = apronGrowth(12);
+  assert.ok(early.length >= 40 && late.length >= early.length * 2);
+  const off = (a: number, step: number) => Math.abs(a - step * Math.round(a / step));
+  const loose = late.filter(({ x, z }) => Math.min(
+    Math.abs(x - H.x1 - .15), off(x - H.x1, 20.6 / 7), off(z + 34, 74 / 24)) > .012);
+  assert.equal(loose.length, 0, `${loose.length} tufts growing out of solid slabs`);
+  for (const { x, z } of late) {
+    assert.ok(x > H.x1 && x < -255);
+    assert.ok(x - H.x1 > STEP.toe || Math.abs(z - STEP.z) > STEP.half, 'growing through the step');
+    assert.ok(Math.abs(z - (x < -266 ? 2.6 : 0)) > 1.5, 'route to the hangar');
+  }
+  for (const p of early) assert.ok(late.some(q => p.x === q.x && p.z === q.z && q.h >= p.h), 'the weeds moved');
 });

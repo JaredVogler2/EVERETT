@@ -100,17 +100,28 @@ export const dell1: Script = function* (s) {
   // Thursday. The key has a name on it.
   const key = keyHolder(w), mine = key === DELL, tin = g(w, 'flour') === 'tin', day = SUNDAY + 4 * 1440;
   yield* s.live(day + 7 * 60 + 20);
-  s.moor('ferry', 'west').set('hangarInside', { year: 4, bays: workingBays(w), four: open ? 'busy' : 'shut', lamps: 'day', ...chalked(w, 4) }).cut('yard', DELL, 'yard.outside', { t: day + 7 * 60 + 24, look: 'gate', title: 'Thursday', sub: 'After the funeral', weather: 'fair' });
+  s.moor('ferry', 'west').set('hangarInside', { year: 4, bays: workingBays(w), four: open ? 'busy' : 'shut', lamps: 'day', ...chalked(w, 4) }).cut('yard', DELL, tin ? 'yard.tin' : 'yard.outside', { t: day + 7 * 60 + 24, look: tin ? 'yard.latch' : 'gate', title: 'Thursday', sub: 'After the funeral', weather: 'fair' });
   if (tin) {
     s.thing('tin', 'yard.latch', 'full').see('There’s a cookie tin wired to the yard gate. TAKE ONE IF YOU’RE SHORT. It’s heavy. It’s full of ferry tokens.');
-    const { a } = yield* s.ask('tin', [{ id: 'in', say: 'Put one in', on: 'yard.latch', how: 'put' }, { id: 'take', say: 'Take one', on: 'yard.latch', how: 'take' }, { id: 'by', say: 'Go on through', on: 'gate', how: 'walk' }], { self: 'by' }); put(s, 'tin', a); if (a !== 'by') s.hear('token', undefined, { at: 'yard.latch' });
+    const { a } = yield* s.ask('tin', [
+      { id: 'in', say: 'Put one in', on: 'yard.latch', how: 'put' },
+      { id: 'take', say: 'Take one', on: 'yard.latch', how: 'take' },
+      { id: 'by', say: 'Go on through', on: 'gate', how: 'walk' },
+    ], { self: 'by' });
+    put(s, 'tin', a);
+    if (a !== 'by') {
+      s.me({ act: a === 'in' ? 'put' : 'take', at: 'yard.latch' })
+        .thing('tin', 'yard.latch', a).hear('token', undefined, { at: 'yard.latch' });
+      if (a === 'take') s.thing('token', 'me', 'palm').rest(.76).thing('token', 'me', 'pocket');
+    }
   }
   s.put(THEA, 'yard.thea', { gaze: `p:${DELL}` }).me({ mark: 'yard.inside', look: `p:${THEA}` }).say(THEA, mine ? 'You’re Dell. This has got your name on it.' : `You’re Dell. Do you know where I’d find ${s.name(key)}? This has got ${key === JO ? 'her' : 'his'} name on it.`, { to: DELL });
-  s.thing('key', `p:${THEA}`, 'tag').see(`A brass key with tape around the bow. ${s.name(key).toUpperCase()}.`);
+  const label = s.name(key).toUpperCase();
+  s.thing('key', `p:${THEA}`, 'tag:' + label).see(`A brass key with tape around the bow. ${label}.`);
   if (mine) {
     s.rest(1).say(DELL, 'What did she say it was for?').say(THEA, 'She didn’t say. She left everybody a noun.');
     let asked = false;
-    while ((yield* s.ask('key', [{ id: 'take', say: 'Take it', on: `p:${THEA}`, how: 'take' }, ...(asked ? [] : inclined(s, 'ask', { id: 'who', say: 'Ask who else got one', on: `p:${THEA}`, how: 'talk', cost: 9 }))], { self: 'take' })).a === 'who') { asked = true; asks(s, true); } s.thing('key', 'me').hear('token', undefined, { gain: .5 }); hand(w, 'key', DELL, 'Thea put it in his hand at the yard gate.');
+    while ((yield* s.ask('key', [{ id: 'take', say: 'Take it', on: `p:${THEA}`, how: 'take' }, ...(asked ? [] : inclined(s, 'ask', { id: 'who', say: 'Ask who else got one', on: `p:${THEA}`, how: 'talk', cost: 9 }))], { self: 'take' })).a === 'who') { asked = true; asks(s, true); } s.thing('key', 'me', 'tag:' + label).hear('token', undefined, { gain: .5 }); hand(w, 'key', DELL, 'Thea put it in his hand at the yard gate.');
     s.cut('works', DELL, 'bay4.gate', { t: day + 7 * 60 + 40, look: 'bay4.lock' }); yield* s.ask('lock', [{ id: 'turn', say: 'Breathe on it first', on: 'bay4.lock', how: 'turn' }, { id: 'pocket', say: 'Put it in your pocket', on: 'me.pocket', how: 'keep' }], { self: 'turn' });
     s.hear('latch', undefined, { at: 'bay4.lock' }).set('hangarInside', { four: open ? 'busy' : 'idle' }).me({ mark: 'bay4.work0', look: 'bay4.craft' }).see(open ? 'It’s only Bay Four. There’s a plane in it, and Kit, and a radio. But now it’s you that opens it.' : 'She’s still in there under her sheet. The crop duster. Nearly ready to paint.');
   } else {

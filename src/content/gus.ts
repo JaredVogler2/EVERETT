@@ -631,12 +631,19 @@ function* hard(s: Scene, way: Way): Part {
 export const gus3: Script = function* (s) {
   const w = s.world, story = w.story, way = get(w, 'bay') as Way, open = way === 'crew' || way === 'house' || way === 'night', learned = get(w, 'tuner') === 'pim';
   yield* s.live(SUNDAY + 9 * 60); lived(s, GUS); w.town.tell({ k: 'retire', who: GUS });
-  s.moor('ferry', 'east').set('gusHouse', { year: 4 }).set('hangarInside', { year: 4, bays: workingBays(w), four: open ? 'busy' : 'shut', ...chalked(w, 4) });
+  s.moor('ferry', 'east').set('gusHouse', { year: 4, writing: true }).set('hangarInside', { year: 4, bays: workingBays(w), four: open ? 'busy' : 'shut', ...chalked(w, 4) });
   s.cut('gusHouse', GUS, 'gus.table', { t: SUNDAY + 9 * 60 + 10, look: 'gus.tape', title: 'Sunday', sub: SKIP.two, weather: 'fair' });
-  s.thing('tape', 'gus.tape').thing('labels', 'gus.kettle', 'on').see('A roll of masking tape and a pen. You’ve been going around since six. The kettle says THEA. The good lamp says FINCH, IF HE’LL HAVE IT. The cat has a piece on its collar that says NOT MINE.');
+  s.thing('tape', 'gus.roll').thing('labels', 'gus.kettle', 'on').see('A roll of masking tape and a pen. You’ve been going around since six. The kettle says THEA. The good lamp says FINCH, IF HE’LL HAVE IT. The cat has a piece on its collar that says NOT MINE.');
   const rower = w.town.person(Number(get(w, 'rower') ?? 0)); if (rower) s.thing('postcard', 'gus.window').think(`There’s a postcard in the window from ${rower.first} ${rower.last}. THE MAIL CAME. IT CAME IN THE MAIL.`);
   s.say(GUS, 'Three to go.');
-  const label = function* (name: string, thing: string, state: string, sees: string, acts: Act[], self: string): Part<string> { s.thing(thing, 'gus.tape', state, sees); const { a } = yield* s.ask(name, acts.map(x => ({ how: 'write' as const, on: 'gus.tape', weigh: true, ...x })), { self, touches: ['key', 'legacy'] }); s.me({ act: 'write', at: 'gus.tape' }).hear('pencil', undefined, { at: 'gus.tape' }); return a; };
+  const label = function* (name: string, thing: string, state: string, sees: string, acts: Act[], self: string): Part<string> {
+    s.thing(thing, 'gus.tape', state, sees);
+    const { a } = yield* s.ask(name, acts.map(x => ({ how: 'write' as const, on: 'gus.tape', weigh: true, ...x })), { self, touches: ['key', 'legacy'] });
+    s.me({ act: 'write', at: 'gus.tape' }).hear('pencil', undefined, { at: 'gus.tape' });
+    // Leave the last name in view while she makes up her mind about the next.
+    if (thing === 'key' || thing === 'hammer') s.thing(thing, 'gus.' + thing, 'tag:' + a.toUpperCase());
+    return a;
+  };
   const owes = get(w, 'words') !== 'no', key = yield* label('key', 'key', 'tag', 'The Bay Four key. It’s been in the tea tin. It’s warm.', [
     { id: 'dell', say: 'DELL', aside: owes ? 'You said something to him once, by the scrap.' : 'He never did stop waiting on it.' },
     { id: 'linus', say: 'LINUS', aside: story.flags[`k:${GUS}:lvTokens`] ? 'He paid for four hundred boat rides and never said.' : 'It’s half his.' },
@@ -729,7 +736,13 @@ function* theNote(s: Scene, learned: boolean): Part {
       const cents = Math.max(-30, Math.min(30, Math.round(typeof (p as { cents?: unknown })?.cents === 'number' ? (p as { cents: number }).cents : 0)));
       used(s, 'hands', true, 150); put(s, 'tuner', 'pim'); put(s, 'cents', cents); s.say(GUS, 'Pim. Come and hold this.', { to: PIM }).say(PIM, 'I’m on a good bit.').say(GUS, 'It’ll keep.').put(PIM, 'hall.tuner', { act: 'wrench', at: 'hall.pins' }).say(PIM, 'It’s *yours*.').say(GUS, 'I know. That’s what’s the matter with it.');
       s.say(GUS, 'Slower. Slower than you think slow is.', { to: PIM }).say(PIM, 'How do I know when it stops?').say(GUS, 'You’ll think you’ve gone deaf.').rest(1.6).thing('glass', 'hall.glass', 'still').hear('pianoNote', 'One note. It stands up straight.', { at: 'hall.piano' }).say(PIM, 'Oh.').rest(1);
-      if (get(w, 'hammer') !== 'pim') { s.thing('hammer', 'me', 'tag').say(GUS, 'Give me that back a second.').hear('page', undefined, { at: 'me.hands' }).think('That tape’s got the wrong name on it.'); put(s, 'hammer', 'pim'); hand(w, 'tuningHammer', PIM, 'Gus took the tape off it and put another bit on.'); }
+      const named = get(w, 'hammer');
+      if (named !== 'pim') {
+        const before = typeof named === 'string' ? 'tag:' + named.toUpperCase() : 'tag';
+        s.thing('hammer', 'me', before).say(GUS, 'Give me that back a second.').hear('page', undefined, { at: 'me.hands' })
+          .think('That tape’s got the wrong name on it.').thing('hammer', 'me', 'tag:PIM');
+        put(s, 'hammer', 'pim'); hand(w, 'tuningHammer', PIM, 'Gus took the tape off it and put another bit on.');
+      }
       s.say(FINCH, 'I didn’t say anything.', { via: 'low' }).say(GUS, 'I might just listen, at six.', { to: FINCH }).say(FINCH, 'I’ll leave you the holes.'); return;
     }
     // Earlier saves used zero to keep Saturday's pitch. A measured zero

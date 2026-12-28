@@ -4,6 +4,7 @@
 import { Kit, weld, type Mesh, type Paint, type V3 } from '../../kit.ts';
 import type { Options } from '../index.ts';
 import { laidUp } from '../added.ts';
+import { GRAB, grab, padlock } from './lock.ts';
 import { atWork, regrown } from './gone.ts';
 import { P } from '../palette.ts';
 import { Q, bars, hash, mark2, mix, panel, rod, sheeted, tint, weed, type Rect } from './bits.ts';
@@ -34,7 +35,7 @@ const ironwork = (seed: number, kept: number) => (col: number, row: number): Pai
 };
 
 export function hangar(o?: Options): Mesh {
-  const k = new Kit(611), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), years = num(o, 'since', 0, 0, 60), kept = num(o, 'kept', shut || sign === 'none' ? 0.2 : 0.62, 0, 1), lit = num(o, 'lit', shut || sign === 'none' ? 0 : o?.lamps === 'low' ? 0.4 : 1, 0, 1), open = num(o, 'doors', shut ? 0 : 1, 0, 1);
+  const k = new Kit(611), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), years = num(o, 'since', 0, 0, 60), kept = num(o, 'kept', shut || sign === 'none' ? 0.2 : 0.62, 0, 1), lit = num(o, 'lit', shut || sign === 'none' ? 0 : o?.lamps === 'low' ? 0.4 : 1, 0, 1), open = chained(o) ? 0 : num(o, 'doors', shut ? 0 : 1, 0, 1);
   k.ground(Y, 1.1, 0.6);
   const rows = [PLINTH, LAP, 6.98, 9.0, 10.5, 12.0];
   for (const side of ['east', 'north', 'south', 'west'] as const) {
@@ -45,11 +46,11 @@ export function hangar(o?: Options): Mesh {
       k.paint(P.concrete); let from = 0; for (const h of [...holes.filter(h => h.kind === 'door').sort((a, b) => a.a - b.a), { a: f.w, b: f.w }]) { if (h.a - from > 0.05) k.box(h.a - from, PLINTH - Y + 0.05, 0.16, (from + h.a) / 2, Y - 0.05, 0.05, { bottom: true }); from = h.b; }
       for (const s of [0, f.w]) k.paint(P.white).box(0.2, H.eave - PLINTH, 0.07, s === 0 ? 0.1 : s - 0.1, PLINTH, 0.03, { bottom: true });
       holes.forEach((h, i) => { if (h.kind === 'bay') lookout(k, h); else if (h.kind !== 'door') window_(k, h, seed * 31 + i, lit, kept, shut && chained(o)); });
-      if (side === 'east') { front(k, f.s, sign, kept, open, shut, lit); }
+      if (side === 'east') { front(k, f.s, sign, kept, open, shut, lit, chained(o)); }
       if (side === 'south') sideDoor(k, holes.find(h => h.kind === 'door')!);
     });
   }
-  roof(k, kept, lit); if (shut) { regrown(k, years); if (chained(o)) chainUp(k); } else if (o?.bays !== undefined) atWork(k, num(o, 'bays', 3, 0, 4)); if (o?.boats === true) { laidUp(k, -264.6, Y, -39.2, 0.12, 6.4, 5); laidUp(k, -263.8, Y, -43.6, -0.06, 5.2, 8); laidUp(k, -257.4, Y, -41.2, 0.2, 4.6, 3); }
+  roof(k, kept, lit); if (shut) { regrown(k, years); if (chained(o)) k.at(H.x1 + .4, Y + 1.25, (DOOR.z0 + DOOR.z1) / 2, Math.PI / 2, padlock); } else if (o?.bays !== undefined) atWork(k, num(o, 'bays', 3, 0, 4)); if (o?.boats === true) { laidUp(k, -264.6, Y, -39.2, 0.12, 6.4, 5); laidUp(k, -263.8, Y, -43.6, -0.06, 5.2, 8); laidUp(k, -257.4, Y, -41.2, 0.2, 4.6, 3); }
   // Where a body cannot go.
   k.solid(0.3, DOOR.z0 - H.z0, H.x1 - 0.1, (H.z0 + DOOR.z0) / 2, Y, 6.5).solid(0.3, H.z1 - DOOR.z1, H.x1 - 0.1, (H.z1 + DOOR.z1) / 2, Y, 6.5).solid(0.3, H.z1 - H.z0, H.x0 + 0.1, RIDGE, Y, 6.5).solid(H.x1 - H.x0, 0.3, (H.x0 + H.x1) / 2, H.z0 + 0.1, Y, 6.5);
   { const d = HOLES.south[0], l = LOOKOUT; for (const [a, b, h] of [[H.x0, l.x0 - 0.02, 6.5], [l.x0 - 0.02, l.x1 + 0.02, 3.6], [l.x1 + 0.02, d.a, 6.5]] as const) k.solid(b - a, 0.3, (a + b) / 2, H.z1 - 0.1, Y, h); k.solid(H.x1 - d.b, 0.3, (H.x1 + d.b) / 2, H.z1 - 0.1, Y, 6.5); }
@@ -111,29 +112,73 @@ function lookout(k: Kit, h: Rect) {
   k.paint({ ...Q.zinc, vary: 0.06 }).push().move(x, LOOKOUT.head + 0.02, D + 0.12).pitch(0.3); for (let i = 0; i < 3; i++) k.box((w + 0.5) / 3 - 0.004, 0.03, D + 0.3, (i - 1) * (w + 0.5) / 3, 0, -(D + 0.3) / 2 + 0.02); k.pop(); k.paint(P.white).box(w + 0.3, 0.1, 0.05, x, LOOKOUT.head - 0.02, D + 0.04); for (const e of [-1, 1]) k.beam([x + e * (w / 2 + 0.04), LOOKOUT.head + 0.02, D], [x + e * (w / 2 + 0.04), LOOKOUT.head + 0.16, 0.02], 0.05, 0.2);
 }
 /** The river side: doors, header, the name over them, and the small life along the foot of the wall. */
-function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open: number, shut: boolean, lit: number) {
+function front(k: Kit, s: (z: number) => number, sign: Sign, kept: number, open: number, shut: boolean, lit: number, locked: boolean) {
   const a = s(DOOR.z1), b = s(DOOR.z0), w = b - a, top = DOOR.top;
   // Header and jambs.
   k.paint(P.white).box(0.24, top - Y, 0.3, a - 0.1, Y, 0.0).box(0.24, top - Y, 0.3, b + 0.1, Y, 0.0); k.paint(Q.steelRed).box(w + 0.7, 0.34, 0.2, (a + b) / 2, top, 0.06); k.paint(P.iron).box(b - a + 9.4, 0.09, 0.42, (a + b) / 2 + 0.0, top + 0.34, 0.2).box(b - a + 9.4, 0.05, 0.05, (a + b) / 2, top + 0.24, 0.24).box(b - a + 9.4, 0.05, 0.05, (a + b) / 2, top + 0.24, 0.4);
   for (let x = a - 4.4; x < b + 4.6; x += 1.9) k.beam([x, top + 0.75, 0], [x, top + 0.36, 0.38], 0.05);
   k.paint(P.white).box(b - a + 9.6, 0.03, 0.62, (a + b) / 2, top + 0.72, 0.28);
   // Four leaves on two tracks. They stack in pairs.
-  const L = w / 4 + 0.06, foot = Y + 0.05, tall = top + 0.2 - foot;
+  const foot = Y + 0.05, tall = top + 0.2 - foot;
   for (let i = 0; i < 4; i++) {
-    const shut = a + w * (i + 0.5) / 4, away = i < 2 ? a - L / 2 - 0.02 - (i ? 0.1 : 0) : b + L / 2 + 0.02 + (i === 2 ? 0.1 : 0), x = shut + (away - shut) * open, z = i === 0 || i === 3 ? 0.24 : 0.4, wicket = i === 1;
+    // Only the outer pair can lap their neighbours on the other track.
+    // The two meeting stiles close against a stop on the back of one.
+    const L = w / 4 + (i === 1 || i === 2 ? -.008 : .06);
+    const shut = a + w * (i + 0.5) / 4, away = i < 2 ? a - L / 2 - 0.02 - (i ? 0.1 : 0) : b + L / 2 + 0.02 + (i === 2 ? 0.1 : 0), x = shut + (away - shut) * open, z = i === 0 || i === 3 ? 0.24 : 0.4, wicket = i === 1, walk = wicket && !locked && open === 0;
     k.push().move(x, foot, z);
     const boards = 11, bw = L / boards;
-    for (const face of [1, -1]) { k.push(); if (face < 0) k.turn(Math.PI); for (let j = 0; j < boards; j++) { const bx = -L / 2 + bw * (j + 0.5), gone = wicket && (face > 0 ? j >= 4 && j <= 6 : j >= 4 && j <= 6), y0 = gone ? 2.05 : 0.08; k.paint({ ...tint(P.teal, 0x23383a, 0.55 + hash(j, i) * 0.25), vary: 0.07 }).quad([bx - bw / 2 + 0.006, y0, 0.03], [bx + bw / 2 - 0.006, y0, 0.03], [bx + bw / 2 - 0.006, tall - 1.5, 0.03], [bx - bw / 2 + 0.006, tall - 1.5, 0.03]); } k.pop(); }
+    for (const face of [1, -1]) { k.push(); if (face < 0) k.turn(Math.PI); for (let j = 0; j < boards; j++) { const bx = -L / 2 + bw * (j + 0.5), gone = wicket && j >= 4 && j <= 6, y0 = gone ? 2.05 : 0.08; k.paint({ ...tint(P.teal, 0x23383a, 0.55 + hash(j, i) * 0.25), vary: 0.07 }).quad([bx - bw / 2 + 0.006, y0, 0.03], [bx + bw / 2 - 0.006, y0, 0.03], [bx + bw / 2 - 0.006, tall - 1.5, 0.03], [bx - bw / 2 + 0.006, tall - 1.5, 0.03]); } k.pop(); }
     // Frame, braces that run to the hanging corner, and lights along the top.
     for (const e of [-1, 1]) k.paint(P.white).box(0.15, tall, 0.09, e * (L / 2 - 0.075), 0, 0);
-    k.box(L, 0.2, 0.09, 0, 0, 0).box(L, 0.13, 0.09, 0, tall - 0.13, 0).box(L, 0.13, 0.09, 0, tall - 1.56, 0).box(L, 0.13, 0.09, 0, 2.05, 0);
+    const clear = L - .3;
+    for (const y of [tall - .13, tall - 1.56, 2.05]) k.box(clear, .13, .086, 0, y, 0);
+    if (wicket) {
+      const end = clear / 2, jamb = .57;
+      for (const e of [-1, 1]) k.box(end - jamb, .2, .086, e * (end + jamb) / 2, 0, 0);
+      k.seeded(724, k => k.paint(P.iron).box(.09, tall, .02, L / 2 - .004, 0, -.054));
+    } else k.box(clear, .2, .086, 0, 0, 0);
+    k.paint(P.white);
     k.beam([-L / 2 + 0.12, 2.16, 0.02], [L / 2 - 0.12, tall - 1.58, 0.02], 0.07, 0.12); if (!wicket) k.beam([-L / 2 + 0.12, 0.2, 0.02], [L / 2 - 0.12, 2.04, 0.02], 0.07, 0.11);
     k.push().move(-L / 2 + 0.15, tall - 1.43, 0); bars(k, L - 0.3, 1.3, 5, 2, 0.04, 0.05, 0.02); k.pop();
     for (const face of [1, -1]) { k.push(); if (face < 0) k.turn(Math.PI); for (let c = 0; c < 5; c++) for (let r = 0; r < 2; r++) { const q = (L - 0.3) / 5; if (hash(c, r, i) < 0.12) k.paint(Q.ply); else k.paint(face > 0 ? P.glass : { c: 0x6f7d80, m: 3 }); k.quad([-L / 2 + 0.15 + q * c, tall - 1.43 + r * 0.65, 0.004], [-L / 2 + 0.15 + q * (c + 1), tall - 1.43 + r * 0.65, 0.004], [-L / 2 + 0.15 + q * (c + 1), tall - 0.78 + r * 0.65, 0.004], [-L / 2 + 0.15 + q * c, tall - 0.78 + r * 0.65, 0.004]); } k.pop(); }
-    if (wicket) { k.paint(P.white); for (const e of [-0.56, 0.56]) k.box(0.07, 2.05, 0.09, e, 0, 0); k.push().move(-0.5, 0.03, 0.05).turn(-0.5 - 1.2 * open * 0).paint(tint(P.teal, 0x23383a, 0.3)).box(1.0, 2.0, 0.04, 0.5, 0, 0); k.paint(P.brass).ball(0.03, 0.03, 0.03, 0.9, 1.0, 0.04, 6, 4).pop(); }
-    k.paint(P.iron); for (const e of [-1, 1]) { k.push().move(e * (L / 2 - 0.5), tall + 0.1, 0).pitch(Math.PI / 2).cyl(0.13, 0.05, 0, -0.025, 0, 10).pop(); k.box(0.07, 0.24, 0.02, e * (L / 2 - 0.5), tall - 0.12, 0.05); } k.box(0.05, 0.34, 0.05, L / 2 - 0.3, 1.0, 0.07);
+    if (wicket) {
+      // Fold the small leaf flush before sliding the big one. In an
+      // unused but unboarded shop it stands open towards the apron.
+      k.paint(P.white);
+      for (const e of [-.535, .535]) k.box(.07, 2.05, .09, e, 0, 0);
+      k.seeded(725, k => k.paint(P.iron).box(1, .03, .14, 0, 0, .02));
+      k.push().move(-.5, .03, .05).turn(walk ? -Math.PI / 2 : 0);
+      k.paint(tint(P.teal, 0x23383a, .3)).box(1, 2.01, .04, .5, 0, 0);
+      k.seeded(726, k => {
+        // Lapped boards, a scarred kick plate and three strap hinges.
+        for (let j = 0; j < 5; j++) {
+          k.paint(tint(P.teal, 0x23383a, .16 + hash(j, 86) * .28))
+            .box(.196, 2, .009, .1 + j * .2, .006, .023);
+        }
+        k.paint(Q.zincOld).box(.955, .147, .006, .5, .027, .03);
+        for (const y of [.32, 1.08, 1.8]) {
+          k.paint(P.iron).box(.21, .041, .009, .088, y, .031)
+            .cyl(.015, .1, -.006, y - .03, .034, 6);
+          k.near(k => {
+            for (const x of [.045, .16]) k.paint(Q.galv).push().move(x, y + .02, .035)
+              .pitch(Math.PI / 2).cyl(.008, .005, 0, 0, 0, 6).pop();
+          });
+        }
+        k.paint(P.iron).box(.072, .182, .008, .9, .871, .03);
+        k.paint(P.brass).push().move(.9, 1, .033).pitch(Math.PI / 2).cyl(.021, .031, 0, 0, 0, 8).pop();
+        k.paint(P.black).box(.01, .024, .003, .9, .9, .035);
+      });
+      k.paint(P.brass).ball(.033, .033, .03, .9, 1, .078, 8, 5);
+      if (walk) k.solid(1, .08, .5, 0, 0, 2);
+      k.pop();
+    }
+    k.paint(P.iron); for (const e of [-1, 1]) { k.push().move(e * (L / 2 - 0.5), tall + 0.1, 0).pitch(Math.PI / 2).cyl(0.13, 0.05, 0, -0.025, 0, 10).pop(); k.box(0.07, 0.24, 0.02, e * (L / 2 - 0.5), tall - 0.12, 0.05); }
+    if (i === 1 || i === 2) k.seeded(911 + i, k => k.at((i === 1 ? 1 : -1) * (w / 8 - GRAB), 1.2, 0, 0, grab));
+    else k.box(.05, .34, .05, L / 2 - .3, 1, .07);
     k.pop();
-    if (open < 0.98) { if (wicket) k.solid(L / 2 - 0.52, 0.2, x - L / 4 - 0.26, z, Y, 5.6).solid(L / 2 - 0.52, 0.2, x + L / 4 + 0.26, z, Y, 5.6); else k.solid(L, 0.2, x, z, Y, 5.6); } else k.solid(L, 0.2, x, z, Y, 5.6);
+    if (walk) {
+      for (const side of [-1, 1]) k.solid(L / 2 - .52, .2, x + side * (L / 4 + .26), z, Y, 5.6);
+    } else k.solid(L, .2, x, z, Y, 5.6);
   }
   k.paint(P.iron).box(b - a + 0.2, 0.03, 0.05, (a + b) / 2, Y - 0.012, 0.24).box(b - a + 0.2, 0.03, 0.05, (a + b) / 2, Y - 0.012, 0.4);
   // The name.
@@ -191,8 +236,6 @@ function laps(k: Kit, end: number, kept: number) {
   }
 }
 
-/** A chain through the handles of the big doors. */
-function chainUp(k: Kit) { const X = H.x1; k.paint(Q.galv).tube([[X + 0.52, Y + 1.25, -22.5], [X + 0.56, Y + 1.08, -22.0], [X + 0.52, Y + 1.25, -21.5]], 0.016, 5).paint(P.brass).box(0.04, 0.09, 0.07, X + 0.56, Y + 0.98, -22); }
 /** A lamp on a bent pipe with a shade like a hat. */
 function swan(k: Kit, x: number, y: number, out: number, lit: boolean) {
   k.paint(P.iron).tube([[x, y, 0.02], [x, y + 0.34, out * 0.18], [x, y + 0.48, out * 0.55], [x, y + 0.32, out * 0.92], [x, y + 0.16, out]], 0.024, 6); k.box(0.13, 0.2, 0.03, x, y - 0.1, 0.02);

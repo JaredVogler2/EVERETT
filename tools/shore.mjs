@@ -4,6 +4,7 @@
 // node tools/shore.mjs seats --sequence both --run 5 --chart --clip
 // node tools/shore.mjs out --measure     # read the same frame sequence offline, with ImageMagick
 // node tools/shore.mjs seats --measure --sequence both --chart --clip
+// node tools/shore.mjs banks --measure --edges --only swing,answer   # image strips at both sides of the river
 // node tools/shore.mjs depth --only stage --chart     # repeat with --measure for this pair alone
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -39,6 +40,7 @@ if (args.includes('--measure')) {
   const samples = JSON.parse(readFileSync(join(out, 'notes.json'), 'utf8'));
   for (const screen of screens) {
     const shots = samples.filter(s => s.screen === screen && s.id);
+    if (args.includes('--edges')) { measureEdges(screen, shots); continue; }
     for (const name of sequences) {
       if (!only.includes(name)) continue;
       // A single sequence can also be inspected during a longer shoot.
@@ -60,6 +62,42 @@ function rgb(file, w, h) {
   const pixels = execFileSync('convert', [file, '-depth', '8', 'rgb:-'], { maxBuffer: w * h * 3 + 1024 });
   if (pixels.length !== w * h * 3) throw new Error('Size changed at ' + file);
   return pixels;
+}
+// The strip immediately below the bank stays in the water in both long
+// shots. Compare the outer 1% to a strip just beyond the former 3% fade.
+// A lamp, a boat or a different sky also changes this number. Keep the
+// two edges separate and inspect the pictures along with these readings.
+function measureEdges(screen, shots) {
+  for (const name of ['swing', 'answer']) {
+    if (!only.includes(name)) continue;
+    const first = shots.find(s => s.id === 'spit-' + name);
+    if (!first) throw Error('Need ' + name + ' on ' + screen);
+    const file = join(out, first.id + '.' + screen + '.png'), [w, h] = size(file);
+    const pixels = rgb(file, w, h), portrait = h > w;
+    const top = Math.round(h * (portrait ? .524 : .565));
+    const bottom = Math.round(h * (portrait ? .559 : .642));
+    function band(a, b, right) {
+      let sum = 0, gradient = 0, n = 0;
+      for (let i = Math.round(a * w); i < Math.round(b * w); i++) {
+        const x = right ? w - 1 - i : i;
+        let last;
+        for (let y = top; y < bottom; y++) {
+          const k = (w * y + x) * 3;
+          const light = .2126 * pixels[k] + .7152 * pixels[k+1] + .0722 * pixels[k+2];
+          sum += light;
+          if (y > top) gradient += Math.abs(light - last);
+          last = light; n++;
+        }
+      }
+      return { mean: +(sum / n).toFixed(2), ripple: +(gradient / (n - n / (bottom-top))).toFixed(2) };
+    }
+    const edge = right => {
+      const outer = band(0, .01, right), inner = band(.035, .045, right);
+      return { outer, inner, difference: +(outer.mean - inner.mean).toFixed(2) };
+    };
+    console.log(JSON.stringify({ version:first.version, screen, name, w, h, top, bottom, t:first.time,
+      left:edge(false), right:edge(true), centre:band(.25, .75, false) }));
+  }
 }
 function checkLens(screen, shots) {
   const first = shots.find(s => s.id === 'spit-night'), back = shots.find(s => s.id === 'spit-rising');

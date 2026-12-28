@@ -150,6 +150,7 @@ export const SMALL: readonly [number, number] = [.11, .11];
 // to point to, and the rings at both ends should show past the words.
 export const PULL = { top: .654, waist: .703, foot: .749, clear: .036 };
 export const REACH: Record<string, readonly [number, number]> = {
+  'yard.latch': [.127, .15],
   ferry: [2.4, 1.4], launch: [2, 1], bus: [2.2, 1.1], rowboat: [1.2, .4], gate: [.9, .8], 'hall.door': [.9, 1.05], 'gus.door': [.46, .95], 'home.door': [.46, .95], 'ferry.door': [.4, .9], 'bus.door': [.42, .95], 'floor.door': [.9, 1], 'hall.crowd': [1.5, .5], 'office.stairs': [.6, .5], 'rise.foot': [.5, .4],
   'ferry.wheel': [.46, .46], 'ferry.chart': [.45, .3], 'ferry.radio': [.19, .13], 'ferry.cord': [.07, .3], 'ferry.clock': [.13, .13], 'ferry.wing': [.6, .4], 'ferry.dellRail': [.4, .3], 'ferry.socks': [.3, .16], 'ferry.shelf': [.4, .16], 'row.oars': [.5, .2], 'landing.boat': [1.1, .4], 'landing.clock': [.3, .3], 'landing.pots': [.6, .4],
   'bus.mirror': [.25, .1], 'bus.wing': [.14, .14], 'bus.wheel': [.24, .22], 'bus.radio': [.16, .1], 'bus.strip': [.05, .1], 'bus.doorLever': [.06, .2], 'bus.ahead': [.02, .02], 'flat.wheel': [.36, .36], 'flat.wheel2': [.36, .36], 'flat.board': [.5, .4],

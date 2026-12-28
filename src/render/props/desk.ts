@@ -24,12 +24,24 @@ export function pencil(o?: Options): Mesh { const k = new Shop(80), L = num(o, '
 
 /** Masking tape, with the pen kept in the hole. `kind: 1` is the blue off the works. Whoever had it last folded the end over for you. */
 export function tape(o?: Options): Mesh {
-  const works = num(o, 'kind', 0) === 1, k = new Shop(81), R = 55, r = 38.5, h = 25, blue = paint(works ? 0x3c6f8f : 0xcdb27a), core: Paint = recolor(S.kraft, 0xa8834f); k.push().pitch(Math.PI / 2);
+  const works = num(o, 'kind', 0) === 1, k = new Shop(81), R = 55, r = 38.5, h = 25, blue = paint(works ? 0x3c6f8f : 0xcdb27a), core: Paint = recolor(S.kraft, 0xa8834f);
+  const flat = !!o?.flat;
+  if (flat) k.push().pitch(-Math.PI / 2);
+  k.push().pitch(Math.PI / 2);
   k.paint(core).spin([[r, h / 2], [r, -h / 2], [r + 3, -h / 2 - 0.3]], 26); k.paint(core).spin([[r + 3, h / 2 + 0.3], [r, h / 2]], 26);
   const wraps = (y: number, s: number): V2[] => [[r + 3, y], [r + 6, y - s * 0.5], [r + 9.4, y - s * 0.1], [R - 4, y - s * 0.7], [R - 0.6, y - s * 0.3], [R, y - s * 1]]; const lo = wraps(-h / 2, -1), hi = wraps(h / 2, 1).reverse();
   k.paint(blue).spin([...lo, ...hi], 30, { tint: (_p, _u, v) => blend(blue.c, works ? 0x2d566f : 0xa88c55, Math.sin(v * 2.1) * 0.5 + 0.3) }); k.pop();
   // The end, lifted, folded back on itself.
   k.paint(recolor(blue, works ? 0x4a7f9f : 0xdcc58e)).loft([-h / 2 + 0.3, h / 2 - 0.3].map(z => [...arc(R + 0.35, 0.9, 1.35, 5), [8.4, 57.2] as V2, [4, 60.4] as V2, [-2, 63.2] as V2, [-10, 65.4] as V2].map(([x, y]): V3 => [x, y, z]).reverse()), { open: true, both: true }).loft([-h / 2 + 0.6, h / 2 - 0.2].map(z => [[-9.8, 66.2], [-3, 64.2], [2, 61.7]].map(([x, y]): V3 => [x, y, z])), { open: true, both: true });
+  if (flat) {
+    k.anchor('tip', -10, 65, 0).pop();
+    // Set the pen down beside the roll. The clip keeps it from rolling.
+    k.paint(paint(0x303139)).turned([-69, -6.3, 74], [66, -6.3, 70],
+      [[0, 4.4], [3, 6.4], [41, 6.4], [42, 5.5], [119, 5.5], [131, 2], [135, .7]], 10,
+      { caps: true, tint: p => p[0] < -27 ? 0x28466a : p[0] > 50 ? 0xbdb6a6 : undefined });
+    k.paint(S.steel).wire([[-65, -.8, 74], [-62, 2.2, 74], [-35, .9, 73], [-33, 0, 73]], 1.1, 5);
+    return k.finish({ crease: 40, shade: .7, stand: true });
+  }
   if (!works) k.paint(paint(0x2b3036)).turned([-19, -31.6, 44], [12, 27, -34], [[0, 5.4], [1, 6.4], [38, 6.8], [39, 5.6], [98, 5.6], [102, 4]], 9, { caps: true, tint: p => p[2] > 18 ? 0x3d5b78 : p[2] < -22 ? 0xd9d3c4 : undefined });
   k.anchor('tip', -10, 65, 0).anchor('grip', 0, -47, 0); return held(k.finish({ crease: 40, shade: 0.7 }));
 }

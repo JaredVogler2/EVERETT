@@ -4,6 +4,24 @@
 import { LAND, SPOTS } from '../../../core/places.ts';
 
 export const Y = LAND.bankTop, UP = SPOTS.office.y, H = LAND.hangar;
+/** Fit complete slabs between the edges of a pour. The grass growing
+ * through the expansion joints has to use the same cuts as the concrete. */
+export const HANGAR_COURT = [H.x1, -251.4, H.z0, 40] as const;
+export function paving(x0: number, x1: number, z0: number, z1: number) {
+  const nx = Math.max(1, Math.round((x1 - x0) / 2.95)), nz = Math.max(1, Math.round((z1 - z0) / 3.05));
+  return { nx, nz, w: (x1 - x0) / nx, d: (z1 - z0) / nz };
+}
+
+const court = paving(...HANGAR_COURT);
+/** Keep a root next to the fence when a joint crosses it. Between those
+ * cuts the nearest continuous gap runs along the outside of the gate. */
+export function fenceRoot(x: number, z: number): [number, number] {
+  if (z < H.z0 || z > HANGAR_COURT[3]) return [x, z];
+  const a = H.x1 + Math.round((x - H.x1) / court.w) * court.w;
+  const b = H.z0 + Math.round((z - H.z0) / court.d) * court.d;
+  return Math.abs(x - a) < Math.abs(z - b) ? [a, z] : [x, b];
+}
+
 /** The bench and doorstep stay on the river wall even after a closure.
  * Offsets for the bench shoes are measured from the face of the wall. */
 export const BENCH = { z: -3.6, leg: 1.05, out: .42, splay: .147 } as const;

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
-import { DirectionalLight, PerspectiveCamera, Scene, WebGL3DRenderTarget, WebGLCoordinateSystem, WebGLRenderTarget, type Color, type RenderTarget, type ShaderMaterial, type WebGLRenderer } from 'three';
+import { DirectionalLight, PerspectiveCamera, Scene, Vector3, WebGL3DRenderTarget, WebGLCoordinateSystem, WebGLRenderTarget, type Color, type RenderTarget, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { Around, around, pool } from '../src/render/around.ts';
 import { Clouds } from '../src/render/cloud.ts';
 import { groves } from '../src/render/grove.ts';
@@ -49,6 +49,38 @@ function fixture(t: TestContext) {
   stage.setTier('medium');
   return { stage, water, scene, g, camera, renderer, calls, reloaded };
 }
+
+test('the visible river and wet street stay inside the feathered edge of the mirror', t => {
+  const { camera, scene, renderer, calls, water } = fixture(t);
+  const mirror = (water.mesh.material as ShaderMaterial).uniforms;
+  for (const aspect of [390 / 844, 1440 / 900, 844 / 390]) for (const flood of [null, .8]) {
+    camera.aspect = aspect;
+    camera.fov = aspect < 1 ? 62 : 20;
+    camera.updateProjectionMatrix();
+    camera.lookAt(14, 1.65, -17);
+    camera.updateMatrixWorld();
+    const original = camera.projectionMatrix.clone(), start = calls.length;
+    water.reflect(renderer, scene, camera, flood);
+    assert.equal(calls.length, start + 1);
+    assert.ok(camera.projectionMatrix.equals(original));
+    assert.equal(calls[start].to!.width, TIERS.medium.mirror);
+    const at = flood ?? water.level, fade = flood === null ? .03 : .05;
+    const matrix = mirror.uMirrorMat.value;
+    if (flood !== null) assert.ok(pool.uPoolMat.value.equals(matrix));
+    for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) {
+      const point = new Vector3(x, y, .9).unproject(camera);
+      point.y = 2 * at - point.y;
+      const sample = point.clone().applyMatrix4(matrix);
+      const drawn = point.project(water.cam);
+      assert.ok(Math.abs(sample.x * 2 - 1 - drawn.x) < 1e-6);
+      assert.ok(Math.abs(sample.y * 2 - 1 - drawn.y) < 1e-6);
+      const margin = Math.min(sample.x, sample.y, 1 - sample.x, 1 - sample.y);
+      assert.ok(margin > fade && margin < .5 + 1e-8, 'mirror fade on screen at ' + [x, y, sample.x, sample.y]);
+      if (x) assert.ok((.5 - sample.x) * x > .43, 'lost horizontal detail');
+      if (y) assert.ok((sample.y - .5) * y > .43, 'lost vertical detail');
+    }
+  }
+});
 
 test('low quality retires the wet street, river reflection, distant shadow and bus mirror', t => {
   const { stage, water, renderer, scene, camera, g, calls } = fixture(t);

@@ -159,13 +159,20 @@ export class Water {
     const c = this.cam;
     // Reflect the camera about y = level by composing a flip into its matrix.
     const flip = this.m.set(1, 0, 0, 0, 0, -1, 0, 2 * at, 0, 0, 1, 0, 0, 0, 0, 1);
-    c.projectionMatrix.copy(camera.projectionMatrix); c.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    c.projectionMatrix.copy(camera.projectionMatrix);
     c.matrixAutoUpdate = false; c.matrixWorldAutoUpdate = false;
     // An odd number of mirrors turns every triangle inside out. Flip x in clip space to put them right.
     c.matrixWorld.multiplyMatrices(flip, camera.matrixWorld);
     c.matrixWorldInverse.copy(c.matrixWorld).invert();
-    const px = c.projectionMatrix.elements; for (const i of [0, 4, 8, 12]) px[i] *= -1;
-    c.projectionMatrixInverse.copy(c.projectionMatrix).invert();
+    // The river fades into sky over the last 3% of the mirror (5% on
+    // flooded streets). Keep that fade beyond the frame, with a little
+    // room for ripples. The projected lookup and oblique clip below must
+    // use the very same wider view. Keep the render target at tier size.
+    const px = c.projectionMatrix.elements, span = flood === null ? .92 : .88;
+    for (let i = 0; i < 16; i += 4) {
+      px[i] *= -span;
+      px[i + 1] *= span;
+    }
     const bias = MIRROR_BIAS;
     (this.mat.uniforms.uMirrorMat.value as Matrix4).copy(bias).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse);
     // Nothing from under the water may show in it: tip the near side of the view until it lies along the surface. (Lengyel's way. A discard in every shader would cost phones their early depth test.)

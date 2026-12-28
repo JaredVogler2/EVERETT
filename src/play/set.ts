@@ -228,7 +228,7 @@ export class TownSet {
   private drawn: string | undefined;
   update(dt: number, t: number, time: number, eye: Vector3, ahead: Vector3) {
     this.refresh(); this.t = t; this.tellTime(t); const sway = this.still ? 0 : 1, w = this.stage.water, deep = this.now.place === 'under', inland = this.now.area === 'station'; let slot: 0 | 1 = 0;
-    if (this.concert.active) w.level = this.concert.update(this.air, this.paint, dt, t, time, this.still);
+    if (this.concert.active) w.level = this.concert.update(this.air, this.paint, dt, t, time, this.still, eye);
     let oars = this.now.area === 'row';
     for (const id of BOATS) {
       const b = this.bodies[id], p = { ...this.boat(id, t) }, small = id === 'launch' ? 2.4 : id === 'rowboat' ? 2.9 : 1, f = b.phase;

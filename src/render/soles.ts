@@ -48,9 +48,9 @@ void main(){
 
 const stream = () => new InstancedBufferAttribute(new Float32Array(LIMIT * 4), 4).setUsage(DynamicDrawUsage);
 const sides = ['L', 'R'] as const;
-type Cast = Iterable<{ fig: Pick<Figure, 'root' | 'height' | 'sole'> }>;
+export type Footfall = { fig: Pick<Figure, 'root' | 'height' | 'sole'> };
 export class Soles {
-  source?: () => Cast;
+  source?: () => Iterable<Footfall>;
   enabled = true;
   private readonly heel = stream();
   private readonly toe = stream();

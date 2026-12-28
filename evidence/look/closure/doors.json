@@ -1,0 +1,1652 @@
+[
+  {
+    "id": "y-wicket",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.290311213,
+    "year": 15,
+    "version": "90524844792976ec",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -266.8,
+        3.52,
+        -21.6
+      ],
+      "rotation": [
+        -0.007078268206656061,
+        0.7401320798251009,
+        0.007791516919028576,
+        0.6723791302509811
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 50973,
+    "eyeCalls": 28,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.421,
+    "flickers": 0.01,
+    "bad": []
+  },
+  {
+    "id": "y-wicket",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.305311196,
+    "year": 15,
+    "version": "90524844792976ec",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -266.8,
+        3.52,
+        -21.6
+      ],
+      "rotation": [
+        -0.007078268206656061,
+        0.7401320798251009,
+        0.007791516919028576,
+        0.6723791302509811
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 40666,
+    "eyeCalls": 30,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.413,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-padlock",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.248088881,
+    "year": 15,
+    "version": "90524844792976ec",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -252.4,
+        3.5,
+        -1.2
+      ],
+      "rotation": [
+        -0.018053693079264535,
+        0.8501490967230034,
+        0.02921148902470879,
+        0.5254210372798375
+      ],
+      "fov": 54
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 85741,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.456,
+    "flickers": 0.01,
+    "bad": []
+  },
+  {
+    "id": "y-padlock",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.27281116,
+    "year": 15,
+    "version": "90524844792976ec",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -252.4,
+        3.5,
+        -1.2
+      ],
+      "rotation": [
+        -0.018053693079264535,
+        0.8501490967230034,
+        0.02921148902470879,
+        0.5254210372798375
+      ],
+      "fov": 54
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 71959,
+    "eyeCalls": 31,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.462,
+    "flickers": 0.018,
+    "bad": []
+  },
+  {
+    "id": "y-gate",
+    "screen": "hall",
+    "seed": "6",
+    "question": "dell3/call",
+    "clock": 8176110.30920004,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -246.5,
+        3.9,
+        1.5
+      ],
+      "rotation": [
+        0.051832216978142935,
+        0.5757213206768289,
+        -0.03660653401710695,
+        0.8151799456981956
+      ],
+      "fov": 60
+    },
+    "works": {
+      "sign": "cooperative",
+      "shut": false,
+      "boards": false,
+      "boats": false,
+      "since": 0,
+      "worn": 9,
+      "kept": 0.65,
+      "bays": 2,
+      "four": "idle"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band"
+      }
+    },
+    "eyeTriangles": 100176,
+    "eyeCalls": 31,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.462,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-gate",
+    "screen": "phone",
+    "seed": "6",
+    "question": "dell3/call",
+    "clock": 8176110.314755565,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -246.5,
+        3.9,
+        1.5
+      ],
+      "rotation": [
+        0.051832216978142935,
+        0.5757213206768289,
+        -0.03660653401710695,
+        0.8151799456981956
+      ],
+      "fov": 60
+    },
+    "works": {
+      "sign": "cooperative",
+      "shut": false,
+      "boards": false,
+      "boats": false,
+      "since": 0,
+      "worn": 9,
+      "kept": 0.65,
+      "bays": 2,
+      "four": "idle"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band"
+      }
+    },
+    "eyeTriangles": 47797,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.459,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-padlock",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.289477909,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -252.4,
+        3.5,
+        -1.2
+      ],
+      "rotation": [
+        -0.018053693079264535,
+        0.8501490967230034,
+        0.02921148902470879,
+        0.5254210372798375
+      ],
+      "fov": 54
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 85669,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.466,
+    "flickers": 0.036,
+    "bad": []
+  },
+  {
+    "id": "y-padlock",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.290866756,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -252.4,
+        3.5,
+        -1.2
+      ],
+      "rotation": [
+        -0.018053693079264535,
+        0.8501490967230034,
+        0.02921148902470879,
+        0.5254210372798375
+      ],
+      "fov": 54
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 72528,
+    "eyeCalls": 30,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.493,
+    "flickers": 0.099,
+    "bad": []
+  },
+  {
+    "id": "y-shut",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.316977848,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -246.5,
+        3.9,
+        1.5
+      ],
+      "rotation": [
+        0.051832216978142935,
+        0.5757213206768289,
+        -0.03660653401710695,
+        0.8151799456981956
+      ],
+      "fov": 60
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 97623,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.461,
+    "flickers": 0.001,
+    "bad": []
+  },
+  {
+    "id": "y-shut",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.29197786,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -246.5,
+        3.9,
+        1.5
+      ],
+      "rotation": [
+        0.051832216978142935,
+        0.5757213206768289,
+        -0.03660653401710695,
+        0.8151799456981956
+      ],
+      "fov": 60
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 49242,
+    "eyeCalls": 33,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.459,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-wicket",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.2711445205,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -266.8,
+        3.52,
+        -21.6
+      ],
+      "rotation": [
+        -0.007078268206656061,
+        0.7401320798251009,
+        0.007791516919028576,
+        0.6723791302509811
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 51245,
+    "eyeCalls": 29,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.423,
+    "flickers": 0.001,
+    "bad": []
+  },
+  {
+    "id": "y-wicket",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.298088985,
+    "year": 15,
+    "version": "dfe95f8016bad058",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -266.8,
+        3.52,
+        -21.6
+      ],
+      "rotation": [
+        -0.007078268206656061,
+        0.7401320798251009,
+        0.007791516919028576,
+        0.6723791302509811
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 40694,
+    "eyeCalls": 31,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.421,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-padlock",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.286700034,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -252.4,
+        3.5,
+        -1.2
+      ],
+      "rotation": [
+        -0.018053693079264535,
+        0.8501490967230034,
+        0.02921148902470879,
+        0.5254210372798375
+      ],
+      "fov": 54
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 85777,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.459,
+    "flickers": 0.006,
+    "bad": []
+  },
+  {
+    "id": "y-padlock",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.353644549,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -252.4,
+        3.5,
+        -1.2
+      ],
+      "rotation": [
+        -0.018053693079264535,
+        0.8501490967230034,
+        0.02921148902470879,
+        0.5254210372798375
+      ],
+      "fov": 54
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 72752,
+    "eyeCalls": 30,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.466,
+    "flickers": 0.016,
+    "bad": []
+  },
+  {
+    "id": "y-rail-later",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.322811174,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -265.2,
+        3.48,
+        0.9
+      ],
+      "rotation": [
+        -0.0072778836838074245,
+        0.7070693264518586,
+        0.0072778836838074245,
+        0.7070693264518586
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 72212,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.442,
+    "flickers": 0.001,
+    "bad": []
+  },
+  {
+    "id": "y-rail-later",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.347533441,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -265.2,
+        3.48,
+        0.9
+      ],
+      "rotation": [
+        -0.0072778836838074245,
+        0.7070693264518586,
+        0.0072778836838074245,
+        0.7070693264518586
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 40614,
+    "eyeCalls": 29,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.439,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-shut",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.276977789,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -246.5,
+        3.9,
+        1.5
+      ],
+      "rotation": [
+        0.051832216978142935,
+        0.5757213206768289,
+        -0.03660653401710695,
+        0.8151799456981956
+      ],
+      "fov": 60
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 97913,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.462,
+    "flickers": 0.002,
+    "bad": []
+  },
+  {
+    "id": "y-shut",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.311422323,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -246.5,
+        3.9,
+        1.5
+      ],
+      "rotation": [
+        0.051832216978142935,
+        0.5757213206768289,
+        -0.03660653401710695,
+        0.8151799456981956
+      ],
+      "fov": 60
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 49983,
+    "eyeCalls": 32,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.462,
+    "flickers": 0.001,
+    "bad": []
+  },
+  {
+    "id": "y-wicket",
+    "screen": "hall",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.257533394,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -266.8,
+        3.52,
+        -21.6
+      ],
+      "rotation": [
+        -0.007078268206656061,
+        0.7401320798251009,
+        0.007791516919028576,
+        0.6723791302509811
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 52612,
+    "eyeCalls": 28,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.424,
+    "flickers": 0.003,
+    "bad": []
+  },
+  {
+    "id": "y-wicket",
+    "screen": "phone",
+    "seed": "8",
+    "question": "dell3/call",
+    "clock": 8176110.328922339,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -266.8,
+        3.52,
+        -21.6
+      ],
+      "rotation": [
+        -0.007078268206656061,
+        0.7401320798251009,
+        0.007791516919028576,
+        0.6723791302509811
+      ],
+      "fov": 57
+    },
+    "works": {
+      "sign": "astley",
+      "shut": true,
+      "boards": true,
+      "boats": false,
+      "since": 2,
+      "worn": 19,
+      "kept": 0.4,
+      "bays": 0,
+      "four": "shut"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "astley",
+        "shut": true,
+        "boards": true,
+        "boats": false,
+        "since": 2,
+        "worn": 19,
+        "kept": 0.4,
+        "bays": 0,
+        "four": "shut"
+      }
+    },
+    "eyeTriangles": 42059,
+    "eyeCalls": 30,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.423,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-works",
+    "screen": "hall",
+    "seed": "6",
+    "question": "dell3/call",
+    "clock": 8176110.310588903,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      1280,
+      720
+    ],
+    "dpr": 1,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -234,
+        5.2,
+        3
+      ],
+      "rotation": [
+        0.011529263114996942,
+        0.5605744669610111,
+        -0.007805691149816314,
+        0.8279869650357288
+      ],
+      "fov": 56
+    },
+    "works": {
+      "sign": "cooperative",
+      "shut": false,
+      "boards": false,
+      "boats": false,
+      "since": 0,
+      "worn": 9,
+      "kept": 0.65,
+      "bays": 2,
+      "four": "idle"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band"
+      }
+    },
+    "eyeTriangles": 113872,
+    "eyeCalls": 31,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.465,
+    "flickers": 0,
+    "bad": []
+  },
+  {
+    "id": "y-works",
+    "screen": "phone",
+    "seed": "6",
+    "question": "dell3/call",
+    "clock": 8176110.321144511,
+    "year": 15,
+    "version": "04d0b438c76d5626",
+    "browser": "Chromium 151.0.7922.34",
+    "tier": "low",
+    "viewport": [
+      390,
+      844
+    ],
+    "dpr": 2,
+    "scale": 1,
+    "camera": {
+      "at": [
+        -234,
+        5.2,
+        3
+      ],
+      "rotation": [
+        0.011529263114996942,
+        0.5605744669610111,
+        -0.007805691149816314,
+        0.8279869650357288
+      ],
+      "fov": 56
+    },
+    "works": {
+      "sign": "cooperative",
+      "shut": false,
+      "boards": false,
+      "boats": false,
+      "since": 0,
+      "worn": 9,
+      "kept": 0.65,
+      "bays": 2,
+      "four": "idle"
+    },
+    "drawn": {
+      "hangar": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band",
+        "year": 15
+      },
+      "yardGate": {
+        "sign": "cooperative",
+        "shut": false,
+        "boards": false,
+        "boats": false,
+        "since": 0,
+        "worn": 9,
+        "kept": 0.65,
+        "bays": 2,
+        "four": "band"
+      }
+    },
+    "eyeTriangles": 60332,
+    "eyeCalls": 33,
+    "subsequentFrames": 5,
+    "stepHz": 30,
+    "distinct": 6,
+    "flicker": 0.465,
+    "flickers": 0,
+    "bad": []
+  }
+]

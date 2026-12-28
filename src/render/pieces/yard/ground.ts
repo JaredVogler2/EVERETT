@@ -8,7 +8,7 @@ import { P } from '../palette.ts';
 import { verge } from '../grow.ts';
 import { Q, blot, dip, hash, plate, rod, stripe, tin, tint, tyre, weed } from './bits.ts';
 import { settle, type Fill } from './light.ts';
-import { BENCH, DOOR, H, SIDE, STEP, Y, num } from './plan.ts';
+import { HANGAR_COURT, BENCH, DOOR, H, SIDE, STEP, Y, num, paving } from './plan.ts';
 
 /** What the works mixes for itself, grayer for lying out of doors. */
 export const OUT = { slab: { c: 0x87837a, m: M.ground, v: 6, vary: 0.07 }, pale: { c: 0x98938a, m: M.ground, v: 6, vary: 0.05 }, tar: { c: 0x5a564f, m: M.ground, v: 1, vary: 0.06 }, oil: { c: 0x4a4640, m: M.ground, v: 6, vary: 0.05 }, ballast: { c: 0x857c70, m: M.ground, v: 8, vary: 0.08 } } satisfies Record<string, Paint>;
@@ -106,7 +106,7 @@ function underneath(k: Kit, a: number, c: number, b: number, e: number, q: (i: n
 function slabs(k: Kit, wild: number) {
   const lay = (x0: number, x1: number, z0: number, z1: number, seed: number) => {
     k.paint(JOINT).quad([x0, Y - 0.019, z1], [x1, Y - 0.019, z1], [x1, Y - 0.019, z0], [x0, Y - 0.019, z0]);
-    const nx = Math.max(1, Math.round((x1 - x0) / 2.95)), nz = Math.max(1, Math.round((z1 - z0) / 3.05)), w = (x1 - x0) / nx, d = (z1 - z0) / nz;
+    const { nx, nz, w, d } = paving(x0, x1, z0, z1);
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       const cx = x0 + w * (i + 0.5), cz = z0 + d * (j + 0.5), r = hash(i, j, seed), g = 0.014, q = (n: number) => Y + (hash(i, j, seed + n) - 0.5) * 0.02, a = cx - w / 2 + g, b = cx + w / 2 - g, c = cz - d / 2 + g, e = cz + d / 2 - g;
       const tone = tint(r < 0.1 ? OUT.pale : OUT.slab, hash(i, j, seed + 9) < 0.5 ? 0x746f64 : 0x9a9180, hash(j, i, seed) * 0.6);
@@ -128,7 +128,7 @@ function slabs(k: Kit, wild: number) {
       if (hash(i, j, seed + 6) < 0.16 + wild * 0.4) { const n = 1 + Math.floor(hash(i, j, 2) * 3 + wild * 2); for (let t = 0; t < n; t++) weed(k, hash(t, i, j) < 0.5 ? a - g : a + k.rand() * w, Y - 0.03, hash(t, i, j) < 0.5 ? c + k.rand() * d : c - g, 0.1 + k.rand() * (0.1 + wild * 0.22), 4, k.rand() < 0.3 ? Q.weedDry : Q.weed); }
     }
   };
-  lay(H.x1, -251.4, -34, 40, 1); lay(H.x0 - 0.2, H.x1, H.z1, K.z0, 2);
+  lay(...HANGAR_COURT, 1); lay(H.x0 - 0.2, H.x1, H.z1, K.z0, 2);
   for (const [x, z, r, l] of [[-264.4, -20.4, 1.2, 1.7], [-258.8, -6.6, 0.8, 1.2], [-268.2, 3.6, 0.7, 1.4], [-267.4, 14.8, 1.0, 1.1], [-261.6, 21, 0.9, 1.3], [-256.6, -24.4, 0.7, 2.2], [-288.4, 10.6, 0.55, 1.3]] as const) blot(k, x, Y + 0.014, z, r, OUT.oil, OUT.slab, l);
   // A trench for the telephone, from the hut to the works, patched by three men with three opinions.
   trail(k, OUT.tar, [[-259.2, 7.2], [-262.8, 5.1], [-266.6, 3.9], [-271.6, 1.4]], 0.34, { y: () => Y, lift: 0.014, mid: 0.04, c: x => tint(OUT.tar, 0x6f6a60, clamp((-259 - x) / 14)).c });

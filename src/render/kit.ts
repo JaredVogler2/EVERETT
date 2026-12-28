@@ -138,7 +138,14 @@ export class Kit {
   readonly zones: Zone[] = [];
   readonly marks: Record<string, Mark> = {};
 
-  constructor(seed = 1) { this.seed = seed >>> 0 || 1; this.worn(...usual); }
+  /** Repeated small meshes may specify an exact side count. A prop by
+   * itself can spend more edges to round out a large silhouette. */
+  private readonly fixedSegments: boolean;
+  constructor(seed = 1, sides: 'auto' | 'exact' = 'auto') {
+    this.seed = seed >>> 0 || 1;
+    this.fixedSegments = sides === 'exact';
+    this.worn(...usual);
+  }
 
   // ---- small deterministic dice, local to this piece of set dressing
   rand(): number {
@@ -209,7 +216,13 @@ export class Kit {
   /** What the next thing will wear, and how much bigger than it says it will be, for whoever writes things down instead of building them. */ get wears(): { c: number; id: number; big: number } { return { c: this.cur.c, id: this.cur.m + 16 * this.cur.v, big: this.girth() }; }
   private girth() { const m = this.m; return Math.cbrt(Math.abs(m[0] * (m[5] * m[10] - m[6] * m[9]) - m[1] * (m[4] * m[10] - m[6] * m[8]) + m[2] * (m[4] * m[9] - m[5] * m[8]))); }
   /** Enough sides for something this big round to look round. Small things keep what they were given. */
-  private round(seg: number, r: number, k = 1) { const m = this.cur.m; r *= this.girth(); return r < .035 || m === M.leaf || m === M.ground ? seg : Math.max(seg, Math.min(44, Math.round((6 + 31 * Math.sqrt(r)) * k))); }
+  private round(seg: number, r: number, k = 1) {
+    if (this.fixedSegments) return seg;
+    const m = this.cur.m;
+    r *= this.girth();
+    return r < .035 || m === M.leaf || m === M.ground ? seg
+      : Math.max(seg, Math.min(44, Math.round((6 + 31 * Math.sqrt(r)) * k)));
+  }
 
   private wood: number[] = [];
   /** A tree in the distance: one of the kinds in land/kinds.ts, `h` meters high. `wide` is for its height, less than nothing the other way round; `tint` is its own shade; `deep` is how far inside the wood it stands. */

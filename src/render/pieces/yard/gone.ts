@@ -7,7 +7,7 @@ import { LAND } from '../../../core/places.ts';
 import { GREEN, bush, dice, heap, loblolly, myrtle, tuft } from '../grow.ts';
 import { P } from '../palette.ts';
 import { Q, bicycle, crate, tint } from './bits.ts';
-import { H, Y } from './plan.ts';
+import { HANGAR_COURT, BENCH, DOOR, H, STEP, Y, fenceRoot, paving } from './plan.ts';
 
 const GX = LAND.gate, ease = (t: number) => { const x = Math.max(0, Math.min(1, t)); return x * x * (3 - 2 * x); };
 const VINE: Paint = { ...GREEN.oak, c: 0x3a5330 }, DRY: Paint = { ...GREEN.weed, c: 0x8a8152 }, leafed = (r: number): Paint => r < .10 ? { ...VINE, c: 0x5f6236 } : r < .45 ? { ...VINE, c: 0x455f34 } : VINE;
@@ -32,13 +32,37 @@ function trailing(k: Kit, x: number, y: number, z0: number, z1: number, seed: nu
     for (let d = -.05; d < far;) { const l = (.21 + .11 * roll()) * (d > far * .6 ? .82 : 1); k.paint(leafed(roll())).spray([off + .05 * roll(), y - d, z], [.12, -.96, lean], [0, lean, 1], l, l * .88, { out: [1, .3, 0], dim: .38 + .26 * roll(), tip: .8, rows: 1, droop: .12, flip: roll() < .5 }); d += l * .6; z += lean * l * .5; lean = lean * .5 + (roll() - .5) * .5; }
   }
 }
+/** The same roots a year later. More start in the seams and beneath the
+ * plinth, leaving the path to the step clear. The two door rails take the
+ * place of the curb along the big opening. */
+export function apronGrowth(years: number) {
+  const plants: { x: number; z: number; h: number; paint: Paint; width: number }[] = [];
+  const { w, d } = paving(...HANGAR_COURT), X = H.x1, roll = dice(77), tall = ease((years + 1.5) / 7);
+  for (let i = 0; i < Math.min(300, 60 + years * 26); i++) {
+    const foot = i % 3 === 0, along = i % 3 === 1;
+    let x = X + .6 + roll() * (GX - X - 1), z = H.z0 + roll() * (H.z1 - H.z0);
+    const offset = (roll() - .5) * .018;
+    if (foot) {
+      if (z > DOOR.z0 && z < DOOR.z1) continue;
+      x = X + .15 + offset;
+    } else if (along) {
+      x = X + Math.max(1, Math.round((x - X) / w)) * w + offset;
+    } else z = H.z0 + Math.round((z - H.z0) / d) * d + offset;
+    if (x >= GX || Math.abs(z - (x < -266 ? 2.6 : 0)) <= 1.5) continue;
+    if (foot && (Math.abs(z - STEP.z) < STEP.half + .12 || Math.abs(z + .4) < .12)) continue;
+    const seat = foot && Math.abs(z - BENCH.z) <= 1.55;
+    const h = Math.min(seat ? .23 : 1.6, (foot ? .18 : .12) + roll() * roll() * (.2 + tall * (foot ? 1.4 : 1.1)));
+    const paint = roll() < .3 ? DRY : roll() < .3 ? { ...GREEN.weed, c: 0x6d7a42 } : GREEN.weed;
+    plants.push({ x, z, h, paint, width: h * (.62 + .56 * roll()) });
+  }
+  return plants;
+}
+
 /** The front of the big shed and the slabs before it. The way from the gate to the small door stays walkable: somebody always goes and looks. */
 export function regrown(k: Kit, years: number): void {
-  const X = H.x1, roll = dice(77), tall = ease((years + 1.5) / 7), open = (x: number, z: number) => Math.abs(z - (x < -266 ? 2.6 : 0)) > 1.5;
-  // The slabs are three meters by three. Everything starts in the joints.
-  for (let i = 0; i < Math.min(300, 60 + years * 26); i++) {
-    const foot = i % 3 === 0, joint = i % 3 === 1; let x = foot ? X + .16 + roll() * roll() * (.5 + tall) : X + .6 + roll() * (GX - X - 1), z = -34 + roll() * 43; if (joint) x = X + Math.round((x - X) / 3) * 3 + (roll() - .5) * .16; else if (!foot) z = Math.round(z / 3) * 3 + (roll() - .5) * .16; if (!open(x, z)) continue;
-    const h = (foot ? .26 : .16) + roll() * roll() * (.2 + tall * (foot ? 1.5 : 1.1)); tuft(k, x, Y, z, h, h > .34 ? 3 : 2, roll() < .3 ? DRY : roll() < .3 ? { ...GREEN.weed, c: 0x6d7a42 } : GREEN.weed, h * (.7 + .5 * roll()));
+  const X = H.x1;
+  for (const [i, p] of apronGrowth(years).entries()) {
+    k.seeded(3021 + i, k => tuft(k, p.x, Y - .02, p.z, p.h, p.h > .34 ? 3 : 2, p.paint, p.width));
   }
   // Doors that have not been opened for longer than this bush has been alive.
   for (const [i, [x, z, w, first]] of ([[X + 1.0, -20.6, 1.0, 1.5], [X + .9, -32.6, 1.3, 2.5], [X + 1.1, -11.6, .9, 4], [X + .9, 6.6, 1.1, 1.5], [-263.2, -17.0, .8, 5], [-258.4, -12.6, .9, 5], [-261.4, -30.6, 1.2, 4], [X + 1.2, -25.8, .8, 7], [-265.6, -8.8, .7, 8]] as const).entries()) {
@@ -50,7 +74,15 @@ export function regrown(k: Kit, years: number): void {
 }
 /** The gate and the fence. */
 export function swallowed(k: Kit, years: number): void {
-  const roll = dice(78), g = ease((years - 1) / 13); for (let i = 0; i < Math.min(150, 40 + years * 13); i++) { const z = -15 + roll() * 27, h = .18 + roll() * roll() * (.2 + 1.2 * ease((years + 1.5) / 7)), gate = Math.abs(z) < 3.4; if (gate && Math.abs(z + 3.9) < .8) continue; tuft(k, GX + (roll() - .5) * (gate ? 1.1 : .8), Y, z, gate ? h * .8 : h, h > .34 ? 3 : 2, roll() < .3 ? DRY : GREEN.weed, h * .9); }
+  const roll = dice(78), g = ease((years - 1) / 13);
+  for (let i = 0; i < Math.min(150, 40 + years * 13); i++) {
+    const z = -15 + roll() * 27, h = .18 + roll() * roll() * (.2 + 1.2 * ease((years + 1.5) / 7)), gate = Math.abs(z) < 3.4;
+    const [x, root] = fenceRoot(GX + (roll() - .5) * (gate ? 1.1 : .8), z);
+    if (Math.abs(root + 4.2) < .68) continue;
+    const tall = Math.abs(root) < 1.3 ? Math.min(.38, .8 * h) : gate ? .8 * h : h;
+    const paint = roll() < .3 ? DRY : GREEN.weed;
+    k.seeded(1312 + i, k => tuft(k, x, Y - .02, root, tall, tall > .34 ? 3 : 2, paint, tall * .9));
+  }
   if (g <= 0) return; trailing(k, GX + .16, Y + 3.62, 3.6 - 5.2 * g, 3.9, 12, .3 + .5 * g); creeper(k, GX + .17, Y, 3.3, 3.8, 1.2 + 2.6 * g, 13);
   for (const [z, w, first] of [[-9.6, 1.5, 3], [7.4, 1.9, 2], [-13.6, 1.2, 6], [13.5, 2.2, 4]] as const) { const q = ease((years - first) / 10); if (q > .05) { heap(k, GX + .14, Y + .75 + .35 * q, z, .3 + .22 * q, .5 + .55 * q, w * (.4 + .6 * q), VINE, { size: .31, dark: .34 }); trailing(k, GX + .2, Y + 1.5, z - w * q, z + w * q, Math.round(z * 7 + 200), .45); } }
 }

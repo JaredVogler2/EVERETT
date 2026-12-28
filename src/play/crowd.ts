@@ -8,6 +8,7 @@ import type { Whereabouts } from '../core/town/types.ts';
 import type { V3 } from '../render/kit.ts';
 import { look as light } from '../render/look.ts';
 import { bread } from '../render/people/bread.ts';
+import type { Footfall } from '../render/soles.ts';
 import type { Doing, Figure, Gait } from '../render/people/types.ts';
 import type { Stage, Tier } from '../render/stage.ts';
 import type { Actors, MakeFigure, Person, Sculptor } from './actors.ts';
@@ -248,9 +249,10 @@ export class Crowd {
   get count(): number { let n = 0; for (let i = 0; i < this.here.length; i++) if (this.shown(this.here[i])) n++; return n; }
   /** Contacts are capped. Give the speaking parts their places first,
    * then the people actually on stage. Leave undressed stand-ins out. */
-  *footfalls(): Iterable<{ fig: Figure }> {
+  *footfalls(): Iterable<Footfall> {
     yield* this.c.actors.cast.values();
     for (const e of this.here) if (this.shown(e)) yield e;
+    if (this.c.set.concert?.active) yield* this.c.set.concert.footfalls();
   }
   /** Faces close enough that a label should keep off them. */
   faces(add: (p: Vector3) => void) { for (let i = 0; i < this.here.length; i++) { const e = this.here[i]; if (e.fig && this.shown(e) && e.at.distanceTo(this.c.eye.at) < 7) add(e.fig.point('eyes', this.v)); } }

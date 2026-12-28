@@ -78,8 +78,10 @@ export function cutlery(k: Kit, what: 'knife' | 'fork' | 'spoon', x: number, y: 
     k.paint(paint);
     if (what === 'knife') { forged(k, [[-.002, .0040, .0030], [.002, .0080, .0052], [.030, .0078, .0058], [.070, .0066, .0056], [.082, .0060, .0050], [.0835, .0046, .0040], [.090, .0050, .0036]]); forged(k, [[.090, .0052, .0014, .0012], [.100, .0086, .0012, .0008], [.160, .0092, .0011, .0004], [.186, .0082, .0010, .0002], [.200, .0052, .0008, .0002], [.206, .0010, .0004, .0002]]); }
     else if (what === 'spoon') {
-      forged(k, [...HANDLE, [.116, .0036, .0034, .0052], [.122, .0050, .0030, .0056]]);
-      const cup = (t: number, u: number, s: number): V3 => { const a = Math.PI * t, w = .0205 * Math.sin(a) ** .72 * (1 - .10 * Math.cos(a)), l = .147 - .0285 * Math.cos(a), q = 1 - u * u; return [u * w, .0062 - s * .0092 * q * Math.sin(a) ** .8 + (s < 1 ? .0006 : 0), l]; };
+      // The rim stands a bowl's depth off the table. Carry the last
+      // centimetres of the stem up to meet it.
+      forged(k, [...HANDLE, [.116, .0036, .0034, .0082], [.122, .0050, .0030, .0086]]);
+      const cup = (t: number, u: number, s: number): V3 => { const a = Math.PI * t, w = .0205 * Math.sin(a) ** .72 * (1 - .10 * Math.cos(a)), l = .147 - .0285 * Math.cos(a), q = 1 - u * u; return [u * w, .0092 - s * .0092 * q * Math.sin(a) ** .8 + (s < 1 ? .0006 : 0), l]; };
       for (const s of [1, .96]) k.net(8, 6, (r, c) => { const t = .02 + r / 8 * .96, u = (s < 1 ? 6 - c : c) / 3 - 1, p = cup(t, u, s), n: V3 = [-u * .9 * Math.sin(Math.PI * t), .75, .55 * Math.cos(Math.PI * t) * (1 - u * u)]; const f = s < 1 ? 1 : -1; return { p, n: [n[0] * f, n[1] * f, n[2] * f], u: p[0], v: p[2] }; });
     } else {
       forged(k, [...HANDLE, [.112, .0040, .0030, .0046], [.124, .0100, .0026, .0040], [.134, .0122, .0022, .0032], [.142, .0122, .0020, .0030]]);

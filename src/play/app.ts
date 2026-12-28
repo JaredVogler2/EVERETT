@@ -341,6 +341,7 @@ export class App {
     if (chest) this.v.copy(chest);
     else if (who) this.v.y -= Math.min(.42, .1 + .25 * this.v.distanceTo(this.eye.at));
     if (a.on === 'ferry.socks') this.things.part('sock', 'wool')?.getWorldPosition(this.v);
+    if (a.on === 'yard.latch') this.things.part('tin', 'mid')?.getWorldPosition(this.v);
     const far = this.v.distanceTo(this.eye.at), side = turnBy(this.eye.yaw, this.eye.toward(this.v).yaw) > 0 ? -1 : 1; this.v.project(cam); let front = this.v.z < 1 && this.v.z > -1 && Math.abs(this.v.x) < 1.6;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; if (front && this.v.y < -.9 && far < 1.7 && /\.drum$/.test(a.on)) return { x: w / 2, y: h * .74, front: true, side, far, free: true }; // it's in your lap, and nobody looks at their own knees while there are people to look at
     if (front && !who && far > 8) {
@@ -375,6 +376,10 @@ export class App {
       }
     }
     this.crowd.faces(e => add(e, .17));
+    if (this.handles.acts.some(a => a.on === 'yard.latch')) {
+      const note = this.things.part('tin', 'note');
+      if (note) add(note.getWorldPosition(this.v), .106, false, true);
+    }
     if (this.eye.body === this.set.bodies.ferry) {
       if (this.set.has('ferry.clock')) add(this.set.where('ferry.clock').at.clone(), .17, false);
       const acts = this.handles.acts;

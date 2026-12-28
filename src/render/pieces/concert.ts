@@ -36,7 +36,22 @@ export function shoal(chart: Bed): Bed {
 export type Bank = 'yard' | 'town';
 export interface Listener {
   x: number; y: number; z: number; face: number; tall: number; wide: number;
-  light: boolean; phase: number; reach: number; delay: number; tint: number;
+  light: boolean; phase: number; reach: number; delay: number; tint: number; cut: number;
+}
+
+// The first four poses have a free shoulder for the moving arm. Choose
+// before the camera arrives so the light stays in the same hand at any
+// distance. Leave space between repeats, including in the other row.
+function fit(people: Listener[], x: number, z: number, light: boolean, preferred: number) {
+  const room = [4, 4, 4, 4];
+  for (const q of people) {
+    if (q.light !== light || Math.abs(q.z - z) > 2 || Math.abs(q.x - x) > 2) continue;
+    const d = (q.x - x) ** 2 + (q.z - z) ** 2;
+    if (d < room[q.cut % 4]) room[q.cut % 4] = d;
+  }
+  let best = preferred;
+  for (let i = 0; i < 4; i++) if (room[i] > room[best]) best = i;
+  return best + (light ? 0 : 4);
 }
 
 /** The front and back of each run of quay, leaving the slips, stairs and
@@ -48,10 +63,13 @@ export function listeners(bank: Bank, count: number, apart: boolean): Listener[]
     x += (random(1) - .5) * (pier ? .24 : .31); z += (random(2) - .5) * (pier ? .28 : .22);
     const tall = alone ? 1.04 : random(3) < .13 ? .64 + .16 * random(4) : .87 + random(4) * .24;
     const face = Math.atan2(LAND.spit.x - x, LAND.spit.z - z) + (random(5) - .5) * .7;
+    const light = alone || tall > .82 && random(7) < (pier ? .29 : front ? .64 : .3);
+    const tint = random(11), reach = .65 + .35 * random(9), phase = random(8) * Math.PI * 2;
+    const preferred = light ? Number(tint > .5) + 2 * Number(reach > .83) : Math.floor(phase * 2 / Math.PI);
     people.push({
       x, y: pier ? LAND.pierDeck : LAND.bankTop, z, face, tall, wide: tall * (.83 + .4 * random(6)),
-      light: alone || tall > .82 && random(7) < (pier ? .29 : front ? .64 : .3), phase: random(8) * Math.PI * 2,
-      reach: .65 + .35 * random(9), delay: alone ? .48 : random(10) * .18 + Math.abs(z) * .0018, tint: random(11),
+      light, phase, reach, tint, cut: fit(people, x, z, light, preferred),
+      delay: alone ? .48 : random(10) * .18 + Math.abs(z) * .0018,
     });
   }
   for (let row = 0; row < 2; row++) {
@@ -78,20 +96,22 @@ export function listeners(bank: Bank, count: number, apart: boolean): Listener[]
 
 /** Ink-dark trousers, shirt, collar and a head turned towards June. */
 export function listener() {
-  const k = new Kit(2111);
-  // Five or more sides asks Kit to round this like a foreground prop.
-  // At two hundred metres keep just the four silhouette extremes.
+  const k = new Kit(2111, 'exact');
+  // At the other end of the Cut, spend the sides saved on trousers
+  // on the turn of a sleeve and a distinct dark crown above the face.
   k.paint({ c: 0x302932, m: M.cloth });
-  for (const x of [-.1, .1]) k.tube([[x * 1.25, 0, 0], [x, .86, 0]], t => .07 + .04 * t, 4, false);
-  k.paint({ c: 0xb2aca4, m: M.cloth }).lathe([[.19, .76], [.23, 1.36], [.08, 1.47]], 4, 0, 0, 0, { caps: false });
-  k.paint({ c: 0xac7c61, m: M.skin }).lathe([[.078, 1.44], [.13, 1.6], [.07, 1.73]], 4, 0, 0, .035);
+  for (const x of [-.1, .1]) k.tube([[x * 1.25, 0, 0], [x, .86, 0]], t => .078 + .036 * t, 3, false);
+  k.paint({ c: 0xb2aca4, m: M.cloth }).push().size(1, 1, .72)
+    .lathe([[.198, .76], [.267, 1.07], [.237, 1.34], [.08, 1.466]], 4, 0, 0, 0, { caps: false }).pop();
+  k.paint({ c: 0xb88462, m: M.skin }).lathe([[.063, 1.45], [.119, 1.615]], 4, 0, 0, .035, { caps: false });
+  k.paint({ c: 0x42332b, m: M.cloth }).lathe([[.121, 1.61], [.015, 1.73]], 4, 0, 0, .035, { caps: false });
   return k.build();
 }
 
 /** Origin on the shoulder. The bent arm and its paper lamp turn together. */
 export function lifted() {
-  const k = new Kit(2112);
-  k.paint({ c: 0xac7c61, m: M.skin }).tube([[0, 0, 0], [.08, .24, .23], [0, .58, .34]], .059, 4, false);
-  k.paint({ c: 0xffbd6f, m: M.lamp, glow: .93 }).lathe([[.14, .27], [.165, .44], [.13, .58]], 4, 0, 0, .34);
+  const k = new Kit(2112, 'exact');
+  k.paint({ c: 0xac7c61, m: M.skin }).tube([[0, 0, 0], [0, .222, .204], [0, .58, .308]], .059, 3, false);
+  k.paint({ c: 0xffbd6f, m: M.lamp, glow: .93 }).lathe([[.132, .26], [.155, .409], [.119, .531]], 4, 0, 0, .458);
   return k.build();
 }

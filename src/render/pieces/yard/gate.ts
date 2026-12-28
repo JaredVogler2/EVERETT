@@ -5,14 +5,15 @@ import { LAND } from '../../../core/places.ts';
 import type { Options } from '../index.ts';
 import { P } from '../palette.ts';
 import { Q, bicycle, chair, clock, crate, drum, hash, jar, lantern, mark2, mix, mug, pipe, plate, rod, sheeted, stool, tin, tint, weed } from './bits.ts';
-import { SIGNS, Y, num, word, type Sign, chained, shutUp } from './plan.ts';
+import { SIGNS, Y, num, word, type Sign, chained, fenceRoot, shutUp } from './plan.ts';
 import { settle } from './light.ts';
+import { GRAB, grab, padlock } from './lock.ts';
 import { swallowed } from './gone.ts';
 
 const GX = LAND.gate, HALF = 3.4;
 
 export function yardGate(o?: Options): Mesh {
-  const k = new Kit(255), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), years = num(o, 'since', 0, 0, 60), open = num(o, 'open', shut ? (chained(o) ? 0 : 0.45) : 1, 0, 1), manned = num(o, 'lit', shut || sign === 'none' ? 0 : 1, 0, 1) > 0;
+  const k = new Kit(255), sign = word<Sign>(o, 'sign', 'works', SIGNS), shut = shutUp(o), years = num(o, 'since', 0, 0, 60), open = chained(o) ? 0 : num(o, 'open', shut ? .45 : 1, 0, 1), manned = num(o, 'lit', shut || sign === 'none' ? 0 : 1, 0, 1) > 0;
   k.ground(Y, 0.7, 0.58);
   portal(k, sign); leaves(k, open, chained(o)); fence(k, shut, years); hut(k, manned); if (shut) swallowed(k, years);
   k.mark('yard.outside', GX + 1.9, Y, 0.3, -Math.PI / 2).mark('yard.inside', GX - 2.2, Y, -0.3, Math.PI / 2);
@@ -46,23 +47,55 @@ function portal(k: Kit, sign: Sign) {
 
 function leaves(k: Kit, open: number, shut: boolean) {
   const W = HALF - 0.06, h = 1.95, c = tint(P.pier, 0x7a6a58, 0.3);
+  // The last pale takes the grab. One of the others is missing on the
+  // south leaf, so the notice goes one board farther along that side.
+  const pale = (i: number) => .2 + (HALF - GRAB - .2) * i / 16;
   for (const s of [-1, 1]) {
     // Hinged on its post, free edge to the middle. The south leaf goes right back against the fence. The north one drops, so it has a wheel, and an arc of its own in the concrete, and stops where it likes.
     const swing = open * (s > 0 ? 2.98 : 1.72);
     k.push().move(GX - 0.02, Y, s * HALF).turn(s > 0 ? Math.PI / 2 + swing : -Math.PI / 2 - swing);
     const sag = s < 0 ? -0.05 : 0; const L = (x: number, y: number): V3 => [x, y + sag * x / W, 0];
     k.paint(P.timber); for (const y of [0.24, 1.02, h - 0.12]) k.beam(L(0, y), L(W, y), 0.055, 0.12); k.beam(L(0.05, 0.08), L(0.05, h + 0.1), 0.1, 0.1).beam(L(W - 0.05, 0.12), L(W - 0.05, h), 0.09, 0.09).beam(L(0.1, h - 0.16), L(W - 0.1, 0.3), 0.05, 0.1);
-    for (let i = 0; i < 17; i++) { const x = 0.2 + (W - 0.36) * i / 16, t = h + 0.04 + (hash(i, s) - 0.5) * 0.12; if (hash(i, s, 4) < 0.05) continue; k.paint({ ...(hash(i, s, 2) < 0.12 ? P.sage : c), vary: 0.12 }); for (const f of [0.032, -0.032]) { const y = sag * x / W; k.sheet([x - 0.055, 0.14 + y, f], [x + 0.055, 0.14 + y, f], [x + 0.055, t + y, f], [x - 0.055, t + y, f]); if (f > 0) continue; break; } }
+    for (let i = 0; i < 17; i++) { const x = pale(i), t = h + 0.04 + (hash(i, s) - 0.5) * 0.12; if (hash(i, s, 4) < 0.05) continue; k.paint({ ...(hash(i, s, 2) < 0.12 ? P.sage : c), vary: 0.12 }); for (const f of [0.032, -0.032]) { const y = sag * x / W; k.sheet([x - 0.055, 0.14 + y, f], [x + 0.055, 0.14 + y, f], [x + 0.055, t + y, f], [x - 0.055, t + y, f]); if (f > 0) continue; break; } }
     k.paint(P.iron); for (const y of [0.24, h - 0.12]) k.box(0.9, 0.05, 0.075, 0.42, y - 0.025, 0); if (s < 0) k.push().move(W - 0.16, 0.1, 0.09).torus(0.085, 0.025, 0, 0, 0, 10, 4).pop();
-    if (open < 0.06) k.solid(W, 0.12, W / 2, 0, 0, 2); else k.solid(W, 0.1, W / 2, 0, 0, 2);
+    // Both returns line up despite the sag in the north leaf.
+    k.seeded(906 + s, k => k.at(HALF - GRAB, 1.16, 0, s > 0 ? 0 : Math.PI, grab));
+    k.solid(W, open < .06 ? .12 : .1, W / 2, 0, 0, 2);
     k.pop();
   }
   k.paint({ c: 0x6a655c, m: Q.slab.m, vary: 0 }); for (let i = 0; i < 6; i++) { const a = 0.35 + i * 0.22, b = a + 0.2, R = W - 0.16, X = (t: number) => GX - Math.sin(t) * R, Z = (t: number) => -HALF + Math.cos(t) * R; k.quad([X(a) - 0.0, Y + 0.018, Z(a) + 0.03], [X(b), Y + 0.018, Z(b) + 0.03], [X(b), Y + 0.018, Z(b) - 0.03], [X(a), Y + 0.018, Z(a) - 0.03]); }
-  if (shut) { k.paint(Q.galv).tube([[GX + 0.09, Y + 1.12, -0.2], [GX + 0.11, Y + 1.0, 0], [GX + 0.09, Y + 1.12, 0.2]], 0.014, 5); k.paint(P.brass).box(0.035, 0.06, 0.055, GX + 0.11, Y + 0.93, 0); k.push().move(GX + 0.1, Y + 1.32, 0.1).turn(Math.PI / 2).roll(0.05).paint(Q.ply).box(1.5, 0.34, 0.025); k.paint(Q.wine).letters('CLOSED', 0.2, 0, 0.07, 0.016, { weight: 0.034, hand: 0.05 }).pop(); }
+  if (shut) k.seeded(913, k => {
+    k.at(GX - .02, Y + 1.16, 0, Math.PI / 2, padlock);
+    const left = HALF - pale(13), right = pale(14) - HALF, center = (left + right) / 2, tilt = .05;
+    k.push().move(GX + .039, Y + 1.32, center).turn(Math.PI / 2).roll(tilt);
+    k.paint(Q.ply).box(1.5, .34, .025);
+    k.paint(Q.wine).letters('CLOSED', .2, 0, .07, .016, { weight: .034, hand: .05 });
+    for (const z of [left, right]) {
+      const x = (center - z + .165 * Math.sin(tilt)) / Math.cos(tilt);
+      k.push().move(x, .165, 0).pitch(Math.PI / 2);
+      k.paint(P.iron).cyl(.019, .016, 0, -.028, 0, 8).cyl(.018, .012, 0, -.104, 0, 6);
+      k.paint(Q.galv).cyl(.008, .132, 0, -.118, 0, 6).cyl(.014, .007, 0, .013, 0, 6).pop();
+    }
+    k.pop();
+  });
   // The small gate, which is the one people use. Its latch has been polished by forty years of sleeves.
   const z0 = -HALF - 0.36, z1 = z0 - 1.02; k.paint(P.timber).box(0.16, 1.75, 0.16, GX, Y, z1 - 0.1); k.solid(0.2, 0.2, GX, z1 - 0.1, Y, 1.8);
-  k.push().move(GX, Y, z1).turn(-Math.PI / 2 - (shut ? 0.0 : 1.15 * num({ w: open }, 'w', 1))); k.paint(P.white); for (const y of [0.3, 1.12]) k.box(0.98, 0.09, 0.035, 0.5, y, 0); k.beam([0.06, 0.34, 0], [0.94, 1.16, 0], 0.03, 0.07); for (let i = 0; i < 7; i++) k.box(0.07, 1.22 + (i % 2) * 0.05, 0.022, 0.06 + i * 0.147, 0.12, 0.028); k.paint(P.brass).box(0.16, 0.025, 0.03, 0.92, 1.06, 0.05).box(0.02, 0.09, 0.05, 0.86, 1.03, 0.06); k.pop();
-  k.paint(P.iron).box(0.05, 0.12, 0.03, GX, Y + 1.02, z0 + 0.03); k.anchor('yard.latch', GX + 0.05, Y + 1.08, z0 - 0.06);
+  k.push().move(GX, Y, z1).turn(-Math.PI / 2 - (shut ? 0 : 1.15 * open));
+  k.solid(.98, .07, .5, .01, .12, 1.3);
+  k.paint(P.white); for (const y of [0.3, 1.12]) k.box(0.98, 0.09, 0.035, 0.5, y, 0); k.beam([0.06, 0.34, 0], [0.94, 1.16, 0], 0.03, 0.07); for (let i = 0; i < 7; i++) k.box(0.07, 1.22 + (i % 2) * 0.05, 0.022, 0.06 + i * 0.147, 0.12, 0.028); k.paint(P.brass).box(0.16, 0.025, 0.03, 0.92, 1.06, 0.05).box(0.02, 0.09, 0.05, 0.86, 1.03, 0.06); k.pop();
+  k.paint(P.iron).box(.05, .12, .03, GX, Y + 1.02, z0 + .03);
+  // The keeper and its bent hook stay with the post. Gus can leave
+  // a tin here even when both gates have swung back.
+  const post = z0 + .095, height = Y + 1.145;
+  k.seeded(920, k => k.at(GX + .15, height, post, Math.PI / 2, k => {
+    k.paint(Q.rust).box(.067, .134, .012, 0, -.073, .005);
+    k.paint(P.iron).tube([[0, -.039, .01], [0, -.039, .02], [0, -.006, .022],
+      [0, -.003, .029], [0, -.003, .037], [0, -.002, .05], [0, .013, .055]], .004, 6);
+    for (const y of [-.058, .043]) k.push().move(0, y, .011).pitch(Math.PI / 2)
+      .paint(Q.galv).cyl(.008, .004, 0, 0, 0, 6).pop();
+    k.anchor('yard.latch', 0, 0, .038);
+  }));
+  k.mark('yard.tin', GX + .82, Y, -4.08, -.99);
 }
 
 /** Pales, mostly. One is an oar. */
@@ -73,7 +106,10 @@ function fence(k: Kit, shut: boolean, years: number) {
     k.paint(P.pier); for (let i = 0; i < n; i++) for (const y of [0.42, 1.24]) { const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n; k.beam([GX + 0.08, Y + y + (hash(i, y) - 0.5) * 0.05, a], [GX + 0.08, Y + y + (hash(i + 1, y) - 0.5) * 0.05, b], 0.045, 0.085); }
     const m = Math.round((z1 - z0) / 0.21); for (let i = 0; i < m; i++) { const r = hash(i, seed, 1), z = z0 + 0.12 + (z1 - z0 - 0.2) * i / m, h = 1.4 + (hash(i, seed, 2) - 0.5) * 0.22, w = 0.05 + hash(i, seed, 3) * 0.022, lean = (hash(i, seed, 5) - 0.5) * (0.05 + bad * 0.9); if (r < 0.035 + bad) continue; const c = r > 0.955 ? P.teal : r > 0.92 ? P.cream : r > 0.88 ? Q.wine : tint(P.pier, 0x8d8272, hash(seed, i) * 0.55); k.paint({ ...c, vary: 0.13 }); const x = GX + 0.112; k.quad([x, Y + 0.07, z + w], [x, Y + 0.07, z - w], [x, Y + h, z - w + lean], [x, Y + h + 0.03, z + w + lean]); k.quad([x - 0.02, Y + 0.07, z - w], [x - 0.02, Y + 0.07, z + w], [x - 0.02, Y + h + 0.03, z + w + lean], [x - 0.02, Y + h, z - w + lean], true); }
     k.solid(0.22, z1 - z0, GX, (z0 + z1) / 2, Y, 1.7);
-    for (let i = 0; i < (z1 - z0) * 0.62; i++) weed(k, GX + (k.rand() - 0.5) * 0.7, Y, z0 + k.rand() * (z1 - z0), 0.22 + k.rand() * 0.3, 5, k.rand() < 0.3 ? Q.weedDry : Q.weed);
+    for (let i = 0; i < (z1 - z0) * .62; i++) {
+      const [x, z] = fenceRoot(GX + (k.rand() - .5) * .7, z0 + k.rand() * (z1 - z0));
+      weed(k, x, Y - .02, z, .22 + k.rand() * .3, 5, k.rand() < .3 ? Q.weedDry : Q.weed);
+    }
   };
   run(-15.3, -HALF - 1.56, 3); run(HALF + 0.35, 39.6, 7); run(-45, -29.2, 11);
   k.paint({ ...P.pale, c: 0xc49a5e }); k.push().move(GX + 0.14, Y + 0.05, -9.3).pitch(0.03); rod(k, [0, 0, 0], [0, 1.3, 0], 0.022, 6); k.box(0.02, 0.62, 0.15, 0, 1.22, 0); k.paint(P.teal).box(0.022, 0.16, 0.152, 0, 1.62, 0).pop();
