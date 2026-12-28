@@ -4,6 +4,7 @@
 //   node tools/save-check.mjs --only quota    the checks whose name holds that word
 // Chromium only. It drives save.html through the dev server, so it needs no build.
 import { chromium } from 'playwright';
+import { crossingSave } from './crossing-save.mjs';
 import {createServer} from 'vite';
 import {mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -65,6 +66,13 @@ const check=async(name,job)=>{
 const same=async(page,turn,more={})=>page.evaluate(async([turn,more])=>{const r=await (globalThis.k??=bench.createKeeper()).load('auto'); if(!r.ok)return r; return {ok:true,turn:r.doc.turn,recovered:r.recovered,same:await bench.digest(r.doc)===await bench.digest(bench.make(turn??r.doc.turn,more))};},[turn,more]);
 
 // ---- the lights go out ----
+for (const [at, size, previous] of [['nell/bell',64,false],['kit/token',7,false],['ruth/gate',137,false],['kit/token',23,true]]) {
+  await check('last ferry, interrupted at '+at+', batch '+size+(previous?', rules 6 export':''), async()=>{
+    await rest();
+    return crossingSave(profile,at,size,previous,startup);
+  });
+}
+
 await check('killed at every point of a save, the town still opens',async()=>{
   await rest(); const p=profile('points'), size={mb:1,branches:3}; let page=await p.open(), turn=1; const seen=[];
   for(const point of ['write','written','verified','pointed','swept']){
