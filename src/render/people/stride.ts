@@ -155,7 +155,15 @@ export class Stride {
   /** Is there a step in the way of a foot, and how much higher must it be carried to miss the edge? Asked once for each swing. */
   private over(k: number, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, yaw: number): number {
     const i = (((k % RING) + RING) % RING) * 2, o = this.lifts, floor = this.ground; if (this.L[i >> 1] === k) return i; this.L[i >> 1] = k; o[i] = o[i + 1] = 0; if (!floor) return i;
-    const top = Math.max(y0, y1) + 0.02, up = y1 - y0, n = Math.sin(yaw), c = Math.cos(yaw); let off = 0; for (let u = 0.15; u < 0.9; u += 0.14) off = Math.max(off, Math.abs(floor(mix(x0, x1, u), mix(z0, z1, u), top) - mix(y0, y1, u))); const stair = clamp((off - 0.025) / 0.04, 0, 1); if (!stair) return i;
+    const top = Math.max(y0, y1) + 0.02, up = y1 - y0, n = Math.sin(yaw), c = Math.cos(yaw); let off = 0;
+    // Over an unmeasured stretch the floor returns the height we ask at.
+    // Probe along the incline. Asking at the top makes a smooth climb look
+    // like a ledge and can kick a runner's foot above their hip.
+    for (let u = 0.15; u < 0.9; u += 0.14) {
+      const expected = mix(y0, y1, u);
+      off = Math.max(off, Math.abs(floor(mix(x0, x1, u), mix(z0, z1, u), expected) - expected));
+    }
+    const stair = clamp((off - 0.025) / 0.04, 0, 1); if (!stair) return i;
     let more = 0; for (let e = 1; e < 14; e++) { const u = e / 14, h = hump(0, 1, u); if (h < 0.12) continue; const go = mix(ramp(0, 1, u), gone(up, u), stair), x = mix(x0, x1, go), z = mix(z0, z1, go), y = mix(y0, y1, risen(up, u)); for (let d = 0; d < 4; d++) { const on = d === 0 ? this.toe_ : d === 1 ? 0 : d === 2 ? -this.bf : -this.bf - this.hb; more = Math.max(more, (floor(x + n * on, z + c * on, top) + 0.022 + (d === 0 ? 0.012 : 0) - y) / h); } }
     o[i] = stair; o[i + 1] = Math.min(0.42, more); return i;
   }

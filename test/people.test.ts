@@ -130,6 +130,26 @@ test('somebody who has just been put somewhere is already in the right pose, bef
   }
 });
 
+test('a path rising round a corner does not invent a high tread in a gap in the floor survey', () => {
+  for (const id of [1, 4, 7]) {
+    const f = somebody(id), skin = new Skin(f), shoes = skin.of([B.footL, B.toeL, B.footR, B.toeR], .9);
+    assert.ok(shoes.length);
+    // Same fallback as an actor whose deck has no floor hit along part of the route.
+    f.groundAt = (_x, _z, near) => near;
+    const path = [new Vector3(), new Vector3(-.32, 0, -7.6), new Vector3(-2.2, .6, -7.7)];
+    f.place(path[0], -Math.PI / 2);
+    for (let i = 0; i < 70; i++) f.update(1 / 30);
+    const v = [0, 0, 0], time = f.walk(path, 'run');
+    let high = 0;
+    for (let i = 0; i < Math.ceil(time * 60); i++) {
+      f.update(1 / 60);
+      for (const j of shoes) { skin.at(j, v); high = Math.max(high, v[1] - f.root.position.y); }
+    }
+    assert.ok(high < f.puppet.rig.hip, `${principal(id)!.key}'s shoe rose ${mm(high)} over the path`);
+    f.dispose();
+  }
+});
+
 test('a runner stepping out in a second shot leaves the momentum of the last footfall behind', () => {
   const c = principal(12)!;
   const f = makeFigure({ look: c.look, age: c.age + 1, seed: c.id * 2654435761 >>> 0, pron: c.pron, detail: 'near' });
