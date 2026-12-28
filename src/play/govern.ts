@@ -13,6 +13,7 @@ export class Governor {
   tier: Tier; /** The finest it may go back to. */ private top: Tier;
   half = false; private step = 0; private mean = 16.7; private since = 0; private slow = 0; private calm = 0; private trust = 7; private rose = -1; private clock = 0;
   private lead = 0;
+  private stalls = 0; private clear = 0;
   constructor(tier: Tier) { this.tier = this.top = tier; }
   get scale(): number { return SCALE[this.step]; }
   /** Elapsed time since the last presented frame. Low power mode may
@@ -28,7 +29,17 @@ export class Governor {
   }
   /** One more picture took so many milliseconds. True when something has been changed. */
   frame(ms: number): boolean {
-    if (!(ms > 0) || ms > 250) { this.since = 0; this.slow = 0; return false; } // somebody was away, or a street was being built
+    if (!(ms > 0) || !Number.isFinite(ms)) { this.stalls = this.clear = 0; return false; }
+    // A pause or a single compilation must not change quality. Repeated
+    // stalls on a visible, loaded scene used to look like an endless
+    // succession of pauses, even on a device drawing one frame per second.
+    if (ms > 250) {
+      this.clear = this.since = this.slow = this.calm = 0;
+      if (++this.stalls < 3) return false;
+      this.stalls = 1;
+      return this.down();
+    }
+    if (this.stalls && ms < 42 && ++this.clear >= 8) this.stalls = this.clear = 0;
     const s = ms / 1000; this.clock += s; this.since += s; this.mean += (ms - this.mean) * Math.min(1, s * 3.2); if (this.since < .9) return false;
     const late = this.mean > (this.half ? 38.5 : 21.5); this.slow = late ? this.slow + s : Math.max(0, this.slow - s * 2); this.calm = late ? 0 : this.calm + s;
     if (this.slow > 1.2) return this.down(); if (this.calm > this.trust && this.mean < (this.half ? 35.5 : 18.6)) return this.up(); return false;

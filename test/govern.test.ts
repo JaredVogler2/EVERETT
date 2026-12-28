@@ -16,6 +16,30 @@ test('a weak machine ends up at an even pace, and stays there', () => {
 test('it comes back when a hot phone has cooled down', () => { const g = new Governor('medium'); run(g, (g, t) => phone(t < 60 ? 60 : 15)(g), 60); assert.ok(g.tier === 'low' || g.scale < 1); run(g, phone(15), 900); assert.equal(g.tier, 'medium'); assert.equal(g.scale, 1); assert.equal(g.half, false); });
 test('it never goes above what was asked for', () => { const g = new Governor('low'); run(g, phone(3), 900); assert.equal(g.tier, 'low'); });
 test('a pause is not slowness', () => { const g = new Governor('high'); for (let i = 0; i < 600; i++) g.frame(i % 20 ? 16.7 : 900); assert.equal(g.scale, 1); assert.equal(g.tier, 'high'); });
+test('repeated long frames reduce the load even below four frames a second', () => {
+  for (const pattern of [[410], [710, 17], [350, 150, 110], [175, 180, 510, 193, 109, 73]]) {
+    const g = new Governor('high');
+    for (let i = 0; i < 160; i++) g.frame(pattern[i % pattern.length]);
+    assert.equal(g.tier, 'low', pattern.join(','));
+    assert.ok(g.half);
+    assert.equal(g.scale, .65);
+    // Without another pause, a real recovery can still climb back.
+    callbacks(g, 60, 600);
+    assert.equal(g.tier, 'high');
+    assert.equal(g.scale, 1);
+  }
+});
+test('a scene change or two long callbacks followed by normal delivery do not drop a tier', () => {
+  const g = new Governor('medium');
+  for (let i = 0; i < 90; i++) {
+    assert.equal(g.frame(8400), false);
+    assert.equal(g.frame(480), false);
+    for (let n = 0; n < 130; n++) assert.equal(g.frame(16), false);
+  }
+  for (const invalid of [0, -1, NaN, Infinity]) assert.equal(g.frame(invalid), false);
+  assert.equal(g.tier, 'medium');
+  assert.equal(g.scale, 1);
+});
 test('a phone never begins with the finest kind, and never climbs to it by itself', () => {
   assert.equal(firstTier({ touch: true, short: 390 }), 'medium'); assert.equal(firstTier({ touch: true, short: 820 }), 'medium'); assert.equal(firstTier({ touch: true, short: 1024 }), 'high');
   assert.equal(firstTier({ touch: false, short: 900 }), 'high'); assert.equal(firstTier({ touch: false, short: 900, memory: 4 }), 'medium'); assert.equal(firstTier({ touch: false, short: 900, memory: 8 }), 'high');
