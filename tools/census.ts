@@ -13,6 +13,7 @@
 //   node tools/census.ts --seed 7 --years 3 --late 5         the last five times a boat missed on one bank was somebody else's trouble on the other
 //   --on thu looks at the last Thursday and not at yesterday (with --who, --tie and --sample). --whole prints the whole day of everybody in a sample.
 //   --residents 240 makes a small town. --way bridge|call|none and --nights 3 change how people get over the water on the first morning.
+import { sampleResidents } from './sample-residents.ts';
 import { DAY, dateText, START, YEAR } from '../src/core/clock.ts';
 import { FERRY_CHANGE, FERRY_OFF, LAUNCH_CHANGE, LAUNCH_OFF } from '../src/core/cast.ts';
 import { RESIDENTS, Town } from '../src/core/town/index.ts';
@@ -109,13 +110,24 @@ function queue(t: Town, want: string): void {
   for (const x of some.slice(0, 200)) console.log(`  ${when(x.t).padEnd(34)} ${x.what.padEnd(10)}${['hire', 'answer', 'rent', 'evict', 'arrive', 'vow', 'books'].includes(x.what) ? `number ${x.who}` : t.person(x.who)?.first ? name(t, x.who) : ''}${x.stale ? '  (called off)' : ''}`);
 }
 
-/** Whether last year is still what it was, once everybody asked has a different life. */
 function sample(t: Town, n: number): void {
-  const live = t.living(), list = Array.from({ length: n }, (_, k) => live[Math.floor((k + .5) * live.length / n)]), yesterday = past(t), days = [yesterday, yesterday - YEAR + (flag('on') === undefined ? 0 : DAY)].filter(d => d >= START), at = [430, 725, 1095, 1290], ask = (): string[][] => days.map(d => list.map(p => at.map(m => { const w = t.whereabouts(p, d + m); return `${w.doing}@${w.spot}`; }).join('  '))), was = ask();
-  days.forEach((d, i) => { console.log(`\n${dateText(d)}, year ${Math.floor((d - START) / YEAR)}, at ${at.map(clock).join(', ')}`); list.forEach((p, k) => console.log(`  ${name(t, p).padEnd(36)} ${was[i][k]}`)); });
-  const whole = (): string[] => list.map(p => t.day(p, yesterday).map(x => `    ${clock(x.from).padStart(8)}  ${x.doing.padEnd(10)}${x.spot}${x.note ? `, ${x.note}` : ''}`).join('\n')), full = whole(); if (flag('whole') !== undefined) { console.log(`\nThe whole of ${dateText(yesterday)}`); list.forEach((p, k) => console.log(`  ${name(t, p)}\n${full[k]}`)); }
-  let moved = 0; for (const p of list) { const v = t.person(p)!; if (v.age < 16) continue; if (v.job) t.tell({ k: 'quit', who: p }); if (t.tell({ k: 'hire', who: p, firm: 'grocer', role: 'shop assistant', spot: 'grocer', start: 600, end: 1080, wage: 160_000 }).ok) moved++; } t.advance(t.now + 200 * DAY);
-  const now = ask(), wrong = now.flat().filter((x, k) => x !== was.flat()[k]).length + whole().filter((x, k) => x !== full[k]).length; console.log(`\n${moved} of them have since been given another job, and two hundred days have gone by. ${wrong ? `${wrong} answers have CHANGED.` : 'Every answer is the same as it was.'}`); if (wrong) process.exitCode = 1;
+  const yesterday = past(t);
+  const { list, days, at, was, full, moved, changed } = sampleResidents(t, n, yesterday, flag('on') !== undefined);
+  const homes = list.flatMap(p => { const h = t.person(p)!.home; return h ? [h] : []; });
+  console.log(`\n${list.length} residents, ${new Set(homes.map(h => h.id)).size} homes, ${list.length - homes.length} without one. Home districts include ${[...new Set(homes.map(h => SPOTS[h.spot].district))].join(', ')}.`);
+  days.forEach((d, i) => {
+    console.log(`\n${dateText(d)}, year ${Math.floor((d - START) / YEAR)}, at ${at.map(clock).join(', ')}`);
+    list.forEach((p, k) => console.log(`  ${name(t, p).padEnd(36)} ${was[i][k].map(w => `${w.doing}@${w.spot}`).join('  ')}`));
+  });
+  if (flag('whole') !== undefined) {
+    console.log(`\nThe whole of ${dateText(yesterday)}`);
+    list.forEach((p, k) => {
+      console.log(`  ${name(t, p)}`);
+      for (const x of full[k]) console.log(`    ${clock(x.from).padStart(8)}  ${x.doing.padEnd(10)}${x.spot}${x.note ? `, ${x.note}` : ''}`);
+    });
+  }
+  console.log(`\n${moved} of them have since been given another job, and two hundred days have gone by. ${changed.length ? `History changed for ${changed.join(', ')}.` : 'Every answer is the same as it was.'}`);
+  if (changed.length) process.exitCode = 1;
 }
 
 /** What everybody is doing, hour by hour. Everybody is counted once in every row, or it says so. */
@@ -251,5 +263,5 @@ else if (['who', 'tie', 'queue', 'sample', 'hours', 'late', 'watches', 'launches
   if (flag('watches') !== undefined) watches(t);
   if (flag('launches') !== undefined) launches(t);
   if (flag('pairs') !== undefined) pairs(t);
-  if (flag('who') !== undefined) who(t, num('who', 0)); if (flag('tie') !== undefined) { const [a, b] = flag('tie')!.split(',').map(Number); pair(t, a, b); } if (flag('queue') !== undefined) queue(t, flag('queue')!); if (flag('sample') !== undefined) sample(t, num('sample', 30) || 30); if (flag('hours') !== undefined) hours(t); if (flag('late') !== undefined) late(t, num('late', 5) || 5);
+  if (flag('who') !== undefined) who(t, num('who', 0)); if (flag('tie') !== undefined) { const [a, b] = flag('tie')!.split(',').map(Number); pair(t, a, b); } if (flag('queue') !== undefined) queue(t, flag('queue')!); if (flag('sample') !== undefined) sample(t, flag('sample') ? num('sample', 30) : 30); if (flag('hours') !== undefined) hours(t); if (flag('late') !== undefined) late(t, num('late', 5) || 5);
 } else one();

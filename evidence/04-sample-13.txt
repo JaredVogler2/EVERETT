@@ -1,0 +1,470 @@
+Seed 7, year 10, Mon Oct 14, 10:00 am
+
+  Kit Hallow (3, 44) and Ines Hallow (5, 43). Looking together in year 10, Sat Dec 7, 10:12 am
+  Muriel Rojas (378, 20) and Daphne Ahearn (635, 20). Looking together in year 10, Sat Jul 5, 8:42 am
+  Kasimir Eze (550, 18) and Ivy Lightfoot (1761, 18). Looking together in year 10, Sat Apr 19, 10:11 am
+  Magda Pemberton (724, 38) and Gilberto Penhallow (725, 35). Looking together in year 10, Sat May 10, 11:08 am
+  Dorothea Ayodele (994, 35) and Josiah Bui (2357, 33). Looking together in year 10, Sat May 24, 8:49 am
+  Ivo Marsden (1056, 46) and Ebele Kuznets (1099, 48). Looking together in year 10, Sat Apr 5, 11:33 am
+  Soraya Marsden (1057, 49) and Milos Boudreau (1997, 51). Looking together in year 10, Sat Sep 20, 9:07 am
+  Gideon Hazlewood (1073, 45) and Leonie Mukherjee (1468, 52). Looking together in year 10, Sat Feb 8, 12:17 pm
+  Wilfred Ramaswamy (1361, 48) and Renske Ishikawa (1784, 57). Looking together in year 10, Sat Aug 30, 11:19 am
+  Mustafa Holmquist (1912, 75) and Jacinta Brannigan (2153, 76). Looking together in year 10, Sat Mar 29, 10:15 am
+  Meena Reddick (2291, 43) and Lorenzo Zielinski (2507, 39). Looking together in year 10, Sat Jan 11, 10:20 am
+  Stefan Verdin (2675, 26) and Nilufar Eberhart (2966, 23). Looking together in year 10, Sat Apr 19, 10:41 am
+526 pairs together, 12 apart, 12 appointments, 0 without a shared date.
+Philippa Birdsall, she, 52
+  72 Schoolhouse Lane, 1 rooms, $593 a month. $3,821 in the house. No car. With nobody
+  crabber, crab, 4:30 am to 1:00 pm at fishTables, $2,150 a month, since year -14, Fri Oct 14, 12:00 am. Can do: boat. Wants: better. Patience, pride, warmth, caution, curiosity: 8 3 6 3 3. Health 93.
+
+Ties
+  parent              Prudence Birdsall (108, 79)              trust  87  warmth 100  strain   0  last met year 9, Mon Sep 2, 8:29 am
+  friend              Violeta Jimoh (1639, 53)                 trust  81  warmth  88  strain   0  last met year 9, Wed Aug 7, 5:37 pm
+  friend              Bronagh Melancon (543, 57)               trust  79  warmth  86  strain   0  last met year 9, Wed Jul 17, 12:34 pm
+  friend              Bastian Mikkelsen (74, 39)               trust  63  warmth  83  strain   0  last met year 9, Wed May 1, 2:12 pm
+  friend              Hugo Blackwood (278, 56)                 trust  67  warmth  79  strain   0  last met year 9, Thu May 2, 8:33 pm
+  friend              Moses Yilmaz (160, 35)                   trust  51  warmth  74  strain   0  last met year 9, Sat May 4, 4:01 pm
+  friend              Conrad Larkspur (441, 48)                trust  70  warmth  74  strain   0  last met year 9, Sat Apr 20, 3:31 pm
+  friend              Seraphina Fournier (1357, 72)            trust  60  warmth  66  strain   0  last met year 9, Wed Jul 24, 10:50 am
+  friend              Verity Cortez (786, 41)                  trust  48  warmth  65  strain   0  last met year 9, Thu May 2, 8:26 pm
+  friend              Parveen Leclerc (1501, 43)               trust  51  warmth  64  strain   0  last met year 9, Fri May 3, 9:43 am
+  friend              Wojtek Eze (576, 36)                     trust  53  warmth  61  strain   0  last met year 9, Mon Apr 15, 5:49 pm
+  friend              Tove Santangelo (2550, 34)               trust  46  warmth  56  strain   0  last met year 9, Fri Aug 2, 7:11 pm
+
+What stays with them
+   +46  year 0, Wed May 31, 7:50 pm  gave the shopping, every other day, Bronagh Melancon (543, 57)
+
+What they know
+   88% sure that Dmitri Melancon (544, 24, gone) has gone, by phone from Bronagh Melancon (543, 57), year 8, Thu Oct 26, 3:52 pm
+
+On their mind
+  nothing in particular
+
+What has happened
+  year 0, Wed May 31, 7:50 pm        ill       a back that locked
+  year 0, Wed May 31, 7:50 pm        gave      the shopping, every other day, with Bronagh Melancon (543, 57)  because of ill (a back that locked)
+  year 0, Sat Jun 17, 7:50 pm        well        because of ill (a back that locked)
+  year 0, Wed Aug 2, 1:39 pm         gave      the shopping, every other day, with Prudence Birdsall (108, 79)  because of ill (an operation)
+  year 0, Tue Aug 15, 6:28 am        gave      soup, and the dishes, with Bronagh Melancon (543, 57)  because of ill (a back that locked) and gave (the shopping, every other day)
+  year 4, Mon Jan 26, 11:45 pm       gave      an hour in the chair by the bed, most evenings, with Moses Yilmaz (160, 35)  because of ill (a back that locked)
+  year 8, Sat Sep 1, 7:07 am         gave      the shopping, every other day, with Tove Santangelo (2550, 34)  because of ill (an operation) and moved (somewhere cheaper) and arrived (because it was cheaper)
+  year 9, Mon Sep 2, 8:29 am         gave      soup, and the dishes, with Prudence Birdsall (108, 79)  because of ill (pneumonia) and gave (the shopping, every other day)
+
+Sunday, October 13
+  12:00 am  sleeping  frontNorth
+   8:28 am  home      frontNorth
+   4:50 pm  commuting frontNorth
+   4:51 pm  commuting riseFoot
+   4:52 pm  out       riseTop, out for some air
+   5:19 pm  commuting riseTop
+   5:20 pm  commuting riseFoot
+   5:21 pm  home      frontNorth
+  11:00 pm  sleeping  frontNorth
+Philippa Birdsall (85, 52) holds Bronagh Melancon (543, 57) as friend: trust 79, warmth 86, strain 0, last met year 9, Wed Jul 17, 12:34 pm
+Bronagh Melancon (543, 57) holds Philippa Birdsall (85, 52) as friend: trust 80, warmth 88, strain 0, last met year 9, Wed Jul 17, 12:34 pm
+  year 0, Wed May 31, 7:50 pm  gave the shopping, every other day
+  year 0, Tue Aug 15, 6:28 am  gave soup, and the dishes
+
+Sunday, October 13
+  They did not meet.
+2750 waiting, 73 of them called off already
+  year 10, Mon Oct 14, 12:44 pm      apply     Rhoda Adeyemi (1779, 18, gone)
+  year 10, Mon Oct 14, 1:19 pm       hire      number 565
+  year 10, Mon Oct 14, 3:17 pm       ill       Tove Hazlewood (1075, 23)
+  year 10, Mon Oct 14, 5:42 pm       ill       Alejo Bracegirdle (1431, 33)
+  year 10, Mon Oct 14, 6:06 pm       ill       Jairo Kowalczyk (1545, 50)
+  year 10, Mon Oct 14, 9:06 pm       well      Nell Tarrant (1, 62)
+  year 10, Mon Oct 14, 9:38 pm       ill       Henrike Catterall (2286, 33)
+  year 10, Tue Oct 15, 7:24 am       rumour    Naoko Musgrove (220, 76)
+  year 10, Tue Oct 15, 8:00 am       review    Jerome Blackwood (341, 39)
+  year 10, Tue Oct 15, 8:00 am       review    Rhoda Kowalczyk (1544, 51)
+  year 10, Tue Oct 15, 8:00 am       review    Junius Sadler (1880, 11)
+  year 10, Tue Oct 15, 8:00 am       review    Esteban Mabry (2096, 68)
+  year 10, Tue Oct 15, 8:00 am       review    Malin Underhill (2221, 44)
+  year 10, Tue Oct 15, 8:00 am       review    Kwabena Esposito (2505, 8)
+  year 10, Tue Oct 15, 8:00 am       review    Omar Kaczmarek (2872, 31)
+  year 10, Tue Oct 15, 1:47 pm       ill       Enoch Ruiz (2030, 42)
+  year 10, Tue Oct 15, 5:00 pm       apply     Cosmo Bonheur (2190, 41)
+  year 10, Tue Oct 15, 6:23 pm       ill       Barnaby Fournier (2787, 28)
+  year 10, Wed Oct 16, 3:42 am       ill       Odette Catterall (245, 36)
+  year 10, Wed Oct 16, 7:09 am       ill       Bronagh Bhandari (1113, 36)
+  year 10, Wed Oct 16, 8:00 am       review    Hilda Marchetti (746, 16)
+  year 10, Wed Oct 16, 8:00 am       review    Manuela Bhandari (1115, 15)
+  year 10, Wed Oct 16, 8:00 am       review    Irina Sarkisian (1359, 58)
+  year 10, Wed Oct 16, 8:00 am       review    Hakim Zelaya (2088, 24)
+  year 10, Wed Oct 16, 8:00 am       review    Idris Hazlewood (2240, 8)
+  year 10, Wed Oct 16, 11:31 am      rent      number 900
+  year 10, Wed Oct 16, 4:24 pm       rent      number 620
+  year 10, Thu Oct 17, 3:13 am       ill       Estelle Hazlewood (1308, 82)
+  year 10, Thu Oct 17, 8:00 am       review    Dagfinn Ahearn (517, 51)
+  year 10, Thu Oct 17, 8:00 am       review    Wojtek Albescu (881, 58)
+
+30 residents, 30 homes, 0 without one. Home districts include rise, front, marsh, station, yard.
+
+Sunday, October 13, year 9, at 7:10 am, 12:05 pm, 6:15 pm, 9:30 pm
+  Marguerite Mikkelsen (79, 62)        sleeping@riseMid  home@riseMid  out@club  home@riseMid
+  Henrike Melancon (176, 38)           sleeping@riseFoot  caring@riseFoot  home@riseFoot  home@riseFoot
+  Hugo Blackwood (278, 56)             sleeping@frontNorth  home@frontNorth  home@frontNorth  home@frontNorth
+  Bertil Mcallister (376, 13)          sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Ngozi Kaur (474, 21)                 sleeping@station  home@station  out@station  home@station
+  Muriel Waring (581, 68)              home@gate  home@gate  home@gate  home@gate
+  Agnes Sundaram (694, 37)             sleeping@marshRow  home@marshRow  out@lanterns  home@marshRow
+  Joaquin Patwardhan (788, 61)         sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Mireille Montoya (900, 61)           sleeping@station  home@station  home@station  home@station
+  Laszlo Virtanen (998, 15)            sleeping@station  home@station  home@station  home@station
+  Jairo Romero (1106, 81)              sleeping@station  home@station  home@station  home@station
+  Moira Sorensen (1202, 57)            sleeping@station  home@station  out@station  home@station
+  Dinesh Kaczmarek (1335, 23)          sleeping@frontSouth  home@frontSouth  home@frontSouth  visiting@station
+  Halima Balogun (1425, 42)            sleeping@gate  home@gate  home@gate  home@gate
+  Tamsin Ishikawa (1522, 44)           sleeping@station  home@station  home@station  home@station
+  Tabitha Woolfolk (1623, 59)          sleeping@station  home@station  home@station  home@station
+  Emeka Volkov (1743, 17)              sleeping@marshRow  out@fishTables  home@marshRow  home@marshRow
+  Yolanda Saavedra (1852, 28)          sleeping@station  home@station  home@station  home@station
+  Manuela Saito (1953, 29)             sleeping@station  home@station  out@station  home@station
+  Isaura Drummond (2062, 22)           sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Emeka Spurlock (2175, 9)             sleeping@marshRow  home@marshRow  home@marshRow  sleeping@marshRow
+  Ida Cisneros (2281, 8)               sleeping@marshRow  out@lampTower  home@marshRow  sleeping@marshRow
+  Alix Virtanen (2371, 41)             sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Rukmini Verdin (2468, 35)            sleeping@marshRow  caring@marshRow  home@marshRow  home@marshRow
+  Renato Keating (2568, 34)            sleeping@station  home@station  home@station  home@station
+  Jude Eubanks (2652, 45)              sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Cosmo Hamadi (2748, 30)              sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Alejo Valdez (2826, 3)               sleeping@marshRow  home@marshRow  home@marshRow  sleeping@marshRow
+  Cormac Manigault (2901, 1)           sleeping@riseMid  home@riseMid  home@riseMid  sleeping@riseMid
+  Mihai Wetherill (2973, 0)            sleeping@riseTop  home@riseTop  home@riseTop  sleeping@riseTop
+
+Saturday, October 13, year 8, at 7:10 am, 12:05 pm, 6:15 pm, 9:30 pm
+  Marguerite Mikkelsen (79, 62)        sleeping@riseMid  home@riseMid  home@riseMid  home@riseMid
+  Henrike Melancon (176, 38)           sleeping@riseFoot  caring@riseFoot  home@riseFoot  home@riseFoot
+  Hugo Blackwood (278, 56)             sleeping@frontNorth  home@frontNorth  home@frontNorth  home@frontNorth
+  Bertil Mcallister (376, 13)          sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Ngozi Kaur (474, 21)                 sleeping@station  home@station  home@station  home@station
+  Muriel Waring (581, 68)              home@gate  home@gate  home@gate  home@gate
+  Agnes Sundaram (694, 37)             sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Joaquin Patwardhan (788, 61)         sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Mireille Montoya (900, 61)           sleeping@station  home@station  home@station  home@station
+  Laszlo Virtanen (998, 15)            sleeping@station  out@frontSouth  home@station  home@station
+  Jairo Romero (1106, 81)              sleeping@station  home@station  home@station  home@station
+  Moira Sorensen (1202, 57)            sleeping@station  home@station  home@station  home@station
+  Dinesh Kaczmarek (1335, 23)          sleeping@frontSouth  home@frontSouth  out@frontSouth  home@frontSouth
+  Halima Balogun (1425, 42)            sleeping@gate  home@gate  home@gate  home@gate
+  Tamsin Ishikawa (1522, 44)           sleeping@station  home@station  home@station  home@station
+  Tabitha Woolfolk (1623, 59)          sleeping@station  home@station  home@station  home@station
+  Emeka Volkov (1743, 17)              sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Yolanda Saavedra (1852, 28)          sleeping@station  home@station  home@station  home@station
+  Manuela Saito (1953, 29)             sleeping@station  home@station  home@station  home@station
+  Isaura Drummond (2062, 22)           sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Emeka Spurlock (2175, 9)             sleeping@marshRow  out@riseTop  home@marshRow  sleeping@marshRow
+  Ida Cisneros (2281, 8)               sleeping@marshRow  out@landing  home@marshRow  sleeping@marshRow
+  Alix Virtanen (2371, 41)             sleeping@marshRow  caring@marshRow  home@marshRow  home@marshRow
+  Rukmini Verdin (2468, 35)            sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Renato Keating (2568, 34)            sleeping@station  home@station  home@station  home@station
+  Jude Eubanks (2652, 45)              sleeping@marshRow  home@marshRow  home@marshRow  home@marshRow
+  Cosmo Hamadi (2748, 30)              sleeping@marshRow  out@marshRow  home@marshRow  home@marshRow
+  Alejo Valdez (2826, 3)               sleeping@pump  home@pump  home@pump  sleeping@pump
+  Cormac Manigault (2901, 1)           sleeping@riseMid  home@riseMid  home@riseMid  sleeping@riseMid
+  Mihai Wetherill (2973, 0)            gone@station  gone@station  gone@station  gone@station
+
+The whole of Sunday, October 13
+  Marguerite Mikkelsen (79, 62)
+    12:00 am  sleeping  riseMid
+     8:13 am  home      riseMid
+     9:44 am  commuting riseMid
+     9:45 am  shopping  grocer, the week’s shopping
+    10:14 am  commuting grocer
+    10:15 am  home      riseMid
+     5:51 pm  commuting riseMid
+     5:52 pm  out       club, watching other people lift
+     6:00 pm  out       club, at the lifting club
+     6:31 pm  commuting club
+     6:32 pm  home      riseMid
+    11:26 pm  sleeping  riseMid
+  Henrike Melancon (176, 38)
+    12:00 am  sleeping  riseFoot
+     7:33 am  home      riseFoot
+     8:45 am  caring    riseFoot
+     5:00 pm  home      riseFoot
+    10:27 pm  sleeping  riseFoot
+  Hugo Blackwood (278, 56)
+    12:00 am  sleeping  frontNorth
+     8:10 am  home      frontNorth
+    11:19 am  commuting frontNorth
+    11:20 am  shopping  grocer, the week’s shopping
+    11:39 am  commuting grocer
+    11:40 am  home      frontNorth
+    12:46 pm  commuting frontNorth
+    12:47 pm  commuting repair
+    12:48 pm  commuting frontSouth
+    12:56 pm  commuting station
+     1:04 pm  visiting  station
+     3:27 pm  commuting station
+     3:36 pm  commuting frontSouth
+     3:44 pm  commuting repair
+     3:45 pm  home      frontNorth
+    10:57 pm  sleeping  frontNorth
+  Bertil Mcallister (376, 13)
+    12:00 am  sleeping  marshRow
+     8:32 am  home      marshRow
+    10:32 pm  sleeping  marshRow
+  Ngozi Kaur (474, 21)
+    12:00 am  sleeping  station
+     7:48 am  home      station
+     5:31 pm  commuting station
+     5:36 pm  out       station, on the platform bench
+     6:00 pm  out       station, at the place past the station
+     6:22 pm  commuting station
+     6:27 pm  home      station
+    11:03 pm  sleeping  station
+  Muriel Waring (581, 68)
+    12:00 am  sleeping  gate
+     6:45 am  home      gate
+     5:26 pm  commuting gate
+     5:27 pm  out       gate, sitting out by the gate
+     6:00 pm  out       gate, out for some air
+     6:11 pm  commuting gate
+     6:12 pm  home      gate
+    11:10 pm  sleeping  gate
+  Agnes Sundaram (694, 37)
+    12:00 am  sleeping  marshRow
+     8:16 am  home      marshRow
+     5:33 pm  commuting marshRow
+     5:35 pm  commuting frontSouth
+     5:36 pm  commuting repair
+     5:37 pm  out       lanterns, leaning on the lantern rail
+     6:00 pm  out       lanterns, down at the lantern rail
+     6:36 pm  commuting lanterns
+     6:37 pm  commuting repair
+     6:38 pm  commuting frontSouth
+     6:39 pm  commuting marshRow
+     6:40 pm  home      marshRow
+    11:19 pm  sleeping  marshRow
+  Joaquin Patwardhan (788, 61)
+    12:00 am  sleeping  marshRow
+     7:40 am  home      marshRow
+    11:11 pm  sleeping  marshRow
+  Mireille Montoya (900, 61)
+    12:00 am  sleeping  station
+     8:16 am  home      station
+    10:23 am  commuting station
+    10:31 am  commuting frontSouth
+    10:40 am  shopping  grocer, the week’s shopping
+    11:04 am  commuting grocer
+    11:05 am  commuting frontSouth
+    11:14 am  commuting station
+    11:21 am  home      station
+    10:32 pm  sleeping  station
+  Laszlo Virtanen (998, 15)
+    12:00 am  sleeping  station
+     8:19 am  home      station
+    10:34 pm  sleeping  station
+  Jairo Romero (1106, 81)
+    12:00 am  sleeping  station
+     7:25 am  home      station
+     9:17 am  commuting station
+     9:22 am  out       station, at the depot canteen
+    10:23 am  commuting station
+    10:28 am  home      station
+    11:24 pm  sleeping  station
+  Moira Sorensen (1202, 57)
+    12:00 am  sleeping  station
+     8:00 am  home      station
+    10:26 am  commuting station
+    10:34 am  commuting frontSouth
+    10:43 am  shopping  grocer, the week’s shopping
+    11:10 am  commuting grocer
+    11:11 am  commuting frontSouth
+    11:20 am  commuting station
+    11:27 am  home      station
+     5:21 pm  commuting station
+     5:26 pm  out       station, on the platform bench
+     6:00 pm  out       station, at the place past the station
+     6:34 pm  commuting station
+     6:39 pm  home      station
+    11:04 pm  sleeping  station
+  Dinesh Kaczmarek (1335, 23)
+    12:00 am  sleeping  frontSouth
+     8:18 am  home      frontSouth
+     7:11 pm  commuting frontSouth
+     7:19 pm  commuting station
+     7:27 pm  visiting  station
+     9:31 pm  commuting station
+     9:39 pm  commuting frontSouth
+     9:47 pm  home      frontSouth
+    10:17 pm  sleeping  frontSouth
+  Halima Balogun (1425, 42)
+    12:00 am  sleeping  gate
+     7:38 am  home      gate
+    10:12 pm  sleeping  gate
+  Tamsin Ishikawa (1522, 44)
+    12:00 am  sleeping  station
+     7:47 am  home      station
+     4:47 pm  commuting station
+     4:52 pm  out       station, counting freight cars
+     5:53 pm  commuting station
+     5:58 pm  home      station
+    10:27 pm  sleeping  station
+  Tabitha Woolfolk (1623, 59)
+    12:00 am  sleeping  station
+     7:36 am  home      station
+    10:30 pm  sleeping  station
+  Emeka Volkov (1743, 17)
+    12:00 am  sleeping  marshRow
+     8:39 am  home      marshRow
+     9:56 am  commuting marshRow
+     9:58 am  commuting frontSouth
+     9:59 am  commuting repair
+    10:00 am  out       fishTables
+     1:34 pm  commuting fishTables
+     1:35 pm  commuting repair
+     1:36 pm  commuting frontSouth
+     1:37 pm  commuting marshRow
+     1:38 pm  home      marshRow
+     5:25 pm  commuting marshRow
+     5:28 pm  out       marshRow, digging a bit of ground on the marsh side
+     6:00 pm  out       marshRow, out for some air
+     6:05 pm  commuting marshRow
+     6:08 pm  home      marshRow
+     6:48 pm  commuting marshRow
+     6:51 pm  visiting  marshRow
+     8:40 pm  commuting marshRow
+     8:43 pm  home      marshRow
+     9:51 pm  sleeping  marshRow
+  Yolanda Saavedra (1852, 28)
+    12:00 am  sleeping  station
+     8:04 am  home      station
+    10:28 am  commuting station
+    10:36 am  commuting frontSouth
+    10:45 am  shopping  grocer, the week’s shopping
+    11:16 am  commuting grocer
+    11:17 am  commuting frontSouth
+    11:26 am  commuting station
+    11:33 am  home      station
+    11:35 pm  sleeping  station
+  Manuela Saito (1953, 29)
+    12:00 am  sleeping  station
+     8:22 am  home      station
+    12:39 pm  commuting station
+    12:47 pm  commuting frontSouth
+    12:56 pm  commuting marshRow
+    12:57 pm  visiting  marshRow
+     2:45 pm  commuting marshRow
+     2:47 pm  commuting frontSouth
+     2:56 pm  commuting station
+     3:03 pm  home      station
+     5:41 pm  commuting station
+     5:46 pm  out       station, on the platform bench
+     6:00 pm  out       station, at the place past the station
+     6:35 pm  commuting station
+     6:40 pm  home      station
+     6:50 pm  commuting station
+     6:58 pm  commuting frontSouth
+     7:07 pm  commuting marshRow
+     7:08 pm  visiting  marshRow
+     8:56 pm  commuting marshRow
+     8:58 pm  commuting frontSouth
+     9:07 pm  commuting station
+     9:14 pm  home      station
+    11:32 pm  sleeping  station
+  Isaura Drummond (2062, 22)
+    12:00 am  sleeping  marshRow
+     7:50 am  home      marshRow
+    11:16 am  commuting marshRow
+    11:18 am  commuting frontSouth
+    11:19 am  shopping  grocer, the week’s shopping
+    11:50 am  commuting grocer
+    11:51 am  commuting frontSouth
+    11:52 am  commuting marshRow
+    11:53 am  home      marshRow
+     5:16 pm  commuting marshRow
+     5:17 pm  commuting frontSouth
+     5:18 pm  out       frontSouth, walking the length of Front Street
+     6:00 pm  out       frontSouth, out on Front Street
+     6:02 pm  commuting frontSouth
+     6:03 pm  commuting marshRow
+     6:04 pm  home      marshRow
+     9:55 pm  sleeping  marshRow
+  Emeka Spurlock (2175, 9)
+    12:00 am  sleeping  marshRow
+     8:08 am  home      marshRow
+     8:23 pm  sleeping  marshRow
+  Ida Cisneros (2281, 8)
+    12:00 am  sleeping  marshRow
+     8:17 am  home      marshRow
+     9:56 am  commuting marshRow
+     9:58 am  commuting frontSouth
+     9:59 am  commuting riseFoot
+    10:00 am  out       lampTower
+     1:35 pm  commuting lampTower
+     1:36 pm  commuting riseFoot
+     1:37 pm  commuting frontSouth
+     1:38 pm  commuting marshRow
+     1:39 pm  home      marshRow
+     8:19 pm  sleeping  marshRow
+  Alix Virtanen (2371, 41)
+    12:00 am  sleeping  marshRow
+     7:58 am  home      marshRow
+    10:48 am  commuting marshRow
+    10:50 am  commuting frontSouth
+    10:51 am  shopping  grocer, the week’s shopping
+    11:20 am  commuting grocer
+    11:21 am  commuting frontSouth
+    11:22 am  commuting marshRow
+    11:23 am  home      marshRow
+    11:28 pm  sleeping  marshRow
+  Rukmini Verdin (2468, 35)
+    12:00 am  sleeping  marshRow
+     7:55 am  home      marshRow
+     8:45 am  caring    marshRow
+     1:13 pm  commuting marshRow
+     1:16 pm  visiting  marshRow
+     2:42 pm  commuting marshRow
+     2:45 pm  caring    marshRow
+     5:00 pm  home      marshRow
+    10:14 pm  sleeping  marshRow
+  Renato Keating (2568, 34)
+    12:00 am  sleeping  station
+     8:21 am  home      station
+    11:03 am  commuting station
+    11:11 am  commuting frontSouth
+    11:20 am  shopping  grocer, the week’s shopping
+    11:41 am  commuting grocer
+    11:42 am  commuting frontSouth
+    11:51 am  commuting station
+    11:58 am  home      station
+    10:17 pm  sleeping  station
+  Jude Eubanks (2652, 45)
+    12:00 am  sleeping  marshRow
+     8:20 am  home      marshRow
+     5:03 pm  commuting marshRow
+     5:06 pm  out       marshRow, digging a bit of ground on the marsh side
+     5:31 pm  commuting marshRow
+     5:34 pm  home      marshRow
+    11:18 pm  sleeping  marshRow
+  Cosmo Hamadi (2748, 30)
+    12:00 am  sleeping  marshRow
+     7:50 am  home      marshRow
+     5:32 pm  commuting marshRow
+     5:34 pm  commuting frontSouth
+     5:35 pm  commuting club
+     5:36 pm  out       square, sweeping steps nobody asked to have swept
+     6:00 pm  out       square, out for some air
+     6:04 pm  commuting square
+     6:05 pm  commuting club
+     6:06 pm  commuting frontSouth
+     6:07 pm  commuting marshRow
+     6:08 pm  home      marshRow
+    10:41 pm  sleeping  marshRow
+  Alejo Valdez (2826, 3)
+    12:00 am  sleeping  marshRow
+     7:50 am  home      marshRow
+     7:27 pm  sleeping  marshRow
+  Cormac Manigault (2901, 1)
+    12:00 am  sleeping  riseMid
+     8:26 am  home      riseMid
+     7:15 pm  sleeping  riseMid
+  Mihai Wetherill (2973, 0)
+    12:00 am  sleeping  riseTop
+     8:11 am  home      riseTop
+     7:11 pm  sleeping  riseTop
+
+23 of them have since been given another job, and two hundred days have gone by. Every answer is the same as it was.
