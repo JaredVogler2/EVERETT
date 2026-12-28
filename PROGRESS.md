@@ -2,9 +2,18 @@
 
 Branch `everett/production-playtest`, from main `b1b7978`. The study in `study/` is untouched and still passes its tests. This file is the plan, the state and the next action. Evidence lives in `evidence/`.
 
+## Continuation · 28 December 2026
+
+On `everett/production-playtest`, rules **12**, content **evening-8** at this checkpoint. Production and main unchanged. Use Node 24.22.3. The versions in older entries identify the builds actually checked there.
+
+- **01, 04, 13, 15, 18** · [The following morning](evidence/day.md). The trip through midnight in `src/core/town` now survives an interruption. Replayed exports under rules 6, 8, 9, 10 and 11. `node tools/twice.ts` repeated all ten pairs including year 23, house 27. The 30-year sweep `node tools/hostile.ts --seeds 1-100 --only towns --years 30 --jobs 2` is in progress, difficult towns first. First 18 clean, including seeds 22, 69, 77, 78, 85, 87 and 98. Latest completed seed 10.
+- **03, 16, 17** · [The wheelhouse](evidence/helm.md), [lunch](evidence/seats.md) and [the heron](evidence/bobbin.md). Changed `src/play`, the figures, mess and launch, with paired browser pictures and movement tests. On static build `c5ef0c42576ab325`, seed 1, both browser engines completed the 390 × 844 and 1440 × 900 kitchen sequences. `node --test --test-isolation=none test/crowd.test.ts test/people-touch.test.ts test/walls.test.ts` passed 56. These machines render in software.
+- **13, 18** · [The table](evidence/13.md). `src/content/bench.ts` and the independent oracle player now distinguish a partial search from a final answer. The three desk suites passed 25 tests. `node --test --test-isolation=none test/came-seen.test.ts test/unravel.test.ts` passed 16.
+- **Next** · Bring the shared pump in 06 into the played town, then repeat the old and new decisions, the full tests and the offline browser checks against the assembled build. Hardware and first-time player checks remain separate.
+
 ## Continuation · 27 December 2026
 
-The owner approved saving work on this separate branch. The production site and main stay untouched. The newest town rules are **11**. A shift can start before a worker is well enough even to walk to the ferry. The same decision now governs the walk, the seat on the boat and the report. See [the town review](evidence/town-revision.md), [camera review](evidence/lens.md), [acting review](evidence/acting.md), [rendering review](evidence/renderer-review.md) and [cold play](evidence/stranger.md). Historic results below keep the rules that produced them.
+The owner approved saving work on this separate branch. The production site and main stay untouched. Under rules **11** a shift could start before a worker was well enough even to walk to the ferry. The same decision now governs the walk, the seat on the boat and the report. See [the town review](evidence/town-revision.md), [camera review](evidence/lens.md), [acting review](evidence/acting.md), [rendering review](evidence/renderer-review.md) and [cold play](evidence/stranger.md). Historic results below keep the rules that produced them.
 
 ### Starting brief
 
