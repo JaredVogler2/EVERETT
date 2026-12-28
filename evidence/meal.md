@@ -1,13 +1,13 @@
 # Who stops eating to answer Gus?
 
-Kit has just got a piece of bread to his mouth when Gus asks him about the ride. Watch his fingers in [portrait](look/meal/phone-reply.jpg) and [the whole table on desktop](look/meal/desk-reply.jpg). The hand drops. The other three people carry on with lunch. In both views, the torn edge came down 23 cm between the last frame of the lift and Kit’s first line about the token.
+Gus has asked who would take the works. Kit has just got a piece of bread to his mouth when the player picks his name. Watch his fingers in [portrait](look/meal/phone-reply.jpg) and [the whole table on desktop](look/meal/desk-reply.jpg). The hand drops. The other three people carry on with lunch. In both views, the torn edge came down 23 cm between the last frame of the lift and Kit’s first line about the token.
 
 ## Notes from the player’s seat
 
 The upper row in each pair is the earlier build. The lower one is the retake. Frames 15 through 18 run left to right, one thirtieth of a second apart.
 
 1. In [portrait, Kit starts to lift his hand](look/meal/phone-strip.jpg). The right hand comes up empty from the rim of his bowl.
-2. In [the desktop close-up](look/meal/desk-bite.jpg), Kit closes his mouth on a finger. That takes the eye off the question at his place.
+2. In [the desktop close-up](look/meal/desk-bite.jpg), Kit looks ready to bite his own fingertip. That takes the eye off the question at his place.
 3. [At rest](look/meal/desk-rest.jpg), the edge of the table cuts across the nearest wrists. Following the drawn skin shows how much of the arm is lost.
 4. [Across from him](look/meal/phone-rest.jpg), Jo’s hand covers her mouth and looks like a fist. The little pale corner of the roll gives her a reason to turn her wrist.
 5. In [the reply](look/meal/phone-reply.jpg), a fleck of skin shows through the cloth by Kit’s bowl. The fingers are still coming up through the table when he talks.
