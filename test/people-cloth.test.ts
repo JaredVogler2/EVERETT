@@ -48,6 +48,31 @@ const facesAt = (m: Sculpted, k: number): number[] => (k ? [m.lump.runs[k + 2]] 
 /** Every corner where the bones of this moment put it. */
 function posed(f: Person, m: Sculpted): Float32Array { const M = f.mesh.skeleton.boneMatrices!, L = m.lump, p = L.position, o = new Float32Array(p.length); for (let i = 0; i < p.length / 3; i++) for (let e = 0; e < 4; e++) { const w = L.skinWeight[i * 4 + e] / 255, b = L.skinIndex[i * 4 + e] * 16; if (w) for (let c = 0; c < 3; c++) o[i * 3 + c] += w * (M[b + c] * p[i * 3] + M[b + 4 + c] * p[i * 3 + 1] + M[b + 8 + c] * p[i * 3 + 2] + M[b + 12 + c]); } return o; }
 
+test('the shoulder strap has an edge even when viewed along the band', () => {
+  for (const c of CAST.filter(a => a.look.bag)) {
+    const m = sculpt({ look: c.look, age: c.age, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });
+    const { part, position, skinIndex, skinWeight, uv } = m.lump;
+    const bag = m.worn.findIndex(w => garment(w.name).bag);
+    const near = facesAt(m, 0);
+    const strap = [...new Set(near)].filter(i => part[4 * i] === PART.cloth && part[4 * i + 1] === bag &&
+      !skinIndex.subarray(4 * i, 4 * i + 4).includes(B.bag));
+    const high = Math.max(...strap.map(i => position[3 * i + 1]));
+    const rim = new Set<number>();
+    for (let t = 0; t < near.length; t += 3) {
+      for (let i = 0; i < 3; i++) {
+        const a = near[t + i], b = near[t + (i + 1) % 3];
+        if (!strap.includes(a) || position[3 * a + 1] < high - .11) continue;
+        if (uv[a * 2] !== uv[b * 2] || uv[a * 2 + 1] !== uv[b * 2 + 1]) continue;
+        const d = new Vector3().fromArray(position, a * 3).distanceTo(new Vector3().fromArray(position, b * 3));
+        if (d < .0025 || d > .006) continue;
+        for (const attr of [skinIndex, skinWeight]) assert.deepEqual(attr.slice(a * 4, a * 4 + 4), attr.slice(b * 4, b * 4 + 4));
+        rim.add(a).add(b);
+      }
+    }
+    assert.ok(rim.size >= 8, c.key + ' has a paper-thin strap');
+  }
+});
+
 test('both tabs meet the shoulder strap and turn with it at all three distances', () => {
   for (const c of CAST.filter(a => a.look.bag)) {
     const m = sculpt({ look: c.look, age: c.age, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });

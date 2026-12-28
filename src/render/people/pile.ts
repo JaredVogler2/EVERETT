@@ -25,6 +25,15 @@ export class Pile {
   }
   /** Places and outward directions come from tables; everything else is filled in by whoever called. Returns the corner. */
   put(P: ArrayLike<number>, N: ArrayLike<number>, i: number): number { const v = this.n++, a = v * 3, b = v * 4, j = i * 3; this.p[a] = P[j]; this.p[a + 1] = P[j + 1]; this.p[a + 2] = P[j + 2]; this.nor[b] = Math.round(N[j] * 127); this.nor[b + 1] = Math.round(N[j + 1] * 127); this.nor[b + 2] = Math.round(N[j + 2] * 127); this.nor[b + 3] = 127; return v; }
+  /** Another layer of the same cloth, with exactly the same skinning. */
+  inset(v: number, depth: number): number {
+    this.room(1);
+    const u = this.n++;
+    for (const a of [this.nor, this.al, this.si, this.sw, this.part, this.tint]) a.copyWithin(4 * u, 4 * v, 4 * v + 4);
+    for (const a of [this.uv, this.face]) a.copyWithin(2 * u, 2 * v, 2 * v + 2);
+    for (let j = 0; j < 3; j++) this.p[3 * u + j] = this.p[3 * v + j] - this.nor[4 * v + j] * depth / 127;
+    return u;
+  }
   /** Three corners in one place, or in one line, are not a face. */
   tri(run: number, a: number, b: number, c: number) { const p = this.p, i = a * 3, j = b * 3, k = c * 3, ux = p[j] - p[i], uy = p[j + 1] - p[i + 1], uz = p[j + 2] - p[i + 2], vx = p[k] - p[i], vy = p[k + 1] - p[i + 1], vz = p[k + 2] - p[i + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (x * x + y * y + z * z < 5e-20) return; const r = this.runs[run]; if (r.n + 3 > r.a.length) { const o = new Uint32Array(r.a.length * 2); o.set(r.a); r.a = o; } r.a[r.n++] = a; r.a[r.n++] = b; r.a[r.n++] = c; }
 

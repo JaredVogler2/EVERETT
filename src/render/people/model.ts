@@ -105,6 +105,49 @@ function stitches(g: Garment, rows: Uint16Array, P: Float32Array, s: number) {
   return join;
 }
 
+// At eye level a strap turning over the shoulder is seen edge-on.
+// Give its two long edges a little thickness on the closest cut.
+function strapEdge(pile: Pile, start: number, s: number) {
+  const { a: tri, n } = pile.runs[1], edges = new Map<number, [number, number]>();
+  let top = -Infinity;
+  for (let i = start; i < n; i++) top = Math.max(top, pile.p[3 * tri[i] + 1]);
+  const high = (v: number) => pile.p[3 * v + 1] > top - .14 * s;
+  // A short tote has its buckles close to the shoulder. Stop at the
+  // stitched tabs and leave the closed pouch alone.
+  const hanging = (v: number) => {
+    for (let k = 4 * v; k < 4 * v + 4; k++) if (pile.si[k] === B.bag && pile.sw[k] > 10) return true;
+    return false;
+  };
+  for (let i = start; i < n; i += 3) {
+    if (hanging(tri[i]) || hanging(tri[i + 1]) || hanging(tri[i + 2])) continue;
+    for (let j = 0; j < 3; j++) {
+      const a = tri[i + j], b = tri[i + (j + 1) % 3];
+      if (!high(a) || !high(b)) continue;
+      const key = Math.min(a, b) * 65536 + Math.max(a, b);
+      if (!edges.delete(key)) edges.set(key, [a, b]);
+    }
+  }
+  const rim = new Map<number, number>();
+  function below(v: number, a: number, b: number) {
+    const other = rim.get(v);
+    if (other !== undefined) return other;
+    const u = pile.inset(v, .004 * s), { p, nor } = pile;
+    const x = p[b * 3] - p[a * 3], y = p[b * 3 + 1] - p[a * 3 + 1], z = p[b * 3 + 2] - p[a * 3 + 2];
+    const i = v * 4, nx = y * nor[i + 2] - z * nor[i + 1], ny = z * nor[i] - x * nor[i + 2], nz = x * nor[i + 1] - y * nor[i];
+    const k = 127 / (Math.hypot(nx, ny, nz) || 1);
+    nor[4 * u] = Math.round(nx * k);
+    nor[4 * u + 1] = Math.round(ny * k);
+    nor[4 * u + 2] = Math.round(nz * k);
+    rim.set(v, u);
+    return u;
+  }
+  for (const [a, b] of edges.values()) {
+    const u = below(a, a, b), v = below(b, a, b);
+    pile.tri(1, a, u, b);
+    pile.tri(1, u, v, b);
+  }
+}
+
 // The simplified shoulder strap was a chord from the collar to the
 // bag. Keep the bends, even at a distance. The pouch itself hangs
 // from its own bone and can still use the cheapest cut.
@@ -207,7 +250,9 @@ export function sculpt(opt: SculptOptions): Sculpted {
       N = upright(P, rows, normalsOf(P, rows)); } pile.room(corners.length);
     const join = g.bag ? stitches(g, rows, P, s) : null;
     for (const c of corners) { const r = join?.get(g.corner[c]) ?? g.corner[c], v = pile.put(P, N, r), a = v * 4, y = l.P[r * 3 + 1]; to[c] = v; pile.uv[v * 2] = eight(g.u[c]); pile.uv[v * 2 + 1] = eight(g.v[c]); pile.al[a] = pile.al[a + 1] = pile.al[a + 2] = 0; for (let k = 0; k < 4; k++) { pile.si[a + k] = g.bone[r * 4 + k]; pile.sw[a + k] = g.part[r * 4 + k]; } if (l.lap && l.lap[r] > 0) onLap(pile, a, l.lap[r]); pile.part[a] = PART.cloth; pile.part[a + 1] = i; const hang = l.w.name === 'trousers' ? .35 : g.skirt ? ramp(hipY + .05, lowY, y) : .25; pile.part[a + 2] = Math.round(clamp(l.w.loose * hang, 0, 1) * 255); pile.part[a + 3] = 255; pile.tint[a] = Math.round(l.open[r] * 255); pile.tint[a + 1] = Math.round(clamp(y / h, 0, 1) * 255); pile.tint[a + 2] = l.w.mark ? Math.round(rung(l.P, g, r) * 255) : 0; pile.tint[a + 3] = (i * 67 + 31) & 255; pile.face[v * 2] = 65535; pile.face[v * 2 + 1] = 0; }
+    const start = pile.runs[run].n;
     for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b = tri[t + 1], c = tri[t + 2], H = k ? l.veil : l.hid, lo = Math.min(H[g.corner[a]], H[g.corner[b]], H[g.corner[c]]); if (lo > [.052, .032, .032][k]) continue; pile.tri(run, to[a], to[b], to[c]); }
+    if (g.bag && !k) strapEdge(pile, start, s);
   } });
   // hair
   const cut = hairOf(look, who, age);

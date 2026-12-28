@@ -168,3 +168,14 @@ The identical WebKit test on the earlier build gave 0/75 in the first case, even
 node tools/fare-check.mjs out30 --url http://127.0.0.1:4246/ --fps 30 --webkit
 node tools/fare-check.mjs out60 --url http://127.0.0.1:4246/ --fps 60
 ```
+
+## The bend over the shoulder · 28 December
+
+[Revised portrait](rim-phone.png) · [Revised wide view](rim-hall.png) · [Earlier portrait](reply-phone.png) · [Earlier wide view](reply-hall.png)
+
+![Water visible through the strap in the top row and a bound edge in the lower row](collar-phone.png)
+![The comparison in the wide frame](collar-hall.png)
+
+The gap at Jo’s shoulder looked like another split seam. The mesh there was continuous, but a ribbon seen along its surface could be thinner than a pixel. I folded the two edges down by four millimetres at adult size, sharing the bones and fabric coordinates of the bend. This only runs for a close view when the clothes are fitted. The first try caught the attachments on Imogen’s short tote and doubled the number of joints the stitch test found. Excluding the swinging parts kept the existing four. The water below the arch remains visible. Her collar does not follow the whole curve.
+
+Same `token-jo` protocol and machine as above. Five consecutive frames per row in WPE WebKit 26.5, low tier, 30 Hz stepping. Upper rows `299fac036567a462`, lower `27cdbff45d4225e2`. The latter also has the corrected boards. Its first frames are at 22.87 s in portrait and 22.22 s wide. All arrived with no GL, context or page errors. The dark line stays continuous in both views. Jo costs 13,464 close triangles instead of 13,446. Calls still alternate 55/78 in portrait and 59/82 wide. The other nearby totals were Ari 13,918, Imogen 13,840, Osric 13,904 and Priya 13,890. The hair budget makes room on Osric. Middle and far totals held. Alternating the fits of those five 14 times on Node 24.22.3, discarding four warmups, gave median CPU times of 275 and 226 ms per set on the shared host. The overlapping ranges, 118–519 and 133–489 ms, do not establish a speed gain.
