@@ -230,5 +230,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
    On a short screen the record can scroll independently of the dial. */
 .spool.pair:not([hidden]) ~ .plate { max-height: max(4.8em, calc(100% - var(--comparison, 0px) - var(--top) - 22px)); }
 @media (max-width: 619px) and (orientation: portrait) {
-  .spool.pair:not([hidden]) ~ .plate { max-height: min(46%, max(4.8em, calc(66% - var(--comparison, 0px) - var(--top)))); }
+  /* Let the account of the cost fit below the two possibilities.
+     Leave the middle of the picture free even with larger text. */
+  .spool.pair:not([hidden]) ~ .plate { max-height: min(46%, max(4.8em, calc(68% - var(--comparison, 0px) - var(--top)))); }
+  .spool.pair:not([hidden]) ~ .plate > div:not(:last-child) { margin-bottom: .46em; }
 }

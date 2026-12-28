@@ -2,10 +2,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { at, DAY, START, YEAR } from '../src/core/clock.ts';
-import { ago, dayText, nameOf, number, partingLine, placeLine, titled, told, trailLines, whenText, whereText } from '../src/play/pause/say.ts';
+import { ago, dayText, nameOf, number, partingLine, placeLine, titled, told, trailLines, whenText, whereText, yearsOn } from '../src/play/pause/say.ts';
 import type { About } from '../src/play/pause/facts.ts';
 
 const NELL = { first: 'Nell', pron: 'she' as const }, KIT = { first: 'Kit', pron: 'he' as const };
+
+test('a comparison counts anniversaries from the first evening, through year forty', () => {
+  assert.equal(yearsOn(START + 18 * 60), 'that evening');
+  assert.equal(yearsOn(START + DAY), 'the first year');
+  assert.equal(yearsOn(START + YEAR - 1), 'the first year');
+  assert.equal(yearsOn(START + YEAR), 'one year on');
+  assert.equal(yearsOn(START + 29 * YEAR), 'twenty-nine years on');
+  assert.equal(yearsOn(START + 30 * YEAR), 'thirty years on');
+  assert.equal(yearsOn(START + 40 * YEAR), 'forty years on');
+  assert.equal(yearsOn(START + 63 * YEAR), 'sixty-three years on');
+});
 
 test('a label becomes something somebody did', () => {
   for (const [say, did] of [

@@ -11,6 +11,7 @@ export interface Kept {
   /** What it is being used for, if it is not simply used. */ u?: Use;
   /** How many years of weather there are on it, 0 to 55. */ y?: number;
   /** Nobody's lamp is on. */ d?: 1;
+  /** Number of places taken up on the drying rail. */ wash?: number;
   /** Not used, and for how many years. */ z?: number;
   /** The last coat it had, if that was after the first evening, and how many years ago. */ c?: string; f?: number;
   /** What the board over the door says now. */ s?: string;

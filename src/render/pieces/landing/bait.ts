@@ -3,6 +3,7 @@
 // father built so somebody could see round the corner to the berth.
 import { Kit, M, type Mesh, type Paint, type V2, type V3 } from '../../kit.ts';
 import { steps } from '../handwork.ts';
+import { towels } from './wash.ts';
 import { keptAt, left, living } from '../kept.ts';
 import { P } from '../palette.ts';
 import { bars, blade, blind, bucket, bulb, clad, crate, finish, frame, gooseneck, HALF, type Hole, mug, porthole, reveal, rim, slope, stroke, TAU, tint, trim, upright } from './bits.ts';
@@ -19,10 +20,11 @@ const DOOR: Hole = { x: 1.78, y: Y, w: 0.96, h: 2.08 }, HATCH: Hole = { x: 3.55,
 /** `wren: false` once her lamp is out, so the river can see that it is. */
 export function baitShop(opt: { shut?: boolean; wren?: boolean; walls?: string } = {}): Mesh {
   const k = new Kit(2741), told = keptAt(opt, 'bait'), over = keptAt(opt, 'wren');
-  living(k, told && { ...told, c: undefined }, LIME.c, k => built(k, { shut: opt.shut || left(told), wren: opt.wren !== false && !left(over) }), { h: over && { ...over, d: undefined }, base: BLUE.c });
+  living(k, told && { ...told, c: undefined }, LIME.c, k => built(k, { shut: opt.shut || left(told), wren: opt.wren !== false && !left(over) && !over?.d, towels: over?.wash ?? 0 }), { h: over, base: BLUE.c });
   return finish(k, [Y], EYES);
 }
-function built(k: Kit, opt: { shut?: boolean; wren?: boolean }) {
+function built(k: Kit, opt: { shut?: boolean; wren: boolean; towels: number }) {
+  const shopfront = k.home, upstairs = shopfront?.upper, vacant = !!upstairs?.empty;
   const g = { at: B.mid - B.x0, peak: B.ridge };
   const len = B.z1 - B.z0, wide = B.x1 - B.x0;
   // River wall.
@@ -34,7 +36,9 @@ function built(k: Kit, opt: { shut?: boolean; wren?: boolean }) {
   // Street front.
   frame(k, B.x0, B.z1, B.x1, B.z1, 0, (k, L) => {
     k.ground(Y, 0.9, 0.55); upright(k, LIME, L, Y, B.belt, [DOOR, HATCH, LIGHT], { board: 0.24, odd: tint(LIME, 0xbdb6a0), odds: 0.2 }); k.noGround(); clad(k, BLUE, L, B.belt + 0.1, B.eave, [...SOUTH, EYE], { gable: g, odd: BLUER, odds: 0.2 }); k.paint(TRIM).box(L + 0.06, 0.14, 0.05, L / 2, B.belt - 0.02, 0.02);
-    for (const o of SOUTH) { reveal(k, TRIM, o, W); trim(k, TRIM, o); bars(k, TRIM, o, 2, 2, -0.06); glaze(k, o, -0.063); blind(k, o, o === SOUTH[0] ? 0.3 : 0.52, -W - 0.015, o === SOUTH[0] ? 0xdc9f52 : 0xc98242, 0.24, o === SOUTH[0] ? 0.05 : 0); } reveal(k, TRIM, EYE, W); porthole(k, EYE.x + 0.24, EYE.y + 0.24, 0.024, 0.24); reveal(k, TRIM, LIGHT, W); trim(k, TRIM, LIGHT); bars(k, TRIM, LIGHT, 2, 1, -0.06); glaze(k, LIGHT, -0.063); blind(k, LIGHT, opt.shut ? 0.86 : 0.24, -W - 0.015, 0xb9b28c, opt.shut ? 0 : 0.2); reveal(k, tint(P.teal, 0x4d6a63), DOOR, W, false); trim(k, tint(P.teal, 0x4d6a63), DOOR, { w: 0.1, sill: 0 }); reveal(k, TRIM, HATCH, W, false); trim(k, TRIM, HATCH, { sill: 0 }); front(k, !!opt.shut);
+    if (upstairs) k.home = upstairs;
+    for (const o of SOUTH) { reveal(k, TRIM, o, W); trim(k, TRIM, o); bars(k, TRIM, o, 2, 2, -0.06); glaze(k, o, -0.063); blind(k, o, vacant ? o.h - .1 : o === SOUTH[0] ? 0.3 : 0.52, -W - 0.015, o === SOUTH[0] ? 0xdc9f52 : 0xc98242, 0.24, o === SOUTH[0] ? 0.05 : 0); } reveal(k, TRIM, EYE, W); porthole(k, EYE.x + 0.24, EYE.y + 0.24, 0.024, 0.24);
+    k.home = shopfront; reveal(k, TRIM, LIGHT, W); trim(k, TRIM, LIGHT); bars(k, TRIM, LIGHT, 2, 1, -0.06); glaze(k, LIGHT, -0.063); blind(k, LIGHT, opt.shut ? 0.86 : 0.24, -W - 0.015, 0xb9b28c, opt.shut ? 0 : 0.2); reveal(k, tint(P.teal, 0x4d6a63), DOOR, W, false); trim(k, tint(P.teal, 0x4d6a63), DOOR, { w: 0.1, sill: 0 }); reveal(k, TRIM, HATCH, W, false); trim(k, TRIM, HATCH, { sill: 0 }); front(k, !!opt.shut);
   });
   // Corners, then a roof that has been to sea.
   k.paint(TRIM); for (const [x, z] of [[B.x0, B.z0], [B.x0, B.z1], [B.x1, B.z1], [B.x1, B.z0]]) k.box(0.13, B.eave - Y, 0.13, x, Y, z, { bottom: true, top: true });
@@ -47,7 +51,12 @@ function built(k: Kit, opt: { shut?: boolean; wren?: boolean }) {
   // Stove pipe, leaning on its stays, and the fish that tells the wind.
   k.paint(P.rust).tube([[229.6, lo(229.6) - 0.2, -18.6], [229.62, lo(229.6) + 0.75, -18.6]], 0.075, 9).lathe([[0.14, 0], [0.05, 0.12]], 9, 229.62, lo(229.6) + 0.8, -18.6); k.paint(P.iron).beam([229.62, lo(229.6) + 0.55, -18.6], [228.5, lo(228.5), -18.2], 0.012);
   k.push().move(B.mid, top, s - 0.35); k.paint(P.iron).beam([0, 0, 0], [0, 0.72, 0], 0.022); k.push().move(0, 0.74, 0).turn(0.7); k.paint(tint(P.brass, 0x8c7038)); const f: V2[] = [[-0.42, 0.12], [-0.3, 0], [-0.42, -0.12], [-0.16, -0.05], [0.1, -0.1], [0.3, -0.02], [0.36, 0.03], [0.1, 0.12], [-0.16, 0.06]]; for (let i = 1; i + 1 < f.length; i++) { const q = (p: V2, z: number): V3 => [p[0], p[1], z]; if (i > 1) k.tri(q(f[1], 0.006), q(f[i], 0.006), q(f[i + 1], 0.006)).tri(q(f[1], -0.006), q(f[i + 1], -0.006), q(f[i], -0.006)); } k.tri([-0.42, 0.12, 0.006], [-0.3, 0, 0.006], [-0.16, 0.06, 0.006]).tri([-0.42, 0.12, -0.006], [-0.16, 0.06, -0.006], [-0.3, 0, -0.006]); k.pop().pop();
-  bay(k, opt.wren !== false); stair(k); shop(k, !opt.shut); ice(k); clutter(k);
+  if (upstairs) k.home = upstairs;
+  bay(k, opt.wren, vacant);
+  stair(k, vacant);
+  towels(k, opt.towels);
+  k.home = shopfront;
+  shop(k, !opt.shut); ice(k); clutter(k);
   // Underneath the landing: boards, and the joists they are nailed to.
   const q = B.stair, u = B.floor - 0.052; k.paint(tint(P.timber, 0x75614c)).quad([q.x0 - 0.02, u, q.end], [B.x0, u, q.end], [B.x0, u, q.z1], [q.x0 - 0.02, u, q.z1]); k.paint(tint(P.timber, 0x65523f)); for (const z of [-23.9, -24.48]) k.box(q.x1 - q.x0 + 0.1, 0.1, 0.05, (q.x0 + B.x0) / 2, u - 0.1, z, { top: true });
   // The metre of wall the ice house does not cover.
@@ -83,18 +92,19 @@ function front(k: Kit, shut: boolean) {
 }
 
 /** Three-sided, tucked under the eave. Its south light looks straight down the pier. The middle one opens, and nobody shuts it before November. Her father has put two bars across, at the height of somebody of six. */
-function bay(k: Kit, lit: boolean) {
+function bay(k: Kit, lit: boolean, vacant: boolean) {
   const b = B.bay, pts: V2[] = [[B.x0, b.z0], [b.out, b.a], [b.out, b.b], [B.x0, b.z1]], at = (p: V2, y: number): V3 => [p[0], y, p[1]];
   for (let i = 0; i < 3; i++) {
     const [p, q] = [pts[i], pts[i + 1]]; frame(k, p[0], p[1], q[0], q[1], 0, (k, L) => {
       const o: Hole = { x: 0.03, y: b.sill + 0.05, w: L - 0.06, h: b.head - b.sill - 0.1 }; if (i !== 1) { bars(k, TRIM, o, 1, 2, -0.03, 0.035, 0.022); k.clear(o.x + 0.03, o.y + 0.04, o.x + o.w - 0.03, o.y + o.h - 0.03, -0.034); } else {
         const j = 0.03, w = (o.w - j * 2) / 2 - 0.002, t = o.y + j * 1.4, h = o.h - j * 2.4; k.paint(TRIM); for (const x of [o.x + j / 2, o.x + o.w - j / 2]) k.box(j, o.h, 0.05, x, o.y, -0.03, { top: true, bottom: true }); k.box(o.w - j * 2, j, 0.05, L / 2, o.y + o.h - j, -0.03).box(o.w - j * 2, j * 1.4, 0.05, L / 2, o.y, -0.03);
-        for (const s of [-1, 1]) { k.push().move(L / 2 + s * (o.w / 2 - j), 0, 0.012).turn(s < 0 ? -2.16 : -0.94); const leaf: Hole = { x: 0.004, y: t, w, h }; bars(k, TRIM, leaf, 1, 2, 0, 0.036, 0.02); k.clear(leaf.x + 0.03, t + 0.044, leaf.x + w - 0.03, t + h - 0.03, 0); k.paint(tint(P.brass, 0x8f7a48)); for (const y of [t + 0.13, t + h - 0.19]) k.cyl(0.0065, 0.062, -0.001, y, 0, 7).box(0.026, 0.05, 0.004, 0.017, y + 0.006, s * 0.0205); k.box(0.012, 0.09, 0.016, w - 0.016, t + h * 0.45, s * -0.03, { bottom: true, top: true }); k.pop(); }
+        const swing = (s: number) => vacant ? s < 0 ? 0 : -Math.PI : s < 0 ? -2.16 : -0.94;
+        for (const s of [-1, 1]) { k.push().move(L / 2 + s * (o.w / 2 - j), 0, 0.012).turn(swing(s)); const leaf: Hole = { x: 0.004, y: t, w, h }; bars(k, TRIM, leaf, 1, 2, 0, 0.036, 0.02); k.clear(leaf.x + 0.03, t + 0.044, leaf.x + w - 0.03, t + h - 0.03, 0); k.paint(tint(P.brass, 0x8f7a48)); for (const y of [t + 0.13, t + h - 0.19]) k.cyl(0.0065, 0.062, -0.001, y, 0, 7).box(0.026, 0.05, 0.004, 0.017, y + 0.006, s * 0.0205); k.box(0.012, 0.09, 0.016, w - 0.016, t + h * 0.45, s * -0.03, { bottom: true, top: true }); k.pop(); }
         // A stay to each: an eye under the sash, a pin on the sill, and a bar with holes in it that joins the two.
-        for (const s of [-1, 1]) { const r = s < 0 ? -2.16 : -0.94, d = w * 0.66, y = b.sill + 0.072, q = L / 2 + s * (o.w / 2 - j), A: V3 = [q + Math.cos(r) * d + Math.sin(r) * s * 0.012, y, 0.012 - Math.sin(r) * d + Math.cos(r) * s * 0.012], E: V3 = [q - s * 0.15, y, 0.034], l = Math.hypot(E[0] - A[0], E[2] - A[2]), on = (f: number): V3 => [A[0] + (E[0] - A[0]) / l * f, y, A[2] + (E[2] - A[2]) / l * f]; k.paint(P.iron).beam(on(-0.012), on(l + 0.05), 0.017, 0.005).box(0.009, 0.05, 0.009, A[0], y - 0.008, A[2]).box(0.009, 0.036, 0.009, E[0], b.sill + 0.05, E[2]).box(0.05, 0.004, 0.024, E[0], b.sill + 0.05, E[2]); k.near(k => { k.paint(P.iron).tube(steps(14).map((f): V3 => { const p = on(l + 0.05 + 0.017 * Math.sin(f * 4.4)), o = s * 0.015 * (1 - Math.cos(f * 4.4)); return [p[0] + o * (E[2] - A[2]) / l, y, p[2] - o * (E[0] - A[0]) / l]; }), 0.0032, 6); k.paint(P.black); for (let i = 1; i < 5; i++) { const p = on(l - i * 0.045); k.cyl(0.0032, 0.0056, p[0], y - 0.0028, p[2], 7); } }); }
+        for (const s of [-1, 1]) { const r = swing(s), d = w * 0.66, y = b.sill + 0.072, q = L / 2 + s * (o.w / 2 - j), A: V3 = [q + Math.cos(r) * d + Math.sin(r) * s * 0.012, y, 0.012 - Math.sin(r) * d + Math.cos(r) * s * 0.012], E: V3 = [q - s * 0.15, y, 0.034], l = Math.hypot(E[0] - A[0], E[2] - A[2]), on = (f: number): V3 => [A[0] + (E[0] - A[0]) / l * f, y, A[2] + (E[2] - A[2]) / l * f]; k.paint(P.iron).beam(on(-0.012), on(l + 0.05), 0.017, 0.005).box(0.009, 0.05, 0.009, A[0], y - 0.008, A[2]).box(0.009, 0.036, 0.009, E[0], b.sill + 0.05, E[2]).box(0.05, 0.004, 0.024, E[0], b.sill + 0.05, E[2]); k.near(k => { k.paint(P.iron).tube(steps(14).map((f): V3 => { const p = on(l + 0.05 + 0.017 * Math.sin(f * 4.4)), o = s * 0.015 * (1 - Math.cos(f * 4.4)); return [p[0] + o * (E[2] - A[2]) / l, y, p[2] - o * (E[0] - A[0]) / l]; }), 0.0032, 6); k.paint(P.black); for (let i = 1; i < 5; i++) { const p = on(l - i * 0.045); k.cyl(0.0032, 0.0056, p[0], y - 0.0028, p[2], 7); } }); }
         for (const y of [b.sill + 0.33, b.sill + 0.47]) { k.paint(P.brass).tube([[o.x + 0.006, y, -0.062], [o.x + o.w - 0.006, y, -0.062]], 0.0075, 8, true); for (const x of [o.x + 0.012, o.x + o.w - 0.012]) k.box(0.02, 0.036, 0.014, x, y - 0.018, -0.06, { bottom: true, top: true }); }
       }
-      blind(k, o, i === 1 ? 0.13 : 0.2, -0.085, i === 1 ? 0xe5a552 : 0xd39248, lit ? 0.3 : 0, i ? 0 : 0.03);
+      blind(k, o, vacant ? o.h - .12 : i === 1 ? 0.13 : 0.2, -0.085, vacant ? 0x968777 : i === 1 ? 0xe5a552 : 0xd39248, lit ? 0.3 : 0, i ? 0 : 0.03);
       k.paint(BLUER).quad([0, b.sill - 0.3, -0.06], [L, b.sill - 0.3, -0.06], [L, b.sill, 0.012], [0, b.sill, 0.012]); k.paint(TRIM).box(L + 0.05, 0.05, 0.1, L / 2, b.sill, 0.0).box(L + 0.03, 0.12, 0.06, L / 2, b.head - 0.05, -0.01);
     });
   }
@@ -106,7 +116,7 @@ function bay(k: Kit, lit: boolean) {
   k.anchor('wren.sill', b.out + 0.2, b.sill + 0.06, -20.4);
 }
 
-function stair(k: Kit) {
+function stair(k: Kit, vacant: boolean) {
   const s = B.stair, n = 17, rise = (B.floor - Y) / n, run = (s.z0 - s.z1) / (n - 1), mid = (s.x0 + s.x1) / 2, wide = s.x1 - s.x0, worn = tint(P.deck, 0x8b7f70, { vary: 0.1 });
   for (let i = 1; i < n; i++) k.paint(i === 6 ? tint(P.pale, 0xb0966c) : worn).box(wide - 0.1, 0.045, run + 0.045, mid + (k.rand() - 0.5) * 0.01, Y + i * rise - 0.045, s.z0 - (i - 0.5) * run);
   k.paint(LIME); for (const x of [s.x0 + 0.02, s.x1 - 0.03]) k.beam([x, Y - 0.12, s.z0 + 0.16], [x, B.floor - 0.14, s.z1 + 0.02], 0.055, 0.27);
@@ -119,9 +129,11 @@ function stair(k: Kit) {
   // At the door: mat, lamp, a wind chime that used to be a canteen of cutlery.
   k.paint(tint(P.rope, 0x7a6a4a)).box(0.5, 0.018, 0.78, B.x0 - 0.36, B.floor, -24.2); k.push().move(B.x0 - 0.03, 7.18, -23.52).turn(-HALF); k.paint(P.brass).lathe([[0.02, 0], [0.06, 0.03], [0.065, 0.1]], 9, 0, -0.22, 0.09, { caps: false }).beam([0, -0.08, 0], [0, -0.1, 0.09], 0.014); k.paint(P.lamp).ball(0.05, 0.07, 0.05, 0, -0.13, 0.09, 9, 7).pop(); k.light(B.x0 - 0.2, 7.05, -23.52, { r: 6, p: 0.8, name: 'stair.lamp' });
   k.push().move(222.72, 7.02, -24.86); k.paint(P.rope).beam([0, 0, 0], [0, 0.22, 0], 0.005); k.paint(tint(P.pale, 0x9a7440)).cyl(0.07, 0.014, 0, 0, 0, 9); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU, q = 0.055, l = 0.16 + (i * 7 % 5) * 0.025, px = Math.cos(a) * q, pz = Math.sin(a) * q; k.paint(P.rope).beam([px, 0, pz], [px, -l + 0.07, pz], 0.0025); k.paint(P.alloy).box(0.007, 0.1, 0.003, px, -l - 0.03, pz).push().move(px, -l - 0.05, pz).size(1, 1.5, 0.3).ball(0.013, 0.013, 0.013, 0, 0, 0, 6, 4).pop(); } k.pop(); k.anchor('stair.chime', 222.72, 6.88, -24.86);
-  k.push().move(222.75, B.floor, -23.72); k.paint(tint(P.steel, 0x7c8a84, { m: M.metal })).lathe([[0.11, 0], [0.115, 0.23]], 11, 0, 0, 0, { caps: false }); k.paint(P.dirt).lathe([[0.112, 0.2], [0.001, 0.205]], 9, 0, 0, 0, { caps: false }); k.paint(P.leaf); for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.06 + (i % 4) * 0.03, h = 0.36 + (i * 5 % 7) * 0.05; blade(k, [Math.cos(a) * 0.03, 0.2, Math.sin(a) * 0.03], [Math.cos(a) * r, h, Math.sin(a) * r], 0.07, [-Math.sin(a), 0, Math.cos(a)]); } k.pop();
-  // Small boots do not go indoors.
-  k.push().move(B.x0 - 0.24, B.floor, -24.82).turn(-HALF); boots(k, 0, 0.8, 0x37598c); boots(k, 0.26, 0.62, 0xb9862e); k.pop();
+  if (!vacant) k.seeded(9381, k => {
+    k.push().move(222.75, B.floor, -23.72); k.paint(tint(P.steel, 0x7c8a84, { m: M.metal })).lathe([[0.11, 0], [0.115, 0.23]], 11, 0, 0, 0, { caps: false }); k.paint(P.dirt).lathe([[0.112, 0.2], [0.001, 0.205]], 9, 0, 0, 0, { caps: false }); k.paint(P.leaf); for (let i = 0; i < 12; i++) { const a = i * 2.4, r = 0.06 + (i % 4) * 0.03, h = 0.36 + (i * 5 % 7) * 0.05; blade(k, [Math.cos(a) * 0.03, 0.2, Math.sin(a) * 0.03], [Math.cos(a) * r, h, Math.sin(a) * r], 0.07, [-Math.sin(a), 0, Math.cos(a)]); } k.pop();
+    // Small boots do not go indoors.
+    k.push().move(B.x0 - 0.24, B.floor, -24.82).turn(-HALF); boots(k, 0, 0.8, 0x37598c); boots(k, 0.26, 0.62, 0xb9862e); k.pop();
+  });
   ramp(k, mid, Y, s.z0 + 0.02, mid, B.floor, s.z1, wide - 0.14); flat(k, s.x0 + 0.08, s.end + 0.08, B.x0 + 0.02, s.z1 + 0.04, B.floor); flat(k, B.x0 - 0.05, B.door.z0 + 0.03, B.x0 + W + 0.06, B.door.z1 - 0.03, B.floor);
   const y1 = B.floor + 1.05; for (let i = 0; i < 5; i++) { const a = s.z0 + (s.z1 - s.z0) * i / 5, b = s.z0 + (s.z1 - s.z0) * (i + 1) / 5, lo = Y + (B.floor - Y) * i / 5; k.solid(0.1, Math.abs(b - a), x - 0.03, (a + b) / 2, lo - 0.4, 2.1); } k.solid(0.1, s.z1 - s.end, x - 0.03, (s.z1 + s.end) / 2, B.floor, y1 - B.floor).solid(wide, 0.1, mid, s.end + 0.02, B.floor, y1 - B.floor); k.solid(0.14, 2.35, B.x0 - 0.02, -22.4, B.floor - 1.7, 3.6).solid(0.2, 0.42, B.x0, -24.88, B.floor, 1.9).solid(0.2, 0.36, B.x0, -23.52, B.floor, 1.9);
   // From below, the underside of the flight keeps heads out.

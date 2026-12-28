@@ -6,7 +6,8 @@
 // Nobody's eyes are looking. The camera stands in a few places, and goes from
 // one to the next along the thread, across the river if it has to.
 import { BufferAttribute, BufferGeometry, Group, Mesh, Vector3, type ShaderMaterial } from 'three';
-import { dateText, minuteOf, START, yearOf } from '../core/clock.ts';
+import { yearsOn } from './pause/say.ts';
+import { dateText, minuteOf } from '../core/clock.ts';
 import type { Act, View } from '../core/scene.ts';
 import type { Cue, Sound } from '../audio/types.ts';
 import { clearMaterial } from '../render/clear.ts';
@@ -215,7 +216,7 @@ export class Rewind {
   foot(): void { if (!this.on) return; const cam = this.c.stage.camera, r = this.c.stage.renderer.domElement, v = this.knot(new Vector3()).project(cam); this.spool.knot = { x: (v.x + 1) / 2 * r.clientWidth, y: (1 - v.y) / 2 * r.clientHeight }; }
 
   // ---- what it says, and what it sounds like
-  private say(): void { const t = this.track, g = this.pages; if (!t || !g) return; const n = t.near(this.p); if (n === this.last) return; this.last = n; const s = t.stops[n], when = `${dateText(s.t)}, ${ago(s.t)}`; const l: Line = s.leaf ? lineOf(s.leaf) : { head: when, say: `${g.name.charAt(0).toUpperCase()}${g.name.slice(1)}.`, ...(t.way === 'back' && !this.tried ? { more: 'Pull it.' } : {}) }; this.spool.say(l); }
+  private say(): void { const t = this.track, g = this.pages; if (!t || !g) return; const n = t.near(this.p); if (n === this.last) return; this.last = n; const s = t.stops[n], when = `${dateText(s.t)}, ${yearsOn(s.t)}`; const l: Line = s.leaf ? lineOf(s.leaf) : { head: when, say: `${g.name.charAt(0).toUpperCase()}${g.name.slice(1)}.`, ...(t.way === 'back' && !this.tried ? { more: 'Pull it.' } : {}) }; this.spool.say(l); }
   private sounds(was: number): void {
     const t = this.track!, a = t.near(was), b = t.near(this.p), at = this.knot(this.lead), xyz: [number, number, number] = [at.x, at.y, at.z], s = this.c.sound; if (a !== b) { const l = t.stops[b].leaf; s.play('peg', { at: xyz, gain: .5, pitch: b > a ? -3 : 2 }); const cue = l && HEARD[l.kind]; if (cue && Math.abs(b - this.reach_) >= 1) s.play(cue, { at: xyz, gain: t.way === 'back' ? .42 : .34, pitch: t.way === 'back' ? -2 : 0, force: .4, back: t.way === 'back' && b > a }); this.reach_ = b; }
     // Row after row lets go. A soft one for every stretch of it.
@@ -228,6 +229,4 @@ export class Rewind {
     for (const m of [c.set.paint, leafMaterial(), clearMaterial()] as ShaderMaterial[]) for (const s of [-1, 0, 1] as const) { const q = new Mesh(geo, folded(m, s)); q.receiveShadow = true; g.add(q); } await c.stage.renderer.compileAsync(g, c.stage.camera, c.stage.scene).catch(() => {}); geo.dispose();
   }
 }
-const NUMBERS = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
-const ago = (t: number): string => { const y = yearOf(t); return y < 1 ? t - START < 3000 ? 'that evening' : 'the first year' : `${NUMBERS[y] ?? (y < 30 ? `twenty-${NUMBERS[y - 20]}` : y === 30 ? 'thirty' : `thirty-${NUMBERS[y - 30]}`)} year${y === 1 ? '' : 's'} on`; };
 export { minuteOf };

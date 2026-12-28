@@ -99,6 +99,15 @@ test('people come up to it, stand there and go, and undo every step of it when t
 // ---- from where
 const eye = (v: Shot['wide'], a: number): PerspectiveCamera => { const c = new PerspectiveCamera(v[2], a, .1, 900); c.position.set(...v[0]); c.lookAt(...v[1]); c.updateMatrixWorld(true); c.updateProjectionMatrix(); return c; };
 const seen = (c: PerspectiveCamera, p: Vector3, edge = 1): boolean => { const q = p.clone().project(c); return q.z < 1 && Math.abs(q.x) < edge && Math.abs(q.y) < edge; };
+test('the whole upstairs rail and the bay are in the picture when comparing the rooms', () => {
+  const shot = shotOf('home:2', 'wrenRoom');
+  for (const aspect of [16 / 9, 1440 / 900, 390 / 844, 360 / 800]) {
+    const c = eye(aspect > 1 ? shot.wide : shot.tall, aspect);
+    for (const [x, z] of [[222.29, -24.97], [222.43, -23.4], [223.58, -20.74], [223.58, -20.06]]) {
+      for (const y of [5.55, 6.65]) assert.ok(seen(c, new Vector3(x, y, z), .95), 'cut off at ' + [aspect, x, y, z]);
+    }
+  }
+});
 test('every place there is a picture of can be seen from where it is looked at, wide or tall, and so can whoever stands there', async () => {
   const { back } = pulled(0), bad: string[] = [];
   for (const [id, s] of Object.entries(SHOTS) as [string, Shot][]) {

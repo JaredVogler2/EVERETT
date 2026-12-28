@@ -12,7 +12,7 @@ export type Walls = Record<string, Kept>;
 /** Ages worth telling apart by eye. Between two of these nothing is built again. */
 const AGES = [0, 1, 2, 4, 6, 9, 13, 18, 24, 31, 40], age = (y: number): number => { let a = 0; for (const g of AGES) if (g <= y) a = g; return a; };
 /** The houses the story goes into say for themselves whether anybody is up. */
-const OWN = new Set(['nell', 'wren', 'gus', 'dell', 'hall', 'hallRooms', 'works', 'bayFour', 'office', 'kitchen', 'gate']);
+const OWN = new Set(['nell', 'gus', 'dell', 'hall', 'hallRooms', 'works', 'bayFour', 'office', 'kitchen', 'gate']);
 /** Whose name shows when a place stands empty. */
 const LET = new Set(['astley', 'outside', 'county']);
 
@@ -21,6 +21,9 @@ function one(p: PlaceView, t: number, first: boolean): Kept {
   if (p.use !== 'used' && since(p.event)) { k.u = p.use; const z = age((t - p.since) / YEAR); if (z) k.z = z; } else if (p.use === 'used' && since(p.event) && p.trade) k.t = p.trade;
   k.y = Math.round(Math.min(55, p.worn) / 3) * 3;
   if (!first && p.windows !== 'lit' && !OWN.has(p.drawn ?? p.id)) k.d = 1;
+  // The upstairs landing has space for two towels. A household
+  // leaves them there even when everyone has gone out.
+  if (!first && p.drawn === 'wren' && p.use === 'used' && p.people) k.wash = Math.min(2, p.people);
   if (p.paint && since(p.paint.event)) { k.c = p.paint.color; k.f = age(p.paint.years); }
   if (p.sign && since(p.sign.event)) k.s = p.sign.text;
   if (LET.has(p.owner.kind) && since(p.owner.event)) k.o = p.owner.kind;

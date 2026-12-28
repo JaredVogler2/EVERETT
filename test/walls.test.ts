@@ -9,6 +9,8 @@ import type { World } from '../src/core/world.ts';
 import { workingBays } from '../src/content/tell.ts';
 import type { Fabric, PlaceView, TownApi } from '../src/core/town/types.ts';
 import { PIECES, type Options } from '../src/render/pieces/index.ts';
+import { BAIT } from '../src/render/pieces/landing/plan.ts';
+import { M, type Mesh } from '../src/render/kit.ts';
 import { CRAFT, H, chained, shutUp, slopeAt } from '../src/render/pieces/yard/plan.ts';
 import { Host, quickly } from '../src/play/host.ts';
 import { LAYOUT, idOf, meaning } from '../src/play/layout.ts';
@@ -98,6 +100,45 @@ test('the fourth plane and its job card only go into a working bay, within the w
     assert.equal(m.index.length, shut.index.length);
   }
 });
+test('upstairs over the bait shop, a dark window and a vacant home are different things', () => {
+  const t = when(29);
+  function room(people: number, lit = false, shopOpen = true) {
+    const w = wallsOf(fabric(t, place({ id: 'bait', use: shopOpen ? 'used' : 'boarded', event: 15 }),
+      place({ id: 'home:2', kind: 'home', drawn: 'wren', use: people ? 'used' : 'empty', people,
+        event: people ? 0 : 33, since: people ? 0 : when(28), inside: +lit, windows: lit ? 'lit' : 'dark' })));
+    const opt = opts(w);
+    return { near: PIECES.baitShop(opt.get('baitShop')!), far: PIECES.landingFar(opt.get('landingFar')!) };
+  }
+  const empty = room(0), away = room(2), home = room(2, true), one = room(1), closed = room(2, true, false);
+  for (const lived of [away, home, one]) {
+    for (const what of ['marks', 'floors', 'solids'] as const) assert.deepEqual(lived.near[what], empty.near[what]);
+  }
+  const { bay, stair } = BAIT;
+  const count = (m: Mesh, inBox: (x: number, y: number, z: number, mat: number, glow: number) => boolean) => {
+    let n = 0;
+    for (let i = 0; i < m.position.length / 3; i++) {
+      if (inBox(m.position[i * 3], m.position[i * 3 + 1], m.position[i * 3 + 2], m.aux[i * 4] & 15, m.aux[i * 4 + 1])) n++;
+    }
+    return n;
+  };
+  for (const view of ['near', 'far'] as const) {
+    const rail = (m: Mesh) => count(m, (x, y, z, mat) => mat === M.cloth && x < stair.x0 + .2 &&
+      z > stair.end && z < stair.z1 && y > BAIT.floor && y < BAIT.floor + 1.2);
+    assert.equal(rail(empty[view]), 0);
+    assert.ok(rail(one[view]) > 0 && rail(away[view]) > rail(one[view]), view + ' has no wash on the rail');
+    assert.equal(rail(away[view]), rail(home[view]));
+    const light = (m: Mesh) => count(m, (x, y, z, _, glow) => x < BAIT.x0 && z > bay.z0 && z < bay.z1 &&
+      y > bay.sill && y < bay.head + .01 && glow > 0);
+    assert.equal(light(empty[view]), 0);
+    assert.equal(light(away[view]), 0);
+    assert.ok(light(home[view]) > 0 && light(closed[view]) > 0, 'the shop does not control the light upstairs');
+  }
+  const cloth = (m: Mesh) => count(m, (x, y, z, mat) => x < BAIT.x0 && y < bay.sill + .35 &&
+    y > bay.sill && z > bay.z0 && z < bay.z1 && mat === M.cloth);
+  assert.equal(cloth(away.near), 0);
+  assert.ok(cloth(empty.near) > 0, 'blinds left up after the last tenant');
+});
+
 test('only Gus’s lunch puts four bowls on the cloth, within reach and clear of the ledger', () => {
   const plain = PIECES.kitchen({}), meal = PIECES.kitchen({ soup: true });
   assert.deepEqual(plain.marks, meal.marks);

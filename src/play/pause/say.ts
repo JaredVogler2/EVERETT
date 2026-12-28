@@ -17,6 +17,12 @@ export const upper = (s: string): string => s.charAt(0).toUpperCase() + s.slice(
 // ---- when and where
 /** Years since the first evening. Nobody in town has a number for the year. */
 const since = (t: number): number => Math.floor((t - START) / YEAR);
+/** The same anniversary under the thread and on the saved page. */
+export const yearsOn = (t: number): string => {
+  const years = since(t);
+  if (years < 1) return dayOf(t) === dayOf(START) ? 'that evening' : 'the first year';
+  return number(years) + (years === 1 ? ' year on' : ' years on');
+};
 export const dayText = (t: number): string => dateText(t) + (since(t) > 0 ? `, ${several(since(t), 'year')} on` : '');
 export const clockOf = clockText;
 export const whenText = (t: number): string => `${dateText(t)}, ${clockText(t)}` + (since(t) > 0 ? `, ${several(since(t), 'year')} on` : '');

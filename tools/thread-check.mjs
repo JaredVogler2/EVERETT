@@ -5,7 +5,8 @@
 import { chromium, webkit } from 'playwright';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseArgs } from 'node:util';
+import { isDeepStrictEqual, parseArgs } from 'node:util';
+import { wallsOf } from '../src/play/walls.ts';
 import { angle, slow } from './gl.mjs';
 import { TOOLS } from './frames.mjs';
 import { SCREENS } from './views.mjs';
@@ -22,6 +23,16 @@ const { x, a, b, event, back, first, view, both, camera } = JSON.parse(readFileS
 const url = new URL(o.url), timeout = slow || 300000, start = Date.now();
 const log = (...a) => console.log(((Date.now() - start) / 1000).toFixed(1), ...a);
 if (both.place !== x.place || both.on.to !== x.other || back.id !== both.id || first.key.split(/[~#]/)[0] !== 'bench/loom') throw Error('Mismatched histories');
+// A saved pair includes the rendering instructions of its own build.
+// Verify both endpoints before spending time taking pictures of old walls.
+for (const [place, walls] of [[a, both.now], [b, both.on.now]]) {
+  const id = place.drawn ?? place.id;
+  const wanted = wallsOf({ t: both.t, places: [place] })[id];
+  // Unnamed houses may be represented only by their row in a street.
+  if (!walls || ((place.drawn || Object.hasOwn(walls, id)) && !isDeepStrictEqual(walls[id], wanted))) {
+    throw Error('Stale picture of ' + place.id + '. Rebuild the pair with tools/thread.ts');
+  }
+}
 mkdirSync(out, { recursive: true });
 const browser = o.webkit ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE }) : await chromium.launch({ args: angle });
 try {
