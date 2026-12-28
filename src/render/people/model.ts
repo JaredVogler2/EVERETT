@@ -58,7 +58,7 @@ function known(): Lore {
 
 // ---------------------------------------------------------------------- layers
 /** Where one garment is, on this body. */
-interface Laid { w: Worn; g: Garment; /** per point of the hull: how much of its room this garment keeps there */ F: Float32Array; /** per point: how far out it lies, metres */ out: Float32Array; P: Float32Array; N: Float32Array; /** per point: how well hidden, metres inside the edge of what covers it; and how much light gets there */ hid: Float32Array; /** the same for the coarser figures, which nobody stands close enough to to look up a coat */ veil: Float32Array; /** per point: how much it has to go with the leg under it, because it lies on it */ lap: Float32Array | null; open: Float32Array }
+interface Laid { w: Worn; g: Garment; /** per point of the hull: how much of its room this garment keeps there */ F: Float32Array; /** per point: how far out it lies, metres */ out: Float32Array; P: Float32Array; N: Float32Array; /** per point: how well hidden, metres inside the edge of what covers it; and how much light gets there */ hid: Float32Array; /** the same for the coarser figures, which nobody stands close enough to to look up a coat */ veil: Float32Array; /** per point: how much it has to go with the leg under it, because it lies on it */ lap: Float32Array | null; open: Float32Array; support?: number[] }
 const FAR = 9, eight = (x: number) => x > 60000 ? 0 : Math.min(65535, x * 8);
 /** How deep something outer lies over three points of the hull: out[0] how much of it is covered, [1] metres out, [2] metres from the edge. */
 function under(S: Stock, l: Laid, a: number, b: number, c: number, u: number, v: number, w: number, s: number, out: Float64Array): void {
@@ -73,8 +73,67 @@ const SINK = [.015, .012, .034], HATS = new Set(['cap', 'driver', 'beanie', 'ban
 const MOST = [13950, 3450, 868];
 let lods: Distance[] | null = null;
 function distances(S: Stock): Distance[] { return lods ??= [0, 1, 2].map(k => { const tri = S.tri[k], ends = S.levels[k], seen = new Uint8Array(S.corner.length), inside = new Uint8Array(S.corner.length), corners: number[] = [], outer: number[] = []; let z = 0; for (let t = 0; t < tri.length; t++) { while (t >= ends[z]) z++; const c = tri[t], within = /socket|mouth|teeth|tongue/.test(S.zones[z]); if (!seen[c]) { seen[c] = 1; corners.push(c); } if (within) inside[c] = 1; else outer.push(S.corner[c]); } return { corners, outer: Uint16Array.from(outer), inside }; }); }
-const cuts = new WeakMap<Garment, { corners: number[]; rows: Uint16Array }[]>();
-function distancesOf(g: Garment): { corners: number[]; rows: Uint16Array }[] { let d = cuts.get(g); if (!d) cuts.set(g, d = g.tri.map(tri => ({ corners: [...new Set(tri)], rows: Uint16Array.from(tri, c => g.corner[c]) }))); return d; }
+// strapOver in tools/people/wardrobe.mjs makes a ribbon over the
+// shoulder and two tabs leading to the swinging pouch. They have
+// different texture coordinates and bone weights. Find their meeting
+// edges in this cut, then stitch each tab to the ribbon after fitting.
+function stitches(g: Garment, rows: Uint16Array, P: Float32Array, s: number) {
+  const loose = (r: number) => {
+    for (let j = 4 * r; j < 4 * r + 4; j++) if (g.bone[j] === B.bag && g.part[j] > 10) return true;
+    return false;
+  };
+  const band = new Set<number>(), tabs = new Set<number>();
+  for (let i = 0; i < rows.length; i += 3) {
+    const a = rows[i], b = rows[i + 1], c = rows[i + 2];
+    if (!loose(a) && !loose(b) && !loose(c)) band.add(a).add(b).add(c);
+    else {
+      if (!loose(a)) tabs.add(a);
+      if (!loose(b)) tabs.add(b);
+      if (!loose(c)) tabs.add(c);
+    }
+  }
+  const join = new Map<number, number>();
+  for (const a of tabs) {
+    let closest = -1, gap = (.042 * s) ** 2;
+    for (const b of band) {
+      const x = P[3 * a] - P[3 * b], y = P[3 * a + 1] - P[3 * b + 1], z = P[3 * a + 2] - P[3 * b + 2];
+      const d = x * x + y * y + z * z;
+      if (d < gap) { closest = b; gap = d; }
+    }
+    if (closest >= 0) { join.set(a, closest); band.delete(closest); }
+  }
+  return join;
+}
+
+// The simplified shoulder strap was a chord from the collar to the
+// bag. Keep the bends, even at a distance. The pouch itself hangs
+// from its own bone and can still use the cheapest cut.
+function distantBag(g: Garment): Uint16Array {
+  const hanging = (c: number) => {
+    const at = g.corner[c] * 4;
+    for (let j = at; j < at + 4; j++) if (g.bone[j] === B.bag && g.part[j] === 255) return true;
+    return false;
+  };
+  const out: number[] = [];
+  for (const k of [1, 2]) {
+    const tri = g.tri[k];
+    for (let j = 0; j < tri.length; j += 3) {
+      const a = tri[j], b = tri[j + 1], c = tri[j + 2];
+      const pouch = hanging(a) && hanging(b) && hanging(c);
+      if (pouch === (k === 2)) out.push(a, b, c);
+    }
+  }
+  return Uint16Array.from(out);
+}
+const cuts = new WeakMap<Garment, { tri: Uint16Array; corners: number[]; rows: Uint16Array }[]>();
+function distancesOf(g: Garment) {
+  let d = cuts.get(g);
+  if (!d) cuts.set(g, d = g.tri.map((faces, k) => {
+    const tri = g.bag && k === 2 ? distantBag(g) : faces;
+    return { tri, corners: [...new Set(tri)], rows: Uint16Array.from(tri, c => g.corner[c]) };
+  }));
+  return d;
+}
 const pile = new Pile(), T3 = new Float64Array(3);
 // Shoes conceal the coarse cut at the ends of the toes. For bare feet on
 // the sand, take the sharp corners off the last few rings before making
@@ -143,8 +202,11 @@ export function sculpt(opt: SculptOptions): Sculpted {
   const shoulderY = p[J.shoL * 3 + 1], seatY = p[J.hips * 3 + 1] - .04 * s, rung = (P: Float32Array, g: Garment, r: number): number => { const x = P[r * 3], y = P[r * 3 + 1], z = P[r * 3 + 2]; let arm = 0; for (let e = 0; e < 4; e++) if (onArm(g.bone[r * 4 + e])) arm += g.part[r * 4 + e]; const k = ramp(70, 190, arm), a = at(x > 0 ? 'shoL' : 'shoR'), b = at(x > 0 ? 'elbL' : 'elbR'), c = at(x > 0 ? 'handL' : 'handR'), l1 = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1], c[2] - b[2]), t1 = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1]) + (z - a[2]) * (b[2] - a[2])) / l1, t2 = ((x - b[0]) * (c[0] - b[0]) + (y - b[1]) * (c[1] - b[1]) + (z - b[2]) * (c[2] - b[2])) / l2; return clamp((mix(y, shoulderY - (t2 > 0 && t1 > l1 * .9 ? l1 + t2 : t1), k) - seatY) / (shoulderY - seatY), 0, 1); };
   laid.forEach((l, i) => { const { g } = l, parts = distancesOf(g); for (let k = near ? 0 : 1; k < (l.w.layer === 10 ? 2 : 3 /* nobody sees glasses at fifteen metres */); k++) {
     // coarser cloth bends less closely: what lies under something else goes further down, and every distance has its own outward directions
-    const { corners, rows } = parts[k], tri = g.tri[k], run = k === 0 ? 1 : k + 2, to = new Int32Array(g.corner.length); let P = l.P, N = l.N; if (k || l.veil.some(v => v > .004)) { const deep = SINK[k] * s; P = Float32Array.from(l.P); if (HATS.has(g.name)) for (let r = 0; r < g.n; r++) for (let c = 0; c < 3; c++) P[r * 3 + c] += l.N[r * 3 + c] * AIR[k] * s; for (let r = 0; r < g.n; r++) if (l.veil[r] > 0) { const d = deep * ramp(0, .030, l.veil[r]) * /* near by, an undershirt stays where it is: somebody looks into the collar */ (k ? 1 : ramp(hipY + .16 * s, hipY + .06 * s, l.P[r * 3 + 1])); P[r * 3] -= l.N[r * 3] * d; P[r * 3 + 1] -= l.N[r * 3 + 1] * d; P[r * 3 + 2] -= l.N[r * 3 + 2] * d; } N = upright(P, rows, normalsOf(P, rows)); } pile.room(corners.length);
-    for (const c of corners) { const r = g.corner[c], v = pile.put(P, N, r), a = v * 4, y = l.P[r * 3 + 1]; to[c] = v; pile.uv[v * 2] = eight(g.u[c]); pile.uv[v * 2 + 1] = eight(g.v[c]); pile.al[a] = pile.al[a + 1] = pile.al[a + 2] = 0; for (let k = 0; k < 4; k++) { pile.si[a + k] = g.bone[r * 4 + k]; pile.sw[a + k] = g.part[r * 4 + k]; } if (l.lap && l.lap[r] > 0) onLap(pile, a, l.lap[r]); pile.part[a] = PART.cloth; pile.part[a + 1] = i; const hang = l.w.name === 'trousers' ? .35 : g.skirt ? ramp(hipY + .05, lowY, y) : .25; pile.part[a + 2] = Math.round(clamp(l.w.loose * hang, 0, 1) * 255); pile.part[a + 3] = 255; pile.tint[a] = Math.round(l.open[r] * 255); pile.tint[a + 1] = Math.round(clamp(y / h, 0, 1) * 255); pile.tint[a + 2] = l.w.mark ? Math.round(rung(l.P, g, r) * 255) : 0; pile.tint[a + 3] = (i * 67 + 31) & 255; pile.face[v * 2] = 65535; pile.face[v * 2 + 1] = 0; }
+    const { tri, corners, rows } = parts[k], run = k === 0 ? 1 : k + 2, to = new Int32Array(g.corner.length); let P = l.P, N = l.N; if (k || l.support || l.veil.some(v => v > .004)) { const deep = SINK[k] * s; P = Float32Array.from(l.P); if (HATS.has(g.name)) for (let r = 0; r < g.n; r++) for (let c = 0; c < 3; c++) P[r * 3 + c] += l.N[r * 3 + c] * AIR[k] * s; for (let r = 0; r < g.n; r++) if (l.veil[r] > 0) { const d = deep * ramp(0, .030, l.veil[r]) * /* near by, an undershirt stays where it is: somebody looks into the collar */ (k ? 1 : ramp(hipY + .16 * s, hipY + .06 * s, l.P[r * 3 + 1])); P[r * 3] -= l.N[r * 3] * d; P[r * 3 + 1] -= l.N[r * 3 + 1] * d; P[r * 3 + 2] -= l.N[r * 3 + 2] * d; }
+      if (l.support) clearSpans(P, rows, l.support, hipY + .075 * s, shoulderY + .055 * s, p[J.hipL * 3 + 2], s, !!k);
+      N = upright(P, rows, normalsOf(P, rows)); } pile.room(corners.length);
+    const join = g.bag ? stitches(g, rows, P, s) : null;
+    for (const c of corners) { const r = join?.get(g.corner[c]) ?? g.corner[c], v = pile.put(P, N, r), a = v * 4, y = l.P[r * 3 + 1]; to[c] = v; pile.uv[v * 2] = eight(g.u[c]); pile.uv[v * 2 + 1] = eight(g.v[c]); pile.al[a] = pile.al[a + 1] = pile.al[a + 2] = 0; for (let k = 0; k < 4; k++) { pile.si[a + k] = g.bone[r * 4 + k]; pile.sw[a + k] = g.part[r * 4 + k]; } if (l.lap && l.lap[r] > 0) onLap(pile, a, l.lap[r]); pile.part[a] = PART.cloth; pile.part[a + 1] = i; const hang = l.w.name === 'trousers' ? .35 : g.skirt ? ramp(hipY + .05, lowY, y) : .25; pile.part[a + 2] = Math.round(clamp(l.w.loose * hang, 0, 1) * 255); pile.part[a + 3] = 255; pile.tint[a] = Math.round(l.open[r] * 255); pile.tint[a + 1] = Math.round(clamp(y / h, 0, 1) * 255); pile.tint[a + 2] = l.w.mark ? Math.round(rung(l.P, g, r) * 255) : 0; pile.tint[a + 3] = (i * 67 + 31) & 255; pile.face[v * 2] = 65535; pile.face[v * 2 + 1] = 0; }
     for (let t = 0; t < tri.length; t += 3) { const a = tri[t], b = tri[t + 1], c = tri[t + 2], H = k ? l.veil : l.hid, lo = Math.min(H[g.corner[a]], H[g.corner[b]], H[g.corner[c]]); if (lo > [.052, .032, .032][k]) continue; pile.tri(run, to[a], to[b], to[c]); }
   } });
   // hair
@@ -249,6 +311,7 @@ function layers(S: Stock, laid: Laid[], N: Float32Array, s: number, p: Float32Ar
     // a strap lies on whatever is under it, and over a collar
     if (g.bag || g.over) {
       const below = laid.filter(b => b !== a && !b.g.bag && !b.g.over && !b.g.head && b.w.name !== 'scarf'), near: number[] = [], y1 = g.bag ? p[S.jointAt.hips * 3 + 1] - .05 * s : p[S.jointAt.chest * 3 + 1] - .13 * s, wide = g.bag ? .052 : .034; for (const b of below) if (!b.g.feet && b.w.layer >= 2) for (let j = 1; j < b.P.length; j += 3) if (b.P[j] > y1 && b.hid[(j - 1) / 3] < .02) near.push(b.P[j - 1], b.P[j], b.P[j + 1]);
+      if (g.bag) a.support = near;
       let lie: Float32Array | null = null; if (g.bag) { // how far the strap has to come down onto the cloth, and evenly in between where there is none
         const W = webOf(g), known = new Uint8Array(g.n), K = new Float32Array(g.n); for (let i = 0; i < g.n; i++) { let hold = 0, want = 0; for (let k = 0; k < 4; k++) if (g.bone[i * 4 + k] === B.bag) hold += g.part[i * 4 + k]; const v = g.share[i * 2] / 255, w = g.share[i * 2 + 1] / 255; for (const b of below) { under(S, b, g.tie[i * 3], g.tie[i * 3 + 1], g.tie[i * 3 + 2], 1 - v - w, v, w, s, T3); if (T3[0] > .3 && T3[1] < .08) want = Math.max(want, T3[1] + .0095 * s); } if (hold > 40) { known[i] = 1; K[i] = Math.max(0, want - a.out[i]); } else if (want) { known[i] = 1; K[i] = want - a.out[i]; } }
         for (let n = 0; n < 40; n++) for (let i = 0; i < g.n; i++) if (!known[i] || n > 34) { let q = 0; const A = W.from[i], C = W.from[i + 1]; for (let j = A; j < C; j++) q += K[W.to[j]]; if (C > A) K[i] = known[i] ? mix(K[i], q / (C - A), .5) : q / (C - A); } lie = K; }
@@ -259,10 +322,66 @@ function layers(S: Stock, laid: Laid[], N: Float32Array, s: number, p: Float32Ar
         if (hold < 40 && y0 > y1) for (let j = 0; j < near.length; j += 3) { const x = near[j] - x0, y = near[j + 1] - y0, z = near[j + 2] - z0, d = x * nx + y * ny + z * nz; if (d < -.004 * s || d > .034 * s) continue; const far = Math.sqrt(Math.max(0, x * x + y * y + z * z - d * d)) / s; if (far < wide) up = Math.max(up, (d + (g.bag ? .0075 : .0045) * s) * ramp(wide, wide * .55, far)); } k += up;
         a.P[q] += nx * k; a.P[q + 1] += ny * k; a.P[q + 2] += nz * k;
       }
+      if (g.bag && !laid.some(b => b.w.name === 'scarf')) {
+        atShoulder(a.P, near, p[S.jointAt.shoL * 3 + 1], p[S.jointAt.hipL * 3 + 2], s);
+      }
     }
     const boot = g.feet || g.skirt ? undefined : outer.find(b => b.g.feet); if (boot) tuck(S, a, boot, p, s);
     const tri = g.tri[0], rows = pointsOf(g, tri); a.N = upright(a.P, rows, normalsOf(a.P, rows));
   }
+}
+/** Settle the top bend on the coat without narrowing the strap. Leave
+ * room for a scarf, which is dressed separately from the jacket. */
+function atShoulder(P: Float32Array, cloth: number[], shoulder: number, mid: number, s: number) {
+  for (let i = 0; i < P.length; i += 3) {
+    const y = P[i + 1], z = P[i + 2];
+    if (y < shoulder + .037 * s || z < mid + .025 * s) continue;
+    let gap = (.085 * s) ** 2, to = -1;
+    for (let q = 0; q < cloth.length; q += 3) {
+      const x = cloth[q] - P[i], dy = cloth[q + 1] - y, dz = cloth[q + 2] - z;
+      const d = dy * dy + dz * dz + 2 * x * x;
+      if (d < gap) { gap = d; to = q; }
+    }
+    const d = Math.sqrt(gap);
+    if (to < 0 || d <= .016 * s) continue;
+    const w = Math.min(.026 * s, d - .016 * s) / d * ramp(shoulder + .037 * s, shoulder + .080 * s, y);
+    P[i + 1] += w * (cloth[to + 1] - y);
+    P[i + 2] += w * (cloth[to + 2] - z);
+  }
+}
+
+/** A straight span can run through a pocket even when both ends clear
+ * the jacket. Project the nearby cloth onto each span in the plane of
+ * the chest. Move both ends together where the cloth comes through.
+ * The hanging pouch below the waist must stay free to swing. */
+function clearSpans(P: Float32Array, rows: Uint16Array, cloth: number[], low: number, high: number, mid: number, s: number, coarse: boolean) {
+  const lifts = new Float32Array(P.length / 3), width = .027 * s, limit = (coarse ? .021 : .011) * s;
+  for (let j = 0; j < rows.length; j++) {
+    const a = rows[j], b = rows[j % 3 === 2 ? j - 2 : j + 1];
+    const x = P[3 * a], y = P[3 * a + 1], z = P[3 * a + 2];
+    const u = P[3 * b], v = P[3 * b + 1], w = P[3 * b + 2];
+    if (y < low || v < low || Math.min(y, v) > high) continue;
+    const side = z > mid ? 1 : -1;
+    if (Math.min((z - mid) * side, (w - mid) * side) < .032 * s) continue;
+    const dx = u - x, dy = v - y, dz = w - z, length2 = dx * dx + dy * dy;
+    if (length2 < (.020 * s) ** 2) continue;
+    const bottom = Math.min(y, v) - width, top = Math.max(y, v) + width;
+    let push = 0;
+    for (let q = 0; q < cloth.length; q += 3) {
+      if (cloth[q + 1] < bottom || cloth[q + 1] > top) continue;
+      const rx = cloth[q] - x, ry = cloth[q + 1] - y, f = (rx * dx + ry * dy) / length2;
+      if (f < .05 || f > .95) continue;
+      const distance2 = (rx - dx * f) ** 2 + (ry - dy * f) ** 2;
+      if (distance2 > width * width) continue;
+      const above = (cloth[q + 2] - z - dz * f) * side;
+      if (above < -.004 * s || above > .065 * s) continue;
+      push = Math.max(push, (above + .004 * s) * .8 * ramp(width * width, .25 * width * width, distance2));
+      if (push >= limit) { push = limit; break; }
+    }
+    if (push > Math.abs(lifts[a])) lifts[a] = push * side;
+    if (push > Math.abs(lifts[b])) lifts[b] = push * side;
+  }
+  for (let i = 0; i < lifts.length; i++) P[i * 3 + 2] += lifts[i];
 }
 /** Trousers go into a tall boot: from a hand above its rim they draw in to what the shaft can hold. */
 function tuck(S: Stock, a: Laid, b: Laid, p: Float32Array, s: number): void {

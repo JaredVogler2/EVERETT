@@ -9,6 +9,7 @@ export const VIEWS = {
   'wheelhouse-river': { say: 'out of the front window', q: at('nell', 'look'), face: 'ferry.ahead' },
   'yard-pier': { say: 'Kit and Jo, out of breath', q: at('kit', 'breath') },
   'token': { say: 'one token, two people', q: at('kit', 'token') },
+  'token-jo': { say: 'Kit turns to Jo with the fare in hand', q: at('kit', 'token'), face: 'p:8' },
   'bus-gate': { say: 'Ruth at the wheel, the lever and the mirror', q: at('ruth', 'gate') },
   'bus-go': { say: 'Ruth ready to go', q: at('ruth', 'go') },
   'attic': { say: 'Wren, six, in bed, the bird on the shelf', q: at('wren', 'knock') },

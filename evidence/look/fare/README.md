@@ -118,3 +118,26 @@ Two static builds, identical view. Run `LP_NUM_THREADS=1 node tools/album.mjs ou
 The old steel response at full metalness lost almost all its light to the dark reflection. The relief now takes a smoother finish than the low field, both with some diffuse return for tarnish. Same mesh, shader and texture. No added light. Before waiting for the capture, the album projects the 14 mm radius and reads a small square inside the rim. Median of (R + 2G + B) / 4 in displayed bytes across the five shots went from 1.5 to 32.25–36.75 on desktop (19 × 19 pixels) and from 2.75 to 55.25–60.25 in portrait (23 × 23). These are local pixel values. The worker settled at slightly different times in each build, 23.72 and 27.45 seconds on desktop, 29.92 and 19.37 in portrait. Portrait drew the same 46 / 67 alternating calls before and after. Desktop varied from 58 / 80 to 57–58 / 79 as the rest of the scene changed. A single frozen image of the rim would miss that variation.
 
 `npm run typecheck` and `node --test --test-isolation=none test/{surfaces,prop-lifetime,shop}.test.ts` passed, 12 tests. The new check failed with the old finish. It checks for two distinct roughnesses, returned diffuse light and zero emission.
+
+## Across the yellow jacket · December 28
+
+I turned to Jo from Kit’s question. In portrait the gap below her breast pocket looks like a little ochre wedge cut out of the strap. The first fitting cleared the pocket but left the wedge. Two separate pieces of cloth ended eight millimetres apart. Projecting their actual skinned vertices on the 780 × 1688 capture gave a nine-pixel opening at the outside of the bend.
+
+| Build | Portrait | Desktop |
+| --- | --- | --- |
+| Original · `fe7c2bb79ed01167` | [Full original](across-phone.png) | [Full original](across-hall.png) |
+| Fit the spans · `fc79ab093e9564cd` | [First fitting](drape-phone.png) | [First fitting](drape-hall.png) |
+| Join the ends · `05d1b7c06fa72272` | [Stitched](stitched-phone.png) | [Stitched](stitched-hall.png) |
+
+First, second and third rows follow the table. Native controls remain in the captures. In particular the desktop hint crosses right above the joint. The portrait is the better witness.
+
+![Kit’s fingers over the bend in the strap](join-phone.png)
+![The same bend just below the keyboard hint](join-hall.png)
+
+**Inspection.** Use `LP_NUM_THREADS=1 node tools/album.mjs out token-jo --url http://127.0.0.1:4245/ --tier low --screen phone --run 5 --webkit`, then `hall`, on each static build. Seed 1, minute 412934, Kit turns toward Jo at the offer on the yard pier. WPE WebKit 26.5 on a shared EPYC 9V74 Linux VM using software graphics. Readbacks at 390 × 844, DPR 2, backing 585 × 1266, and 1280 × 720, DPR 1. Five consecutive draws per run at a simulated 30 Hz. All 30 arrived. No context loss or GL or page errors. The readbacks themselves took 4.9–14.7 seconds per subsequent frame. Desktop first draws were at 26.27, 15.92 and 34.27 seconds, portrait at 21.15, 24.70 and 30.15. The same question can land at different phases of the breath and glance. These are not synchronized poses.
+
+**Fitting.** I sampled the clothing at rest, after 55 steps and after 140 at 30 Hz. Ends alone were misleading. A straight edge passed about 9 mm inside a pocket on the middle cut and 23 mm on the distant one. Test the triangles in both directions. For each cut the fitter now checks the whole span against the cloth. It seats the top bend closer to the coat where there is no scarf. Each short tab and its strap keep independent fabric coordinates but share a position and the same weights for every joint at the stitch. The test for both tabs covers every principal carrying a bag, at all three distances. Jo and Ari’s front spans are also checked against their posed jackets. The old fit failed at rest.
+
+**Cost.** Using the whole middle bag in the distance put Jo at 881 triangles, Imogen at 905 and Priya at 889, over the 868 limit. I kept just the middle strap and attachments. Distant figures now use 699 triangles for Ari, 800 for Jo, 838 for Imogen, 689 for Osric and 803 for Priya, up 14, 12, 2, 12 and 14. The two closer cuts kept their counts. Fitting takes place when the mesh is made. The change introduces no new material, per-frame simulation or draw call. The measured desktop scenes alternated 59 and 82 calls on all three builds. The first and last portrait scenes alternated 57 and 80, the middle 58 and 81.
+
+**What still breaks the picture.** In order I noticed the lower notch, Jo looking right past Kit, the thin top bend, a dark lock piercing the yellow collar during a head turn, heavy shadow in the eyes, a sharp crease below the jacket pocket, angular cuffs, a hand hiding much of Jo’s chest, a hint across the waist and the landing appearing to end abruptly at the water. The lower join now holds in all five frames. The strap still has a very thin profile at the shoulder. The collision sweep is specific to the chest. It also found contact between the hanging pouch and the hip and a strap touching Imogen’s scarf. It would be wrong to claim every layer now clears every other one.

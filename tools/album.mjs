@@ -112,7 +112,7 @@ try {
         if (view.view) fresh = true;
         const name = key + '.' + screen, sequence = [];
         for (let i = 0; i < shots; i++) {
-          const observed = await p.evaluate(async ({ i, fps }) => {
+          const observed = await p.evaluate(async ({ i, fps, fare }) => {
             const e = globalThis.everett, s = e.stage;
             // Let the first frame populate reflections and the exposure before taking its picture.
             if (!i) s.render();
@@ -124,7 +124,7 @@ try {
             // Track the centre of Kit's 28 mm fare, in both backing pixels
             // and screen fractions. Compare only the interior, clear of skin
             // and of glints on the rim. Keep the actual picture alongside.
-            if (e.frame.view.key === 'kit/token') {
+            if (fare && e.frame.view.key === 'kit/token') {
               const centre = e.things.point('token')?.clone();
               if (!centre) throw Error('Missing fare');
               const rim = centre.clone().setFromMatrixColumn(s.camera.matrixWorld, 0).multiplyScalar(.014).add(centre).project(s.camera);
@@ -145,7 +145,7 @@ try {
             if (globalThis.freezeFrame) await globalThis.freezeFrame(g.canvas, g);
             await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r())));
             return m;
-          }, { i, fps });
+          }, { i, fps, fare: key === 'token' });
           if (observed.gl || observed.lost) throw new Error('WebGL ' + JSON.stringify(observed));
           const path = join(out, name + (i ? '.run' + String(i).padStart(3, '0') : '') + '.png');
           await p.screenshot({ path, timeout: wait });

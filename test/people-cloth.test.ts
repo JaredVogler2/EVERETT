@@ -3,7 +3,7 @@
 // and caps hung on the neck instead of the head. Pictures from in front showed neither.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Ray, Triangle, Vector3 } from 'three';
 import type { Person } from '../src/render/people/figure.ts';
 import { makeFigure } from '../src/render/people/index.ts';
 import { sculpt, type Sculpted } from '../src/render/people/model.ts';
@@ -47,6 +47,80 @@ function seen(P: ArrayLike<number>, idx: readonly number[], from: number[][], be
 const facesAt = (m: Sculpted, k: number): number[] => (k ? [m.lump.runs[k + 2]] : m.lump.runs.slice(0, 3)).flatMap(([a, n]) => Array.from(m.lump.index.subarray(a, a + n)));
 /** Every corner where the bones of this moment put it. */
 function posed(f: Person, m: Sculpted): Float32Array { const M = f.mesh.skeleton.boneMatrices!, L = m.lump, p = L.position, o = new Float32Array(p.length); for (let i = 0; i < p.length / 3; i++) for (let e = 0; e < 4; e++) { const w = L.skinWeight[i * 4 + e] / 255, b = L.skinIndex[i * 4 + e] * 16; if (w) for (let c = 0; c < 3; c++) o[i * 3 + c] += w * (M[b + c] * p[i * 3] + M[b + 4 + c] * p[i * 3 + 1] + M[b + 8 + c] * p[i * 3 + 2] + M[b + 12 + c]); } return o; }
+
+test('both tabs meet the shoulder strap and turn with it at all three distances', () => {
+  for (const c of CAST.filter(a => a.look.bag)) {
+    const m = sculpt({ look: c.look, age: c.age, pron: c.pron, seed: Math.imul(c.id, 2654435761) >>> 0 });
+    const { part, position, skinIndex, skinWeight } = m.lump;
+    const bag = m.worn.findIndex(w => garment(w.name).bag);
+    assert.ok(bag >= 0);
+    for (const k of [0, 1, 2]) {
+      // The two pieces have their own UVs. At the seam they must have
+      // the same position AND skinning or the gap reopens mid-step.
+      const seen = new Set<string>(), joins = new Set<string>();
+      for (const i of new Set(facesAt(m, k))) {
+        const j = 4 * i;
+        if (part[j] !== PART.cloth || part[j + 1] !== bag) continue;
+        const joints = skinIndex.subarray(j, j + 4);
+        if (joints.includes(B.bag)) continue;
+        const point = position.subarray(i * 3, i * 3 + 3);
+        const signature = [point.join(), joints.join(), skinWeight.subarray(j, j + 4).join()].join('/');
+        if (seen.has(signature)) joins.add(signature);
+        seen.add(signature);
+      }
+      assert.equal(joins.size, 4, c.key + ' at cut ' + k);
+    }
+  }
+});
+
+test('Jo’s tool strap and Ari’s satchel cross the front of the coat without going through a pocket', () => {
+  // A vertex test missed the middle of the long spans, especially
+  // when a simpler cut replaced the full jacket. Try edges both ways.
+  const ray = new Ray(), hit = new Vector3(), centre = new Vector3();
+  const crosses = (a: Triangle, b: Triangle) => {
+    for (const [p, q] of [[a.a, a.b], [a.b, a.c], [a.c, a.a]]) {
+      ray.origin.copy(p);
+      ray.direction.subVectors(q, p).normalize();
+      if (ray.intersectTriangle(b.a, b.b, b.c, false, hit) && p.distanceToSquared(hit) <= p.distanceToSquared(q)) return true;
+    }
+    return false;
+  };
+  for (const key of ['jo', 'ari']) {
+    const c = CAST.find(a => a.key === key)!;
+    const opt = { look: c.look, age: c.age, pron: c.pron, detail: 'near' as const, seed: Math.imul(c.id, 2654435761) >>> 0 };
+    const m = sculpt(opt), f = makeFigure(opt, m), { part, position } = m.lump;
+    f.place(new Vector3(), 0, 'stand');
+    for (const steps of [0, 55, 85]) {
+      for (let j = 0; j < steps; j++) f.update(1 / 30);
+      const xyz = steps ? posed(f, m) : position;
+      for (const k of [0, 1, 2]) {
+        const index = facesAt(m, k), coat: Triangle[] = [], strap: Triangle[] = [];
+        const point = (i: number) => new Vector3().fromArray(xyz, index[i] * 3);
+        for (let i = 0; i < index.length; i += 3) {
+          const at = index[i] * 4;
+          if (part[at] !== PART.cloth) continue;
+          const name = m.worn[part[at + 1]].name;
+          if (name !== 'jacket' && name !== 'toolbag' && name !== 'satchel') continue;
+          const face = new Triangle(point(i), point(i + 1), point(i + 2));
+          if (name === 'jacket') coat.push(face);
+          else {
+            face.getMidpoint(centre);
+            // Across the chest, clear of the pouch and the bend over the shoulder.
+            if (centre.y > 1.1 && centre.y < 1.42 && centre.z > .04 && Math.abs(centre.x) < .18) strap.push(face);
+          }
+        }
+        const where = key + ', cut ' + k + ', steps ' + steps;
+        assert.ok(coat.length && strap.length, where);
+        for (const band of strap) for (const panel of coat) {
+          if (Math.max(panel.a.y, panel.b.y, panel.c.y) < Math.min(band.a.y, band.b.y, band.c.y) ||
+              Math.min(panel.a.y, panel.b.y, panel.c.y) > Math.max(band.a.y, band.b.y, band.c.y)) continue;
+          assert.ok(!crosses(band, panel) && !crosses(panel, band), where);
+        }
+      }
+    }
+    f.dispose();
+  }
+});
 
 test('when the river wind catches June’s skirt, both calves still go inside the hem', () => {
   const bar = spit({ height: 1, concert: true }), mark = bar.marks['spit.mike'], c = principal(castId('june'))!;
