@@ -207,7 +207,7 @@ export const kit: Script = function* (s) {
     // The bell again, from the wrong side of a train.
     s.cut('yardPier', KIT, 'crossing.kit', { t: at(n.ferryReady), look: 'crossing.glance', stance: 'stand' });
     s.put(JO, 'crossing.jo', { act: 'breathless' }).put(BRAM, 'launch.helm', { stance: 'sit' });
-    s.thing('token', 'me', 'palm').thing('heron', 'me', 'pocket');
+    s.thing('token', 'me', 'pocket').thing('heron', 'me', 'pocket');
     s.hear('bell', `The ferry bell, thin, through the gaps in a train. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: .3 });
     s.see('A freight goes by a yard from your face. In the gaps there’s the pier, and the sun on the water, and a boat that isn’t tied to anything.');
     s.say(JO, 'Tell me that was a different bell.').say(KIT, 'That was a different bell.').say(JO, 'You’re a terrible liar.').me({ look: 'crossing.glance' });
@@ -217,7 +217,7 @@ export const kit: Script = function* (s) {
     s.cut('yardPier', KIT, 'crossing.kit', { t: clear, look: 'pier.head', stance: 'stand' });
     s.put(JO, 'crossing.jo', { act: 'breathless' }).put(TOLLY, 'ferry.tolly', {}).put(DELL, 'ferry.dell', { stance: 'sit', act: 'drum', at: 'ferry.dellRail' }).put(NELL, 'ferry.nell', { stance: 'helm', gaze: 'crossing.kit' }).put(BRAM, 'launch.helm', { stance: 'sit' });
     for (const [p, m] of [[EMMETT, 'ferry.seat0'], [MAGS, 'ferry.seat1'], [LOTTIE, 'ferry.seat3'], [OSRIC, 'ferry.seat4'], [PRIYA, 'ferry.seat6']] as const) s.put(p, m, { stance: 'sit' });
-    s.thing('token', 'me', 'palm').thing('heron', 'me', 'pocket').thing('tuba', `p:${OSRIC}`).thing('pie', `p:${MAGS}`);
+    s.thing('token', 'me', 'pocket').thing('heron', 'me', 'pocket').thing('tuba', `p:${OSRIC}`).thing('pie', `p:${MAGS}`);
     s.hear('coupling', undefined, { at: 'crossing.train' }).see('The last car goes through. At the far end of the pier there’s a lamp, and a boat still under it.');
     s.say(JO, 'She’s still there. Kit, she’s still there.');
   }
@@ -230,12 +230,12 @@ export const kit: Script = function* (s) {
   if (held) {
     s.hear('bell', `The bell, right over your head. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: 1.1 });
     s.does(TOLLY, 'palm', { loop: true }).say(TOLLY, 'I’ve got six and a tuba. That leaves one seat.', { to: KIT });
-    s.see('Tolly holds his hand out for the fare. You open yours. One brass token, and the shape of it printed in your palm.');
+    s.thing('token', 'me', 'palm').see('Tolly holds his hand out for the fare. You open yours. One brass token, and the shape of it printed in your palm.');
   } else {
     s.see('The Soonest is a stern lamp and a wake. Tied up on the other side is the yard launch, low in the water with crates.');
     s.does(BRAM, 'palm', { loop: true }).say(BRAM, 'One. I’ve one seat and one life jacket, and before you ask, there’s only the one river.', { to: KIT });
     s.say(KIT, 'When do we get in?').say(BRAM, `${lateBy(at(n.launchReady + n.launchMinutes + n.weather))}. If she’s in a mood.`);
-    s.see('You open your hand. One brass token, and the shape of it printed in your palm.');
+    s.thing('token', 'me', 'palm').see('You open your hand. One brass token, and the shape of it printed in your palm.');
   }
   learn(s, 'one');
   const looked = new Set<string>();
@@ -246,7 +246,13 @@ export const kit: Script = function* (s) {
       { id: 'keep', say: `Give ${held ? 'Tolly' : 'Bram'} the token`, on: `p:${to}`, how: 'give', weigh: true, aside: late ? 'Her light goes out at 6:25.' : 'You said you’d be there before lights out.' },
       { id: 'give', say: 'Put it in Jo’s hand', on: `p:${JO}`, how: 'give', weigh: true, aside: knows(s, 'pim') ? 'Pim practiced on the mop.' : 'She hasn’t asked.' },
     ], { self: () => held ? 'keep' : 'give', knew: ['one token', 'one seat', ...(held ? ['the ferry waited'] : ['the ferry has gone']), ...(['pim', 'watch'].filter(k => knows(s, k)))], touches: ['home', 'club', 'watch'] });
-    if (a !== 'keep' && a !== 'give') { looked.add(a); breath(s, a); continue; }
+    if (a !== 'keep' && a !== 'give') {
+      looked.add(a);
+      if (a === 'heron') s.thing('token', 'me', 'pocket');
+      breath(s, a);
+      if (a === 'heron') s.thing('token', 'me', 'palm');
+      continue;
+    }
     story.choices.runner = a as Runner;
     break;
   }
@@ -254,7 +260,7 @@ export const kit: Script = function* (s) {
   hand(s.world, 'token', keep ? (held ? TOLLY : BRAM) : JO, keep ? 'Kit paid his way.' : 'Kit put it in her hand.');
   if (!keep) hand(s.world, 'token', held ? TOLLY : BRAM, 'Jo paid her way.');
   if (keep) {
-    s.thing('token', `p:${held ? TOLLY : BRAM}`, 'palm').hear('token', undefined, { at: `p:${held ? TOLLY : BRAM}` });
+    payFare(s, held);
     kitGoes(s); s.me({ mark: held ? 'ferry.next' : 'launch.seat1', stance: 'sit' }).looks(JO, `p:${KIT}`);
     if (!held) s.say(BRAM, 'Sit in the middle. She doesn’t like surprises.');
     s.go(JO, held ? 'pier.byRail' : 'pier.byBollard').does(JO, 'knock', { at: iron }).hear('wrenchRail', `On the pier Jo raps the ${held ? 'rail' : 'bollard'} with a wrench. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .6 });
@@ -265,6 +271,7 @@ export const kit: Script = function* (s) {
     // Her route cuts across the path to the bollard. A hurried caption
     // must not let Kit start that walk while Jo is in front of him.
     s.go(JO, held ? 'ferry.next' : 'launch.seat1', { stance: 'sit', meanwhile: 'together' }).looks(JO, `p:${KIT}`);
+    payFare(s, held);
     learn(s, 'watch');
     s.me({ mark: held ? 'pier.byRail' : 'pier.byBollard', look: iron, act: 'knock', at: iron }).hear('wrenchRail', `You rap the ${held ? 'rail' : 'bollard'} for her to go. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .8 }).me({ look: `p:${JO}` });
   }
@@ -272,6 +279,11 @@ export const kit: Script = function* (s) {
   flag(s, 'evening.stayed', stayer); flag(s, 'evening.crossed', goer); flag(s, 'evening.boat', boat);
   story.next = 'ruth';
 };
+/** The same second handover when Dell watches Jo board. */
+export function payFare(s: Scene, held: boolean) {
+  const to = `p:${held ? TOLLY : BRAM}` as const;
+  s.thing('token', to, 'palm').hear('token', undefined, { at: to });
+}
 /** "Half past, and a bit" */
 const lateBy = (t: number): string => { const m = t - SIX_PM; return m === 30 ? 'Half past' : m > 30 ? `Half past and ${['', 'a', 'two', 'three', 'four', 'five'][m - 30] ?? m - 30} ${m === 31 ? 'minute' : 'minutes'}`.replace('a minute', 'a bit') : `6:${m}`; };
 

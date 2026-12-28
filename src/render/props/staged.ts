@@ -32,6 +32,9 @@ export function staged(id: string, at: string | null, state?: string | number): 
   const held = at === 'me' || at.startsWith('p:'), opt: Options = {}; if (state !== undefined) opt.state = state;
   if (WHOLE.has(id)) opt.whole = 1; if (at === 'floor.coat') opt.state = 'hook';
   Object.assign(opt, NUDGE[at]);
-  if (STOOD.has(id) || (held ? state === 'palm' : !HOOKS.has(at) && !FIXED.has(id))) opt.down = 1;
+  // In a hand the thin axis of the fare faces out of the palm. Turning it
+  // onto a table first makes the hands measure the edge as its face.
+  if (held && id === 'token' && state === 'palm') opt.down = 0;
+  else if (STOOD.has(id) || (held ? state === 'palm' : !HOOKS.has(at) && !FIXED.has(id))) opt.down = 1;
   return { piece: at === 'office.coats' ? 'coatPile' : CALLED[id] ?? id, opt };
 }

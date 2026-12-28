@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { smallest } from '../src/core/butterfly.ts';
-import { DELL, JO, KIT, NELL, RUTH, SIX_PM, THREE, went } from '../src/core/evening.ts';
+import { DELL, JO, KIT, NELL, RUTH, SIX_PM, THREE, TOLLY, went } from '../src/core/evening.ts';
 import { Game, quickly } from '../src/core/game.ts';
 import { KNOCK } from '../src/core/rhythm.ts';
 import type { Act, View } from '../src/core/scene.ts';
@@ -148,6 +148,19 @@ test('leave it alone and it comes out the same, whichever evening it was', () =>
     for (const what of ['runners', 'six', 'busCannotWait', 'tally', 'sock']) assert.equal(told(h.world, NELL, what), told(g.world, NELL, what), what); for (const what of ['ferryLate', 'ari']) assert.equal(told(h.world, RUTH, what), told(g.world, RUTH, what), what);
   }
   assert.equal(n, 40);
+});
+
+test('Dell sees Jo pay the same fare, and Tolly puts it away before hauling the line', () => {
+  const first = () => beside(said({ bell: 'wait', token: 'give' }));
+  const sat = go(first(), 'beside/seat:sit', x => x.view.key === 'beside/after');
+  assert.deepEqual(sat.view.beats.flatMap(b => b.b === 'thing' && b.id === 'token' ? [b.at] : []), [`p:${JO}`, `p:${TOLLY}`]);
+  assert.equal(sat.view.stage.things.token.at, `p:${TOLLY}`);
+  const stood = go(first(), 'beside/seat:up', x => x.view.key === 'beside/rap');
+  assert.deepEqual(stood.view.stage.things.token, { at: `p:${TOLLY}`, state: 'pocket' });
+  assert.equal(stood.world.story.keepsakes.token.holder, TOLLY);
+  const beats = stood.view.beats;
+  const away = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.state === 'pocket');
+  assert.ok(away >= 0 && away < beats.findIndex(b => b.b === 'do' && b.who === TOLLY && b.act === 'haul'));
 });
 
 test('two people, one place, and a third who can stand up', () => {

@@ -1,8 +1,8 @@
-// Two shared aisles that used to let the camera walk through somebody.
+// Shared paths and handovers.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../src/core/game.ts';
-import { JO, KIT } from '../src/core/evening.ts';
+import { JO, KIT, TOLLY } from '../src/core/evening.ts';
 import { id, rig } from './wander.ts';
 
 test('Hollis comes over from the jig after Wren clears his path', () => {
@@ -31,4 +31,29 @@ for (const pilot of ['sail', 'wait']) test('the two runners meet and part before
   const b = g.view.beats, ride = late ? 'launch.seat1' : 'ferry.next', signal = late ? 'pier.byBollard' : 'pier.byRail';
   const seat = b.findIndex(x => x.b === 'go' && x.to === ride && x.who === JO && x.meanwhile === 'together');
   assert.ok(seat >= 0 && seat < b.findIndex(x => x.b === 'me' && x.mark === signal));
+});
+
+for (const pilot of ['sail', 'wait']) for (const fare of ['keep', 'give']) test('one fare after winding the bird, ' + pilot + ' and ' + fare, () => {
+  const g = Game.create(rig(), 1, 'nell');
+  for (let i = 0; i < 22 && g.view.key !== 'kit/run'; i++) {
+    g.act(g.view.key === 'nell/bell' ? pilot : g.view.key === 'kit/breath' ? 'wait' : g.suggest());
+  }
+  assert.equal(g.view.key, 'kit/run');
+  assert.deepEqual(g.view.stage.things.token, { at: 'me', state: 'pocket' });
+  const transfers = () => g.view.beats.flatMap(b => b.b === 'thing' && b.id === 'token' ? [b.at] : []);
+  g.act('run');
+  assert.equal(g.view.key, 'kit/token');
+  assert.deepEqual(g.view.stage.things.token, { at: 'me', state: 'palm' });
+  const b = g.view.beats;
+  assert.ok(b.findIndex(x => x.b === 'thing' && x.id === 'token') > b.findIndex(x => x.b === 'go' && x.who === JO));
+  g.act('heron');
+  assert.deepEqual(g.view.beats.flatMap(x => x.b === 'thing' ? [[x.id, x.state]] : []),
+    [['token', 'pocket'], ['heron', 'wound'], ['heron', 'pocket'], ['token', 'palm']]);
+  assert.deepEqual(g.view.stage.things.token, { at: 'me', state: 'palm' });
+  assert.equal(g.world.story.keepsakes.token.holder, KIT);
+  g.act(fare);
+  const seller = pilot === 'wait' ? TOLLY : id('bram'), next = fare === 'give' ? [JO, seller] : [seller];
+  assert.deepEqual(g.world.story.keepsakes.token.trail.map(t => t.to), [KIT, ...next]);
+  assert.deepEqual(transfers(), next.map(p => 'p:' + p));
+  assert.equal(g.view.beats.filter(x => x.b === 'hear' && x.cue === 'token').length, 1);
 });

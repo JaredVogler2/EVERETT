@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BoxGeometry, Group, Mesh, Object3D, PerspectiveCamera, Quaternion, Ray, Triangle, Vector3 } from 'three';
 import { castId, principal } from '../src/core/cast.ts';
-import { DELL } from '../src/core/evening.ts';
+import { DELL, KIT } from '../src/core/evening.ts';
 import type { View } from '../src/core/scene.ts';
 import { Actors } from '../src/play/actors.ts';
 import { Eye } from '../src/play/eye.ts';
@@ -19,7 +19,7 @@ import { gusHouse } from '../src/render/pieces/rise/gus.ts';
 import { ACTS } from '../src/render/people/acts.ts';
 import { mouth } from '../src/render/people/band.ts';
 import { ARM, armAt, B, KNUCKLE, knuckleAt } from '../src/render/people/bones.ts';
-import { makeFigure, type Doing, type Person, type Side } from '../src/render/people/index.ts';
+import { makeFigure, makeHands, type Doing, type Person, type Side } from '../src/render/people/index.ts';
 import { toGeometry } from '../src/render/paint.ts';
 import { staged } from '../src/render/props/staged.ts';
 import { make } from '../src/worker/shop.ts';
@@ -61,13 +61,60 @@ const Q = new Vector3(), N = new Vector3(), M = new Vector3(), V = new Vector3()
 function measure(f: Person, s: Side, o: Object3D): { gap: Record<Finger, number>; deep: number } { f.root.updateMatrixWorld(true); const skin = new Skin(f), hull = new Hull(o), b = bones(s), gap = { thumb: 9, index: 9, others: 9, palm: 9 }; let deep = 0; for (const k of ['thumb', 'index', 'others', 'palm'] as const) for (const i of skin.of(b[k])) { const d = hull.gap(skin.at(i, V)); gap[k] = Math.min(gap[k], Math.abs(d)); if (d < -deep && k !== 'palm') deep = -d; } return { gap, deep }; }
 const mm = (x: number) => (x * 1000).toFixed(1) + ' mm';
 
+test('a hand lets go as soon as somebody else takes the same token', () => {
+  const jo = somebody(castId('jo')), tolly = somebody(castId('tolly')), token = prop('token', 'palm');
+  jo.hold('R', token, 'palm');
+  jo.hold('R', token, 'palm'); // seating the same prop again after changing detail
+  assert.ok(jo.puppet.held[1]);
+  tolly.hold('R', token, 'palm');
+  assert.equal(jo.puppet.held[1], null);
+  assert.ok(tolly.puppet.held[1]);
+  jo.dispose();
+  assert.ok(token.parent);
+  token.removeFromParent(); // Tolly has put it away
+  assert.equal(tolly.puppet.held[1], null);
+  tolly.dispose();
+});
+
+test('Kit can see the fare in his palm when he opens it and after he lowers it', () => {
+  const who = principal(KIT)!, camera = new PerspectiveCamera(), stage = new Group(), hands = makeHands();
+  const token = prop('token', 'palm'), face = token.children[0] as Mesh, vertex = new Vector3();
+  const points = face.geometry.getAttribute('position');
+  stage.add(camera, hands.root);
+  camera.position.set(0, 1.64, 0);
+  hands.dress(who.look, who.age, Math.imul(who.id, 2654435761) >>> 0);
+  hands.camera = camera;
+  for (const [w, h, fov] of [[1440, 900, 58], [390, 844, 80], [844, 390, 58], [320, 568, 78], [390, 844, 56]]) {
+    camera.aspect = w / h;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    for (const pitch of [-.1, .08, -.5, .55]) {
+      camera.rotation.x = pitch;
+      stage.updateMatrixWorld(true);
+      for (const near of [true, false]) {
+        hands.hold('R', token, { near, tilt: [.5, 0, 0] });
+        for (let i = 0; i < 60; i++) { hands.update(1 / 30); stage.updateMatrixWorld(true); }
+        assert.equal(hands.arm('R').carry?.sort, 'coin');
+        const mid = token.getWorldPosition(new Vector3()).project(camera);
+        assert.ok(mid.x > .02 && mid.x < .6 && mid.y < -.24 && mid.y > -.8, `${w}×${h} at ${pitch}, ${near ? 'up' : 'down'}: ${mid.toArray()}`);
+        for (let j = 0; j < points.count; j++) {
+          vertex.fromBufferAttribute(points, j).applyMatrix4(face.matrixWorld).project(camera);
+          assert.ok(Math.abs(vertex.x) < .9 && Math.abs(vertex.y) < .9 && Math.abs(vertex.z) < 1);
+        }
+      }
+    }
+  }
+  hands.dispose();
+  face.geometry.dispose();
+});
+
 test('whatever somebody holds, they have hold of it', () => {
   // What touches each kind of thing: a sheet lies between thumb and finger, a handle in all of them, a pie on the flat of the hand.
   const held: [string, Finger[], number][] = [
     ['letter', ['thumb', 'index', 'others'], 3], ['envelope', ['thumb', 'index', 'others'], 3], ['book', ['thumb', 'index', 'others'], 4], ['notebook', ['thumb', 'index', 'others'], 4], ['work', ['thumb', 'index', 'others'], 3], ['nameTape', ['thumb', 'index'], 3], ['key', ['thumb', 'index', 'palm'], 4],
     ['hammer', ['thumb', 'index', 'others', 'palm'], 3], ['wrench', ['thumb', 'index', 'others', 'palm'], 3], ['mug', ['thumb', 'index', 'others', 'palm'], 3], ['heron', ['index', 'others', 'palm'], 7], ['lantern', ['others', 'palm'], 4], ['tin', ['index', 'others', 'palm'], 4], ['sandwich', ['index', 'others', 'palm'], 4], ['pie', ['index', 'others', 'palm'], 4], ['token', ['palm'], 3],
   ];
-  for (const [what, who, most] of held) { const o = prop(what); for (const id of [1, 4, 10]) for (const s of ['L', 'R'] as Side[]) { const f = somebody(id); f.hold(s, o, what === 'token' ? 'palm' : undefined); for (let i = 0; i < 70; i++) f.update(1 / 60); const { gap, deep } = measure(f, s, o); for (const k of who) assert.ok(gap[k] < .010, `${name(id)}'s ${k} is ${mm(gap[k])} from the ${what} in their ${s}`); assert.ok(deep < most / 1000 + .001, `${name(id)}'s fingers are ${mm(deep)} deep in the ${what}`); f.dispose(); } }
+  for (const [what, who, most] of held) { const o = prop(what, what === 'token' ? 'palm' : undefined); for (const id of [1, 4, 10]) for (const s of ['L', 'R'] as Side[]) { const f = somebody(id); f.hold(s, o, what === 'token' ? 'palm' : undefined); for (let i = 0; i < 70; i++) f.update(1 / 60); const { gap, deep } = measure(f, s, o); for (const k of who) assert.ok(gap[k] < .010, `${name(id)}'s ${k} is ${mm(gap[k])} from the ${what} in their ${s}`); assert.ok(deep < most / 1000 + .001, `${name(id)}'s fingers are ${mm(deep)} deep in the ${what}`); f.dispose(); } }
 });
 
 test('a slip of paper is held between a thumb and a finger, one on each side of it', () => {
@@ -448,6 +495,21 @@ for (const hz of [30, 60]) test(`Wren turns the real bobbin with one hand and st
   knob.rotation.z = .56;
   step(.1);
   assert.equal(handle.rotation.z, -.56, 'overrode the player');
+  actors.dispose();
+});
+
+test('Jo gets her breath back seven seconds after the crossing', () => {
+  const c = principal(castId('jo'))!, set = new Theatre({}).set, at = new Vector3();
+  const pos = kitchen({ soup: true }).marks['kitchen.seat1'];
+  set.where = () => ({ ...pos, pose: 'stand', at, body: set.land, stand: true });
+  const actors = new Actors(set, makeFigure, new Pulse(), () => at);
+  actors.people = { [c.id]: { ...c, seed: Math.imul(c.id, 2654435761) >>> 0 } };
+  const jo = actors.put(c.id, 'crossing.jo', { stance: 'stand', act: 'breathless' }).fig as Person;
+  for (let i = 0; i < 180; i++) jo.update(1 / 30);
+  assert.equal(jo.puppet.actName, 'breathless');
+  for (let i = 0; i < 60; i++) jo.update(1 / 30);
+  assert.equal(jo.puppet.actName, 'idle');
+  assert.equal(jo.puppet.env, 0);
   actors.dispose();
 });
 

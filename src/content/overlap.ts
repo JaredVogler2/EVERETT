@@ -10,7 +10,7 @@ import { ARI, DELL, evening, JO, KIT, NELL, RUTH, SIX_PM, TOLLY, type Driver, ty
 import { alike, KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
-import { aboard, bellText, CLUMP, countingIn, fourBehind, hole, joGoes, kitGoes, oneSock, rangAhead, ruthHears, ruthRings, toTheirFaces } from './evening.ts';
+import { aboard, bellText, CLUMP, countingIn, fourBehind, hole, joGoes, kitGoes, oneSock, payFare, rangAhead, ruthHears, ruthRings, toTheirFaces } from './evening.ts';
 import { learn, numbers, owe, told, who } from './tell.ts';
 
 const MAGS = who('mags'), OSRIC = who('osric'), LOTTIE = who('lottie'), EMMETT = who('emmett'), PRIYA = who('priya'), TEO = who('teo'), IMOGEN = who('imogen'), CASS = who('cass');
@@ -174,9 +174,11 @@ export const beside: Script = function* (s) {
     s.me({ mark: 'ferry.dell', stance: 'sit', look: `p:${KIT}` });
     if (live) runner = s.mind('kit/token', KIT, [{ id: 'keep', say: 'Give Tolly the token' }, { id: 'give', say: 'Put it in Jo’s hand' }], () => past.bell === 'wait' ? past.token : 'keep', { knew: ['one token', 'one seat', 'the ferry waited'], touches: ['home', 'club', 'watch'] }) as Runner;
     over = runner === 'keep' ? KIT : JO; const stayer = runner === 'keep' ? JO : KIT;
-    if (runner === 'keep') { s.thing('token', `p:${TOLLY}`, 'palm').hear('token', undefined, { at: `p:${TOLLY}` }); kitGoes(s); }
+    if (runner === 'keep') { payFare(s, true); kitGoes(s); }
     else { s.thing('token', `p:${JO}`, 'palm').hear('tokenPass', undefined, { at: `p:${JO}` }).does(JO, 'take'); joGoes(s); }
-    s.go(over, 'ferry.next', { stance: 'sit', gaze: `p:${stayer}` }).does(stayer, 'knock', { at: 'pier.rail' }).hear('wrenchRail', `On the pier ${runner === 'keep' ? 'Jo raps the rail with a wrench' : 'Kit raps the rail'}. ${spoken(beats)}.`, { at: 'pier.rail', beats: [...beats], gain: .6 }).ride('ferry', leaves, lands, 'west');
+    s.go(over, 'ferry.next', { stance: 'sit', gaze: `p:${stayer}` });
+    if (runner === 'give') payFare(s, true);
+    s.does(stayer, 'knock', { at: 'pier.rail' }).hear('wrenchRail', `On the pier ${runner === 'keep' ? 'Jo raps the rail with a wrench' : 'Kit raps the rail'}. ${spoken(beats)}.`, { at: 'pier.rail', beats: [...beats], gain: .6 }).ride('ferry', leaves, lands, 'west');
     const { a: b } = yield* s.ask('after', [
       { id: 'look', say: 'Look back', on: 'pier.head', how: 'look' },
       { id: 'clock', say: 'Look at the clock on the landing', on: 'landing.clock', how: 'look' },
@@ -409,7 +411,7 @@ function* stays(s: Scene, past: Past, now: Goes, beats: number[], leaves: number
   const w = s.world, story = w.story, n = numbers(w);
   s.me({ look: `p:${TOLLY}` }).say(DELL, 'Tolly. Give them mine.', { to: TOLLY }).say(TOLLY, 'You’ve *paid*.', { to: DELL }).say(DELL, 'So that’s one paid.').rest(1).does(TOLLY, 'watch').see('Tolly looks at the token, and at you, and at the two of them. He’s doing it on his fingers.').rest(1).say(TOLLY, 'That works.').hear('token', undefined, { at: `p:${TOLLY}` }).thing('token', `p:${TOLLY}`, 'palm');
   s.me({ mark: 'pier.head', look: `p:${JO}` }).say(JO, 'It’s Friday. You play Fridays.', { to: DELL }).say(DELL, 'There’s a machine.', { to: JO }).say(KIT, 'Somebody’s got to sit up with the resin.', { to: DELL }).say(DELL, 'Is it hard?', { to: KIT }).say(KIT, 'There’s a lamp. You look at it at eight, and ten, and two. If it goes blue, you move it.').say(DELL, 'And if it doesn’t go blue?').say(KIT, 'Then you’ve had a nice evening.');
-  s.go(KIT, 'ferry.dell', { stance: 'sit', gaze: 'me' }).go(JO, 'ferry.next', { stance: 'sit', gaze: 'me' }).put(TOLLY, 'ferry.tolly', {}).does(TOLLY, 'haul', { at: 'ferry.line' }).say(TOLLY, 'Casting off.').ride('ferry', leaves, lands, 'west').hear('splash', undefined, { at: 'ferry.mooring', gain: .7 });
+  s.go(KIT, 'ferry.dell', { stance: 'sit', gaze: 'me' }).go(JO, 'ferry.next', { stance: 'sit', gaze: 'me' }).thing('token', `p:${TOLLY}`, 'pocket').put(TOLLY, 'ferry.tolly', {}).does(TOLLY, 'haul', { at: 'ferry.line' }).say(TOLLY, 'Casting off.').ride('ferry', leaves, lands, 'west').hear('splash', undefined, { at: 'ferry.mooring', gain: .7 });
   s.go(NELL, 'ferry.sill', { gaze: 'me' }).me({ look: `p:${NELL}` }).say(NELL, 'What time are you on?', { via: 'far', to: DELL }).say(DELL, 'Seven!', { to: NELL }).say(NELL, 'I’ll leave the window open.', { via: 'far' });
   story.choices.runner = 'keep'; hand(w, 'token', TOLLY, 'It did for two of them. Somebody had already paid, and got off.');
   const { p } = yield* s.ask('rap', [{ id: 'rap', say: 'Rap on the rail for them to go', on: 'pier.rail', how: 'knock', play: 'knock', with: { lead: beats } }], { self: 'rap' }), mine = strikes(p, beats);

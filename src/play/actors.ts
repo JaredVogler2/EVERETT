@@ -130,7 +130,10 @@ export class Actors {
     const a = this.cast.get(pid); if (!a) return 0;
     if (a.free) { a.free = false; if (!taps && loop && a.loop === name && a.on === at) return 0; }
     if (a.back && (loop || at)) { a.fig.turn(a.back.face, .5); delete a.back; }
-    const keep = name !== 'breathless' && loop; if (name === 'breathless') seconds ??= 7;
+    // Breathless repeats by default in the pose library. In a scene the
+    // runner recovers, even if a long conversation follows the crossing.
+    const keep = name === 'breathless' ? false : loop || undefined;
+    if (name === 'breathless') seconds ??= 7;
     a.loop = keep ? name : null;
     if (keep && at) a.on = at; else delete a.on;
     a.placed = !!at;
@@ -149,7 +152,7 @@ export class Actors {
     const supper = keep && name === 'eat' && !at && a.stance === 'sit' && /^kitchen\.seat[0-3]$/.test(a.mark);
     return a.fig.act(name as Doing, {
       ...(supper && this.set.paint ? { supper: bread(this.set.paint, pid) } : {}),
-      ...(taps ? { taps } : {}), ...(at ? { at: this.look(at) } : {}), ...(keep ? { loop: true } : {}),
+      ...(taps ? { taps } : {}), ...(at ? { at: this.look(at) } : {}), loop: keep,
       ...(seconds ? { seconds } : {}), ...(hand ? { hand } : {}),
     });
   }

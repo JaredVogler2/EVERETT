@@ -35,10 +35,20 @@ const HELD: Record<HeldKind, Hold> = { page: 'page', tray: 'palm', tool: 'wrap',
 /** A thing in a hand, and how it lies there. */
 class Grasp {
   readonly node = new Group(); thing: Object3D | null = null; grip: Grip | undefined; held: Held | null = null; private q = new Float64Array(4); private o = new Float64Array(3); /** from the thumb to the forefinger, when something hangs between them */ private line = new Float64Array(3);
-  constructor() { this.node.matrixAutoUpdate = false; }
+  constructor(release: () => void) {
+    this.node.matrixAutoUpdate = false;
+    // A prop is one object. Being taken by the next hand, or put in a
+    // pocket, must also end the old grip, even before the next update.
+    this.node.addEventListener('childremoved', ({ child }) => {
+      if (child !== this.thing) return;
+      this.thing = null; this.grip = undefined; this.held = null;
+      release();
+    });
+  }
   take(thing: Object3D | null, grip: Grip | undefined, p: Puppet, s: 0 | 1, pads: Pads | null): Held | null {
     if (this.thing && this.thing !== thing && this.thing.parent === this.node) this.node.remove(this.thing); this.thing = thing; this.grip = grip; this.held = null; if (!thing) return null;
-    this.node.add(thing); this.node.matrix.identity(); this.node.matrixWorld.identity(); const G = gauge(thing, grip), { x, box } = G, slip = G.sort === 'slip', coin = G.sort === 'coin', m = p.mitts[s], /** a sheet or a book, made with one edge at its origin and the other at grip2 */ leaf = !!G.grip2 && !slip && (G.sort === 'page' || G.sort === 'cup' && !grip && G.z < 0.06 && Math.min(x, G.y) > G.z * 2.4), far = box.min.x + 0.012, wide = -far * 190000 / p.body.hand, /** made from the top down: a lantern, a sock */ hung = !grip && !leaf && !slip && box.max.y < 0.03 && box.min.y < -0.09, thick = Math.min(x, G.z) > 0.11, rim = G.sort === 'cup' && !grip && G.z < 0.05 && (box.max.x < 0.01 || box.min.x > -0.01), k: HeldKind = slip || leaf || rim ? 'page' : coin ? (grip === 'palm' ? 'palm' : 'small') : hung && G.z < 0.03 ? 'small' : hung && Math.abs(box.min.z + box.max.z) < 0.04 ? 'hook' : G.sort === 'cup' && thick ? 'tray' : G.sort as HeldKind;
+    if (thing.parent !== this.node) this.node.add(thing);
+    this.node.matrix.identity(); this.node.matrixWorld.identity(); const G = gauge(thing, grip), { x, box } = G, slip = G.sort === 'slip', coin = G.sort === 'coin', m = p.mitts[s], /** a sheet or a book, made with one edge at its origin and the other at grip2 */ leaf = !!G.grip2 && !slip && (G.sort === 'page' || G.sort === 'cup' && !grip && G.z < 0.06 && Math.min(x, G.y) > G.z * 2.4), far = box.min.x + 0.012, wide = -far * 190000 / p.body.hand, /** made from the top down: a lantern, a sock */ hung = !grip && !leaf && !slip && box.max.y < 0.03 && box.min.y < -0.09, thick = Math.min(x, G.z) > 0.11, rim = G.sort === 'cup' && !grip && G.z < 0.05 && (box.max.x < 0.01 || box.min.x > -0.01), k: HeldKind = slip || leaf || rim ? 'page' : coin ? (grip === 'palm' ? 'palm' : 'small') : hung && G.z < 0.03 ? 'small' : hung && Math.abs(box.min.z + box.max.z) < 0.04 ? 'hook' : G.sort === 'cup' && thick ? 'tray' : G.sort as HeldKind;
     const h: Held = { kind: k, slip, curl: slip ? 'pinch' : grip && grip !== 'open' && k !== 'page' && k !== 'pen' ? grip : HELD[k], both: k === 'box' || k === 'page' && !slip && !rim && (leaf ? wide > 150 : x > 0.3), plumb: k === 'hook' || hung && k === 'small', half: leaf ? -far / 2 : x / 2, side: 0, tip: k === 'tool' || k === 'pen' ? Math.max(0, box.max.x) : k === 'hook' && hung ? 1 : 0 }; this.held = h;
     // How far along the hand the edge lies: in the crook of the thumb, or a little further out so that the fingers of two hands do not meet behind it.
     if (leaf) h.tip = h.both ? clamp(195 - wide / 2, 88, 106) : 88;
@@ -114,7 +124,7 @@ class Somebody implements Person {
     leaf.position.set(D[0], D[1], D[2]).addScaledVector(V.set(1, 0, 0).applyQuaternion(leaf.quaternion), .023);
   }
   readonly root = new Group(); height!: number; puppet!: Puppet; triangles = 0; groundAt?: Figure['groundAt']; footfall?: Figure['footfall'];
-  private shell: Shell | null = null; private joints!: Joints; private readonly opt: MakeOptions; private hands: [Grasp, Grasp] = [new Grasp(), new Grasp()]; private at = new Pin(); private look = new Pin(); private go: [Pin, Pin] = [new Pin(), new Pin()]; private home: Object3D | null = null; private step = new Vector3(); private gone = 0; private air = 1; private over = false; private made: Sculpted | null = null; private feel: [Pads | null, Pads | null] = [null, null]; /** what they are playing, on the body and not in a hand; and how finely it was cut when the hands were last laid on it */ private tune = new Group(); private cut = 0;
+  private shell: Shell | null = null; private joints!: Joints; private readonly opt: MakeOptions; private hands: [Grasp, Grasp] = [new Grasp(() => this.puppet.hold(0, null)), new Grasp(() => this.puppet.hold(1, null))]; private at = new Pin(); private look = new Pin(); private go: [Pin, Pin] = [new Pin(), new Pin()]; private home: Object3D | null = null; private step = new Vector3(); private gone = 0; private air = 1; private over = false; private made: Sculpted | null = null; private feel: [Pads | null, Pads | null] = [null, null]; /** what they are playing, on the body and not in a hand; and how finely it was cut when the hands were last laid on it */ private tune = new Group(); private cut = 0;
   constructor(opt: MakeOptions, made: Sculpted | null) {
     this.opt = opt; this.root.name = 'person'; for (const h of this.hands) this.root.add(h.node); this.tune.matrixAutoUpdate = false; this.root.add(this.tune); this.embody(made ?? rough(opt), !!made); this.puppet.update(0); this.seat();
     if (!made) void this.wait();
