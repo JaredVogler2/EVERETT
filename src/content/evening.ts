@@ -228,6 +228,7 @@ export const kit: Script = function* (s) {
     .go(JO, held ? 'pier.jo' : 'pier.launchJo', { gait: held ? 'run' : 'hurry', meanwhile: 'together' });
 
   if (held) {
+    s.go(TOLLY, 'pier.tolly', { gaze: `p:${KIT}`, meanwhile: 'together' });
     s.hear('bell', `The bell, right over your head. ${spoken(story.bell)}.`, { at: 'ferry.bell', beats: story.bell, gain: 1.1 });
     s.does(TOLLY, 'palm', { loop: true }).say(TOLLY, 'I’ve got six and a tuba. That leaves one seat.', { to: KIT });
     s.thing('token', 'me', 'palm').see('Tolly holds his hand out for the fare. You open yours. One brass token, and the shape of it printed in your palm.');
@@ -270,8 +271,9 @@ export const kit: Script = function* (s) {
     else s.say(JO, 'They’ll have started without me.').say(KIT, 'Then you’ll be there for the end.').say(JO, 'Lamp at eight. And ten.').say(KIT, 'I know when the lamp is. It’s my turn.');
     // Her route cuts across the path to the bollard. A hurried caption
     // must not let Kit start that walk while Jo is in front of him.
+    if (held) payFare(s, true, true);
     s.go(JO, held ? 'ferry.next' : 'launch.seat1', { stance: 'sit', meanwhile: 'together' }).looks(JO, `p:${KIT}`);
-    payFare(s, held);
+    if (!held) payFare(s, false, true);
     learn(s, 'watch');
     s.me({ mark: held ? 'pier.byRail' : 'pier.byBollard', look: iron, act: 'knock', at: iron }).hear('wrenchRail', `You rap the ${held ? 'rail' : 'bollard'} for her to go. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .8 }).me({ look: `p:${JO}` });
   }
@@ -279,10 +281,17 @@ export const kit: Script = function* (s) {
   flag(s, 'evening.stayed', stayer); flag(s, 'evening.crossed', goer); flag(s, 'evening.boat', boat);
   story.next = 'ruth';
 };
-/** The same second handover when Dell watches Jo board. */
-export function payFare(s: Scene, held: boolean) {
+/** Tolly collects at the head of the pier, then walks back aboard
+ * ahead of the passenger. Dell sees the same handover from above.
+ * Bram stays at the helm, so Jo pays him once she's in the launch. */
+export function payFare(s: Scene, held: boolean, jo = false) {
   const to = `p:${held ? TOLLY : BRAM}` as const;
+  if (jo && held) s.go(JO, 'pier.pay', { gaze: to, meanwhile: 'together' });
   s.thing('token', to, 'palm').hear('token', undefined, { at: to });
+  if (held) {
+    s.does(TOLLY, 'take').thing('token', to, 'pocket')
+      .go(TOLLY, 'ferry.gate0', { gaze: `p:${jo ? JO : KIT}`, meanwhile: 'together' });
+  }
 }
 /** "Half past, and a bit" */
 const lateBy = (t: number): string => { const m = t - SIX_PM; return m === 30 ? 'Half past' : m > 30 ? `Half past and ${['', 'a', 'two', 'three', 'four', 'five'][m - 30] ?? m - 30} ${m === 31 ? 'minute' : 'minutes'}`.replace('a minute', 'a bit') : `6:${m}`; };

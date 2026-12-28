@@ -153,8 +153,11 @@ test('leave it alone and it comes out the same, whichever evening it was', () =>
 test('Dell sees Jo pay the same fare, and Tolly puts it away before hauling the line', () => {
   const first = () => beside(said({ bell: 'wait', token: 'give' }));
   const sat = go(first(), 'beside/seat:sit', x => x.view.key === 'beside/after');
-  assert.deepEqual(sat.view.beats.flatMap(b => b.b === 'thing' && b.id === 'token' ? [b.at] : []), [`p:${JO}`, `p:${TOLLY}`]);
-  assert.equal(sat.view.stage.things.token.at, `p:${TOLLY}`);
+  assert.deepEqual(sat.view.beats.flatMap(b => b.b === 'thing' && b.id === 'token' && b.state === 'palm' ? [b.at] : []), [`p:${JO}`, `p:${TOLLY}`]);
+  assert.deepEqual(sat.view.stage.things.token, { at: `p:${TOLLY}`, state: 'pocket' });
+  assert.equal(sat.view.stage.cast[TOLLY].mark, 'ferry.gate0');
+  const path = sat.view.beats.flatMap(b => b.b === 'go' && [TOLLY, JO].includes(b.who) ? [b.to] : []);
+  assert.deepEqual(path, ['pier.pay', 'ferry.gate0', 'ferry.next']);
   const stood = go(first(), 'beside/seat:up', x => x.view.key === 'beside/rap');
   assert.deepEqual(stood.view.stage.things.token, { at: `p:${TOLLY}`, state: 'pocket' });
   assert.equal(stood.world.story.keepsakes.token.holder, TOLLY);

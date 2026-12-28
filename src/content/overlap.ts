@@ -176,8 +176,8 @@ export const beside: Script = function* (s) {
     over = runner === 'keep' ? KIT : JO; const stayer = runner === 'keep' ? JO : KIT;
     if (runner === 'keep') { payFare(s, true); kitGoes(s); }
     else { s.thing('token', `p:${JO}`, 'palm').hear('tokenPass', undefined, { at: `p:${JO}` }).does(JO, 'take'); joGoes(s); }
+    if (runner === 'give') payFare(s, true, true);
     s.go(over, 'ferry.next', { stance: 'sit', gaze: `p:${stayer}` });
-    if (runner === 'give') payFare(s, true);
     s.does(stayer, 'knock', { at: 'pier.rail' }).hear('wrenchRail', `On the pier ${runner === 'keep' ? 'Jo raps the rail with a wrench' : 'Kit raps the rail'}. ${spoken(beats)}.`, { at: 'pier.rail', beats: [...beats], gain: .6 }).ride('ferry', leaves, lands, 'west');
     const { a: b } = yield* s.ask('after', [
       { id: 'look', say: 'Look back', on: 'pier.head', how: 'look' },
