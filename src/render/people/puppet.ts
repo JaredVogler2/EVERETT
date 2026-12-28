@@ -313,7 +313,10 @@ export class Puppet {
     // An act that has run its course lets go by itself.
     this.actT += dt; keep(this, dt); const inn = m.in ?? 0.4, out = m.out ?? 0.45;
     const underway = this.actLoop && (this.held[this.h]?.bite || m === ACTS.fairCrank);
-    this.env = m === ACTS.idle ? 0 : underway ? 1 : glide(0, inn, this.actT) * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT));
+    // An offered palm is already extended on frame zero, including
+    // a paused draw. Starting over from rest throws the coin upwards.
+    const into = inn === 0 ? 1 : glide(0, inn, this.actT);
+    this.env = m === ACTS.idle ? 0 : underway ? 1 : into * (this.actLoop ? 1 : 1 - glide(this.actLen - out, this.actLen, this.actT));
     if (!this.actLoop && m !== ACTS.idle && this.actT >= this.actLen) { this.act = ACTS.idle; this.actName = 'idle'; this.at.on = false; this.env = 0; this.firm.fill(0); }
     this.lift = 0; C.fill(0); C[LEVEL] = 1; poseBody(this, C, this.L); this.play?.stance(this);
     if (this.turnover < 1) this.changeOver(dt); this.Cs.set(C); for (let i = 0; i < 2; i++) this.Lf[i].set(this.L[i]);

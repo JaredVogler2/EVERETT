@@ -60,12 +60,19 @@ for (const pilot of ['sail', 'wait']) for (const fare of ['keep', 'give']) test(
   assert.deepEqual(g.world.story.keepsakes.token.trail.map(t => t.to), [KIT, ...next]);
   assert.deepEqual(transfers(), next.map(p => 'p:' + p));
   const beats = g.view.beats;
+  if (fare === 'give') {
+    const ask = beats.findIndex(b => b.b === 'do' && b.who === JO && b.act === 'palm');
+    const pass = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.at === 'p:' + JO);
+    const close = beats.findIndex(b => b.b === 'do' && b.who === JO && b.act === 'accept');
+    assert.ok(ask >= 0 && ask < pass && pass < close, 'Kit waits for her open hand');
+  }
   const paid = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.at === 'p:' + seller && b.state === 'palm');
   const away = beats.findIndex(b => b.b === 'thing' && b.id === 'token' && b.at === 'p:' + seller && b.state === 'pocket');
   const reach = (mark: string) => beats.findIndex(b => fare === 'give'
     ? b.b === 'go' && b.who === JO && b.to === mark
     : b.b === 'me' && b.mark === mark);
-  assert.ok(paid >= 0 && away > paid, 'Only the collector puts this fare away');
+  const take = beats.findIndex(b => b.b === 'do' && b.who === seller && b.act === 'accept');
+  assert.ok(paid >= 0 && paid < take && take < away, 'Only the collector puts this fare away');
   if (pilot === 'wait') {
     const clear = beats.findIndex(b => b.b === 'go' && b.who === TOLLY && b.to === 'ferry.gate0');
     assert.ok(away < clear && clear < reach('ferry.next'));

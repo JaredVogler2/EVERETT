@@ -120,7 +120,9 @@ export class Things {
       if (this.player(t)) { if (!t.obj.children.length) return; t.lap = Number(pid[1]); a.fig.hold('R', t.obj); for (const j of t.joints) a.fig.hold(j.name === 'brushL' ? 'L' : 'R', j.obj); return; }
       if (typeof b === 'string') { const w = this.set.where(b), l = inward(w.body.deck, w.at.x, w.at.y, w.at.z); w.body.group.add(t.obj); t.obj.position.set(...l); return; }
       if (b) { a.fig.root.add(t.obj); t.obj.position.set(-b[0], b[1], b[2]); return; }
-      a.fig.hold(t.kind.hand ?? 'R', t.obj, t.id === 'token' ? 'palm' : undefined); return;
+      if (t.id === 'token') a.fig.hold(a.fig.offeredHand ?? 'R', t.obj, 'palm');
+      else a.fig.hold(t.kind.hand ?? 'R', t.obj);
+      return;
     }
     // On the pin, with its handle in the air. Turned, it goes round the pin and not round itself.
     if (t.id === 'hammer' && t.state === 'on') { const w = this.set.where('hall.pin'); w.body.group.add(t.obj); t.obj.position.set(...inward(w.body.deck, w.at.x, w.at.y, w.at.z)); t.obj.quaternion.setFromRotationMatrix(PINNED); for (const o of t.obj.children) if (o instanceof Mesh) o.position.set(-.17, .044, 0); return; }

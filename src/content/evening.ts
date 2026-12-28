@@ -268,7 +268,7 @@ export const kit: Script = function* (s) {
     if (!held) s.say(BRAM, 'Sit in the middle. She doesn’t like surprises.');
     s.go(JO, held ? 'pier.byRail' : 'pier.byBollard').does(JO, 'knock', { at: iron }).hear('wrenchRail', `On the pier Jo raps the ${held ? 'rail' : 'bollard'} with a wrench. ${spoken(story.bell)}.`, { at: iron, beats: story.bell, gain: .6 });
   } else {
-    s.thing('token', `p:${JO}`, 'palm').hear('tokenPass', undefined, { at: `p:${JO}` }).does(JO, 'take');
+    giveToJo(s);
     if (held) joGoes(s);
     else s.say(JO, 'They’ll have started without me.').say(KIT, 'Then you’ll be there for the end.').say(JO, 'Lamp at eight. And ten.').say(KIT, 'I know when the lamp is. It’s my turn.');
     // Her route cuts across the path to the bollard. A hurried caption
@@ -282,6 +282,12 @@ export const kit: Script = function* (s) {
   flag(s, 'evening.stayed', stayer); flag(s, 'evening.crossed', goer); flag(s, 'evening.boat', boat);
   story.next = 'ruth';
 };
+/** She opens her hand before the coin moves, also when seen from above. */
+export function giveToJo(s: Scene) {
+  const to = `p:${JO}`;
+  s.does(JO, 'palm', { s: 1.4 }).thing('token', to, 'palm')
+    .hear('tokenPass', undefined, { at: to }).does(JO, 'accept');
+}
 /** Tolly collects at the head of the pier, then walks back aboard
  * ahead of the passenger. Dell sees the same handover from above.
  * Bram stays at the helm. Both passengers go to him before sitting. */
@@ -293,7 +299,7 @@ export function payFare(s: Scene, boat: 'ferry' | 'launch', passenger: 'kit' | '
     s.me({ mark: 'launch.pay', look: to });
   }
   s.thing('token', to, 'palm').hear('token', undefined, { at: to })
-    .does(seller, 'take').thing('token', to, 'pocket');
+    .does(seller, 'accept').thing('token', to, 'pocket');
   if (ferry) {
     s.go(TOLLY, 'ferry.gate0', { gaze: `p:${passenger === 'jo' ? JO : KIT}`, meanwhile: 'together' });
   }

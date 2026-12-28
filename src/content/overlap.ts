@@ -10,7 +10,7 @@ import { ARI, DELL, evening, JO, KIT, NELL, RUTH, SIX_PM, TOLLY, type Driver, ty
 import { alike, KNOCK, spoken, strikes } from '../core/rhythm.ts';
 import type { Act, Part, Scene, Script } from '../core/scene.ts';
 import { hand, type World } from '../core/world.ts';
-import { aboard, bellText, CLUMP, countingIn, fourBehind, hole, joGoes, kitGoes, oneSock, payFare, rangAhead, ruthHears, ruthRings, toTheirFaces } from './evening.ts';
+import { aboard, bellText, CLUMP, countingIn, fourBehind, giveToJo, hole, joGoes, kitGoes, oneSock, payFare, rangAhead, ruthHears, ruthRings, toTheirFaces } from './evening.ts';
 import { learn, numbers, owe, told, who } from './tell.ts';
 
 const MAGS = who('mags'), OSRIC = who('osric'), LOTTIE = who('lottie'), EMMETT = who('emmett'), PRIYA = who('priya'), TEO = who('teo'), IMOGEN = who('imogen'), CASS = who('cass');
@@ -175,7 +175,7 @@ export const beside: Script = function* (s) {
     if (live) runner = s.mind('kit/token', KIT, [{ id: 'keep', say: 'Give Tolly the token' }, { id: 'give', say: 'Put it in Jo’s hand' }], () => past.bell === 'wait' ? past.token : 'keep', { knew: ['one token', 'one seat', 'the ferry waited'], touches: ['home', 'club', 'watch'] }) as Runner;
     over = runner === 'keep' ? KIT : JO; const stayer = runner === 'keep' ? JO : KIT;
     if (runner === 'keep') { payFare(s, 'ferry', 'kit'); kitGoes(s); }
-    else { s.thing('token', `p:${JO}`, 'palm').hear('tokenPass', undefined, { at: `p:${JO}` }).does(JO, 'take'); joGoes(s); }
+    else { giveToJo(s); joGoes(s); }
     if (runner === 'give') payFare(s, 'ferry', 'jo');
     s.go(over, 'ferry.next', { stance: 'sit', gaze: `p:${stayer}` });
     s.does(stayer, 'knock', { at: 'pier.rail' }).hear('wrenchRail', `On the pier ${runner === 'keep' ? 'Jo raps the rail with a wrench' : 'Kit raps the rail'}. ${spoken(beats)}.`, { at: 'pier.rail', beats: [...beats], gain: .6 }).ride('ferry', leaves, lands, 'west');

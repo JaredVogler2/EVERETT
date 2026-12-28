@@ -76,6 +76,41 @@ test('a hand lets go as soon as somebody else takes the same token', () => {
   tolly.dispose();
 });
 
+test('the hand asking for the fare takes it, including left-handed Tolly', () => {
+  for (const [name, hand] of [['tolly', 'L'], ['bram', 'R'], ['jo', 'R']] as const) {
+    const c = principal(castId(name))!, f = makeFigure({ look: c.look, age: c.age, seed: Math.imul(c.id, 2654435761) >>> 0 });
+    const token = prop('token', 'palm'), side = hand === 'L' ? 0 : 1;
+    f.place(new Vector3(), 0, name === 'bram' ? 'sit' : 'stand', .44);
+    f.act('palm', { loop: true });
+    for (let i = 0; i < 60; i++) f.update(1 / 30);
+    assert.equal(f.puppet.h, side, name + ' offers the expected hand');
+    const offered = f.offeredHand ?? 'R';
+    assert.equal(offered, hand, name + ' receives it in that palm');
+    const start = f.point(hand === 'L' ? 'handL' : 'handR');
+    f.hold(offered, token, 'palm');
+    f.act('accept');
+    f.update(0); // a paused frame before resuming
+    assert.equal(f.puppet.h, side, name + ' closes the same hand');
+    assert.equal(f.puppet.held[1 - side], null);
+    let last = token.getWorldPosition(new Vector3()), worst = 0;
+    assert.ok(last.distanceTo(start) < .12, name + ' starts on the offered hand');
+    for (let i = 0; i < 24; i++) {
+      f.update(1 / 30);
+      const next = token.getWorldPosition(new Vector3());
+      worst = Math.max(worst, next.distanceTo(last));
+      if (i === 7 || i === 20) {
+        const { gap, deep } = measure(f, hand, token);
+        assert.ok(gap.palm < .007 && deep < .005, name + ' lost contact at ' + i + ' ' + mm(gap.palm) + ', ' + mm(deep));
+      }
+      last = next;
+    }
+    assert.ok(worst < .04, name + ' jumps ' + mm(worst));
+    assert.ok(start.z - last.z > .12, name + ' draws the fare in ' + mm(start.z - last.z));
+    token.removeFromParent();
+    f.dispose();
+  }
+});
+
 test('Kit can see the fare in his palm when he opens it and after he lowers it', () => {
   const who = principal(KIT)!, camera = new PerspectiveCamera(), stage = new Group(), hands = makeHands();
   const token = prop('token', 'palm'), face = token.children[0] as Mesh, vertex = new Vector3();

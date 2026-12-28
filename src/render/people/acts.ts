@@ -111,6 +111,15 @@ export const ACTS: Record<string, Move> = {
   // ---- things passing between people
   give: act(2, { in: 0.5, out: 0.55, using: true, look: 0.5, hit: 0.62, body(p, C, t, k) { C[BEND] += 0.05 * k * glide(0.1, 0.6, t); add(p, SMILE, 0.15 * k); }, arms(p, t) { handOver(p, t, 0.62, 'palm', 'palm', true); } }),
   put: act(1.8, { in: 0.45, out: 0.5, using: true, look: 1, hit: 0.6, arms(p, t) { const s = p.h; aimAt(p, 0.1 * sg(s), 1.0, 0.42, v); const off = 0.09 * p.u * (1 - glide(0.25, 0.6, t)) + 0.10 * p.u * glide(0.9, 1.3, t); v[1] += off; v[2] -= off * 0.4; flat(p, s, v[0], v[2], v, 3); p.touch(s, p.env, v[0], v[1], v[2], 'pinch', v[3], -0.35, v[5], 0.35 * sg(s), 1, 0, sg(s) * 0.6, -0.8, -0.2, t < 0.85 ? 'pinch' : 'open'); } }),
+  // A coin has just landed. Keep the open palm under it as the wrist
+  // comes in. The fare is put away at half time, with the hand still low.
+  accept: act(1.6, { in: 0, out: .62, using: true, look: .4, hit: .48, stretch: 0,
+    arms(p, t) {
+      const s = p.h, back = glide(.11, .8, t);
+      p.hand(s, p.env, -.12 + .06 * back, -.45 - .22 * back, .84 - .47 * back,
+        -.15 - .44 * back, .06, 1, 0, -1, 0, .35, -1, -.2, 'palm');
+    },
+  }),
   take: act(1.8, { in: 0.5, out: 0.5, look: 1, hit: 0.6, arms(p, t) { const s = p.h, e = glide(0.8, 1.3, t); aimAt(p, 0.06 * sg(s), 1.05, 0.5, v); flat(p, s, v[0], v[2], v, 3); const close = glide(0.52, 0.72, t); p.touch(s, p.env, v[0], v[1], v[2], 'pinch', v[3], -0.08, v[5], 0.95 * sg(s), 0.45, 0, sg(s) * 0.5, -0.85, -0.2, 'pinch', p.A[s], 0.66); if (!p.held[s] && close < 1) { const g = p.A[s]; for (let i = 10; i < GOAL; i++) g[i] *= mix(0.42, 1, close); } if (e > 0) between(p, s, e, () => p.hand(s, p.env, -0.06, -0.52, 0.50, -0.25, 0.12, 0.95, 0.85, 0.35, 0, 0.45, -0.85, -0.3, 'pinch')); } }),
   pull: act(2.1, { in: 0.46, out: 0.5, look: 0.7, hit: 0.5, body(p, C, t, k) { const x = tug(p, t); C[PITCH] -= 0.05 * k * x; C[Y] -= 0.02 * p.u * k * x; add(p, FROWN, 0.15 * k * x); }, arms(p, t) { const s = p.h; aimAt(p, 0.08 * sg(s), 1.25, 0.48, v); const high = ramp(-0.05, 0.25, (v[1] - p.S0[s * 3 + 1]) / p.arm), x = tug(p, t) * 0.17 * p.u; flat(p, s, v[0], v[2], v, 3); v[1] -= x * mix(0.15, 1, high); v[0] -= v[3] * x * (1 - high * 0.9); v[2] -= v[5] * x * (1 - high * 0.9); p.touch(s, p.env, v[0], v[1], v[2], 'grip', mix(v[3], -0.3 * sg(s), high), high * 0.25, mix(v[5], 0.8, high), mix(0.55, 0.95, high) * sg(s), mix(0.85, 0.1, high), -0.1, sg(s) * 0.55, -0.85, -0.1, 'wrap'); } }),
   push: act(2.4, { in: 0.5, out: 0.55, twoHands: true, look: 0.8, hit: 0.5, body(p, C, t, k) { const e = glide(0.5, 1, t); C[PITCH] += 0.13 * k * e; C[Z] += 0.03 * p.u * k * e; add(p, FROWN, 0.25 * k); }, arms(p) { aimAt(p, 0, 1.2, 0.55, v); for (let i = 0; i < 2; i++) { const s = i as S; v[3] = v[0] + sg(s) * 0.085 * p.u; v[4] = v[1]; v[5] = v[2]; p.settleOn(s, p.env, v, 3, p.A[s]); p.Aw[s] = p.env; p.firm[s] = 1; } } }),

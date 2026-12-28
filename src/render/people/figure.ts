@@ -190,6 +190,10 @@ class Somebody implements Person {
   place(at: Vector3, face: number, stance: Stance = 'stand', seat?: number) { this.adopt(); const p = this.puppet, d = Math.hypot(at.x - p.x, at.z - p.z); p.place(at.x, at.y, at.z, face, stance, seat ?? SEAT[stance] ?? 0, p.since < 1.4 && d < 0.95 && Math.abs(at.y - p.y) < 0.6); if (p.since >= 1.4 || d >= 0.95) { this.at.drop(); p.at.on = false; } this.update(0); /* pose them now: somebody may look before the next update */ }
   stance(s: Stance, seat?: number, seconds = 0.8) { this.adopt(); this.puppet.stance(s, seat ?? SEAT[s] ?? 0, seconds); }
   walk(path: Vector3[], gait: Gait = 'walk', metresPerSecond?: number): number { this.adopt(); if (!path.length) return 0; const l: number[] = []; for (const p of path) l.push(p.x, p.y, p.z); const t = this.puppet.walk(l, gait, metresPerSecond); this.update(0); return t; }
+  get offeredHand(): Side | undefined {
+    const p = this.puppet;
+    return p.actName === 'palm' ? (p.h ? 'R' : 'L') : undefined;
+  }
   get walking() { return this.puppet.mode !== 0 && !this.puppet.spinning; }
   along(seconds: number | null) { this.adopt(); this.puppet.along(seconds); }
   stop() { this.adopt(); this.puppet.halt(); }
