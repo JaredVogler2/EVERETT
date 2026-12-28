@@ -236,14 +236,44 @@ await check('where it cannot work it says so, and the game goes on',async ctx=>{
 // ---- the game itself, if it has been built ----
 const game=join(repo,'dist/game');
 if(existsSync(join(game,'index.html')))for(const at of ['/','/everett/'])await check(`dist/game served from ${at}, then no network`,async ctx=>{
-  const dir=copyOf(game,'game'), listed=/\/\*LIST\*\/\s*\{/.test(existsSync(join(dir,'everett-sw.js'))?readFileSync(join(dir,'everett-sw.js'),'utf8'):''); const made=precache(dir); host.tenants.set(at,{dir});
-  const page=watch(await ctx.newPage()); await page.goto(host.base+at); await pause(1500);
-  // The game starts its worker when it is ready to. If this build does not do so yet, it is done here.
-  const own=await page.evaluate(async at=>{const own=!!(await navigator.serviceWorker.getRegistration(at)); await navigator.serviceWorker.register(at+'everett-sw.js',{scope:at}); let r; do{await new Promise(r=>setTimeout(r,100)); r=await navigator.serviceWorker.getRegistration(at);}while(!r?.active); return own;},at);
-  assert.equal(await page.evaluate(async at=>{const w=(await navigator.serviceWorker.getRegistration(at)).active, c=new MessageChannel(); w.postMessage('everett check',[c.port2]); return new Promise(r=>{c.port1.onmessage=e=>r(e.data);});},at),listOf(dir).version,'it has every file, and says which version of them');
-  const title=await page.title(); await host.stop(); const failed=[]; page.on('requestfailed',r=>failed.push(r.url())); await page.reload(); await pause(1500);
-  assert.equal(await page.title(),title); assert.ok(await page.evaluate(()=>document.body.childElementCount>0)); assert.deepEqual(failed,[]);
-  return `${made}${listed?'':', which the build did not write itself'}${own?'':', and nothing in the game calls startOffline() yet'}`;
+  // Let the real application install its own worker. Registering one here
+  // would hide a missing startup call. The reading path also leaves the
+  // model shop cold so the worker must have fetched it for a later visit.
+  const dir=copyOf(game,'game'), list=listOf(dir);
+  assert.ok(list.version && list.files.length);
+  host.tenants.set(at,{dir});
+  const page=watch(await ctx.newPage()), timeout=Number(process.env.EVERETT_TEST_TIMEOUT)||180000;
+  page.setDefaultTimeout(timeout);
+  const play=async()=>{
+    await page.locator('#door .yes').click();
+    await page.waitForFunction(()=>globalThis.everett?.frame && !everett.down);
+    return page.evaluate(async()=>({key:everett.frame.view.key,digest:await everett.link.ask({k:'digest'})}));
+  };
+  await page.goto(host.base+at+'?read');
+  const opening=await play();
+  assert.equal(opening.key,'nell/look');
+  const active=await page.evaluate(async timeout=>{
+    const ready=navigator.serviceWorker.ready.then(reg=>{
+      const channel=new MessageChannel();
+      return new Promise(resolve=>{
+        channel.port1.onmessage=e=>resolve([new URL(reg.scope).pathname,e.data]);
+        reg.active.postMessage('everett check',[channel.port2]);
+      });
+    });
+    return Promise.race([ready,new Promise(resolve=>setTimeout(()=>resolve('no active game worker'),timeout))]);
+  },timeout);
+  assert.deepEqual(active,[at,list.version]);
+  const kept=await shelves(page);
+  assert.deepEqual(Object.values(kept),[expected(at,dir)],'all the original bytes, including the lazy workers');
+  const title=await page.title(),failed=[];
+  await host.stop();
+  page.on('requestfailed',r=>failed.push(r.url()));
+  const answer=await page.reload();
+  assert.ok(answer?.fromServiceWorker(),'the offline worker supplied the page');
+  assert.deepEqual(await play(),opening);
+  assert.equal(await page.title(),title);
+  assert.deepEqual(failed,[]);
+  return list.files.length+' files, version '+list.version+', '+opening.key+' '+opening.digest;
 });
 else if(!only)console.log('note  there is no dist/game yet, so only the tiny site was tried');
 
