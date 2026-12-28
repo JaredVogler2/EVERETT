@@ -76,7 +76,7 @@ const that = (pilot: EveningChoices['pilot'], runner: EveningChoices['runner'], 
 export const TWICE: readonly Twice[] = [
   { seed: 8, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 20, place: 'works', told: 'here' },
   { seed: 1, c: that('wait', 'give', 'leave'), key: TOKEN, other: 'keep', year: 21, place: 'home:25', told: 'here' },
-  { seed: 14, c: that('wait', 'give', 'hold'), key: BELL, other: 'sail', year: 20, place: 'home:2', told: 'here' },
+  { seed: 19, c: that('wait', 'give', 'hold'), key: TOKEN, other: 'keep', year: 29, place: 'home:2', told: 'here' },
   { seed: 14, c: that('wait', 'give', 'hold'), key: BELL, other: 'sail', year: 30, place: 'playSquare', told: 'here' },
   { seed: 1, c: that('wait', 'keep', 'leave'), key: GATE, other: 'hold', year: 18, place: 'kitchen', told: 'here' },
   { seed: 8, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 21, place: 'square', what: 'bench', name: 'Konrad Oyelaran', told: 'here' },

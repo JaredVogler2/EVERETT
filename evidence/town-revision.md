@@ -315,3 +315,34 @@ node --test --test-isolation=none --test-concurrency=1 test/town/window.test.ts 
 33/33 transport tests passed, including the reconstructed window across a move and a load. Two separate comparisons matched the old implementation in all 12 paired advances of five years in each run, alternating which ran first. Three seed 11 pairs, then seeds 1, 7, 19, 63, 102, 132, 4, 77, 111 with Bram called away on day 3 after looking at the departures. Compared final population and digest in every case. On the absence runs compared trips, manifests, launch attendance and Bram's whereabouts on 11 dates, including a forecast beyond the stopping point.
 
 Node 24.22.3, Linux virtual AMD EPYC 9V74, four CPUs of quota shared with other tests. Omit the first two seed 11 pairs as warmup. Mean process CPU milliseconds per advance, including garbage collection, went from 2551.5 to 2200.7 in the trial (9/10 faster) and from 2819.5 to 2283.5 on the repeat with the checked-in driver (8/10 faster). Substantial spread, including regressions at seed 63 in the first and seeds 19 and 132 in the second. These figures describe the process's work. The wall-time budget in `test/town/time.test.ts` remains a separate check.
+
+## Ten addresses checked again under rules 13
+
+`node tools/twice.ts` caught one obsolete example. In town 14, year 20,
+sailing instead of waiting left the rooms above the bait shop in use both
+ways. Neither record supplied the old chain. Kept town 14 for the swings
+and looked for an actual pair at the same address. The new third entry
+changes the fare in town 19. Only the example changed. No event, rate or
+rule of the town changed to make this work.
+
+| No. | Town | Year | First three answers | Change | First history / other history | Exclusive links in each history, counted as events |
+| ---: | ---: | ---: | --- | --- | --- | ---: |
+| 1 | 8 | 20 | wait give leave | Ruth holds | Northwater Air / boarded cooperative | 10 / 0 |
+| 2 | 1 | 21 | wait give leave | Kit keeps | House 25 empty / occupied | 10 / 0 |
+| 3 | 19 | 29 | wait give hold | Kit keeps | Rooms above bait shop empty / occupied | 15 / 0 |
+| 4 | 14 | 30 | wait give hold | Nell sails | Swings at the square / no play lot | 4 / 0 |
+| 5 | 1 | 18 | wait keep leave | Ruth holds | Union kitchen used / empty | 14 / 0 |
+| 6 | 8 | 21 | wait give leave | Ruth holds | Third bench for Konrad Oyelaran / two benches | 8 / 0 |
+| 7 | 2 | 23 | sail give leave | Ruth holds | Truong Hats / Ueda Hats, both offered | 11 / 11 |
+| 8 | 8 | 18 | wait give leave | Ruth holds | House 14 empty with ramp / empty without it | 4 / 0 |
+| 9 | 2 | 25 | sail keep leave | Ruth holds | House 3 empty / occupied | 10 / 0 |
+| 10 | 2 | 23 | sail give leave | Ruth holds | House 27 empty / occupied | 8 / 9 |
+
+All ten held on the repeat. Zero means there was no complete exclusive
+chain under the test in that direction. It does not mean nothing
+happened. The guard requires a different visible fact and at least one
+chain made entirely of events unique to that side, through a person
+outside the principal cast, back to the changed decision. The 17 tests
+in `test/came-seen.test.ts` and `test/loom.test.ts` passed together on Node
+24.22.3. The longest display chain ran to 18 rows. Of 85 adjacent pairs,
+82 shared at least one word.
