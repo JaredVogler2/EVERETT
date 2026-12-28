@@ -83,5 +83,5 @@ export const TWICE: readonly Twice[] = [
   { seed: 2, c: that('sail', 'give', 'leave'), key: GATE, other: 'hold', year: 23, place: 'hats', told: 'both' },
   { seed: 8, c: that('wait', 'give', 'leave'), key: GATE, other: 'hold', year: 18, place: 'home:14', what: 'ramp', told: 'here' },
   { seed: 2, c: that('sail', 'keep', 'leave'), key: GATE, other: 'hold', year: 25, place: 'home:3', told: 'here' },
-  { seed: 2, c: that('sail', 'give', 'leave'), key: GATE, other: 'hold', year: 30, place: 'home:5', told: 'both' },
+  { seed: 2, c: that('sail', 'give', 'leave'), key: GATE, other: 'hold', year: 23, place: 'home:27', told: 'both' },
 ];

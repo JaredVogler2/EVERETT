@@ -1,0 +1,10 @@
+holds  1 town 8, wait give leave, ruth/gate hold, year 20, works: used, NORTHWATER AIR | boarded, BELLWETHER AIR WORKS COOPERATIVE | steps 10 0
+holds  2 town 1, wait give leave, kit/token keep, year 21, home:25: empty, - | used, - | steps 10 0
+holds  3 town 14, wait give hold, nell/bell sail, year 20, home:2: empty, - | used, - | steps 11 0
+holds  4 town 14, wait give hold, nell/bell sail, year 30, playSquare: used, NOBODY OVER TWELVE. THIS MEANS YOU, swings | never, - | steps 4 0
+holds  5 town 1, wait keep leave, ruth/gate hold, year 18, kitchen: used, UNION KITCHEN | empty, UNION KITCHEN | steps 14 0
+holds  6 town 8, wait give leave, ruth/gate hold, year 21, square: used, -, Yetunde Heyward, Manuela Arceneaux, Konrad Oyelaran | used, -, Yetunde Heyward, Manuela Arceneaux | steps 8 0
+holds  7 town 2, sail give leave, ruth/gate hold, year 23, hats: offered, TRUONG HATS | offered, UEDA HATS | steps 11 11
+holds  8 town 8, wait give leave, ruth/gate hold, year 18, home:14: empty, -, ramp | empty, - | steps 4 0
+holds  9 town 2, sail keep leave, ruth/gate hold, year 25, home:3: empty, - | used, - | steps 10 0
+holds  10 town 2, sail give leave, ruth/gate hold, year 23, home:27: empty, - | used, - | steps 8 9
