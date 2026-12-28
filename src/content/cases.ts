@@ -275,29 +275,125 @@ const paidCash: Finder = (w, me) => {
     settled(s, me, o.id, id, a !== 'need'); if (a === 'chair') { s.say(me, 'That’s worth more than I lent you.').say(o.id, 'It *is*, isn’t it.'); mark(w, me, 'chair', o.id); both(s, o.id, me, 10, 12, -14); } else if (a === 'let') { s.rest(.6).say(o.id, 'The—oh.').rest(1).say(o.id, 'You’re doing the thing again. You’re *lying*.').say(me, 'Mind the step.'); both(s, o.id, me, 16, 20, -10); recall(s, o.id, me, 85, `${first(w, me)} said “what money?”`); } else { s.rest(1).say(o.id, 'Right. No. You’re right.').think(`${h.S} ${does(o, 'takes', 'take')} the chair away with ${h.o}.`); both(s, o.id, me, -12, -14, 24); } return o.id;
   } };
 };
-const SAID: Record<string, (n: string) => string> = { 'has parted from somebody': n => `${n}’s sleeping on a friend’s couch`, 'is with somebody': n => `${n}’s seeing somebody`, 'was let go': n => `they let ${n} go`, 'was put out': n => `${n}’s lost the apartment`, 'broke a promise': n => `${n} doesn’t pay people back` };
-const YOU: Record<string, string> = { 'has parted from somebody': 'you’re on a couch', 'is with somebody': 'you’re seeing somebody', 'was let go': 'they let you go', 'was put out': 'you’ve lost the apartment', 'broke a promise': 'you don’t pay people back' };
+// A report can establish a separation. It cannot tell you where one of
+// them slept that night. Keep the second speaker's guess in a question.
+const NEWS: Record<string, { heard: (n: string) => string; ask: string; guess: string; reply: string; correct: (n: string) => string; admit: string }> = {
+  'has parted from somebody': {
+    heard: n => `${n} split up with somebody`, ask: 'you two split up',
+    guess: 'Which one had to move out?', reply: 'We did. I’m keeping the rest between us.',
+    correct: () => 'I said they split up. I don’t know who lives where.',
+    admit: 'I had the bags packed in my head.',
+  },
+  'is with somebody': {
+    heard: n => `${n}’s seeing somebody`, ask: 'you’re seeing somebody',
+    guess: 'Did you say they’d set a date?', reply: 'I am. Don’t go asking me for a name.',
+    correct: () => 'A date? I don’t even know a name.',
+    admit: 'I put a ring on it pretty quick, didn’t I?',
+  },
+  'was let go': {
+    heard: n => `they let ${n} go`, ask: 'they let you go',
+    guess: 'Was it the whole shift?', reply: 'They did. I’d like to tell the next person myself.',
+    correct: n => `I said ${n}. That’s one name.`,
+    admit: 'And here I had the whole shift out on the curb.',
+  },
+  'was put out': {
+    heard: n => `${n} got put out`, ask: 'you got put out',
+    guess: 'Did you say they changed the locks?', reply: 'Yes. If you hear of a place, come find me.',
+    correct: () => 'I didn’t say a word about the locks.',
+    admit: 'Funny. I could see the key going round and round.',
+  },
+  'broke a promise': {
+    heard: n => `${n} went back on a promise`, ask: 'you went back on a promise',
+    guess: 'Was it money you said?', reply: 'I did. That’s between me and the one I promised.',
+    correct: () => 'I said a promise. You put the money in.',
+    admit: 'I was going to ask how much.',
+  },
+};
 const rumor: Finder = (w, me) => {
-  const b = w.town.beliefs(me).filter(x => x.from && x.sure < 80 && w.t - x.t < 200 * DAY).map(x => ({ b: x, f: w.town.fact?.(x.fact) })).find(x => x.f && SAID[x.f.what] && alive(w, x.f.subject) && x.f.subject !== me && !person(w, me).household.includes(x.f.subject)); if (!b) return;
-  const f = b.f!, sub = person(w, f.subject), asks = near(w, me, (t, o) => t.to !== sub.id && t.to !== b.b.from && o.age > 11)[0]?.to; if (!asks) return; const from = first(w, b.b.from), h = how(sub), line = SAID[f.what](sub.first), doubt = b.b.sure < 45;
-  const heard = b.b.via === 'phone' ? `${from} told me over the phone.` : b.b.via === 'room' ? `${from} told me in person.` : `I had it from ${from}.`;
-  return { id: 'rumor', who: sub.id, weight: 42, when: OFF, say: `${first(w, asks)}’s got hold of something`, aside: `${heard} ${doubt ? 'I wouldn’t swear to it.' : 'It sounds right to me.'}`, on: `p:${asks}`, *play(s) {
-    s.cut('shelter', me, 'shelter.b', { look: `p:${asks}` }).put(asks, 'shelter.bench', { stance: 'sit', gaze: `p:${me}` }); meet(s, asks); s.say(asks, `You know ${sub.first} ${sub.last}.`, { to: me }).say(me, 'A bit.').say(asks, `Is it true ${line}?`);
-    const { a } = yield* s.ask('rumor', [weigh('tell', 'Say what I heard', `p:${asks}`, 'talk', `It’s what ${from} said.`), weigh('dont', '“You’d have to ask them.”', 'shelter.sign', 'leave', `${first(w, asks)}’ll take that as a yes.`), weigh('go', `Go and ask ${sub.first}`, 'rise.foot', 'walk', 'It’s right out of my way.')], { self: temper(w, me).caution > 5 ? 'dont' : 'tell', touches: ['rumor', 'trust'] });
-    if (a === 'tell') { s.say(me, `That’s what ${from} said.`).say(asks, 'I *knew* it. Well, I didn’t. But I will have.'); w.town.tell({ k: 'tell', from: me, to: asks, fact: b.b.fact, sure: b.b.sure }); feel(s, sub.id, me, -6, -2, 4); mark(w, me, 'said', `${sub.id}|${f.what}|${today(w)}`); }
-    else if (a === 'dont') s.say(asks, 'Oh. So it *is*.').say(me, 'I didn’t say that.').say(asks, 'No. You were very good about it.');
-    else { s.cut('front', me, 'front.c7', { look: `p:${sub.id}` }).put(sub.id, 'front.c6', { act: 'sweep', gaze: `p:${me}` }); meet(s, sub.id); s.say(me, `People are saying ${YOU[f.what]}.`, { to: sub.id }).rest(1).say(sub.id, b.b.value === f.value ? say1(w, 'true', sub.id, me, ['People are quick. I only found out myself on Monday.', 'Well. They’re right. I’d have liked to be the one who said.', 'It’s true. Do you want to know the worst part? I’m sleeping much better.']) : 'Are they? Then I’ve missed something.').rest(.6).say(sub.id, 'You’re the first one who asked *me*.'); both(s, sub.id, me, 14, 14, -2); recall(s, sub.id, me, 50, `${first(w, me)} asked me, and not everybody else.`); }
-    return sub.id;
+  const report = w.town.beliefs(me)
+    .filter(b => b.from && b.value === 1 && b.sure < 80 && w.t - b.t < 200 * DAY)
+    .map(b => ({ b, f: w.town.fact?.(b.fact) }))
+    .find(({ f }) => f && Object.hasOwn(NEWS, f.what) && alive(w, f.subject) && f.subject !== me && !person(w, me).household.includes(f.subject));
+  if (!report) return;
+  const { b } = report, f = report.f!, sub = person(w, f.subject), topic = NEWS[f.what];
+  const asks = near(w, me, (t, o) => t.to !== sub.id && t.to !== b.from && o.age > 11)[0]?.to;
+  if (!asks) return;
+  const from = first(w, b.from), line = topic.heard(sub.first), doubt = b.sure < 45;
+  const heard = b.via === 'phone' ? `${from} told me over the phone.` : b.via === 'room' ? `${from} told me in person.` : `I had it from ${from}.`;
+  return { id: 'rumor', who: sub.id, weight: 42, when: OFF, say: `${first(w, asks)} asks about ${sub.first}`, aside: `${heard} ${doubt ? 'I wouldn’t swear to it.' : 'It sounds right to me.'}`, on: `p:${asks}`, *play(s) {
+    s.cut('shelter', me, 'shelter.b', { look: `p:${asks}` }).put(asks, 'shelter.bench', { stance: 'sit', gaze: `p:${me}` });
+    meet(s, asks);
+    const opening = tieTo(w, asks, me)?.kind === 'parent' ? `${mine(w, asks, me)}, how’s` : 'How’s';
+    s.say(asks, `${opening} ${sub.first} ${sub.last} making out?`, { to: me }).rest(.5)
+      .think(`${from} told me ${line}.`);
+    const { a } = yield* s.ask('rumor', [
+      weigh('tell', 'Say what I heard', `p:${asks}`, 'talk', `It’s what ${from} said.`),
+      weigh('dont', '“You’d have to ask them.”', 'shelter.sign', 'leave', `${first(w, asks)} might take that as a yes.`),
+      weigh('go', `Go and ask ${sub.first}`, 'rise.foot', 'walk', 'It’s right out of my way.'),
+    ], { self: temper(w, me).caution > 5 ? 'dont' : 'tell', touches: ['rumor', 'trust'] });
+    if (a === 'tell') {
+      s.say(me, `${from} said ${line}.`, { to: asks }).say(me, doubt ? 'I wouldn’t put my name to it.' : 'That’s all I heard.');
+      const told = w.town.tell({ k: 'tell', from: me, to: asks, fact: b.fact, sure: b.sure, spot: 'shelter' });
+      if (told.ok) mark(w, me, 'said', `${sub.id}|${f.what}|${today(w)}|${told.event}`);
+      s.say(asks, 'I’ll keep your name out of it.');
+    } else if (a === 'dont') {
+      s.say(me, 'You’d have to ask them.').say(asks, 'Oh. So there *is* something.').say(me, 'I didn’t say that.');
+    } else {
+      s.cut('front', me, 'front.c7', { look: `p:${sub.id}` }).put(sub.id, 'front.c6', { act: 'sweep', gaze: `p:${me}` });
+      meet(s, sub.id);
+      const firsthand = w.town.beliefs(sub.id).find(x => x.root === b.root && !x.from);
+      const reply = !firsthand ? 'Who told you that?' : firsthand.value === b.value ? topic.reply : 'No. Somebody’s got that wrong.';
+      s.say(me, `I heard ${topic.ask}. Is that right?`, { to: sub.id }).rest(1).say(sub.id, reply);
+      if (firsthand) w.town.tell({ k: 'tell', from: sub.id, to: me, fact: firsthand.fact, spot: 'frontNorth' });
+      both(s, sub.id, me, 14, 14, -2);
+      recall(s, sub.id, me, 50, `${first(w, me)} came and asked me.`);
+    }
+    return a === 'go' ? sub.id : asks;
   } };
 };
-/** What I said, back again, with bits on. */
+
+// A later conversation needs an actual listener. Older saves remember
+// the day and topic. Recover a unique telling from that day's journal.
+function listener(w: World, me: Pid, subject: Pid, what: string, day: number, receipt?: string) {
+  const since = day * DAY, until = since + DAY - 1;
+  const entries = receipt ? [w.town.event(Number(receipt))] : w.town.events({ who: me, kinds: ['told'], since, until });
+  const heard = entries.filter(e => {
+    if (!e || e.kind !== 'told' || !e.n || e.who[0] !== me || e.who.length !== 2 || e.t < since || e.t > until) return false;
+    const f = w.town.fact?.(e.n);
+    return f && f.subject === subject && f.what === what && e.why.includes(f.root);
+  });
+  return heard.length === 1 ? heard[0]!.who[1] : undefined;
+}
 const round: Finder = (w, me) => {
-  const [sub, what, day] = String(flag(w, me, 'said') ?? '').split('|'); if (!sub || today(w) - Number(day) < 3 || !alive(w, Number(sub))) return; const x = Number(sub), o = person(w, x), t = near(w, me, (q, y) => q.to !== x && y.age > 11)[1]?.to; if (!t || !SAID[what]) return; const more = pick(['with a dentist', 'and it’s the second time', 'in a *tent*', 'and there’s a boat involved', 'and everybody knew but us'], w.seed, 'more', x, me);
-  return { id: 'round', who: x, weight: 64, when: OFF, say: `${first(w, t)} says keep this to myself`, on: `p:${t}`, *play(s) {
-    s.cut('landing', me, 'rail.4', { look: `p:${t}` }).put(t, 'rail.3', { gaze: `p:${me}` }).say(t, `You didn’t get this from me. ${cap(SAID[what](o.first))}, ${more}.`, { to: me }).think('That’s mine. That’s the one I said. Somebody’s put a hat on it.');
-    const { a } = yield* s.ask('round', [weigh('own', '“It was me that said it.”', `p:${t}`, 'talk', 'There wasn’t a dentist, or a boat, or whatever it is now.'), weigh('nod', '“Is that so?”', 'landing.water', 'look', 'It’ll have a horse in it by Friday.'), weigh('tell', `Go and tell ${o.first}`, 'rise.foot', 'walk', `${how(o).S}’ll have heard. ${how(o).S}’ll have heard all of it.`)], { self: temper(w, me).pride > 5 ? 'nod' : 'own', touches: ['rumor', 'trust'] });
-    mark(w, me, 'said', ''); if (a === 'own') { s.rest(.8).say(t, 'And the rest of it?').say(me, 'I don’t know where that came from.').say(t, 'Oh, that was me. It seemed a bit thin.'); both(s, t, me, 8, 8, 0); } else if (a === 'nod') { s.say(t, 'You look peaky.').say(me, 'It’s the light.'); feel(s, x, me, -6, -4, 10); }
-    else { s.cut('front', me, 'front.c7', { look: `p:${x}` }).put(x, 'front.c6', { act: 'fold', gaze: `p:${me}` }).say(me, 'That was me. What they’re saying.', { to: x }).rest(1.6).say(x, temper(w, x).pride > 5 ? 'I know. I’ve been waiting to see if you’d come up here.' : 'I quite like the new bits, actually.'); both(s, x, me, 6, 4, temper(w, x).pride > 5 ? -8 : -16); } return x;
+  const [sub, what, when, receipt] = String(flag(w, me, 'said') ?? '').split('|');
+  const x = Number(sub), day = Number(when);
+  if (!sub || !Number.isInteger(day) || today(w) - day < 3 || !alive(w, x) || !Object.hasOwn(NEWS, what)) return;
+  const t = listener(w, me, x, what, day, receipt);
+  if (!t || t === x || !alive(w, t)) return;
+  const o = person(w, x), topic = NEWS[what], correction = topic.correct(o.first);
+  return { id: 'round', who: x, weight: 64, when: OFF, say: `${first(w, t)} has one more question`, on: `p:${t}`, *play(s) {
+    s.cut('landing', me, 'rail.4', { look: `p:${t}` }).put(t, 'rail.3', { gaze: `p:${me}` })
+      .say(t, `When you said ${topic.heard(o.first)}…`, { to: me }).rest(.6).say(t, topic.guess)
+      .think('I never said that part.');
+    const { a } = yield* s.ask('round', [
+      weigh('own', 'Set it straight', `p:${t}`, 'talk', `“${correction}”`),
+      weigh('nod', 'Let it stand', 'landing.water', 'look', 'It’ll have a horse in it by Friday.'),
+      weigh('tell', `Go and tell ${o.first}`, 'rise.foot', 'walk', `I owe ${how(o).o} that much.`),
+    ], { self: temper(w, me).pride > 5 ? 'nod' : 'own', touches: ['rumor', 'trust'] });
+    mark(w, me, 'said', '');
+    if (a === 'own') {
+      s.say(me, correction, { to: t }).rest(.8).say(t, topic.admit);
+      both(s, t, me, 8, 8, 0);
+    } else if (a === 'nod') {
+      s.say(t, 'I thought that was what you meant.');
+      feel(s, t, me, -6, -4, 10);
+    } else {
+      s.cut('front', me, 'front.c7', { look: `p:${x}` }).put(x, 'front.c6', { act: 'fold', gaze: `p:${me}` })
+        .say(me, `I talked about you to ${first(w, t)}. At the bus stop.`, { to: x }).rest(1.6)
+        .say(x, temper(w, x).pride > 5 ? 'Did you run out of things to say about yourself?' : 'Next time, send them up here.');
+      both(s, x, me, 6, 4, temper(w, x).pride > 5 ? -8 : -16);
+    }
+    return a === 'tell' ? x : t;
   } };
 };
 const going: Finder = (w, me) => {
@@ -446,10 +542,51 @@ const post: Finder = (w, me) => {
 const classmate: Finder = (w, me) => {
   const v = person(w, me); if (v.age > 17 || v.age < 6 || v.job) return; const x = near(w, me, (_t, o) => Math.abs(o.age - v.age) < 3 && !v.household.includes(o.id))[0]?.to ?? w.town.living().find(q => q !== me && Math.abs(person(w, q).age - v.age) < 2 && !v.household.includes(q)); if (!x) return; const o = person(w, x), h = how(o);
   return { id: 'classmate', who: x, weight: 50, when: WORK, say: `${o.first}’s got a secret`, on: `p:${x}`, *play(s) {
-    room(s, me, 'class', x); s.put(x, 'room.them', { stance: 'sit', gaze: `p:${me}` }); meet(s, x); const bad = w.town.beliefs(x).map(b => w.town.fact?.(b.fact)).find(f => f && SAID[f.what] && v.household.includes(f.subject)); if (bad) s.say(x, `My mom says ${SAID[bad.what](mine(w, me, bad.subject)).replace(/^they let (\S+) go/, 'they let your $1 go')}.`, { to: me, how: 'whispering', via: 'low' }); else s.say(x, `I’m going to tell you something and you’ve got to swear on your *life*.`, { to: me }).say(x, 'I can’t do nines.');
+    room(s, me, 'class', x);
+    s.put(x, 'room.them', { stance: 'sit', gaze: `p:${me}` });
+    meet(s, x);
+    const report = w.town.beliefs(x).filter(b => b.value === 1)
+      .map(b => ({ b, f: w.town.fact?.(b.fact) }))
+      .find(({ f }) => f && Object.hasOwn(NEWS, f.what) && v.household.includes(f.subject));
+    const bad = report?.f;
+    if (bad) {
+      const topic = NEWS[bad.what], name = ofMine(w, me, bad.subject).replace(/^my /, 'your ');
+      const line = bad.subject === me ? topic.ask : topic.heard(name);
+      s.say(x, `Is it true ${line}?`, { to: me, how: 'whispering', via: 'low' });
+      w.town.tell({ k: 'tell', from: x, to: me, fact: bad.id, spot: 'school' });
+    } else {
+      s.say(x, 'I’m going to tell you something and you’ve got to swear on your *life*.', { to: me }).say(x, 'I can’t do nines.');
+    }
     const { a } = yield* s.ask('classmate', bad ? [weigh('so', '“So?”', `p:${x}`, 'talk', 'My ears have gone hot.'), weigh('no', '“That’s not true.”', `p:${x}`, 'talk', 'I don’t know if it’s true.'), weigh('home', 'Ask at home', 'room.door', 'walk')] : [weigh('trick', 'Show them the finger trick', `p:${x}`, 'signal', 'It’s *my* trick.'), weigh('me', '“Nor can I.”', `p:${x}`, 'talk', 'I can.'), weigh('tell', 'Tell the teacher', 'room.door', 'signal', 'I swore.')], { self: bad ? 'so' : 'trick', touches: ['school', 'trust'] });
-    if (bad) { if (a === 'so') { s.rest(.8).say(x, 'So nothing. Do you want half of this?'); both(s, x, me, 8, 14, 0); } else if (a === 'no') { s.say(x, 'It *is*.').think('We don’t talk till lunch. It’s the longest we’ve ever gone.'); both(s, x, me, -6, -6, 14); } else { const up = v.household.find(q => alive(w, q) && person(w, q).age > 18); if (up) { s.cut('home', me, 'home.door', { look: `p:${up}` }); homeOf(s, me); s.put(up, 'home.table', { stance: 'sit', gaze: `p:${me}` }).say(me, `${o.first} says something.`, { to: up }).rest(1.4).say(up, `Come here. No, *here*. It’s true, and it’s all right. Those are both real.`); both(s, up, me, 14, 18, -8); return up; } } }
-    else if (a === 'trick') { s.think('Hold up ten. Put one down. Read what’s left.').say(x, 'It was in my *hands*?'); both(s, x, me, 14, 18, 0); recall(s, x, me, 90, `${v.first} showed me nines.`); } else if (a === 'me') { s.say(x, 'Really? You always get them right.').say(me, 'I look at yours.').rest(.6).say(x, 'Mine are *wrong*.'); both(s, x, me, 6, 16, 0); } else { s.think(`${h.S} ${does(o, 'doesn’t', 'don’t')} look at me. ${h.S} ${does(o, 'looks', 'look')} at ${h.p} hands.`); both(s, x, me, -18, -14, 24); } return x;
+    if (bad) {
+      if (a === 'so') {
+        s.rest(.8).say(x, 'So nothing. Do you want half of this?');
+        both(s, x, me, 8, 14, 0);
+      } else if (a === 'no') {
+        s.say(x, 'Well, that’s what I heard.').think('We don’t talk till lunch. It’s the longest we’ve ever gone.');
+        both(s, x, me, -6, -6, 14);
+      } else {
+        const adults = v.household.filter(q => q !== me && alive(w, q) && person(w, q).age >= 18);
+        const up = adults.includes(bad.subject) ? bad.subject : adults[0];
+        if (up) {
+          s.cut('home', me, 'home.door', { look: `p:${up}` });
+          homeOf(s, me);
+          const topic = NEWS[bad.what], line = up === bad.subject ? topic.ask : topic.heard(mine(w, me, bad.subject));
+          s.put(up, 'home.table', { stance: 'sit', gaze: `p:${me}` })
+            .say(me, `${o.first} asked if ${line}.`, { to: up }).rest(1.4);
+          const knew = w.town.beliefs(up).find(b => b.root === bad.root && !b.from);
+          if (knew) {
+            s.say(up, knew.value === report.b.value ? 'It’s true. How long have you been carrying that around in school?' : 'No, honey. Somebody’s got that wrong.');
+            w.town.tell({ k: 'tell', from: up, to: me, fact: knew.fact, spot: v.home?.spot });
+          } else {
+            s.say(up, 'I don’t know, honey.').rest(.8).say(up, 'Come sit down. We’ll ask together.');
+          }
+          both(s, up, me, 14, 18, -8);
+          return up;
+        }
+        s.think('There’s nobody here to ask. I do my nines on my fingers.');
+      }
+    } else if (a === 'trick') { s.think('Hold up ten. Put one down. Read what’s left.').say(x, 'It was in my *hands*?'); both(s, x, me, 14, 18, 0); recall(s, x, me, 90, `${v.first} showed me nines.`); } else if (a === 'me') { s.say(x, 'Really? You always get them right.').say(me, 'I look at yours.').rest(.6).say(x, 'Mine are *wrong*.'); both(s, x, me, 6, 16, 0); } else { s.think(`${h.S} ${does(o, 'doesn’t', 'don’t')} look at me. ${h.S} ${does(o, 'looks', 'look')} at ${h.p} hands.`); both(s, x, me, -18, -14, 24); } return x;
   } };
 };
 /** You are the one who remembers now. */

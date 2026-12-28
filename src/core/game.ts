@@ -24,6 +24,8 @@ export interface Rig {
   town: (seed: number) => TownApi;
   open: (packed: object) => TownApi;
   content: string;
+  /** Answers whose consequences need to be played again when the content changes. */
+  replayOnUpgrade?: (cmd: Cmd) => boolean;
   /** Bring forward the text in a verified copy of an older scene boundary. */
   reviseStory?: (story: World['story']) => void;
   /** Scenes that can also open a history of their own, and what each has to be told about the one it is leaving. */
@@ -353,7 +355,8 @@ export class Game {
       if (b.start && !rig.scenes[b.start.scene]) throw new RangeError('This save opens with a scene that is not here');
       g.branches.set(b.id, copyBranch(b));
       const stops: Stop[] = [dawn(first, b.start)], s = shelves[b.id];
-      if (s && s.at <= b.log.length && s.said === said(doc.seed, b, s.at)) {
+      const replay = s && doc.content !== rig.content && rig.replayOnUpgrade && b.log.slice(0, s.at).some(rig.replayOnUpgrade);
+      if (s && !replay && s.at <= b.log.length && s.said === said(doc.seed, b, s.at)) {
         const world = unpackWorld(s.world, rig.town, rig.open);
         // Check the unaltered record by the rules it was lived under.
         if (world.digest(doc.rules) === s.sum) {

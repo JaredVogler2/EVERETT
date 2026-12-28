@@ -85,3 +85,12 @@ test('two kitchens in one district stay distinct, including after a query', () =
   }
   assert.ok(pairs);
 });
+
+test('a made-up meeting place cannot pass a story or change a relationship', () => {
+  const t = small(7), fact = report(t), before = t.digest();
+  for (const spot of ['__proto__', 'constructor', 'pier by the bait shop'] as const) {
+    // @ts-expect-error malformed command at the import boundary
+    assert.equal(t.tell({ k: 'tell', from: JO, to: NELL, fact, spot }).ok, false);
+    assert.equal(t.digest(), before);
+  }
+});

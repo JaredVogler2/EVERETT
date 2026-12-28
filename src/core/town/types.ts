@@ -41,7 +41,7 @@ export type Order =
   | { k: 'loan'; cents: number; by: Pid }
   | { k: 'promise'; from: Pid; to: Pid; what: string; due: number }
   | { k: 'settle'; promise: number; kept: boolean }
-  | { k: 'tell'; from: Pid; to: Pid; fact: number; sure?: number }
+  | { k: 'tell'; from: Pid; to: Pid; fact: number; sure?: number; /** A conversation staged in person. */ spot?: SpotId }
   | { k: 'fact'; subject: Pid; what: string; value: number; seenBy: Pid[] }
   | { k: 'feel'; who: Pid; about: Pid; trust?: number; warmth?: number; strain?: number }
   /** `first` is for a first day. `keeps` is whoever has to stay on until they come: somebody of that first name who does the same work there, or failing that whoever's hours end nearest before. */

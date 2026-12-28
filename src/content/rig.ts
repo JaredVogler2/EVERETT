@@ -31,4 +31,7 @@ const reviseStory: Rig['reviseStory'] = story => {
   const first = story.keepsakes.tin?.trail[0];
   if (first?.to === 'gate' && first.how === 'Gus filled it, and after that somebody always did.') first.how = TOKEN_TIN;
 };
-export const rig = (): Rig => ({ scenes: SCENES, town: settled, open: p => open(p), content: CONTENT, retrace, reviseStory, doors: { beside: w => ({ past: pastOf(w) }) } });
+// Before evening-10, gossip could change the feelings of somebody who
+// wasn't there. Rebuild those days from the choices, including later visits.
+const replayOnUpgrade: Rig['replayOnUpgrade'] = c => /^life(?:~\d+)?\/(?:rumor|round|classmate)(?:#\d+)?$/.test(c.k);
+export const rig = (): Rig => ({ scenes: SCENES, town: settled, open: p => open(p), content: CONTENT, retrace, reviseStory, replayOnUpgrade, doors: { beside: w => ({ past: pastOf(w) }) } });
