@@ -76,7 +76,8 @@ for (const pilot of ['sail', 'wait']) for (const fare of ['keep', 'give']) test(
   if (pilot === 'wait') {
     const clear = beats.findIndex(b => b.b === 'go' && b.who === TOLLY && b.to === 'ferry.gate0');
     assert.ok(away < clear && clear < reach('ferry.next'));
-    if (fare === 'give') assert.ok(reach('pier.pay') >= 0 && reach('pier.pay') < paid);
+    const mark = fare === 'give' ? 'pier.pay' : 'pier.kitPay';
+    assert.ok(reach(mark) >= 0 && reach(mark) < paid, 'Step within reach of Tolly before paying');
   } else {
     assert.ok(reach('launch.pay') >= 0 && reach('launch.pay') < paid, 'Walk up to the helm with the token');
     assert.ok(away < reach('launch.seat1'), 'Then sit under the umbrella');

@@ -924,3 +924,59 @@ test('answering the call while Osric’s bare feet are being made keeps his plac
   assert.deepEqual(changed, [c.look.feet, 'barefoot', 'barefoot']);
   actors.dispose();
 });
+
+// Four views from Kit's eye at the instant of release. The open hand
+// is nearer at Tolly, lower at the seated helmsman. Ray test the final
+// skinned sleeve and fingers against the whole fall, including halfway.
+test('Kit turns the brass face toward us and leaves a clear drop to the other palm', async () => {
+  const who = principal(KIT)!, stage = new Group(), hands = makeHands(), token = prop('token', 'palm');
+  hands.dress(who.look, who.age, Math.imul(who.id, 2654435761) >>> 0);
+  const lens = new PerspectiveCamera(58, 16 / 9, .03, 600);
+  hands.camera = lens;
+  stage.add(hands.root, lens);
+  const mesh = hands.arm('R').mesh, triangles = mesh.geometry.index!.array;
+  const skin = new Skin({ mesh, root: mesh, triangles: triangles.length / 3 });
+  const vertices = Array.from({ length: mesh.geometry.getAttribute('position').count }, () => new Vector3());
+  const item = new Vector3(), hit = new Vector3(), ray = new Ray();
+  const routes = [
+    [-.645, -.52, -.427, -.834, -.379, -.400],
+    [-.595, -.50,  .347, -.841, -.344,  .418],
+    [-.538, -.57,  .366, -.780, -.512,  .360],
+    [ .375, -.494, .292,  .742, -.433,  .511],
+  ];
+  for (const [x, y, z, fx, fy, fz] of routes) {
+    const palm = new Vector3(x, y, z), pulse = new Pulse();
+    lens.lookAt(fx, fy, fz);
+    stage.updateMatrixWorld(true);
+    const tick = () => { hands.update(1 / 30); stage.updateMatrixWorld(true); hands.tie(); };
+    hands.hold('R', token, { near: true, tilt: [.5, 0, 0] });
+    for (let i = 0; i < 45; i++) tick();
+    const other = { body: { group: stage }, fig: { offeredHand: 'R', point: () => palm.clone() } };
+    const player = Object.assign(Object.create(Performer.prototype), { c: {
+      hands, pulse, actors: { cast: new Map([[8, other]]) }, eye: { at: lens.position, attend() {} },
+      things: { mine: { R: 'token' }, carrier: () => 'me', get: () => token },
+    } });
+    const transfer = player.passFare('p:8');
+    for (let i = 0; i < 22; i++) { tick(); pulse.tick(1 / 30); await Promise.resolve(); }
+    const release = (await transfer).pose;
+    const coin = new Vector3().setFromMatrixPosition(release);
+    const face = new Vector3(0, 0, 1).transformDirection(release);
+    const facing = face.dot(coin.clone().normalize().negate());
+    assert.ok(facing > .30, 'fare is edge-on at ' + facing);
+    assert.ok(face.y < -.15, 'coin is falling through the palm');
+    assert.ok(coin.distanceTo(palm) < .07);
+    for (const i of skin.used) skin.at(i, vertices[i]);
+    for (const fraction of [0, .25, .5, .75, 1]) {
+      item.lerpVectors(coin, palm, fraction);
+      ray.direction.copy(item).normalize();
+      for (let j = 0; j < triangles.length; j += 3) {
+        const a = vertices[triangles[j]], b = vertices[triangles[j + 1]], c = vertices[triangles[j + 2]];
+        if (ray.intersectTriangle(a, b, c, false, hit)) assert.ok(hit.length() > item.length(), 'a hand across the fare at ' + fraction);
+      }
+    }
+    void hands.leave('R', .4);
+    hands.hold('R', null);
+    for (let i = 0; i < 24; i++) tick();
+  }
+  hands.dispose();
+});

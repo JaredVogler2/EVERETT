@@ -1,6 +1,6 @@
 // The small objects that change hands. Each keeps one identity wherever it
 // goes: a palm, a pocket, a shelf, somebody else's coat.
-import { Box3, Color, Group, Matrix4, Mesh, Object3D, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
+import { Box3, Color, Group, Matrix4, Mesh, Object3D, Quaternion, Vector3, type BufferGeometry, type ShaderMaterial } from 'three';
 import type { Look } from '../core/cast.ts';
 import type { Handle } from '../core/scene.ts';
 import type { Options } from '../render/pieces/index.ts';
@@ -9,6 +9,7 @@ import { standing } from '../render/leaves.ts';
 import { heronCamTurn, heronKeyTurn, heronPose, PECK, RIGS } from '../render/props/rigs.ts';
 import { staged } from '../render/props/staged.ts';
 import type { PlacedLight } from '../render/lamps.ts';
+import type { Pulse } from './pulse.ts';
 import { inward } from './ground.ts';
 import type { Actors } from './actors.ts';
 import { clamp } from './pulse.ts';
@@ -51,6 +52,25 @@ export function pecking(s: number, beats: readonly number[]): number {
 const PINNED = new Matrix4().makeBasis(new Vector3(0, -1, 0), new Vector3(0, 0, -1), new Vector3(1, 0, 0));
 /** What goes out with what. Lights out is the lamp by the bed, the one over the table and the one she sews by. The one over the sink stays on. */
 const SWITCHES: Readonly<Record<string, readonly string[]>> = { lamp: ['wrenLamp', 'wrenTable'], yardLamp: ['officeLamp'] };
+/** The coin is released a few centimetres above an open palm. Interpolate
+ * in the receiving grip's frame so a rolling deck carries it too. */
+export function landToken(token: Object3D, release: Matrix4, pulse: Pulse): Promise<void> {
+  const grip = token.parent;
+  if (!grip) return Promise.resolve();
+  grip.updateWorldMatrix(true, false);
+  const start = new Matrix4().copy(grip.matrixWorld).invert().multiply(release);
+  const offset = new Vector3().setFromMatrixPosition(start);
+  // A cut, missing model or interrupted reach is not a throw.
+  if (offset.length() > .14) return Promise.resolve();
+  const turn = new Quaternion().setFromRotationMatrix(start), flat = new Quaternion();
+  const seconds = Math.sqrt(2 * Math.max(.015, offset.length()) / 9.81);
+  return pulse.tween(seconds, k => {
+    if (token.parent !== grip) return;
+    token.position.copy(offset).multiplyScalar(1 - k * k);
+    token.quaternion.slerpQuaternions(turn, flat, k);
+  });
+}
+
 export class Things {
   private all = new Map<string, Thing>(); private set: TownSet; private shop: Shop; private actors: Actors; private paint: ShaderMaterial; hands: OwnHands | null = null;
   /** What is in the player's own hands: thing id by hand. */
@@ -60,9 +80,13 @@ export class Things {
   constructor(set: TownSet, shop: Shop, actors: Actors) { this.set = set; this.lit = set.lit; this.shop = shop; this.actors = actors; this.paint = set.paint; }
   get(id: string): Object3D | null { return this.all.get(id)?.obj ?? null; }
   part(id: string, name: string): Object3D | undefined { return this.all.get(id)?.parts.get(name); }
+  carrier(id: string): Handle | null {
+    const t = this.all.get(id);
+    return t?.state === 'palm' && t.obj.parent ? t.at : null;
+  }
   state(id: string): State { return this.all.get(id)?.state; }
 
-  async put(id: string, at: Handle | null, state?: State): Promise<void> {
+  async put(id: string, at: Handle | null, state?: State, release?: { pose: Matrix4; pulse: Pulse }): Promise<void> {
     if (id === 'board') { if (at && typeof state === 'string') { this.plan ??= new Plan(this.shop, this.set); await this.plan.show(state); } return; }
     if (id === 'lamp' || id === 'yardLamp') { for (const k of SWITCHES[id]) { if (state !== 'blink') this.set.rest[k] = state === 'off' ? 0 : 1; delete this.lit[k]; } this.switched.add(id); if (id === 'yardLamp') await this.set.watched(); return; }
     let t = this.all.get(id); if (!t) { t = { id, kind: KINDS[id] ?? {}, at: null, state: undefined, obj: new Group(), parts: new Map(), joints: [], key: '', page: false, order: 0, owned: new Set() }; this.all.set(id, t); }
@@ -89,6 +113,12 @@ export class Things {
       }
     }
     this.seat(t);
+    if (release && id === 'token' && at?.startsWith('p:')) {
+      // Seat the grip and apply its starting offset in one step. A draw
+      // between the two would show the landing before the release.
+      this.actors.cast.get(Number(at.slice(2)))?.fig.update(0);
+      return landToken(t.obj, release.pose, release.pulse);
+    }
   }
   /** The brushes can be in two hands and the glass can have borrowed the
    * ripples. Only the geometry made for this particular prop belongs to it. */

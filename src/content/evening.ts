@@ -285,7 +285,7 @@ export const kit: Script = function* (s) {
 /** She opens her hand before the coin moves, also when seen from above. */
 export function giveToJo(s: Scene) {
   const to = `p:${JO}`;
-  s.does(JO, 'palm', { s: 1.4 }).thing('token', to, 'palm')
+  s.does(JO, 'palm', { s: 3 }).thing('token', to, 'palm')
     .hear('tokenPass', undefined, { at: to }).does(JO, 'accept');
 }
 /** Tolly collects at the head of the pier, then walks back aboard
@@ -294,9 +294,11 @@ export function giveToJo(s: Scene) {
 export function payFare(s: Scene, boat: 'ferry' | 'launch', passenger: 'kit' | 'jo') {
   const ferry = boat === 'ferry', seller = ferry ? TOLLY : BRAM, to = `p:${seller}`;
   if (passenger === 'jo') {
-    s.go(JO, ferry ? 'pier.pay' : 'launch.pay', { gaze: to, meanwhile: 'together', watch: !ferry });
-  } else if (!ferry) {
-    s.me({ mark: 'launch.pay', look: to });
+    s.go(JO, ferry ? 'pier.pay' : 'launch.pay', { gaze: to, meanwhile: 'together', watch: true });
+  } else if (s.stage.you.pid === KIT) {
+    s.me({ mark: ferry ? 'pier.kitPay' : 'launch.pay', look: to });
+  } else {
+    s.go(KIT, 'pier.kitPay', { gaze: to, meanwhile: 'together' });
   }
   s.thing('token', to, 'palm').hear('token', undefined, { at: to })
     .does(seller, 'accept').thing('token', to, 'pocket');

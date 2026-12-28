@@ -1,9 +1,47 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Group, Mesh, ShaderMaterial, Vector3, type BufferGeometry, type Object3D } from 'three';
+import { Group, Matrix4, Mesh, Quaternion, ShaderMaterial, Vector3, type BufferGeometry, type Object3D } from 'three';
 import { Plan } from '../src/play/plan.ts';
 import { Shop } from '../src/play/shopfront.ts';
-import { Things } from '../src/play/things.ts';
+import { Pulse } from '../src/play/pulse.ts';
+import { Things, landToken } from '../src/play/things.ts';
+
+test('the token falls from the outstretched hand into the moving grip, even when paused', async () => {
+  const token = new Group(), deck = new Group(), receiver = new Group();
+  deck.add(receiver);
+  receiver.add(token);
+  deck.position.set(-196, .2, -8);
+  receiver.position.set(-.4, 1.12, .54);
+  receiver.rotation.set(.2, -.8, .5);
+  deck.updateMatrixWorld(true);
+  const pulse = new Pulse();
+  const height = .06;
+  const release = receiver.matrixWorld.clone().multiply(new Matrix4().makeTranslation(0, height, 0))
+    .multiply(new Matrix4().makeRotationZ(1.2));
+  const landed = landToken(token, release, pulse);
+  const start = new Vector3().setFromMatrixPosition(release);
+  assert.ok(token.getWorldPosition(new Vector3()).distanceTo(start) < 1e-6);
+  const total = Math.sqrt(2 * height / 9.81);
+  pulse.tick(0);
+  assert.ok(Math.abs(token.position.y - height) < 1e-6);
+  pulse.tick(total / 2);
+  assert.ok(Math.abs(token.position.y - .75 * height) < 1e-6);
+  deck.rotation.z = .04;
+  deck.position.y += .08;
+  pulse.tick(total / 2 + 1e-5);
+  await landed;
+  assert.ok(token.getWorldPosition(new Vector3()).distanceTo(receiver.getWorldPosition(new Vector3())) < 1e-6);
+  assert.ok(token.quaternion.angleTo(new Quaternion()) < 1e-6);
+
+  // A new owner takes precedence over any remaining ticks.
+  const next = receiver.matrixWorld.clone().multiply(new Matrix4().makeTranslation(.01, .05, 0));
+  const interrupted = landToken(token, next, pulse);
+  token.removeFromParent();
+  token.position.set(.1, .2, .3);
+  pulse.clear();
+  await interrupted;
+  assert.deepEqual(token.position.toArray(), [.1, .2, .3]);
+});
 
 // Observe ownership without a GPU. The renderer listens for this same event
 // to release geometry bindings. Typed arrays in the model shop can be reused.

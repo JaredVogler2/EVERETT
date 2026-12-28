@@ -50,6 +50,7 @@ export function yardPier(): Mesh {
   for (const x of [x0 + 8, x0 + 24, x0 + 40, x1 - 1.4]) { const zz = -z + (x > x1 - 5 ? -2.7 : 0.32), arm = x > x1 - 5 ? -1 : 1; k.solid(0.22, 0.22, x, zz, y, 3, true).light(x + 0.52 * arm, y + 3.02, zz, { r: 8.5, p: 1 }); }
   const GX = LAND.berthWest.x - 0.6, quarter = Math.PI / 2;
   k.mark('pier.head', GX - 1.6, y + 0.05, 0.6, 0.5).mark('pier.kit', GX - 0.95, y + 0.05, 1.05, 0.42).mark('pier.jo', GX - 2.05, y + 0.05, 1.5, quarter + 0.35).mark('pier.pay', GX - .77, y + .05, 2.03, quarter - .08)
+    .mark('pier.kitPay', GX - .52, y + .05, 1.6, .72)
     .mark('pier.tolly', GX + .35, y + .05, 2.12, -quarter - .55).mark('pier.gang', GX, y + 0.05, 2.3, 0);
   // Leave the diagonal down to the launch clear for Jo when he lets her go.
   k.mark('pier.launch', LAND.launchWest.x - 0.6, y + 0.05, -z - 2.35, Math.PI)

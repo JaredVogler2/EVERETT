@@ -99,7 +99,23 @@ export const ACTS: Record<string, Move> = {
     const s = p.h, i = s * 3, S0 = p.S0; let dx = 0.1 * sg(s), dy = 0.02, dz = 1, far = 9; const T = p.at.on ? p.at.p : p.look.on ? p.look.p : null; if (T) { dx = T[0] - S0[i]; dy = T[1] - S0[i + 1]; dz = T[2] - S0[i + 2]; far = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1; dx /= far; dy /= far; dz /= far; }
     const near = far < p.arm * 1.62 && p.at.on, r = near ? far : p.arm * 1.30, e = glide(0.12, 0.52, t), q = mix(0.62, 1, e); v[0] = S0[i] + dx * r * q; v[1] = S0[i + 1] + dy * r * q - 0.05 * p.u * (1 - e); v[2] = S0[i + 2] + dz * r * q; p.touch(s, p.env, v[0], v[1], v[2], 'tip', dx, dy + 0.03, dz, dx * -dy * 0.6 + 0.25 * sg(s), 1, dz * -dy * 0.6, sg(s) * 0.6, -0.8, -0.2, 'point'); if (!near) p.firm[s] = 0; } }),
   beckon: act(2, { in: 0.36, out: 0.5, stretch: 0, body(p, C, t, k) { C[NOD] -= 0.05 * k * Math.sin(TAU * 1.7 * t); add(p, BROW, 0.4 * k); }, arms(p, t) { const o = 0.5 - 0.5 * Math.cos(TAU * 1.75 * Math.max(0, t - 0.3)), s = p.h; p.hand(s, p.env, 0.04, -0.27 + 0.03 * o, 0.62 - 0.09 * o, -0.08, 0.62 + 0.35 * o, 0.72 - 0.3 * o, 0.12, -0.7, 0.7, 0.4, -0.9, -0.2, 'palm'); const g = p.A[s]; if (!p.held[s]) for (let i = 10; i < 14; i++) g[i] += 0.95 * o * p.env; } }),
-  palm: act(2.4, { in: 0.42, out: 0.5, look: 0.25, hit: 0.5, arms(p, t) { const s = p.h; if (p.at.on) { aimAt(p, 0, 0, 0, v); flat(p, s, v[0], v[2], v, 3); } else { p.dir(s, -0.12 * p.arm, -0.45 * p.arm, 0.98 * p.arm, v, 0); for (let i = 0; i < 3; i++) v[i] += p.S0[s * 3 + i]; p.dir(s, -0.15, 0, 1, v, 3); } v[1] += 0.004 * p.mind.drift(13); p.touch(s, p.env, v[0], v[1], v[2], 'palm', v[3], 0.06, v[5], 0, -1, 0, sg(s) * 0.35, -1, -0.2, 'palm'); void t; } }),
+  palm: act(2.4, { in: .42, out: .5, look: .25, hit: .5,
+    arms(p) {
+      const s = p.h;
+      if (p.at.on) {
+        aimAt(p, 0, 0, 0, v);
+        flat(p, s, v[0], v[2], v, 3);
+      } else {
+        // A seated collector reaches up to the standing passenger.
+        const seated = p.pose === 'sit';
+        p.dir(s, (seated ? -.36 : -.12) * p.arm, (seated ? .12 : -.45) * p.arm, .98 * p.arm, v, 0);
+        for (let i = 0; i < 3; i++) v[i] += p.S0[s * 3 + i];
+        p.dir(s, -.15, 0, 1, v, 3);
+      }
+      v[1] += .004 * p.mind.drift(13);
+      p.touch(s, p.env, v[0], v[1], v[2], 'palm', v[3], .06, v[5], 0, -1, 0, sg(s) * .35, -1, -.2, 'palm');
+    },
+  }),
   signal: act(2.8, { in: 0.34, out: 0.5, stretch: 0, body(p, C, _t, k) { C[UPL + p.h] += 0.06 * k; C[BEND] -= 0.02 * k; add(p, BROW, 0.3 * k); }, arms(p, t) { const e = glide(0.1, 0.4, t), s = p.h; p.hand(s, p.env, 0.06, -0.06 + 0.10 * e, 0.62 + 0.18 * e, 0, 1, 0.10, 0.06, 0.12, -1, 0.5, -0.85, 0, 'open'); } }),
   clap: act(2.8, { in: 0.36, out: 0.5, twoHands: true, stretch: 0, body(p, C, t, k) { C[BEND] += 0.02 * k * Math.sin(TAU * 3.3 * t); add(p, SMILE, 0.6 * k); add(p, SQUINT, 0.3 * k); }, arms(p, t, k) { const x = bounce(Math.max(0, t - 0.4) * 3.3, 0.16), gap = t < 0.4 ? 1 : x; for (let i = 0; i < 2; i++) { const s = i as S, q = sg(s); p.on(B.chest, 0, 0, p.rig.J[B.chest * 3 + 1] + 0.05 * p.u, p.belly(p.body.bustY / 1000) + 0.20 * p.u, v, 0); v[0] += q * (0.004 + (0.065 + 0.03 * k) * gap) * p.u; v[1] += (s === p.h ? 0.01 : -0.012) * p.u; put(p, s, p.env, v, 0, 'palm', -0.18, 0.62, 0.72, 1, s === p.h ? 0.3 : -0.35, 0, 0.75, -0.75, -0.1, 'palm'); p.firm[s] = 0; } } }),
   tap: act(1.7, { in: 0.42, out: 0.45, look: 0.6, hit: 0.5, arms(p, t) { const s = p.h, x = Math.max(0, t - 0.5) * 2.9, on = p.actLoop ? (x % 5.4 < 3 ? 1 : 0) : x < 3 ? 1 : 0, f = p.actLoop ? x % 5.4 : x; aimAt(p, 0.08 * sg(s), 1.02, 0.44, v); const w = wall(p, v); lifted(p, s, v, 0, (t < 0.5 ? 0.05 * (1 - glide(0.3, 0.5, t)) : on ? 0.045 * bounce(f, 0.22) : 0.03 * hump(3, 5.4, f)) * p.u, 1 - w * 0.8); flat(p, s, v[0], v[2], v, 3); p.touch(s, p.env, v[0], v[1], v[2], 'tip', v[3], mix(-0.5, 0.12, w), v[5], v[3] * -0.3 * w + 0.2 * sg(s), 1, v[5] * -0.3 * w, sg(s) * 0.6, -0.8, -0.2, 'press'); } }),
@@ -115,8 +131,8 @@ export const ACTS: Record<string, Move> = {
   // comes in. The fare is put away at half time, with the hand still low.
   accept: act(1.6, { in: 0, out: .62, using: true, look: .4, hit: .48, stretch: 0,
     arms(p, t) {
-      const s = p.h, back = glide(.11, .8, t);
-      p.hand(s, p.env, -.12 + .06 * back, -.45 - .22 * back, .84 - .47 * back,
+      const s = p.h, back = glide(.11, .8, t), seated = p.pose === 'sit';
+      p.hand(s, p.env, mix(seated ? -.36 : -.12, -.06, back), mix(seated ? .12 : -.45, seated ? -.42 : -.67, back), .84 - .47 * back,
         -.15 - .44 * back, .06, 1, 0, -1, 0, .35, -1, -.2, 'palm');
     },
   }),

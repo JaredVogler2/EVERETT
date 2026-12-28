@@ -239,7 +239,16 @@ export class Performer {
         if (x.gaze !== undefined) c.actors.gaze(x.who, x.gaze === `p:${this.you}` ? 'me' : x.gaze); if (x.mood) c.actors.mood(x.who, x.mood); return;
       }
       case 'me': return this.me(x);
-      case 'thing': { const s = x.text ? c.captions.show({ kind: 'see', text: x.text }) : 0; await c.things.put(x.id, x.at, x.state); if (x.id === 'yardLamp' && x.state === 'mad') void this.rave('officeLamp'); return c.captions.read(c.pulse, s); }
+      case 'thing': {
+        const release = x.id === 'token' && x.state === 'palm' && x.at?.startsWith('p:') && c.motion()
+          ? await this.passFare(x.at) : undefined;
+        if (gone()) return;
+        const s = x.text ? c.captions.show({ kind: 'see', text: x.text }) : 0;
+        await c.things.put(x.id, x.at, x.state, release);
+        if (release?.mine && !gone()) void c.hands?.leave('R', .46);
+        if (x.id === 'yardLamp' && x.state === 'mad') void this.rave('officeLamp');
+        return c.captions.read(c.pulse, s);
+      }
       case 'ride': { const r = { leaves: x.leaves, arrives: x.arrives, from: x.from }; /* Nobody is left in the water because you were quick. */ if (x.leaves <= this.t + .01) await c.actors.aboard(x.id); c.set.trips[x.id] = r; return; }
       case 'set': if (this.between.set(x.piece, x.opt)) return; if (x.piece === 'memory') { void this.remember(!!x.opt.on, 1.9); return c.pulse.wait(x.opt.on ? 0 : .5); } return void c.set.change(x.piece, x.opt);
       case 'clock': return this.pass(x.t);
@@ -376,9 +385,44 @@ export class Performer {
     }
   }
 
+  /** Bring the one token up to the other palm before the grip changes.
+   * Aim in the recipient's frame, so both wrists ride the launch together. */
+  private async passFare(to: Handle) {
+    const c = this.c, receiver = c.actors.cast.get(Number(to.slice(2)));
+    const hand = receiver?.fig.offeredHand, from = c.things.carrier('token');
+    if (!receiver || !hand || !from || from === to) return;
+    const on = receiver.body.group, at = receiver.fig.point(hand === 'R' ? 'handR' : 'handL');
+    at.y += .055;
+    if (from === 'me') {
+      if (!c.hands || c.things.mine.R !== 'token') return;
+      const look = at.clone().lerp(receiver.fig.point('eyes'), .30);
+      c.eye.attend(() => look, { force: true, rate: 5 });
+      // Come in from Kit’s right. His wrist should turn far enough to
+      // let the token drop off the side, with its face still in view.
+      const normal = c.eye.at.clone().sub(at).applyAxisAngle(UPWARD, 1.04);
+      await Promise.race([c.hands.reach('R', at, 'palm', { seconds: .64, on, normal, roll: 2.4 }), c.pulse.wait(.88, false)]);
+    } else {
+      const giver = c.actors.cast.get(Number(from.slice(2)));
+      if (!giver || giver.fig.walking) return;
+      giver.fig.act('give', { at, on, hand: 'R' });
+      await c.pulse.wait(.72, false);
+    }
+    const coin = c.things.get('token');
+    if (!coin?.parent) return;
+    if (from === 'me') c.hands?.tie();
+    coin.updateWorldMatrix(true, false);
+    return { pose: coin.matrixWorld.clone(), pulse: c.pulse, mine: from === 'me' };
+  }
   /** Take hold of something you might not go through with. */
   async take(a: Act) {
-    this.holding = a; if (Array.isArray(a.with?.pegs)) this.c.things.plan?.think(a.with.pegs as number[]); const c = this.c, h = c.hands, at = a.on; const v = a.play ? this.aim(a) : null; c.eye.focus(v ? v.zoom : 1); if (v?.lean) c.eye.leanOut(c.set.where(v.lean)); if (v || at) c.eye.attend(v ? v.at : () => this.point(at!), { force: true, rate: 3 });
+    this.holding = a; if (Array.isArray(a.with?.pegs)) this.c.things.plan?.think(a.with.pegs as number[]); const c = this.c, h = c.hands, at = a.on;
+    // The coin stays in Kit's palm while he turns to face the recipient.
+    if (a.how === 'give' && at?.startsWith('p:') && c.things.mine.R === 'token') {
+      c.eye.attend(() => this.point(at).addScaledVector(UPWARD, -.18), { force: true, rate: 3 });
+      c.actors.gaze(Number(at.slice(2)), 'me');
+      return;
+    }
+    const v = a.play ? this.aim(a) : null; c.eye.focus(v ? v.zoom : 1); if (v?.lean) c.eye.leanOut(c.set.where(v.lean)); if (v || at) c.eye.attend(v ? v.at : () => this.point(at!), { force: true, rate: 3 });
     if (!h || !at || !c.motion() || at.startsWith('under.')) return; const soon = (p: Promise<unknown>) => Promise.race([p, c.pulse.wait(.8, false)]), pid = /^p:(\d+)$/.exec(at);
     if (a.how === 'give' && c.things.mine.R) { const p = c.eye.at.clone().addScaledVector(c.eye.ahead, .5).addScaledVector(UPWARD, -.2); await soon(h.reach('R', p, 'palm', { seconds: .5, on: c.eye.body.group })); if (pid) c.actors.gaze(Number(pid[1]), 'me'); return; }
     if (a.how === 'look' || a.how === 'listen' || a.how === 'wait' || a.how === 'walk' || ((a.how === 'signal' || a.how === 'talk') && !at.includes('radio'))) return;
@@ -419,7 +463,7 @@ export class Performer {
   release() { this.loose(); this.holding = null; this.c.eye.focus(0); if (!this.heft) void this.c.hands?.leave(undefined, .45); }
   /** Whatever was being worked goes back to doing what it does by itself. */
   private loose() { this.toy = null; if (this.holding?.play === 'tune') this.c.eye.leanOut(null); if (this.holding?.play === 'doors') this.push(0); const m = this.c.set.moving; m.oar = m.scull = m.beak = null; this.c.things.water = null; for (const o of Object.values(this.c.set.adrift)) o.held = false; this.c.things.plan?.think(null); }
-  done() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.pulse.wait(.5, false).then(() => { if (!this.holding && !this.heft) void this.c.hands?.leave(undefined, .6); }); }
+  done() { this.loose(); this.holding = null; this.c.eye.focus(0); void this.c.pulse.wait(.5, false).then(() => { if (!this.holding && !this.heft && this.c.things.mine.R !== 'token') void this.c.hands?.leave(undefined, .6); }); }
   /** Both hands on a bar, for as long as it has you. They ride on it, and so do your eyes. */
   private heft = 0;
   private heave(dt: number) {
