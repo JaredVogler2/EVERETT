@@ -192,6 +192,8 @@ try {
                 const text = span.getBoundingClientRect();
                 if (text.width && (text.left < r.left - 1 || text.right > r.right + 1 || span.scrollWidth > span.clientWidth + 1)) failures.push(id + ' ' + span.className + ' overflow');
               }
+              if (w >= 900 && h >= 500 && Math.min(root.bottom,r.bottom) > h * .57 && r.left < w * .665 && r.right > w * .48) failures.push(id + ' fingertips');
+              if (h > w && Math.min(root.bottom,r.bottom) > h * .66 && r.left < w * .78 && r.right > w * .42) failures.push(id + ' tips in portrait');
               if (Math.min(root.bottom,r.bottom) > h * .735 && r.left < w * .71 && r.right > w * .53) failures.push(id + ' palm');
             }
             return {column, failures};

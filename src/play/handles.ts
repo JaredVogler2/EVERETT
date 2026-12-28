@@ -96,7 +96,10 @@ export class Handles {
     // The fare stays in the open hand below the choices. Edge lists are
     // laid out first, so they need the same clearance as labels on people.
     this.root.classList.toggle('offering', offering);
-    const foot = Math.max(this.foot || (tall && !compact ? 118 : 96), offering ? h * .285 : 0);
+    // On a wide screen the fingertips reach farther up the picture.
+    // Short landscape views still need room for the edge controls.
+    const fingers = w >= 900 && h >= 500 ? .445 : h > w ? .36 : .285;
+    const foot = Math.max(this.foot || (tall && !compact ? 118 : 96), offering ? h * fingers : 0);
     const near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
     for (const p of this.pins) {
       const s = p.act.on ? find(p.act) : null;
