@@ -339,7 +339,7 @@ function lipLine(f: Person): Vector3 {
   return lower.lerp(upper, .5);
 }
 
-test('Wren turns the real bobbin with one hand and steadies the stand with the other', async () => {
+for (const hz of [30, 60]) test(`Wren turns the real bobbin with one hand and steadies the stand with the other at ${hz} Hz`, async () => {
   const set = new Theatre({ fair, fairCrank, fairHeron: contestBird }).set;
   await set.scene('fair', 18, [['fair', { stage: 'during' }]]);
   const c = principal(castId('wren'))!, look = (name: string) => set.where(name).at.clone();
@@ -348,7 +348,8 @@ test('Wren turns the real bobbin with one hand and steadies the stand with the o
   const put = () => actors.put(c.id, 'fair.crank', { act: 'crank', at: 'fair.handle' });
   const f = put().fig as Person, skin = new Skin(f), { handle, knob, bill } = set.moving;
   const right = Object.values(bones('R')).map(b => skin.of(b)), left = skin.of(Object.values(bones('L')).flat());
-  const v = new Vector3(), w = new Vector3(), post = look('fair.stand');
+  const tips = [KNUCKLE.in3, KNUCKLE.mi3, KNUCKLE.ri3, KNUCKLE.li3].map(k => skin.of([knuckleAt('R') + k]));
+  const v = new Vector3(), w = new Vector3(), post = look('fair.stand'), bird = look('fair.heron');
   const spin = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), -STAND.ry);
   const eye = look('from.fair').add(new Vector3(0, 1.5, 0)), ahead = post.clone().sub(eye).normalize();
   const step = (dt: number) => {
@@ -356,17 +357,20 @@ test('Wren turns the real bobbin with one hand and steadies the stand with the o
     actors.update(dt, eye);
     f.root.updateMatrixWorld(true);
   };
-  const last = f.point('handR'), pages = new Set<number>();
+  const last = f.point('handR'), eyes = f.point('eyes'), pages = new Set<number>();
+  const { rig, mitts } = f.puppet, turn = new Quaternion(), fore = new Vector3();
+  const axis = (direction: Float64Array) => fore.dot(v.fromArray(direction).applyQuaternion(turn));
   const soles = (['L', 'R'] as const).map(side => {
     const heel = new Vector3(), toe = new Vector3();
     f.sole!(side, heel, toe);
     return { side, heel, toe };
   });
   let high = -Infinity, low = Infinity, deep = 0, speed = 0, worst = 0, air = 0, under = 0;
-  for (let i = 0; i <= 180; i++) {
-    set.still = i < 15 || i >= 164;
+  let neck = 0, bent = 0, aside = 0, nearestSteel = Infinity, checksGrip = 0, checksBird = 0;
+  for (let i = 0; i <= 6 * hz; i++) {
+    set.still = hz === 30 && (i < 15 || i >= 164);
     const prev = handle.rotation.z;
-    step(i ? 1 / 30 : 0);
+    step(i ? 1 / hz : 0);
     if (set.still) assert.equal(handle.rotation.z, prev);
     pages.add(bill.root.children.findIndex(o => o.visible));
     const h = knob.getWorldPosition(w).y - at.y;
@@ -375,6 +379,19 @@ test('Wren turns the real bobbin with one hand and steadies the stand with the o
     const hand = f.point('handR');
     speed = Math.max(speed, last.distanceTo(hand));
     last.copy(hand);
+    const next = f.point('eyes');
+    neck = Math.max(neck, eyes.distanceTo(next));
+    eyes.copy(next);
+    turn.fromArray(rig.Q, B.eyeL * 4);
+    v.set(0, 0, 1).applyQuaternion(turn).transformDirection(f.root.matrixWorld);
+    if (v.angleTo(w.sub(eyes)) < .26) checksGrip++;
+    if (v.angleTo(w.copy(bird).sub(eyes)) < .26) checksBird++;
+    // Measure this in the finished wrist frame. Even if the fingertips
+    // touch the bobbin, a 70-degree sideways bend ruins the turn.
+    turn.fromArray(rig.Q, B.handR * 4);
+    fore.fromArray(rig.P, B.handR * 3).sub(v.fromArray(rig.P, B.elbR * 3)).normalize();
+    bent = Math.max(bent, Math.abs(Math.atan2(axis(mitts[1].n), axis(mitts[1].a))));
+    aside = Math.max(aside, Math.abs(Math.asin(axis(mitts[1].c))));
     for (const { side, heel, toe } of soles) {
       f.sole!(side, v, w);
       assert.ok(v.distanceTo(heel) < .001 && w.distanceTo(toe) < .001, 'foot slid');
@@ -384,6 +401,9 @@ test('Wren turns the real bobbin with one hand and steadies the stand with the o
       let nearest = Infinity;
       for (const index of group) {
         knob.worldToLocal(skin.at(index, v));
+        // The far face of the steel arm comes at most 12 + 13 mm
+        // out from the hub. The knob's center is 70 mm out.
+        nearestSteel = Math.min(nearestSteel, v.z + .070 - .025);
         if (v.z < -.05 || v.z > .055) continue;
         const radius = .017 + Math.max(0, (-v.z - .03) * .25, (v.z - .035) * .3);
         const gap = Math.hypot(v.x, v.y) - radius;
@@ -399,9 +419,26 @@ test('Wren turns the real bobbin with one hand and steadies the stand with the o
     }
     under = Math.max(under, -y);
     air = Math.max(air, y);
+    // Also check the actual ten-sided grip and its steelwork.
+    if (i % (hz / 2) === 0) {
+      const { gap, deep } = measure(f, 'R', handle);
+      assert.ok(Math.max(...Object.values(gap)) < .0025 && deep < .002, 'slipped off the carved handle');
+      // Check the pads separately. A middle finger hanging straight down
+      // can trail 60 mm from the axle while the other three still touch.
+      for (const pad of tips) {
+        w.set(0, 0, 0);
+        for (const index of pad) w.add(knob.worldToLocal(skin.at(index, v)));
+        w.divideScalar(pad.length);
+        assert.ok(Math.hypot(w.x, w.y) < .04 && Math.abs(w.z) < .055, 'fingertip hanging loose');
+      }
+    }
   }
   assert.ok(high - low > .299 && pages.size >= 6);
-  assert.ok(speed < .034, 'wrist jumped ' + speed);
+  if (hz === 60) assert.ok(checksGrip > 10 && checksBird > 10, 'never checked both the crank and the bird');
+  assert.ok(speed * hz < 1.02, 'wrist jumped ' + speed);
+  assert.ok(neck * hz < 1.5, 'back jolted ' + neck);
+  assert.ok(bent < 1 && aside < .65, 'wrist bend ' + [bent, aside]);
+  assert.ok(nearestSteel > .002, 'fingers brushed the crank arm');
   assert.ok(worst < .002 && deep < .002, 'hold ' + [worst, deep]);
   assert.ok(air < .005 && under < .002, 'brace ' + [air, under]);
   set.moving.beak = 1;

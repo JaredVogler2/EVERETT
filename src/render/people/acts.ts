@@ -35,9 +35,9 @@ const onFace = (p: Puppet, s: S, x: number, y: number, z: number, o: Arr, j = 0)
 const between = (p: Puppet, s: S, t: number, second: () => void) => { K.set(p.A[s]); const w = p.Aw[s]; second(); arc(p.A[s], K, p.A[s], t); p.Aw[s] = w; };
 const add = (p: Puppet, i: number, x: number) => { p.mind.E[i] += x; };
 const pat = (t: number, s: number) => luck(s, Math.floor(t)) ;
-// Index, other three fingers, then thumb. The thumb lies along the larger
-// rim of the bicycle bobbin and the other fingers bend back around its waist.
-const BOBBIN = Float64Array.from([71, 60.5, 50.5, 56, -1.5, -1], x => x * Math.PI / 180);
+// Index, other three fingers, then thumb. The little finger comes up
+// against the flared end while the thumb presses on the narrow waist.
+const BOBBIN = Float64Array.from([46.25, 62.5, 63, 52.5, 69.25, 45.25], x => x * Math.PI / 180);
 
 // ---- talking hands: eight places a hand goes while somebody explains something
 const TALK: readonly (readonly [number, number, number, number, number, number, number, number, number, Hold])[] = [
@@ -134,8 +134,10 @@ export const ACTS: Record<string, Move> = {
     },
     arms(p) {
       aimAt(p, -.12, .77, .58, v);
-      p.touch(1, 1, v[0] + .020, v[1] - .004, v[2] + .006, 'grip',
-        .6, -.8, 0, .8, .6, 0, -.75, -.25, -.55, 'wrap', p.A[1], 1.45);
+      // Let the elbow fall as she turns her palm in. Lead with the index
+      // finger, just short of the steel, and curl the others underneath.
+      p.touch(1, 1, v[0] - .0095, v[1] - .0138, v[2] - .0058, 'grip',
+        .464, -.803, .375, -.86, -.509, -.027, -1, -.22, .52, 'wrap');
       p.A[1].set(BOBBIN, 10);
       p.touch(0, 1, .24, 1.002, .80, 'tips', -.10, -.20, 1, 0, 1, 0, .8, -.33, -.56, 'palm');
     },
