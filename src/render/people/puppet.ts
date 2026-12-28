@@ -322,10 +322,10 @@ export class Puppet {
     if (this.turnover < 1) this.changeOver(dt); this.Cs.set(C); for (let i = 0; i < 2; i++) this.Lf[i].set(this.L[i]);
     this.mind.body(C); if (this.env > 0 || this.act.body && this.act !== ACTS.idle) this.act.body?.(this, C, this.when, this.env * this.actK); this.play?.body(this, C); this.easeC.run(C, dt, 7.5);
     // Hands that want something out of reach take the shoulders with them.
-    // At the fair both hands are planted in world space. Measure the reach
-    // from this turn's unassisted shoulders. Otherwise the previous turn's
-    // correction makes the next reach appear shorter and the back judders.
-    if (m === ACTS.fairCrank) this.Hw = 0;
+    // Start each solve with unassisted shoulders. Counting the previous
+    // correction as reach makes a planted hand pull the back in and out
+    // on alternate frames, even for one hand passing a coin.
+    this.Hw = 0;
     this.trunk(); this.wants(dt); this.trunk(); this.hangPelvis(); this.legs(); this.mind.head(dt); if (this.play) { this.play.head(this); this.play.lay(this, dt); } this.arms(dt); this.mind.expression(dt); if (this.env > 0) this.act.face?.(this, this.when, this.env * this.actK); this.play?.done(this); this.loose(dt); this.rig.write(); this.play?.digits(this); this.tuck();
   }
 

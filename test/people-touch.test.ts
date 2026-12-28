@@ -113,6 +113,32 @@ test('the hand asking for the fare takes it, including left-handed Tolly', () =>
   }
 });
 
+test('Jo stays over the fare while she reaches down to the seated collector', () => {
+  const c = principal(castId('jo'))!;
+  for (const hz of [30, 60]) {
+    const f = makeFigure({ look: c.look, age: c.age, seed: Math.imul(c.id, 2654435761) >>> 0 });
+    const token = prop('token', 'palm'), at = new Vector3(.21, 1.15, .63);
+    f.place(new Vector3(), 0);
+    f.hold('R', token, 'palm');
+    for (let i = 0; i < hz; i++) f.update(1 / hz);
+    f.act('give', { hand: 'R', at });
+    let prev = f.point('eyes'), gap = 0, jump = 0;
+    for (let i = 1; i <= hz; i++) {
+      f.update(1 / hz);
+      const eye = f.point('eyes');
+      if (i / hz > .65) {
+        jump = Math.max(jump, eye.distanceTo(prev));
+        gap = Math.max(gap, token.getWorldPosition(new Vector3()).distanceTo(at));
+      }
+      prev = eye;
+    }
+    f.dispose();
+    (token.children[0] as Mesh).geometry.dispose();
+    assert.ok(jump < .022, `At ${hz} Hz her head jumped ${mm(jump)}`);
+    assert.ok(gap < .04, `At ${hz} Hz her palm missed by ${mm(gap)}`);
+  }
+});
+
 test('Kit can see Tolly’s open palm past his own fingers on the pier', () => {
   const who = principal(KIT)!, stage = new Group(), hands = makeHands(), token = prop('token', 'palm');
   hands.dress(who.look, who.age, Math.imul(who.id, 2654435761) >>> 0);
