@@ -1,0 +1,45 @@
+done in 26995 s
+
+5 x AMD EPYC 9V74 80-Core Processor, 18 GB, Node v24.22.3, linux
+
+TOWNS  100 finished, seeds 1-100, 30 years, source 74b58b854632
+  100 of 100 with every law kept, 9851 s of one core (53702 s by the clock), 699 MB at most
+  started with 2130 to 2134, never under 1733 or over 2288, ended with 1775 to 2126
+  at the worst moment 1171 people could have been the next life
+  16.0 million wake-ups, 4.66 million events
+  23 ways it ended, 66 long stories, 100 different towns
+     38  shut, shut more than once, 4-5 sailings, fewer people
+     14  cooperative, shut never, 6-7 sailings, fewer people
+     10  cooperative, shut never, 4-5 sailings, fewer people
+      8  shut, shut more than once, 0-3 sailings, fewer people
+      5  shut, shut once, 4-5 sailings, fewer people
+      3  astley, shut more than once, 6-7 sailings, fewer people
+      3  astley, shut never, 6-7 sailings, fewer people
+      2  astley, shut never, 4-5 sailings, fewer people
+      2  cooperative, shut never, 4-5 sailings, as many people
+      2  cooperative, shut never, 6-7 sailings, as many people
+      1  astley, shut more than once, 4-5 sailings, fewer people
+      1  astley, shut never, 6-7 sailings, as many people
+      1  astley, shut once, 6-7 sailings, as many people
+      1  astley, shut once, 6-7 sailings, fewer people
+      1  cooperative, shut more than once, 4-5 sailings, fewer people
+      1  cooperative, shut once, 6-7 sailings, fewer people
+      1  outside, shut more than once, 4-5 sailings, fewer people
+      1  outside, shut more than once, 6-7 sailings, as many people
+      1  outside, shut more than once, 6-7 sailings, fewer people
+      1  outside, shut never, 4-5 sailings, fewer people
+      1  shut, shut more than once, 0-3 sailings, as many people
+      1  shut, shut more than once, 4-5 sailings, as many people
+      1  shut, shut once, 0-3 sailings, fewer people
+  counted: aboard and never counted, on a day they were ill or moved house 28, beliefs at the end 524169, boardings 58768, boardings with a minute or less to spare 2451, causes 6756637, causes over a year old 2655668, causes over five years old 1285999, couples 59664, days followed 212504, deaths 59192, events without a cause 863471, evictions 3866, heard again 19655, jumps on a day they moved house or were taken to the clinic 11, left behind 1351, midnights 1207909, minutes 9997, no seat 358, promises broken 5736, promises broken by or to somebody who had moved away 309, promises forgiven 1190, promises kept 5638, promises open 269, rent short because of something over five years old 84087, riders 76966, runs 18163, saw 414371, saw it and was somewhere else 3358, saw it and was there 3648, saw it asleep 963, saw it because it was them 256137, saw it from another house: died 12279, saw it from another house: evicted 1947, sightings 20141481, stepped aboard in the very minute it left 9, teller heard it again later that day 8, told 2337157, told across the water 14718, told face to face 83071, told while apart 24958, told, and looked at closely 108029
+
+done in 18875 s
+
+5 x AMD EPYC 9V74 80-Core Processor, 18 GB, Node v24.22.3, linux
+
+LIVES  100 finished, seeds 1-100, 30 years, source da99217be630
+  100 of 100 with every law kept, 3725 s of one core (18866 s by the clock), 555 MB at most
+  3144 scenes, 16704 answers, 34.0 to 34.0 years, 100 different, the longest wait for one answer 83280 ms
+  100 different routes through 30 scenes: dell1 100, dell2 100, dell3 100, gus1 100, gus2 100, gus3 100, kit 100, nell 100, pim1 100, pim2 100, pim3 100, ruth 100, under 100, wren 100, wren18 86, beside 81, thea 78, strainer 77, count 51, door 41, hidden 41, knees 39, thousand 25, circle 16, mudflat 14, exclusive 13, cabinet 9, lowwater 7, flat 6, overnight 4
+
+6000 stories, 614121 histories, 169692 searches, 0 different, 2380 s
