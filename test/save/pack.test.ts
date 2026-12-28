@@ -106,6 +106,27 @@ test('histories that share a beginning share its blocks, also when something is 
   assert.ok(again > one.byteLength * .85, `${again} of ${one.byteLength} bytes found again`);
 });
 
+test('the fallback can stop at the end of a notice, even in a repeated run or a stored part', () => {
+  const paper = new Uint8Array(1 << 20).fill(32);
+  for (const level of [0, 1, 9]) {
+    const packed = new Uint8Array(gzipSync(paper, { level })), seen: number[] = [];
+    const advance = (soFar: Uint8Array) => {
+      assert.deepEqual(soFar, paper.subarray(0, soFar.length));
+      seen.push(soFar.length);
+      return [4, 115, paper.length][seen.length - 1];
+    };
+    same(gunzip(packed, paper.length, advance), paper);
+    assert.deepEqual(seen, [0, 4, 115]);
+    seen.length = 0;
+    assert.throws(() => gunzip(packed, paper.length, b => {
+      if (b.length === 115) throw Error('there are no shelves here');
+      return advance(b);
+    }), /no shelves/);
+    assert.deepEqual(seen, [0, 4]);
+    for (const n of [0, -1, 1.25, NaN, paper.length + 1]) assert.throws(() => gunzip(packed, paper.length, () => n));
+  }
+});
+
 test('the small gunzip agrees with the real one and never runs off the end', () => {
   const r = noise(5), text = utf8('The ferry is ready to leave. '.repeat(3000)), rough = Uint8Array.from({ length: 90_000 }, r), mixed = Uint8Array.from({ length: 200_000 }, (_, i) => i % 7 ? i >> 5 : r());
   for (const b of [new Uint8Array(0), utf8('a'), text, rough, mixed]) for (const o of [{ level: 0 }, { level: 1 }, { level: 9 }, { strategy: constants.Z_FIXED }, { strategy: constants.Z_HUFFMAN_ONLY }, { strategy: constants.Z_RLE }]) {

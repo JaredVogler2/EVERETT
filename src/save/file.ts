@@ -13,7 +13,7 @@
 // is still read as if a stranger had written it.
 import type { Limits } from './check.ts';
 import { leansOn, outline, type Cargo, type Outline } from './generation.ts';
-import { gunzip } from './inflate.ts';
+import { gunzip, Output, type Next } from './inflate.ts';
 import type { Bytes } from './pack.ts';
 import { sha256 } from './sum.ts';
 import { Refusal } from './words.ts';
@@ -45,17 +45,40 @@ export async function writeFile(cargo: Cargo): Promise<Blob> {
   return new Blob([head, rest], { type: 'application/octet-stream' });
 }
 
-async function unzip(data: Bytes, full: number): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined') return gunzip(data, full);
-  const out = new Uint8Array(full), from = new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(); let at = 0;
-  for (;;) {
-    const { done, value } = await from.read();
-    if (done) break;
-    if (at + value.length > full) { from.cancel().catch(() => {}); throw Error('longer than it said'); }
-    out.set(value, at); at += value.length;
-  }
-  if (at !== full) throw Error('shorter than it said');
-  return out;
+async function unzip(data: Bytes, full: number, next: Next): Promise<Bytes> {
+  if (typeof DecompressionStream === 'undefined') return gunzip(data, full, next);
+  // Some implementations expand an entire input chunk before releasing
+  // the first byte. Keep the first reads small enough to cancel promptly.
+  let at = 0;
+  const input = new ReadableStream<Bytes>({
+    pull(s) {
+      if (at === data.length) { s.close(); return; }
+      const part = data.subarray(at, at + (at < 8192 ? 4096 : 65536));
+      at += part.length; s.enqueue(part);
+    },
+  });
+  const out = new Output(full, next), from = input.pipeThrough(new DecompressionStream('gzip')).getReader();
+  try {
+    for (;;) {
+      const { done, value } = await from.read();
+      if (done) return out.done();
+      out.append(value);
+    }
+  } catch (e) { from.cancel().catch(() => {}); throw e; }
+}
+
+function endOfBody(bytes: Bytes, full: number, limits: Limits): number {
+  const body = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
+  if (body < 8 || 4 + body > full) throw new Refusal('odd', 'no body');
+  if (body > limits.body + (8 << 20)) throw new Refusal('huge', `a body of ${body} bytes`);
+  return 4 + body;
+}
+
+function directory(bytes: Bytes, full: number, limits: Limits) {
+  const end = endOfBody(bytes, full, limits);
+  const o = outline(bytes.subarray(4, end), limits), need = leansOn(o);
+  if (need.reduce((at, [, n]) => at + n, end) !== full) throw new Refusal('odd', 'blocks that do not add up');
+  return { o, end, need };
 }
 
 /** Reads and measures. Opens nothing, changes nothing. Throws a Refusal. */
@@ -74,12 +97,21 @@ export async function readFile(file: Blob, limits: Limits): Promise<{ outline: O
   if (view.getUint16(8, true) !== WRAPPING || zipped > 1) throw new Refusal('odd', 'a wrapping nobody makes');
   if (full > limits.whole + limits.body) throw new Refusal('huge', `${full} bytes unzipped`);
   if (zipped ? full > rest.length * STRETCH : full !== rest.length) throw new Refusal('odd', 'it says it is longer than it can be');
-  let open: Uint8Array; try { open = zipped ? await unzip(rest, full) : rest; } catch (e) { throw new Refusal('odd', String(e)); }
-  const body = open.length < 4 ? 0 : new DataView(open.buffer, open.byteOffset).getUint32(0, true);
-  if (body < 8 || 4 + body > open.length) throw new Refusal('odd', 'no body');
-  if (body > limits.body + (8 << 20)) throw new Refusal('huge', `a body of ${body} bytes`);
-  const o = outline(open.subarray(4, 4 + body), limits), blocks = new Map<string, Uint8Array>();
-  let at = 4 + body; for (const [h, n] of leansOn(o)) { blocks.set(h, open.subarray(at, at + n)); at += n; }
-  if (at !== open.length) throw new Refusal('odd', 'blocks that do not add up');
+  if (full < 12) throw new Refusal('odd', 'no body');
+  // Reserve four bytes, then the directory, then only the blocks it names.
+  // An empty set of shelves needs no third allocation.
+  let parsed: ReturnType<typeof directory> | undefined;
+  const next = (bytes: Bytes) => {
+    if (!bytes.length) return 4;
+    if (bytes.length === 4) return endOfBody(bytes, full, limits);
+    parsed = directory(bytes, full, limits);
+    return full;
+  };
+  let open: Bytes;
+  try { open = zipped ? await unzip(rest, full, next) : rest; }
+  catch (e) { if (e instanceof Refusal) throw e; throw new Refusal('odd', String(e)); }
+  const { o, end, need } = parsed ?? directory(open, full, limits), blocks = new Map<string, Uint8Array>();
+  let at = end;
+  for (const [h, n] of need) { blocks.set(h, open.subarray(at, at + n)); at += n; }
   return { outline: o, blocks };
 }

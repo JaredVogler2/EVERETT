@@ -53,12 +53,23 @@ test('a file from another version says which way round it is', async () => {
   for (const odd of [{ stamp: null }, { game: null }, { game: [] }, { reminder: 3 }, { id: '' }, { id: 'x'.repeat(5000) }, { turn: -1 }, { savedAt: NaN }]) await say(as({}, odd)); await stillKept('all that');
 });
 
-test('a file far too big, or a small one that would become so, is left alone, and quickly', async () => {
-  const said: Record<string, string> = {}, t = performance.now(), zeros = new Uint8Array(290 << 20);
-  const bomb = gzipSync(zeros, { level: 9 }); said.bomb = await turnedAway(await table.bring(blob(seal(zeros, { raw: new Uint8Array(bomb) }))), 'three hundred thousand bytes that hold three hundred million');
-  said.lies = await turnedAway(await table.bring(blob(seal(zeros.subarray(0, 9 << 20), { raw: new Uint8Array(gzipSync(zeros.subarray(0, 9 << 20))), full: 4096 }))), 'one that is longer than it says'); said.short = await turnedAway(await table.bring(blob(seal(utf8('x'), { full: 0xffffffff })), ), 'one that says it is four thousand million long');
-  said.big = await turnedAway(await table.bring(new Blob([zeros.subarray(0, 65 << 20)])), 'sixty-five million bytes of nothing'); assert.equal(said.big, WORDS.huge);
-  assert.ok(performance.now() - t < 20_000); await stillKept('all that');
+test('a file far too big, or a small one that would become so, is left alone, and quickly', async t => {
+  // Making the samples (in particular, level-nine compression of 290 MiB)
+  // is work done by the test, before anyone picks a file to bring in.
+  const setup = performance.now(), zeros = new Uint8Array(290 << 20), small = zeros.subarray(0, 9 << 20);
+  const bomb = blob(seal(zeros, { raw: new Uint8Array(gzipSync(zeros, { level: 9 })) }));
+  const lies = blob(seal(small, { raw: new Uint8Array(gzipSync(small)), full: 4096 }));
+  const short = blob(seal(utf8('x'), { full: 0xffffffff }));
+  const big = new Blob([zeros.subarray(0, 65 << 20)]);
+  const start = performance.now();
+  await turnedAway(await table.bring(bomb), 'three hundred thousand bytes that hold three hundred million');
+  await turnedAway(await table.bring(lies), 'one that is longer than it says');
+  await turnedAway(await table.bring(short), 'one that says it is four thousand million long');
+  assert.equal(await turnedAway(await table.bring(big), 'sixty-five million bytes of nothing'), WORDS.huge);
+  const elapsed = performance.now() - start;
+  t.diagnostic(`Making four samples took ${Math.round(start - setup)} ms. Refusing them took ${Math.round(elapsed)} ms.`);
+  assert.ok(elapsed < 20_000);
+  await stillKept('all that');
 });
 
 test('things that are not towns at all', async () => {

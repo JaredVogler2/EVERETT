@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
+import { readFile } from '../../src/save/file.ts';
+import { Refusal } from '../../src/save/words.ts';
 import { check, LIMITS } from '../../src/save/check.ts';
 import { createKeeper, fileName, WORDS } from '../../src/save/index.ts';
 import { blob, body, doc, Drawer, events, flat, forge, join, no, noise, same, seal, sha, utf8 } from './kit.ts';
@@ -35,6 +37,30 @@ test('the file is what its description says: a writer that shares no code with t
   assert.ok(r.ok, r.ok ? '' : r.why);
   assert.deepStrictEqual(r.doc.game, { seed: 7, runs: new Int32Array([5, -6]) });
   same(r.doc.shelves, { one: { t: new Uint8Array(90_000).fill(3) }, two: { t: new Uint8Array(90_000).fill(3) } });
+});
+
+test('the directory has to account for all the cargo before the rest of a stream is read', async t => {
+  const b = body(flat(doc()), []), first = join(u32(b.length), b);
+  const file = blob(seal(join(first, new Uint8Array(2 << 20))));
+  // Force a split in the length word and another in the last byte of the
+  // directory. A reader that asks for the rest gets a different error.
+  let reads = 0, cancelled = false;
+  class Split {
+    writable = new WritableStream();
+    readable = new ReadableStream({
+      pull(s) {
+        const part = [first.subarray(0, 1), first.subarray(1, -1), first.subarray(-1)][reads++];
+        if (part) s.enqueue(part); else s.error(Error('read past the directory'));
+      },
+      cancel() { cancelled = true; },
+    }, { highWaterMark: 0 });
+  }
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'DecompressionStream')!;
+  t.after(() => Object.defineProperty(globalThis, 'DecompressionStream', previous));
+  Object.defineProperty(globalThis, 'DecompressionStream', { configurable: true, value: Split });
+  await assert.rejects(readFile(file, LIMITS), e => e instanceof Refusal && e.detail === 'blocks that do not add up');
+  assert.equal(reads, 3);
+  assert.ok(cancelled);
 });
 
 test('hostile files: each is refused in one plain sentence and nothing is touched', async () => {

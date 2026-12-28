@@ -20,11 +20,49 @@ function tree(lengths: readonly number[]): Tree {
 }
 const FIXED = tree(Array.from({ length: 288 }, (_, i) => i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)), FIXED_BACK = tree(Array<number>(30).fill(5));
 
-/** `full` is how long the answer has to be. Anything else throws, and no more than that is ever allocated. */
-export function gunzip(data: Uint8Array, full: number): Bytes {
+/** Ask how much more to accept each time a complete prefix has arrived.
+ * A reader may stop before reserving space for any of the following bytes. */
+export type Next = (prefix: Bytes) => number;
+export class Output {
+  private readonly full: number;
+  private readonly next?: Next;
+  private out = new Uint8Array(0);
+  private at = 0;
+  constructor(full: number, next?: Next) { this.full = full; this.next = next; if (full) this.more(); }
+  private more(): void {
+    if (this.at >= this.full) throw Error('longer than it said');
+    const end = this.next ? this.next(this.out) : this.full;
+    if (!Number.isInteger(end) || end <= this.at || end > this.full) throw Error('bad prefix length');
+    const part = new Uint8Array(end); part.set(this.out); this.out = part;
+  }
+  append(part: Uint8Array): void {
+    if (this.at + part.length > this.full) throw Error('longer than it said');
+    for (let i = 0; i < part.length;) {
+      const n = Math.min(part.length - i, this.out.length - this.at);
+      this.out.set(part.subarray(i, i + n), this.at); this.at += n; i += n;
+      if (this.at === this.out.length && this.at < this.full) this.more();
+    }
+  }
+  literal(b: number): void {
+    if (this.at >= this.full) throw Error('longer than it said');
+    this.out[this.at++] = b;
+    if (this.at === this.out.length && this.at < this.full) this.more();
+  }
+  back(distance: number, length: number): void {
+    if (distance > this.at || this.at + length > this.full) throw Error('points outside');
+    for (let from = this.at - distance; length--;) this.literal(this.out[from++]);
+  }
+  done(): Bytes {
+    if (this.at !== this.full) throw Error('shorter than it said');
+    return this.out;
+  }
+}
+
+/** `full` is how long the answer has to be. Anything else throws. */
+export function gunzip(data: Uint8Array, full: number, next?: Next): Bytes {
   if (data.length < 18 || data[0] !== 31 || data[1] !== 139 || data[2] !== 8 || data[3] !== 0) throw Error('not a plain gzip');
-  const out = new Uint8Array(full), last = data.length - 8;
-  let at = 10, held = 0, have = 0, to = 0;
+  const out = new Output(full, next), last = data.length - 8;
+  let at = 10, held = 0, have = 0;
   const bits = (n: number): number => {
     while (have < n) { if (at >= last) throw Error('ran out'); held |= data[at++] << have; have += 8; }
     const v = held & (1 << n) - 1; held >>>= n; have -= n; return v;
@@ -41,8 +79,8 @@ export function gunzip(data: Uint8Array, full: number): Bytes {
     final = bits(1); const kind = bits(2);
     if (kind === 0) {
       held = have = 0;                                  // the rest of this byte is padding
-      const n = data[at] | data[at + 1] << 8; if (at + 4 > last || (n ^ (data[at + 2] | data[at + 3] << 8)) !== 0xffff || at + 4 + n > last || to + n > full) throw Error('a stored part that does not fit');
-      out.set(data.subarray(at + 4, at + 4 + n), to); at += 4 + n; to += n; continue;
+      const n = data[at] | data[at + 1] << 8; if (at + 4 > last || (n ^ (data[at + 2] | data[at + 3] << 8)) !== 0xffff || at + 4 + n > last) throw Error('a stored part that does not fit');
+      out.append(data.subarray(at + 4, at + 4 + n)); at += 4 + n; continue;
     }
     if (kind === 3) throw Error('no such kind');
     let main = FIXED, back = FIXED_BACK;
@@ -61,13 +99,12 @@ export function gunzip(data: Uint8Array, full: number): Bytes {
       main = tree(all.slice(0, a)); back = tree(all.slice(a));
     }
     for (let s; (s = read(main)) !== 256;) {
-      if (s < 256) { if (to >= full) throw Error('longer than it said'); out[to++] = s; continue; }
+      if (s < 256) { out.literal(s); continue; }
       if (s > 285) throw Error('no such length');
-      let n = LENGTH[s - 257] + bits(LENGTH_MORE[s - 257]); const d = read(back); if (d > 29) throw Error('no such distance');
-      const from = to - BACK[d] - bits(BACK_MORE[d]); if (from < 0 || to + n > full) throw Error('points outside');
-      for (let i = from; n--;) out[to++] = out[i++];
+      const n = LENGTH[s - 257] + bits(LENGTH_MORE[s - 257]); const d = read(back); if (d > 29) throw Error('no such distance');
+      out.back(BACK[d] + bits(BACK_MORE[d]), n);
     }
   }
-  if (to !== full || at !== last) throw Error('it does not end where it should');
-  return out;
+  if (at !== last) throw Error('it does not end where it should');
+  return out.done();
 }
