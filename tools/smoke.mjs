@@ -5,6 +5,7 @@
 // machine all fail it.
 //   node tools/smoke.mjs                 builds the game into an empty folder and plays it, under three minutes
 //   node tools/smoke.mjs --site dir      plays a build that is already there
+//   node tools/smoke.mjs --force-offline  also force Playwright offline even if it blocks local Blob reads
 //   node tools/smoke.mjs --only touch    the parts whose name holds that word
 //   node tools/smoke.mjs --shots dir     and keeps a picture of the end of every part
 //   node tools/smoke.mjs --long          the long one: also all twelve afternoons and three of Gus's days, every answer pressed. Nobody has timed it yet
@@ -31,13 +32,24 @@ if (shots) mkdirSync(shots, { recursive: true });
 // ---- a host: the built files and nothing else, at the root and further down
 let site = flag('site') && resolve(flag('site'));
 if (!site) { const { build } = await import('vite'), { precache } = await import('./precache.mjs'); site = join(scratch, 'site'); await build({ root: repo, logLevel: 'error', build: { outDir: site, emptyOutDir: true } }); await precache(site); }
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' }, packed = new Map(), asked = { files: new Set(), missing: [] }, DOWN = '/some/where/else/';
-const server = createServer((req, res) => {
+const TYPES = { '.txt': 'text/plain; charset=utf-8', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml' }, packed = new Map(), asked = { files: new Set(), missing: [] }, DOWN = '/some/where/else/';
+const files = (req, res) => {
   let path = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (path.startsWith(DOWN)) path = '/' + path.slice(DOWN.length); const file = join(site, path.slice(1) || 'index.html');
   if (!file.startsWith(site) || !existsSync(file) || !statSync(file).isFile()) { asked.missing.push(path); res.writeHead(404).end('nothing here'); return; }
   asked.files.add(path); if (!packed.has(file)) packed.set(file, gzipSync(readFileSync(file), { level: 1 })); res.writeHead(200, { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream', 'content-encoding': 'gzip', 'cache-control': 'no-cache' }).end(packed.get(file));
-});
-await new Promise(done => server.listen(0, '127.0.0.1', done)); const port = server.address().port, base = `http://127.0.0.1:${port}/`;
+};
+async function listen() {
+  const server = createServer(files);
+  await new Promise((done, fail) => server.once('error', fail).listen(0, '127.0.0.1', done));
+  return { server, base: 'http://127.0.0.1:' + server.address().port + '/' };
+}
+async function unplug(server) {
+  await new Promise((done, fail) => {
+    server.close(e => e ? fail(e) : done());
+    server.closeAllConnections();
+  });
+}
+const host = await listen();
 // No name but this machine's can be looked up, so a request that gets past the check below still arrives nowhere.
 const browser = engine === 'webkit'
   ? await webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE || undefined })
@@ -48,7 +60,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // ---- a visitor
 /** Runs in the page. It looks, it waits, and it never presses anything. A frame takes a third of a second in software, so the waiting is done in here and not by asking over and over. */
 const looks = () => {
-  const drawn = () => everett.drawn, view = () => everett.frame.view, seen = e => { const r = e?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0; };
+  const drawn = () => everett.drawn, view = () => everett.frame.view, seen = e => { const r = e?.getBoundingClientRect(); return !!r && r.width > 0 && r.height > 0 && getComputedStyle(e).visibility === 'visible'; };
   const pin = id => [...document.querySelectorAll(drawn() ? '.handles [data-id]' : '.read-acts [data-id]')].find(e => e.dataset.id === id && seen(e)) ?? null, yes = () => [...document.querySelectorAll('.grip .grip-yes, .read-acts .grip-yes')].find(seen) ?? null;
   const until = (test, ms) => new Promise(done => { const t = performance.now(), look = () => { if (test()) done(true); else if (performance.now() - t > ms) done(false); else setTimeout(look, 30); }; look(); });
   const at = globalThis.at = {
@@ -67,10 +79,14 @@ const looks = () => {
   };
   setInterval(() => { const s = globalThis.everett?.stage; if (s && !s.spared) at.spare(s); }, 25);
 };
-const visitor = async (name, { size = [360, 640], touch = false, path = '/', ...more } = {}) => {
+const visitor = async (name, { size = [360, 640], touch = false, path = '/', base = host.base, ...more } = {}) => {
   // Drawn at half the size: there is no graphics card here, and nobody is looking at this one.
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: shots ? 1 : .5, hasTouch: touch, isMobile: touch, acceptDownloads: true, ...more }), gripes = [], away = []; await ctx.addInitScript(looks);
-  ctx.on('page', p => { p.on('pageerror', e => gripes.push('page error: ' + e.message)); p.on('crash', () => gripes.push('the page crashed')); p.on('requestfailed', r => gripes.push(`not there: ${r.url().replace(base, '/')} ${r.failure()?.errorText ?? ''}`)); p.on('console', m => { if (m.type() === 'error') gripes.push('console: ' + m.text().slice(0, 240)); }); });
+  ctx.on('page', p => { p.on('pageerror', e => gripes.push('page error: ' + e.message)); p.on('crash', () => gripes.push('the page crashed')); p.on('requestfailed', r => gripes.push(`not there: ${r.url().replace(base, '/')} ${r.failure()?.errorText ?? ''}`)); p.on('console', m => { if (m.type() === 'error') gripes.push('console: ' + m.location().url.replace(base, '/') + ' ' + m.text().slice(0, 240)); }); });
+  if (has('closely')) {
+    ctx.on('requestfailed', r => console.log('        failed', r.url().replace(base, '/'), r.failure()?.errorText));
+    ctx.on('console', m => { if (m.type() === 'error') console.log('        console', m.location().url.replace(base, '/'), m.text().slice(0, 240)); });
+  }
   ctx.on('request', r => { if (/^(https?|wss?):/.test(r.url()) && !r.url().startsWith(base)) away.push(r.url()); });
   const v = { name, ctx, touch, gripes, away, presses: 0, page: null }; v.open = async (query = '') => { const p = v.page = await ctx.newPage(); p.setDefaultTimeout(PATIENCE); await p.goto(base + path.slice(1) + '?tier=low&silent&rush=40' + query); return p; };
   return v;
@@ -121,11 +137,58 @@ part('the first evening by keyboard, below a folder; then one afternoon; then th
   await answer(v, p, 'shelf'); const first = 'count'; await answer(v, p, first); const n = await now(p); assert.notEqual(n.scene, 'under/shelf', 'an afternoon'); const after = await live(v, p, {}, 'under/'); await same(p, 'the afternoon'); const where = await now(p), digest = (await p.evaluate(() => at.whole())).digest;
   await sleep(1200); await p.close(); p = await v.open(); await p.waitForSelector('#door.known .yes'); await button(v, p, '#door .yes'); await p.waitForFunction(() => !document.querySelector('#door')); await ready(p); assert.deepEqual([(await now(p)).key, (await p.evaluate(() => at.whole())).digest], [where.key, digest], 'the town that was left is the town that was found'); return `${evening.length} answers, then ${after.length + 2} for ${first}`;
 });
+// In some WPE builds Playwright's disconnect switch even makes a
+// one-byte local Blob unreadable. Probe in a separate, empty context.
+// ALWAYS stop the actual HTTP server and require a new offline page.
+async function canDisconnect() {
+  if (engine !== 'webkit' || has('force-offline')) return true;
+  const ctx = await browser.newContext();
+  try {
+    const p = await ctx.newPage();
+    await p.goto(host.base + 'NOTICE.txt');
+    const read = () => p.evaluate(async () => {
+      try { return (await new Blob(['x']).arrayBuffer()).byteLength; }
+      catch (e) { return e.name; }
+    });
+    assert.equal(await read(), 1);
+    await ctx.setOffline(true);
+    const result = await read();
+    if (result === 1) return true;
+    assert.equal(result, 'NotReadableError', 'unexpected offline control failure');
+    await ctx.setOffline(false);
+    assert.equal(await read(), 1);
+    console.log('      Playwright offline blocks a local Blob. Using host shutdown alone.');
+    return false;
+  } finally { await ctx.close(); }
+}
 part('the first evening by touch, with the network cut once it is open', async visit => {
-  const v = await visit('touch', { size: [390, 844], touch: true }), p = await v.open(); await begin(v, p);
-  // It keeps a copy of itself once the evening has begun. From then on there is no network.
-  const t = Date.now(); while (!await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return !!r?.active && navigator.serviceWorker.controller === r.active; })) { if (Date.now() - t > PATIENCE) throw new Error('it never kept a copy of itself'); await sleep(200); } await v.ctx.setOffline(true);
-  const evening = await live(v, p, { 'nell/bell': 'sail', 'kit/token': 'give', 'ruth/gate': 'hold' }, 'under/'); await same(p, 'by touch'); return `${evening.length} answers`;
+  const disconnect = await canDisconnect(), { server, base } = await listen();
+  try {
+    const v = await visit('touch', { size: [390, 844], touch: true, base }), p = await v.open();
+    await begin(v, p);
+    // This visitor has a separate port. Nobody else can lose a request.
+    const t = Date.now();
+    while (!await p.evaluate(async () => {
+      const r = await navigator.serviceWorker.getRegistration();
+      return !!r?.active && navigator.serviceWorker.controller === r.active;
+    })) {
+      if (Date.now() - t > PATIENCE) throw new Error('it never kept a copy of itself');
+      await sleep(200);
+    }
+    await unplug(server);
+    await assert.rejects(fetch(base), e => e.cause?.code === 'ECONNREFUSED');
+    if (disconnect) await v.ctx.setOffline(true);
+    const evening = await live(v, p, { 'nell/bell': 'sail', 'kit/token': 'give', 'ruth/gate': 'hold' }, 'under/');
+    await same(p, 'by touch');
+    // A different URL on the same origin must reach the cached door,
+    // even with the HTTP listener gone and the playing page closed.
+    await sleep(1200);
+    await p.close();
+    const back = await v.open('&returning=1');
+    await back.waitForSelector('#door.known .yes');
+    assert.ok(await back.evaluate(() => !!navigator.serviceWorker.controller));
+    return evening.length + ' answers, server stopped, offline return' + (disconnect ? ', browser offline' : '');
+  } finally { if (server.listening) await unplug(server); }
 });
 part('all eight evenings as words, by keyboard, against the rules without a screen', async visit => {
   const seen = new Map(); for (const bell of ['sail', 'wait']) for (const token of ['give', 'keep']) for (const gate of ['leave', 'hold']) {
@@ -166,6 +229,6 @@ let failed = 0; const lane = async () => { for (let j; (j = parts.shift());) {
   catch (e) { failed++; console.log(`FAIL  ${j.name} (${((Date.now() - t) / 1000).toFixed(0)} s)\n      ${[String(e.message), ...mine.flatMap(v => v.gripes)].join('\n').split('\n').slice(0, 8).join('\n      ')}`); if (shots) for (const v of mine) await v.page?.screenshot({ path: join(shots, 'failed-' + j.name.replace(/\W+/g, '-') + '.png') }).catch(() => {}); }
   finally { for (const v of mine) { if (shots) await v.page?.screenshot({ path: join(shots, j.name.replace(/\W+/g, '-') + '.png') }).catch(() => {}); await v.ctx.close(); } }
 } };
-const count = parts.length; await Promise.all(Array.from({ length: Math.min(jobs, count) }, lane)); await browser.close(); server.closeAllConnections(); server.close(); rmSync(scratch, { recursive: true, force: true });
+const count = parts.length; await Promise.all(Array.from({ length: Math.min(jobs, count) }, lane)); await browser.close(); await unplug(host.server); rmSync(scratch, { recursive: true, force: true });
 console.log(`${count - failed} of ${count} in ${((Date.now() - began) / 1000).toFixed(0)} s. ${asked.files.size} files served, ${asked.missing.length} asked for that are not there${asked.missing.length ? ': ' + [...new Set(asked.missing)].slice(0, 5).join(' ') : ''}. ${engine} ${browser.version()}, ${cpus().length} × ${cpus()[0].model.trim()}.`);
 process.exit(failed || !count || asked.missing.length ? 1 : 0);
