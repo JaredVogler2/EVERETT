@@ -28,30 +28,35 @@ const BACK_TO = 2;
 const open = (s: State, lot: number, t: number): boolean => useAt(s, lot, t) === USE.used;
 // A dated assignment never changes. Index it once per town. A former
 // pilot still belongs in the list when someone asks about last year.
-interface Routines { rows: number; quiet: Uint8Array; crew: number[] }
+interface Routines {
+  rows: number; quiet: Uint8Array; crew: number[];
+  /** People who have ever had an assignment involving the other bank.
+   * Keep former riders for historical timetables and overnight shifts. */
+  riders: number[]; listed: Set<number>;
+}
 const indexed = new WeakMap<Log, Routines>();
 function routines(s: State): Routines {
   const D = s.days;
   let index = indexed.get(D);
-  if (!index) indexed.set(D, index = { rows: 0, quiet: new Uint8Array(0), crew: [] });
+  if (!index) indexed.set(D, index = { rows: 0, quiet: new Uint8Array(0), crew: [], riders: [], listed: new Set() });
   if (index.rows === D.n) return index;
   if (index.quiet.length <= D.n) {
     const next = new Uint8Array(D.n * 5 / 4 + 1024 | 0);
     next.set(index.quiet);
     index.quiet = next;
   }
-  const { quiet, crew } = index, was = crew.length;
+  const { quiet, crew, riders, listed } = index, was = crew.length, n = riders.length;
   while (index.rows < D.n) {
     const r = ++index.rows, home = D.get(r, R_HOME), spot = s.homes.spot[home];
     const job = D.get(r, R_JOB), mode = job >>> 21 & 7, place = D.get(r, R_PLACE);
     // Home on this side, nothing over the water, no need of a seat.
     quiet[r] = !home || !YARD_SIDE[spot] && mode !== BOAT && mode !== BUS && !(place >>> 23 && YARD_SIDE[place >>> 6 & 63]) ? 1 : 0;
-    if ((job >>> 16 & 31) === FIRM.crossing) {
-      const p = D.get(r, R_PID);
-      if (!crew.includes(p)) crew.push(p);
-    }
+    const p = D.get(r, R_PID);
+    if (!quiet[r] && !listed.has(p)) { listed.add(p); riders.push(p); }
+    if ((job >>> 16 & 31) === FIRM.crossing && !crew.includes(p)) crew.push(p);
   }
-  // Offer relief work in the same order as a whole-town roll call.
+  // Offer seats and relief work in the same order as a whole-town roll call.
+  if (riders.length > n) riders.sort((a, b) => a - b);
   if (crew.length > was) crew.sort((a, b) => a - b);
   return index;
 }
@@ -127,8 +132,14 @@ export class Day {
     this.dinners = open(s, LOT.kitchen, known); this.four = open(s, LOT.bayFour, known);
     this.d = d; this.mask = mask; this.way = wayOver(mask); this.list = s.held[0] === d ? this.stood(s, runs(mask, wd > 4)) : runs(mask, wd > 4); this.first = new Int32Array(P.n + 1); const apart = this.way !== BRIDGE;
     for (const r of this.list) this.byId[r.id] = r;
-    const { quiet } = routines(s), plain = this.way !== CALL;
-    for (let p = 1; p <= P.n; p++) {
+    const { quiet, riders } = routines(s), plain = this.way !== CALL;
+    // On call, anyone can cross to see a friend, then need a ride back
+    // the next day. Count everybody while such a night is in view.
+    let all = !plain;
+    for (let prior = last; prior && !all; prior = prior.last) all = prior.way === CALL;
+    const count = all ? P.n : riders.length;
+    for (let j = 0; j < count; j++) {
+      const p = all ? j + 1 : riders[j];
       if (P.fate[p] !== HERE && P.gone[p] <= known) continue; const r = rowAt(s, p, known); if (!r) continue;
       const S = D.sheet(r), o = D.start(r); if (plain && quiet[r] && S[o + R_FROM] <= known - DAY) {
         if (!last?.first[p]) continue;

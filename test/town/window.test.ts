@@ -2,13 +2,42 @@
 // previous nights from the assignment book with no questions asked before.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DAY, dayOf } from '../../src/core/clock.ts';
+import { DAY, YEAR, dayOf } from '../../src/core/clock.ts';
 import { Looker } from '../../src/core/town/day.ts';
 import { Town } from '../../src/core/town/index.ts';
 import type { State } from '../../src/core/town/state.ts';
 import { id, must, town } from './kit.ts';
 
 const state = (town: Town) => (town as unknown as { s: State }).s;
+
+test('a longer roll of riders keeps the old seats and gives newcomers their place in line', () => {
+  const t = town(11);
+  const first = t.now;
+  const week = (from: number) => Array.from({ length: 7 }, (_, i) => {
+    const when = from + i * DAY;
+    // Compute each timetable after the day, never as a forecast.
+    const journeys = t.journeys(when), order = journeys.map(j => j.who);
+    assert.deepEqual(order, [...order].sort((a, b) => a - b));
+    return { journeys, runs: t.runs(when) };
+  });
+  t.advance(first + 8 * DAY);
+  const before = week(first + DAY);
+  const ids = (days: typeof before) => new Set(days.flatMap(d => d.journeys.map(j => j.who)));
+  const then = ids(before);
+  t.advance(first + 2 * YEAR);
+  const later = t.now - 8 * DAY, after = week(later), now = ids(after);
+  assert.ok([...now].some(id => !then.has(id)));
+  const living = new Set(t.living());
+  assert.ok([...then].some(id => !living.has(id)));
+  assert.deepEqual(week(first + DAY), before);
+  // Rebuilding the index from a long assignment book must give the
+  // same order as extending it while the town grows.
+  const copy = Town.unpack(t.pack());
+  for (const [i, day] of after.entries()) {
+    assert.deepEqual(copy.journeys(later + i * DAY), day.journeys);
+    assert.deepEqual(copy.runs(later + i * DAY), day.runs);
+  }
+});
 
 test('the same riders, missed boats and relief watches in either order, including after a move to small boats', () => {
   const t = town(7, 1), changed = dayOf(t.now);

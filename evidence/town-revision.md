@@ -300,3 +300,18 @@ done
 ```
 
 The count covers the last launch in those four histories. A full year without a late service contributes no observations, as happens after some changes in the crossing. The separate watch sample can still find a vacant shift on days when the launch stayed tied up.
+
+## The morning roll call · 28 December
+
+A person with an ordinary day on the town side and no crossing in any row can usually be omitted from seat allocation. A late trip to see somebody is the exception. If service is on call today or any day in the retained window, look at everybody. A visitor may be on the other side in the morning. Otherwise take the sorted union of **all** non-quiet rows to date, keep looking up the applicable row at the requested date and honour last night's passengers. Sorting by person preserves the ordering at a full boat. The index belongs to the in-memory routine log. It grows as people move and change jobs and rebuilds from the rows of a loaded town. No change of rules or save format.
+
+```sh
+mkdir -p .cache/before
+git archive 53f9bc7 src package.json | tar -x -C .cache/before
+node tools/roll-call.ts --before .cache/before
+node --test --test-isolation=none --test-concurrency=1 test/town/window.test.ts test/town/boats.test.ts test/town/work-boats.test.ts test/town/school-boats.test.ts test/town/dispatch.test.ts test/town/watches.test.ts
+```
+
+33/33 transport tests passed, including the reconstructed window across a move and a load. Two separate comparisons matched the old implementation in all 12 paired advances of five years in each run, alternating which ran first. Three seed 11 pairs, then seeds 1, 7, 19, 63, 102, 132, 4, 77, 111 with Bram called away on day 3 after looking at the departures. Compared final population and digest in every case. On the absence runs compared trips, manifests, launch attendance and Bram's whereabouts on 11 dates, including a forecast beyond the stopping point.
+
+Node 24.22.3, Linux virtual AMD EPYC 9V74, four CPUs of quota shared with other tests. Omit the first two seed 11 pairs as warmup. Mean process CPU milliseconds per advance, including garbage collection, went from 2551.5 to 2200.7 in the trial (9/10 faster) and from 2819.5 to 2283.5 on the repeat with the checked-in driver (8/10 faster). Substantial spread, including regressions at seeds 19 in the first and 7 and 132 in the second. These figures describe the process's work. The wall-time budget in `test/town/time.test.ts` remains a separate check.
