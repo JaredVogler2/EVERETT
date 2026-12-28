@@ -24,7 +24,7 @@ const list = (v: View, what: string): string[] => String(v.stage.sets.desk?.[wha
 const both = (all: Every): Every => { const twice = (f: Record<string, boolean>): Record<string, boolean> => ({ ...f, ...Object.fromEntries(Object.entries(f).map(([k, v]) => ['!' + k, !v])) }); return { ...all, was: twice(all.was), leaves: all.leaves.map(l => ({ ...l, facts: twice(l.facts) })) }; };
 
 test('whatever anybody presses at the table, it says what is so, and nothing upstairs has moved', () => {
-  let answers = 0, none = 0, receipts = 0, stopped = 0; const wrong: string[] = [], been = new Set<string>();
+  let answers = 0, none = 0, receipts = 0, stopped = 0, pauses = 0; const wrong: string[] = [], been = new Set<string>();
   for (let seed = 1; seed <= 18; seed++) {
     const g = seed % 6 === 0 ? besides(e, seed, 'shift') : odd(e, seed, seed % 5 === 0 ? 'evening' : 'shift', { plain: true }); if (seed % 2) { quickly(g.fork(Math.max(0, g.log.length - 3), 'the other')); quickly(g.visit('a')); }
     const was = still(g), d = dice('desk', seed), all = both(every(e, g, e.QUESTIONS)), who = new Map(all.leaves.flatMap(l => l.world.decisions.map(x => [x.key, x.who] as const))), when = new Map(all.leaves.flatMap(l => l.world.decisions.map(x => [x.key, x.t] as const))); let desk = new Desk(g), v = quickly(desk.open()), table = v;
@@ -32,7 +32,7 @@ test('whatever anybody presses at the table, it says what is so, and nothing ups
       const open = v.acts.filter(a => !a.off && !a.meta /* a door, for the page to open: test/unravel.test.ts */), keen = open.filter(a => /^(find|how|not\.|push)/.test(a.id)), l = keen.length && d(3) ? keen : open, a = l[d(l.length)], at = `town ${seed}, ${v.key}=${a.id}`; answers++; been.add(v.key.split('/')[1].split('#')[0]);
       let r; try { r = quickly(desk.answer(a.id)); } catch (x) { wrong.push(`${at}: ${(x as Error).message}\n    after ${short(g.log)}`); break; }
       if (still(g) !== was) { wrong.push(`${at}: the game has moved`); break; } const kept = g.save().table ?? []; if (JSON.stringify(founds(kept)) !== JSON.stringify(kept) || kept.some(f => f.here !== g.here)) { wrong.push(`${at}: what's been found out can't be kept`); break; } if ('k' in r) { desk = new Desk(g); v = table = quickly(desk.open()); continue; }
-      v = r; if (v.stage.sets.desk) table = v; const over = /^bench\/none/.test(v.key), told = notes(v); if (!over && a.id !== 'how') continue;
+      v = r; if (v.stage.sets.desk) table = v; if (!/^bench\/none/.test(v.key) && a.id !== 'how') continue;
       // What is on the table says what was asked. Something that did come about can only have been asked the other way round.
       // A slip has its own question on it, though, and that one is only ever asked one way: these to be so, or any one of those, and these to stay.
       const slip = !!v.stage.sets.desk?.slip, any = list(v, 'any'), tag = (k: string): string => !slip && all.was[k] ? '!' + k : k, plain = list(v, 'asked').map(tag), keep = [...list(v, 'kept'), ...list(v, 'own')], out = list(v, 'out').map(Number), extra: Goal[] = plain.filter(k => k[0] === '!').map(k => ({ ...e.QUESTIONS.find(q => q.id === k.slice(1))!, id: k }));
@@ -40,11 +40,38 @@ test('whatever anybody presses at the table, it says what is so, and nothing ups
       // When all of that was over by the end of the first evening, nobody who did anything years later is asked to have done otherwise. There's no way it could matter, and this is where that gets checked.
       const old = v.stage.sets.desk?.before === true || [...plain.map(k => k.replace('!', '')), ...any, ...keep].every(k => !e.QUESTIONS.find(q => q.id === k)!.touches.includes('floor')); if (old && v.stage.sets.desk?.before !== true) assert.equal(answer([...e.QUESTIONS, ...extra], these, want, keep, k => out.includes(who.get(k)!)).why === 'none', answer([...e.QUESTIONS, ...extra], these, want, keep, k => out.includes(who.get(k)!) || when.get(k)! >= SIX_PM + DAY).why === 'none', `${at}: what somebody did years later made a difference`);
       const A = answer([...e.QUESTIONS, ...extra], these, want, keep, k => out.includes(who.get(k)!) || (old && when.get(k)! >= SIX_PM + DAY)), asked = `${at}, wanting ${want}${keep.length ? `, keeping ${keep}` : ''}${out.length ? `, without ${out}` : ''}`; stopped += extra.length ? 1 : 0;
-      if (over) { none++; if (A.why !== 'none' || !reads(told, A.total)) wrong.push(`${asked}: it says "${told}" and it is ${A.why}, of ${A.total}`); continue; }
+      // Keep looking until we have the full answer. Also check every
+      // intermediate report against the oracle's first winning layer.
+      const through = A.layers.reduce((s, x) => s + x, 0);
+      const press = (key: string): View => {
+        const next = quickly(desk.answer(key));
+        assert.ok(!('k' in next), asked); assert.equal(still(g), was, asked);
+        return next;
+      };
+      let prior = 0;
+      while (v.acts.some(x => x.id === 'more' && !x.off)) {
+        const text = notes(v), tried = Number(text.match(/(\d+) histories/)?.[1]);
+        assert.match(text, /so far|more to try/i, asked);
+        assert.ok(tried > prior && tried < through, asked + ' ' + text);
+        if (/^bench\/none/.test(v.key)) {
+          assert.match(text, /none of them does it\. There are more\./);
+          assert.doesNotMatch(text, /\bNo\. There are /);
+        } else {
+          assert.equal(A.why, 'found', asked);
+          assert.ok(tried > through - A.layers.at(-1)!, asked);
+        }
+        prior = tried; pauses++;
+        v = press('more');
+        if (v.key.startsWith('bench/watch')) v = press(v.acts.some(x => x.id === 'all') ? 'all' : 'on');
+        if (v.key.startsWith('bench/after')) v = press('how');
+      }
+      const told = notes(v);
+      if (/^bench\/none/.test(v.key)) { none++; if (A.why !== 'none' || !reads(told, A.total)) wrong.push(`${asked}: it says "${told}" and it is ${A.why}, of ${A.total}`); continue; }
       receipts++; const n = A.layers.reduce((s, x) => s + x, 0), lines = (v.stage.note ?? []).map(x => x.text); if (A.why !== 'found' || !reads(lines[0], n) || A.layers.slice(1).some((x, i) => x > 1 && !reads(lines[i + 1], x)) || A.ties.length > 0 && !reads(lines[A.layers.length - 1], A.ties.length + 1)) wrong.push(`${asked}: it says "${lines.join(' ')}" and it is ${A.why}, ${A.layers.join(' + ')}, with ${A.ties.length} other ways`);
     }
   }
   console.log(`# at the table: ${answers} answers in ${been.size} rooms (${[...been].sort().join(', ')}); ${receipts} times it said how it knew and ${none} times that there was no way, ${stopped} of them about what would have stopped something`);
+  console.log(`# Kept looking through ${pauses} unfinished searches`);
   assert.deepEqual(wrong, []); assert.ok(receipts > 40 && none > 5 && stopped > 15 && been.size >= 9);
 });
 

@@ -265,7 +265,11 @@ const WAYS = ['', 'One thing done differently', 'Two things done differently', '
 function* through<T>(g: Generator<Work, T, void>, say = ''): Part<T> { for (;;) { const r = g.next(); if (r.done) return r.value; yield { ...r.value, say: say || WAYS[Number(r.value.say)] || 'Looking' }; } }
 /** Anything nobody had thought to put on the table gets a place there once it has turned up. */
 const note = (t: Table, f: Finding) => { for (const id of [...f.lost, ...f.gained]) if (id[0] !== '!') t.turned.add(id); };
-const find: Room = function* (s, t) {
+// An expanded search belongs only to this question. A new constraint
+// or a different question starts with the phone's usual work allowance.
+const find: Room = function* (_s, t) { t.runs = RUNS; return search; };
+const moreHistories: Room = function* (_s, t) { t.runs *= 3; return search; };
+const search: Room = function* (s, t) {
   void s; t.draft = {}; const v = yield* through(smallest(t.game, goals(t), { want: wished(t), keep: t.keep, fixed: closed(t), halt: t.halt, runs: t.made.filter(d => !closed(t)(d)).length > 8 ? t.runs : Infinity }, undefined, t.id)); if (v.why === 'none') keep(t, t.guess === 0 ? 'idea' : 'no', `${t.guess === 0 ? 'You had it' : 'No'}. ${proof(t, v)}`); else if (v.why === 'found' && t.slip) keep(t, 'yes', `Yes. ${ifOnly(t, v.finding!)}`); t.verdict = v; t.tie = 0; t.other = undefined; t.found = v.finding; if (!v.finding) return none; note(t, v.finding); return watch(0);
 };
 const ways = (t: Table): Finding[] => t.verdict?.finding ? [t.verdict.finding, ...t.verdict.ties] : t.found ? [t.found] : [];
@@ -290,11 +294,11 @@ const none: Room = function* (s, t) {
   const { a } = yield* s.ask('none', [
     ...(over ? [MORE] : []),
     ...rather.map((r): Act => ({ id: 'or.' + r.id, say: r.say, on: r.on, how: 'take' })), ...(shut ? [...added(t).map((x): Act => ({ id: 'keep.' + x, say: `What if ${x[0] === '!' ? 'that could change' : NOT[x]}?`, on: `under.desk.${bare(x)}`, how: 'take' })), ...(t.slip ? [] : [...t.out]).map((p): Act => ({ id: 'out.' + p, say: `Ask ${s.name(p)} after all`, on: `under.desk.p${p}`, how: 'put' })), ...(t.want.length > 1 && !t.slip ? t.want.map((x): Act => ({ id: 'want.' + x, say: `Without ${THING[bare(x)].charAt(0).toLowerCase()}${THING[bare(x)].slice(1)}`, on: `under.desk.${bare(x)}`, how: 'take' })) : [])] : []),
-    { id: 'why', say: 'Why not?', on: t.slip ? 'me' : 'under.desk.chart', how: 'pull' },
+    { id: 'why', say: over ? 'What happened here?' : 'Why not?', on: t.slip ? 'me' : 'under.desk.chart', how: 'pull' },
     { id: 'table', say: t.slip ? 'Somebody else’s, then' : 'Something else, then', on: 'me', how: 'look' }, UP,
   ], { self: 'table' });
   // Whichever of them didn't come about has the shorter way to the reason.
-  if (a === 'up') return { k: 'up' }; if (a === 'more') { t.runs *= 3; return find; } t.runs = RUNS; if (a === 'why') { const all = [...t.want, ...t.any]; return thread(bare(all.find(x => ask(x).met(t.w) === (x[0] === '!')) ?? all[0]), 0); } if (a === 'table') { if (t.slip) return cards; t.want = []; return table; } const [k, x] = [a.slice(0, a.indexOf('.')), a.slice(a.indexOf('.') + 1)];
+  if (a === 'up') return { k: 'up' }; if (a === 'more') return moreHistories; if (a === 'why') { const all = [...t.want, ...t.any]; return thread(bare(all.find(x => ask(x).met(t.w) === (x[0] === '!')) ?? all[0]), 0); } if (a === 'table') { if (t.slip) return cards; t.want = []; return table; } const [k, x] = [a.slice(0, a.indexOf('.')), a.slice(a.indexOf('.') + 1)];
   if (k === 'or') { const r = rather.find(y => y.id === x)!; t.keep = [...(r.keep ?? []), ...added(t)]; t.want = [...(r.want ?? [])]; t.any = [...(r.any ?? [])]; t.out = new Set(r.out); t.before = !!r.before; t.words = r.ask; t.eased.add(r.id); t.guess = undefined; }
   if (k === 'keep') t.keep = t.keep.filter(y => y !== x); if (k === 'out') t.out.delete(Number(x)); if (k === 'want') t.want = t.want.filter(y => y !== x); return find;
 };
@@ -380,7 +384,7 @@ const after: Room = function* (s, t) {
       { id: 'again', say: 'Show me again', on: 'me', how: 'look' }, { id: 'leave', say: 'Leave it as it was', on: 'me', how: 'put' },
     ], { self: 'leave' });
     if (a === 'shore') { yield* shore(s, b); return after; }
-    if (a === 'more') { t.runs *= 3; return find; }
+    if (a === 'more') return moreHistories;
     if (a === 'in') return t.other ? { k: 'visit', id: t.other } : { k: 'in', imagined: f.imagined };
     if (a === 'how') { how = true; extra = receipt(t); continue; } if (a === 'sum') { extra = []; how = shook = false; continue; }
     if (a === 'shake') { shook = true; const r = yield* through(shaken(t.game, goals(t), [...wished(t), ...t.keep], Object.fromEntries(f.changes.map(c => [c.key, c.to])), SHOCKS.map(x => x.bend), t.id), 'A slightly different evening'); extra = shaky(r); continue; }
@@ -400,8 +404,8 @@ function receipt(t: Table): Row[] {
   const v = t.verdict!, n = v.changes ?? v.layers.length - 1, hits = 1 + v.ties.length, p = (text: string): Row => ({ k: 'proof', text }), WITH = ['', 'One thing', 'Two things', 'Three things', 'Four things', 'Five things', 'Six things', 'Seven things'];
   return [
     p(`${cap(count(v.checked))} histories, each one lived through from the beginning.`),
-    ...v.layers.slice(1).map((x, i) => p(`${WITH[i + 1]} done differently: ${x === 1 ? 'one way' : `${count(x)} ways`}. ${i + 1 < n ? 'None of them does it.' : v.exact ? x === 1 ? 'That’s the one.' : hits === 1 ? 'One of them does it.' : `${cap(count(hits))} of them do it.` : `${cap(count(hits))} ${hits === 1 ? 'does' : 'do'} it so far. There were more to try.`}`)),
-    ...(v.ties.length ? [p('When two need as few, the one that costs least comes first.')] : []), ...(n > 1 && v.needed.every(Boolean) ? [p(`Take back ${n === 2 ? 'either one' : 'any of them'} and it doesn’t happen.`)] : []),
+    ...v.layers.slice(1).map((x, i) => p(`${WITH[i + 1] ?? cap(count(i + 1)) + ' things'} done differently: ${x === 1 ? 'one way' : `${count(x)} ways`}. ${i + 1 < n ? 'None of them does it.' : v.exact ? x === 1 ? 'That’s the one.' : hits === 1 ? 'One of them does it.' : `${cap(count(hits))} of them do it.` : `${cap(count(hits))} ${hits === 1 ? 'does' : 'do'} it so far. There were more to try.`}`)),
+    ...(v.ties.length ? [p(v.exact ? 'When two need as few, the one that costs least comes first.' : 'Of the ones we’ve seen, the one that costs least comes first.')] : []), ...(n > 1 && v.needed.every(Boolean) ? [p(`Take back ${n === 2 ? 'either one' : 'any of them'} and it doesn’t happen.`)] : []),
     p('Everybody else did what they did before. If they couldn’t, they did what they’d usually do.'),
   ];
 }
