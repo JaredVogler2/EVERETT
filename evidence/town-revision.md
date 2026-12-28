@@ -259,3 +259,24 @@ node --test test/pause-vault.test.ts
 ```
 
 The 22 focused tests passed together on Node 24.22.3. The old [Gus exports](../test/save/gus6.md) now include an actual rules 12 save. All six read, forked and reopened against the original checkpoints. The migration keeps past trips and the imported day as lived. The next full day is the first subject to the launch check.
+
+## Counting the weekly board
+
+A pilot can call in sick the evening after the November vote. A test took that notice for the implementation of the vote, and the thirty-year census counted the cancellation as a permanent reduction. Both read the word “timetable” in the event log.
+
+Now the census compares successive weekly boards, one departure at a time. It counts every departure lost or restored when the crossing itself changes. The test checks the date and cause of the January change, checks the old service one minute before, and looks up the running time on both sides of the vote. A separate test sends both pilots home for the evening.
+
+| Rules 13, 30 years | Old cuts | Cuts on the board | Restored | Final departures | Living |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 7 | 6 | 4 | 3 | 6 | 2,018 |
+| 19 | 4 | 4 | 1 | 4 | 1,816 |
+
+Both towns start with seven. The other counts and the works history matched each time. No rule, record or player history changed. These numbers measure the published service. For how many trips actually sailed use `--launches`.
+
+```sh
+node --test test/town/boats.test.ts test/town/dispatch.test.ts
+node tools/census.ts --seeds 7 --years 30
+node tools/census.ts --seeds 19 --years 30
+```
+
+The twelve crossing and dispatch tests passed together. The added whole-service check passed separately on Node 24.22.3.

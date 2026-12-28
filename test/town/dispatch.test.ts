@@ -2,6 +2,7 @@
 // empty wheel. Never elect a replacement for a watch that someone else took.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { boardCount } from '../../tools/board-count.ts';
 import { DAY, START } from '../../src/core/clock.ts';
 import { Town } from '../../src/core/town/index.ts';
 import { LAUNCH, LAUNCH_OVER, LAUNCH_SEATS } from '../../src/core/town/travel.ts';
@@ -82,6 +83,7 @@ test('a late call leaves the passenger in the shelter, changes the count and exp
   assert.deepEqual(rides(t, day).map(r => r.riders), [1, 0]);
   assert.equal(t.whereabouts(rider, day + 1330).spot, 'launch');
   assert.equal(t.queue(Infinity).filter(x => x.what === 'dispatch' && x.t === day + 1330).length, 1);
+  const weekly = boardCount(t.pack().logs.boats);
   const absence = must(t, { k: 'absent', who: id('bram'), at: 'station', until: day + DAY });
   assert.equal(t.whereabouts(rider, day + 1330).spot, 'landing');
   const until = day + DAY + 540;
@@ -97,7 +99,8 @@ test('a late call leaves the passenger in the shelter, changes the count and exp
     const home = s.journeys(day).find(x => x.who === rider && x.way === 'home')!;
     assert.deepEqual([home.there, home.missed, home.why], [-1, 1330, 'no pilot']);
     assert.deepEqual(rides(s, day), []);
-    const counts = s.pack().small;
+    const packed = s.pack(), counts = packed.small;
+    assert.deepEqual(boardCount(packed.logs.boats), weekly);
     assert.equal(counts.riders[LAUNCH_OVER * 12 + 5], 0);
     assert.equal(counts.left[LAUNCH_OVER * 12 + 5], 1);
     const waiting = s.whereabouts(rider, day + 1330);

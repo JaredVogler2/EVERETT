@@ -1,6 +1,7 @@
 // Forty-eight seats, six sailings and a launch, and what becomes of people when there are fewer, or none.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { boardCount } from '../../tools/board-count.ts';
 import { DAY, YEAR } from '../../src/core/clock.ts';
 import type { Town } from '../../src/core/town/index.ts';
 import type { TownCommand } from '../../src/core/town/types.ts';
@@ -54,6 +55,26 @@ test('a sailing fewer, and there are jobs you cannot have and jobs you cannot ke
   never(t, { k: 'sailing', at: 1180, running: false, by: PRIYA }, /There is no 7:40 as it is/); never(t, { k: 'sailing', at: 1000, running: true, by: PRIYA }, /No boat has ever left at that time/); must(t, { k: 'sailing', at: 1180, running: true, by: PRIYA }); must(t, late);
 });
 
+test('the census counts the departures changed on each board, including a whole service', () => {
+  const t = town(7);
+  const count = () => {
+    const { cut, back } = boardCount(t.pack().logs.boats);
+    assert.equal(7 - cut + back, t.census().sailings);
+    return [cut, back];
+  };
+  assert.deepEqual(count(), [0, 0]);
+  must(t, { k: 'sailing', at: 1180, running: false, by: PRIYA });
+  assert.deepEqual(count(), [1, 0]);
+  must(t, { k: 'crossing', way: 'call', nights: 4, by: PRIYA });
+  assert.deepEqual(count(), [7, 0]);
+  must(t, { k: 'crossing', way: 'bridge', by: PRIYA });
+  assert.deepEqual(count(), [7, 0]);
+  must(t, { k: 'crossing', way: 'boats', by: PRIYA });
+  assert.deepEqual(count(), [7, 6]);
+  must(t, { k: 'sailing', at: 1180, running: true, by: PRIYA });
+  assert.deepEqual(count(), [7, 7]);
+});
+
 test('every November the county looks at the numbers, and what people have brought to the table changes its mind', () => {
   let differ = 0, held = 0; const said = new Set<string>();
   for (const seed of [1, 2, 3, 7]) {
@@ -61,7 +82,25 @@ test('every November the county looks at the numbers, and what people have broug
       const q = t.queue(1e6).find(x => x.what === 'november')!; assert.equal(weekday(q.t), 1); assert.equal(clock(q.t), '19:00'); assert.ok(q.t % YEAR >= 311 * DAY && q.t % YEAR < 318 * DAY, 'the second Tuesday'); t.advance(q.t - DAY); const with_ = t.clone(), brought = ([['counted', 240], ['left behind', 60], ['petition', 150]] as const).map(([crossing, n]) => must(with_, { k: 'evidence', crossing, n, by: PRIYA }).event);
       t.advance(q.t); with_.advance(q.t); const [a, b] = [t, with_].map(x => x.events({ since: q.t, kinds: ['review'] })); assert.equal(a.length, 1); assert.equal(b.length, 1); held++; assert.equal(a[0].spot, 'hall'); assert.ok(brought.every(e => b[0].why.includes(e)), 'and it says whose numbers they were'); said.add(a[0].note!.replace(/.*, /, ''));
       if (/to stop/.test(a[0].note!)) {
-        if (!/to stop/.test(b[0].note!)) differ++; const was = t.census().sailings, copy = t.clone(); copy.advance(q.t + 80 * DAY); assert.equal(copy.census().sailings, was - 1); const board = copy.events({ since: q.t, kinds: ['timetable'] })[0]; assert.equal(weekday(board.t), 0, 'from a Monday in January'); assert.ok(board.why.includes(a[0].id)); assert.equal(copy.sailings().find(x => x.at === board.n)!.running, false);
+        if (!/to stop/.test(b[0].note!)) differ++;
+        const was = t.census().sailings, copy = t.clone();
+        const changes = t.queue(Infinity).filter(e => e.what === 'timetable' && !e.stale);
+        assert.equal(changes.length, 1);
+        const [change] = changes;
+        assert.equal(change.who, a[0].id);
+        assert.equal(weekday(change.t), 0, 'from a Monday in January');
+        assert.ok(change.t % YEAR < 9 * DAY);
+        copy.advance(change.t - 1);
+        assert.equal(copy.census().sailings, was, 'tonight’s cancellations do not change the board');
+        copy.advance(q.t + 80 * DAY);
+        assert.equal(copy.census().sailings, was - 1);
+        // A launch with no pilot may have put up a notice in the meantime.
+        const boards = copy.events({ since: q.t, kinds: ['timetable'], limit: Infinity }).filter(e => e.t === change.t);
+        assert.equal(boards.length, 1);
+        const [board] = boards;
+        assert.ok(board.why.includes(a[0].id));
+        assert.equal(t.sailings().find(x => x.at === board.n)!.running, true);
+        assert.equal(copy.sailings().find(x => x.at === board.n)!.running, false);
       }
     }
   }

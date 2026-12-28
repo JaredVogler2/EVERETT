@@ -19,6 +19,7 @@ import { RESIDENTS, Town } from '../src/core/town/index.ts';
 import { AT, DO, FIRM } from '../src/core/town/codes.ts';
 import { Looker, T_RUN1, T_RUN2, WIDE } from '../src/core/town/day.ts';
 import { State } from '../src/core/town/state.ts';
+import { boardCount } from './board-count.ts';
 import { FERRY_SEATS, LAUNCH, LAUNCH_OVER, LAUNCH_SEATS } from '../src/core/town/travel.ts';
 import { Works } from '../src/core/works/index.ts';
 import { SPOTS, type SpotId } from '../src/core/places.ts';
@@ -66,8 +67,8 @@ function many(list: number[]): void {
   console.log(' seed  start    end  fewest   most  born  died    in   out  paired  parted  trained  asked  taken  boats cut  back  now  the works        MB  30 years'.replace('30 years', `${years} years`)); const cols: number[][] = [], shut: number[] = [];
   for (const n of list) {
     const t = make(n), from = t.census().living; let low = from, high = from, ms = 0; for (let y = 1; y <= years; y++) { ms += time(() => { t.advance(START + y * YEAR); }); const c = t.census().living; low = Math.min(low, c); high = Math.max(high, c); }
-    const m = tally(t), g = (k: TownEventKind): number => m.get(k) ?? 0, asks = t.applications({}), boards = t.events({ kinds: ['timetable'], limit: Infinity }), gone = boards.filter(e => /^no /.test(e.note ?? '')).length, c = t.census(), works = t.events({ kinds: ['closed', 'opened'], limit: Infinity }).sort((a, b) => a.id - b.id), closed = works.filter(e => e.kind === 'closed').length;
-    const people = (k: TownEventKind): number => t.events({ kinds: [k], limit: Infinity }).reduce((a, e) => a + e.who.length, 0), v = [from, c.living, low, high, g('born'), g('died'), people('arrived'), people('left'), g('partnered'), g('parted'), g('qualified'), asks.length, asks.filter(a => a.state === 'accepted').length, gone, boards.length - gone, c.sailings]; cols.push(v); shut.push(closed);
+    const m = tally(t), g = (k: TownEventKind): number => m.get(k) ?? 0, asks = t.applications({}), { cut, back } = boardCount(t.pack().logs.boats), c = t.census(), works = t.events({ kinds: ['closed', 'opened'], limit: Infinity }).sort((a, b) => a.id - b.id), closed = works.filter(e => e.kind === 'closed').length;
+    const people = (k: TownEventKind): number => t.events({ kinds: [k], limit: Infinity }).reduce((a, e) => a + e.who.length, 0), v = [from, c.living, low, high, g('born'), g('died'), people('arrived'), people('left'), g('partnered'), g('parted'), g('qualified'), asks.length, asks.filter(a => a.state === 'accepted').length, cut, back, c.sailings]; cols.push(v); shut.push(closed);
     console.log(`${pad(n, 5)}${pad(v[0], 7)}${pad(v[1], 7)}${pad(v[2], 8)}${pad(v[3], 7)}${pad(v[4], 6)}${pad(v[5], 6)}${pad(v[6], 6)}${pad(v[7], 6)}${pad(v[8], 8)}${pad(v[9], 8)}${pad(v[10], 9)}${pad(v[11], 7)}${pad(v[12], 7)}${pad(v[13], 11)}${pad(v[14], 6)}${pad(v[15], 5)}  ${(works.length ? works.map(e => `${e.kind === 'closed' ? 'shut' : 'open'} y${Math.floor((e.t - START) / YEAR)}`).join(' ') : 'never shut').padEnd(14)}${pad((t.stats().bytes / 1048576).toFixed(1), 5)}${pad(`${ms.toFixed(0)} ms`, 10)}`);
   }
   if (cols.length > 1) console.log(`\n${['start', 'end', 'fewest', 'most', 'born', 'died', 'in', 'out', 'paired', 'parted', 'trained', 'asked', 'taken', 'boats cut', 'boats back', 'boats now'].map((k, i) => { const l = cols.map(c => c[i]); return `${k} ${Math.min(...l)}–${Math.max(...l)}`; }).join(', ')}. The works shut at least once in ${shut.filter(n => n).length} of ${cols.length}.`);
