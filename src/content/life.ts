@@ -16,6 +16,7 @@ import { holds, inclined, used } from './habits.ts';
 import { landed } from './pim.ts';
 import { runner, somebody } from './runner.ts';
 import { say } from './tell.ts';
+import { askAtShelter } from './shelter.ts';
 
 const midnight = (w: World) => dayOf(w.t) * DAY;
 const later = (days: number): string => days < 14 ? `${cap(say(days))} days on` : days < 45 ? `${cap(say(Math.round(days / 7)))} weeks on` : days < 340 ? `${cap(say(Math.round(days / 30)))} months on` : days < 550 ? 'A year on' : `${cap(say(Math.round(days / 365)))} years on`;
@@ -118,16 +119,11 @@ function since(w: World, me: Pid, from: number): string[] {
 /** Not every day. You would never get anywhere. */
 const minded = (w: World, me: Pid, id: string, every: number): boolean => { const last = Number(flag(w, me, 'h.' + id) ?? -99); return holds(w, id) && dayOf(w.t) - last >= every; };
 const minding = (w: World, me: Pid, id: string) => mark(w, me, 'h.' + id, dayOf(w.t));
-const FOR: Record<PersonView['want']['kind'], string[]> = {
-  rest: ['Nothing. Isn’t it lovely?', 'I’m not waiting. I’m just not going home yet.'], work: ['A letter. It’s about a job. It was coming on Tuesday.', 'Somebody to call me back.'], better: ['I’m seeing whether I’d get off, if I got on.', 'Something else. I’ll know it when it pulls in.'],
-  train: ['They’re going to tell me if I got in. On the course.', 'I’m learning it. I’m saying it over. Don’t mind my lips.'], move: ['Somewhere with a door on the kitchen.', 'I’m going to look at two rooms. I’ve been told one of them’s a room.'], mend: ['I’m working out what to say to somebody.', 'I’ve got to ask for some money. I’m letting two go first.'],
-  care: ['A prescription. It’s not for me.', 'The six-thirty. I’m not allowed to be late, I’m on nights with my own mother.'], company: ['Anybody, really.', 'I always get here early. You get talking.'], leave: ['I’ve got a ticket. I’ve had it since March.', 'I’m seeing what it’s like, standing here with a bag.'],
-};
 /** Somebody I have never met, and would not have. */
 function stranger(w: World, me: Pid, t: number): Pid { const v = person(w, me), know = new Set([me, ...v.household, ...v.ties.map(x => x.to)]); return somebody(w, `waiting ${dayOf(t)}`, x => x.age > 15 && !know.has(x.id) && SPOTS[x.home!.spot].bank === 'town'); }
-function* whoElse(s: Scene, me: Pid): Part<Pid> {
-  const w = s.world, them = stranger(w, me, s.t); minding(w, me, 'ask'); used(s, 'ask', !!them, 50); if (!them) return 0; const v = person(w, them), h = how(v);
-  s.cut('shelter', me, 'shelter.b', { look: `p:${them}` }).put(them, 'shelter.bench', { stance: 'sit', gaze: `p:${me}` }).say(me, say1(w, 'who else', me, them, ['Are you waiting for this one?', 'Which one do you want?', 'Has it been?']), { to: them }).say(them, pick(FOR[v.want.kind], w.seed, 'waiting for', them)).think(`${v.first}. I’ve seen the coat before. I’d never seen ${h.o}.`);
+export function* whoElse(s: Scene, me: Pid): Part<Pid> {
+  const w = s.world, them = stranger(w, me, s.t); minding(w, me, 'ask'); used(s, 'ask', !!them, 50); if (!them) return 0; const v = person(w, them);
+  askAtShelter(s, person(w, me), v);
   s.pass(50); w.town.tell({ k: 'feel', who: them, about: me, trust: 8, warmth: 12 }); w.town.tell({ k: 'feel', who: me, about: them, trust: 6, warmth: 10 }); w.town.tell({ k: 'remember', who: them, with: me, tone: 40, note: `${person(w, me).first} asked what I was waiting for.` }); return them;
 }
 /** The one thing at work that everybody comes and gets me for. */
