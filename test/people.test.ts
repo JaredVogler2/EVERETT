@@ -130,6 +130,34 @@ test('somebody who has just been put somewhere is already in the right pose, bef
   }
 });
 
+test('a runner stepping out in a second shot leaves the momentum of the last footfall behind', () => {
+  const c = principal(12)!;
+  const f = makeFigure({ look: c.look, age: c.age + 1, seed: c.id * 2654435761 >>> 0, pron: c.pron, detail: 'near' });
+  const skin = new Skin(f), crown = skin.of([B.head], .9), v = [0, 0, 0];
+  const height = () => {
+    let top = 0;
+    for (const i of crown) { skin.at(i, v); top = Math.max(top, v[1]); }
+    return top;
+  };
+  assert.ok(crown.length);
+  for (const hz of [30, 60]) {
+    const path = [new Vector3(), new Vector3(-.32, 0, -7.6), new Vector3(-2.2, .6, -7.7)];
+    f.place(path[0], -Math.PI / 2);
+    f.walk(path, 'hurry');
+    for (let i = 0; i < 3.7 * hz; i++) f.update(1 / hz);
+    f.place(path[0], -Math.PI / 2);
+    for (let i = 0; i < 2 * hz; i++) f.update(1 / hz);
+    const standing = height();
+    f.walk(path, 'run');
+    for (let i = 0; i < hz; i++) {
+      f.update(1 / hz);
+      const drop = standing - height();
+      assert.ok(drop < .18, `Dell drops ${mm(drop)} on frame ${i + 1} at ${hz} Hz`);
+    }
+  }
+  f.dispose();
+});
+
 test('two hands hold a page by its two edges, whichever hand has it', () => {
   const sheet = () => { const g = new Group(), m = new Mesh(new BoxGeometry(.21, .29, .002)), far = new Group(); m.position.set(-.096, .05, 0); far.name = 'grip2'; far.position.set(-.192, 0, 0); g.add(m, far); return g; };
   for (const id of [1, 13]) for (const s of ['L', 'R'] as Side[]) for (const st of ['stand', 'sit'] as Stance[]) {

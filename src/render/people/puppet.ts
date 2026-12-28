@@ -135,6 +135,9 @@ export class Puppet {
     else {
       now.vx = now.vz = 0; const up = upright(this.pose); if (!up) { this.grounded(); this.wait = riseTime(this.pose, this.me); } else if (this.pose === 'lean' || this.pose === 'helm') this.grounded(); if (this.pose !== 'stand') { this.pose = 'stand'; this.posed = this.clock; this.begin(up ? 0.45 : this.wait); }
       const c = Math.cos(this.yaw), sn = Math.sin(this.yaw); if (up) { now.x = this.x + this.Cs[X] * c + this.Cs[Z] * sn; now.z = this.z - this.Cs[X] * sn + this.Cs[Z] * c; } else { now.x = (this.prints[0][0] + this.prints[1][0]) / 2; now.z = (this.prints[0][2] + this.prints[1][2]) / 2; } for (let i = 0; i < 2; i++) { st.stance(this.prints[i], 0, 0, st.feet[i]); st.feet[i][HOLD] = 1; }
+      // Both soles have just been set down. A run can lift off right away.
+      // Its initial velocity must not come from a step in the previous shot.
+      st.note(0);
     }
     go[0] = now.x; go[2] = now.z; go[1] = this.y; const T = st.plan(go, m, this.yaw, now, this.prints, this.standing(), face, this.me.lefty); this.gait = gait; this.style = s; this.spinning = false; this.beat = Math.floor(st.phi0at() + 1e-6); this.mode = 1; this.track = true; this.late = this.wait; if (this.wait <= 0) this.depart(); return T + this.wait;
   }
