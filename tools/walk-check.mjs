@@ -17,7 +17,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { chromium } from 'playwright';
-import { TOLLY } from '../src/core/evening.ts';
+import { JO, TOLLY } from '../src/core/evening.ts';
 import { LAND } from '../src/core/places.ts';
 import { angle, slow } from './gl.mjs';
 import { SCREENS } from './views.mjs';
@@ -75,16 +75,17 @@ try {
   async function tick(label, close = false) {
     const shoot = close || (every > 0 && rows.length % every === 0);
     const still = !!label && !o.trace && (every > 0 || o.board || o.apron || o.back || o.carry || o.works);
-    const { jpeg, ...row } = await p.evaluate(({ shoot, still, pid }) => {
+    const { jpeg, ...row } = await p.evaluate(({ shoot, still, pid, friend }) => {
       const e = globalThis.everett, stage = e.stage, gl = stage.renderer.getContext();
       e.step(1 / 30, shoot || still);
       const { x, y, z } = e.eye.world();
       const head = e.actors.point(pid, 'eyes'), gap = head && Math.hypot(head.x - x, head.z - z);
+      const jo = e.actors.point(friend, 'eyes'), toJo = jo && Math.hypot(jo.x - x, jo.z - z);
       const jpeg = shoot ? e.canvas.toDataURL('image/jpeg', .93).split(',')[1] : null;
-      return { jpeg, x, y, z, gap, body: e.eye.body.id, travelling: e.eye.travelling, yaw: e.eye.yaw + e.eye.body.deck.ry, pitch: e.eye.pitch,
+      return { jpeg, x, y, z, gap, toJo, body: e.eye.body.id, travelling: e.eye.travelling, yaw: e.eye.yaw + e.eye.body.deck.ry, pitch: e.eye.pitch,
         camera: stage.camera.position.toArray(), time: e.time, key: e.frame.view.key, dark: stage.dark,
         width: gl.drawingBufferWidth, height: gl.drawingBufferHeight, gl: shoot || still ? gl.getError() : 0, lost: gl.isContextLost() };
-    }, { shoot, still, pid: TOLLY });
+    }, { shoot, still, pid: TOLLY, friend: JO });
     const prev = rows.at(-1);
     if (prev) {
       assert.ok(Math.abs(row.time - prev.time - 1 / 30) < .00001, 'Discontinuous time');
@@ -292,6 +293,8 @@ try {
     assert.deepEqual(await options(), before);
     if (!touch) assert.ok(await p.locator('.handles .pin.on').first().evaluate(b => b === document.activeElement), 'Focus left the question');
     assert.ok(before.includes('give') && before.includes('keep'));
+    const jo = rows.filter(r => r.toJo !== null && r.toJo !== undefined);
+    assert.ok(jo.length && Math.min(...jo.map(r => r.toJo)) > .40, 'Walk back crossed Jo');
     if (o.board) assert.ok(Math.min(...rows.map(r => r.gap)) > .40, 'Walk back crossed the collector');
   } else await walk(home.x, home.z, 'return', false);
   await face(home.yaw, home.pitch);

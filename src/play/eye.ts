@@ -34,7 +34,7 @@ export class Eye {
   private over = { x: 0, y: 0 }; aside = { x: 0, y: 0 };
   private stride = 0; private pace = 0; moving = false;
   private flight: { curve: CatmullRomCurve3; look: Vector3[]; k: number; s: number; home: boolean; pass?: (k: number) => void; done: () => void } | null = null;
-  private route: { way: V3[]; i: number; v: number; body: Body; tap?: boolean; done: () => void } | null = null;
+  private route: { way: V3[]; i: number; v: number; body: Body; tap?: boolean; detoured?: boolean; done: () => void } | null = null;
   /** On the way from somebody to somebody else: which way, how far along it, and how far the picture was from where it ought to begin. */
   private way: { p: Passage; k: number; off: Vector3; yaw: number; pitch: number; roll: number; lens: number } | null = null; private now: Pose = { at: new Vector3(), yaw: 0, pitch: 0, lens: 1, t: 0 };
   readonly at = new Vector3(); readonly ahead = new Vector3(0, 0, 1); private dt = 0;
@@ -148,11 +148,27 @@ export class Eye {
     // Divide a full stride evenly. A tiny floating-point remainder
     // would otherwise look like a step stopped by an obstacle.
     while (left > .0004 && r.i + 1 < r.way.length) {
-      const [x, , z] = outward(r.body.deck, ...r.way[r.i + 1]);
+      const [x, y, z] = outward(r.body.deck, ...r.way[r.i + 1]);
       const p = this.world(this.aim), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
       if (d < .035) { r.i++; continue; }
       const step = Math.min(left / Math.ceil(left / .12), d);
-      if (!this.shift(dx / d * step, dz / d * step, heads)) { this.route = null; return; }
+      if (!this.shift(dx / d * step, dz / d * step, heads)) {
+        // A long walk can end beside someone who has moved since
+        // the tap. Give them room once, if the floor still leads to
+        // the same corner. No extra stride and no retry at a closed gate.
+        if (!r.detoured && d < 9 && heads.some(([u, v, w]) =>
+          v - p.y >= .4 && v - p.y <= 2.3 && Math.hypot(u - p.x, w - p.z) < .64)) {
+          const path = this.set.ground.way([p.x, p.y, p.z], [x, y, z], 256, heads);
+          const end = path[path.length - 1];
+          if (path.length > 2 && end[0] === x && end[1] === y && end[2] === z) {
+            r.detoured = true;
+            r.way.splice(r.i + 1, 0, ...path.slice(1, -1).map(q => inward(r.body.deck, ...q)));
+            return;
+          }
+        }
+        this.route = null;
+        return;
+      }
       left -= step;
       if (turn && d > .4) {
         const target = Math.atan2(dx, dz) - this.body.deck.ry;

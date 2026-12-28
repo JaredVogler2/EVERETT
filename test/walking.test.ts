@@ -136,6 +136,31 @@ test('the whole mouth of the west gangway leads back to the fare, past two peopl
   assert.ok(runs >= 140, 'only ' + runs + ' starts on open deck');
 });
 
+test('on the walk back to the launch, a lean from Jo leaves a way around her', () => {
+  const { land, set } = landing();
+  const eye = new Eye(new PerspectiveCamera(), set as TownSet);
+  eye.still = true;
+  const [x, y, z] = land.deck.marks['pier.launchJo'].at, target = land.deck.marks['pier.launchKit'].at;
+  const jo: V3 = [x, y + 1.54, z];
+  eye.neighbours = () => [jo];
+  for (const dt of [1 / 30, 1 / 60, .08]) {
+    eye.feet.set(-200.634, 1.95, -2.291);
+    jo[2] = z;
+    assert.ok(eye.walkTo(target));
+    let last = eye.world();
+    for (let i = 0; i < 5 / dt && eye.travelling; i++) {
+      jo[2] = z + Math.min(.16, i * dt * .2);
+      eye.update(dt, i * dt);
+      const p = eye.world();
+      assert.ok(p.distanceTo(last) <= 2.1 * dt + .001, 'the detour added an extra stride');
+      assert.ok(Math.hypot(p.x - jo[0], p.z - jo[2]) >= .48, 'walked through Jo');
+      last = p;
+    }
+    assert.ok(!eye.travelling);
+    assert.ok(Math.hypot(last.x - target[0], last.z - target[2]) < .06, 'stopped at ' + last.x + ', ' + last.z);
+  }
+});
+
 test('tapping somebody stops within speaking distance without searching the whole pier', () => {
   const { x, eye, neighbours, finish, land, ground } = rig();
   eye.feet.set(x - 2, 1.95, 0);
