@@ -208,6 +208,33 @@ try {
               if (h > w && Math.min(root.bottom,r.bottom) > h * .66 && r.left < w * .78 && r.right > w * .42) failures.push(id + ' tips in portrait');
               if (Math.min(root.bottom,r.bottom) > h * .735 && r.left < w * .71 && r.right > w * .53) failures.push(id + ' palm');
             }
+            // On a walk the question waits at the rail. Replacing the
+            // controls must not drop keyboard focus, expose a stale
+            // choice or lose a discovery that arrives while away.
+            const original = handles.acts;
+            const stale = buttons.at(-1);
+            const count = window.log.length;
+            for (const [id, say] of [['back-to-jo', 'Walk back to Jo'], ['stop-walking', 'Stop walking']]) {
+              handles.detour({ id, say });
+              handles.update(.31, mark, w, h, true, [], null, [], true);
+              const b = handles.root.querySelector('button');
+              if (handles.count !== 1 || b.dataset.id !== id || b !== document.activeElement) failures.push(id + ' focus');
+              const r = b.getBoundingClientRect();
+              if (r.left < 0 || r.right > w || r.bottom > h - 34 || r.top < 0 || b.offsetHeight < 44 || b.offsetWidth < 44 ||
+                  !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) failures.push(id + ' reach');
+              stale.click();
+              if (window.log.length !== count || handles.key(2)) failures.push('stale choice');
+              handles.add({ id: 'late', say: 'Look again' });
+              if (handles.count !== 1) failures.push('premature discovery');
+            }
+            handles.detour(null);
+            for (let n = 0; n < 4; n++) handles.update(.31, mark, w, h, true, [], null, [], true);
+            if (handles.acts.at(-1)?.id !== 'late' || handles.count !== original.length + 1 ||
+                original.some((a,i) => handles.acts[i] !== a)) failures.push('changed options');
+            if (document.activeElement !== handles.root.querySelector('button')) failures.push('lost focus');
+            handles.detour({ id: 'away', say: 'Back' });
+            handles.show(original);
+            if (handles.away) failures.push('old walk survived a new question');
             return {column, failures};
           }, {scale, turn, acts: g.view.acts});
           if (out.failures.length) issues.push([pilot,width,height,scale,turn,out]);

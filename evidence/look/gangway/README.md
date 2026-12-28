@@ -98,3 +98,59 @@ The new build and all 31 tests passed. Three tracks across the slope
 check the stride in both directions and compare the floor to rays cast
 against actual triangles. This measures movement per tick. Software
 readback took seconds per picture and says nothing about phone frame rate.
+
+## Walk back to Jo
+
+![A question on the pier, the street, stopping on the way back and the question restored](street.jpg)
+
+The fare belongs on the pier. Beyond 3.2 metres from the question the
+offers give way to **Walk back to Jo**. While walking it says **Stop
+walking**. Within 2.4 metres again at rest the question returns, including
+anything the player has discovered. The space between those distances
+keeps the button steady on the boundary. Kit lowers his wrist and starts
+to curl the fingers on the little finger side. Looking down reveals
+the fare on the same patch of his palm.
+
+![Frames 0, 13, 25 before and after on the wide view](tokens-hall.jpg)
+![Frames 0, 13, 25 before and after in portrait](tokens-phone.jpg)
+
+| Chromium 151.0.7922.34 | Before 380734916d1a5b0c | After 848dc7816e743773 | All 26 after |
+| --- | --- | --- | --- |
+| 390 × 844 at 2×, 585 × 1266 canvas | [Original 25](high-phone.jpg) | [Original 25](low-phone.jpg) | [Sequence](wrist-phone.jpg) |
+| 1280 × 720 at 1× | [Original 25](high-hall.jpg) | [Original 25](low-hall.jpg) | [Sequence](wrist-hall.jpg) |
+
+Seed 1, start at Nell and wait at the bell. Kit's token, forward from the
+rail, head dipped to about −0.65 radians. Low quality, Linux virtual
+AMD EPYC 9V74, Mesa. Stepped by 1/30 s for each frame. Each of the four
+runs wrote 26 distinct consecutive images. The landscape wrist leaves
+the view sooner. In portrait the coin comes very close to the right
+edge at the end of the dip. The thumb stays open and the coin still
+sits rather flat against the skin. Light on the hand is much warmer
+than on the boards. These are deliberate frame steps with separate
+control pictures. There is no physical touch or frame pacing claim.
+
+The first keyboard run failed after the old pictures, at **Stop walking**.
+Focus had gone to the page when the old choices came down. Restoring it
+has to wait for the new button to become visible. The other failure
+was a button too close to the bottom on a simulated 34 px inset.
+
+```sh
+node --test test/people-touch.test.ts test/walking.test.ts test/input.test.ts test/travel-curtain.test.ts
+node tools/controls-check.mjs
+node tools/controls-check.mjs --webkit
+node tools/walk-check.mjs .cache/wrist --screen phone --carry --back --every 0
+node tools/walk-check.mjs .cache/later --screen hall --launch --back --every 0
+```
+
+Repeat with the other screen and a fresh output directory. In the two
+repaired runs a tap or Tab and Enter started the walk. Forty steps of
+the clock later, stop held the same position for twenty more. Resuming
+ended at the original question, portrait 1,508 ticks, wide 1,512.
+Digest `fab7ad75f7e999c8` before, stopped and back. With the boat gone,
+both launch runs took 1,695 ticks, digest `3d40ec53b05b9c55`. No
+changed options, browser errors or outside requests. The wide test
+requires focus on the first available choice on return. Chromium and
+WPE WebKit 26.5 each passed 84 control layouts and 56 fare checks,
+including late additions, a new question and the lower inset. The
+geometry test covers three aspect ratios and both directions of the
+gesture. The token must lower at least 22 cm and return within 6 mm.

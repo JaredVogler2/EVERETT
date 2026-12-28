@@ -25,6 +25,7 @@
 
 /* Only when the actual boxes would collide or be clipped. A turn still
    works and leaves all the buttons in the same order under the finger. */
+#ui > .handles.away { bottom: var(--low); }
 #ui > .handles.column {
   inset: auto var(--side) max(var(--low), min(22vh, 102px));
   margin: auto;

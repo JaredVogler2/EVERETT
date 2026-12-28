@@ -215,6 +215,47 @@ test('Kit can see the fare in his palm when he opens it and after he lowers it',
   face.geometry.dispose();
 });
 
+test('Kit lowers his hand around the fare on the walk and opens it again at the rail', () => {
+  const who = principal(KIT)!, hands = makeHands(), camera = new PerspectiveCamera(), stage = new Group();
+  const token = prop('token', 'palm');
+  camera.position.set(0, 1.64, 0);
+  camera.rotation.x = -.09;
+  stage.add(camera, hands.root);
+  hands.dress(who.look, who.age, Math.imul(who.id, 2654435761) >>> 0);
+  hands.camera = camera;
+  for (const [w, h, fov] of [[1440, 900, 58], [390, 844, 80], [844, 390, 58]]) {
+    camera.aspect = w / h;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    hands.hold('R', token, { near: false, tilt: [.5, 0, 0] });
+    const frame = (away: boolean) => {
+      hands.update(1 / 30, away);
+      stage.updateMatrixWorld(true);
+      return token.getWorldPosition(new Vector3());
+    };
+    for (let i = 0; i < 60; i++) frame(false);
+    const offer = frame(false), arm = hands.arm('R'), open = arm.g[1];
+    let p = offer;
+    for (const away of [true, false]) {
+      for (let i = 0; i < 30; i++) {
+        const q = frame(away);
+        assert.ok(p.distanceTo(q) < .042, 'a jump in the fare ' + mm(p.distanceTo(q)));
+        p = q;
+      }
+      if (away) {
+        const view = p.clone().project(camera);
+        assert.ok(p.y < offer.y - .22 && view.y < -1.1, w + 'px fare dropped ' + mm(offer.y - p.y) + ', still at ' + view.y);
+        assert.ok(arm.g[1] > open + .36, 'the index finger is still straight');
+      } else {
+        assert.ok(p.distanceTo(offer) < .006);
+        assert.ok(Math.abs(arm.g[1] - open) < .01);
+      }
+    }
+  }
+  hands.dispose();
+  (token.children[0] as Mesh).geometry.dispose();
+});
+
 test('whatever somebody holds, they have hold of it', () => {
   // What touches each kind of thing: a sheet lies between thumb and finger, a handle in all of them, a pie on the flat of the hand.
   const held: [string, Finger[], number][] = [

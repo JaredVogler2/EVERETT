@@ -172,8 +172,10 @@ export class Hands implements OwnHands {
   /** World to the space of the eyes. */
   private into(p: Arr, q: Arr, op: Arr, oq: Arr) { qback(this.cam, 0, p[0] - this.eye.x, p[1] - this.eye.y, p[2] - this.eye.z, op, 0); const c = this.cam; A[0] = -c[0]; A[1] = -c[1]; A[2] = -c[2]; A[3] = c[3]; qmul(A, 4, A, 0, q, 0); for (let i = 0; i < 4; i++) oq[i] = A[4 + i]; }
 
-  update(dt: number) {
+  private guard = 0;
+  update(dt: number, walkingWithFare = false) {
     if (!(dt >= 0)) dt = 0; dt = Math.min(dt, 0.25); this.time += dt; this.look();
+    this.guard = clamp(this.guard + dt * (walkingWithFare ? 1.35 : -1.35), 0, 1);
     // When the head turns quickly what is in the hands comes round a little after.
     const yaw = Math.atan2(-this.ahead.x, -this.ahead.z), pitch = Math.asin(clamp(this.ahead.y, -1, 1)), L = this.lag; let dy = yaw - this.was[0]; dy -= Math.round(dy / (Math.PI * 2)) * Math.PI * 2; const dp = pitch - this.was[1]; this.was[0] = yaw; this.was[1] = pitch; if (Math.abs(dy) > 0.6 || Math.abs(dp) > 0.6) L.fill(0); else { L[0] = clamp(L[0] - dy, -0.16, 0.16); L[1] = clamp(L[1] - dp, -0.12, 0.12); } const e = Math.exp(-dt * 11); L[0] *= e; L[1] *= e;
     for (const a of this.arms) { if (!a.made) continue; a.t += dt; if (a.goal === 4) a.spot.drift(this.eye, (a.made.upper + a.made.fore) * 1.5 + 0.25, dt); if (a.goal === 1) a.rest.drift(this.eye, (a.made.upper + a.made.fore) * 1.5 + 0.25, dt); if (dt > 0 && !a.stale) for (let i = 0; i < 3; i++) { a.v[i] = clamp((a.p[i] - a.last[i]) / dt, -3, 3); a.last[i] = a.p[i]; } if (a.t >= a.T && a.done) { const d = a.done; a.done = null; d(); } if (a.goal === 0 && a.t >= a.T + 0.05 && this.known) a.mesh.visible = false; }
@@ -203,11 +205,17 @@ export class Hands implements OwnHands {
     // Leave the far palm clear of our fingertips in portrait.
     const narrow = clamp((1 - aspect) * 2, 0, 1);
     const dip = coin ? Math.atan(this.tall * (c.near ? .59 + .065 * narrow : .72)) : 0;
-    const elev = (coin ? clamp(pitch - dip, -1.35, .45) : c.near ? pitch * (pitch > 0 ? .55 : .86) - half * .46 : pitch * (pitch > 0 ? .1 : .35) - .62) + this.lag[1] * .5;
+    // Off the pier the hand hangs by the hip. Looking down reveals
+    // it again, with the fare still resting on the same patch of palm.
+    const low = coin ? glide(0, 1, this.guard) : 0;
+    const elev = (coin ? mix(clamp(pitch - dip, -1.35, .45), -1.15, low) : c.near ? pitch * (pitch > 0 ? .55 : .86) - half * .46 : pitch * (pitch > 0 ? .1 : .35) - .62) + this.lag[1] * .5;
     const turn = -this.lag[0] * .6 - (c.near && !two && !coin ? o * .06 : 0), arm = this.arms[c.s].made;
-    const far = Math.min(coin ? c.near ? .36 : .405 : c.near ? c.far : .47, (arm.upper + arm.fore) * (two ? 1.02 : .88));
+    // These distances start at the eyes. As the wrist drops it comes
+    // closer to the shoulder, leaving more of the reach available.
+    const reach = (arm.upper + arm.fore) * (two ? 1.02 : .88) + .13 * low;
+    const far = Math.min(coin ? mix(c.near ? .36 : .405, .59, low) : c.near ? c.far : .47, reach);
     const f = this.flat, s = this.side, ct = Math.cos(turn), st = Math.sin(turn), fx = f.x * ct - s.x * st, fz = f.z * ct - s.z * st, ce = Math.cos(elev), se = Math.sin(elev), dx = fx * ce, dy = se, dz = fz * ce;
-    const off = coin ? o * Math.min(.125, far * Math.cos(dip) * this.tall * aspect * (c.near ? .20 + .20 * narrow : .30 + .10 * narrow)) : c.near ? 0 : o * clamp(.13 + c.G.x * .12, .13, .19);
+    const off = coin ? o * mix(Math.min(.125, far * Math.cos(dip) * this.tall * aspect * (c.near ? .20 + .20 * narrow : .30 + .10 * narrow)), .175, low) : c.near ? 0 : o * clamp(.13 + c.G.x * .12, .13, .19);
     // Facing the eyes when it is there to be read; otherwise upright.
     const q = this.TQ; if (c.near || coin) { const rx = -fz, rz = fx; cross(A, 0, -dx, -dy, -dz, rx, 0, rz); qxy(q, 0, rx, 0, rz, A[0], A[1], A[2]); } else qxy(q, 0, -fz, 0, fx, 0, 1, 0); const lean = c.near && c.sort === 'coin' ? 0.16 : 0; qaxis(A, 0, 1, 0, 0, -(c.tilt[0] + lean) + 0.010 * Math.sin(t * 0.83)); qmul(A, 4, q, 0, A, 0); qaxis(A, 0, 0, 1, 0, c.tilt[1]); qmul(A, 8, A, 4, A, 0); qaxis(A, 0, 0, 0, 1, c.tilt[2] + 0.012 * Math.sin(t * 0.61)); qmul(A, 4, A, 8, A, 0); qmul(OQ, 0, A, 4, c.stand, 0);
     const m = c.near || coin ? c.mid : ID; qput(OQ, 0, m[0], m[1], m[2], A, 0); OP[0] = this.eye.x + dx * far - A[0] + s.x * off; OP[1] = this.eye.y + dy * far - A[1] + sway; OP[2] = this.eye.z + dz * far - A[2] + s.z * off;
@@ -232,6 +240,15 @@ export class Hands implements OwnHands {
     }
     // ---- fingers: open on the way, close at the end, the thumb last.
     for (let f = 0; f < 5; f++) { const i0 = f * 4, n = f < 4 ? 4 : 5, d = f < 4 ? f * 0.022 : 0.10; let k1: number, k2: number; if (a.style === 'shift') { k1 = 1; k2 = glide(0, 1, x - d * 0.4); for (let i = i0; i < i0 + n; i++) a.g[i] = mix(a.fg[i], a.to[i], k2); continue; } if (a.style === 'leave') { k1 = ramp(0, 0.34, x - d * 0.6); k2 = ramp(0.3, 0.95, x - d); } else { k1 = ramp(0, 0.5, x - d * 0.5); k2 = glide(0.56, 0.98, x - d); } for (let i = i0; i < i0 + n; i++) a.g[i] = mix(mix(a.fg[i], a.via[i], k1), a.to[i], k2); }
+    if (this.guard && c?.sort === 'coin' && c.G.long < .05) {
+      // Curl the little finger first, leaving the thumb free.
+      for (let i = 0; i < 4; i++) {
+        const k = glide(.06 * (3 - i), .90 + .03 * (3 - i), this.guard);
+        a.g[4 * i] += k * .40;
+        a.g[4 * i + 1] += k * .64;
+        a.g[4 * i + 2] += k * .25;
+      }
+    }
     const since = a.t - a.T * 1.04; if (a.goal === 4 && since > 0 && since < 0.7) { const z = 0.05 * Math.exp(-since * 7) * Math.sin(since * 15); for (let f = 0; f < 4; f++) { a.g[f * 4] += z; a.g[f * 4 + 1] += z; } } const t = this.time; for (let f = 0; f < 5; f++) a.g[f * 4] += 0.010 * Math.sin(t * (0.7 + f * 0.13) + f * 2 + a.s);
     if (this.shaken > 0) { const z = this.shaken * (0.6 + 0.4 * Math.sin(t * 1.7)), y = Math.sin(t * 54 + a.s) * 0.0011 + Math.sin(t * 61) * 0.0007; a.p[1] += y * z; a.p[0] += Math.sin(t * 57 + 1) * 0.0007 * z; for (let f = 0; f < 4; f++) a.g[f * 4] += Math.sin(t * 58 + f) * 0.018 * z; }
   }

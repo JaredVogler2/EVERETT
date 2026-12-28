@@ -47,11 +47,38 @@ export class Handles {
   constructor(root: HTMLElement) { root.append(this.root); this.root.setAttribute('role', 'group'); this.root.setAttribute('aria-label', 'What you could do'); }
   get acts(): Act[] { return this.pins.map(p => p.act); }
   get count() { return this.pins.length; }
+  private waiting: Act[] | null = null;
+  private restoreFocus = false;
+  private safeFoot = 0;
+  get away() { return this.waiting !== null; }
+  /** Leave the question where it was asked. Offer a way back until
+   * the walker returns. Keep any late discoveries too. */
+  detour(way: Act | null) {
+    if (way ? this.pins[0]?.act === way : !this.waiting) return;
+    const restore = this.waiting ?? this.acts;
+    const focused = this.root.contains(document.activeElement);
+    this.show(way ? [way] : restore);
+    if (way) {
+      this.waiting = restore;
+      this.root.classList.add('away');
+    }
+    // A pin is hidden until the first layout. A browser will silently
+    // ignore an attempt to focus it before then.
+    this.restoreFocus = focused;
+  }
   show(acts: readonly Act[]) {
     this.clear(); const many = acts.filter(a => /^under\.desk\.[a-z]/i.test(a.on ?? '') && !FITTINGS.test(a.on!)).length > 3, quiet = (a: Act) => (many || SLIP.test(a.on ?? '')) && a.how === 'look' && /^under\.desk\./.test(a.on ?? '') && !FITTINGS.test(a.on!); acts.forEach((act, i) => this.pin(act, i, quiet(act)));
   }
   /** One more, that nobody in the story had to think of. */
-  add(act: Act, told = 0) { if (this.pins.some(p => p.act.id === act.id)) return; this.pin(act, this.pins.length, act.meta === 'loom'); this.pins[this.pins.length - 1].told = told; }
+  add(act: Act, told = 0) {
+    if (this.waiting) {
+      if (!this.waiting.some(a => a.id === act.id)) this.waiting.push(act);
+      return;
+    }
+    if (this.pins.some(p => p.act.id === act.id)) return;
+    this.pin(act, this.pins.length, act.meta === 'loom');
+    this.pins[this.pins.length - 1].told = told;
+  }
   private pin(act: Act, i: number, quiet: boolean) {
       const b = el('button', 'pin edge'), say = el('span', 'pin-say', act.say), price = priceOf(act), lead = el('i', 'pin-lead'); b.type = 'button'; b.dataset.id = act.id; const dot = el('i', 'pin-dot'); b.append(dot, say, lead); if (act.walk) b.classList.add('go'); if (quiet) b.classList.add('quiet', 'open'); if (act.on === 'loom.at') b.classList.add('loose');
       // Something you only thought of because of who you used to be. It has its own mark, wherever the label ends up.
@@ -71,7 +98,16 @@ export class Handles {
       b.addEventListener('focus', () => { if (this.column) b.scrollIntoView({block:'nearest'}); });
       this.root.append(b); this.pins.push(pin);
   }
-  clear() { for (const p of this.pins) p.el.remove(); this.pins = []; this.refit(); this.taken = null; this.onpoint(null); }
+  clear() {
+    this.waiting = null;
+    this.restoreFocus = false;
+    this.root.classList.remove('away');
+    for (const p of this.pins) p.el.remove();
+    this.pins = [];
+    this.refit();
+    this.taken = null;
+    this.onpoint(null);
+  }
   // The guard on a fresh offer applies equally to the label and to
   // tapping beside it. A late frame must not turn 300 ms into seconds.
   private pick(p: Pin, pointing = false) {
@@ -110,7 +146,8 @@ export class Handles {
     // On a wide screen the fingertips reach farther up the picture.
     // Short landscape views still need room for the edge controls.
     const fingers = w >= 900 && h >= 500 ? .445 : h > w ? .36 : .285;
-    const foot = Math.max(this.foot || (tall && !compact ? 118 : 96), offering ? h * fingers : 0);
+    if (this.away && !this.pins[0].w) this.safeFoot = h - this.root.clientHeight;
+    const foot = this.away ? this.safeFoot + 6 : Math.max(this.foot || (tall && !compact ? 118 : 96), offering ? h * fingers : 0);
     const near: Pin[] = [], left: Pin[] = [], right: Pin[] = [], none: Pin[] = [];
     for (const p of this.pins) {
       const s = p.act.on ? find(p.act) : null;
@@ -179,6 +216,10 @@ export class Handles {
     // than all the labels. The town and its clock are unchanged.
     const ms = performance.now();
     for (const p of this.pins) p.el.classList.toggle('on', this.now >= p.born || ms >= p.revealAt);
+    if (this.restoreFocus && this.pins[0]?.el.classList.contains('on')) {
+      this.restoreFocus = false;
+      this.focusFirst();
+    }
     // Full-size type can make it impossible to fit every label. Keep the
     // same focus order, prices and first-press turns, with one scrollable
     // column instead of an unreachable action under another button. Judge

@@ -44,6 +44,8 @@ import { Things } from './things.ts';
 /** The parts other workshops make. Anything missing is simply left out. */
 export interface Parts { sound: Sound; figure?: MakeFigure; hands?: () => Hands; look?: (id: number, age: number, seed: number, pron?: Pronoun, kin?: number) => Look; shop: (() => Worker) | null; game: (() => Worker) | null; /** Works out the light in rooms. Without it they are lit by rule of thumb. */ mill?: (() => Worker) | null }
 const PLAIN = principal(18)!.look;
+const BACK_TO_JO: Act = { id: 'back-to-jo', say: 'Walk back to Jo' };
+const STOP_WALKING: Act = { id: 'stop-walking', say: 'Stop walking' };
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string) => { const e = document.createElement(tag); e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
 /** Paper, which is what a place turns into on the way back to the table. */
@@ -203,6 +205,7 @@ export class App {
   /** Somebody else is making up their mind, and takes as long as they took. Nothing goes on without you while you have hold of something, or if you've said you want to be waited for. */
   private async patience(a: Act, f: Frame) { for (let left = Number(a.with!.after) / 10; ;) { await this.pulse.wait(.25, false); if (this.frame !== f) return; if (this.held || this.busy || !this.settings.pace || !this.drawn) continue; left -= .25 * this.settings.pace; if (left <= 0) { void this.submit(a, { by: 'time' }); return; } } }
   private offer(v: View) {
+    this.fare = v.key === 'kit/token' ? this.set.where(v.stage.you.mark).at.clone() : null;
     if (this.frame?.loom) { this.asked = this.pulse.now; this.held = null; this.gripOff(); if (this.rewind.on) return; this.rewind.spool.open(0, false, false); this.rewind.spool.offer(v.acts.filter(a => a.on?.startsWith('loom.'))); this.handles.show(v.acts.filter(a => !a.on?.startsWith('loom.'))); this.face(v); return; }
     // They have both heard there is only one seat. Jo notices what
     // Kit has in his hand and looks back up at him without asking.
@@ -217,10 +220,34 @@ export class App {
   // ---- choosing
   /** When a label was last touched. It moves off at once, and the second half of a double tap should not land on the floor behind it. */
   private chose = -9e9;
+  private fare: Vector3 | null = null;
+  /** Kit can cross the yard with the token, but cannot give it to
+   * someone from there. Keep a small margin against flicker at the edge. */
+  private atPier() {
+    if (!this.fare || this.frame?.view.key !== 'kit/token' || this.held || this.busy ||
+        this.performer.playing || !this.handles.count) return;
+    const d = Math.hypot(this.eye.at.x - this.fare.x, this.eye.at.z - this.fare.z);
+    const moving = this.eye.travelling;
+    if (this.handles.away ? moving || d > 2.4 : d > 3.2) {
+      this.hint.classList.remove('on');
+      this.handles.detour(moving ? STOP_WALKING : BACK_TO_JO);
+    } else if (this.handles.away) {
+      this.handles.detour(null);
+      this.chose = performance.now();
+    }
+  }
   private pick(a: Act, seen: boolean) {
     this.chose = performance.now();
     if (this.busy || this.performer.playing) return; if (a.meta && !isDoor(a)) { this.ondoor(a); return; }
     if (this.eye.travelling) this.eye.land();
+    if (a === STOP_WALKING) return;
+    if (a === BACK_TO_JO) {
+      if (this.fare) {
+        this.eye.leave();
+        this.eye.walkTo([this.fare.x, this.fare.y, this.fare.z]);
+      }
+      return;
+    }
     if (!seen && a.on && !(this.frame?.desk && this.performer.place === 'under') && !(a.on === 'me' && this.frame?.desk)) { const on = a.on; this.handles.turning(1.1); this.eye.attend(() => this.performer.point(on), { force: true, rate: 3.4 }); return; }
     if (a.play || a.weigh || isDoor(a)) void this.hold(a); else { if (a.on && !a.on.startsWith('me.') && !this.frame?.desk) this.eye.attend(() => this.performer.point(a.on!), { force: true, rate: 2.6 }); void this.submit(a); }
   }
@@ -395,12 +422,13 @@ export class App {
   private move(dt: number, fast: number) {
     this.time += dt; this.input.update(dt); if ((this.input.forward || this.input.side) && this.eye.travelling && !this.performer.playing) this.eye.land();
     if (!this.performer.playing && (this.input.forward || this.input.side) && !this.held) { const v = (this.input.quick ? 3.7 : 1.75) * dt; if (this.eye.step(this.input.forward * v, this.input.side * v)) this.arrive(); } else if (this.eye.travelling && !this.performer.playing) this.arrive();
-    this.pulse.tick(fast); this.rewind.before(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.rewind.after(fast); this.rewind.foot(); if (this.view) { const c = this.stage!.camera, v = this.view; c.position.set(...v.at); c.up.set(0, 1, 0); c.lookAt(...v.to); if (v.fov) { c.fov = v.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); } this.performer.between.update(dt); this.loose.update(dt, this.stage!.camera, this.canvas.clientHeight, this.still); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
+    this.pulse.tick(fast); this.rewind.before(fast); this.performer.step(fast); this.things.update(fast); this.grip.update(); this.set.update(dt, this.performer.t, this.time, this.eye.at, this.eye.ahead); this.actors.update(Math.min(.2, fast), this.eye.at); this.eye.update(fast, this.time); this.rewind.after(fast); this.rewind.foot(); if (this.view) { const c = this.stage!.camera, v = this.view; c.position.set(...v.at); c.up.set(0, 1, 0); c.lookAt(...v.to); if (v.fov) { c.fov = v.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(true); } this.performer.between.update(dt); this.loose.update(dt, this.stage!.camera, this.canvas.clientHeight, this.still); this.crowd.update(fast); if (this.hands) { if (this.frames % 12 === 0) this.hands.sky?.(this.set.zone(this.eye.at)?.sky ?? 1); this.hands.update(fast, this.handles.away && this.things.mine.R === 'token'); } if (this.performer.place === 'under') this.set.deep.notice(this.pointed ?? this.set.deep.facing(this.eye.at, this.eye.ahead));
   }
   /** One step of so many seconds, and a picture of it if wanted. */
   step(dt: number, draw = true, parts = 1) {
     const fast = dt * this.rush; this.reader.tick(performance.now()); if (!this.drawn) { this.pulse.tick(fast); return; }
     for (let i = 0; i < parts; i++) this.move(dt / parts, fast / parts);
+    this.atPier();
     if (this.view && this.hands) this.hands.root.visible = false;
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight; this.handles.foot = this.frame?.desk ? Math.max(this.seam.tall, this.rewind.spool.tall) + 14 : 0; this.handles.update(dt, a => this.see(a), w, h, this.still, this.faces(w, h), this.plate.box, this.bodies, this.things.mine.R === 'token'); this.captions.update(fast); this.hold2(w, h);
     this.hear(); follow(this.sound.beat ?? null, dt); light.uTime.value = this.still ? 12 : this.time; this.stage!.reach = this.eye.body === this.set.bodies.ferry || this.eye.body === this.set.bodies.bus ? 30 : 0; { const y = this.eye.feet.y; this.stage!.footing = this.eye.body === this.set.bodies.land && y > 2.02 && y < 2.5 ? LAND.bankTop : null; }
